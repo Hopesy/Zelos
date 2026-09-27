@@ -5,16 +5,16 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
-    "setup": "npm --prefix zelos-web ci && npm --prefix zelos-server ci",
+    "setup": "npm --prefix web ci && npm --prefix server ci",
     "dev": "node scripts/dev.mjs",
-    "build": "npm --prefix zelos-web run build && npm --prefix zelos-server run build",
+    "build": "npm --prefix web run build && npm --prefix server run build",
     "start": "node scripts/start.mjs",
-    "test": "npm --prefix zelos-web test && npm --prefix zelos-server test",
+    "test": "npm --prefix web test && npm --prefix server test",
     "sandbox:build": "docker build -t zelos-runtime:0.1.0 ./sandbox",
-    "test:sandbox": "npm --prefix zelos-server run build && node --test zelos-server/test/sandbox.verify.mjs",
-    "test:workspaces": "npm --prefix zelos-server run build && node --test zelos-server/test/workspaces.verify.mjs",
-    "test:render": "npm --prefix zelos-server run build && node --test zelos-server/test/render.verify.mjs",
+    "test:sandbox": "npm --prefix server run build && node --test server/test/sandbox.verify.mjs",
+    "test:workspaces": "npm --prefix server run build && node --test server/test/workspaces.verify.mjs",
+    "test:render": "npm --prefix server run build && node --test server/test/render.verify.mjs",
     "test:production": "node scripts/verify-production.mjs",
-    "backup": "npm --prefix zelos-server run backup --"
+    "backup": "npm --prefix server run backup --"
   }
 }

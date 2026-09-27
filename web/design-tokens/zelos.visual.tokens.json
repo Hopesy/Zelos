@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "product": "Zelos",
+    "version": "2",
+    "date": "2026-09-27",
+    "reference": "User-supplied sinos geometry and PingFangSC fonts"
+  },
+  "font": {
+    "family": "Zelos PingFang",
+    "weights": [400, 500, 600],
+    "chatSize": "15px",
+    "chatLineHeight": 1.9,
+    "toolSize": "12px"
+  },
+  "light": {
+    "text": "#242424",
+    "secondary": "#656565",
+    "tertiary": "#858585",
+    "canvas": "#ffffff",
+    "panel": "#f7f7f6",
+    "line": "#e9e9e7",
+    "primary": "#202020",
+    "success": "#587461",
+    "danger": "#a45b5b"
+  },
+  "dark": {
+    "text": "#e5e5e2",
+    "secondary": "#b0b0ad",
+    "tertiary": "#83837f",
+    "canvas": "#191919",
+    "panel": "#222221",
+    "line": "#30302e",
+    "primary": "#ededeb",
+    "success": "#9aaf9f",
+    "danger": "#ce9696"
+  },
+  "radius": { "activity": "14px", "composer": "18px", "toolIcon": "7px" },
+  "layout": {
+    "conversationMaxWidth": "760px",
+    "desktopGutter": "36px",
+    "mobileGutter": "14px"
+  }
+}

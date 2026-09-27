@@ -1,7 +1,0 @@
-{
-  "meta": { "product": "Zelos", "version": "1", "source": "Zelos Agent execution redesign", "date": "2026-09-27", "note": "Product-specific motion tokens; not measurements of WorkBuddy." },
-  "duration": { "fast": "120ms", "state": "250ms", "expand": "320ms", "progress": "700ms", "spinner": "1300ms", "statusPulse": "1800ms", "orbPulse": "2600ms", "orbit": "3000ms" },
-  "easing": { "exit": "ease-in", "enter": "cubic-bezier(.22,1,.36,1)", "pulse": "ease-in-out", "rotation": "linear" },
-  "distance": { "stateLabel": "3px", "stepEntry": "5px", "orbScale": 0.92 },
-  "behavior": { "progress": "Completed plan steps / total steps; indeterminate before a plan exists", "completion": "Stop loops and collapse execution details", "scroll": "Follow activity only while the reader stays near the bottom; keep the composer outside the scroll area", "stream": "Render Markdown at most once per 45ms while streaming", "reducedMotion": "Disable CSS animation and transitions when prefers-reduced-motion is reduce" }
-}

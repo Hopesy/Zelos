@@ -1,0 +1,417 @@
+/* Zelos: monochrome geometry, local PingFang, quiet motion. */
+:root {
+  --wb-font:
+    "Zelos PingFang", "PingFang SC", -apple-system, BlinkMacSystemFont,
+    "Microsoft YaHei", sans-serif;
+  --font-sans: var(--wb-font);
+  --font-heading: var(--wb-font);
+  --wb-brand: #272727;
+  --wb-primary: #202020;
+  --wb-on-primary: #fff;
+  --wb-text: #242424;
+  --wb-secondary: #656565;
+  --wb-tertiary: #858585;
+  --wb-disabled: #aaa;
+  --wb-canvas: #fff;
+  --wb-surface: #fff;
+  --wb-panel: #f7f7f6;
+  --wb-sidebar: #f7f7f6;
+  --wb-hover: #efefee;
+  --wb-selected: #e9e9e7;
+  --wb-line: #e9e9e7;
+  --z-border-strong: #d5d5d2;
+  --z-hover-soft: #fafaf9;
+  --z-success: #587461;
+  --z-success-soft: #edf3ee;
+  --z-danger: #a45b5b;
+  --z-danger-soft: #f8eded;
+  --z-mono:
+    "SFMono-Regular", Consolas, "Liberation Mono", var(--wb-font), monospace;
+  --ring: #7a7a7a40;
+  --wb-shadow: 0 12px 40px #0000000c, 0 2px 8px #00000005;
+  --wb-motion-fast: 140ms;
+  --wb-motion-state: 200ms;
+  --wb-motion-expand: 260ms;
+}
+.dark {
+  --wb-brand: #e2e2df;
+  --wb-primary: #ededeb;
+  --wb-on-primary: #181818;
+  --wb-text: #e5e5e2;
+  --wb-secondary: #b0b0ad;
+  --wb-tertiary: #83837f;
+  --wb-disabled: #60605e;
+  --wb-canvas: #191919;
+  --wb-surface: #191919;
+  --wb-panel: #222221;
+  --wb-sidebar: #1d1d1c;
+  --wb-hover: #2d2d2b;
+  --wb-selected: #353533;
+  --wb-line: #30302e;
+  --z-border-strong: #484845;
+  --z-hover-soft: #1d1d1c;
+  --z-success: #9aaf9f;
+  --z-success-soft: #243129;
+  --z-danger: #ce9696;
+  --z-danger-soft: #392828;
+}
+body {
+  font-family: var(--wb-font);
+  letter-spacing: 0.005em;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: #b8b8b835;
+}
+select:focus-visible {
+  outline-color: var(--wb-tertiary);
+}
+.wb-icon {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sidebar-brand {
+  padding-top: 8px;
+}
+.zelos-sidebar-brand strong {
+  font-size: 16px;
+  letter-spacing: -0.35px;
+  gap: 9px;
+}
+.zelos-sidebar-brand strong img {
+  width: 25px;
+  height: 25px;
+}
+.zelos-sidebar-brand small {
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+.dark img[src="/brand/zelos-mark.svg"],
+.dark img[src="/brand/zelos-orbit.svg"] {
+  filter: invert(1);
+}
+.badge.success,
+.task-status[data-status="completed"] {
+  background: var(--z-success-soft);
+  color: var(--z-success);
+}
+.task-status[data-status="running"],
+.task-status[data-status="queued"] {
+  background: var(--wb-panel);
+  color: var(--wb-secondary);
+}
+.conversation-page .page-topbar {
+  min-height: 58px;
+  border-bottom: 1px solid var(--wb-line);
+  padding: 0 28px;
+  gap: 11px;
+}
+.conversation-page .page-topbar > b {
+  font-size: 13px;
+  font-weight: 500;
+  max-width: 55%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.conversation-page .task-status {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+.conversation-page .conversation-scroll {
+  padding: 30px 36px 24px;
+  scrollbar-gutter: stable both-edges;
+  scroll-behavior: smooth;
+}
+.conversation-content {
+  max-width: 760px;
+}
+.conversation-page .user-message {
+  border: 1px solid var(--wb-line);
+  border-radius: 18px 18px 5px 18px;
+  background: var(--wb-panel);
+  padding: 12px 17px;
+  margin: 0 0 26px auto;
+  max-width: 85%;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conversation-page .assistant-message {
+  font-size: 15px;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
+  margin: 22px 0 0;
+}
+.conversation-page .message-author {
+  gap: 9px;
+  margin-bottom: 14px;
+  line-height: 24px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wb-text);
+}
+.conversation-page .message-author .muted {
+  font-size: 11px;
+  color: var(--wb-tertiary);
+  font-weight: 400;
+  margin-left: 3px;
+}
+.conversation-page .message-actions {
+  gap: 6px;
+  margin: 14px 0 26px;
+  color: var(--wb-tertiary);
+}
+.message-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  transition:
+    background 140ms,
+    color 140ms;
+}
+.message-actions button:hover {
+  background: var(--wb-panel);
+  color: var(--wb-text);
+}
+.conversation-page .bottom-composer {
+  width: min(800px, calc(100% - 72px));
+  margin: 0 0 12px;
+  padding: 10px 18px 0;
+  background: var(--wb-canvas);
+}
+.conversation-page .composer {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.conversation-page .composer-card {
+  border: 1px solid var(--z-border-strong);
+  border-radius: 18px;
+  box-shadow: 0 3px 14px #00000005;
+  transition:
+    border-color 180ms,
+    box-shadow 180ms;
+}
+.conversation-page .composer-card:focus-within {
+  border-color: var(--wb-tertiary);
+  box-shadow: 0 3px 18px #00000007;
+}
+.conversation-page .composer.embedded.compact .composer-card {
+  min-height: 106px;
+  height: auto;
+}
+.conversation-page .composer-textarea[data-slot="textarea"] {
+  font-size: 14px;
+  padding: 14px 16px 8px;
+  min-height: 57px;
+  height: 57px;
+  line-height: 1.7;
+}
+.conversation-page .composer-tools {
+  padding: 0 10px 10px;
+  gap: 8px;
+}
+.conversation-page .composer-footer {
+  height: 29px;
+  padding: 0 10px;
+  gap: 16px;
+  background: transparent;
+}
+.conversation-page .composer-footer > button {
+  font-size: 11px;
+}
+.conversation-page .send-button {
+  width: 30px;
+  height: 30px;
+  background: var(--wb-primary);
+  color: var(--wb-on-primary);
+}
+.conversation-page .send-button:disabled {
+  background: var(--wb-hover);
+  color: var(--wb-disabled);
+  opacity: 1;
+}
+.conversation-page .model-trigger {
+  font-size: 11px;
+  gap: 6px;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversation-page .ai-disclaimer {
+  font-size: 10px;
+  color: var(--wb-tertiary);
+  margin-top: 3px;
+  line-height: 18px;
+  opacity: 0.8;
+}
+.conversation-page .agent-steering {
+  padding: 13px 15px;
+  border-color: var(--z-border-strong);
+  border-radius: 18px;
+  box-shadow: 0 3px 14px #00000005;
+}
+.conversation-page .agent-steering textarea {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.conversation-page .agent-steering select {
+  font-size: 11px;
+}
+.conversation-page .assistant-message.is-streaming::after {
+  width: 5px;
+  height: 5px;
+  background: var(--wb-secondary);
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: reply-caret 1.4s ease-in-out infinite;
+}
+.task-files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 18px 0 26px;
+}
+.task-files .generated-file {
+  margin: 0;
+  min-width: 0;
+  padding: 13px;
+  gap: 10px;
+  background: var(--wb-canvas);
+  border-radius: 10px;
+  transition:
+    background 160ms,
+    border-color 160ms;
+}
+.task-files .generated-file:hover {
+  background: var(--z-hover-soft);
+  border-color: var(--z-border-strong);
+}
+.task-files .generated-file > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--wb-secondary);
+}
+.task-files .generated-file b {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-files .generated-file small {
+  font-size: 10px;
+  margin-top: 2px;
+}
+.task-files .generated-file-preview {
+  min-width: 0;
+  flex: 1;
+}
+.conversation-page .agent-question {
+  border-color: var(--z-border-strong);
+  background: var(--wb-canvas);
+  padding: 20px;
+  border-radius: 14px;
+}
+.conversation-page .question-heading {
+  color: var(--wb-text);
+  font-weight: 500;
+}
+.conversation-page .question-heading small {
+  font-size: 11px;
+}
+.conversation-page .question-options button,
+.conversation-page .agent-question textarea {
+  font-size: 13px;
+  background: var(--wb-canvas);
+  border-radius: 9px;
+}
+.conversation-page .question-options button.selected {
+  border-color: var(--wb-secondary);
+  background: var(--wb-panel);
+}
+.conversation-page .question-footer > span {
+  font-size: 11px;
+}
+.conversation-page .workspace-preview-card {
+  padding: 14px 16px;
+  background: var(--z-hover-soft);
+  border-radius: 11px;
+  gap: 11px;
+}
+.workspace-preview-card > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--wb-secondary);
+}
+@media (max-width: 760px) {
+  .conversation-page .conversation-scroll {
+    padding: 24px 20px;
+  }
+  .conversation-page .bottom-composer {
+    width: 100%;
+    padding: 8px 20px 0;
+  }
+  .conversation-page .page-topbar {
+    padding: 0 18px;
+  }
+  .conversation-page .assistant-message {
+    font-size: 14px;
+  }
+  .conversation-page .user-message {
+    font-size: 13px;
+    max-width: 92%;
+  }
+  .task-files {
+    grid-template-columns: 1fr;
+  }
+  .conversation-page .model-trigger {
+    max-width: 190px;
+  }
+}
+@media (max-width: 420px) {
+  .conversation-page .conversation-scroll {
+    padding: 20px 14px;
+  }
+  .conversation-page .bottom-composer {
+    padding: 8px 14px 0;
+  }
+  .conversation-page .page-topbar {
+    gap: 7px;
+    padding: 0 14px;
+  }
+  .conversation-page .page-topbar > b {
+    max-width: 44%;
+  }
+  .conversation-page .question-heading {
+    flex-wrap: wrap;
+  }
+  .conversation-page .question-heading small {
+    margin-left: 29px;
+    width: 100%;
+  }
+  .conversation-page .agent-question {
+    padding: 16px;
+  }
+  .conversation-page .question-footer {
+    align-items: flex-end;
+  }
+  .conversation-page .model-trigger {
+    max-width: 160px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conversation-page .conversation-scroll {
+    scroll-behavior: auto;
+  }
+  .conversation-page .assistant-message.is-streaming::after {
+    animation: none;
+  }
+}

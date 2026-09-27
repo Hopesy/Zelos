@@ -1,0 +1,20 @@
+[
+  {
+    "file": "pingfang-400-ui.woff2",
+    "weight": 400,
+    "characters": 1250,
+    "bytes": 99120
+  },
+  {
+    "file": "pingfang-500-ui.woff2",
+    "weight": 500,
+    "characters": 1250,
+    "bytes": 99168
+  },
+  {
+    "file": "pingfang-600-ui.woff2",
+    "weight": 600,
+    "characters": 1250,
+    "bytes": 97816
+  }
+]

@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "product": "Zelos",
+    "version": "2",
+    "source": "Zelos monochrome visual refresh",
+    "date": "2026-09-27",
+    "note": "Product-specific motion tokens; not measurements of WorkBuddy."
+  },
+  "duration": {
+    "fast": "140ms",
+    "state": "200ms",
+    "expand": "260ms",
+    "toolExpand": "240ms",
+    "progress": "500ms",
+    "spinner": "1500ms",
+    "statusDots": "1600ms",
+    "indeterminate": "2400ms"
+  },
+  "easing": {
+    "exit": "ease-in",
+    "enter": "cubic-bezier(.22,1,.36,1)",
+    "pulse": "ease-in-out",
+    "rotation": "linear"
+  },
+  "distance": {
+    "stateLabel": "3px",
+    "stepEntry": "4px",
+    "statusDot": "2px"
+  },
+  "behavior": {
+    "progress": "Completed plan steps / total steps; indeterminate before a plan exists",
+    "completion": "Stop loops and collapse execution details",
+    "scroll": "Follow activity only while the reader stays near the bottom; keep the composer outside the scroll area",
+    "stream": "Render Markdown at most once per 45ms while streaming",
+    "reducedMotion": "Disable CSS animation and transitions when prefers-reduced-motion is reduce"
+  }
+}

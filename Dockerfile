@@ -1,14 +1,14 @@
 FROM node:24-bookworm-slim AS web-build
 WORKDIR /build/web
-COPY zelos-web/package*.json ./
+COPY web/package*.json ./
 RUN npm ci
-COPY zelos-web/ ./
+COPY web/ ./
 RUN npm run build
 FROM node:24-bookworm-slim AS server-build
 WORKDIR /build/server
-COPY zelos-server/package*.json ./
+COPY server/package*.json ./
 RUN npm ci
-COPY zelos-server/ ./
+COPY server/ ./
 RUN npm run build && npm prune --omit=dev
 
 FROM docker:29-cli AS docker-cli

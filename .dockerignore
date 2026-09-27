@@ -1,8 +1,11 @@
 **/node_modules
 **/dist
 /data
-zelos-server/data
+server/data
 **/.env
+**/.env.*
+!**/.env.example
+**/.encryption-key
 **/*.log
 **/qa
 **/.qa-runtime.json

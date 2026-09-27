@@ -1,0 +1,195 @@
+.markdown-body {
+  font-size: inherit;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  color: var(--wb-text);
+}
+.markdown-body > :first-child {
+  margin-top: 0 !important;
+}
+.markdown-body > :last-child {
+  margin-bottom: 0 !important;
+}
+.markdown-body p {
+  margin: 0 0 14px;
+}
+.markdown-body strong {
+  font-weight: 600;
+}
+.markdown-body em {
+  color: var(--wb-secondary);
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+  margin: 26px 0 12px;
+}
+.markdown-body h1 {
+  font-size: 23px;
+}
+.markdown-body h2 {
+  font-size: 19px;
+}
+.markdown-body h3 {
+  font-size: 16px;
+}
+.markdown-body h4 {
+  font-size: 14px;
+}
+.markdown-body ul,
+.markdown-body ol {
+  margin: 12px 0 18px;
+  padding-left: 23px;
+  display: block;
+}
+.markdown-body li {
+  padding-left: 3px;
+  margin: 5px 0;
+}
+.markdown-body li > p {
+  margin: 4px 0;
+}
+.markdown-body li::marker {
+  color: var(--wb-tertiary);
+}
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: 5px 0 9px;
+}
+.markdown-body a {
+  color: var(--wb-text);
+  text-decoration: underline;
+  text-decoration-color: var(--z-border-strong);
+  text-underline-offset: 4px;
+}
+.markdown-body a:hover {
+  text-decoration-color: var(--wb-text);
+}
+.markdown-body blockquote {
+  border-left: 2px solid var(--z-border-strong);
+  background: transparent;
+  margin: 18px 0;
+  padding: 1px 0 1px 16px;
+  color: var(--wb-secondary);
+  font-size: 0.92em;
+}
+.markdown-body blockquote p {
+  margin: 7px 0;
+}
+.markdown-body :not(pre) > code {
+  font: 0.88em/1.5 var(--z-mono);
+  padding: 2px 5px;
+  border: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+  border-radius: 5px;
+  color: var(--wb-secondary);
+}
+.markdown-body .code-block {
+  margin: 18px 0 22px;
+  border: 1px solid var(--wb-line);
+  border-radius: 11px;
+  overflow: hidden;
+  background: var(--wb-panel);
+}
+.markdown-body .code-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 13px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--wb-line);
+  font-size: 11px;
+  color: var(--wb-tertiary);
+  background: var(--z-hover-soft);
+}
+.markdown-body .code-heading > span {
+  font: 11px/1.6 var(--z-mono);
+}
+.markdown-body .code-copy {
+  font-family: var(--wb-font);
+  font-size: 11px;
+  color: var(--wb-secondary);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.markdown-body .code-copy:hover {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+.markdown-body pre {
+  margin: 0;
+  padding: 16px;
+  max-width: 100%;
+  max-height: 520px;
+  overflow: auto;
+  background: var(--wb-panel);
+  border: 0;
+  border-radius: 0;
+  color: var(--wb-text);
+  white-space: pre;
+  tab-size: 2;
+}
+.markdown-body pre code {
+  font: 12px/1.85 var(--z-mono);
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: pre;
+  color: inherit;
+}
+.markdown-body .markdown-table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  margin: 18px 0 22px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+}
+.markdown-body table {
+  margin: 0;
+  border: 0;
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+  min-width: 360px;
+  display: table;
+}
+.markdown-body th,
+.markdown-body td {
+  border: 0;
+  border-bottom: 1px solid var(--wb-line);
+  padding: 10px 13px;
+  text-align: left;
+  line-height: 1.7;
+}
+.markdown-body th {
+  background: var(--wb-panel);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--wb-secondary);
+}
+.markdown-body tr:last-child td {
+  border-bottom: 0;
+}
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid var(--wb-line);
+  margin: 24px 0;
+}
+@media (max-width: 540px) {
+  .markdown-body h1 {
+    font-size: 21px;
+  }
+  .markdown-body h2 {
+    font-size: 18px;
+  }
+  .markdown-body pre {
+    padding: 12px;
+  }
+  .markdown-body pre code {
+    font-size: 11px;
+  }
+}
