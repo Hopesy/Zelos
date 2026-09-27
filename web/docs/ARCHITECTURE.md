@@ -70,7 +70,9 @@ SSE 使用 `event: task`，事件有递增 `id` 和 `{ id, type, data }`。支�
 
 个人模型密钥加密存入数据库，浏览器只收到 `hasApiKey` 和 `configured`。空密钥只在服务地址与协议不变时保留旧凭据。Pi 使用每次会话的运行时凭据，不读取用户电脑已有的 Agent 配置。
 
-`POST /api/models/test` 和任务复用 `createModelRuntime`，使用已保存的模型发送一次最多 64 输出 token 的简短请求。20 秒超时、每账号 10 秒间隔、不产生任务/消息记录，错误中的 API Key 脱敏。只能由用户在设置页主动点击；保存配置不会自动调用供应商。
+`POST /api/models/test` 和任务复用 `createModelRuntime`，使用已保存的模型发送一次简短请求。Chat Completions / Anthropic 上限 64 输出 token、20 秒；Responses 上限 1024 token（包含推理）、90 秒，前端同步等待至 95 秒。每账号 10 秒间隔、不产生任务/消息记录，错误中的 API Key 脱敏。只能由用户主动触发；保存配置不会自动调用供应商。
+
+`openai-responses` 直接注册为 Pi 原生 Responses API，由 SDK 处理 SSE 语义事件、函数参数增量和 `function_call_output`。调用地址是配置的 API 根路径加 `/responses`，不通过 Chat Completions 转换。协议实现对照 [OpenAI 流式文档](https://developers.openai.com/api/docs/guides/streaming-responses) 与 [工具调用文档](https://developers.openai.com/api/docs/guides/function-calling)。
 
 `memories` 表保存每账号最多 50 条、每条最多 500 字的手动记忆；创建时对账号行加锁以约束并发上限。`GET/POST /api/memories` 与 `PATCH/DELETE /api/memories/:id` 均验证所有权。项目记忆随项目删除，不转为全局记忆。每次 Agent 运行仅载入该账号启用的全局记忆与当前项目记忆，`settings.memory=false` 时不加载。变更不会撤回已发送给模型的上下文，也不修改历史消息。账号导出包含记忆，页面切换账号会清空记忆状态并忽略旧请求的结果。
 

@@ -15,8 +15,14 @@ import {
   redactModelSecrets,
 } from "./model-headers.js";
 
+export const modelProviders = [
+  "openai-completions",
+  "openai-responses",
+  "anthropic-messages",
+] as const;
+export type ModelProvider = (typeof modelProviders)[number];
 export interface ModelConfig {
-  provider: "openai-completions" | "anthropic-messages";
+  provider: ModelProvider;
   model: string;
   baseUrl: string;
   apiKey: string;
@@ -47,10 +53,11 @@ export class ModelsService {
           options: { ...defaultModelOptions, ...row.options },
         }
       : {
-          provider:
-            process.env.AGENT_PROVIDER === "anthropic-messages"
-              ? "anthropic-messages"
-              : "openai-completions",
+          provider: modelProviders.includes(
+            process.env.AGENT_PROVIDER as ModelProvider,
+          )
+            ? (process.env.AGENT_PROVIDER as ModelProvider)
+            : "openai-completions",
           model: process.env.AGENT_MODEL || "",
           baseUrl: process.env.AGENT_BASE_URL || "https://api.openai.com/v1",
           apiKey: process.env.AGENT_API_KEY || "",
@@ -149,12 +156,15 @@ export class ModelsService {
       throw new HttpException("连接测试进行中或过于频繁，请 10 秒后重试", 429);
     this.testing.add(user);
     this.tested.set(user, now);
-    const signal = AbortSignal.timeout(20000);
+    const responses = config.provider === "openai-responses";
+    const timeoutMs = responses ? 90000 : 20000;
+    const maxTokens = responses ? 1024 : 64;
+    const signal = AbortSignal.timeout(timeoutMs);
     try {
       const runtime = await createModelRuntime(
         config,
         resolve(this.config.dataDir, "runtime", user, "connection-test"),
-        64,
+        maxTokens,
         signal,
       );
       const response = await runtime.completeSimple(
@@ -168,7 +178,7 @@ export class ModelsService {
             },
           ],
         },
-        { maxTokens: 64, signal },
+        { maxTokens, signal },
       );
       if (response.stopReason === "error" || response.stopReason === "aborted")
         throw new Error(response.errorMessage || "模型未完成响应");
@@ -186,7 +196,7 @@ export class ModelsService {
       };
     } catch (error) {
       const detail = signal.aborted
-        ? "请求超过 20 秒，请检查地址和服务状态"
+        ? `请求超过 ${timeoutMs / 1000} 秒，请检查地址和服务状态`
         : redactModelSecrets(
             error instanceof Error ? error.message : "模型调用失败",
             modelSecrets(config),

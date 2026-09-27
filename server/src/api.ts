@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AuthService, Public, type Request } from "./auth.js";
 import { Database } from "./database.js";
-import { ModelsService } from "./models.js";
+import { ModelsService, modelProviders } from "./models.js";
 import { MemoriesService } from "./memories.js";
 import { ProjectsService } from "./projects.js";
 import { FilesService } from "./files.js";
@@ -279,7 +279,7 @@ export class ApiController {
       req.user.id,
       parse(
         z.object({
-          provider: z.enum(["openai-completions", "anthropic-messages"]),
+          provider: z.enum(modelProviders),
           model: str(200),
           baseUrl: z.url().max(1000),
           apiKey: z.string().trim().max(2000).default(""),

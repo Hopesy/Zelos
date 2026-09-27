@@ -1,0 +1,108 @@
+{
+  "date": "2026-09-27T06:39:58.295Z",
+  "baseUrl": "https://l0veyou.com/v1",
+  "results": [
+    {
+      "model": "openai/gpt-6-luna",
+      "provider": "openai-responses",
+      "events": [
+        "response.created",
+        "response.in_progress",
+        "response.output_item.added",
+        "response.content_part.added",
+        "response.output_text.delta",
+        "response.output_text.done",
+        "response.content_part.done",
+        "response.output_item.done",
+        "response.completed"
+      ],
+      "text": "OK",
+      "httpStatus": 200,
+      "headersMs": 6248,
+      "status": "completed",
+      "usage": {
+        "input_tokens": 4393,
+        "input_tokens_details": {
+          "cache_write_tokens": 9,
+          "cached_tokens": 4381,
+          "web_search": 0
+        },
+        "output_tokens": 5,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 4398,
+        "cost": "0.000047735",
+        "cost_details": {
+          "prompt": "0.0000003",
+          "completion": "0.0000025",
+          "web_search": "0",
+          "input_cache_read": "0.00004381",
+          "input_cache_write": "0.000001125"
+        }
+      },
+      "ok": true,
+      "elapsedMs": 48431
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "provider": "openai-responses",
+      "events": [
+        "response.created",
+        "response.in_progress",
+        "response.output_item.added",
+        "response.content_part.added",
+        "response.output_text.delta",
+        "response.output_text.done",
+        "response.content_part.done",
+        "response.output_item.done",
+        "response.completed"
+      ],
+      "text": "OK",
+      "httpStatus": 200,
+      "headersMs": 6386,
+      "status": "completed",
+      "usage": {
+        "input_tokens": 4785,
+        "input_tokens_details": {
+          "cached_tokens": 4608,
+          "web_search": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 4787
+      },
+      "ok": true,
+      "elapsedMs": 18827
+    },
+    {
+      "model": "muse-spark-1.3",
+      "provider": "openai-responses",
+      "events": [
+        "response.created",
+        "response.in_progress",
+        "response.output_item.added",
+        "response.incomplete"
+      ],
+      "text": "",
+      "httpStatus": 200,
+      "headersMs": 5910,
+      "status": "incomplete",
+      "usage": {
+        "input_tokens": 5045,
+        "output_tokens": 128,
+        "total_tokens": 5173,
+        "input_tokens_details": {
+          "cached_tokens": 4977
+        },
+        "output_tokens_details": {
+          "reasoning_tokens": 125
+        }
+      },
+      "ok": false,
+      "elapsedMs": 6091
+    }
+  ]
+}

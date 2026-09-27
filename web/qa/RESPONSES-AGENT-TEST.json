@@ -1,0 +1,8 @@
+{
+  "date": "2026-09-27T06:44:56.804Z",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "provider": "openai-responses",
+  "checks": [],
+  "error": "连接测试失败：zelos API error (502): 502 status code (no body)",
+  "status": "failed"
+}

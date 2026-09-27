@@ -1,0 +1,42 @@
+{
+  "date": "2026-09-27T06:46:31.663Z",
+  "model": "openai/gpt-6-luna",
+  "provider": "openai-responses",
+  "requests": [
+    {
+      "url": "https://l0veyou.com/v1/responses",
+      "userAgent": "node",
+      "accept": "application/json",
+      "bodyFields": [
+        "model",
+        "input",
+        "stream",
+        "store",
+        "max_output_tokens"
+      ],
+      "model": "openai/gpt-6-luna",
+      "maxOutputTokens": 1024,
+      "stream": true,
+      "httpStatus": 502
+    }
+  ],
+  "stopReason": "error",
+  "text": "",
+  "usage": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "totalTokens": 0,
+    "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "total": 0
+    }
+  },
+  "error": "zelos API error (502): 502 status code (no body)",
+  "ok": false,
+  "elapsedMs": 7266
+}

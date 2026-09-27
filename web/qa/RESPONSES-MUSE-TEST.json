@@ -1,0 +1,17 @@
+{
+  "date": "2026-09-27T06:46:15.680Z",
+  "baseUrl": "https://l0veyou.com/v1",
+  "results": [
+    {
+      "model": "muse-spark-1.3",
+      "provider": "openai-responses",
+      "events": [],
+      "text": "",
+      "httpStatus": 200,
+      "headersMs": 15229,
+      "ok": false,
+      "error": "The operation was aborted due to timeout",
+      "elapsedMs": 90010
+    }
+  ]
+}

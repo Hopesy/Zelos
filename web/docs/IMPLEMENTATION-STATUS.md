@@ -44,7 +44,7 @@
 
 ## 验证记录
 
-- `npm test`：前端 7 项、后端 92 项通过（计数含父测试）。新增原生技能包、视觉图片协议、等待问题与历史分支、预览授权、自定义请求头与脱敏；旧备份缺少新增列时仍可恢复。
+- `npm test`：前端 7 项、后端 96 项通过（计数含父测试）。新增 Responses 原生流式与工具回传、原生技能包、视觉图片协议、等待问题与历史分支、预览授权、自定义请求头与脱敏；旧备份缺少新增列时仍可恢复。
 - `npm run test:sandbox`：7 项通过（含父测试），使用真实 Docker、Python/JavaScript/Shell、Chromium、LibreOffice；覆盖网络/文件限制与取消后容器回收。
 - `npm run test:workspaces`：9 项通过；`npm run test:render`：3 项通过（均含父测试）。验证实际 npm 安装、本地 Git、跨命令文件、预览与双视口截图、文件写入冻结、大输出完整性、停止/重启，以及实际渲染失败后修改再检查。
 - `npm run build`：Vue 与服务端 TypeScript 通过。业务镜像和运行镜像已成功构建。

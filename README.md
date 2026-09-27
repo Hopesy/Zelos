@@ -14,7 +14,7 @@ npm run dev
 打开 http://127.0.0.1:5173/ 。前端将 `/api` 代理到 3000 端口。开发环境默认使用 PGlite（内嵌 PostgreSQL），无需启动 Docker。
 
 1. 点击左下角「登录」，首次运行会创建第一个账号；后续公开注册默认关闭。
-2. 在「设置 → 模型」填写接口协议、API 地址、模型 ID 和 API Key，保存后点击「测试连接」。测试实际发起一次最多 64 输出 token 的简短请求，可能产生少量模型费用。支持 OpenAI Chat Completions 兼容接口与 Anthropic Messages。
+2. 在「设置 → 模型」填写接口协议、API 地址、模型 ID 和 API Key，保存后点击「测试连接」。支持 OpenAI Chat Completions、Responses 兼容接口与 Anthropic Messages。连接测试实际调用模型，通常最多 64 输出 token；Responses 最多 1024 token（包含推理），等待上限 90 秒，可能产生少量模型费用。
 3. 创建项目、添加项目指令、上传 PDF / DOCX / XLSX / PPTX / 文本资料，然后发送任务。输入框支持最多 10 个附件，也可从资料库搜索选择；对话中可查看实时输出、工具执行、生成文件和失败原因。
 4. 可要求生成原生 Word、Excel、PowerPoint；在任务页直接预览文字、下载可编辑原文件，或再次附加到任务。在「设置 → 记忆与进化」维护全局或项目记忆。
 
@@ -74,9 +74,9 @@ npm test
 npm run build
 ```
 
-当前自动测试：前端 7 项、后端 92 项通过（计数含父测试）。真实运行环境检查：`npm run test:sandbox` 7 项、`npm run test:workspaces` 9 项、`npm run test:render` 3 项通过。构建 `zelos-app:0.1.0` 并拉取 `postgres:17-bookworm` 后，可运行 `npm run test:production`，使用自动清理的临时环境检查镜像启动、任务工作空间卷挂载、PDF/OCR、搜索、通知、调度预览、重启持久化与完整加密备份恢复。已在本机 Docker 完成；正式云域名与 HTTPS 尚未部署。
+当前自动测试：前端 7 项、后端 96 项通过（计数含父测试），含 Responses 原生流式、工具回传、追问和错误脱敏。真实运行环境检查：`npm run test:sandbox` 7 项、`npm run test:workspaces` 9 项、`npm run test:render` 3 项通过。构建 `zelos-app:0.1.0` 并拉取 `postgres:17-bookworm` 后，可运行 `npm run test:production`，使用自动清理的临时环境检查镜像启动、任务工作空间卷挂载、PDF/OCR、搜索、通知、调度预览、重启持久化与完整加密备份恢复。已在本机 Docker 完成；正式云域名与 HTTPS 尚未部署。
 
-后端集成测试使用临时数据库与本地模型协议服务器，**实际执行 Pi SDK**，覆盖 OpenAI 兼容与 Anthropic Messages 两种协议，以及鉴权、归属校验、上传下载、工具生成文件、流式事件重放、追问、停止、错误、定时去重、重启中断和密码更新。不会调用收费模型。前端测试检查旧数据备份、服务端身份、提交失败、退出清理和异步账号切换。
+后端集成测试使用临时数据库与本地模型协议服务器，**实际执行 Pi SDK**，覆盖 OpenAI Chat Completions、Responses 与 Anthropic Messages 三种协议，以及鉴权、归属校验、上传下载、工具生成文件、流式事件重放、追问、停止、错误、定时去重、重启中断和密码更新。不会调用收费模型。前端测试检查旧数据备份、服务端身份、提交失败、退出清理和异步账号切换。
 
 可选浏览器验收环境：在 `server` 运行 `node test/ui-server.mjs`，访问 http://127.0.0.1:3001/ 。仅此独立测试环境提供 `qa@zelos.test` / `Zelos-UI-test-only-2026` 和本地协议测试模型。它使用临时目录，不接触正式数据，不能作为生产启动方式。
 

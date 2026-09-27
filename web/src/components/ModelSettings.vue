@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, watch, computed, onBeforeUnmount } from "vue";
 import { useZelos } from "@/stores/zelos";
-import { post } from "@/lib/api";
+import { api, post } from "@/lib/api";
 const zelos = useZelos(),
   busy = ref(false),
   error = ref(""),
@@ -123,8 +123,14 @@ async function testConnection() {
   error.value = "";
   testResult.value = "";
   try {
-    const result = await post<{ latencyMs: number; model: string }>(
+    const result = await api<{ latencyMs: number; model: string }>(
       "/models/test",
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(
+          form.provider === "openai-responses" ? 95000 : 30000,
+        ),
+      },
     );
     if (current === generation)
       testResult.value = `连接成功 · ${result.model} · ${(result.latencyMs / 1000).toFixed(2)} 秒`;
@@ -159,6 +165,7 @@ async function testConnection() {
               OpenAI 兼容（Chat Completions）
             </option>
             <option value="anthropic-messages">Anthropic Messages</option>
+            <option value="openai-responses">OpenAI 兼容（Responses）</option>
           </select></label
         >
         <label class="field-label"
@@ -187,6 +194,10 @@ async function testConnection() {
         /></label>
         <p class="muted text-xs">
           密钥加密保存在服务端。更换服务地址后，请重新填写密钥。
+        </p>
+        <p v-if="form.provider === 'openai-responses'" class="muted text-xs">
+          API 地址填写服务根路径（例如 https://api.example.com/v1），系统会调用
+          /responses，支持流式输出和工具调用。
         </p>
         <details class="model-advanced">
           <summary>
@@ -300,8 +311,13 @@ async function testConnection() {
         {{ testResult }}
       </p>
       <p class="muted text-xs">
-        连接测试使用已保存的配置，发起一次最多 64 个输出 token
-        的请求，可能产生少量模型费用。
+        连接测试使用已保存的配置，发起一次最多
+        {{ form.provider === "openai-responses" ? 1024 : 64 }} 个输出 token
+        的请求，可能产生少量模型费用。{{
+          form.provider === "openai-responses"
+            ? "Responses 测试最多等待 90 秒，输出额度包含模型推理。"
+            : ""
+        }}
       </p>
       <p v-if="dirty && zelos.modelConfig.configured" class="muted text-xs">
         配置已修改，请保存后测试。
