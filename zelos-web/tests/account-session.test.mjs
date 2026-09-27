@@ -1,0 +1,156 @@
+import test, { beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createPinia, setActivePinia } from "pinia";
+import { useZelos } from "../src/stores/zelos.ts";
+let storage;
+function fresh() {
+  setActivePinia(createPinia());
+  const store = useZelos();
+  store.notify = () => {};
+  return store;
+}
+beforeEach(() => {
+  storage = new Map();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, String(value)),
+    },
+  });
+});
+test("prototype login and tasks cannot impersonate a server account; old work is backed up", () => {
+  const legacy = {
+    authenticated: true,
+    settings: { theme: "dark", nickname: "Prototype" },
+    tasks: [{ id: "demo" }],
+    projects: [{ id: "old-project" }],
+  };
+  storage.set("zelos-web-v1", JSON.stringify(legacy));
+  const store = fresh();
+  store.restore();
+  store.persist();
+  assert.equal(store.authenticated, false);
+  assert.equal(store.settings.theme, "dark");
+  assert.equal(store.tasks.length, 0);
+  assert.deepEqual(
+    JSON.parse(storage.get("zelos-prototype-backup-v1")),
+    legacy,
+  );
+  assert.equal(
+    JSON.parse(storage.get("zelos-web-v1")).authenticated,
+    undefined,
+  );
+});
+test("malformed browser preferences do not prevent startup", () => {
+  storage.set("zelos-web-v1", "bad-json");
+  const store = fresh();
+  assert.doesNotThrow(() => store.restore());
+  assert.equal(store.authenticated, false);
+});
+test("a failed task request never creates a fake task", async () => {
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ message: "Configure model first" }), {
+      status: 400,
+    });
+  const store = fresh();
+  await assert.rejects(store.createTask("real work"), /Configure model/);
+  assert.equal(store.tasks.length, 0);
+});
+test("successful task requests use the server identity and include attachments", async () => {
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, body: JSON.parse(options.body) };
+    return new Response(
+      JSON.stringify({ id: "server-task", title: "work", status: "queued" }),
+    );
+  };
+  const store = fresh();
+  assert.equal(
+    await store.createTask("work", "project-id", ["file-id"]),
+    "server-task",
+  );
+  assert.equal(request.url, "/api/tasks");
+  assert.deepEqual(request.body.fileIds, ["file-id"]);
+  assert.ok(request.body.idempotencyKey);
+  assert.equal(store.tasks[0].status, "queued");
+});
+test("upload and task responses cannot restore a previous account after a switch", async () => {
+  for (const action of ["upload", "createTask"]) {
+    const store = fresh();
+    store.acceptUser({
+      id: "owner-a",
+      email: "a@example.test",
+      name: "A",
+      settings: {},
+    });
+    let release;
+    globalThis.fetch = () =>
+      new Promise((resolve) => {
+        release = resolve;
+      });
+    const pending =
+      action === "upload"
+        ? store.upload(new File(["private"], "private.txt"))
+        : store.createTask("private task");
+    store.acceptUser({
+      id: "owner-b",
+      email: "b@example.test",
+      name: "B",
+      settings: {},
+    });
+    release(
+      new Response(
+        JSON.stringify({
+          id: "previous-owner-record",
+          name: "private.txt",
+          status: "queued",
+        }),
+      ),
+    );
+    await assert.rejects(pending, /账号已切换/);
+    assert.equal(store.files.length, 0);
+    assert.equal(store.tasks.length, 0);
+  }
+});
+test("logout clears all account-specific data but keeps local appearance", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true }));
+  const store = fresh();
+  store.acceptUser({
+    id: "owner",
+    email: "owner@example.test",
+    name: "Owner",
+    settings: {},
+  });
+  store.settings.theme = "dark";
+  store.tasks = [{ id: "private" }];
+  store.userSkills = [{ id: "private" }];
+  store.files = [{ id: "private" }];
+  await store.signOut();
+  assert.equal(store.authenticated, false);
+  assert.equal(store.tasks.length, 0);
+  assert.equal(store.files.length, 0);
+  assert.equal(store.userSkills.length, 0);
+  assert.equal(store.settings.theme, "dark");
+});
+test("an in-flight refresh cannot restore another account after logout", async () => {
+  const releases = [];
+  globalThis.fetch = async () =>
+    new Promise((resolve) =>
+      releases.push(() => resolve(new Response(JSON.stringify([])))),
+    );
+  const store = fresh();
+  store.acceptUser({
+    id: "owner",
+    email: "owner@example.test",
+    name: "Owner",
+    settings: {},
+  });
+  const pending = store.refresh();
+  store.clearAccount();
+  for (const release of releases) release();
+  await pending;
+  assert.equal(store.authenticated, false);
+  assert.equal(store.tasks.length, 0);
+  assert.equal(store.modelConfig.configured, false);
+});

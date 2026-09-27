@@ -1,0 +1,285 @@
+{
+  "date": "2026-09-26T16:59:25.823Z",
+  "environment": "isolated Pi SDK + deterministic local model",
+  "routes": [
+    {
+      "route": "/",
+      "headings": [
+        "Zelos, 我帮你"
+      ],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 1884
+    },
+    {
+      "route": "/assistant",
+      "headings": [],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 1471
+    },
+    {
+      "route": "/projects",
+      "headings": [
+        "项目",
+        "我的项目",
+        "从模板创建"
+      ],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 1793
+    },
+    {
+      "route": "/market/experts",
+      "headings": [
+        "精选场景"
+      ],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 4029
+    },
+    {
+      "route": "/market/skills",
+      "headings": [
+        "精选技能"
+      ],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 3552
+    },
+    {
+      "route": "/market/connectors",
+      "headings": [],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 3810
+    },
+    {
+      "route": "/schedules",
+      "headings": [],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 1663
+    },
+    {
+      "route": "/library",
+      "headings": [
+        "资料库",
+        "全部资料"
+      ],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 2088
+    },
+    {
+      "route": "/artifacts",
+      "headings": [],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 2146
+    },
+    {
+      "route": "/tools",
+      "headings": [
+        "工具工作台",
+        "扫描识别",
+        "执行记录"
+      ],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 2118
+    },
+    {
+      "route": "/inspiration",
+      "headings": [
+        "灵感"
+      ],
+      "overflow": false,
+      "width": 1528,
+      "domCharacters": 4305
+    },
+    {
+      "route": "/search",
+      "bodySearchPassed": true,
+      "overflow": false
+    },
+    {
+      "route": "/settings/general",
+      "headings": [
+        "常规",
+        "任务执行"
+      ],
+      "overflow": false,
+      "domCharacters": 1324
+    },
+    {
+      "route": "/settings/profile",
+      "headings": [
+        "功能验收"
+      ],
+      "overflow": false,
+      "domCharacters": 1018
+    },
+    {
+      "route": "/settings/plan",
+      "headings": [
+        "用量与记录"
+      ],
+      "overflow": false,
+      "domCharacters": 1151
+    },
+    {
+      "route": "/settings/appearance",
+      "headings": [],
+      "overflow": false,
+      "domCharacters": 1476
+    },
+    {
+      "route": "/settings/shortcuts",
+      "headings": [],
+      "overflow": false,
+      "domCharacters": 1165
+    },
+    {
+      "route": "/settings/personalization",
+      "headings": [],
+      "overflow": false,
+      "domCharacters": 1117
+    },
+    {
+      "route": "/settings/memory",
+      "headings": [
+        "长期记忆"
+      ],
+      "overflow": false,
+      "domCharacters": 1259
+    },
+    {
+      "route": "/settings/agents",
+      "headings": [
+        "Zelos Agent"
+      ],
+      "overflow": false,
+      "domCharacters": 1600
+    },
+    {
+      "route": "/settings/models",
+      "headings": [
+        "模型服务"
+      ],
+      "overflow": false,
+      "domCharacters": 1540
+    },
+    {
+      "route": "/settings/services",
+      "headings": [
+        "扩展服务"
+      ],
+      "overflow": false,
+      "domCharacters": 1083
+    },
+    {
+      "route": "/settings/teams",
+      "headings": [
+        "团队协作"
+      ],
+      "overflow": false,
+      "domCharacters": 996
+    },
+    {
+      "route": "/settings/assistant",
+      "headings": [],
+      "overflow": false,
+      "domCharacters": 1176
+    },
+    {
+      "route": "/settings/data",
+      "headings": [
+        "账号数据"
+      ],
+      "overflow": false,
+      "domCharacters": 1206
+    },
+    {
+      "route": "/settings/apps",
+      "headings": [
+        "已启用的提示词"
+      ],
+      "overflow": false,
+      "domCharacters": 926
+    },
+    {
+      "route": "/settings/security",
+      "headings": [
+        "账号安全",
+        "修改密码",
+        "账号恢复码"
+      ],
+      "overflow": false,
+      "domCharacters": 1311
+    },
+    {
+      "route": "/settings/about",
+      "headings": [],
+      "overflow": false,
+      "domCharacters": 1115
+    },
+    {
+      "route": "/settings/help",
+      "headings": [
+        "开始使用 Zelos"
+      ],
+      "overflow": false,
+      "domCharacters": 1211
+    },
+    {
+      "route": "/projects/:id",
+      "tab": "计划",
+      "domCharacters": 2411
+    },
+    {
+      "route": "/projects/:id",
+      "tab": "任务",
+      "domCharacters": 2329
+    },
+    {
+      "route": "/projects/:id",
+      "tab": "资产",
+      "domCharacters": 2424
+    },
+    {
+      "route": "http://127.0.0.1:3001/#/task/d293f2ff-2a99-46a7-ba97-1f57bb02bb70",
+      "action": "停止后继续执行",
+      "passed": true,
+      "evidence": "保留原交付文件 da273479-d2b5-4531-a857-7f26b646c56b，恢复轮次仅回读，没有重复写入；计划 3/3、完成核验。"
+    },
+    {
+      "route": "/task/:id",
+      "action": "完成后自动收起并停止动画",
+      "animation": "none",
+      "detailsInert": true,
+      "expanded": "false",
+      "overflow": false,
+      "state": "执行完成"
+    }
+  ],
+  "motion": {
+    "liveOrb": "orb-breathe",
+    "liveRing": "orbit",
+    "reducedMotion": "none",
+    "phase": "concurrent crossfade with stable grid height",
+    "composerOverlap": false,
+    "mobileViewport": {
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": false
+    }
+  },
+  "functionalChecks": [
+    "运行中追加要求被保存与处理",
+    "修改 Agent 预算后刷新保留",
+    "文件正文关键词搜索命中",
+    "中断恢复使用原成果文件并完成回读核验"
+  ],
+  "consoleWarningsAndErrors": []
+}

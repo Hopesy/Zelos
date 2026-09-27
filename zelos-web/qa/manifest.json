@@ -1,0 +1,502 @@
+[
+  {
+    "id": "01-home-code",
+    "group": "主页面与输入组件",
+    "note": "初始主页面：代码开发选中，左侧导航展开，客户端版本5.6.2，任务列表初始为空",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/01-home-code.png",
+    "replica": "screenshots/01-home-code.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "02-home-office",
+    "group": "主页面与输入组件",
+    "note": "日常办公：文档处理、金融服务、数据分析及可视化、个人工作台、幻灯片等场景胶囊",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/02-home-office.png",
+    "replica": "screenshots/02-home-office.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "03-home-design",
+    "group": "主页面与输入组件",
+    "note": "设计创意主页面：生成图片/视频、品牌设计、视觉海报、运营海报、PPT；输入区增加 AI 生图与设计风格",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/03-home-design.png",
+    "replica": "screenshots/03-home-design.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "04-home-context-menu",
+    "group": "主页面与输入组件",
+    "note": "添加菜单：文件、模式、专家、技能、连接器；白色圆角浮层、组分隔线、右侧箭头",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/04-home-context-menu.png",
+    "replica": "screenshots/04-home-context-menu.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "05-home-model-picker",
+    "group": "主页面与输入组件",
+    "note": "模型选择浮层：图标+名称+标签+倍率+绿色勾选，约340宽，上开菜单，滚动列表",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/05-home-model-picker.png",
+    "replica": "screenshots/05-home-model-picker.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "06-assistant",
+    "group": "助理、项目与会话",
+    "note": "本地助理未连接空态；标题与连接提示横排，底部固定输入框",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/06-assistant.png",
+    "replica": "screenshots/06-assistant.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "07-projects",
+    "group": "助理、项目与会话",
+    "note": "项目列表：左标题右黑白插画，黑色主按钮，我的项目与双列模板卡片",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/07-projects.png",
+    "replica": "screenshots/07-projects.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "08-project-activity",
+    "group": "助理、项目与会话",
+    "note": "项目详情动态页：面包屑、下划线页签、动态列表、右侧配置卡片，底部输入区",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/08-project-activity.png",
+    "replica": "screenshots/08-project-activity.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "09-project-plan-table",
+    "group": "助理、项目与会话",
+    "note": "计划表格：细网格、紧凑行高、浅灰状态胶囊、绿色完成图标",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/09-project-plan-table.png",
+    "replica": "screenshots/09-project-plan-table.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "10-project-plan-board",
+    "group": "助理、项目与会话",
+    "note": "计划看板：浅灰列底、白色卡片、标签与头像、横向滚动",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/10-project-plan-board.png",
+    "replica": "screenshots/10-project-plan-board.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "11-project-tasks",
+    "group": "助理、项目与会话",
+    "note": "项目任务页：筛选、搜索、横向任务条目、叠放头像",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/11-project-tasks.png",
+    "replica": "screenshots/11-project-tasks.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "12-project-assets",
+    "group": "助理、项目与会话",
+    "note": "项目资产：文件类型彩色图标、表头、列表、筛选与搜索",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/12-project-assets.png",
+    "replica": "screenshots/12-project-assets.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "13-task-conversation",
+    "group": "助理、项目与会话",
+    "note": "已有示例任务：Markdown表格、产物卡片、操作图标、引用文件胶囊、可发送黑色按钮（保留原有草稿）",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/13-task-conversation.png",
+    "replica": "screenshots/13-task-conversation.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "14-experts-market",
+    "group": "能力市场",
+    "note": "专家市场：顶部三级入口，精选场景横向卡片，专家/专家团切换，分类条，三列专家卡",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/14-experts-market.png",
+    "replica": "screenshots/14-experts-market.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "15-expert-detail",
+    "group": "能力市场",
+    "note": "专家详情居中弹窗：头像、20px级标题、使用量、黑CTA、标签、浅灰示例问题列表、遮罩",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/15-expert-detail.png",
+    "replica": "screenshots/15-expert-detail.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "16-skills-market",
+    "group": "能力市场",
+    "note": "技能市场：三列卡片、右上加号、精选与推荐分区，顶部搜索/已安装/添加技能",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/16-skills-market.png",
+    "replica": "screenshots/16-skills-market.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "17-connectors",
+    "group": "能力市场",
+    "note": "连接器：三列图标卡片，说明两行省略；顶部搜索与自定义入口",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/17-connectors.png",
+    "replica": "screenshots/17-connectors.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "18-scheduled-tasks",
+    "group": "定时任务",
+    "note": "定时任务数据返回前的空态模板布局；随后返回已有暂停任务，不能据此认定用户无任务",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/18-scheduled-tasks.png",
+    "replica": "screenshots/18-scheduled-tasks.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "19-scheduled-list",
+    "group": "定时任务",
+    "note": "定时任务加载完成：搜索、刷新、批量管理、添加按钮；状态分组与单行任务",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/19-scheduled-list.png",
+    "replica": "screenshots/19-scheduled-list.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "20-schedule-create-dialog",
+    "group": "定时任务",
+    "note": "添加定时任务表单：800宽弹窗，标签上置、嵌入输入大卡、频率/有效期、开关、右下按钮",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/20-schedule-create-dialog.png",
+    "replica": "screenshots/20-schedule-create-dialog.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "21-schedule-history",
+    "group": "定时任务",
+    "note": "运行记录空态：工具栏靠右、中央灰线性图标与说明",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/21-schedule-history.png",
+    "replica": "screenshots/21-schedule-history.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "22-library-recent",
+    "group": "资料库与集成",
+    "note": "资料库：增加二级侧栏，最近/本地产物/我的资料/团队空间，容量栏固定底部，内容列表与引导卡",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/22-library-recent.png",
+    "replica": "screenshots/22-library-recent.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "23-local-artifacts",
+    "group": "资料库与集成",
+    "note": "本地产物空态：二级侧栏消失，返回按钮、类型筛选、搜索、收藏复选框",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/23-local-artifacts.png",
+    "replica": "screenshots/23-local-artifacts.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "24-more-menu",
+    "group": "资料库与集成",
+    "note": "更多导航弹层：我的邮箱、腾讯文档、ima、乐享知识库、灵感",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/24-more-menu.png",
+    "replica": "screenshots/24-more-menu.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "25-inspiration",
+    "group": "资料库与集成",
+    "note": "灵感：四列缩略图模板卡、分类条、搜索、收藏，预览占卡片上半部",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/25-inspiration.png",
+    "replica": "screenshots/25-inspiration.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "26-tencent-docs-gate",
+    "group": "资料库与集成",
+    "note": "腾讯文档未连接入口：品牌对接图标、标题说明、权限说明卡、整行黑按钮（仅观察，未授权）",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/26-tencent-docs-gate.png",
+    "replica": "screenshots/26-tencent-docs-gate.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "27-ima-gate",
+    "group": "资料库与集成",
+    "note": "ima未连接入口：复用集成授权引导页面模板",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/27-ima-gate.png",
+    "replica": "screenshots/27-ima-gate.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "28-lexiang-gate",
+    "group": "资料库与集成",
+    "note": "乐享知识库未连接入口：居中窄内容区，绿色连接箭头，权限说明与CTA",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/28-lexiang-gate.png",
+    "replica": "screenshots/28-lexiang-gate.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "29-mail-gate",
+    "group": "资料库与集成",
+    "note": "智能体邮箱开通入口：标题说明与横向灰底卡、复选条款、黑色确认按钮，未开通",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/29-mail-gate.png",
+    "replica": "screenshots/29-mail-gate.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "30-account-menu",
+    "group": "账户与设置",
+    "note": "用户菜单：320宽高浮层、分组线、图标、快捷键提示、积分/升级信息",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/30-account-menu.png",
+    "replica": "screenshots/30-account-menu.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "31-settings-general",
+    "group": "账户与设置",
+    "note": "独立设置窗口902×680：左侧分组导航、浅灰底、白色设置分组卡、标签说明左/控件右",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/31-settings-general.png",
+    "replica": "screenshots/31-settings-general.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "32-settings-appearance",
+    "group": "账户与设置",
+    "note": "外观：大预览、主题缩略图网格、选中双描边，浅色/深色及主题皮肤",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/32-settings-appearance.png",
+    "replica": "screenshots/32-settings-appearance.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "33-settings-shortcuts",
+    "group": "账户与设置",
+    "note": "快捷键：顶部搜索、三列表格、细分隔线、键帽标签、操作列",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/33-settings-shortcuts.png",
+    "replica": "screenshots/33-settings-shortcuts.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "34-settings-personalization",
+    "group": "账户与设置",
+    "note": "个性化：开关设置卡、自定义指令大文本框、计数器、称呼与身份可编辑行",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/34-settings-personalization.png",
+    "replica": "screenshots/34-settings-personalization.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "35-settings-memory",
+    "group": "账户与设置",
+    "note": "记忆与进化：说明段落、两个白色设置卡，绿色启用开关、导入操作",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/35-settings-memory.png",
+    "replica": "screenshots/35-settings-memory.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "36-settings-agents",
+    "group": "账户与设置",
+    "note": "智能体：状态文字与次按钮，危险操作使用红色文字细描边",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/36-settings-agents.png",
+    "replica": "screenshots/36-settings-agents.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "37-settings-models",
+    "group": "账户与设置",
+    "note": "模型设置空态：单个自定义模型设置卡、说明与添加按钮；没有打开凭据表单",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/37-settings-models.png",
+    "replica": "screenshots/37-settings-models.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "38-settings-assistant",
+    "group": "账户与设置",
+    "note": "助理设置：两列远程通道卡，平台图标与右上黑色连接按钮，卡片正文两行",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/38-settings-assistant.png",
+    "replica": "screenshots/38-settings-assistant.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "39-settings-data",
+    "group": "账户与设置",
+    "note": "数据管理：横排页签，分享文件/分享任务/应用/归档任务，白卡空态",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/39-settings-data.png",
+    "replica": "screenshots/39-settings-data.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "40-settings-apps",
+    "group": "账户与设置",
+    "note": "应用管理：Buddy应用/第三方应用页签，顶部说明与配置指南，中央空态",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/40-settings-apps.png",
+    "replica": "screenshots/40-settings-apps.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "41-settings-security",
+    "group": "账户与设置",
+    "note": "安全中心只读：分组卡、说明、导航箭头、开关、容量输入与绿色状态标签，未变更设置",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/41-settings-security.png",
+    "replica": "screenshots/41-settings-security.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "42-settings-about",
+    "group": "账户与设置",
+    "note": "关于：版本/检查更新/官网卡、三列官方渠道二维码、底部隐私与条款",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/42-settings-about.png",
+    "replica": "screenshots/42-settings-about.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "43-settings-profile",
+    "group": "账户与设置",
+    "note": "个人主页：头像+名称+账户类型横卡、管理中心、独立整行退出按钮",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/43-settings-profile.png",
+    "replica": "screenshots/43-settings-profile.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "44-settings-plan",
+    "group": "账户与设置",
+    "note": "套餐与积分：大数字总览、三列指标、明细卡与水平进度条，不包含购买流程",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/44-settings-plan.png",
+    "replica": "screenshots/44-settings-plan.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "45-settings-dark",
+    "group": "主题、应用与搜索",
+    "note": "深色外观：黑灰背景、白色文字、浅色选中边框，彩色皮肤缩略图保留",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/45-settings-dark.png",
+    "replica": "screenshots/45-settings-dark.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "46-home-dark",
+    "group": "主题、应用与搜索",
+    "note": "深色主页面：深侧栏/更深画布/浅一阶输入卡，品牌绿保留，场景选中变中灰而非纯白",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/46-home-dark.png",
+    "replica": "screenshots/46-home-dark.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "47-settings-general-dark",
+    "group": "主题、应用与搜索",
+    "note": "深色通用设置：深画布、#1f1f1f附近分组卡、浅色文字与绿色开关",
+    "width": 902,
+    "height": 680,
+    "reference": "reference/47-settings-general-dark.png",
+    "replica": "screenshots/47-settings-general-dark.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "48-discover-apps",
+    "group": "主题、应用与搜索",
+    "note": "发现应用：240宽小浮层、应用logo+标题+副标题、探索更多底部入口",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/48-discover-apps.png",
+    "replica": "screenshots/48-discover-apps.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "49-global-search",
+    "group": "主题、应用与搜索",
+    "note": "全局搜索独立窗口：顶部大搜索框，下划线分类tab，中央空态，底部键盘指引",
+    "width": 787,
+    "height": 634,
+    "reference": "reference/49-global-search.png",
+    "replica": "screenshots/49-global-search.jpg",
+    "dimensionsMatch": true
+  },
+  {
+    "id": "50-home-sidebar-collapsed",
+    "group": "主题、应用与搜索",
+    "note": "主页面收起侧栏：输入模块保持约800宽，改为全窗居中；顶部补充新建图标",
+    "width": 1200,
+    "height": 800,
+    "reference": "reference/50-home-sidebar-collapsed.png",
+    "replica": "screenshots/50-home-sidebar-collapsed.jpg",
+    "dimensionsMatch": true
+  }
+]

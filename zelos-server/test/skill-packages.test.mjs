@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp,rm,readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+test('native skill packages: validation, isolation, Pi expansion and immutable run snapshots',{timeout:60000},async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'zelos-skills-'));Object.assign(process.env,{DATA_DIR:dir,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'skill-fixture',AGENT_API_KEY:'fixture-skills-only',AGENT_PROVIDER:'openai-completions'});
+  let requests=[];
+  const remote=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);requests.push(input);const n=input.messages.flatMap(m=>m.tool_calls||[]).length;
+    const text=input.messages.map(m=>typeof m.content==='string'?m.content:(m.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n')).join('\n');
+    const location=text.match(/location="([^"]+SKILL.md)"/)?.[1];
+    const name=n===0?'read_file':'finish_task',args=n===0?{path:location?.replace(/SKILL.md$/,'references/checks.md')}:{outcome:'completed',summary:'原生技能与参考资料已载入',checks:[{label:'参考资料',passed:true,evidence:'已读取 reference-evidence-73'}]};
+    const delta=n<2?{role:'assistant',tool_calls:[{index:0,id:randomUUID(),type:'function',function:{name,arguments:JSON.stringify(args)}}]}:{role:'assistant',content:'技能执行完成'};
+    res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:'skill',object:'chat.completion.chunk',model:'skill-fixture',created:1,choices:[{index:0,delta,finish_reason:delta.tool_calls?'tool_calls':'stop'}]})}\n\ndata: [DONE]\n\n`);
+  });await new Promise(r=>remote.listen(0,'127.0.0.1',r));process.env.AGENT_BASE_URL=`http://127.0.0.1:${remote.address().port}/v1`;
+  const {createApp}=await import('../dist/app.js'),{SkillPackagesService}=await import('../dist/skill-packages.js');let app=await createApp(true),server=app.getHttpAdapter().getInstance(),cookie='';
+  const api=async(method,url,payload,auth=cookie)=>{const r=await server.inject({method,url:'/api'+url,payload,headers:{cookie:auth}});return {status:r.statusCode,data:r.json(),cookie:r.cookies.map(c=>c.name+'='+c.value).join('; ')};};
+  const file=(path,text)=>({path,data:Buffer.from(text).toString('base64')});
+  const files=[file('SKILL.md','---\nname: report-review\ndescription: Review reports using the bundled checklist\n---\nRead references/checks.md before reviewing. Native-body-marker.\n'),file('references/checks.md','reference-evidence-73'),file('scripts/check.py','print("reference-evidence-73")')];let installed,owner,other;
+  try {
+    owner=await api('POST','/auth/register',{email:'skills@test.example',password:'Skills-test-only-2026',name:'Skills'});cookie=owner.cookie;
+    other=await api('POST','/auth/register',{email:'skills-other@test.example',password:'Skills-test-only-2026',name:'Other'},'');
+    await t.test('imports actual SKILL.md and resources with owner isolation',async()=>{installed=await api('POST','/skill-packages',{name:'report-review',files});assert.equal(installed.status,201,JSON.stringify(installed.data));assert.equal(installed.data.native,true);assert.equal((await api('GET','/skill-packages/'+installed.data.id)).data.package_files.length,3);assert.equal((await api('GET','/skill-packages/'+installed.data.id,undefined,other.cookie)).status,404);assert.equal((await api('GET','/skills')).data[0].native,true);});
+    await t.test('rejects traversal, case collisions, invalid manifest and size abuse',async()=>{
+      for(const bad of [[...files,file('../escape','bad')],[...files,file('skill.md','duplicate')],[file('SKILL.md','no frontmatter')],[...files,file('huge.txt','x'.repeat(1024*1024))]])assert.equal((await api('POST','/skill-packages',{name:'report-review',files:bad})).status,400);
+    });
+    await t.test('Pi expands slash skill command and reads the real bundled reference',async()=>{
+      const task=(await api('POST','/tasks',{prompt:'/skill:report-review 请核对报告',idempotencyKey:randomUUID()})).data;let done;
+      for(let n=0;n<400;n++){done=(await api('GET','/tasks/'+task.id)).data;if(!['queued','running'].includes(done.status))break;await delay(30);}
+      assert.equal(done.status,'completed',done.error);assert.ok(JSON.stringify(requests[0].messages).includes('Native-body-marker'));assert.ok(JSON.stringify(requests.at(-1).messages).includes('reference-evidence-73'));
+      assert.ok(done.events.some(e=>e.type==='tool_end'&&e.data.name==='read_file'&&!e.data.error&&e.data.output.text.includes('reference-evidence-73')), JSON.stringify(done.events.filter(e=>['tool_start','tool_end'].includes(e.type))));
+    });
+    await t.test('updating or disabling skills does not rewrite a running snapshot; restart keeps packages',async()=>{
+      const root=join(dir,'snapshots');const first=await app.get(SkillPackagesService).forTask(owner.data.id,root,randomUUID());const original=await readFile(first.skills[0].filePath,'utf8');
+      const updated=files.map(f=>f.path==='SKILL.md'?file('SKILL.md',Buffer.from(f.data,'base64').toString().replace('Native-body-marker','Updated-marker')):f);
+      assert.equal((await api('POST','/skill-packages',{name:'report-review',files:updated})).status,201);assert.equal(await readFile(first.skills[0].filePath,'utf8'),original);
+      await api('PATCH','/skill-packages/'+installed.data.id,{enabled:false});assert.equal((await app.get(SkillPackagesService).forTask(owner.data.id,root,randomUUID())).skills.length,0);
+      await app.close();app=await createApp(true);server=app.getHttpAdapter().getInstance();assert.equal((await api('GET','/skill-packages/'+installed.data.id)).data.package_files.length,3);
+    });
+  }finally{await app.close();remote.closeAllConnections();await new Promise(r=>remote.close(r));await rm(dir,{recursive:true,force:true});}
+});

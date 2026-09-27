@@ -1,0 +1,417 @@
+/* Account navigation: aligned to reference 30-account-menu (320 px wide). */
+.zelos-sidebar-brand strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.zelos-sidebar-brand strong img {
+  width: 20px;
+  height: 20px;
+}
+.zelos-sidebar-brand small {
+  padding-left: 26px;
+}
+.mascot {
+  width: 84px;
+  height: 80px;
+  top: -48px;
+  right: 0;
+}
+.mascot img {
+  width: 84px;
+  height: 84px;
+  top: 0;
+  left: 0;
+}
+.about-resources {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 20px;
+}
+.about-resources a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--wb-secondary);
+  padding: 14px 4px;
+  border-radius: 8px;
+}
+.about-resources a:hover {
+  background: var(--wb-hover);
+}
+.sidebar-bottom {
+  padding: 0;
+}
+.account-entry {
+  flex: 1;
+  min-width: 0;
+}
+.account-trigger {
+  width: 100%;
+  height: 44px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: left;
+}
+.account-trigger:hover,
+.account-trigger[data-state="open"] {
+  background: var(--wb-selected);
+}
+.account-trigger > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guest-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--wb-selected);
+  color: var(--wb-secondary);
+}
+.account-menu {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  max-height: min(570px, calc(100dvh - 92px));
+  overflow-y: auto;
+  padding: 8px;
+}
+.account-menu .account-menu-identity {
+  height: 40px;
+  display: flex;
+  gap: 0;
+  align-items: center;
+  padding: 0 8px;
+}
+.account-menu .account-name {
+  min-width: 0;
+  width: auto;
+  padding: 4px 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-menu .account-copy {
+  min-height: 28px;
+  height: 28px;
+  width: 28px;
+  justify-content: center;
+  padding: 0;
+}
+.account-menu-separator {
+  height: 1px;
+  background: var(--wb-line);
+  margin: 8px 0;
+}
+.account-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  height: 44px;
+}
+.account-menu .account-upgrade {
+  display: inline-flex;
+  min-height: 24px;
+  height: 24px;
+  width: auto;
+  padding: 0 9px;
+  margin-left: auto;
+  border-radius: 6px;
+  background: var(--wb-primary);
+  color: var(--wb-on-primary);
+  font-size: 12px;
+}
+.account-menu .account-upgrade:hover {
+  background: var(--wb-primary);
+  opacity: 0.85;
+}
+.account-credit-row {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 8px;
+}
+.account-menu .account-credit-label {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 40px;
+  padding: 0;
+}
+.account-menu .account-credit-refresh {
+  width: 26px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  color: var(--wb-tertiary);
+}
+.account-menu .account-credit-value {
+  width: auto;
+  height: 36px;
+  gap: 8px;
+  padding: 0 0 0 4px;
+  color: var(--wb-tertiary);
+  font-size: 12px;
+}
+.account-menu .account-menu-item {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 8px;
+  gap: 8px;
+  white-space: nowrap;
+}
+.account-menu .account-benefit {
+  height: 44px;
+}
+.account-menu-hint {
+  margin-left: auto;
+  color: var(--wb-tertiary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.account-menu-item > svg:last-child:not(:first-child) {
+  color: var(--wb-tertiary);
+}
+.account-login-dialog {
+  width: 440px;
+  max-width: calc(100vw - 32px);
+}
+.account-login-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 12px;
+  text-align: center;
+}
+.account-dialog-logo {
+  width: 56px;
+  height: 56px;
+  margin: 4px 0 20px;
+}
+.account-login-content h2 {
+  font-size: 22px;
+  line-height: 32px;
+  margin-bottom: 8px;
+}
+.account-login-content > p {
+  font-size: 13px;
+  color: var(--wb-tertiary);
+}
+.account-demo-profile {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  margin: 28px 0 16px;
+  background: var(--wb-panel);
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
+}
+.account-demo-profile img {
+  width: 36px;
+  height: 36px;
+}
+.account-demo-profile b {
+  display: block;
+  font-size: 14px;
+}
+.account-demo-profile span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--wb-tertiary);
+}
+.account-login-button {
+  width: 100%;
+  height: 40px;
+  gap: 12px;
+}
+.account-service-note,
+.account-login-content > .account-service-note {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--wb-tertiary);
+  margin-top: 18px;
+}
+.account-logout-dialog {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+}
+.account-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+.account-detail-dialog {
+  width: 480px;
+  max-width: calc(100vw - 32px);
+}
+.account-reward-hero {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 12px;
+  padding: 20px 0 24px;
+}
+.account-reward-hero > svg {
+  color: var(--wb-brand);
+}
+.account-reward-hero p {
+  color: var(--wb-tertiary);
+  font-size: 13px;
+}
+.account-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+}
+.account-detail-row strong {
+  font-size: 24px;
+}
+.account-detail-dialog > [data-slot="button"] {
+  margin-top: 16px;
+}
+.account-invite-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  color: var(--wb-tertiary);
+  font-size: 12px;
+}
+.account-invite-code code {
+  color: var(--wb-text);
+  font-size: 20px;
+  letter-spacing: 2px;
+}
+.account-growth-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.account-growth-days > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 2px;
+  background: var(--wb-panel);
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--wb-tertiary);
+}
+.account-growth-days > div:first-child {
+  color: var(--wb-brand);
+  background: color-mix(in srgb, var(--wb-brand) 10%, transparent);
+}
+.account-help-link {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 16px 8px;
+  border-bottom: 1px solid var(--wb-line);
+}
+.account-help-link > span {
+  flex: 1;
+}
+.account-help-link b {
+  font-size: 14px;
+  font-weight: 500;
+}
+.account-help-link small {
+  display: block;
+  margin-top: 4px;
+  color: var(--wb-tertiary);
+}
+.account-help-link:hover {
+  background: var(--wb-hover);
+}
+.account-update-result {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0;
+}
+.account-update-result img {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+}
+.account-update-result p {
+  font-size: 13px;
+  color: var(--wb-tertiary);
+}
+.account-update-result span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--wb-brand);
+}
+.profile-guest {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  color: var(--wb-tertiary);
+}
+.profile-guest .guest-avatar {
+  width: 48px;
+  height: 48px;
+}
+.notification-menu {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+}
+.notification-menu h2 {
+  padding: 12px;
+  font-size: 16px;
+  border-bottom: 1px solid var(--wb-line);
+}
+.notification-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 12px;
+  color: var(--wb-tertiary);
+}
+.notification-empty b {
+  margin-top: 4px;
+  color: var(--wb-secondary);
+  font-weight: 500;
+}
+.notification-empty p {
+  font-size: 12px;
+}
+@media (max-width: 540px) {
+  .account-menu {
+    max-height: calc(100dvh - 108px);
+  }
+  .account-growth-days {
+    gap: 3px;
+  }
+}

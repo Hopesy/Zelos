@@ -1,0 +1,372 @@
+// Operator-only offline archive. No HTTP endpoint exposes instance-wide data.
+import "reflect-metadata";
+import {
+  randomBytes,
+  scrypt,
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+} from "node:crypto";
+import { promisify } from "node:util";
+import { gzip, gunzip } from "node:zlib";
+import {
+  readFile,
+  writeFile,
+  readdir,
+  mkdir,
+  lstat,
+  realpath,
+} from "node:fs/promises";
+import { resolve, relative, sep, isAbsolute } from "node:path";
+import { Config } from "./config.js";
+import { Database } from "./database.js";
+const derive = promisify(scrypt),
+  zip = promisify(gzip),
+  unzip = promisify(gunzip);
+const magic = Buffer.from("ZELOS_BACKUP_1\n"),
+  MAX = 256 * 1024 * 1024;
+const tables = [
+  "users",
+  "teams",
+  "team_members",
+  "team_invites",
+  "projects",
+  "models",
+  "schedules",
+  "tasks",
+  "messages",
+  "events",
+  "files",
+  "skills",
+  "memories",
+  "service_configs",
+  "integration_jobs",
+  "usage_entries",
+  "audit_log",
+  "memory_suggestions",
+  "notifications",
+  "sessions",
+];
+const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+function password(value: string) {
+  if (value.length < 16 || value.length > 1024)
+    throw Error("备份口令需要 16–1024 个字符");
+}
+function safePath(root: string, name: string) {
+  if (
+    !name ||
+    name.includes("\\") ||
+    name.includes(":") ||
+    name.split("/").some((p) => !p || p === "." || p === "..") ||
+    /[\x00-\x1f]/.test(name) ||
+    isAbsolute(name)
+  )
+    throw Error("备份包含非法路径");
+  const path = resolve(root, ...name.split("/"));
+  if (!path.startsWith(root + sep)) throw Error("备份路径越界");
+  return path;
+}
+function portable(root: string, path: string) {
+  const name = relative(root, path).split(sep).join("/");
+  safePath(root, name);
+  return name;
+}
+async function layout(db: Database) {
+  const columns = await db.rows(
+    "SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name,ordinal_position",
+  );
+  const names = [...new Set(columns.map((c) => c.table_name))];
+  if (names.some((n) => !tables.includes(n)))
+    throw Error("数据库包含未知表，请升级备份程序");
+  return columns;
+}
+export async function createBackup(
+  dataDir: string,
+  databaseUrl: string,
+  passphrase: string,
+) {
+  password(passphrase);
+  const root = await realpath(dataDir);
+  if (!process.env.ENCRYPTION_KEY)
+    await lstat(resolve(root, ".encryption-key"));
+  const config = new Config(),
+    db = new Database(config);
+  if (config.dataDir !== resolve(dataDir) || config.databaseUrl !== databaseUrl)
+    throw Error("备份配置不一致");
+  await db.onModuleInit();
+  try {
+    const schema = await layout(db),
+      rows: Record<string, any[]> = {};
+    let rowCount = 0;
+    await db.transaction(async (tx) => {
+      for (const table of tables) {
+        rows[table] = (await tx.query(`SELECT * FROM "${table}"`)).rows;
+        rowCount += rows[table]!.length;
+        if (rowCount > 100000)
+          throw Error("备份超过 100,000 条记录，请使用数据库原生备份");
+      }
+    });
+    const files: any[] = [];
+    let size = 0;
+    async function walk(path: string) {
+      for (const entry of await readdir(path, { withFileTypes: true })) {
+        if (
+          path === root &&
+          ["postgres", ".zelos.lock", ".encryption-key"].includes(entry.name)
+        )
+          continue;
+        const full = resolve(path, entry.name),
+          stat = await lstat(full);
+        if (stat.isSymbolicLink()) throw Error("备份拒绝符号链接");
+        if (stat.isDirectory()) await walk(full);
+        else if (stat.isFile()) {
+          size += stat.size;
+          if (size > 128 * 1024 * 1024 || files.length >= 10000)
+            throw Error("文件超过 128 MB 或 10,000 个，请使用文件卷备份");
+          const bytes = await readFile(full);
+          files.push({
+            name: portable(root, full),
+            size: bytes.length,
+            sha256: hash(bytes),
+            data: bytes.toString("base64"),
+          });
+        } else throw Error("数据目录包含特殊文件");
+      }
+    }
+    await walk(root);
+    for (const file of rows.files!) {
+      file.path = portable(root, file.path);
+      if (!files.some((f) => f.name === file.path))
+        throw Error("数据库引用的文件缺失，未生成备份");
+    }
+    for (const task of rows.tasks!)
+      if (task.session_path)
+        task.session_path = portable(root, task.session_path);
+    const payload = Buffer.from(
+      JSON.stringify({
+        format: "zelos-backup",
+        version: 1,
+        created: new Date().toISOString(),
+        originalRoot: root,
+        key: config.secret.toString("base64"),
+        schema,
+        rows,
+        files,
+      }),
+    );
+    if (payload.length > MAX) throw Error("备份内容超过 256 MB");
+    const salt = randomBytes(16),
+      iv = randomBytes(12),
+      key = (await derive(passphrase, salt, 32)) as Buffer,
+      cipher = createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(magic);
+    const body = Buffer.concat([
+      cipher.update(await zip(payload)),
+      cipher.final(),
+    ]);
+    return Buffer.concat([magic, salt, iv, cipher.getAuthTag(), body]);
+  } finally {
+    await db.onApplicationShutdown();
+  }
+}
+export async function inspectBackup(bytes: Buffer, passphrase: string) {
+  password(passphrase);
+  if (bytes.length > MAX || !bytes.subarray(0, magic.length).equals(magic))
+    throw Error("不是受支持的 Zelos 备份");
+  const offset = magic.length;
+  let bundle: any;
+  try {
+    const key = (await derive(
+        passphrase,
+        bytes.subarray(offset, offset + 16),
+        32,
+      )) as Buffer,
+      decipher = createDecipheriv(
+        "aes-256-gcm",
+        key,
+        bytes.subarray(offset + 16, offset + 28),
+      );
+    decipher.setAAD(magic);
+    decipher.setAuthTag(bytes.subarray(offset + 28, offset + 44));
+    const raw = Buffer.concat([
+      decipher.update(bytes.subarray(offset + 44)),
+      decipher.final(),
+    ]);
+    bundle = JSON.parse(
+      (await unzip(raw, { maxOutputLength: MAX })).toString("utf8"),
+    );
+  } catch {
+    throw Error("备份口令错误、文件损坏或内容超出上限");
+  }
+  if (
+    bundle.format !== "zelos-backup" ||
+    bundle.version !== 1 ||
+    Buffer.from(bundle.key || "", "base64").length !== 32 ||
+    !Array.isArray(bundle.files) ||
+    !Array.isArray(bundle.schema) ||
+    !bundle.rows
+  )
+    throw Error("备份结构无效");
+  if (
+    !Object.hasOwn(bundle.rows, "notifications") &&
+    !bundle.schema.some(
+      (c: any) =>
+        c.table_name === "notifications" ||
+        (c.table_name === "schedules" &&
+          ["last_error", "last_attempt"].includes(c.column_name)),
+    )
+  ) {
+    bundle.rows.notifications = [];
+  }
+  if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
+    throw Error("备份数据表无效");
+  const names = new Set<string>();
+  let size = 0;
+  for (const file of bundle.files) {
+    safePath(resolve("backup-validation"), file.name);
+    const folded = file.name.toLowerCase();
+    if (
+      names.has(folded) ||
+      file.name === ".encryption-key" ||
+      file.name.startsWith("postgres/") ||
+      file.name.startsWith(".zelos.lock")
+    )
+      throw Error("备份存在重复或保留路径");
+    names.add(folded);
+    const data = Buffer.from(file.data, "base64");
+    size += data.length;
+    if (data.length !== file.size || hash(data) !== file.sha256)
+      throw Error("备份文件校验不通过");
+  }
+  if (size > 128 * 1024 * 1024 || names.size > 10000)
+    throw Error("备份文件超出上限");
+  let rowCount = 0;
+  for (const table of tables) {
+    if (!Array.isArray(bundle.rows[table])) throw Error("备份数据表无效");
+    rowCount += bundle.rows[table].length;
+  }
+  if (rowCount > 100000) throw Error("备份数据超过 100,000 条记录");
+  for (const file of bundle.rows.files)
+    if (!names.has(file.path.toLowerCase())) throw Error("备份缺少资料文件");
+  for (const task of bundle.rows.tasks)
+    if (task.session_path && !names.has(task.session_path.toLowerCase()))
+      throw Error("备份缺少任务会话");
+  return bundle;
+}
+export async function restoreBackup(
+  bytes: Buffer,
+  passphrase: string,
+  dataDir: string,
+  databaseUrl: string,
+) {
+  const bundle = await inspectBackup(bytes, passphrase),
+    root = resolve(dataDir);
+  const existing = await lstat(root).catch((e: any) => {
+    if (e.code === "ENOENT") return null;
+    throw e;
+  });
+  if (
+    existing &&
+    (!existing.isDirectory() ||
+      existing.isSymbolicLink() ||
+      (await readdir(root)).length)
+  )
+    throw Error("恢复目标必须是新的空目录，不会覆盖现有数据");
+  if (process.env.ENCRYPTION_KEY && process.env.ENCRYPTION_KEY !== bundle.key)
+    throw Error("ENCRYPTION_KEY 与备份不匹配，请使用备份密钥或取消该环境变量");
+  await mkdir(root, { recursive: true });
+  await writeFile(resolve(root, ".encryption-key"), bundle.key, {
+    flag: "wx",
+    mode: 0o600,
+  });
+  const config = new Config(),
+    db = new Database(config);
+  if (config.dataDir !== root || config.databaseUrl !== databaseUrl)
+    throw Error("恢复配置不一致");
+  await db.onModuleInit();
+  try {
+    const schema = await layout(db);
+    // Allow only known additive migrations; compare column identities, not the
+    // physical ALTER order (fresh and upgraded PostgreSQL databases differ).
+    const additions: Record<string, Record<string, unknown>> = {
+      schedules: { last_error: null, last_attempt: null },
+      tasks: { agent_state: {} }, models: { options: {}, request_headers: "" }, users: { recovery_hash: null },
+      files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0 },
+      skills: { package_files: [] },
+    };
+    const identity = (c: any) => `${c.table_name}.${c.column_name}`;
+    const current = new Map(schema.map(c => [identity(c), c.data_type]));
+    const archived = new Map(bundle.schema.map((c: any) => [identity(c), c.data_type]));
+    if (archived.size !== bundle.schema.length || bundle.schema.some((c: any) => current.get(identity(c)) !== c.data_type))
+      throw Error('数据库结构版本不匹配，请使用与备份匹配的 Zelos 版本');
+    for (const column of schema) {
+      if (archived.has(identity(column))) continue;
+      if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
+      const defaults = additions[column.table_name];
+      if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
+      for (const row of bundle.rows[column.table_name]) {
+        if (Object.hasOwn(row, column.column_name)) throw Error('备份行结构不匹配');
+        row[column.column_name] = structuredClone(defaults[column.column_name]);
+      }
+    }
+    bundle.schema = schema;
+    for (const table of tables)
+      if (await db.one(`SELECT 1 FROM "${table}" LIMIT 1`))
+        throw Error("恢复目标数据库非空，已拒绝覆盖");
+    for (const file of bundle.files) {
+      const path = safePath(root, file.name);
+      await mkdir(resolve(path, ".."), { recursive: true });
+      await writeFile(path, Buffer.from(file.data, "base64"), {
+        flag: "wx",
+        mode: 0o600,
+      });
+    }
+    await db.transaction(async (tx) => {
+      for (const table of tables) {
+        if (table === "sessions") continue;
+        const columns = schema.filter((c) => c.table_name === table);
+        for (const original of bundle.rows[table]) {
+          const row = { ...original };
+          if (table === "files") row.path = safePath(root, row.path);
+          if (table === "tasks" && row.session_path)
+            row.session_path = safePath(root, row.session_path);
+          if (
+            ["tasks", "integration_jobs"].includes(table) &&
+            ["queued", "running"].includes(row.status)
+          ) {
+            row.status = "interrupted";
+            row.error = "从备份恢复，请检查后继续执行";
+          }
+          if (table === "schedules") row.enabled = false;
+          if (
+            Object.keys(row).sort().join() !==
+            columns
+              .map((c) => c.column_name)
+              .sort()
+              .join()
+          )
+            throw Error("备份行结构不匹配");
+          await tx.query(
+            `INSERT INTO "${table}" (${columns.map((c) => '"' + c.column_name + '"').join(",")}) VALUES (${columns.map((_, i) => "$" + (i + 1)).join(",")})`,
+            columns.map((c) =>
+              c.data_type === "jsonb"
+                ? JSON.stringify(row[c.column_name])
+                : row[c.column_name],
+            ),
+          );
+        }
+      }
+      for (const table of ["events", "audit_log"])
+        await tx.query(
+          `SELECT setval(pg_get_serial_sequence('${table}','id'),GREATEST(COALESCE((SELECT max(id) FROM "${table}"),0),1),EXISTS(SELECT 1 FROM "${table}"))`,
+        );
+    });
+    return {
+      files: bundle.files.length,
+      accounts: bundle.rows.users.length,
+      created: bundle.created,
+    };
+  } finally {
+    await db.onApplicationShutdown();
+  }
+}

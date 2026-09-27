@@ -1,0 +1,366 @@
+import { createHash, randomUUID } from "node:crypto";
+import { lstat } from "node:fs/promises";
+import { Type } from "typebox";
+import {
+  defineTool,
+  type ToolDefinition,
+} from "@earendil-works/pi-coding-agent";
+import type { Database } from "./database.js";
+import type { AgentPolicy } from "./agent-policy.js";
+
+type Step = {
+  id: string;
+  title: string;
+  status: "pending" | "running" | "completed";
+  evidence?: string;
+};
+export type ExecutionState = {
+  runId: string;
+  startedAt: number;
+  phase: string;
+  policy: AgentPolicy;
+  turns: number;
+  tools: number;
+  tokens: number;
+  retryCount: number;
+  compactions: number;
+  steps: Step[];
+  outcome?: "completed" | "blocked" | "waiting";
+  question?: { id: string; title: string; options: string[] };
+  summary?: string;
+  checks?: { label: string; passed: boolean; evidence: string }[];
+  verifiedFiles?: { id: string; name: string; size: number }[];
+  context?: {
+    tokens: number | null;
+    contextWindow: number;
+    percent: number | null;
+  };
+  resume?: boolean;
+};
+const text = (value: unknown) => ({
+  content: [
+    {
+      type: "text" as const,
+      text: typeof value === "string" ? value : JSON.stringify(value),
+    },
+  ],
+  details: {},
+});
+const mutations = new Set([
+  "write_file",
+  "create_document",
+  "create_spreadsheet",
+  "create_presentation",
+  "create_pdf",
+  "ocr_file",
+  "convert_document",
+  "run_code",
+  "browse_url",
+  "create_media",
+  "suggest_memory",
+  "workspace_exec",
+  "install_dependencies",
+  "import_repository",
+  "start_preview",
+]);
+
+/** Host-side persistence and checks. Pi retains ownership of its agent loop and transcript. */
+export class AgentExecution {
+  readonly state: ExecutionState;
+  private saving = Promise.resolve();
+  private halted = "";
+  constructor(
+    private db: Database,
+    private task: {
+      id: string;
+      owner_id: string;
+      agent_state?: Partial<ExecutionState>;
+    },
+    policy: AgentPolicy,
+    private emit: (type: string, data: unknown) => Promise<void>,
+    private abort: () => void,
+  ) {
+    const previous = task.agent_state;
+    this.state = {
+      runId: randomUUID(),
+      startedAt: Date.now(),
+      phase: "preparing",
+      policy,
+      turns: 0,
+      tools: 0,
+      tokens: 0,
+      retryCount: 0,
+      compactions: 0,
+      steps: previous?.resume ? previous.steps || [] : [],
+    };
+  }
+  save() {
+    const snapshot = JSON.stringify(this.state);
+    this.saving = this.saving.then(async () => {
+      await this.db.query("UPDATE tasks SET agent_state=$2 WHERE id=$1", [
+        this.task.id,
+        snapshot,
+      ]);
+      await this.emit("execution", JSON.parse(snapshot));
+    });
+    return this.saving;
+  }
+  stop(reason: string): never {
+    this.halted = reason;
+    this.state.phase = "halted";
+    this.state.summary = reason;
+    this.abort();
+    throw Error(reason);
+  }
+  get failure() {
+    return this.halted;
+  }
+  turn() {
+    if (++this.state.turns > this.state.policy.maxTurns)
+      this.stop("已达到本次执行的模型轮次上限，可调整预算后继续");
+    this.state.phase = "running";
+  }
+  usage(tokens: number) {
+    this.state.tokens += Math.max(0, tokens || 0);
+    if (this.state.tokens >= this.state.policy.maxTokens)
+      this.stop("已达到本次执行的累计 token 预算，可调整预算后继续");
+  }
+  controls() {
+    return [
+      defineTool({
+        name: "ask_user",
+        label: "等待用户补充",
+        description:
+          "仅在缺少必要信息而无法继续时提问。提出一个清楚的问题，可提供 2–4 个互斥选项。调用后本轮暂停，等待用户选择或填写答复，不要猜测答案。",
+        parameters: Type.Object({
+          title: Type.String({ minLength: 1, maxLength: 1200 }),
+          options: Type.Optional(
+            Type.Array(Type.String({ minLength: 1, maxLength: 200 }), {
+              minItems: 2,
+              maxItems: 4,
+            }),
+          ),
+        }),
+        execute: async (_id, args) => {
+          this.state.question = {
+            id: randomUUID(),
+            title: args.title,
+            options: args.options || [],
+          };
+          this.state.outcome = "waiting";
+          this.state.phase = "waiting";
+          this.state.summary = "等待补充信息";
+          await this.save();
+          await this.emit("question", this.state.question);
+          return text({
+            waiting: true,
+            question: this.state.question,
+            notice: "已暂停，等待用户答复后继续。",
+          });
+        },
+      }),
+      defineTool({
+        name: "update_plan",
+        label: "更新执行计划",
+        description:
+          "复杂任务开始时制定 2–12 个可核验步骤，执行中更新状态。已完成步骤必须填写实际证据。不要把计划当作完成结果。",
+        parameters: Type.Object({
+          steps: Type.Array(
+            Type.Object({
+              id: Type.String({ minLength: 1, maxLength: 50 }),
+              title: Type.String({ minLength: 1, maxLength: 200 }),
+              status: Type.Union([
+                Type.Literal("pending"),
+                Type.Literal("running"),
+                Type.Literal("completed"),
+              ]),
+              evidence: Type.Optional(Type.String({ maxLength: 1000 })),
+            }),
+            { minItems: 1, maxItems: 12 },
+          ),
+        }),
+        execute: async (_id, args) => {
+          if (new Set(args.steps.map((s) => s.id)).size !== args.steps.length)
+            throw Error("步骤 ID 不能重复");
+          if (args.steps.filter((s) => s.status === "running").length > 1)
+            throw Error("同时只能有一个正在执行的步骤");
+          if (
+            args.steps.some(
+              (s) => s.status === "completed" && !s.evidence?.trim(),
+            )
+          )
+            throw Error("完成步骤需要实际证据");
+          this.state.steps = args.steps;
+          this.state.outcome = undefined;
+          await this.save();
+          return text({ steps: this.state.steps });
+        },
+      }),
+      defineTool({
+        name: "finish_task",
+        label: "核验任务结果",
+        description:
+          "使用工具处理任务后必须调用。报告实际检查及证据；文件会由服务端检查存在性和大小，未完成计划、失败检查或未结束媒体作业不能标记完成。无法继续时使用 blocked 并说明缺少的信息。",
+        parameters: Type.Object({
+          outcome: Type.Union([
+            Type.Literal("completed"),
+            Type.Literal("blocked"),
+          ]),
+          summary: Type.String({ minLength: 1, maxLength: 2000 }),
+          checks: Type.Array(
+            Type.Object({
+              label: Type.String({ minLength: 1, maxLength: 200 }),
+              passed: Type.Boolean(),
+              evidence: Type.String({ minLength: 1, maxLength: 1000 }),
+            }),
+            { minItems: 1, maxItems: 12 },
+          ),
+        }),
+        execute: async (_id, args) => {
+          if (args.outcome === "completed") {
+            const reviews = await this.db.rows(
+              "SELECT DISTINCT ON(data->>'source') data FROM events WHERE task_id=$1 AND type='artifact_review' ORDER BY data->>'source',id DESC",
+              [this.task.id],
+            );
+            if (reviews.some((r) => r.data.passed === false))
+              throw Error(
+                "实际渲染检查发现溢出或脚本异常，请修复并重新检查，或报告 blocked",
+              );
+            if (this.state.steps.some((s) => s.status !== "completed"))
+              throw Error("计划还有未完成步骤，请继续执行或报告 blocked");
+            if (args.checks.some((c) => !c.passed))
+              throw Error("仍有检查未通过，请修复或报告 blocked");
+            const jobs = await this.db.rows(
+              "SELECT id,status FROM integration_jobs WHERE task_id=$1 AND status IN ('queued','running','failed','interrupted')",
+              [this.task.id],
+            );
+            if (jobs.length)
+              throw Error(
+                "后台作业尚未成功完成，请用 get_media_job 核对，或报告 blocked 并说明作业状态",
+              );
+          }
+          const files = await this.db.rows(
+            "SELECT id,name,path,size FROM files WHERE task_id=$1 AND kind='artifact'",
+            [this.task.id],
+          );
+          const verified = [];
+          for (const file of files) {
+            try {
+              const stat = await lstat(file.path);
+              if (
+                !stat.isFile() ||
+                stat.isSymbolicLink() ||
+                stat.size !== Number(file.size)
+              )
+                throw Error("invalid");
+              verified.push({ id: file.id, name: file.name, size: stat.size });
+            } catch {
+              if (args.outcome === "completed")
+                throw Error(`成果文件校验失败：${file.name}`);
+            }
+          }
+          this.state.outcome = args.outcome;
+          this.state.summary = args.summary;
+          this.state.checks = args.checks;
+          this.state.verifiedFiles = verified;
+          this.state.phase = "verified";
+          await this.save();
+          return text({ ...args, verifiedFiles: verified });
+        },
+      }),
+    ];
+  }
+  wrap(tool: ToolDefinition): ToolDefinition {
+    return {
+      ...tool,
+      execute: async (id, args, signal, update, ctx) => {
+        signal?.throwIfAborted();
+        if (this.state.outcome === "waiting")
+          return text("已保存待回答的问题，暂停执行直到用户答复。");
+        if (this.halted) throw Error(this.halted);
+        if (++this.state.tools > this.state.policy.maxTools)
+          return this.stop("已达到本次执行的工具调用上限，可调整预算后继续");
+        const digest = createHash("sha256")
+          .update(JSON.stringify(args))
+          .digest("hex");
+        const key = `${tool.name}:${id}`;
+        if (tool.name === "create_media") {
+          const same = await this.db.one(
+            "SELECT data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name'='create_media' AND data->>'digest'=$2 ORDER BY id DESC LIMIT 1",
+            [this.task.id, digest],
+          );
+          if (same?.data.status === "completed") return same.data.result;
+          if (same)
+            throw Error(
+              "相同媒体请求已有执行记录，请查询现有作业或通过作业卡片处理，不能自动重新提交",
+            );
+        }
+        const previous = mutations.has(tool.name)
+          ? await this.db.one(
+              "SELECT data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'key'=$2 ORDER BY id DESC LIMIT 1",
+              [this.task.id, key],
+            )
+          : null;
+        if (previous?.data.digest && previous.data.digest !== digest)
+          return this.stop("工具调用标识与参数冲突，已停止执行");
+        if (previous?.data.status === "completed") return previous.data.result;
+        if (previous?.data.status === "started")
+          return this.stop(
+            "该工具上次执行结果不确定，请先检查已有成果，不能自动重复提交",
+          );
+        const receipt = {
+          key,
+          name: tool.name,
+          digest,
+          runId: this.state.runId,
+        };
+        if (mutations.has(tool.name))
+          await this.emit("tool_receipt", { ...receipt, status: "started" });
+        if (
+          !["finish_task", "get_media_job", "update_plan"].includes(tool.name)
+        )
+          this.state.outcome = undefined;
+        await this.save();
+        try {
+          const result = await tool.execute(id, args, signal, update, ctx);
+          if (mutations.has(tool.name))
+            await this.emit("tool_receipt", {
+              ...receipt,
+              status: "completed",
+              result,
+            });
+          return result;
+        } catch (e) {
+          if (["render_artifact", "inspect_preview"].includes(tool.name))
+            await this.emit("artifact_review", {
+              source:
+                tool.name === "inspect_preview"
+                  ? "workspace-preview"
+                  : (args as { path?: string }).path,
+              passed: false,
+              error: "渲染检查未成功，请修复后重新检查",
+            });
+          if (mutations.has(tool.name))
+            await this.emit("tool_receipt", { ...receipt, status: "failed" });
+          throw e;
+        }
+      },
+    };
+  }
+  async finish(hasAnswer: boolean) {
+    if (this.halted) throw Error(this.halted);
+    if (!this.state.outcome) {
+      if (this.state.tools || this.state.steps.length || !hasAnswer) {
+        this.state.outcome = "blocked";
+        this.state.summary =
+          "执行已结束，但尚未通过成果核验；请补充要求或继续检查。";
+      } else {
+        this.state.outcome = "completed";
+        this.state.summary = "已完成文字答复";
+      }
+    }
+    this.state.phase = this.state.outcome;
+    await this.save();
+    return this.state;
+  }
+}

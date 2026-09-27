@@ -1,0 +1,110 @@
+[
+  {
+    "capture": "01-home-code",
+    "role": "canvas",
+    "point": [
+      1150,
+      650
+    ],
+    "hex": "#FFFFFF"
+  },
+  {
+    "capture": "01-home-code",
+    "role": "sidebar",
+    "point": [
+      130,
+      650
+    ],
+    "hex": "#F2F2F2"
+  },
+  {
+    "capture": "01-home-code",
+    "role": "navSelected",
+    "point": [
+      145,
+      110
+    ],
+    "hex": "#E6E6E6"
+  },
+  {
+    "capture": "01-home-code",
+    "role": "composer",
+    "point": [
+      700,
+      400
+    ],
+    "hex": "#FFFFFF"
+  },
+  {
+    "capture": "01-home-code",
+    "role": "tray",
+    "point": [
+      750,
+      511
+    ],
+    "hex": "#F2F2F2"
+  },
+  {
+    "capture": "01-home-code",
+    "role": "sceneTrack",
+    "point": [
+      870,
+      215
+    ],
+    "hex": "#E7E5E6"
+  },
+  {
+    "capture": "46-home-dark",
+    "role": "canvas",
+    "point": [
+      1150,
+      650
+    ],
+    "hex": "#141414"
+  },
+  {
+    "capture": "46-home-dark",
+    "role": "sidebar",
+    "point": [
+      130,
+      650
+    ],
+    "hex": "#1F1F1F"
+  },
+  {
+    "capture": "46-home-dark",
+    "role": "navSelected",
+    "point": [
+      145,
+      110
+    ],
+    "hex": "#3A3A3A"
+  },
+  {
+    "capture": "46-home-dark",
+    "role": "composer",
+    "point": [
+      700,
+      400
+    ],
+    "hex": "#25262A"
+  },
+  {
+    "capture": "46-home-dark",
+    "role": "tray",
+    "point": [
+      750,
+      511
+    ],
+    "hex": "#242529"
+  },
+  {
+    "capture": "46-home-dark",
+    "role": "sceneTrack",
+    "point": [
+      870,
+      215
+    ],
+    "hex": "#262628"
+  }
+]

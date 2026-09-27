@@ -1,0 +1,591 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Req,
+  Res,
+  Param,
+  Body,
+  Query,
+  Inject,
+  BadRequestException,
+} from "@nestjs/common";
+import type { FastifyReply } from "fastify";
+import { createReadStream } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { AuthService, Public, type Request } from "./auth.js";
+import { Database } from "./database.js";
+import { ModelsService } from "./models.js";
+import { MemoriesService } from "./memories.js";
+import { ProjectsService } from "./projects.js";
+import { FilesService } from "./files.js";
+import { TasksService } from "./tasks.js";
+import { SchedulesService } from "./schedules.js";
+import { agentPolicySchema, modelOptionsSchema } from "./agent-policy.js";
+
+const str = (max = 200) => z.string().trim().min(1).max(max);
+function parse<T>(schema: z.ZodType<T>, body: unknown): T {
+  const result = schema.safeParse(body);
+  if (!result.success)
+    throw new BadRequestException(
+      result.error.issues
+        .map((i) => `${i.path.join(".")}: ${i.message}`)
+        .join("; ")
+        .slice(0, 600),
+    );
+  return result.data;
+}
+const account = z.object({
+  email: z
+    .email()
+    .max(200)
+    .transform((x) => x.toLowerCase()),
+  password: z.string().min(10).max(128),
+  name: str(60).default("Zelos 用户"),
+  inviteToken: z.string().min(20).max(100).optional(),
+});
+const planItem = z.object({
+  id: str(100),
+  title: str(300),
+  status: z.enum(["待开始", "进行中", "已完成"]).default("待开始"),
+  owner: z.string().max(80).default(""),
+});
+const project = z.object({
+  version: z.number().int().min(0).optional(),
+  teamId: z.uuid().nullable().optional(),
+  title: str(120),
+  description: z.string().max(2000).default(""),
+  instructions: z.string().max(12000).optional(),
+  plan: z.array(planItem).max(500).optional(),
+  notes: z
+    .array(
+      z.object({
+        id: str(100),
+        text: str(10000),
+        created: str(50),
+        author: z.string().max(60).optional(),
+      }),
+    )
+    .max(200)
+    .optional(),
+});
+const task = z.object({
+  prompt: str(32000),
+  projectId: z.uuid().optional(),
+  fileIds: z.array(z.uuid()).max(10).default([]),
+  idempotencyKey: str(150).optional(),
+});
+const memory = z.object({
+  content: str(500),
+  projectId: z.uuid().nullable().optional(),
+  enabled: z.boolean().default(true),
+});
+const schedule = z.object({
+  name: str(120),
+  prompt: str(32000),
+  frequency: z.enum(["单次", "每天", "工作日", "每周", "每月"]),
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
+  monthDay: z.number().int().min(1).max(31).optional(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  timezone: str(80).default("Asia/Shanghai"),
+  enabled: z.boolean().default(true),
+  projectId: z.uuid().optional(),
+});
+const prefs = z.object({
+  agent: agentPolicySchema.optional(),
+  theme: z
+    .enum([
+      "light",
+      "dark",
+      "system",
+      "forest",
+      "qq",
+      "music",
+      "autumn",
+      "water",
+      "cloud",
+      "color",
+    ])
+    .optional(),
+  scene: str(30).optional(),
+  language: str(40).optional(),
+  fontSize: z.number().int().min(12).max(24).optional(),
+  customInstructions: z.string().max(12000).optional(),
+  nickname: str(60).optional(),
+  role: z.string().max(200).optional(),
+  autoStart: z.boolean().optional(),
+  autoSkills: z.boolean().optional(),
+  memory: z.boolean().optional(),
+  memorySuggestions: z.boolean().optional(),
+  sandbox: z.boolean().optional(),
+  backup: z.boolean().optional(),
+  maxMode: z.boolean().optional(),
+  favorites: z.array(str(200)).max(500).optional(),
+});
+
+@Controller("api")
+export class ApiController {
+  constructor(
+    @Inject(AuthService) private auth: AuthService,
+    @Inject(Database) private db: Database,
+    @Inject(ModelsService) private models: ModelsService,
+    @Inject(MemoriesService) private memories: MemoriesService,
+    @Inject(ProjectsService) private projects: ProjectsService,
+    @Inject(FilesService) private files: FilesService,
+    @Inject(TasksService) private tasks: TasksService,
+    @Inject(SchedulesService) private schedules: SchedulesService,
+  ) {}
+  @Public() @Get("health") async health() {
+    await this.db.query("SELECT 1");
+    return { ok: true, service: "Zelos", version: "0.1.0" };
+  }
+  @Public() @Get("auth/status") status() {
+    return this.auth.status();
+  }
+  @Public() @Post("auth/register") async register(
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const v = parse(account, body);
+    return this.auth.issue(
+      await this.auth.register(v.email, v.password, v.name, v.inviteToken),
+      reply,
+    );
+  }
+  @Public() @Post("auth/login") async login(
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const v = parse(account, body);
+    return this.auth.issue(await this.auth.login(v.email, v.password), reply);
+  }
+  @Get("auth/me") me(@Req() req: Request) {
+    return req.user;
+  }
+  @Post("tasks/:id/answer") answer(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
+    const value = parse(z.object({ questionId: z.uuid(), answer: str(8000) }), body);
+    return this.tasks.answer(req.user.id, parse(z.uuid(), id), value.questionId, value.answer);
+  }
+  @Post("files/:id/index") reindex(@Req() req: Request, @Param("id") id: string) { return this.files.reindex(req.user.id, parse(z.uuid(), id)); }
+  @Get("auth/recovery-code") recoveryStatus(@Req() req: Request) { return this.auth.recoveryStatus(req.user); }
+  @Post("auth/recovery-code") recoveryCode(@Req() req: Request, @Body() body: unknown) {
+    const value = parse(z.object({ password: z.string().min(10).max(128) }), body);
+    return this.auth.recoveryCode(req.user, value.password);
+  }
+  @Public() @Post("auth/recover") recover(@Body() body: unknown) {
+    const value = parse(z.object({ email: z.email().toLowerCase(), code: z.string().min(10).max(100), password: z.string().min(10).max(128) }), body);
+    return this.auth.recover(value.email, value.code, value.password);
+  }
+  @Post("auth/password") password(
+    @Req() req: Request,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const value = parse(
+      z.object({
+        oldPassword: z.string().min(10).max(128),
+        newPassword: z.string().min(10).max(128),
+      }),
+      body,
+    );
+    return this.auth.changePassword(
+      req.user,
+      value.oldPassword,
+      value.newPassword,
+      reply,
+    );
+  }
+  @Get("account/export") async export(@Req() req: Request) {
+    const tasks = await this.db.rows(
+      "SELECT id,project_id,schedule_id,source,title,prompt,status,output,error,model,created,updated FROM tasks WHERE owner_id=$1 ORDER BY created",
+      [req.user.id],
+    );
+    const [projects, schedules, files, skills, messages] = await Promise.all([
+      this.projects.list(req.user.id),
+      this.schedules.list(req.user.id),
+      this.files.list(req.user.id),
+      this.db.rows(
+        "SELECT name,instructions,kind,enabled,package_files FROM skills WHERE owner_id=$1",
+        [req.user.id],
+      ),
+      this.db.rows(
+        "SELECT m.id,m.task_id,m.role,m.content,m.created FROM messages m JOIN tasks t ON t.id=m.task_id WHERE t.owner_id=$1 ORDER BY m.created",
+        [req.user.id],
+      ),
+    ]);
+    return {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      account: req.user,
+      projects,
+      tasks,
+      messages,
+      schedules,
+      files,
+      skills,
+      memories: await this.memories.list(req.user.id),
+    };
+  }
+  @Public() @Post("auth/logout") logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    return this.auth.logout(req.cookies.zelos_session, reply);
+  }
+  @Patch("settings") async settings(
+    @Req() req: Request,
+    @Body() body: unknown,
+  ) {
+    const settings = parse(prefs, body);
+    return this.db.one(
+      "UPDATE users SET settings=settings || $2::jsonb,name=COALESCE($3,name) WHERE id=$1 RETURNING id,email,name,settings",
+      [req.user.id, JSON.stringify(settings), settings.nickname || null],
+    );
+  }
+  @Get("models") model(@Req() req: Request) {
+    return this.models.public(req.user.id);
+  }
+  @Post("models/test") testModel(@Req() req: Request) {
+    return this.models.test(req.user.id);
+  }
+  @Get("memories") listMemories(@Req() req: Request) {
+    return this.memories.list(req.user.id);
+  }
+  @Post("memories") createMemory(@Req() req: Request, @Body() body: unknown) {
+    return this.memories.create(req.user.id, parse(memory, body));
+  }
+  @Patch("memories/:id") updateMemory(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.memories.update(req.user.id, id, parse(memory, body));
+  }
+  @Delete("memories/:id") deleteMemory(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return this.memories.remove(req.user.id, id);
+  }
+  @Post("models") saveModel(@Req() req: Request, @Body() body: unknown) {
+    return this.models.save(
+      req.user.id,
+      parse(
+        z.object({
+          provider: z.enum(["openai-completions", "anthropic-messages"]),
+          model: str(200),
+          baseUrl: z.url().max(1000),
+          apiKey: z.string().trim().max(2000).default(""),
+          headers: z.record(z.string(), z.string()).optional(),
+          options: modelOptionsSchema.optional(),
+        }),
+        body,
+      ),
+    );
+  }
+  @Get("projects") listProjects(@Req() req: Request) {
+    return this.projects.list(req.user.id);
+  }
+  @Post("projects") createProject(@Req() req: Request, @Body() body: unknown) {
+    return this.projects.create(req.user.id, parse(project, body) as any);
+  }
+  @Get("projects/:id") getProject(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return this.projects.get(req.user.id, id);
+  }
+  @Patch("projects/:id") editProject(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.projects.update(
+      req.user.id,
+      id,
+      parse(project.partial(), body),
+    );
+  }
+  @Delete("projects/:id") deleteProject(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return this.projects.remove(req.user.id, id);
+  }
+  @Get("tasks") listTasks(@Req() req: Request) {
+    return this.tasks.list(req.user.id);
+  }
+  @Post("tasks") createTask(@Req() req: Request, @Body() body: unknown) {
+    return this.tasks.create(req.user.id, parse(task, body));
+  }
+  @Get("tasks/:id") getTask(@Req() req: Request, @Param("id") id: string) {
+    return this.tasks.detail(req.user.id, id);
+  }
+  @Post("tasks/:id/messages") followup(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    const v = parse(task, body);
+    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds);
+  }
+  @Post("tasks/:id/cancel") cancelTask(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return this.tasks.cancel(req.user.id, id);
+  }
+  @Post("tasks/:id/resume") resumeTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
+    const value = parse(z.object({ idempotencyKey: z.uuid() }), body);
+    return this.tasks.resume(req.user.id, id, value.idempotencyKey);
+  }
+  @Post("tasks/:id/steer") steerTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
+    const value = parse(z.object({ prompt: str(8000), mode: z.enum(["steer", "followUp"]), idempotencyKey: z.uuid() }), body);
+    return this.tasks.steer(req.user.id, id, value.prompt, value.mode, value.idempotencyKey);
+  }
+  @Delete("tasks/:id") deleteTask(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return this.tasks.remove(req.user.id, id);
+  }
+  @Get("tasks/:id/events") async stream(
+    @Req() req: Request,
+    @Res() reply: FastifyReply,
+    @Param("id") id: string,
+    @Query("after") after?: string,
+  ) {
+    await this.tasks.get(req.user.id, id);
+    let cursor = Number(req.headers["last-event-id"] || after || 0);
+    if (!Number.isSafeInteger(cursor) || cursor < 0)
+      throw new BadRequestException("无效的事件游标");
+    reply.hijack();
+    const headers = Object.fromEntries(
+      Object.entries(reply.getHeaders())
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => [
+          key,
+          Array.isArray(value) ? value.join(", ") : String(value),
+        ]),
+    );
+    reply.raw.writeHead(200, {
+      ...headers,
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+    reply.raw.write(": connected\n\n");
+    let busy = false,
+      closed = false;
+    const send = async () => {
+      if (busy || closed) return;
+      busy = true;
+      try {
+        const events = await this.tasks.events(req.user.id, id, cursor);
+        for (const event of events) {
+          if (closed) break;
+          reply.raw.write(
+            `id: ${event.id}\nevent: task\ndata: ${JSON.stringify(event)}\n\n`,
+          );
+          cursor = Number(event.id);
+        }
+      } catch {
+        reply.raw.end();
+        cleanup();
+      } finally {
+        busy = false;
+      }
+    };
+    const timer = setInterval(() => void send(), 250),
+      heartbeat = setInterval(() => {
+        if (!closed) reply.raw.write(": heartbeat\n\n");
+      }, 15000);
+    const cleanup = () => {
+      closed = true;
+      clearInterval(timer);
+      clearInterval(heartbeat);
+    };
+    reply.raw.on("close", cleanup);
+    void send();
+  }
+  @Get("files") listFiles(@Req() req: Request) {
+    return this.files.list(req.user.id);
+  }
+  @Post("files") async upload(
+    @Req() req: Request,
+    @Query("projectId") projectId?: string,
+  ) {
+    if (projectId) await this.projects.get(req.user.id, projectId);
+    const file = await req.file({
+      limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 0 },
+    });
+    if (!file) throw new BadRequestException("请选择文件");
+    return this.files.put(req.user.id, file.filename, await file.toBuffer(), {
+      projectId,
+    });
+  }
+  @Post("documents") createDocument(
+    @Req() req: Request,
+    @Body() body: unknown,
+  ) {
+    const v = parse(
+      z.object({
+        name: str(180),
+        content: z.string().max(1000000).default(""),
+        projectId: z.uuid().optional(),
+      }),
+      body,
+    );
+    return this.files.put(
+      req.user.id,
+      v.name.endsWith(".md") ? v.name : `${v.name}.md`,
+      Buffer.from(v.content),
+      { projectId: v.projectId, kind: "document" },
+    );
+  }
+  @Get("files/:id/content") content(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return this.files.content(req.user.id, id);
+  }
+  @Get("files/:id/download") async download(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Res() reply: FastifyReply,
+  ) {
+    const file = await this.files.get(req.user.id, id);
+    return reply
+      .header("Content-Type", "application/octet-stream")
+      .header(
+        "Content-Disposition",
+        `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+      )
+      .header("X-Content-Type-Options", "nosniff")
+      .send(createReadStream(file.path));
+  }
+  @Patch("files/:id") editFile(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.files.update(
+      req.user.id,
+      id,
+      parse(
+        z.object({
+          name: str(180).optional(),
+          content: z.string().max(1000000).optional(),
+          starred: z.boolean().optional(),
+        }),
+        body,
+      ),
+    );
+  }
+  @Delete("files/:id") removeFile(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return this.files.remove(req.user.id, id);
+  }
+  @Get("schedules") listSchedules(@Req() req: Request) {
+    return this.schedules.list(req.user.id);
+  }
+  @Post("schedules/preview") previewSchedule(@Body() body: unknown) {
+    return this.schedules.preview(
+      parse(
+        schedule.pick({
+          frequency: true,
+          time: true,
+          date: true,
+          timezone: true,
+          weekdays: true,
+          monthDay: true,
+        }),
+        body,
+      ),
+    );
+  }
+  @Post("schedules/:id/run") runSchedule(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.schedules.runNow(
+      req.user.id,
+      id,
+      parse(z.object({ idempotencyKey: z.uuid() }), body).idempotencyKey,
+    );
+  }
+  @Post("schedules") createSchedule(
+    @Req() req: Request,
+    @Body() body: unknown,
+  ) {
+    return this.schedules.save(req.user.id, parse(schedule, body));
+  }
+  @Patch("schedules/:id") editSchedule(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.schedules.save(req.user.id, parse(schedule, body), id);
+  }
+  @Post("schedules/:id/toggle") toggleSchedule(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.schedules.toggle(
+      req.user.id,
+      id,
+      parse(z.object({ enabled: z.boolean() }), body).enabled,
+    );
+  }
+  @Delete("schedules/:id") removeSchedule(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return this.schedules.remove(req.user.id, id);
+  }
+  @Get("skills") listSkills(@Req() req: Request) {
+    return this.db.rows(
+      "SELECT id,name,instructions,kind,enabled,jsonb_array_length(package_files)>0 AS native FROM skills WHERE owner_id=$1 ORDER BY created",
+      [req.user.id],
+    );
+  }
+  @Post("skills") async saveSkill(@Req() req: Request, @Body() body: unknown) {
+    const v = parse(
+      z.object({
+        name: str(120),
+        instructions: str(12000),
+        kind: z.enum(["skill", "expert"]).default("skill"),
+        enabled: z.boolean().default(true),
+      }),
+      body,
+    );
+    const saved = await this.db.one(
+      "INSERT INTO skills(id,owner_id,name,instructions,kind,enabled) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(owner_id,name) DO UPDATE SET instructions=$4,kind=$5,enabled=$6 WHERE skills.package_files='[]'::jsonb RETURNING id,name,instructions,kind,enabled",
+      [randomUUID(), req.user.id, v.name, v.instructions, v.kind, v.enabled],
+    );
+    if (!saved) throw new BadRequestException('已存在同名原生技能包，请在技能包入口更新或使用其他名称');
+    return saved;
+  }
+  @Delete("skills/:id") async removeSkill(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    await this.db.query("DELETE FROM skills WHERE id=$1 AND owner_id=$2", [
+      id,
+      req.user.id,
+    ]);
+    return { ok: true };
+  }
+}

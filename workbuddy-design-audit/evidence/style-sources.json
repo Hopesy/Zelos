@@ -1,0 +1,522 @@
+{
+  "product": "@genie/workbuddy-desktop",
+  "version": "5.6.2",
+  "asar": "C:\\Program Files\\WorkBuddy\\resources\\app.asar",
+  "sources": [
+    {
+      "path": "/renderer/assets/AccountPanel-DVLfTBep.css",
+      "size": 20458,
+      "sha256": "9d268072c88472b8dbc69fc789e82d5101f30c8fccf7955a71e6a04fd85f4cdd"
+    },
+    {
+      "path": "/renderer/assets/BuddyAppsPanel-CDGlfqZl.css",
+      "size": 5076,
+      "sha256": "6822c4c28a3dfc5b1f62e053be913a0e6e87ea271a1c7d7206d204f3c3531b69"
+    },
+    {
+      "path": "/renderer/assets/ClawSettingsPanel-YzbalB74.css",
+      "size": 28953,
+      "sha256": "80a1fef18155a0d06ce2ab6bbb5df196b15d514eb6bdc96db416cbd9013fb1ec"
+    },
+    {
+      "path": "/renderer/assets/DataManagementPanel-B7Lpz_yG.css",
+      "size": 11726,
+      "sha256": "bbd9c7feb308f17f949b55f699de610b3b562c36766ab588efb9b6248789dd6c"
+    },
+    {
+      "path": "/renderer/assets/HelpFeedbackPanel-DO7YLzTL.css",
+      "size": 2402,
+      "sha256": "8e125df4fcef8440ed8fffb8615d8d0f7c5a8d32b30f186cf11d3107ec006c48"
+    },
+    {
+      "path": "/renderer/assets/MemorySettingsPanel-rPycesKk.css",
+      "size": 30105,
+      "sha256": "015694c5a4341f2e4dcb208b057193e1f8b5237b8c67ddc127374bdbfeee63ec"
+    },
+    {
+      "path": "/renderer/assets/ModelsSettingsPanel-5IzQEBKu.css",
+      "size": 22056,
+      "sha256": "c3b131b6f7c3a6abf6341690cbc0999d92c266e15ccfb4bd13b03cf91b73d332"
+    },
+    {
+      "path": "/renderer/assets/PersonalizationPanel-BUk2Pvmg.css",
+      "size": 9571,
+      "sha256": "f5a09755c0819aa183670c49a3623500af6658193265fc5b4a1f717a3aa0847b"
+    },
+    {
+      "path": "/renderer/assets/SecurityCenterPanel-RWI43v3G.css",
+      "size": 76174,
+      "sha256": "b9f28e9cf31c65bff8dbd42e6af5b5b089cb957dff8902086ae715e647e65a9a"
+    },
+    {
+      "path": "/renderer/assets/SoftwareConfigPanel-8KSYwFQw.css",
+      "size": 3208,
+      "sha256": "4a77d379dd50c95932d7a6d4718c07e1e93ce90d2635313b17712584c7205750"
+    },
+    {
+      "path": "/renderer/assets/StatusPlaceholder-Ds6ACyNM.css",
+      "size": 1154,
+      "sha256": "2060ee94b6d720a962de529b4bfed26847d6d08fba9dfe97514bd4a9dda78324"
+    },
+    {
+      "path": "/renderer/assets/SystemPermissionsPanel-QeovVxUX.css",
+      "size": 3520,
+      "sha256": "0489de5e353acaf6d8d8a8699fa66553a3eb8635bad3d01f1b4eb7e7a1561d58"
+    },
+    {
+      "path": "/renderer/assets/UserMenu-E5et-o_d.css",
+      "size": 82831,
+      "sha256": "12d1f011d95f51c2c6026d4e45fcaecd7c74f6e78abf1eb393d029ab2ef84287"
+    },
+    {
+      "path": "/renderer/assets/agent-chat-pane-CngfwAOA.css",
+      "size": 2782,
+      "sha256": "b20dcc41249abf4b363ddc8eafe22b38eaf2bfd13230fc64644695fb628ddf04"
+    },
+    {
+      "path": "/renderer/assets/appearance-BYaux1AB.css",
+      "size": 6556,
+      "sha256": "4fa7006fb40906de86978314de42632366d3471efa4734aa6cc8e08eab57b195"
+    },
+    {
+      "path": "/renderer/assets/artifact-CT7mufNx.css",
+      "size": 7494,
+      "sha256": "0139929cb20275bba73e8f568463a18538f77d60b06938e1a265ac501fdc6c79"
+    },
+    {
+      "path": "/renderer/assets/automation-ef7xAGaQ.css",
+      "size": 61095,
+      "sha256": "b54250e2c77968f94ebf7d3153061743cbeb6e92dd92b009326586291b164c01"
+    },
+    {
+      "path": "/renderer/assets/automation-panel-TLOWWMiC.css",
+      "size": 159107,
+      "sha256": "03c3944304efbdab8dcb45995b915b025931077cf1b1e85d7896a571b431fbc0"
+    },
+    {
+      "path": "/renderer/assets/bootstrap-CzSiUSH1.css",
+      "size": 5539,
+      "sha256": "f7aaf66af530f6554fcbce8c393ce0c1d3fca11f5497cea0882d383a20ea47c7"
+    },
+    {
+      "path": "/renderer/assets/bootstrap-D5fUdDvz.css",
+      "size": 5705,
+      "sha256": "cdf49c91ce7dd27e5e64ab3d82c166c5ad68bec2ed6201c71511920bc3b9f342"
+    },
+    {
+      "path": "/renderer/assets/bootstrap-UMaq49n-.css",
+      "size": 43552,
+      "sha256": "71404077b26077f5077a692acfaa67569c627ac3bfd7f35339cfd7cbb92aa249"
+    },
+    {
+      "path": "/renderer/assets/branch-switch-error-BCkKN1-e.css",
+      "size": 2846,
+      "sha256": "9b012daeb70b9c12d544d9a348db30dd140d5ce4e4d0ce146d4aed12e60bb42b"
+    },
+    {
+      "path": "/renderer/assets/claw-DYWZ3xz1.css",
+      "size": 42243,
+      "sha256": "055f1927840544241da800277465cfb493f245eb41566babf1da5af2aebfa983"
+    },
+    {
+      "path": "/renderer/assets/cloud-assistant-upgrade-BVCA-qRh.css",
+      "size": 5431,
+      "sha256": "9ee37e754b3846c6ec2f63a92fbb1d812342141481668f68845ef80156704f39"
+    },
+    {
+      "path": "/renderer/assets/cloud-service-BsvWz6bf.css",
+      "size": 42846,
+      "sha256": "01757a142ed8288b8fcddd79a71f0f320c276ec51597efcb608f47c22eed4bf9"
+    },
+    {
+      "path": "/renderer/assets/collab-CddxtmxN.css",
+      "size": 177632,
+      "sha256": "2e866e81d65d0707768720b431e1942bd23f6add53eee7ace1f2f36a8a673ad2"
+    },
+    {
+      "path": "/renderer/assets/colleagues-panel-CnBbYxai.css",
+      "size": 262448,
+      "sha256": "e22ff970ffdf5bb1796e9ddf011f60f9bc63d0a082da5e3afcfbf9934bd8f4fc"
+    },
+    {
+      "path": "/renderer/assets/connector-capsule-x03PQ9XN.css",
+      "size": 14297,
+      "sha256": "0162dbecb689c7a18388b7f5b73158037912513f79f10674c87614bd49f9afd7"
+    },
+    {
+      "path": "/renderer/assets/connector-device-code-modal-D_6cG_6z.css",
+      "size": 5761,
+      "sha256": "7caf9bc48cb91cdc73082e711d3555eb93b2a6bb7fc24a16af90cf69b0ad75ce"
+    },
+    {
+      "path": "/renderer/assets/connector-token-config-modal-Dfqjw-Mq.css",
+      "size": 7211,
+      "sha256": "3866deb40de80911168500ee0ed438820552e46a6b42ef23b539b0454fd5a074"
+    },
+    {
+      "path": "/renderer/assets/conversation-DoIVnUxm.css",
+      "size": 11235,
+      "sha256": "5d56126a87b6156ba627999c959177082625bf856ae8dbfc4fd74c1f5a95e1a1"
+    },
+    {
+      "path": "/renderer/assets/deeplink-landing-B8p1HtpO.css",
+      "size": 5458,
+      "sha256": "9a69326344f1402bc45a282448ee93a8dba4fb79d5de5acdf6a262a4ae6efaa5"
+    },
+    {
+      "path": "/renderer/assets/desktop-sdk-setup-BZcgWjpj.css",
+      "size": 478855,
+      "sha256": "ae01c3fd2dbfa7e29a3b3cd08a401ae93198b88f96e8e1675f5d53d9735d8645"
+    },
+    {
+      "path": "/renderer/assets/desktop-terminal-view-Dg54cSDK.css",
+      "size": 3042,
+      "sha256": "b8166979905c39f1b441e4ed7b2bc93c65651148af3854eb78d8999f0c59be38"
+    },
+    {
+      "path": "/renderer/assets/detail-panel-wrapper-C8Cu-IHy.css",
+      "size": 10191,
+      "sha256": "04ca533ea50ecb5830b83e0227dbeca5b9d2814a5be4ccc0df3b3b3e16fb3fe3"
+    },
+    {
+      "path": "/renderer/assets/doc-selector-modal-BtYGisTp.css",
+      "size": 18544,
+      "sha256": "49af0a0012a9fcafc86942665c641725168683af8e1d1b527435c89626bd5c76"
+    },
+    {
+      "path": "/renderer/assets/document-upload-dock-Dr8IU9eV.css",
+      "size": 8508,
+      "sha256": "5832791d05a1eac4cc0d9990d946b89d598299ff53946d93b0bb730311b5758a"
+    },
+    {
+      "path": "/renderer/assets/docx-preview-component-BvGYyJES.css",
+      "size": 1712,
+      "sha256": "c5f2d889f9ee9bc0cf14eb1122453ab08f42b46e1dff5534d1c8c9ff184bdcbd"
+    },
+    {
+      "path": "/renderer/assets/editor-B6UfNlAV.css",
+      "size": 206313,
+      "sha256": "9f8468b8cfd2cd8512529e10609b0e756e051f677f2f37007c2a635e9dec557e"
+    },
+    {
+      "path": "/renderer/assets/emoji-picker-cBT1R_pV.css",
+      "size": 3743,
+      "sha256": "3e7a7e75fdcdfb7a9c491753f5ab0ce722a5258d8941d92bd683c1e6d7aa2f16"
+    },
+    {
+      "path": "/renderer/assets/equation-plugin-component-reT6D2TH.css",
+      "size": 7544,
+      "sha256": "fa247fb869ab314a06cb974634357e8588ae5efcc8c644808e763bff73531449"
+    },
+    {
+      "path": "/renderer/assets/esm-az4BzORf.css",
+      "size": 1400943,
+      "sha256": "d1f098fbbbcade0b23d0265b06609f05934d275edea8e2e77ed68599210aede9"
+    },
+    {
+      "path": "/renderer/assets/excalidraw-preview-component-MC91q8GC.css",
+      "size": 144803,
+      "sha256": "3a0c0ab490a1584cdce4a93e01bac746b73e2ff3b187f92a57591cb0266696ca"
+    },
+    {
+      "path": "/renderer/assets/exit-plan-mode-floating-FwSDoC0a.css",
+      "size": 7941,
+      "sha256": "081df32173b82138b1355d3b092dd59b2596bbabc70f2850041bef0ac6b8ab02"
+    },
+    {
+      "path": "/renderer/assets/expert-picker-pKNq2K8_.css",
+      "size": 10436,
+      "sha256": "5b0e8597c2ebf29aea45917901799267eec6ce0ad1192322b3b004c163bc7191"
+    },
+    {
+      "path": "/renderer/assets/expert-selector-O8nx-TPT.css",
+      "size": 4734,
+      "sha256": "536a82bfe0fec20ba94d390e9d774b1d649698127ab09fc483a932f341f8733e"
+    },
+    {
+      "path": "/renderer/assets/folder-picker-modal-BGu7mpm9.css",
+      "size": 49517,
+      "sha256": "a6200ce7afdaa5e670aeb72036e4c29d9b2da9169946dacd52a1696db23c87ac"
+    },
+    {
+      "path": "/renderer/assets/footnote-plugin-component-B0fC9MOB.css",
+      "size": 5904,
+      "sha256": "f6d76c15c5f26d4f6320ef573d4e35d6da3adc86a7d188792689ef836395b467"
+    },
+    {
+      "path": "/renderer/assets/genie-project-CjTrEz1q.css",
+      "size": 2188,
+      "sha256": "e616154c39c754db4d94c8a8c41cf89b11d7a849ae23c12335783891b3c1d365"
+    },
+    {
+      "path": "/renderer/assets/grid-DQGYTeXF.css",
+      "size": 747,
+      "sha256": "b17e8cde8accaaebbbdfef3c52b58d9c4aa3e489850277b9e8935149eaf6f0b1"
+    },
+    {
+      "path": "/renderer/assets/high-credit-approval-floating-panel-Cl4TfMcA.css",
+      "size": 4445,
+      "sha256": "f66c1252c78e73e5b62fffcce0ddedc90c712b48264869aa90543679e77ea190"
+    },
+    {
+      "path": "/renderer/assets/html-editor-D2OtyYI3.css",
+      "size": 1760,
+      "sha256": "798fe6e5bae022c72b8aef0d6a2859f8ae07c37c477c6c0bb638174dd66be561"
+    },
+    {
+      "path": "/renderer/assets/idle-capability-jJtQhkzN.css",
+      "size": 8385,
+      "sha256": "7c7143f2109c48b382997b8775c3998506165be10c7d42c4c24c01c1b50b7b3d"
+    },
+    {
+      "path": "/renderer/assets/inspiration-BVpGggbX.css",
+      "size": 36026,
+      "sha256": "500da900e6dae56ce65b51da9ac1d06aa696b7f8ee189037ceefeaf6772729a2"
+    },
+    {
+      "path": "/renderer/assets/keyboard-shortcuts-DfCGVuRz.css",
+      "size": 8823,
+      "sha256": "3a7d847c44aae1e22b1508e33ebb9ddaacd09e1d06ad509dbbc553dd41809f0e"
+    },
+    {
+      "path": "/renderer/assets/knowledge-base-panel-Bu60Z54E.css",
+      "size": 274205,
+      "sha256": "fac62c42afcfb0ab3247449c0ef44ac18ed0fb230687a72e887b7968f0933916"
+    },
+    {
+      "path": "/renderer/assets/lexiang-CbbCAJhG.css",
+      "size": 128717,
+      "sha256": "2899b99e912f90b9718e919ff00d6b4674ca530b461ef754c3534b495430c5b1"
+    },
+    {
+      "path": "/renderer/assets/lexiang-content-picker-WcRUMZ2k.css",
+      "size": 42532,
+      "sha256": "06c0245d8bfa00344f59231eec0c265e6153d6d9e2663c0eed77282be12a834d"
+    },
+    {
+      "path": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+      "size": 1533103,
+      "sha256": "b9dbd6656990d6c5b81751debcd3a432fb7e81058ba74dba9a42f96d57dcb0d3"
+    },
+    {
+      "path": "/renderer/assets/lightbox-shell-impl-D-YPM5n3.css",
+      "size": 4423,
+      "sha256": "d2ecbf549424f6b2e6a954098ef59007c189358af6ba1b2a46de5deb346811f6"
+    },
+    {
+      "path": "/renderer/assets/locale-utils-DQSZKef0.css",
+      "size": 1959,
+      "sha256": "fe87ffa37259004cff5193db5fcb4703977ea6b94257242b9d5f90f85bbd7f08"
+    },
+    {
+      "path": "/renderer/assets/main-BpZsmfi8.css",
+      "size": 7720,
+      "sha256": "8410d32d629bb388f239ebe8d69c9e836453a7247d69d0bf0a560d84e0d0fbeb"
+    },
+    {
+      "path": "/renderer/assets/main-content-core-Biedly4T.css",
+      "size": 859025,
+      "sha256": "1353c6c4e0eb498f247b226d9903151adcd2003b072c6035a5f64b83c237a7e9"
+    },
+    {
+      "path": "/renderer/assets/miniprogram-Disf24ew.css",
+      "size": 10539,
+      "sha256": "c1b361f49addb27acda798b37ff5c79f741adb740497c634172cd9a2282481a7"
+    },
+    {
+      "path": "/renderer/assets/miniprogram-qr-button-BCYYg1yo.css",
+      "size": 1377,
+      "sha256": "7051015cd5a4f588d2bd6c69c83665bacbffde42f61c76a7483d0403c211a326"
+    },
+    {
+      "path": "/renderer/assets/miniprogram-qrcode-preview-BPXDUVFM.css",
+      "size": 1247,
+      "sha256": "b50d8390e99712f90749566bf7c5625442c3b17268a63d8d572804e93264c9ff"
+    },
+    {
+      "path": "/renderer/assets/miora-preview-component-7lPvgHkO.css",
+      "size": 321,
+      "sha256": "836f58d717d7c036c7d2916d91085d79e1be2f2dd7c9b81cb2e20897ef9e030f"
+    },
+    {
+      "path": "/renderer/assets/mobile-lightbox-shell-impl-BC9Wrxid.css",
+      "size": 3045,
+      "sha256": "d7edaeb2850d9d57267b2f0442e72f1e369cb7ae298133a8840673ababe97d31"
+    },
+    {
+      "path": "/renderer/assets/netdrive-selector-modal-DooS9Qo0.css",
+      "size": 19044,
+      "sha256": "4d8aa9865a0cdc5200503e7acb3d55fbdde8b40123c65b63465e935738763be8"
+    },
+    {
+      "path": "/renderer/assets/network-check-BY5uyEhW.css",
+      "size": 8226,
+      "sha256": "f967634d4130cfcc232cf77ff6c06ebca6053182bafad4e36c74e4842bb69db5"
+    },
+    {
+      "path": "/renderer/assets/network-error-state-HVOgPVUK.css",
+      "size": 1560,
+      "sha256": "fc56beda386c66c397f153d151c90ae430fa2fe5dc8e8678d427d69b5a3cfcfa"
+    },
+    {
+      "path": "/renderer/assets/oauth-callback-BETV_lnd.css",
+      "size": 4164,
+      "sha256": "0efcdcf899b6af2850eaaead2326c047ede5d33c9dcbbb3c22c8bfc85d330d03"
+    },
+    {
+      "path": "/renderer/assets/pdf-preview-component-COkVMAMD.css",
+      "size": 14333,
+      "sha256": "ff1c29ca700bbbcbce61b4e7190f149ac0761d2003d52f08df66db1f59d55c10"
+    },
+    {
+      "path": "/renderer/assets/plugins-BjBGWzQD.css",
+      "size": 15181,
+      "sha256": "919e787c2942da5fef4e4dbfaaec9d3f32b5623c73ae1f662c3435d00ffbeceb"
+    },
+    {
+      "path": "/renderer/assets/pptx-preview-component-Cc5ffHVG.css",
+      "size": 1685,
+      "sha256": "d2dc32ca9361594dc01c8866854a366bf3dbb5b47479a902f4c09cf47debd87e"
+    },
+    {
+      "path": "/renderer/assets/project-detail-page-DVpS1koY.css",
+      "size": 710909,
+      "sha256": "37f0110afc21211a4269cc4d8ca60f0d63fda0200bd297baea43daf63deffa55"
+    },
+    {
+      "path": "/renderer/assets/project-list-page-DB-IMngn.css",
+      "size": 31191,
+      "sha256": "daa5327d5173ecc515b19f1c67b00b7d33d6efad64df870ab0eb11956525c230"
+    },
+    {
+      "path": "/renderer/assets/prompt-failure-banner-events-BrIFsSfq.css",
+      "size": 63042,
+      "sha256": "d8c88da27bed43029f78a7fb6cb9ceaaacfd6c75d2710ba5d502e0c319af744a"
+    },
+    {
+      "path": "/renderer/assets/quota-toast-CMwH0hwy.css",
+      "size": 4884,
+      "sha256": "4ac54ded712959cef29e4cb6dd3a4773f955cb5bb904e6093da82789aa4e5aeb"
+    },
+    {
+      "path": "/renderer/assets/resource-monitor-modal-host-DfjJdddc.css",
+      "size": 4503,
+      "sha256": "313a75bab7df37c225f15c26baf2367095c44efb48c13350cd6a2bf3352fbee5"
+    },
+    {
+      "path": "/renderer/assets/self-check-BCFP3pFv.css",
+      "size": 2783,
+      "sha256": "c697d84e67fc10f09cbac9180ed21acb365f3fb4b9949152c45d4cbd95184d01"
+    },
+    {
+      "path": "/renderer/assets/self-check-modal-CVfapvtr.css",
+      "size": 11564,
+      "sha256": "9477743e0da38259c01df79157fe0dc4262afb5ec4977563157bdfab8dbe8005"
+    },
+    {
+      "path": "/renderer/assets/share-task-dialog-BUeeZUyV.css",
+      "size": 5959,
+      "sha256": "f4999169e735def3fefbdc0d2ce8b7fde9bc546904c83a150a5f3134e655457a"
+    },
+    {
+      "path": "/renderer/assets/sheet-preview-component-B_YnMvev.css",
+      "size": 41807,
+      "sha256": "5241e3fb4a339772323a3b191eaaab8a7721e186bfc8297ea94a0fb590e5c927"
+    },
+    {
+      "path": "/renderer/assets/skill-picker-Ckk3KsLx.css",
+      "size": 7903,
+      "sha256": "f68285fb05d62b6781f0a3b32d8025e6dca487dc14dcd8756de0f6b6b2fa628b"
+    },
+    {
+      "path": "/renderer/assets/skill-scan-result-dialog-B9OvdekP.css",
+      "size": 1845,
+      "sha256": "855d426b1f1a7461bacdfd8b41a462d15f937dcc02150f78494ec7c3f5c6bf40"
+    },
+    {
+      "path": "/renderer/assets/skill-selector-BNhFnKiA.css",
+      "size": 7501,
+      "sha256": "d6c18190ac5a61cbea7adfdb8b3144fe3af4ff95b5ce8673923018f3cf2661fc"
+    },
+    {
+      "path": "/renderer/assets/skills-BHEY4U-j.css",
+      "size": 122719,
+      "sha256": "c3d9e6cbdced413dbbe58cfe03aefdb52d7489ecf724c2b6123e3a79a50b2944"
+    },
+    {
+      "path": "/renderer/assets/skills-market-DTB5imXM.css",
+      "size": 72948,
+      "sha256": "3bb1f62994c35d6778d9a2aa840135bd167e6eb4cdc0b29f8f395ad383a32bc2"
+    },
+    {
+      "path": "/renderer/assets/skills-panel-CAn8_prd.css",
+      "size": 67979,
+      "sha256": "c0936a767bcc3c900535ac5cbe4f806fe89c4e8b69480108d2b8789a4393b9b8"
+    },
+    {
+      "path": "/renderer/assets/smartsheet-context-DM_Yudyu.css",
+      "size": 1015,
+      "sha256": "e9d9dec89f5a3b73fcfabfde692cae5dea22204c52204397fb56fc67d027969b"
+    },
+    {
+      "path": "/renderer/assets/standalone-skill-detail-modal-AVvtj39s.css",
+      "size": 31108,
+      "sha256": "bda8472c3b41e8c15748105050edd529d79579616579e5dd22ec270105c1be97"
+    },
+    {
+      "path": "/renderer/assets/storage-quota-exceeded-dialog-host-DcqRuJT7.css",
+      "size": 1561,
+      "sha256": "65c8d1fbdcb1a7299444b7369f7504f510061e9b3ad274a1c1f36d797ab85bfe"
+    },
+    {
+      "path": "/renderer/assets/task-DtFlbB63.css",
+      "size": 7693,
+      "sha256": "4008b9b03247e400a08a0522ca295d2f30431d95797e36a5bac9e2e014c10d2b"
+    },
+    {
+      "path": "/renderer/assets/task-preview-DAyJvbXv.css",
+      "size": 37353,
+      "sha256": "9a80118225850fce687102d93967ee2c4923efdf87125faba88b007301e1bd2d"
+    },
+    {
+      "path": "/renderer/assets/task-transfer-popover-8iyjBXHO.css",
+      "size": 58977,
+      "sha256": "9f25355183bed807c89c196186ef9da97603d6f75d902a37139141f98fc67fd9"
+    },
+    {
+      "path": "/renderer/assets/tencent-docs-panel-CWstWXXf.css",
+      "size": 45293,
+      "sha256": "401f71c15501261ad06c82ac3154f74c5adb6dda9f7d3997208a399474d39a1b"
+    },
+    {
+      "path": "/renderer/assets/ui-docs-viewer-vyeRSI5f.css",
+      "size": 2225083,
+      "sha256": "541514f0ab4ad0616193e139e05e12a80181fedabe172008611e49051fe69c11"
+    },
+    {
+      "path": "/renderer/assets/update-toast-ClznF5Ep.css",
+      "size": 5017,
+      "sha256": "2bf89b7c74edc43b31b0023c9a03a1705d12dd077bef18eb5802beb4c5ef3721"
+    },
+    {
+      "path": "/renderer/assets/use-file-search-D8aIgQme.css",
+      "size": 3800,
+      "sha256": "9856da3fe930be2d882f302425f692d89f54b0a5d51e0a75db86956b3865c686"
+    },
+    {
+      "path": "/renderer/assets/use-tdoc-check-auth-gate-CQmTBgUF.css",
+      "size": 22735,
+      "sha256": "0509bc403b6863c7df95c3e706e753604630f3ee26fe006bc395dde898e4a438"
+    },
+    {
+      "path": "/renderer/assets/usePreviewDocumentTitle-BkISWfiY.css",
+      "size": 2930,
+      "sha256": "3eb71fd5f486336b27eb76fca6629bb90f01044430164b5b8bbb562732834c90"
+    },
+    {
+      "path": "/renderer/assets/workspace-preparing-OwGXqoc6.css",
+      "size": 3001,
+      "sha256": "8007661a3c896667964c5379ef24720b9cab0688f5e99679fd3be7aa0d31e343"
+    }
+  ]
+}

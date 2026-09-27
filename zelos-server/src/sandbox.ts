@@ -1,0 +1,258 @@
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import { spawn, execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { randomUUID, createHash } from "node:crypto";
+import { resolve as absolutePath } from "node:path";
+import { remoteRequest } from "./http.js";
+const exec = promisify(execFile);
+export interface SandboxFile {
+  name: string;
+  data: string;
+}
+@Injectable()
+export class SandboxService {
+  private active = new Set<string>();
+  private readonly image = process.env.SANDBOX_IMAGE || "zelos-runtime:0.1.0";
+  private readonly namespace = createHash("sha256")
+    .update(absolutePath(process.env.DATA_DIR || "./data"))
+    .digest("hex")
+    .slice(0, 20);
+  async onApplicationBootstrap() {
+    try {
+      const output = await exec(
+        "docker",
+        ["ps", "-aq", "--filter", "label=zelos.runtime=" + this.namespace],
+        { timeout: 3000, maxBuffer: 10000, windowsHide: true },
+      );
+      const ids = output.stdout
+        .trim()
+        .split(/\s+/)
+        .filter((id) => /^[a-f0-9]{12,64}$/.test(id));
+      if (ids.length)
+        await exec("docker", ["rm", "-f", ...ids], {
+          timeout: 10000,
+          windowsHide: true,
+        });
+    } catch {
+      /* Docker is optional; status reports availability. */
+    }
+  }
+  async status() {
+    try {
+      await exec(
+        "docker",
+        ["image", "inspect", this.image, "--format", "{{.Id}}"],
+        { timeout: 3000, maxBuffer: 10000, windowsHide: true },
+      );
+      return { available: true, image: this.image };
+    } catch {
+      return {
+        available: false,
+        image: this.image,
+        message: "请启动 Docker 并执行 npm run sandbox:build",
+      };
+    }
+  }
+  async run(
+    config: {
+      kind: "code" | "convert" | "browser" | "review";
+      outputDir?: string;
+      pages?: number[];
+      language?: string;
+      code?: string;
+      path?: string;
+      format?: string;
+      url?: string;
+      actions?: unknown[];
+      files?: SandboxFile[];
+    },
+    signal?: AbortSignal,
+    onProgress?: (value: { stdout: string; stderr: string }) => void,
+  ): Promise<{ result: any; files: SandboxFile[] }> {
+    signal?.throwIfAborted();
+    if (this.active.size >= 2)
+      throw new ServiceUnavailableException("隔离环境正忙，请稍后重试");
+    if (
+      (config.code || "").length > 32000 ||
+      JSON.stringify(config.files || []).length > 28 * 1024 * 1024
+    )
+      throw new BadRequestException("代码或输入文件超过执行上限");
+    if (!(await this.status()).available)
+      throw new ServiceUnavailableException(
+        "执行环境未就绪，请在部署环境构建 Zelos runtime 镜像",
+      );
+    signal?.throwIfAborted();
+    if (this.active.size >= 2)
+      throw new ServiceUnavailableException("隔离环境正忙，请稍后重试");
+    const name = "zelos-run-" + randomUUID();
+    this.active.add(name);
+    try {
+      return await new Promise((resolve, reject) => {
+        const args = [
+          "run",
+          "--rm",
+          "--interactive",
+          "--name",
+          name,
+          "--label",
+          "zelos.runtime=" + this.namespace,
+          "--network",
+          "none",
+          "--read-only",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          "--pids-limit",
+          "128",
+          "--memory",
+          "768m",
+          "--memory-swap",
+          "768m",
+          "--cpus",
+          "1",
+          "--ulimit",
+          "nofile=256:256",
+          "--tmpfs",
+          "/work:rw,size=96m,uid=1000,gid=1000,mode=0700",
+          "--tmpfs",
+          "/tmp:rw,size=192m,uid=1000,gid=1000,mode=1777",
+          this.image,
+        ];
+        const child = spawn("docker", args, {
+          stdio: ["pipe", "pipe", "pipe"],
+          windowsHide: true,
+        });
+        let buffer = "",
+          stderr = "",
+          total = 0,
+          received = 0,
+          finished = false;
+        const finish = (error?: Error, result?: any) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", abort);
+          child.stdin.destroy();
+          child.kill();
+          void exec("docker", ["rm", "-f", name], {
+            timeout: 10000,
+            windowsHide: true,
+          })
+            .catch(() => {})
+            .finally(() => {
+              error ? reject(error) : resolve(result);
+            });
+        };
+        const abort = () => finish(new BadRequestException("隔离任务已取消"));
+        const timer = setTimeout(
+          () =>
+            finish(new BadRequestException("隔离执行超过 60 秒，容器已回收")),
+          60000,
+        );
+        signal?.addEventListener("abort", abort, { once: true });
+        child.on("error", () =>
+          finish(new ServiceUnavailableException("无法启动隔离环境")),
+        );
+        child.stdin.on("error", () => {});
+        child.stderr.on("data", (data) => {
+          stderr = (stderr + data).slice(0, 2000);
+        });
+        child.stdout.on("data", (data) => {
+          total += data.length;
+          if (total > 32 * 1024 * 1024) {
+            finish(new BadRequestException("隔离输出超过 32 MB"));
+            return;
+          }
+          buffer += data;
+          let index;
+          while ((index = buffer.indexOf("\n")) >= 0) {
+            const line = buffer.slice(0, index);
+            buffer = buffer.slice(index + 1);
+            let message;
+            try {
+              message = JSON.parse(line);
+            } catch {
+              finish(new BadRequestException("隔离环境输出协议无效"));
+              return;
+            }
+            if (message.type === "fetch" && config.kind === "browser") {
+              void remoteRequest(message.url, {
+                signal,
+                redirects: 3,
+                maxBytes: 2 * 1024 * 1024,
+                timeout: 10000,
+              })
+                .then((response) => {
+                  received += response.body.length;
+                  if (received > 20 * 1024 * 1024)
+                    throw Error("网页资源超出限制");
+                  if (!finished)
+                    child.stdin.write(
+                      JSON.stringify({
+                        type: "fetch-result",
+                        id: message.id,
+                        status: response.status,
+                        headers: {
+                          "content-type": String(
+                            response.headers["content-type"] ||
+                              "application/octet-stream",
+                          ),
+                        },
+                        body: response.body.toString("base64"),
+                      }) + "\n",
+                    );
+                })
+                .catch(() => {
+                  if (!finished)
+                    child.stdin.write(
+                      JSON.stringify({
+                        type: "fetch-result",
+                        id: message.id,
+                        error: "请求被阻止或无法读取",
+                      }) + "\n",
+                    );
+                });
+            } else if (message.type === 'progress') {
+              try { onProgress?.({ stdout: String(message.stdout || '').slice(0, 60000), stderr: String(message.stderr || '').slice(0, 20000) }); }
+              catch { finish(new BadRequestException('执行日志处理失败')); }
+            } else if (message.type === "result")
+              finish(undefined, {
+                result: message.result,
+                files: message.files || [],
+              });
+            else if (message.type === "error")
+              finish(
+                new BadRequestException(String(message.message).slice(0, 300)),
+              );
+          }
+        });
+        child.on("close", (code) => {
+          if (!finished)
+            finish(
+              new BadRequestException(
+                `隔离环境退出（${code}）：${stderr.slice(0, 300)}`,
+              ),
+            );
+        });
+        child.stdin.write(JSON.stringify(config) + "\n");
+      });
+    } finally {
+      this.active.delete(name);
+    }
+  }
+  async onApplicationShutdown() {
+    await Promise.all(
+      [...this.active].map((name) =>
+        exec("docker", ["rm", "-f", name], {
+          timeout: 5000,
+          windowsHide: true,
+        }).catch(() => {}),
+      ),
+    );
+  }
+}

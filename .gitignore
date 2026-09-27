@@ -1,0 +1,16 @@
+.env
+*.log
+**/node_modules/
+**/dist/
+**/data/
+**/.env
+**/.env.*
+!**/.env.example
+**/.encryption-key
+**/*.tsbuildinfo
+**/.DS_Store
+**/coverage/
+**/.qa-runtime.json
+*.zelos
+*.backup.env
+backups/

@@ -1,0 +1,162 @@
+{
+  "date": "2026-09-26",
+  "referenceVersion": "WorkBuddy 5.6.2",
+  "build": {
+    "command": "npm run build",
+    "includesTypecheck": true,
+    "exitCode": 0,
+    "viteVersion": "8.3.1"
+  },
+  "referenceStateCount": 50,
+  "replicaScreenshotCount": 54,
+  "curatedTokenCount": 168,
+  "allReferenceDimensionsMatch": true,
+  "finalBrowserConsoleErrors": 0,
+  "comparisonGallery": {
+    "states": 50,
+    "overlayVerified": true,
+    "imageLoadingVerified": true
+  },
+  "latestBrowserChecks": [
+    {
+      "id": "02-home-office",
+      "url": "http://127.0.0.1:5173/#/",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 800,
+        "width": 1200
+      },
+      "imageSize": {
+        "width": 1200,
+        "height": 800
+      },
+      "domCharacters": 1594
+    },
+    {
+      "id": "03-home-design",
+      "url": "http://127.0.0.1:5173/#/",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 800,
+        "width": 1200
+      },
+      "imageSize": {
+        "width": 1200,
+        "height": 800
+      },
+      "domCharacters": 1664
+    },
+    {
+      "id": "04-home-context-menu",
+      "url": "http://127.0.0.1:5173/#/",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 800,
+        "width": 1200
+      },
+      "imageSize": {
+        "width": 1200,
+        "height": 800
+      },
+      "domCharacters": 1797
+    },
+    {
+      "id": "05-home-model-picker",
+      "url": "http://127.0.0.1:5173/#/",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 800,
+        "width": 1200
+      },
+      "imageSize": {
+        "width": 1200,
+        "height": 800
+      },
+      "domCharacters": 2438
+    },
+    {
+      "id": "51-home-mobile",
+      "url": "http://127.0.0.1:5173/#/",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "imageSize": {
+        "width": 390,
+        "height": 844
+      },
+      "domCharacters": 856
+    },
+    {
+      "id": "52-projects-mobile",
+      "url": "http://127.0.0.1:5173/#/projects",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "imageSize": {
+        "width": 390,
+        "height": 844
+      },
+      "domCharacters": 821
+    },
+    {
+      "id": "53-inspiration-mobile",
+      "url": "http://127.0.0.1:5173/#/inspiration",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "imageSize": {
+        "width": 390,
+        "height": 844
+      },
+      "domCharacters": 3327
+    },
+    {
+      "id": "54-settings-mobile",
+      "url": "http://127.0.0.1:5173/#/settings/appearance",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "imageSize": {
+        "width": 390,
+        "height": 844
+      },
+      "domCharacters": 1046
+    },
+    {
+      "id": "01-home-code",
+      "url": "http://127.0.0.1:5173/#/",
+      "bodyOverflow": false,
+      "brokenImages": [],
+      "viewport": {
+        "height": 800,
+        "width": 1200
+      },
+      "imageSize": {
+        "width": 1200,
+        "height": 800
+      },
+      "domCharacters": 1593
+    }
+  ],
+  "limitations": [
+    "Cloud services and AI execution are local demonstrations.",
+    "Not a claim of exact pixel equality across all pages.",
+    "Font rendering, some icons, and dynamic content differ."
+  ]
+}

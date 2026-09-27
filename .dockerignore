@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+/data
+zelos-server/data
+**/.env
+**/*.log
+**/qa
+**/.qa-runtime.json
+workbuddy-design-audit
+.git
+**/*.zelos
+**/*.backup.env
+backups

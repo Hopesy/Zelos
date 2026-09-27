@@ -1,0 +1,13 @@
+{
+  "date": "2026-09-26",
+  "change": "Account menu, notifications, signed-out state and demo login flow",
+  "tests": { "command": "npm test", "passed": 5, "failed": 0 },
+  "build": { "command": "npm run build", "typecheckPassed": true, "exitCode": 0 },
+  "visualRecheck": {
+    "completed": false,
+    "reason": "Computer Use ended because it could not reliably identify the current browser URL on Windows. No further UI automation was attempted.",
+    "existingScreenshots": "Previous baseline; not captures of this update."
+  },
+  "preservation": "Sign-out retains local tasks, projects, settings and installed skills; covered by regression tests.",
+  "authentication": "Explicit local demonstration only. No credentials collected or authentication service connected."
+}

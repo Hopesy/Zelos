@@ -1,0 +1,374 @@
+// Opt-in verification of built images, using isolated disposable resources.
+// Never reads .env or the user's database. All Docker names are generated here.
+import { spawn } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+const suffix = randomUUID().slice(0, 8),
+  network = `zelos-verify-${suffix}`;
+const database = `${network}-db`,
+  application = `${network}-app`;
+const dataVolume = `${network}-data`,
+  archiveVolume = `${network}-archive`,
+  restoredVolume = `${network}-restored`;
+const password = randomBytes(24).toString("hex"),
+  key = randomBytes(32).toString("base64");
+function docker(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("docker", args, {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "",
+      error = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (error += d));
+    child.once("error", reject);
+    child.once("close", (code) =>
+      code === 0
+        ? resolve(output.trim())
+        : reject(
+            Error(
+              error
+                .replaceAll(password, "[redacted]")
+                .replaceAll(key, "[redacted]")
+                .slice(0, 1500),
+            ),
+          ),
+    );
+  });
+}
+async function wait(check, description) {
+  for (let i = 0; i < 60; i++) {
+    try {
+      if (await check()) return;
+    } catch {}
+    await delay(500);
+  }
+  throw Error(description + " timed out");
+}
+const resources = [];
+try {
+  await docker(["image", "inspect", "zelos-app:0.1.0"]);
+  await docker(["image", "inspect", "postgres:17-bookworm"]);
+  await docker(["network", "create", network]);
+  resources.push(["network", "rm", network]);
+  for (const volume of [dataVolume, archiveVolume, restoredVolume]) {
+    await docker(["volume", "create", volume]);
+    resources.push(["volume", "rm", volume]);
+  }
+  await docker([
+    "run",
+    "--rm",
+    "--user",
+    "0",
+    "-v",
+    `${archiveVolume}:/backup`,
+    "-v",
+    `${restoredVolume}:/restore`,
+    "zelos-app:0.1.0",
+    "node",
+    "-e",
+    "const fs=require('node:fs'); for(const p of ['/backup','/restore'])fs.chownSync(p,1000,1000)",
+  ]);
+  await docker([
+    "run",
+    "-d",
+    "--name",
+    database,
+    "--network",
+    network,
+    "-e",
+    "POSTGRES_DB=zelos",
+    "-e",
+    "POSTGRES_USER=zelos",
+    "-e",
+    `POSTGRES_PASSWORD=${password}`,
+    "postgres:17-bookworm",
+  ]);
+  resources.push(["rm", "-fv", database]);
+  await wait(
+    () =>
+      docker([
+        "exec",
+        database,
+        "pg_isready",
+        "-U",
+        "zelos",
+        "-d",
+        "zelos",
+      ]).then(() => true),
+    "PostgreSQL",
+  );
+  await docker([
+    "run",
+    "-d",
+    "--name",
+    application,
+    "--network",
+    network,
+    "-p",
+    "127.0.0.1::3000",
+    "-v",
+    `${dataVolume}:/app/data`,
+    "-v",
+    "/var/run/docker.sock:/var/run/docker.sock",
+    "--group-add",
+    "0",
+    "-e",
+    `DATABASE_URL=postgresql://zelos:${password}@${database}:5432/zelos`,
+    "-e",
+    `ENCRYPTION_KEY=${key}`,
+    "-e",
+    "WEB_ORIGINS=https://verify.zelos.test",
+    "-e",
+    "ALLOW_REGISTRATION=false",
+    "zelos-app:0.1.0",
+  ]);
+  resources.push(["rm", "-fv", application]);
+  let base = "http://" + (await docker(["port", application, "3000/tcp"]));
+  await wait(
+    () => fetch(base + "/api/health").then((r) => r.ok),
+    "Application",
+  );
+  assert.match(await fetch(base).then((r) => r.text()), /Zelos/);
+  const workspaceEvidence=await docker(['exec',application,'node','--input-type=module','-e',`
+    import {WorkspacesService} from './dist/workspaces.js'; import {Config} from './dist/config.js';
+    import {randomUUID} from 'node:crypto'; import {readFile} from 'node:fs/promises';
+    const config=new Config(), task={id:randomUUID(),owner_id:randomUUID()}, workspaces=new WorkspacesService(config);
+    try {const first=await workspaces.run(task,{kind:'code',language:'shell',code:'echo named-volume-evidence > marker.txt'});if(first.result.exitCode!==0)throw Error('workspace command failed');await workspaces.stopTask(task);const second=await workspaces.run(task,{kind:'code',language:'shell',code:'cat marker.txt'});if(!second.result.stdout.includes('named-volume-evidence'))throw Error('workspace did not persist');const file=await readFile(config.dataDir+'/workspaces/'+task.owner_id+'/'+task.id+'/environment/marker.txt','utf8');if(!file.includes('named-volume-evidence'))throw Error('incorrect scoped volume mount');console.log('scoped-volume-workspace-passed');}finally{await workspaces.onApplicationShutdown();}
+  `]);
+  assert.match(workspaceEvidence,/scoped-volume-workspace-passed/);
+  console.log('Persistent execution workspace passed using the real production data volume.');
+  let cookie = "";
+  async function api(path, method = "GET", body) {
+    const r = await fetch(base + "/api" + path, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        cookie,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const content = await r.json();
+    assert.ok(r.ok, JSON.stringify(content));
+    return { r, content };
+  }
+  const registered = await api("/auth/register", "POST", {
+    email: "production@verify.test",
+    password: "Disposable-test-account-2026",
+    name: "Production QA",
+  });
+  const session = registered.r.headers.get("set-cookie");
+  assert.match(session, /Secure/i);
+  assert.match(session, /HttpOnly/i);
+  cookie = session.split(";")[0];
+  const recovery = (await api('/auth/recovery-code', 'POST', { password:'Disposable-test-account-2026' })).content;
+  assert.ok(recovery.code.length > 40);
+  assert.equal((await api('/auth/recovery-code')).content.configured, true);
+  const project = (
+    await api("/projects", "POST", { title: "Persistent production project" })
+  ).content;
+  const job = (
+    await api("/jobs", "POST", {
+      kind: "pdf",
+      request: {
+        title: "中文生产验收",
+        prompt: "PostgreSQL 与 Linux 中文字体验收。",
+      },
+    })
+  ).content;
+  let result;
+  await wait(async () => {
+    result = (await api("/jobs/" + job.id)).content;
+    return result.status === "completed";
+  }, "PDF generation");
+  const fileId = result.result.files[0].id;
+  const document = (await api("/files/" + fileId + "/content")).content;
+  assert.equal(document.totalPages, 1);
+  assert.match(document.content, /中文生产验收/);
+  await wait(async () => (await api('/search?q=' + encodeURIComponent('PostgreSQL 与 Linux'))).content.items.some(r => r.id === fileId), 'Document body index');
+  assert.equal((await api("/capabilities")).content.sandbox.available, true);
+  const png = await docker([
+    "exec",
+    application,
+    "node",
+    "--input-type=module",
+    "-e",
+    "import {createCanvas} from '@napi-rs/canvas'; const c=createCanvas(650,140),x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,650,140);x.fillStyle='black';x.font='48px sans-serif';x.fillText('ZELOS DOCUMENT 2026',20,85);console.log(c.toBuffer('image/png').toString('base64'));",
+  ]);
+  const upload = new FormData();
+  upload.append(
+    "file",
+    new Blob([Buffer.from(png, "base64")], { type: "image/png" }),
+    "scan.png",
+  );
+  const uploaded = await fetch(base + "/api/files", {
+    method: "POST",
+    headers: { cookie },
+    body: upload,
+  });
+  assert.ok(uploaded.ok);
+  const scan = await uploaded.json();
+  const recognition = (
+    await api("/jobs", "POST", {
+      kind: "ocr",
+      request: { fileId: scan.id, language: "eng" },
+    })
+  ).content;
+  await wait(async () => {
+    result = (await api("/jobs/" + recognition.id)).content;
+    return result.status === "completed";
+  }, "Linux OCR");
+  assert.match(result.result.text, /ZELOS DOCUMENT 2026/i);
+  assert.equal((await api("/jobs")).content.length, 2);
+  assert.equal(Number((await api("/usage")).content.jobs.completed), 2);
+  const notices = (await api("/notifications")).content;
+  assert.equal(notices.unread, 2);
+  await api(`/notifications/${notices.items[0].id}/read`, "POST");
+  assert.equal((await api("/notifications?unread=true")).content.unread, 1);
+  assert.equal(
+    (await api("/search?q=Persistent")).content.items[0].id,
+    project.id,
+  );
+  assert.ok(
+    (
+      await api("/search?q=" + encodeURIComponent("中文生产验收"))
+    ).content.items.some((r) => r.id === fileId),
+  );
+  const preview = (
+    await api("/schedules/preview", "POST", {
+      frequency: "每周",
+      time: "09:30",
+      timezone: "Asia/Shanghai",
+      weekdays: [1, 3, 5],
+    })
+  ).content;
+  assert.equal(preview.occurrences.length, 5);
+  await docker(["restart", application]);
+  // Docker can assign a different ephemeral host port after restarting.
+  base = "http://" + (await docker(["port", application, "3000/tcp"]));
+  await wait(
+    () => fetch(base + "/api/health").then((r) => r.ok),
+    "Application restart",
+  );
+  assert.equal(
+    (await api("/projects/" + project.id)).content.title,
+    "Persistent production project",
+  );
+  assert.equal((await api("/jobs/" + job.id)).content.status, "completed");
+  const pdf = Buffer.from(
+    await fetch(base + "/api/files/" + fileId + "/download", {
+      headers: { cookie },
+    }).then((r) => r.arrayBuffer()),
+  );
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  // A real offline round trip through the image's operator CLI and PostgreSQL.
+  await docker(["stop", application]);
+  const archivePassword = "production-backup-" + randomUUID();
+  const backupCommand = (command, volume, dbName = "zelos") =>
+    docker([
+      "run",
+      "--rm",
+      "--network",
+      network,
+      "-v",
+      `${volume}:/app/data`,
+      "-v",
+      `${archiveVolume}:/backup`,
+      "-e",
+      `DATABASE_URL=postgresql://zelos:${password}@${database}:5432/${dbName}`,
+      "-e",
+      `ENCRYPTION_KEY=${key}`,
+      "-e",
+      `ZELOS_BACKUP_PASSPHRASE=${archivePassword}`,
+      "zelos-app:0.1.0",
+      "node",
+      "dist/backup-cli.js",
+      command,
+      "/backup/production.zelos",
+    ]);
+  await backupCommand("create", dataVolume);
+  assert.equal(
+    JSON.parse(await backupCommand("verify", dataVolume)).valid,
+    true,
+  );
+  await docker(["exec", database, "createdb", "-U", "zelos", "restored"]);
+  assert.equal(
+    JSON.parse(await backupCommand("restore", restoredVolume, "restored"))
+      .accounts,
+    1,
+  );
+  const restoredApp = `${network}-restored-app`;
+  await docker([
+    "run",
+    "-d",
+    "--name",
+    restoredApp,
+    "--network",
+    network,
+    "-p",
+    "127.0.0.1::3000",
+    "-v",
+    `${restoredVolume}:/app/data`,
+    "-e",
+    `DATABASE_URL=postgresql://zelos:${password}@${database}:5432/restored`,
+    "-e",
+    `ENCRYPTION_KEY=${key}`,
+    "-e",
+    "WEB_ORIGINS=https://verify.zelos.test",
+    "zelos-app:0.1.0",
+  ]);
+  resources.push(["rm", "-fv", restoredApp]);
+  base = "http://" + (await docker(["port", restoredApp, "3000/tcp"]));
+  await wait(
+    () => fetch(base + "/api/health").then((r) => r.ok),
+    "Restored app",
+  );
+  assert.equal(
+    (await fetch(base + "/api/projects", { headers: { cookie } })).status,
+    401,
+  );
+  const restoredLogin = await api("/auth/login", "POST", {
+    email: "production@verify.test",
+    password: "Disposable-test-account-2026",
+  });
+  cookie = restoredLogin.r.headers.get("set-cookie").split(";")[0];
+  assert.equal((await api('/auth/recovery-code')).content.configured, true);
+  assert.ok((await api('/search?q=' + encodeURIComponent('PostgreSQL 与 Linux'))).content.items.some(r => r.id === fileId));
+  assert.equal(
+    (await api("/projects/" + project.id)).content.title,
+    "Persistent production project",
+  );
+  assert.match(
+    (await api("/files/" + fileId + "/content")).content.content,
+    /中文生产验收/,
+  );
+  assert.equal((await api("/jobs/" + job.id)).content.status, "completed");
+  const restoredNotices = (await api("/notifications")).content;
+  assert.equal(restoredNotices.items.length, 2);
+  assert.equal(restoredNotices.unread, 1);
+  assert.ok(
+    restoredNotices.items.find((n) => n.id === notices.items[0].id).read_at,
+  );
+  assert.equal(
+    (await api("/search?q=Persistent")).content.items[0].id,
+    project.id,
+  );
+  console.log(
+    "PASS: production image, PostgreSQL, static web, Chinese PDF, Linux OCR, usage, search, notifications, schedule preview, restart and encrypted CLI backup/restore.",
+  );
+} catch (error) {
+  const logs = await docker(["logs", "--tail", "35", application]).catch(
+    () => "",
+  );
+  console.error(
+    logs.replaceAll(password, "[redacted]").replaceAll(key, "[redacted]"),
+  );
+  throw error;
+} finally {
+  for (const args of resources.reverse())
+    await docker(args).catch((error) =>
+      console.error("Cleanup:", error.message),
+    );
+}

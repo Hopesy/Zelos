@@ -1,0 +1,20 @@
+{
+  "name": "zelos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "setup": "npm --prefix zelos-web ci && npm --prefix zelos-server ci",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm --prefix zelos-web run build && npm --prefix zelos-server run build",
+    "start": "node scripts/start.mjs",
+    "test": "npm --prefix zelos-web test && npm --prefix zelos-server test",
+    "sandbox:build": "docker build -t zelos-runtime:0.1.0 ./sandbox",
+    "test:sandbox": "npm --prefix zelos-server run build && node --test zelos-server/test/sandbox.verify.mjs",
+    "test:workspaces": "npm --prefix zelos-server run build && node --test zelos-server/test/workspaces.verify.mjs",
+    "test:render": "npm --prefix zelos-server run build && node --test zelos-server/test/render.verify.mjs",
+    "test:production": "node scripts/verify-production.mjs",
+    "backup": "npm --prefix zelos-server run backup --"
+  }
+}

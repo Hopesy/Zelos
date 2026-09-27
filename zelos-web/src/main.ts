@@ -1,0 +1,55 @@
+import { createApp, watch } from "vue";
+import { createPinia } from "pinia";
+import { router } from "./router";
+import { useZelos } from "./stores/zelos";
+import "./style.css";
+import "./theme.css";
+import "./account.css";
+import "./features.css";
+import App from "./App.vue";
+import Icon from "./components/Icon.vue";
+import Modal from "./components/Modal.vue";
+import EmptyState from "./components/EmptyState.vue";
+import SearchBox from "./components/SearchBox.vue";
+import { Button } from "./components/ui/button";
+import { Input } from "./components/ui/input";
+import { Textarea } from "./components/ui/textarea";
+import { Switch } from "./components/ui/switch";
+const app = createApp(App);
+app.use(createPinia()).use(router);
+for (const [name, component] of Object.entries({
+  Icon,
+  Modal,
+  EmptyState,
+  SearchBox,
+  Button,
+  Input,
+  Textarea,
+  Switch,
+}))
+  app.component(name, component);
+const zelos = useZelos();
+zelos.restore();
+zelos.$subscribe(() => zelos.persist(), { detached: true });
+let settingsTimer: ReturnType<typeof setTimeout>;
+watch(
+  () =>
+    JSON.stringify({
+      ...zelos.settings,
+      model: undefined,
+      favorites: zelos.favorites,
+    }),
+  () => {
+    clearTimeout(settingsTimer);
+    if (zelos.ready && zelos.authenticated)
+      settingsTimer = setTimeout(() => void zelos.saveSettings(), 700);
+  },
+);
+app.config.errorHandler = (error) => {
+  console.error(error);
+  zelos.fail(error);
+};
+app.mount("#app");
+void zelos.bootstrap();
+
+import "./extensions.css";
