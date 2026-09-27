@@ -33,7 +33,9 @@ const tables = [
   "projects",
   "models",
   "schedules",
+  "workspace_catalog",
   "tasks",
+  "task_tool_permissions",
   "messages",
   "events",
   "files",
@@ -218,6 +220,8 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
+  for (const table of ["workspace_catalog", "task_tool_permissions"])
+    if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
     throw Error("备份数据表无效");
   const names = new Set<string>();
@@ -290,7 +294,7 @@ export async function restoreBackup(
     // physical ALTER order (fresh and upgraded PostgreSQL databases differ).
     const additions: Record<string, Record<string, unknown>> = {
       schedules: { last_error: null, last_attempt: null },
-      tasks: { agent_state: {} }, models: { options: {}, request_headers: "" }, users: { recovery_hash: null },
+      tasks: { agent_state: {}, workspace_id: null, permission_mode: "default" }, models: { options: {}, request_headers: "" }, users: { recovery_hash: null },
       files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0 },
       skills: { package_files: [] },
     };
@@ -302,6 +306,7 @@ export async function restoreBackup(
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
+      if (["workspace_catalog", "task_tool_permissions"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {

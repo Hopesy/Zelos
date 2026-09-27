@@ -43,10 +43,12 @@ import { DocumentIndexService } from "./document-index.js";
 import { SkillPackagesController, SkillPackagesService } from './skill-packages.js';
 import { WorkspacesService } from './workspaces.js';
 import { WorkspaceController } from './workspace-api.js';
+import { WorkspaceCatalog, WorkspaceCatalogController } from './workspace-catalog.js';
 import { ConversationBranchesController, ConversationBranchesService } from './conversation-branches.js';
 
 @Module({
   controllers: [
+    WorkspaceCatalogController,
     ConversationBranchesController,
     SkillPackagesController,
     WorkspaceController,
@@ -57,6 +59,7 @@ import { ConversationBranchesController, ConversationBranchesService } from './c
     MemorySuggestionsController,
   ],
   providers: [
+    WorkspaceCatalog,
     ConversationBranchesService,
     SkillPackagesService,
     WorkspacesService,

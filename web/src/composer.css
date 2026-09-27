@@ -1,0 +1,285 @@
+/* Composer controls measured against the WorkBuddy window; Zelos colors and icons. */
+.composer .composer-footer {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 12px;
+  color: var(--wb-tertiary);
+}
+.composer .composer-footer .composer-footer-control {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  min-width: 0;
+  max-width: 224px;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+.composer-footer-control > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+.composer-footer-control > svg {
+  flex: none;
+}
+.composer-footer-control:hover,
+.composer-footer-control[data-state="open"] {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+.composer-footer-control:focus-visible,
+.composer-menu-item:focus-visible {
+  outline: 2px solid var(--z-border-strong);
+  outline-offset: 1px;
+}
+.composer-footer-control:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.composer-chevron {
+  transition: transform 180ms ease-out;
+}
+.composer-footer-control[data-state="open"] .composer-chevron {
+  transform: rotate(180deg);
+}
+.composer-popover {
+  z-index: 70;
+  gap: 0;
+  padding: 8px;
+  border: 1px solid var(--wb-line);
+  border-radius: 16px;
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  font-family: var(--wb-font);
+  font-size: 13px;
+  box-shadow:
+    0 6px 20px #0000000b,
+    0 2px 6px #00000008;
+  --tw-ring-shadow: 0 0 transparent;
+  transform-origin: var(--reka-popover-content-transform-origin);
+}
+.composer-popover[data-state="open"] {
+  animation: composer-menu-in 180ms ease-out both;
+}
+.composer-popover[data-state="closed"] {
+  animation: composer-menu-out 120ms ease-in both;
+}
+.workspace-popover {
+  width: 240px;
+  max-height: min(376px, var(--reka-popover-content-available-height));
+}
+.workspace-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  flex: none;
+  padding: 0 8px;
+  background: var(--wb-panel);
+  border-radius: 8px;
+  color: var(--wb-tertiary);
+}
+.workspace-search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--z-border-strong);
+}
+.workspace-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  background: none;
+  color: var(--wb-text);
+}
+.workspace-search input::placeholder {
+  color: var(--wb-tertiary);
+}
+.workspace-search button {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border-radius: 4px;
+}
+.workspace-options {
+  overflow-y: auto;
+  min-height: 48px;
+  padding: 4px 0;
+  scrollbar-width: thin;
+}
+.workspace-empty {
+  padding: 13px 4px;
+  margin: 0;
+  text-align: center;
+  color: var(--wb-tertiary);
+  line-height: 20px;
+}
+.composer-menu-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  text-align: left;
+  line-height: 20px;
+  transition: background-color 140ms ease;
+}
+.composer-menu-item:hover,
+.composer-menu-item:focus-visible {
+  background: var(--wb-hover);
+}
+.composer-menu-item > svg {
+  flex: none;
+}
+.composer-menu-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-check {
+  margin-left: auto;
+}
+.composer-menu-divider {
+  height: 1px;
+  flex: none;
+  background: var(--wb-line);
+  margin: 4px 0;
+}
+.permission-popover {
+  width: 200px;
+}
+.composer-menu-description {
+  margin: 0;
+  padding: 4px 8px 8px;
+  color: var(--wb-tertiary);
+  font-size: 12px;
+  line-height: 20px;
+}
+.permission-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px;
+}
+.permission-switch-row label {
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 20px;
+}
+.permission-switch-row [data-slot="switch"] {
+  width: 26px !important;
+  height: 16px !important;
+  background: var(--wb-line);
+}
+.permission-switch-row [data-slot="switch"][data-state="checked"] {
+  background: var(--wb-primary);
+}
+.permission-switch-row [data-slot="switch-thumb"] {
+  width: 12px !important;
+  height: 12px !important;
+  background: #fff !important;
+}
+.permission-switch-row [data-slot="switch-thumb"][data-state="checked"] {
+  transform: translateX(10px) !important;
+  background: var(--wb-on-primary) !important;
+}
+.permission-confirm-note {
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--wb-secondary);
+}
+.permission-acknowledge {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 18px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.permission-acknowledge input {
+  margin-top: 3px;
+  accent-color: var(--wb-primary);
+}
+.workspace-create-form {
+  display: grid;
+  gap: 12px;
+}
+.workspace-create-form .field-label {
+  display: grid;
+  gap: 8px;
+}
+.workspace-import-summary {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--wb-panel);
+  font-size: 12px;
+  color: var(--wb-secondary);
+}
+.workspace-import-summary ul {
+  padding: 8px 0;
+  margin: 0;
+  list-style: none;
+}
+.workspace-import-summary li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 22px;
+}
+.workspace-form-error {
+  color: var(--z-danger);
+  font-size: 12px;
+  line-height: 20px;
+}
+@keyframes composer-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes composer-menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(3px) scale(0.98);
+  }
+}
+@media (max-width: 600px) {
+  .composer .composer-footer {
+    padding-inline: 4px;
+    gap: 0;
+  }
+  .composer .composer-footer .composer-footer-control {
+    max-width: 55%;
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .composer .composer-footer .composer-footer-control:last-of-type {
+    max-width: 45%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-popover[data-state],
+  .composer-footer-control,
+  .composer-chevron,
+  .composer-menu-item {
+    animation: none;
+    transition: none;
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "date": "2026-09-27",
+  "url": "http://127.0.0.1:5173/#/",
+  "browser": "Edge",
+  "desktopViewport": { "width": 1200, "height": 800 },
+  "mobileViewport": { "width": 390, "height": 844 },
+  "observedControls": { "height": 32, "fontSize": "13px", "iconTextGap": "4px" },
+  "mobileWorkspaceMenu": { "left": 26, "right": 266, "documentWidth": 390, "viewportWidth": 390 },
+  "verifiedInBrowser": [
+    "workspace-before-permission",
+    "mutually-exclusive-popovers",
+    "workspace-search-receives-focus",
+    "empty-workspace-list",
+    "new-workspace-form-requires-name",
+    "full-access-confirmation-requires-acknowledgement",
+    "cancel-keeps-default-permission",
+    "escape-closes-menu-and-restores-trigger-focus",
+    "mobile-menu-without-horizontal-overflow",
+    "authenticated-home-restored-after-development-server-restart"
+  ],
+  "serverChecks": [
+    "account-scoped-workspace-catalog",
+    "directory-import-and-traversal-rejection",
+    "task-options-persistence",
+    "same-workspace-task-serialization",
+    "permission-allow-and-deny-enforcement",
+    "new-message-clears-single-operation-permissions",
+    "native-Pi-pause-and-resume",
+    "native-Pi-cross-task-file-reuse",
+    "backup-and-restore-regression"
+  ],
+  "testBoundary": "Server tests use isolated temporary databases. Native Pi tests use a local deterministic model and stub dependency installation; no paid model or external installation was invoked. No test workspace or task was added to the main account.",
+  "screenshots": ["composer-home-desktop.png", "composer-permission-desktop.png", "composer-workspace-mobile.png"]
+}

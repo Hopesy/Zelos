@@ -19,9 +19,11 @@ import { FilesService } from "./files.js";
 import { UsageService } from "./usage.js";
 import { ActivityService } from "./activity.js";
 import { WorkspacesService } from "./workspaces.js";
+import { WorkspaceCatalog } from "./workspace-catalog.js";
+import type { PermissionMode } from "./tool-permissions.js";
 
 const columns =
-  "id,owner_id,project_id,schedule_id,source,title,prompt,status,output,error,model,created,updated,file_ids,agent_state";
+  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,created,updated,file_ids,agent_state";
 @Injectable()
 export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -41,6 +43,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(UsageService) private usage: UsageService,
     @Inject(ActivityService) private activity: ActivityService,
     @Inject(WorkspacesService) private workspaces: WorkspacesService,
+    @Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog,
   ) {}
   async onApplicationBootstrap() {
     const interrupted = await this.db.rows(
@@ -99,11 +102,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       fileIds?: string[];
       idempotencyKey?: string;
       scheduleId?: string;
+      workspaceId?: string;
+      permissionMode?: PermissionMode;
     },
     allowUnconfigured = false,
     coalesceScheduled = false,
   ) {
     if (!allowUnconfigured) await this.models.require(owner);
+    if (value.workspaceId) await this.catalog.get(owner, value.workspaceId);
     if (value.projectId)
       await this.projects.get(owner, value.projectId, "write");
     for (const id of value.fileIds || []) await this.files.get(owner, id);
@@ -129,7 +135,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const task = (
         await tx.query(
-          `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
+          `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source,workspace_id,permission_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
           [
             randomUUID(),
             owner,
@@ -140,6 +146,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             value.idempotencyKey || null,
             JSON.stringify(value.fileIds || []),
             value.scheduleId ? "schedule" : "manual",
+            value.workspaceId || null,
+            value.permissionMode || "default",
           ],
         )
       ).rows[0];
@@ -168,6 +176,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     id: string,
     prompt: string,
     fileIds: string[] = [],
+    permissionMode?: PermissionMode,
   ) {
     await this.models.require(owner);
     const previous = await this.get(owner, id, true);
@@ -178,12 +187,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       const task = (
         await tx.query(
-          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,agent_state='{}',updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
-          [id, owner, prompt, JSON.stringify(fileIds)],
+          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state='{}',updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
+          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null],
         )
       ).rows[0];
       if (!task)
         throw new ConflictException("任务正在运行，请等待完成或先停止");
+      await tx.query("DELETE FROM task_tool_permissions WHERE task_id=$1", [id]);
       await this.usage.reserve(tx, owner, id);
       await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,$3,$4)",
@@ -261,6 +271,15 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       ).rows[0];
       if (!task)
         throw new ConflictException("问题已回答或任务状态已变化，请刷新后重试");
+      const question = current.agent_state?.question;
+      if (question?.kind === "permission") {
+        if (!["允许本次操作", "拒绝本次操作"].includes(answer))
+          throw new BadRequestException("请选择允许或拒绝本次操作");
+        await tx.query(
+          "INSERT INTO task_tool_permissions(task_id,name,digest,allowed) VALUES($1,$2,$3,$4) ON CONFLICT(task_id,name,digest) DO UPDATE SET allowed=EXCLUDED.allowed",
+          [id, question.tool, question.digest, answer === "允许本次操作"],
+        );
+      }
       await this.usage.reserve(tx, owner, id);
       await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",
@@ -344,7 +363,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       )
     )
       throw new BadRequestException("请先停止对话中的后台作业再删除任务");
-    await this.workspaces.stopTask(task);
+    if (!task.workspace_id) await this.workspaces.stopTask(task);
     await this.db.query("DELETE FROM tasks WHERE id=$1 AND owner_id=$2", [
       id,
       owner,
@@ -375,7 +394,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private async poll() {
     while (this.active.size < this.config.concurrency && !this.closing) {
       const task = await this.db.one(
-        "UPDATE tasks SET status='running',updated=now() WHERE id=(SELECT id FROM tasks WHERE status='queued' ORDER BY created LIMIT 1) AND status='queued' RETURNING *",
+        "UPDATE tasks SET status='running',updated=now() WHERE id=(SELECT q.id FROM tasks q WHERE q.status='queued' AND (q.workspace_id IS NULL OR NOT EXISTS(SELECT 1 FROM tasks active WHERE active.workspace_id=q.workspace_id AND active.status='running')) ORDER BY q.created LIMIT 1) AND status='queued' RETURNING *",
       );
       if (!task) break;
       const controller = new AbortController();

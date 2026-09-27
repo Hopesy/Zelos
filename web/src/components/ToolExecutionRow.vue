@@ -78,7 +78,7 @@ function navigateTab(event: KeyboardEvent, index: number) {
     [next]?.focus();
 }
 const status = computed(() =>
-  props.tool.done
+  props.tool.awaitingApproval ? "等待许可" : props.tool.done
     ? props.tool.done.error
       ? "未完成"
       : props.tool.done.durationMs != null
@@ -115,7 +115,7 @@ function display(value?: Diagnostic) {
   <div
     :class="[
       'tool-record',
-      { working: !tool.done && running, failed: tool.done?.error, expanded },
+      { working: !tool.done && running && !tool.awaitingApproval, waiting: tool.awaitingApproval, failed: tool.done?.error, expanded },
     ]"
   >
     <button
@@ -143,7 +143,7 @@ function display(value?: Diagnostic) {
       <span class="tool-state"
         ><Icon
           :name="
-            tool.done
+            tool.awaitingApproval ? 'ShieldCheck' : tool.done
               ? tool.done.error
                 ? 'CircleAlert'
                 : 'Check'

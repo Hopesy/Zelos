@@ -75,6 +75,8 @@ const project = z.object({
 const task = z.object({
   prompt: str(32000),
   projectId: z.uuid().optional(),
+  workspaceId: z.uuid().optional(),
+  permissionMode: z.enum(["default", "full"]).optional(),
   fileIds: z.array(z.uuid()).max(10).default([]),
   idempotencyKey: str(150).optional(),
 });
@@ -334,7 +336,7 @@ export class ApiController {
     @Body() body: unknown,
   ) {
     const v = parse(task, body);
-    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds);
+    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode);
   }
   @Post("tasks/:id/cancel") cancelTask(
     @Req() req: Request,

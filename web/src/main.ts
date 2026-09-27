@@ -57,3 +57,4 @@ void zelos.bootstrap();
 import "./extensions.css";
 import "./visual-system.css";
 import "./markdown.css";
+import "./composer.css";

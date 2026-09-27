@@ -129,7 +129,13 @@ const tools = computed(() => {
     if (event.type === "tool_update") record.progress = data.output;
     if (event.type === "file_change") record.changes!.push(data.change);
   }
-  return [...records.values()];
+  const values = [...records.values()];
+  const question = displayedState.value?.question;
+  if (displayedState.value?.outcome === "waiting" && question?.kind === "permission") {
+    const pendingTool = [...values].reverse().find(record => record.name === question.tool);
+    if (pendingTool) pendingTool.awaitingApproval = true;
+  }
+  return values;
 });
 function closeStream() {
   source?.close();
@@ -249,6 +255,7 @@ async function send(
   prompt: string,
   fileIds: string[] = [],
   done: (success: boolean) => void = () => {},
+  options?: { permissionMode: import("@/stores/zelos").PermissionMode },
 ) {
   if (!task.value || pending.value) {
     done(false);
@@ -257,7 +264,7 @@ async function send(
   pending.value = true;
   let accepted = false;
   try {
-    await post(`/tasks/${task.value.id}/messages`, { prompt, fileIds });
+    await post(`/tasks/${task.value.id}/messages`, { prompt, fileIds, ...options });
     accepted = true;
     await load();
   } catch (e) {
@@ -544,6 +551,8 @@ onBeforeUnmount(() => {
         compact
         embedded
         :project-id="task.project_id"
+        :workspace-id="task.workspace_id"
+        :permission-mode="task.permission_mode"
         :disabled="running || pending"
         placeholder="继续提问或补充要求…"
         @submit="send"

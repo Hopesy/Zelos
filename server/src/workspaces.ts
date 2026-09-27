@@ -12,6 +12,7 @@ import { promisify } from "node:util";
 import { Config } from "./config.js";
 import { workspacePath } from "./workspace.js";
 import { remoteRequest } from "./http.js";
+import { taskWorkspaceRoot, type WorkspaceScope } from "./workspace-catalog.js";
 const exec = promisify(execFile);
 const docker = (args: string[], timeout = 15000) =>
   exec("docker", args, {
@@ -19,7 +20,7 @@ const docker = (args: string[], timeout = 15000) =>
     maxBuffer: 8 * 1024 * 1024,
     windowsHide: true,
   });
-type TaskScope = { id: string; owner_id: string };
+type TaskScope = WorkspaceScope;
 type Workspace = {
   name: string;
   root: string;
@@ -63,9 +64,10 @@ export class WorkspacesService {
     if (
       !/^[a-f0-9-]{36}$/.test(task.id) ||
       !/^[a-f0-9-]{36}$/.test(task.owner_id)
+      || (task.workspace_id && !/^[a-f0-9-]{36}$/.test(task.workspace_id))
     )
       throw new BadRequestException("工作空间标识无效");
-    return `zelos-work-${this.namespace}-${task.id}`;
+    return `zelos-work-${this.namespace}-${task.workspace_id || task.id}`;
   }
   private async mount(root: string) {
     if (/[\n\r,]/.test(root))
@@ -113,12 +115,7 @@ export class WorkspacesService {
         throw new ServiceUnavailableException(
           "持续工作空间已达并发上限，请先停止一个预览或稍后重试",
         );
-      const base = resolve(
-        this.config.dataDir,
-        "workspaces",
-        task.owner_id,
-        task.id,
-      );
+      const base = taskWorkspaceRoot(this.config.dataDir, task);
       await mkdir(base, { recursive: true });
       const target = await workspacePath(base, "environment");
       await mkdir(target, { recursive: true });

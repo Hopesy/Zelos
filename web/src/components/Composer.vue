@@ -1,7 +1,8 @@
 ﻿<script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
-import { useZelos } from "@/stores/zelos";
+import { useZelos, type PermissionMode } from "@/stores/zelos";
+import ComposerFooter from "./composer/ComposerFooter.vue";
 import VoiceInput from "./VoiceInput.vue";
 import AttachmentPicker from "./AttachmentPicker.vue";
 import { fileFormat } from "@/lib/files";
@@ -21,6 +22,8 @@ const props = withDefaults(
     projectId?: string;
     disabled?: boolean;
     scheduled?: boolean;
+    workspaceId?: string | null;
+    permissionMode?: PermissionMode;
   }>(),
   {
     placeholder: "今天帮你做些什么？ @ 添加上下文，/调用技能与指令",
@@ -28,15 +31,19 @@ const props = withDefaults(
   },
 );
 const emit = defineEmits<{
-  submit: [value: string, fileIds: string[], done: (success: boolean) => void];
+  submit: [
+    value: string,
+    fileIds: string[],
+    done: (success: boolean) => void,
+    options: { permissionMode: PermissionMode },
+  ];
 }>();
 const zelos = useZelos(),
   router = useRouter(),
   prompt = ref(props.initial),
   contextOpen = ref(false),
   modelOpen = ref(false),
-  selectedProject = ref(""),
-  permission = ref("任务工作空间"),
+  permission = ref<PermissionMode>(props.permissionMode || "default"),
   attachmentIds = ref<string[]>([]),
   pickerOpen = ref(false),
   uploadProgress = ref(""),
@@ -54,6 +61,7 @@ watch(
       prompt.value = "";
       attachmentIds.value = [];
       pickerOpen.value = false;
+      permission.value = "default";
     }
   },
 );
@@ -62,11 +70,18 @@ const models = computed(() =>
     ? [[zelos.modelConfig.model, "已配置的模型服务", ""]]
     : [],
 );
-const folder = computed(
-  () =>
-    zelos.projects.find(
-      (p) => p.id === (props.projectId || selectedProject.value),
-    )?.title || "独立任务",
+const workspaceId = computed({
+  get: () =>
+    props.embedded ? props.workspaceId || "" : zelos.composerWorkspaceId,
+  set: (id: string) => {
+    if (!props.embedded) zelos.setComposerWorkspace(id);
+  },
+});
+watch(
+  () => props.permissionMode,
+  (value) => {
+    permission.value = value || "default";
+  },
 );
 const canSend = computed(
   () => Boolean(prompt.value.trim()) && !busy.value && !props.disabled,
@@ -86,14 +101,20 @@ async function send() {
     const ids = [...attachmentIds.value];
     if (props.embedded) {
       const success = await new Promise<boolean>((done) =>
-        emit("submit", prompt.value, ids, done),
+        emit("submit", prompt.value, ids, done, {
+          permissionMode: permission.value,
+        }),
       );
       if (!success) return;
     } else {
       const id = await zelos.createTask(
         prompt.value,
-        props.projectId || selectedProject.value || undefined,
+        props.projectId || undefined,
         ids,
+        {
+          workspaceId: workspaceId.value || undefined,
+          permissionMode: permission.value,
+        },
       );
       await router.push("/task/" + id);
     }
@@ -147,10 +168,7 @@ async function selectFile(event: Event) {
   try {
     for (const [index, file] of files.entries()) {
       uploadProgress.value = `正在上传 ${index + 1}/${files.length}：${file.name}`;
-      const uploaded = await zelos.upload(
-        file,
-        props.projectId || selectedProject.value || undefined,
-      );
+      const uploaded = await zelos.upload(file, props.projectId || undefined);
       attachmentIds.value.push(uploaded.id);
     }
   } catch (error) {
@@ -379,59 +397,14 @@ defineExpose({
         </button>
       </div>
     </div>
-    <div v-if="!scheduled" class="composer-footer">
-      <button v-if="project" @click="zelos.notify('任务由 Zelos 服务端执行')">
-        云端任务<Icon name="ChevronDown" :size="11" />
-      </button>
-      <Popover
-        ><PopoverTrigger as-child
-          ><button>
-            <Icon name="Folder" />{{ folder
-            }}<Icon name="ChevronDown" :size="11" /></button></PopoverTrigger
-        ><PopoverContent
-          side="top"
-          align="start"
-          class="wb-popover context-menu"
-          ><p class="menu-caption">工作空间</p>
-          <button
-            v-for="space in [{ id: '', title: '独立任务' }, ...zelos.projects]"
-            :key="space.id"
-            :disabled="Boolean(projectId)"
-            @click="selectedProject = space.id"
-          >
-            <Icon name="Folder" />{{ space.title
-            }}<Icon
-              v-if="folder === space.title"
-              name="Check"
-              class="ml-auto brand"
-              :size="14"
-            /></button></PopoverContent
-      ></Popover>
-      <Popover
-        ><PopoverTrigger as-child
-          ><button>
-            <Icon name="ShieldCheck" />{{ permission
-            }}<Icon name="ChevronDown" :size="11" /></button></PopoverTrigger
-        ><PopoverContent
-          side="top"
-          align="start"
-          class="wb-popover context-menu"
-          ><p class="menu-caption">执行权限</p>
-          <button v-for="name in ['任务工作空间']" @click="permission = name">
-            <Icon name="ShieldCheck" />{{ name
-            }}<Icon
-              v-if="permission === name"
-              name="Check"
-              class="ml-auto brand"
-              :size="14"
-            />
-          </button>
-          <p class="menu-caption">
-            仅可读写当前任务的资料与成果
-          </p></PopoverContent
-        ></Popover
-      >
-    </div>
+    <ComposerFooter
+      v-if="!scheduled"
+      :key="zelos.user?.id || 'guest'"
+      v-model:workspace-id="workspaceId"
+      v-model:permission-mode="permission"
+      :disabled="busy || disabled"
+      :locked="embedded"
+    />
   </div>
   <AttachmentPicker
     v-model:open="pickerOpen"

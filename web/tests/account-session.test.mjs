@@ -19,6 +19,20 @@ beforeEach(() => {
     },
   });
 });
+
+test("workspace selection is account-scoped and task submission keeps project and workspace separate", async () => {
+  const store = fresh();
+  store.acceptUser({ id: "account-a", name: "A", settings: {} });
+  store.workspaces = [{ id: "workspace-a", name: "源码", created: "now" }];
+  store.setComposerWorkspace("workspace-a");
+  let sent;
+  globalThis.fetch = async (_url, options) => { sent = JSON.parse(options.body); return new Response(JSON.stringify({ id: "task-a" })); };
+  await store.createTask("继续工作", "project-a", [], { workspaceId: "workspace-a", permissionMode: "full" });
+  assert.equal(sent.projectId, "project-a"); assert.equal(sent.workspaceId, "workspace-a"); assert.equal(sent.permissionMode, "full");
+  store.clearAccount(); assert.deepEqual(store.workspaces, []); assert.equal(store.composerWorkspaceId, "");
+  store.acceptUser({ id: "account-b", name: "B", settings: {} }); assert.equal(store.composerWorkspaceId, "");
+  store.acceptUser({ id: "account-a", name: "A", settings: {} }); assert.equal(store.composerWorkspaceId, "workspace-a");
+});
 test("prototype login and tasks cannot impersonate a server account; old work is backed up", () => {
   const legacy = {
     authenticated: true,

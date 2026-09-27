@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import WorkspacePicker from "./WorkspacePicker.vue";
+import PermissionPicker from "./PermissionPicker.vue";
+import type { PermissionMode } from "@/stores/zelos";
+defineProps<{
+  workspaceId: string;
+  permissionMode: PermissionMode;
+  disabled?: boolean;
+  locked?: boolean;
+}>();
+defineEmits<{
+  "update:workspaceId": [value: string];
+  "update:permissionMode": [value: PermissionMode];
+}>();
+const active = ref<"workspace" | "permission" | null>(null);
+</script>
+<template>
+  <div class="composer-footer" aria-label="任务执行选项">
+    <WorkspacePicker
+      :model-value="workspaceId"
+      :open="active === 'workspace'"
+      :disabled="disabled"
+      :locked="locked"
+      @update:model-value="$emit('update:workspaceId', $event)"
+      @update:open="
+        active = $event ? 'workspace' : active === 'workspace' ? null : active
+      "
+    />
+    <PermissionPicker
+      :model-value="permissionMode"
+      :open="active === 'permission'"
+      :disabled="disabled"
+      @update:model-value="$emit('update:permissionMode', $event)"
+      @update:open="
+        active = $event ? 'permission' : active === 'permission' ? null : active
+      "
+    />
+  </div>
+</template>

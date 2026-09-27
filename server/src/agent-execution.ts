@@ -7,6 +7,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { Database } from "./database.js";
 import type { AgentPolicy } from "./agent-policy.js";
+import { permissionTools, permissionDigest, type PermissionMode } from "./tool-permissions.js";
 
 type Step = {
   id: string;
@@ -26,7 +27,7 @@ export type ExecutionState = {
   compactions: number;
   steps: Step[];
   outcome?: "completed" | "blocked" | "waiting";
-  question?: { id: string; title: string; options: string[] };
+  question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string; digest?: string };
   summary?: string;
   checks?: { label: string; passed: boolean; evidence: string }[];
   verifiedFiles?: { id: string; name: string; size: number }[];
@@ -74,6 +75,7 @@ export class AgentExecution {
     private task: {
       id: string;
       owner_id: string;
+      permission_mode?: PermissionMode;
       agent_state?: Partial<ExecutionState>;
     },
     policy: AgentPolicy,
@@ -284,6 +286,21 @@ export class AgentExecution {
           .update(JSON.stringify(args))
           .digest("hex");
         const key = `${tool.name}:${id}`;
+        const permissionLabel = permissionTools[tool.name];
+        if (permissionLabel) {
+          const digest = permissionDigest(args);
+          const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest=$3", [this.task.id, tool.name, digest]);
+          if (decision?.allowed === false) throw Error("用户拒绝了这次操作，请调整方案，不要重试或绕过许可。");
+          if (!decision && this.task.permission_mode !== "full") {
+            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, title: "需要你的允许：" + permissionLabel + "。请核对上方工具调用中的具体内容。", options: ["允许本次操作", "拒绝本次操作"] };
+            this.state.outcome = "waiting";
+            this.state.phase = "waiting";
+            this.state.summary = "等待操作许可";
+            await this.save();
+            await this.emit("question", this.state.question);
+            return text({ waiting: true, notice: "尚未执行，已请求用户确认。收到明确答复前暂停。" });
+          }
+        }
         if (tool.name === "create_media") {
           const same = await this.db.one(
             "SELECT data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name'='create_media' AND data->>'digest'=$2 ORDER BY id DESC LIMIT 1",

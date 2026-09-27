@@ -26,7 +26,7 @@ const completed = computed(
   () => props.state?.steps?.filter((s) => s.status === "completed").length || 0,
 );
 const activeTool = computed(() =>
-  [...props.tools].reverse().find((t) => !t.done),
+  [...props.tools].reverse().find((t) => !t.done && !t.awaitingApproval),
 );
 const visibleTools = computed(() =>
   allTools.value ? props.tools : props.tools.slice(-3),
@@ -61,7 +61,7 @@ const subtitle = computed(() =>
         ? "已保留进度，将按退避策略继续"
         : props.state?.phase === "compacting"
           ? "保留关键信息，为接下来的步骤准备空间"
-          : `${props.tools.filter((t) => t.done).length} 项操作已完成 · 可以随时补充要求`
+          : `${props.tools.filter((t) => t.done && !t.done.error && !t.awaitingApproval).length} 项操作已完成 · 可以随时补充要求`
     : `${props.tools.length} 项执行记录${props.state?.verifiedFiles?.length ? " · " + props.state.verifiedFiles.length + " 份成果已检查" : ""}`,
 );
 watch(

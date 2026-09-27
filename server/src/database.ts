@@ -41,6 +41,15 @@ CREATE TABLE IF NOT EXISTS tasks (
  UNIQUE(owner_id, idempotency_key));
 CREATE INDEX IF NOT EXISTS task_owner ON tasks(owner_id, created DESC);
 CREATE INDEX IF NOT EXISTS task_queue ON tasks(status, created);
+CREATE TABLE IF NOT EXISTS workspace_catalog (
+ id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), name text NOT NULL,
+ created timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS workspace_catalog_owner ON workspace_catalog(owner_id, created DESC);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS permission_mode text NOT NULL DEFAULT 'default' CHECK(permission_mode IN ('default','full'));
+CREATE TABLE IF NOT EXISTS task_tool_permissions (
+ task_id text NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, name text NOT NULL, digest text NOT NULL,
+ allowed boolean NOT NULL, PRIMARY KEY(task_id,name,digest));
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS file_ids jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'manual';
 UPDATE tasks SET source='schedule' WHERE schedule_id IS NOT NULL AND source='manual';

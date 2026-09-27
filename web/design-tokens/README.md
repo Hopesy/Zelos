@@ -2,7 +2,7 @@
 
 调研对象：Windows WorkBuddy 5.6.2，2026-09-26。`workbuddy.tokens.json` 含 168 个带来源的变量；`evidence.kind` 区分客户端 CSS 声明、截图测量与重建值。截图测量不等于官方设计规范。
 
-2026-09-27 新增 `workbuddy.composer.tokens.json`：20 项输入框底栏、工作空间菜单与权限菜单的安装 CSS 声明。见 [复核报告](../../workbuddy-design-audit/COMPOSER-RECHECK.md)。这是参考数据，尚未接入运行时；本轮未完成实时菜单交互核验。
+2026-09-27 新增 `workbuddy.composer.tokens.json`：20 项输入框底栏、工作空间菜单与权限菜单的安装 CSS 声明。见 [复核报告](../../workbuddy-design-audit/COMPOSER-RECHECK.md)。核心尺寸已用于 `src/composer.css` 和独立菜单组件。已通过真实窗口确认 WorkBuddy 首页布局与两个菜单的可见内容；精确 CSS 数值和动画参数仍以安装资源为来源。Zelos 已在浏览器核验控件高 32px、字号 13px、图文间距 4px，以及 390px 窄屏菜单不溢出。
 
 ## 语义映射
 

@@ -4,6 +4,8 @@ import { api, post, patch, remove, ApiError } from "../lib/api.ts";
 import { experts, skills } from "../data/market.ts";
 
 export interface Task {
+  workspace_id?: string | null;
+  permission_mode?: PermissionMode;
   agent_state?: import("@/components/AgentProgress.vue").ExecutionState;
   owner_id?: string;
   readOnly?: boolean;
@@ -36,6 +38,8 @@ export interface Schedule {
   syncWechat?: boolean;
   syncBot?: boolean;
 }
+export type PermissionMode = "default" | "full";
+export interface Workspace { id: string; name: string; created: string }
 export interface PlanItem {
   id: string;
   title: string;
@@ -129,6 +133,8 @@ export const useZelos = defineStore("zelos", {
     visitedProject: false,
     tasks: [] as Task[],
     projects: [] as Project[],
+    workspaces: [] as Workspace[],
+    composerWorkspaceId: "",
     schedules: [] as Schedule[],
     files: [] as StoredFile[],
     userSkills: [] as Skill[],
@@ -216,6 +222,7 @@ export const useZelos = defineStore("zelos", {
     acceptUser(user: User) {
       this.user = user;
       this.authenticated = true;
+      try { this.composerWorkspaceId = localStorage.getItem("zelos-workspace-" + user.id) || ""; } catch { this.composerWorkspaceId = ""; }
       this.settings = {
         ...structuredClone(defaults),
         theme: this.settings.theme,
@@ -230,6 +237,8 @@ export const useZelos = defineStore("zelos", {
       this.user = null;
       this.tasks = [];
       this.projects = [];
+      this.workspaces = [];
+      this.composerWorkspaceId = "";
       this.schedules = [];
       this.files = [];
       this.userSkills = [];
@@ -287,7 +296,7 @@ export const useZelos = defineStore("zelos", {
     async refresh() {
       if (!this.authenticated) return;
       const userId = this.user?.id;
-      const [tasks, projects, schedules, files, model, userSkills] =
+      const [tasks, projects, schedules, files, model, userSkills, workspaces] =
         await Promise.all([
           api<Task[]>("/tasks"),
           api<Project[]>("/projects"),
@@ -295,10 +304,13 @@ export const useZelos = defineStore("zelos", {
           api<StoredFile[]>("/files"),
           api("/models"),
           api<Skill[]>("/skills"),
+          api<Workspace[]>("/workspaces"),
         ]);
       if (!this.authenticated || this.user?.id !== userId) return;
       this.tasks = tasks;
       this.projects = projects;
+      this.workspaces = workspaces;
+      if (!workspaces.some(space => space.id === this.composerWorkspaceId)) this.setComposerWorkspace("");
       this.schedules = schedules;
       this.files = files;
       this.modelConfig = model;
@@ -384,18 +396,24 @@ export const useZelos = defineStore("zelos", {
       prompt: string,
       projectId?: string,
       fileIds: string[] = [],
+      options: { workspaceId?: string; permissionMode?: PermissionMode } = {},
     ) {
       const userId = this.user?.id;
       const task = await post<Task>("/tasks", {
         prompt,
         projectId,
         fileIds,
+        ...options,
         idempotencyKey: crypto.randomUUID(),
       });
       if (this.user?.id !== userId)
         throw new Error("账号已切换，请在当前账号重新提交任务");
       this.upsertTask(task);
       return task.id;
+    },
+    setComposerWorkspace(id: string) {
+      this.composerWorkspaceId = id;
+      if (this.user) try { localStorage.setItem("zelos-workspace-" + this.user.id, id); } catch {}
     },
     async createProject(title: string, description: string) {
       const project = await post<Project>("/projects", { title, description });

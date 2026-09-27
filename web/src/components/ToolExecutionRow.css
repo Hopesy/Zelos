@@ -71,6 +71,9 @@
 .tool-state svg {
   color: var(--z-success);
 }
+.waiting .tool-state svg {
+  color: var(--wb-secondary);
+}
 .working .tool-state svg {
   color: var(--wb-secondary);
   animation: tool-spin 1.5s linear infinite;

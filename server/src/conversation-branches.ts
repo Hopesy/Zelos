@@ -29,6 +29,7 @@ import { workspacePath } from "./workspace.js";
 import { diagnostic } from "./agent-observation.js";
 import type { Request } from "./auth.js";
 import { WorkspacesService } from "./workspaces.js";
+import { taskWorkspaceRoot } from "./workspace-catalog.js";
 
 function message(entry: SessionEntry) {
   if (
@@ -197,12 +198,7 @@ export class ConversationBranchesService {
           )
         )
           sessionPath = manager.createBranchedSession(leaf) || null;
-        const sourceRoot = resolve(
-          this.config.dataDir,
-          "workspaces",
-          owner,
-          id,
-        );
+        const sourceRoot = taskWorkspaceRoot(this.config.dataDir, source);
         let count = 0,
           bytes = 0;
         const excluded = new Set([

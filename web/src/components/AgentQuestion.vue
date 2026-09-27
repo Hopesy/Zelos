@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { post } from "@/lib/api";
 const props = defineProps<{
   taskId: string;
-  question: { id: string; title: string; options: string[] };
+  question: { id: string; title: string; options: string[]; kind?: "permission" };
   readOnly?: boolean;
 }>();
 const emit = defineEmits<{ answered: [] }>();
@@ -38,7 +38,7 @@ async function submit() {
   <section class="agent-question">
     <div class="question-heading">
       <Icon name="MessageCircleQuestion" :size="20" /><span
-        >需要你补充一点信息</span
+        >{{ question.kind === 'permission' ? '需要你的操作许可' : '需要你补充一点信息' }}</span
       ><small>进度已保存</small>
     </div>
     <p>{{ question.title }}</p>
@@ -56,6 +56,7 @@ async function submit() {
         </button>
       </div>
       <textarea
+        v-if="question.kind !== 'permission'"
         v-model="answer"
         aria-label="答复 Agent"
         placeholder="选择上面的选项，或直接写下你的答复…"

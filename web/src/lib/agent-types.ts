@@ -11,7 +11,7 @@ export interface ExecutionState {
   steps: { id: string; title: string; status: string; evidence?: string }[];
   outcome?: string;
   summary?: string;
-  question?: { id: string; title: string; options: string[] };
+  question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string };
   checks?: { label: string; passed: boolean; evidence: string }[];
   verifiedFiles?: { id: string; name: string; size: number }[];
   context?: {
@@ -37,6 +37,7 @@ export interface FileChange {
   lines: { kind: string; text: string }[];
 }
 export interface AgentToolView {
+  awaitingApproval?: boolean;
   id: string;
   name: string;
   label: string;

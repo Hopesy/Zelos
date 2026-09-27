@@ -4,7 +4,17 @@
     "version": "5.6.2",
     "date": "2026-09-27",
     "liveVerified": false,
-    "note": "Installed component declarations; not computed styles or runtime bindings."
+    "note": "Installed component declarations; not computed styles or runtime bindings. Live UI review confirmed footer order and visible menu contents only; exact token values remain unverified at runtime.",
+    "liveUiReview": {
+      "date": "2026-09-27",
+      "report": "../../workbuddy-design-audit/COMPOSER-RECHECK.md",
+      "verified": ["home-footer-order", "workspace-menu-visible-content", "permission-description-and-toggle"],
+      "screenshots": [
+        "../../workbuddy-design-audit/screenshots/51-live-workspace-menu.jpg",
+        "../../workbuddy-design-audit/screenshots/52-live-permission-menu.jpg",
+        "../../workbuddy-design-audit/screenshots/53-live-home-composer.jpg"
+      ]
+    }
   },
   "tokens": {
     "composer.footer.height": {
