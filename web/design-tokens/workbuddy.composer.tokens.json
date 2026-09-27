@@ -1,0 +1,211 @@
+{
+  "meta": {
+    "product": "WorkBuddy",
+    "version": "5.6.2",
+    "date": "2026-09-27",
+    "liveVerified": false,
+    "note": "Installed component declarations; not computed styles or runtime bindings."
+  },
+  "tokens": {
+    "composer.footer.height": {
+      "value": "32px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".wb-input-footer",
+        "property": "height",
+        "source": "/renderer/assets/main-content-core-Biedly4T.css",
+        "line": 963
+      }
+    },
+    "composer.footer.gap": {
+      "value": "4px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-input-footer",
+        "property": "gap",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18664
+      }
+    },
+    "composer.footer.padding": {
+      "value": "0 12px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-input-footer",
+        "property": "padding",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18664
+      }
+    },
+    "composer.footer.control.height": {
+      "value": "32px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-input-footer-item",
+        "property": "height",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18673
+      }
+    },
+    "composer.footer.control.padding": {
+      "value": "0 8px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-input-footer-item",
+        "property": "padding",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18673
+      }
+    },
+    "composer.footer.control.gap": {
+      "value": "4px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-input-footer-item",
+        "property": "gap",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18673
+      }
+    },
+    "composer.footer.label.fontSize": {
+      "value": "13px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-input-footer-item__label",
+        "property": "font-size",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18730
+      }
+    },
+    "composer.footer.label.lineHeight": {
+      "value": "20px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-input-footer-item__label",
+        "property": "line-height",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18730
+      }
+    },
+    "composer.footer.label.maxWidth": {
+      "value": "180px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-input-footer-item__label",
+        "property": "max-width",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18730
+      }
+    },
+    "composer.workspace.menu.width": {
+      "value": "240px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-workspace-picker-popover",
+        "property": "width",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18844
+      }
+    },
+    "composer.workspace.menu.maxHeight": {
+      "value": "376px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-workspace-picker-popover",
+        "property": "max-height",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18844
+      }
+    },
+    "composer.workspace.menu.radius": {
+      "value": "16px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-workspace-picker-popover",
+        "property": "border-radius",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18844
+      }
+    },
+    "composer.workspace.menu.animation": {
+      "value": "workspacePopIn 0.18s ease-out both",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-workspace-picker-popover",
+        "property": "animation",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18844
+      }
+    },
+    "composer.workspace.item.padding": {
+      "value": "6px 8px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-workspace-picker-popover__item",
+        "property": "padding",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18885
+      }
+    },
+    "composer.workspace.item.radius": {
+      "value": "6px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-workspace-picker-popover__item",
+        "property": "border-radius",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18885
+      }
+    },
+    "composer.workspace.item.gap": {
+      "value": "8px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-workspace-picker-popover__item",
+        "property": "gap",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18885
+      }
+    },
+    "composer.workspace.item.iconSize": {
+      "value": "16px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-workspace-picker-popover__item-icon",
+        "property": "width",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 18911
+      }
+    },
+    "composer.permission.menu.minWidth": {
+      "value": "200px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-permission-setting-popover",
+        "property": "min-width",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 14936
+      }
+    },
+    "composer.permission.menu.radius": {
+      "value": "16px",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-permission-setting-popover",
+        "property": "border-radius",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 14936
+      }
+    },
+    "composer.permission.menu.animation": {
+      "value": "permissionPopIn 0.18s ease-out both",
+      "evidence": {
+        "kind": "installed-css",
+        "selector": ".cr-permission-setting-popover",
+        "property": "animation",
+        "source": "/renderer/assets/lib-chat-ui-Dh_IZX7U.css",
+        "line": 14936
+      }
+    }
+  }
+}

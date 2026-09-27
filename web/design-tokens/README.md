@@ -2,6 +2,8 @@
 
 调研对象：Windows WorkBuddy 5.6.2，2026-09-26。`workbuddy.tokens.json` 含 168 个带来源的变量；`evidence.kind` 区分客户端 CSS 声明、截图测量与重建值。截图测量不等于官方设计规范。
 
+2026-09-27 新增 `workbuddy.composer.tokens.json`：20 项输入框底栏、工作空间菜单与权限菜单的安装 CSS 声明。见 [复核报告](../../workbuddy-design-audit/COMPOSER-RECHECK.md)。这是参考数据，尚未接入运行时；本轮未完成实时菜单交互核验。
+
 ## 语义映射
 
 | 用途 | 应用变量 | 浅色 | 深色 |
