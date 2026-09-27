@@ -1,0 +1,140 @@
+{
+  "date": "2026-09-27T07:19:36.809Z",
+  "baseUrl": "https://l0veyou.com/v1",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "provider": "openai-responses",
+  "connectionPreflight": false,
+  "requests": [
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 0,
+      "httpStatus": 502,
+      "headersAfterMs": 9975
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 0,
+      "httpStatus": 200,
+      "headersAfterMs": 11594
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 1,
+      "httpStatus": 200,
+      "headersAfterMs": 8584
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 2,
+      "httpStatus": 502,
+      "headersAfterMs": 10316
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 2,
+      "httpStatus": 502,
+      "headersAfterMs": 15484
+    }
+  ],
+  "runs": [
+    {
+      "label": "create-and-readback",
+      "afterEventId": 0,
+      "events": [
+        {
+          "id": 1,
+          "type": "state",
+          "status": "queued"
+        },
+        {
+          "id": 2,
+          "type": "state",
+          "status": "running"
+        },
+        {
+          "id": 32,
+          "type": "tool_start",
+          "name": "write_file"
+        },
+        {
+          "id": 36,
+          "type": "tool_end",
+          "name": "write_file",
+          "error": false,
+          "durationMs": 26
+        },
+        {
+          "id": 40,
+          "type": "tool_start",
+          "name": "read_file"
+        },
+        {
+          "id": 41,
+          "type": "tool_end",
+          "name": "read_file",
+          "error": false,
+          "durationMs": 6
+        },
+        {
+          "id": 52,
+          "type": "state",
+          "status": "failed",
+          "error": "zelos API error (502): 502 status code (no body)"
+        }
+      ],
+      "status": "failed",
+      "error": "zelos API error (502): 502 status code (no body)",
+      "output": "我会按指定顺序生成文件、回读核验，然后登记检查结果。",
+      "execution": {
+        "phase": "halted",
+        "runId": "916866e2-916b-44bc-9296-c09b564b0336",
+        "steps": [],
+        "tools": 2,
+        "turns": 5,
+        "policy": {
+          "retries": 1,
+          "maxTools": 16,
+          "maxTurns": 12,
+          "maxTokens": 100000,
+          "autoCompact": true
+        },
+        "tokens": 20055,
+        "context": {
+          "tokens": 3205,
+          "percent": 5.0078125,
+          "contextWindow": 64000
+        },
+        "summary": "zelos API error (502): 502 status code (no body)",
+        "startedAt": 1790493582938,
+        "retryCount": 2,
+        "compactions": 0
+      },
+      "lastEventId": 52
+    }
+  ],
+  "artifacts": [],
+  "taskId": "ecc3b03a-a062-4ed2-b0b9-3cdfcdb534c0",
+  "elapsedMs": 69759,
+  "passed": false,
+  "error": "zelos API error (502): 502 status code (no body)\n+ actual - expected\n\n+ 'failed'\n- 'completed'\n"
+}

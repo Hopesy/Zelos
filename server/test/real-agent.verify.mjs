@@ -44,6 +44,7 @@ const report = {
   date: new Date().toISOString(),
   model: config.model,
   provider: process.env.AGENT_PROVIDER,
+  connectionPreflight: process.argv.includes("--check-connection"),
   checks: [],
 };
 let exitCode = 0;
@@ -54,9 +55,11 @@ try {
     name: "Agent 实际验收",
   });
   cookie = account.cookies.map((c) => c.name + "=" + c.value).join("; ");
-  const connection = (await api("POST", "/models/test")).json();
-  report.connection = connection;
-  console.log(JSON.stringify({ phase: "connected", ...connection }));
+  if (report.connectionPreflight) {
+    const connection = (await api("POST", "/models/test")).json();
+    report.connection = connection;
+    console.log(JSON.stringify({ phase: "connected", ...connection }));
+  }
   await api("PATCH", "/settings", {
     memorySuggestions: false,
     agent: { maxTurns: 20, maxTools: 35, maxTokens: 160000 },

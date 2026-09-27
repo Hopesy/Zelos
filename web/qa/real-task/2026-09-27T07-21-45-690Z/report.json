@@ -1,0 +1,492 @@
+{
+  "date": "2026-09-27T07:21:45.694Z",
+  "baseUrl": "https://l0veyou.com/v1",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "provider": "openai-responses",
+  "connectionPreflight": false,
+  "requests": [
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 0,
+      "httpStatus": 502,
+      "headersAfterMs": 19261
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 0,
+      "httpStatus": 502,
+      "headersAfterMs": 6984
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 0,
+      "httpStatus": 200,
+      "headersAfterMs": 3098
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 1,
+      "httpStatus": 200,
+      "headersAfterMs": 2835
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 2,
+      "httpStatus": 200,
+      "headersAfterMs": 2998
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 3,
+      "httpStatus": 502,
+      "headersAfterMs": 9103
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 3,
+      "httpStatus": 200,
+      "headersAfterMs": 3723
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 3,
+      "httpStatus": 502,
+      "headersAfterMs": 11155
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 3,
+      "httpStatus": 200,
+      "headersAfterMs": 2392
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 4,
+      "httpStatus": 502,
+      "headersAfterMs": 8024
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 4,
+      "httpStatus": 200,
+      "headersAfterMs": 2117
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 5,
+      "httpStatus": 502,
+      "headersAfterMs": 7268
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 5,
+      "httpStatus": 200,
+      "headersAfterMs": 5045
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 6,
+      "httpStatus": 200,
+      "headersAfterMs": 2706
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 7,
+      "httpStatus": 502,
+      "headersAfterMs": 12123
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 7,
+      "httpStatus": 502,
+      "headersAfterMs": 17496
+    },
+    {
+      "path": "/v1/responses",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 7,
+      "httpStatus": 200,
+      "headersAfterMs": 6761
+    }
+  ],
+  "runs": [
+    {
+      "label": "create-and-readback",
+      "afterEventId": 0,
+      "events": [
+        {
+          "id": 1,
+          "type": "state",
+          "status": "queued"
+        },
+        {
+          "id": 2,
+          "type": "state",
+          "status": "running"
+        },
+        {
+          "id": 7,
+          "type": "agent_retry",
+          "error": "zelos API error (502): 502 status code (no body)",
+          "attempt": 1,
+          "maxAttempts": 2
+        },
+        {
+          "id": 12,
+          "type": "agent_retry",
+          "error": "zelos API error (502): 502 status code (no body)",
+          "attempt": 2,
+          "maxAttempts": 2
+        },
+        {
+          "id": 18,
+          "type": "tool_start",
+          "name": "write_file"
+        },
+        {
+          "id": 23,
+          "type": "tool_end",
+          "name": "write_file",
+          "error": false,
+          "durationMs": 25
+        },
+        {
+          "id": 27,
+          "type": "tool_start",
+          "name": "read_file"
+        },
+        {
+          "id": 28,
+          "type": "tool_end",
+          "name": "read_file",
+          "error": false,
+          "durationMs": 7
+        },
+        {
+          "id": 32,
+          "type": "tool_start",
+          "name": "finish_task"
+        },
+        {
+          "id": 34,
+          "type": "tool_end",
+          "name": "finish_task",
+          "error": false,
+          "durationMs": 10
+        },
+        {
+          "id": 38,
+          "type": "agent_retry",
+          "error": "zelos API error (502): 502 status code (no body)",
+          "attempt": 1,
+          "maxAttempts": 2
+        },
+        {
+          "id": 91,
+          "type": "state",
+          "status": "completed",
+          "error": null
+        }
+      ],
+      "status": "completed",
+      "error": null,
+      "output": "已生成 `responses-task-check.md`，并回读确认：A 金额 200，B 金额 240，C 金额 150，总金额 590。Markdown 表格结构完整。",
+      "execution": {
+        "phase": "completed",
+        "runId": "33069e43-e260-4dfa-91ea-81b86c547698",
+        "steps": [],
+        "tools": 3,
+        "turns": 7,
+        "checks": [
+          {
+            "label": "文件已生成",
+            "passed": true,
+            "evidence": "write_file 返回保存成功，文件 ID 为 8529bbaa-5e42-4ecd-9a9f-23f81848b45e。"
+          },
+          {
+            "label": "内容回读正确",
+            "passed": true,
+            "evidence": "read_file 回读显示 A=200、B=240、C=150，总金额=590，且 Markdown 表格结构完整。"
+          }
+        ],
+        "policy": {
+          "retries": 2,
+          "maxTools": 16,
+          "maxTurns": 20,
+          "maxTokens": 100000,
+          "autoCompact": true
+        },
+        "tokens": 40923,
+        "context": {
+          "tokens": 10595,
+          "percent": 16.5546875,
+          "contextWindow": 64000
+        },
+        "outcome": "completed",
+        "summary": "已生成 responses-task-check.md，并通过 read_file 回读核对表格及金额。",
+        "startedAt": 1790493712406,
+        "retryCount": 3,
+        "compactions": 0,
+        "verifiedFiles": [
+          {
+            "id": "8529bbaa-5e42-4ecd-9a9f-23f81848b45e",
+            "name": "responses-task-check.md",
+            "size": 180
+          }
+        ]
+      },
+      "lastEventId": 91
+    },
+    {
+      "label": "follow-up-edit-and-readback",
+      "afterEventId": 91,
+      "events": [
+        {
+          "id": 92,
+          "type": "state",
+          "status": "queued"
+        },
+        {
+          "id": 93,
+          "type": "state",
+          "status": "running"
+        },
+        {
+          "id": 98,
+          "type": "agent_retry",
+          "error": "zelos API error (502): 502 status code (no body)",
+          "attempt": 1,
+          "maxAttempts": 2
+        },
+        {
+          "id": 120,
+          "type": "tool_start",
+          "name": "read_file"
+        },
+        {
+          "id": 121,
+          "type": "tool_end",
+          "name": "read_file",
+          "error": false,
+          "durationMs": 12
+        },
+        {
+          "id": 125,
+          "type": "agent_retry",
+          "error": "zelos API error (502): 502 status code (no body)",
+          "attempt": 1,
+          "maxAttempts": 2
+        },
+        {
+          "id": 157,
+          "type": "tool_start",
+          "name": "write_file"
+        },
+        {
+          "id": 161,
+          "type": "tool_end",
+          "name": "write_file",
+          "error": false,
+          "durationMs": 14
+        },
+        {
+          "id": 165,
+          "type": "agent_retry",
+          "error": "zelos API error (502): 502 status code (no body)",
+          "attempt": 1,
+          "maxAttempts": 2
+        },
+        {
+          "id": 171,
+          "type": "tool_start",
+          "name": "read_file"
+        },
+        {
+          "id": 172,
+          "type": "tool_end",
+          "name": "read_file",
+          "error": false,
+          "durationMs": 5
+        },
+        {
+          "id": 176,
+          "type": "tool_start",
+          "name": "finish_task"
+        },
+        {
+          "id": 178,
+          "type": "tool_end",
+          "name": "finish_task",
+          "error": false,
+          "durationMs": 11
+        },
+        {
+          "id": 182,
+          "type": "agent_retry",
+          "error": "zelos API error (502): 502 status code (no body)",
+          "attempt": 1,
+          "maxAttempts": 2
+        },
+        {
+          "id": 187,
+          "type": "agent_retry",
+          "error": "zelos API error (502): 502 status code (no body)",
+          "attempt": 2,
+          "maxAttempts": 2
+        },
+        {
+          "id": 231,
+          "type": "state",
+          "status": "completed",
+          "error": null
+        }
+      ],
+      "status": "completed",
+      "error": null,
+      "output": "已修改并回读验证 `responses-task-check.md`：保留 A、B、C 三笔订单，增加运费 10，最终总计为 600。",
+      "execution": {
+        "phase": "completed",
+        "runId": "eed2e4e1-ec1f-4f65-b771-ba2de1e46468",
+        "steps": [],
+        "tools": 4,
+        "turns": 10,
+        "checks": [
+          {
+            "label": "原文件已读取",
+            "passed": true,
+            "evidence": "read_file 读取 input/8529bbaa-responses-task-check.md，确认原内容为三笔订单且原总计 590。"
+          },
+          {
+            "label": "修改已写入",
+            "passed": true,
+            "evidence": "write_file 保存成功，返回文件 ID 2c079c07-3f20-4159-86b0-36fac8560a55。"
+          },
+          {
+            "label": "回读校验正确",
+            "passed": true,
+            "evidence": "read_file 回读显示 A=200、B=240、C=150、运费=10、总计=600，表格结构完整。"
+          }
+        ],
+        "policy": {
+          "retries": 2,
+          "maxTools": 16,
+          "maxTurns": 20,
+          "maxTokens": 100000,
+          "autoCompact": true
+        },
+        "tokens": 56271,
+        "context": {
+          "tokens": 11851,
+          "percent": 18.517187500000002,
+          "contextWindow": 64000
+        },
+        "outcome": "completed",
+        "summary": "已读取原文件并更新 responses-task-check.md：保留 A、B、C 三笔订单，增加运费 10，总计调整为 600，随后完成回读校验。",
+        "startedAt": 1790493767158,
+        "retryCount": 5,
+        "compactions": 0,
+        "verifiedFiles": [
+          {
+            "id": "8529bbaa-5e42-4ecd-9a9f-23f81848b45e",
+            "name": "responses-task-check.md",
+            "size": 180
+          },
+          {
+            "id": "2c079c07-3f20-4159-86b0-36fac8560a55",
+            "name": "responses-task-check.md",
+            "size": 199
+          }
+        ]
+      },
+      "lastEventId": 231
+    }
+  ],
+  "artifacts": [
+    {
+      "stage": "initial",
+      "file": "responses-task-check.md",
+      "total": 590,
+      "size": 180,
+      "sha256": "0c9e243d248a662f814b945bb54babbd00e40f1bbac1aa79e7a0fa41b4c7ea09",
+      "passed": true
+    },
+    {
+      "stage": "follow-up",
+      "file": "responses-task-check.md",
+      "total": 600,
+      "size": 199,
+      "sha256": "889da1e07ea67ecc4f526a9c4f14fe969e3b9b40e46c727f444be85573ea8d26",
+      "passed": true
+    }
+  ],
+  "taskId": "b50c1449-cf58-4b1a-aeb9-e2058348a6f6",
+  "elapsedMs": 146914,
+  "passed": true
+}

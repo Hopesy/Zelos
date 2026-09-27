@@ -78,6 +78,8 @@ npm run build
 
 后端集成测试使用临时数据库与本地模型协议服务器，**实际执行 Pi SDK**，覆盖 OpenAI Chat Completions、Responses 与 Anthropic Messages 三种协议，以及鉴权、归属校验、上传下载、工具生成文件、流式事件重放、追问、停止、错误、定时去重、重启中断和密码更新。不会调用收费模型。前端测试检查旧数据备份、服务端身份、提交失败、退出清理和异步账号切换。
 
+使用已配置的真实模型验收（会调用供应商接口）：在 `server` 运行 `node --env-file=.env test/real-task.verify.mjs`，直接提交任务，验证文件生成、回读和同会话追问修改，不依赖连接测试通过。可用 `--model=模型ID` 临时指定模型、`--resume-once` 验证网关错误后的单次继续执行；这些参数不修改默认模型。脱敏报告和成果保存在 `web/qa/real-task/`，结果见 [Responses 实测记录](web/qa/RESPONSES-VERIFY.md)。
+
 可选浏览器验收环境：在 `server` 运行 `node test/ui-server.mjs`，访问 http://127.0.0.1:3001/ 。仅此独立测试环境提供 `qa@zelos.test` / `Zelos-UI-test-only-2026` 和本地协议测试模型。它使用临时目录，不接触正式数据，不能作为生产启动方式。
 
 文档流程验收：使用 `node test/ui-server.mjs --documents` 创建含 PDF / Word / Excel 样本的新临时环境。首页选择三份资料并输入包含「资料分析验收」的任务，即可通过本地协议模型驱动真实读取、检索和文件生成工具。

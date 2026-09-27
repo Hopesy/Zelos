@@ -1,0 +1,85 @@
+{
+  "date": "2026-09-27T07:18:48.444Z",
+  "baseUrl": "https://l0veyou.com/v1",
+  "model": "openai/gpt-6-luna",
+  "provider": "openai-responses",
+  "connectionPreflight": false,
+  "requests": [
+    {
+      "path": "/v1/responses",
+      "model": "openai/gpt-6-luna",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 0,
+      "httpStatus": 502,
+      "headersAfterMs": 10424
+    },
+    {
+      "path": "/v1/responses",
+      "model": "openai/gpt-6-luna",
+      "stream": true,
+      "maxOutputTokens": 4096,
+      "toolsOffered": 26,
+      "toolResultsSent": 0,
+      "httpStatus": 502,
+      "headersAfterMs": 7642
+    }
+  ],
+  "runs": [
+    {
+      "label": "create-and-readback",
+      "events": [
+        {
+          "id": 1,
+          "type": "state",
+          "status": "queued"
+        },
+        {
+          "id": 2,
+          "type": "state",
+          "status": "running"
+        },
+        {
+          "id": 14,
+          "type": "state",
+          "status": "failed",
+          "error": "zelos API error (502): 502 status code (no body)"
+        }
+      ],
+      "status": "failed",
+      "error": "zelos API error (502): 502 status code (no body)",
+      "output": "",
+      "execution": {
+        "phase": "halted",
+        "runId": "b94fc51f-b89c-4f7e-9533-7f56158259fe",
+        "steps": [],
+        "tools": 0,
+        "turns": 2,
+        "policy": {
+          "retries": 1,
+          "maxTools": 16,
+          "maxTurns": 12,
+          "maxTokens": 100000,
+          "autoCompact": true
+        },
+        "tokens": 0,
+        "context": {
+          "tokens": 2939,
+          "percent": 4.5921875,
+          "contextWindow": 64000
+        },
+        "summary": "zelos API error (502): 502 status code (no body)",
+        "startedAt": 1790493541540,
+        "retryCount": 1,
+        "compactions": 0
+      },
+      "lastEventId": 14
+    }
+  ],
+  "artifacts": [],
+  "taskId": "4043081e-4a54-4bab-863e-42d69712dd99",
+  "elapsedMs": 32907,
+  "passed": false,
+  "error": "zelos API error (502): 502 status code (no body)\n+ actual - expected\n\n+ 'failed'\n- 'completed'\n"
+}
