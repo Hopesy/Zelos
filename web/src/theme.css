@@ -557,6 +557,19 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
 }
+.desktop .titlebar {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.desktop .titlebar button {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+.native-window-buttons {
+  width: 138px;
+  min-width: 138px;
+  visibility: hidden;
+}
 .app-body {
   display: flex;
   min-height: 0;

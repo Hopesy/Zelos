@@ -180,6 +180,7 @@ async function selectFile(event: Event) {
   }
 }
 defineExpose({
+  attach(id: string) { if (!attachmentIds.value.includes(id) && attachmentIds.value.length < 10) attachmentIds.value.push(id); },
   setPrompt: (value: string) => (prompt.value = value),
   getPrompt: () => prompt.value,
 });

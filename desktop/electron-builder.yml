@@ -1,0 +1,58 @@
+appId: com.zelos.desktop
+productName: Zelos
+copyright: Copyright © 2026 Zelos
+directories:
+  output: release
+  buildResources: desktop/assets
+files:
+  - desktop/main.cjs
+  - desktop/preload.cjs
+  - desktop/file-actions.cjs
+  - desktop/loading.html
+  - desktop/assets/icon.png
+  - package.json
+extraResources:
+  - from: desktop/.stage/service
+    to: service
+    filter:
+      - '**/*'
+      - '!**/*.map'
+      - '!**/.env*'
+      - '!**/.encryption-key'
+  - from: desktop/.stage/service/node_modules
+    to: service/node_modules
+    filter:
+      - '**/*'
+      - '!**/*.map'
+      - '!**/.env*'
+      - '!**/.encryption-key'
+  - from: desktop/.stage/runtime
+    to: runtime
+  - from: web/dist
+    to: web
+asar: true
+npmRebuild: false
+electronLanguages:
+  - zh-CN
+  - en-US
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: desktop/assets/icon.ico
+  executableName: Zelos
+  artifactName: Zelos-${version}-win-${arch}-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Zelos
+  uninstallDisplayName: Zelos
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  installerLanguages: [zh_CN, en_US]
+  language: '2052'
+publish: null

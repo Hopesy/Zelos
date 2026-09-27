@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useMediaQuery } from "@vueuse/core";
 import { useZelos, type Task, type StoredFile } from "@/stores/zelos";
-import { api, post, remove, statusLabel, downloadUrl } from "@/lib/api";
+import { api, post, remove, statusLabel } from "@/lib/api";
 import Composer from "@/components/Composer.vue";
 import MarkdownText from "@/components/MarkdownText.vue";
-import DocumentDialog from "@/components/DocumentDialog.vue";
+import ArtifactPanel from "@/components/artifacts/ArtifactPanel.vue";
+import ArtifactCards from "@/components/artifacts/ArtifactCards.vue";
+import ArtifactShareDialog from "@/components/artifacts/ArtifactShareDialog.vue";
+import { useArtifacts } from "@/stores/artifacts";
+import { latestArtifacts } from "@/lib/artifact-state";
 import TaskJobs from "@/components/TaskJobs.vue";
 import MemorySuggestions from "@/components/MemorySuggestions.vue";
 import AgentProgress from "@/components/AgentProgress.vue";
 import WorkspacePreview from "@/components/WorkspacePreview.vue";
 import ConversationBranches from "@/components/ConversationBranches.vue";
+import ConversationMessage from "@/components/ConversationMessage.vue";
 import AgentQuestion from "@/components/AgentQuestion.vue";
 import type { ExecutionState, AgentToolView } from "@/lib/agent-types";
-import { fileFormat, fileSize } from "@/lib/files";
 type TaskEvent = { id: string; type: string; data: any };
 type Detail = Task & {
   messages: { id: string; role: string; content: string }[];
@@ -28,10 +33,70 @@ const task = ref<Detail | null>(null),
   pending = ref(false),
   liveText = ref(""),
   reconnecting = ref(false);
+const replayingMessage = ref("");
 const scroll = ref<HTMLElement | null>(null),
   deleteOpen = ref(false);
-const previewOpen = ref(false),
-  previewFile = ref<StoredFile | null>(null);
+const artifacts = useArtifacts(),
+  artifactPanel = ref<InstanceType<typeof ArtifactPanel> | null>(null),
+  shareFile = ref<StoredFile | null>(null),
+  composer = ref<InstanceType<typeof Composer> | null>(null),
+  pendingAttachments = ref<StoredFile[]>([]);
+const artifactState = computed(() =>
+  artifacts.session(String(route.params.id)),
+);
+const narrowArtifactLayout = useMediaQuery("(max-width: 900px)");
+const artifactOverlay = computed(
+  () =>
+    artifactState.value.open &&
+    (artifactState.value.fullscreen || narrowArtifactLayout.value),
+);
+const deliveredFiles = computed(() =>
+  latestArtifacts(artifactState.value.files),
+);
+function jobFiles(files: StoredFile[]) {
+  if (!task.value) return;
+  const newFiles = files.filter(
+    (file) => !task.value!.files.some((f) => f.id === file.id),
+  );
+  for (const file of files) {
+    if (!task.value.files.some((f) => f.id === file.id))
+      task.value.files.push(file);
+    artifacts.event(task.value.id, {
+      id: "job-file:" + file.id,
+      type: "artifact",
+      data: file,
+    });
+  }
+  if (newFiles.length)
+    artifacts.event(task.value.id, {
+      id: "job-present:" + newFiles.map((f) => f.id).join(","),
+      type: "artifact_present",
+      data: {
+        fileIds: newFiles.map((f) => f.id),
+        runId: "job:" + newFiles[0]!.id,
+      },
+    });
+}
+function attach(file: StoredFile) {
+  if (task.value?.readOnly) return;
+  if (!zelos.files.some((f) => f.id === file.id)) zelos.files.unshift(file);
+  if (composer.value) composer.value.attach(file.id);
+  else if (!pendingAttachments.value.some((f) => f.id === file.id))
+    pendingAttachments.value.push(file);
+  zelos.notify("已添加到对话框");
+}
+watch(
+  () => route.params.id,
+  () => {
+    pendingAttachments.value = [];
+  },
+);
+watch(composer, (value) => {
+  if (value) {
+    pendingAttachments.value.forEach((f) => value.attach(f.id));
+    pendingAttachments.value = [];
+  }
+});
 const pageUrl = () => window.location.href;
 const steering = ref(""),
   steeringMode = ref<"steer" | "followUp">("steer"),
@@ -62,6 +127,7 @@ const toolLabels: Record<string, string> = {
   import_repository: "导入公开代码仓库",
   start_preview: "启动项目预览",
   write_file: "生成文件",
+  present_files: "展示成果",
   list_files: "查看工作空间",
   search_file: "检索文件内容",
   create_document: "生成 Word 文档",
@@ -131,8 +197,13 @@ const tools = computed(() => {
   }
   const values = [...records.values()];
   const question = displayedState.value?.question;
-  if (displayedState.value?.outcome === "waiting" && question?.kind === "permission") {
-    const pendingTool = [...values].reverse().find(record => record.name === question.tool);
+  if (
+    displayedState.value?.outcome === "waiting" &&
+    question?.kind === "permission"
+  ) {
+    const pendingTool = [...values]
+      .reverse()
+      .find((record) => record.name === question.tool);
     if (pendingTool) pendingTool.awaitingApproval = true;
   }
   return values;
@@ -146,8 +217,7 @@ async function load() {
   closeStream();
   task.value = null;
   selectedRun.value = "";
-  previewOpen.value = false;
-  previewFile.value = null;
+  shareFile.value = null;
   error.value = "";
   liveText.value = "";
   if (!zelos.authenticated) {
@@ -158,6 +228,12 @@ async function load() {
     const detail = await api<Detail>(`/tasks/${String(route.params.id)}`);
     if (current !== generation) return;
     task.value = detail;
+    artifacts.hydrate(
+      detail.id,
+      detail.files,
+      detail.events,
+      detail.agent_state?.runId,
+    );
     lastEventId = BigInt(detail.events.at(-1)?.id || "0");
     zelos.upsertTask(detail);
     // Completed assistant messages already have their authoritative text persisted.
@@ -208,19 +284,21 @@ function connect(after: string, current = generation) {
         scroll.value.clientHeight <
         140;
     if (value.type !== "delta") task.value.events.push(value);
+    artifacts.event(task.value.id, value);
     if (value.type === "execution") task.value.agent_state = value.data;
     if (value.type === "response_reset") liveText.value = "";
     if (value.type === "delta") liveText.value += value.data.text;
     if (value.type === "assistant") {
       task.value.messages.push({
-        id: `event-${value.id}`,
+        id: value.data.messageId || `event-${value.id}`,
         role: "assistant",
         content: value.data.text,
       });
       liveText.value = "";
     }
     if (value.type === "artifact") {
-      task.value.files.push(value.data);
+      if (!task.value.files.some((f) => f.id === value.data.id))
+        task.value.files.push(value.data);
       if (!zelos.files.some((f) => f.id === value.data.id))
         zelos.files.unshift(value.data);
     }
@@ -231,6 +309,14 @@ function connect(after: string, current = generation) {
       if (!running.value) {
         closeStream();
         reconnecting.value = false;
+        // Replace transient steering/legacy event IDs with durable message IDs.
+        const completedId = task.value.id;
+        void api<Detail>(`/tasks/${completedId}`)
+          .then((detail) => {
+            if (current === generation && task.value?.id === completedId)
+              task.value.messages = detail.messages;
+          })
+          .catch(() => {});
       }
     }
     await nextTick();
@@ -264,7 +350,11 @@ async function send(
   pending.value = true;
   let accepted = false;
   try {
-    await post(`/tasks/${task.value.id}/messages`, { prompt, fileIds, ...options });
+    await post(`/tasks/${task.value.id}/messages`, {
+      prompt,
+      fileIds,
+      ...options,
+    });
     accepted = true;
     await load();
   } catch (e) {
@@ -332,6 +422,41 @@ async function copy(text: string) {
     zelos.notify("复制失败，请手动选择文本");
   }
 }
+async function replayMessage(
+  value: {
+    messageId: string;
+    action: "edit" | "regenerate";
+    prompt?: string;
+    idempotencyKey: string;
+  },
+  done: (error?: string) => void,
+) {
+  if (!task.value || pending.value || running.value || task.value.readOnly)
+    return;
+  const sourceId = task.value.id;
+  const current = generation;
+  pending.value = true;
+  replayingMessage.value = value.messageId;
+  try {
+    const branch = await post<Task>(
+      `/tasks/${sourceId}/conversation/messages/${value.messageId}/replay`,
+      value,
+    );
+    zelos.upsertTask(branch);
+    done();
+    zelos.notify(
+      value.action === "edit"
+        ? "已保存修改并开始回答，原对话已保留"
+        : "已开始重新生成，原对话已保留",
+    );
+    if (current === generation) await router.push(`/task/${branch.id}`);
+  } catch (e) {
+    done((e as Error).message);
+  } finally {
+    pending.value = false;
+    replayingMessage.value = "";
+  }
+}
 async function deleteTask() {
   if (!task.value) return;
   try {
@@ -353,64 +478,107 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <section class="conversation-page">
-    <header class="page-topbar">
-      <Icon name="MessageCirclePlus" /><b>{{ task?.title || "任务对话" }}</b
-      ><span v-if="task" class="task-status" :data-status="task.status">{{
-        statusLabel(task.status)
-      }}</span>
-      <div class="flex-1" />
-      <ConversationBranches
-        v-if="task"
-        :task-id="task.id"
-        :read-only="task.readOnly"
-        :running="running"
-      />
-      <button
-        class="icon-button"
-        aria-label="复制任务链接"
-        @click="copy(pageUrl())"
-      >
-        <Icon name="Share2" />
-      </button>
-      <button
-        v-if="task && !running"
-        class="icon-button"
-        aria-label="删除任务"
-        :disabled="task?.readOnly"
-        @click="deleteOpen = true"
-      >
-        <Icon name="Trash2" />
-      </button>
-    </header>
-    <div ref="scroll" class="conversation-scroll">
-      <div class="conversation-content">
-        <div v-if="error" class="inline-error" role="alert">
-          {{ error
-          }}<Button
-            variant="outline"
-            @click="zelos.authenticated ? load() : zelos.requestLogin()"
-            >{{ zelos.authenticated ? "重试" : "登录" }}</Button
-          >
-        </div>
-        <p v-else-if="!task" class="muted">正在加载任务…</p>
-        <template v-if="task">
-          <template v-for="(message, index) in task.messages" :key="message.id">
-            <div v-if="message.role === 'user'" class="user-message">
-              {{ message.content }}
-            </div>
-            <div v-else class="assistant-message">
-              <div class="message-author"><BrandMark :size="23" />Zelos</div>
-              <MarkdownText :text="message.content" />
-              <div class="message-actions">
-                <button aria-label="复制回复" @click="copy(message.content)">
-                  <Icon name="Copy" :size="14" />
-                </button>
+  <div
+    class="conversation-workbench"
+    :class="{ 'has-artifacts': artifactState.open }"
+  >
+    <section
+      class="conversation-page"
+      :inert="artifactOverlay"
+      :aria-hidden="artifactOverlay"
+    >
+      <header class="page-topbar">
+        <Icon name="MessageCirclePlus" /><b>{{ task?.title || "任务对话" }}</b
+        ><span v-if="task" class="task-status" :data-status="task.status">{{
+          statusLabel(task.status)
+        }}</span>
+        <div class="flex-1" />
+        <button
+          class="icon-button"
+          title="成果面板 Ctrl+Shift+B"
+          aria-label="打开成果面板"
+          @click="artifactPanel?.overview('overview')"
+        >
+          <Icon name="PanelRight" :size="18" />
+        </button>
+        <ConversationBranches
+          v-if="task"
+          :task-id="task.id"
+          :read-only="task.readOnly"
+          :running="running"
+        />
+        <button
+          class="icon-button"
+          aria-label="复制任务链接"
+          @click="copy(pageUrl())"
+        >
+          <Icon name="Share2" />
+        </button>
+        <button
+          v-if="task && !running"
+          class="icon-button"
+          aria-label="删除任务"
+          :disabled="task?.readOnly"
+          @click="deleteOpen = true"
+        >
+          <Icon name="Trash2" />
+        </button>
+      </header>
+      <div ref="scroll" class="conversation-scroll">
+        <div class="conversation-content">
+          <div v-if="error" class="inline-error" role="alert">
+            {{ error
+            }}<Button
+              variant="outline"
+              @click="zelos.authenticated ? load() : zelos.requestLogin()"
+              >{{ zelos.authenticated ? "重试" : "登录" }}</Button
+            >
+          </div>
+          <p v-else-if="!task" class="muted">正在加载任务…</p>
+          <template v-if="task">
+            <template
+              v-for="(message, index) in task.messages"
+              :key="message.id"
+            >
+              <ConversationMessage
+                :message="message"
+                :disabled="running || pending || task.readOnly"
+                :disabled-reason="
+                  task.readOnly
+                    ? '共享对话只允许查看和复制'
+                    : running
+                      ? '等待当前回答完成或停止后操作'
+                      : '正在提交，请稍候'
+                "
+                :busy="replayingMessage === message.id"
+                @replay="replayMessage"
+              />
+              <AgentProgress
+                v-if="index === lastUserIndex"
+                :key="task.id"
+                :state="displayedState"
+                :running="displayedRunning"
+                :queued="task.status === 'queued' && displayedRunning"
+                :tools="tools"
+                :runs="runs"
+                :selected-run="selectedRun"
+                @select-run="selectedRun = $event"
+              />
+            </template>
+            <div
+              v-if="liveText"
+              :class="['assistant-message', { 'is-streaming': running }]"
+              :aria-busy="running"
+            >
+              <div class="message-author">
+                <BrandMark :size="23" />Zelos<span class="muted">{{
+                  running ? "正在回复" : "部分回复"
+                }}</span>
               </div>
+              <MarkdownText :text="liveText" :streaming="running" />
             </div>
             <AgentProgress
-              v-if="index === lastUserIndex"
-              :key="task.id"
+              v-if="lastUserIndex < 0"
               :state="displayedState"
               :running="displayedRunning"
               :queued="task.status === 'queued' && displayedRunning"
@@ -419,148 +587,110 @@ onBeforeUnmount(() => {
               :selected-run="selectedRun"
               @select-run="selectedRun = $event"
             />
-          </template>
-          <div
-            v-if="liveText"
-            :class="['assistant-message', { 'is-streaming': running }]"
-            :aria-busy="running"
-          >
-            <div class="message-author">
-              <BrandMark :size="23" />Zelos<span class="muted">{{
-                running ? "正在回复" : "部分回复"
-              }}</span>
-            </div>
-            <MarkdownText :text="liveText" :streaming="running" />
-          </div>
-          <AgentProgress
-            v-if="lastUserIndex < 0"
-            :state="displayedState"
-            :running="displayedRunning"
-            :queued="task.status === 'queued' && displayedRunning"
-            :tools="tools"
-            :runs="runs"
-            :selected-run="selectedRun"
-            @select-run="selectedRun = $event"
-          />
-          <WorkspacePreview
-            v-if="task.events.some((e) => e.type === 'workspace_preview')"
-            :task-id="task.id"
-            :read-only="task.readOnly"
-            :revision="
-              task.events.filter((e) => e.type === 'workspace_preview').length
-            "
-          />
-          <AgentQuestion
-            v-if="task.status === 'waiting' && task.agent_state?.question"
-            :task-id="task.id"
-            :question="task.agent_state.question"
-            :read-only="task.readOnly"
-            @answered="load"
-          />
-          <div v-if="task.files.length" class="task-files">
-            <div
-              v-for="file in task.files"
-              :key="file.id"
-              class="generated-file"
-            >
-              <Icon name="FileText" :size="25" /><button
-                class="generated-file-preview"
-                @click="
-                  previewFile = file;
-                  previewOpen = true;
-                "
-                :aria-label="'预览 ' + file.name"
+            <WorkspacePreview
+              v-if="task.events.some((e) => e.type === 'workspace_preview')"
+              :task-id="task.id"
+              :read-only="task.readOnly"
+              :revision="
+                task.events.filter((e) => e.type === 'workspace_preview').length
+              "
+            />
+            <AgentQuestion
+              v-if="task.status === 'waiting' && task.agent_state?.question"
+              :task-id="task.id"
+              :question="task.agent_state.question"
+              :read-only="task.readOnly"
+              @answered="load"
+            />
+            <ArtifactCards
+              :files="deliveredFiles"
+              :changes="artifactState.changes.length"
+              @open="artifacts.open(task.id, $event)"
+              @share="shareFile = $event"
+              @overview="artifactPanel?.overview('overview')"
+              @changes="artifactPanel?.overview('changes')"
+            />
+            <TaskJobs
+              :key="task.id + (zelos.user?.id || '')"
+              :task-id="task.id"
+              @files="jobFiles"
+            />
+            <MemorySuggestions
+              v-if="!task.readOnly"
+              :key="'memory-' + task.id"
+              :task-id="task.id"
+              :refresh-key="task.status"
+            />
+            <div v-if="task.error" class="inline-error" role="alert">
+              {{ task.error
+              }}<Button
+                v-if="!running && !task.readOnly"
+                variant="outline"
+                @click="resumeOpen = true"
+                >继续执行</Button
               >
-                <b>{{ file.name }}</b
-                ><small
-                  >{{ fileFormat(file.name) }} · {{ fileSize(file.size) }} ·
-                  点击预览</small
-                ></button
-              ><a
-                class="icon-button ml-auto"
-                :href="downloadUrl(file.id)"
-                :aria-label="'下载 ' + file.name"
-                ><Icon name="Download"
-              /></a>
             </div>
-          </div>
-          <TaskJobs
-            :key="task.id + (zelos.user?.id || '')"
-            :task-id="task.id"
-            @files="
-              (files) => {
-                if (task)
-                  for (const file of files)
-                    if (!task.files.some((f) => f.id === file.id))
-                      task.files.push(file);
-              }
-            "
+            <p v-if="reconnecting && running" class="muted">
+              连接恢复中，任务仍在服务端继续执行…
+            </p>
+          </template>
+        </div>
+      </div>
+      <div
+        v-if="task && !task.readOnly && task.status !== 'waiting'"
+        class="bottom-composer"
+      >
+        <form v-if="running" class="agent-steering" @submit.prevent="steer">
+          <textarea
+            v-model="steering"
+            aria-label="补充执行要求"
+            placeholder="任务还在进行，可以补充要求…"
+            maxlength="8000"
+            rows="2"
+            :disabled="steeringBusy"
           />
-          <MemorySuggestions
-            v-if="!task.readOnly"
-            :key="'memory-' + task.id"
-            :task-id="task.id"
-            :refresh-key="task.status"
-          />
-          <div v-if="task.error" class="inline-error" role="alert">
-            {{ task.error
-            }}<Button
-              v-if="!running && !task.readOnly"
-              variant="outline"
-              @click="resumeOpen = true"
-              >继续执行</Button
+          <div>
+            <select v-model="steeringMode" aria-label="补充指令时机">
+              <option value="steer">当前步骤后处理</option>
+              <option value="followUp">本轮结束后处理</option></select
+            ><button type="button" class="steering-stop" @click="cancel">
+              <Icon name="Square" :size="11" />停止</button
+            ><Button
+              type="submit"
+              size="sm"
+              :disabled="
+                !steering.trim() || steeringBusy || task.status === 'queued'
+              "
+              ><Icon name="ArrowUp" :size="14" />补充要求</Button
             >
           </div>
-          <p v-if="reconnecting && running" class="muted">
-            连接恢复中，任务仍在服务端继续执行…
-          </p>
-        </template>
-      </div>
-    </div>
-    <div
-      v-if="task && !task.readOnly && task.status !== 'waiting'"
-      class="bottom-composer"
-    >
-      <form v-if="running" class="agent-steering" @submit.prevent="steer">
-        <textarea
-          v-model="steering"
-          aria-label="补充执行要求"
-          placeholder="任务还在进行，可以补充要求…"
-          maxlength="8000"
-          rows="2"
-          :disabled="steeringBusy"
+        </form>
+        <Composer
+          v-else
+          ref="composer"
+          compact
+          embedded
+          :project-id="task.project_id"
+          :workspace-id="task.workspace_id"
+          :permission-mode="task.permission_mode"
+          :disabled="running || pending"
+          placeholder="继续提问或补充要求…"
+          @submit="send"
         />
-        <div>
-          <select v-model="steeringMode" aria-label="补充指令时机">
-            <option value="steer">当前步骤后处理</option>
-            <option value="followUp">本轮结束后处理</option></select
-          ><button type="button" class="steering-stop" @click="cancel">
-            <Icon name="Square" :size="11" />停止</button
-          ><Button
-            type="submit"
-            size="sm"
-            :disabled="
-              !steering.trim() || steeringBusy || task.status === 'queued'
-            "
-            ><Icon name="ArrowUp" :size="14" />补充要求</Button
-          >
-        </div>
-      </form>
-      <Composer
-        v-else
-        compact
-        embedded
-        :project-id="task.project_id"
-        :workspace-id="task.workspace_id"
-        :permission-mode="task.permission_mode"
-        :disabled="running || pending"
-        placeholder="继续提问或补充要求…"
-        @submit="send"
-      />
-      <p class="ai-disclaimer">内容由 AI 生成，请仔细甄别</p>
-    </div>
-  </section>
-  <DocumentDialog v-model:open="previewOpen" :file="previewFile" />
+        <p class="ai-disclaimer">内容由 AI 生成，请仔细甄别</p>
+      </div>
+    </section>
+    <ArtifactPanel
+      v-if="task"
+      :key="task.id"
+      ref="artifactPanel"
+      :task-id="task.id"
+      :read-only="task.readOnly"
+      @share="shareFile = $event"
+      @attach="attach"
+    />
+  </div>
+  <ArtifactShareDialog :file="shareFile" @close="shareFile = null" />
   <Modal
     v-model:open="resumeOpen"
     title="从已有进度继续"

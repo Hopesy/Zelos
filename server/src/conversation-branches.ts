@@ -9,6 +9,7 @@ import {
   Req,
   Inject,
   Injectable,
+  NotFoundException,
 } from "@nestjs/common";
 import { mkdir, readdir, lstat, copyFile, rm } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
@@ -142,6 +143,79 @@ export class ConversationBranchesService {
     );
     return { nodes, branches: related, readOnly: task.readOnly };
   }
+  async replay(
+    owner: string,
+    id: string,
+    messageId: string,
+    value: {
+      action: "edit" | "regenerate";
+      prompt?: string;
+      idempotencyKey: string;
+    },
+  ) {
+    const source = await this.tasks.get(owner, id, true);
+    const messages = await this.db.rows(
+      "SELECT id,role,content FROM messages WHERE task_id=$1 ORDER BY created,id",
+      [id],
+    );
+    const index = messages.findIndex((item) => item.id === messageId);
+    if (index < 0) throw new NotFoundException("消息不存在");
+    if (
+      messages[index]!.role !== (value.action === "edit" ? "user" : "assistant")
+    )
+      throw new BadRequestException("该消息不支持此操作");
+    const users = messages
+      .slice(0, index + 1)
+      .filter((item) => item.role === "user");
+    const selected = users.at(-1);
+    if (!selected)
+      throw new BadRequestException("未找到这条回复对应的用户消息");
+    const manager = await this.manager(source);
+    const secrets = modelSecrets(await this.models.resolve(owner));
+    const normalize = (text: string) =>
+      redactModelSecrets(diagnostic(text, [], 32000).text, secrets).trim();
+    // Match ordered occurrences, not the first matching text: repeated prompts
+    // must return to their own history position. Resume prompts aren't new messages.
+    const entries = manager.getBranch().filter((entry) => {
+      if (entry.type !== "message" || entry.message.role !== "user")
+        return false;
+      const content =
+        typeof entry.message.content === "string"
+          ? entry.message.content
+          : entry.message.content
+              .filter((part) => part.type === "text")
+              .map((part) => part.text)
+              .join("\n");
+      return (
+        !content.startsWith("继续完成尚未完成的工作。") && !!message(entry)
+      );
+    });
+    let cursor = 0;
+    let target: SessionEntry | undefined;
+    for (const user of users) {
+      const offset = entries
+        .slice(cursor)
+        .findIndex(
+          (entry) =>
+            normalize(message(entry)!.content) === normalize(user.content),
+        );
+      if (offset < 0) {
+        if (user.id === selected.id)
+          throw new BadRequestException(
+            "这条消息尚未进入模型会话，请先完成或继续当前任务",
+          );
+        continue;
+      }
+      cursor += offset + 1;
+      if (user.id === selected.id) target = entries[cursor - 1];
+    }
+    if (!target) throw new BadRequestException("未找到这条消息的会话位置");
+    return this.fork(owner, id, {
+      entryId: target.id,
+      prompt: value.action === "edit" ? value.prompt! : selected.content,
+      idempotencyKey: value.idempotencyKey,
+    });
+  }
   async fork(
     owner: string,
     id: string,
@@ -240,7 +314,7 @@ export class ConversationBranchesService {
         await this.workspaces.withFrozenFiles(source, () => copy(sourceRoot));
         const task = (
           await tx.query(
-            "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids",
+            "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path,permission_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids,permission_mode",
             [
               childId,
               owner,
@@ -249,6 +323,7 @@ export class ConversationBranchesService {
               value.prompt,
               JSON.stringify(source.file_ids || []),
               sessionPath,
+              source.permission_mode,
             ],
           )
         ).rows[0];
@@ -321,5 +396,29 @@ export class ConversationBranchesController {
     if (!value.success || !z.uuid().safeParse(id).success)
       throw new BadRequestException("分支参数无效");
     return this.service.fork(req.user.id, id, value.data);
+  }
+  @Post("messages/:messageId/replay") replay(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Param("messageId") messageId: string,
+    @Body() body: unknown,
+  ) {
+    const value = z
+      .discriminatedUnion("action", [
+        z.object({
+          action: z.literal("edit"),
+          prompt: z.string().trim().min(1).max(32000),
+          idempotencyKey: z.uuid(),
+        }),
+        z.object({ action: z.literal("regenerate"), idempotencyKey: z.uuid() }),
+      ])
+      .safeParse(body);
+    if (
+      !value.success ||
+      !z.uuid().safeParse(id).success ||
+      !z.uuid().safeParse(messageId).success
+    )
+      throw new BadRequestException("消息操作参数无效");
+    return this.service.replay(req.user.id, id, messageId, value.data);
   }
 }

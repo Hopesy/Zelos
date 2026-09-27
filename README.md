@@ -2,6 +2,8 @@
 
 Vue 工作空间 + NestJS/Fastify 单体后端，Pi SDK 嵌入同一个进程。前后端源码独立，生产部署只有一个业务应用，不需要额外 Agent Worker 或 Redis。
 
+Windows Electron 测试版：安装包位于 `release/`，执行 `npm run desktop:dist` 构建。双击启动内置服务，也支持连接云端；账号初始化、数据位置和测试方法见 [桌面版说明](desktop/README.md)。
+
 ## 本地启动
 
 需要 Node.js 24+。在项目根目录运行：

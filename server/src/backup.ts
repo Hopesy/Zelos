@@ -39,6 +39,7 @@ const tables = [
   "messages",
   "events",
   "files",
+  "artifact_shares",
   "skills",
   "memories",
   "service_configs",
@@ -141,6 +142,10 @@ export async function createBackup(
       if (!files.some((f) => f.name === file.path))
         throw Error("数据库引用的文件缺失，未生成备份");
     }
+    for (const share of rows.artifact_shares!) {
+      share.path = portable(root, share.path);
+      if (!share.revoked && !files.some(f => f.name === share.path)) throw Error("数据库引用的分享快照缺失，未生成备份");
+    }
     for (const task of rows.tasks!)
       if (task.session_path)
         task.session_path = portable(root, task.session_path);
@@ -220,7 +225,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["workspace_catalog", "task_tool_permissions"])
+  for (const table of ["workspace_catalog", "task_tool_permissions", "artifact_shares"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
     throw Error("备份数据表无效");
@@ -252,6 +257,8 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   if (rowCount > 100000) throw Error("备份数据超过 100,000 条记录");
   for (const file of bundle.rows.files)
     if (!names.has(file.path.toLowerCase())) throw Error("备份缺少资料文件");
+  for (const share of bundle.rows.artifact_shares)
+    if (!share.revoked && !names.has(share.path.toLowerCase())) throw Error("备份缺少分享快照");
   for (const task of bundle.rows.tasks)
     if (task.session_path && !names.has(task.session_path.toLowerCase()))
       throw Error("备份缺少任务会话");
@@ -295,7 +302,7 @@ export async function restoreBackup(
     const additions: Record<string, Record<string, unknown>> = {
       schedules: { last_error: null, last_attempt: null },
       tasks: { agent_state: {}, workspace_id: null, permission_mode: "default" }, models: { options: {}, request_headers: "" }, users: { recovery_hash: null },
-      files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0 },
+      files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null },
       skills: { package_files: [] },
     };
     const identity = (c: any) => `${c.table_name}.${c.column_name}`;
@@ -306,7 +313,7 @@ export async function restoreBackup(
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["workspace_catalog", "task_tool_permissions"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["workspace_catalog", "task_tool_permissions", "artifact_shares"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {
@@ -332,7 +339,7 @@ export async function restoreBackup(
         const columns = schema.filter((c) => c.table_name === table);
         for (const original of bundle.rows[table]) {
           const row = { ...original };
-          if (table === "files") row.path = safePath(root, row.path);
+          if (["files", "artifact_shares"].includes(table)) row.path = safePath(root, row.path);
           if (table === "tasks" && row.session_path)
             row.session_path = safePath(root, row.session_path);
           if (

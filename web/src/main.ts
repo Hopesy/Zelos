@@ -2,6 +2,7 @@ import { createApp, watch } from "vue";
 import { createPinia } from "pinia";
 import { router } from "./router";
 import { useZelos } from "./stores/zelos";
+import { useArtifacts } from "./stores/artifacts";
 import "./style.css";
 import "./theme.css";
 import "./account.css";
@@ -31,6 +32,7 @@ for (const [name, component] of Object.entries({
 }))
   app.component(name, component);
 const zelos = useZelos();
+watch(() => zelos.user?.id, id => useArtifacts().reset(id), { flush: "sync" });
 zelos.restore();
 zelos.$subscribe(() => zelos.persist(), { detached: true });
 let settingsTimer: ReturnType<typeof setTimeout>;
@@ -58,3 +60,4 @@ import "./extensions.css";
 import "./visual-system.css";
 import "./markdown.css";
 import "./composer.css";
+import "./artifacts.css";

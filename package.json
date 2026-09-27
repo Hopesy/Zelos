@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "setup": "npm --prefix web ci && npm --prefix server ci",
     "dev": "node scripts/dev.mjs",
@@ -15,6 +17,18 @@
     "test:workspaces": "npm --prefix server run build && node --test server/test/workspaces.verify.mjs",
     "test:render": "npm --prefix server run build && node --test server/test/render.verify.mjs",
     "test:production": "node scripts/verify-production.mjs",
-    "backup": "npm --prefix server run backup --"
-  }
+    "backup": "npm --prefix server run backup --",
+    "desktop:prepare": "npm run build && node scripts/prepare-desktop.mjs",
+    "desktop:dev": "electron .",
+    "desktop:pack": "npm run desktop:prepare && electron-builder --config desktop/electron-builder.yml --win --x64 --dir",
+    "desktop:dist": "npm run desktop:prepare && electron-builder --config desktop/electron-builder.yml --win --x64",
+    "desktop:verify": "node scripts/verify-desktop.mjs"
+  },
+  "devDependencies": {
+    "electron": "44.4.5",
+    "electron-builder": "26.15.3"
+  },
+  "description": "Zelos desktop workspace",
+  "author": "Zelos",
+  "main": "desktop/main.cjs"
 }

@@ -3,6 +3,8 @@ import { ref } from "vue";
 import { useZelos, type StoredFile } from "@/stores/zelos";
 import { patch, post, remove, downloadUrl, formatDate } from "@/lib/api";
 import DocumentDialog from "./DocumentDialog.vue";
+import ArtifactShareDialog from "./artifacts/ArtifactShareDialog.vue";
+import { fileAction } from "@/lib/artifact-actions";
 import { fileFormat, fileSize } from "@/lib/files";
 defineProps<{ files: StoredFile[] }>();
 const zelos = useZelos(),
@@ -10,6 +12,8 @@ const zelos = useZelos(),
   preview = ref(false),
   deleting = ref<StoredFile | null>(null),
   busy = ref(false);
+const sharing = ref<StoredFile | null>(null), desktop = Boolean(window.zelosDesktop);
+async function reveal(file: StoredFile) { try { await fileAction(file, "reveal"); } catch (e) { zelos.fail(e); } }
 async function star(file: StoredFile) {
   try {
     const result = await patch<StoredFile>(`/files/${file.id}`, {
@@ -58,6 +62,8 @@ async function erase() {
       ><span class="muted">{{ fileSize(file.size) }}</span
       ><span class="muted">{{ formatDate(file.created) }}</span>
       <div class="file-actions">
+        <button :aria-label="'分享 ' + file.name" @click="sharing = file"><Icon name="Share2" :size="15" /></button>
+        <button v-if="desktop" :aria-label="'打开位置 ' + file.name" @click="reveal(file)"><Icon name="Folder" :size="15" /></button>
         <button v-if="file.search_status === 'failed' || file.search_status === 'empty'" aria-label="重新索引正文" @click="reindex(file)"><Icon name="RefreshCw" :size="15" /></button>
         <button
           :aria-label="file.starred ? '取消收藏' : '收藏文件'"
@@ -83,7 +89,7 @@ async function erase() {
       description="上传资料或通过任务生成文件"
     />
   </div>
-  <DocumentDialog v-model:open="preview" :file="selected" /><Modal
+  <ArtifactShareDialog :file="sharing" @close="sharing = null" /><DocumentDialog v-model:open="preview" :file="selected" /><Modal
     :open="!!deleting"
     title="删除文件"
     :description="'确定删除“' + (deleting?.name || '') + '”？'"

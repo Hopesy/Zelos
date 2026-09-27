@@ -512,6 +512,7 @@ test(
               "install_dependencies",
               "list_files",
               "ocr_file",
+              "present_files",
               "read_file",
               "read_webpage",
               "render_artifact",

@@ -1,0 +1,63 @@
+11060: 		handleOpenExternalUrl,
+11061: 		openConversationMarkdownPreview
+11062: 	]);
+11063: 	const openResultViewForCurrentSession = (sessionId, data) => {
+11064: 		if (getCurrentConversationId() !== sessionId) return false;
+11065: 		if (shouldIgnoreImageOverwriteOfArdotCanvas(data.targetFile, sessionId, artifactsRef.current, selectedArtifactId)) {
+11066: 			writeRendererLog("onOpenResultView", "info", `Suppressed image result-view overwrite of Ardot canvas: ${JSON.stringify({
+11067: 				sessionId,
+11068: 				targetFile: data.targetFile
+11069: 			})}`);
+11070: 			return true;
+11071: 		}
+11072: 		const artifactId = getArtifactIdForPath(data.targetFile);
+11073: 		if (!artifactId) return false;
+11074: 		const viewType = data.viewType || "artifacts";
+11075: 		const htmlUrl = shouldSkipBrowserPreview({
+11076: 			adapter,
+11077: 			isProjectSession: !!currentConversation?.projectId
+11078: 		}) ? void 0 : getHtmlArtifactPreviewUrl(artifactsRef.current.find((a) => a.id === artifactId));
+11079: 		if (!htmlUrl) {
+11080: 			openArtifact(viewType, { artifactId });
+11081: 			return true;
+11082: 		}
+11083: 		const activationGeneration = resultViewActivationGenerationRef.current;
+11084: 		resolveSitesPreviewUrl(htmlUrl, sessionId, props.providers?.publishedApps).then((resolvedUrl) => {
+11085: 			if (getCurrentConversationId() !== sessionId || resultViewActivationGenerationRef.current !== activationGeneration) return;
+11086: 			const finalUrl = resolvedUrl ?? htmlUrl;
+11087: 			const shownUrl = adapter?.getBrowserUrlForSession?.(sessionId);
+11088: 			if (shouldIgnoreLocalPreviewOverwrite(finalUrl, shownUrl)) {
+11089: 				writeRendererLog("onOpenResultView", "info", `Suppressed local preview overwrite: ${JSON.stringify({
+11090: 					sessionId,
+11091: 					incoming: finalUrl,
+11092: 					shownUrl
+11093: 				})}`);
+11094: 				return;
+11095: 			}
+11096: 			openArtifact("preview", { url: finalUrl });
+11097: 		}).catch((error) => {
+11098: 			if (getCurrentConversationId() !== sessionId || resultViewActivationGenerationRef.current !== activationGeneration) return;
+11099: 			writeRendererLog("onOpenResultView", "error", `Failed to resolve sites preview URL: ${String(error)}`);
+11100: 			openArtifact("preview", { url: htmlUrl });
+11101: 		});
+11102: 		return true;
+11103: 	};
+11104: 	const openResultViewForCurrentSessionRef = useLatestRef(openResultViewForCurrentSession);
+11105: 	const drainPendingResultViewIntents = (0, import_react.useCallback)((sessionId) => {
+11106: 		if (getCurrentConversationId() !== sessionId) return;
+11107: 		resultViewIntentCoordinatorRef.current.drain(sessionId, (intent) => openResultViewForCurrentSessionRef.current(sessionId, intent)).catch((error) => {
+11108: 			writeRendererLog("onOpenResultView", "error", `Failed to consume result-view intent: ${String(error)}`);
+11109: 		});
+11110: 	}, [getCurrentConversationId, openResultViewForCurrentSessionRef]);
+11111: 	const drainPendingResultViewIntentsRef = useLatestRef(drainPendingResultViewIntents);
+11112: 	(0, import_react.useEffect)(() => {
+11113: 		const id = currentConversation?.id;
+11114: 		const hasPending = id ? resultViewIntentCoordinatorRef.current.hasPending(id) : false;
+11115: 		if (id && hasPending) drainPendingResultViewIntentsRef.current(id);
+11116: 	}, [
+11117: 		artifacts,
+11118: 		currentConversation?.id,
+11119: 		drainPendingResultViewIntentsRef
+11120: 	]);
+11121: 	(0, import_react.useEffect)(() => {
+11122: 		const targetId = jumpToConversationId;

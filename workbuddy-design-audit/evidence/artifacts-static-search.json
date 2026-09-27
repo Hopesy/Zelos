@@ -1,0 +1,20 @@
+[
+  {
+    "file": "/renderer/assets/ui-docs-viewer-Bo02yf1Q.js",
+    "line": 156995,
+    "match": "收起右栏",
+    "context": "rkdownEditor.selectionQuoteName\": \"文字选区\",\n\t\t\"mermaid.svgRenderFailed\": \"SVG 内容渲染失败\",\n\t\t\"mermaid.cspBlocked\": \"CSP 策略阻止了渲染，请检查安全设置。\",\n\t\t\"sheetPreview.loading\": \"加载中...\",\n\t\t\"sheetPreview.noData\": \"暂无数据\",\n\t\t\"sidebar.next.collapseLeftColumn\": \"收起右栏\",\n\t\t\"sidebar.next.expandLeftColumn\": \"展开右栏\",\n\t\t\"sidebar.next.pinSidebar\": \"钉住产物栏\",\n\t\t\"sidebar.next.unpinSidebar\": \"取消钉住\",\n\t\t\"sidebar.next.alreadyPinned\": \"已常驻展示\",\n\t\t\"fileError.notFound\": \"暂无数据\",\n\t\t\"fileError.notFoundHint\": \"当前文件已被删除、移动或损坏\",\n\t\t\"office.action.openLocation\": \"打开文件夹\",\n\t\t\"office.action.print\": \"打印\"\n\t};\n}));\n//#endregion\n//#region ../../packages/context-viewer-components/src/i18n/index.ts\n/**\n* 设置当前语言\n* @param locale 语言代码，如 'en', 'zh-cn'\n*/\nfunction setLocale$3(locale) {\n\tconst norma"
+  },
+  {
+    "file": "/renderer/assets/ui-docs-viewer-Bo02yf1Q.js",
+    "line": 254647,
+    "match": "Artifact tabs",
+    "context": "=> () => {\n\t\t\tremoveDragListeners();\n\t\t}, [removeDragListeners]);\n\t\tif (tabs.length === 0) return null;\n\t\treturn /* @__PURE__ */ (0, import_jsx_runtime$660.jsxs)(\"div\", {\n\t\t\tclassName: \"artifact-tabs\",\n\t\t\trole: \"tablist\",\n\t\t\t\"aria-label\": \"Artifact tabs\",\n\t\t\tchildren: [/* @__PURE__ */ (0, import_jsx_runtime$660.jsxs)(\"div\", {\n\t\t\t\tref: listRef,\n\t\t\t\tclassName: (0, import_classnames$29.default)(\"artifact-tabs__list\", { \"artifact-tabs__list--dragging\": Boolean(visualOrder) }),\n\t\t\t\tchildren: [renderedTabs.map((tab) => /* @__PURE__ */ (0, import_jsx_runtime$660.jsx)(ArtifactTab, {\n\t\t\t\t\ttab,\n\t\t\t\t\tisActive: tab.id === activeTabIdForRender,\n\t\t\t\t\tisDragPlaceholder: dragSnapshot?.id === tab.id,\n\t\t\t\t\tdraggable: Boolean(onReorder) && tabs.length > 1,\n\t\t\t\t\t"
+  },
+  {
+    "file": "/renderer/assets/zh-cn-DXU4YIiH.js",
+    "line": 6038,
+    "match": "收起右栏",
+    "context": "\"仅能读取文件\",\n\t\t\"mode.groups.builtIn\": \"内置模式\",\n\t\t\"mode.groups.custom\": \"自定义模式\",\n\t\t\"skill.label\": \"技能\",\n\t\t\"action.revertToVersion\": \"回退到此版本\",\n\t\t\"panel.hideDetailPanel\": \"隐藏详情面板\",\n\t\t\"panel.showDetailPanel\": \"显示详情面板\",\n\t\t\"panel.hideProductPanel\": \"收起右栏\",\n\t\t\"panel.showProductPanel\": \"展开右栏\",\n\t\t\"clawWorkspace.addConversation\": \"添加对话\",\n\t\t\"teamMemberBar.show\": \"显示子会话\",\n\t\t\"teamMemberBar.hide\": \"隐藏子会话\",\n\t\t\"topbar.userPromptList\": \"历史提问\",\n\t\t\"topbar.userPromptList.truncatedNotice\": \"会话记录较长，仅展示最近 {count} 条，更早的提问已省略\",\n\t\t\"detailPanel.noDetails\": \"暂无详情\",\n\t\t\"detailPanel.hideSidebar\": \"隐藏侧边栏\",\n\t\t\"detailPanel.showSidebar\": \"显示侧边栏\",\n\t\t\"detailPanel.follow\": \"关注\",\n\t\t\"detailPanel.review\": \"审查\",\n\t\t\"detailPanel.selectArtifact\": \"请选择一个产物查看详情\",\n\t\t\"detailPanel.noCont"
+  }
+]

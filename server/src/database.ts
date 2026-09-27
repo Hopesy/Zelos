@@ -75,6 +75,17 @@ CREATE TABLE IF NOT EXISTS memories (
  content text NOT NULL, enabled boolean NOT NULL DEFAULT true,
  created timestamptz NOT NULL DEFAULT now(), updated timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS memory_owner ON memories(owner_id, updated DESC);
+ALTER TABLE files ADD COLUMN IF NOT EXISTS relative_path text;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS artifact_key text;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS content_hash text;
+CREATE UNIQUE INDEX IF NOT EXISTS artifact_version ON files(artifact_key,version) WHERE artifact_key IS NOT NULL;
+CREATE TABLE IF NOT EXISTS artifact_shares (
+ id text PRIMARY KEY, file_id text REFERENCES files(id) ON DELETE SET NULL,
+ owner_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ token_hash text NOT NULL UNIQUE, token_encrypted text NOT NULL,
+ name text NOT NULL, size integer NOT NULL, path text NOT NULL, version integer NOT NULL,
+ created timestamptz NOT NULL DEFAULT now(), expires timestamptz NOT NULL, revoked timestamptz);
 `;
 
 @Injectable()

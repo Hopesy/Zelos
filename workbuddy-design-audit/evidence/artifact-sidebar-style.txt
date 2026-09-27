@@ -1,0 +1,196 @@
+12020:   align-items: center;
+12021:   justify-content: center;
+12022:   border-radius: 999px;
+12023:   color: var(--cb-text-tertiary, #6B7280);
+12024:   transition: color 0.12s ease, background-color 0.12s ease;
+12025:   -webkit-app-region: no-drag;
+12026: }
+12027: .sidebar-next-collapse-toggle:hover {
+12028:   background: var(--cb-hover-bg, rgba(17, 24, 39, 0.06));
+12029:   color: var(--cb-text-primary, #111827);
+12030: }
+12031: .sidebar-next-collapse-toggle--pin {
+12032:   border-radius: 8px;
+12033: }
+12034: .sidebar-next-collapse-toggle--pin:hover {
+12035:   border-radius: 8px;
+12036: }
+12037:
+12038: /**
+12039:  * 右栏 `.detail-main` 顶部的复合 header：
+12040:  * - 左半区：收起态展开按钮；背景与 tab-bar 同为 panel header 灰
+12041:  * - 右半区：ArtifactTabsBar（产物视图 + 有 Tab）
+12042:  * - 两者共占一条 36px 高的栏，和左侧 WorkBuddy 顶栏高度对齐。
+12043:  *   会自然融入下方 detail-main__body 的白底
+12044:  */
+12045: .sidebar-next-main-header {
+12046:   display: flex;
+12047:   align-items: center;
+12048:   justify-content: space-between;
+12049:   gap: 4px;
+12050:   min-width: 0;
+12051:   height: var(--sidebar-next-preview-titlebar-height);
+12052:   min-height: var(--sidebar-next-preview-titlebar-height);
+12053:   flex-shrink: 0;
+12054:   padding: 0 12px;
+12055:   box-sizing: border-box;
+12056:   background: var(--cb-panel-bg-primary, #ffffff);
+12057:   border-bottom: 1px solid var(--wb-border-subtle, #f2f2f2);
+12058:   overflow: visible;
+12059:   transition: padding-left var(--sidebar-next-panel-motion-duration) var(--sidebar-next-panel-motion-easing);
+12060:   -webkit-app-region: drag;
+12061: }
+12062: .is-mac .sidebar-next--preview-fullscreen .sidebar-next-main-header {
+12063:   padding-left: 87px;
+12064: }
+12065: .sidebar-next-main-header__left, .sidebar-next-main-header__actions {
+12066:   display: flex;
+12067:   align-items: center;
+12068:   gap: 4px;
+12069:   min-width: 0;
+12070:   -webkit-app-region: no-drag;
+12071: }
+12072: .sidebar-next-main-header__left {
+12073:   flex: 1 1 auto;
+12074:   overflow: visible;
+12075: }
+12076: .sidebar-next-main-header__actions {
+12077:   flex: 0 0 auto;
+12078: }
+12079: .sidebar-next-main-header {
+12080:   /**
+12081:    * Case C: 仅展开按钮。
+12082:    * 和右侧 ArtifactTabsBar 共用同一条顶栏：外层占满高度，
+12083:    * 内部 28×28 icon button 居中，避免收起态按钮和 tab 块高低错位。
+12084:    */
+12085: }
+12086: .sidebar-next-main-header__expand {
+12087:   display: inline-flex;
+12088:   align-items: center;
+12089:   justify-content: center;
+12090:   flex-shrink: 0;
+12091:   align-self: stretch;
+12092:   width: 32px;
+12093:   min-height: 32px;
+12094:   margin: 0;
+12095:   -webkit-app-region: no-drag;
+12096: }
+12097: .sidebar-next-main-header {
+12098:   /**
+12099:    * Case B: 仅 ViewSelector 作为降级导航（预留给无侧栏视图）。
+12100:    */
+12101: }
+12102: .sidebar-next-main-header__nav {
+12103:   display: inline-flex;
+12104:   align-items: center;
+12105:   gap: 6px;
+12106:   padding: 4px var(--sidebar-next-top-rail-x);
+12107:   flex-shrink: 0;
+12108:   align-self: stretch;
+12109:   min-height: var(--sidebar-next-top-rail-height);
+12110:   -webkit-app-region: no-drag;
+12111: }
+12112: .sidebar-next-main-header__tabs {
+12113:   flex: 1 1 auto;
+12114:   min-width: 0;
+12115:   display: flex;
+12116:   align-items: stretch;
+12117:   -webkit-app-region: drag;
+12118: }
+12119: .sidebar-next-main-header__tabs > .artifact-tabs {
+12120:   flex: 1 1 auto;
+12121:   height: 32px;
+12122: }
+12123: .sidebar-next-main-header .sidebar-next-top-button--add-tab {
+12124:   flex: 0 0 32px;
+12125: }
+12126: .sidebar-next-main-header .sidebar-next-overview-trigger {
+12127:   position: relative;
+12128:   display: inline-flex;
+12129:   align-items: center;
+12130:   justify-content: center;
+12131:   flex: 0 0 32px;
+12132:   width: 32px;
+12133:   height: 32px;
+12134:   flex-shrink: 0;
+12135:   z-index: 120;
+12136:   padding-bottom: 8px;
+12137:   margin-bottom: -8px;
+12138:   -webkit-app-region: no-drag;
+12139: }
+12140: .sidebar-next-main-header .sidebar-next-overview-popover {
+12141:   position: absolute;
+12142:   top: 100%;
+12143:   left: 0;
+12144:   width: 320px;
+12145:   height: 560px;
+12146:   max-height: 560px;
+12147:   padding: 0;
+12148:   overflow: hidden;
+12149:   background: var(--color-bg-primary-default, var(--cb-panel-bg-primary, #FFF));
+12150:   border: 0;
+12151:   border-radius: 16px;
+12152:   box-shadow: inset 0 0 0 1px var(--wb-color-border-primary, var(--cb-panel-border-color, #E5E5E5)), 0 24px 48px -4px rgba(0, 0, 0, 0.08), 0 6px 12px -8px rgba(0, 0, 0, 0.04);
+12153: }
+12154: .sidebar-next-main-header .sidebar-next-overview-popover-content {
+12155:   display: flex;
+12156:   flex-direction: column;
+12157:   width: 100%;
+12158:   height: 100%;
+12159:   max-height: inherit;
+12160:   min-height: 0;
+12161: }
+12162: .sidebar-next-main-header .sidebar-next-overview-popover-header {
+12163:   flex: 0 0 auto;
+12164:   display: flex;
+12165:   align-items: center;
+12166:   justify-content: space-between;
+12167:   gap: 8px;
+12168:   width: 100%;
+12169:   height: 48px;
+12170:   min-height: 48px;
+12171:   padding: 8px;
+12172:   border: 0;
+12173:   box-shadow: inset 0 -1px var(--wb-border-subtle, rgba(0, 0, 0, 0.08));
+12174:   box-sizing: border-box;
+12175: }
+12176: .sidebar-next-main-header .sidebar-next-overview-popover-header .view-selector-pill {
+12177:   padding-left: 8px;
+12178: }
+12179: .sidebar-next-main-header .sidebar-next-overview-popover-header .view-selector-pill__label {
+12180:   padding-left: 0;
+12181: }
+12182: .sidebar-next-main-header .sidebar-next-pin-button,
+12183: .sidebar-next-main-header .sidebar-next-collapse-toggle--pin {
+12184:   display: inline-flex;
+12185:   align-items: center;
+12186:   justify-content: center;
+12187:   flex: 0 0 32px;
+12188:   width: 32px;
+12189:   height: 32px;
+12190:   padding: 0;
+12191:   border-radius: 8px;
+12192:   color: var(--cb-icon-default, var(--cb-text-secondary, rgba(0, 0, 0, 0.7)));
+12193:   -webkit-app-region: no-drag;
+12194: }
+12195: .sidebar-next-main-header .sidebar-next-pin-button > svg,
+12196: .sidebar-next-main-header .sidebar-next-collapse-toggle--pin > svg {
+12197:   flex: 0 0 16px;
+12198:   width: 16px;
+12199:   height: 16px;
+12200: }
+12201: .sidebar-next-main-header .sidebar-next-pin-button:hover,
+12202: .sidebar-next-main-header .sidebar-next-collapse-toggle--pin:hover {
+12203:   background: var(--wb-bg-tertiary, #F2F2F2);
+12204:   color: var(--cb-icon-hover, var(--cb-text-primary, currentColor));
+12205: }
+12206: .sidebar-next-main-header .sidebar-next-pin-button.sidebar-next-pin-button--active, .sidebar-next-main-header .sidebar-next-pin-button.sidebar-next-collapse-toggle--pinned,
+12207: .sidebar-next-main-header .sidebar-next-collapse-toggle--pin.sidebar-next-pin-button--active,
+12208: .sidebar-next-main-header .sidebar-next-collapse-toggle--pin.sidebar-next-collapse-toggle--pinned {
+12209:   background: var(--wb-color-palette-gray-3, #F2F2F2);
+12210:   border-radius: 8px;
+12211:   color: var(--cb-icon-default, var(--cb-text-secondary, rgba(0, 0, 0, 0.7)));
+12212: }
+12213: .sidebar-next-main-header .sidebar-next-pin-button.sidebar-next-pin-button--active:hover, .sidebar-next-main-header .sidebar-next-pin-button.sidebar-next-collapse-toggle--pinned:hover,
+12214: .sidebar-next-main-header .sidebar-next-collapse-toggle--pin.sidebar-next-pin-button--active:hover,
+12215: .sidebar-next-main-header .sidebar-next-collapse-toggle--pin.sidebar-next-collapse-toggle--pinned:hover {

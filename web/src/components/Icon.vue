@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import {
+  Pin, PanelLeftClose, PanelRight, PanelRightClose, Minimize2, Table,
   GitBranch,
   MessageCircleQuestion,
   PanelsTopLeft,
@@ -103,6 +104,7 @@ import {
   Send,
 } from "lucide-vue-next";
 const icons = {
+  Pin, PanelLeftClose, PanelRight, PanelRightClose, Minimize2, Table,
   GitBranch,
   MessageCircleQuestion,
   PanelsTopLeft,

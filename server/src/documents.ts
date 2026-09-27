@@ -36,6 +36,8 @@ const textExtensions = new Set([
   ".svg",
   ".py",
   ".sql",
+  ".cs", ".xaml", ".tsx", ".jsx", ".mjs", ".cjs", ".c", ".cpp", ".h", ".hpp",
+  ".java", ".go", ".rs", ".sh", ".ps1", ".toml", ".ini", ".htm", ".scss", ".svelte",
 ]);
 
 @Injectable()

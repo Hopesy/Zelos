@@ -14,3 +14,6 @@
 *.zelos
 *.backup.env
 backups/
+release/
+desktop/.stage/
+desktop/.qa/

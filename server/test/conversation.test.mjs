@@ -53,6 +53,45 @@ test('durable user questions and native conversation branches',{timeout:90000},a
       assert.deepEqual((await api('GET','/tasks/'+original.id)).data.messages,before.data.messages);
       assert.equal((await api('GET',`/tasks/${original.id}/conversation`)).data.branches.length,1);
     });
+    await t.test('message edit and regenerate use durable IDs, preserve the source, and reject invalid actions',async()=>{
+      const original=await start('MESSAGE_ACTION_ORIGINAL');
+      const user=original.messages.find(m=>m.role==='user'),assistant=original.messages.find(m=>m.role==='assistant');
+      const editPath=`/tasks/${original.id}/conversation/messages/${user.id}/replay`;
+      const regenPath=`/tasks/${original.id}/conversation/messages/${assistant.id}/replay`;
+      const edit={action:'edit',prompt:'MESSAGE_ACTION_EDITED',idempotencyKey:randomUUID()};
+      assert.equal((await api('POST',editPath,edit,other.cookie)).status,404);
+      assert.equal((await api('POST',editPath,{...edit,prompt:'  '})).status,400);
+      assert.equal((await api('POST',editPath,{action:'regenerate',idempotencyKey:randomUUID()})).status,400);
+      assert.equal((await api('POST',regenPath,edit)).status,400);
+      assert.equal((await api('POST',`/tasks/${original.id}/conversation/messages/${randomUUID()}/replay`,edit)).status,404);
+      const edited=await api('POST',editPath,edit);assert.equal(edited.status,201,JSON.stringify(edited.data));
+      const editedDone=await wait(edited.data.id);assert.equal(editedDone.status,'completed',editedDone.error);
+      assert.equal(editedDone.messages[0].content,edit.prompt);
+      const requestCount=requests.length;
+      const regenerate={action:'regenerate',idempotencyKey:randomUUID()};
+      const [a,b]=await Promise.all([api('POST',regenPath,regenerate),api('POST',regenPath,regenerate)]);
+      assert.equal(a.status,201,JSON.stringify(a.data));assert.equal(a.data.id,b.data.id);
+      const done=await wait(a.data.id);assert.equal(done.status,'completed',done.error);
+      assert.equal(done.messages.filter(m=>m.role==='user').length,1);
+      assert.equal(done.messages[0].content,user.content);
+      const seen=requests.slice(requestCount).find(r=>JSON.stringify(r.messages).includes(user.content));
+      assert.ok(seen);assert.equal(seen.messages.filter(m=>m.role==='assistant').length,0,'old reply must not become regeneration context');
+      assert.deepEqual((await api('GET','/tasks/'+original.id)).data.messages,original.messages);
+      assert.ok(done.events.filter(e=>e.type==='assistant').every(e=>done.messages.some(m=>m.id===e.data.messageId)),'SSE publishes persisted message IDs');
+    });
+    await t.test('regenerating the second identical prompt keeps its earlier context and excludes later turns',async()=>{
+      const original=await start('REPEATED_PROMPT');
+      await api('POST',`/tasks/${original.id}/messages`,{prompt:'REPEATED_PROMPT'});let detail=await wait(original.id);
+      const selected=detail.messages.filter(m=>m.role==='assistant').at(-1);
+      await api('POST',`/tasks/${original.id}/messages`,{prompt:'MUST_NOT_REPLAY_LATER'});await wait(original.id);
+      const count=requests.length;
+      const response=await api('POST',`/tasks/${original.id}/conversation/messages/${selected.id}/replay`,{action:'regenerate',idempotencyKey:randomUUID()});
+      assert.equal(response.status,201,JSON.stringify(response.data));
+      const done=await wait(response.data.id);assert.equal(done.status,'completed',done.error);
+      const seen=requests[count];assert.equal(seen.messages.filter(m=>m.role==='user').length,2);
+      assert.equal(seen.messages.filter(m=>m.role==='assistant').length,1);
+      assert.ok(!JSON.stringify(seen.messages).includes('MUST_NOT_REPLAY_LATER'));
+    });
     await t.test('branching an assistant response uses the native ancestral transcript and persists across restart',async()=>{
       const original=await start('ANCESTOR');await api('POST',`/tasks/${original.id}/messages`,{prompt:'LATER_OMITTED'});await wait(original.id);
       const tree=(await api('GET',`/tasks/${original.id}/conversation`)).data;const node=tree.nodes.find(n=>n.role==='assistant');assert.ok(node);

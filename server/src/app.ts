@@ -45,9 +45,11 @@ import { WorkspacesService } from './workspaces.js';
 import { WorkspaceController } from './workspace-api.js';
 import { WorkspaceCatalog, WorkspaceCatalogController } from './workspace-catalog.js';
 import { ConversationBranchesController, ConversationBranchesService } from './conversation-branches.js';
+import { ArtifactsController, ArtifactShares } from './artifacts.js';
 
 @Module({
   controllers: [
+    ArtifactsController,
     WorkspaceCatalogController,
     ConversationBranchesController,
     SkillPackagesController,
@@ -59,6 +61,7 @@ import { ConversationBranchesController, ConversationBranchesService } from './c
     MemorySuggestionsController,
   ],
   providers: [
+    ArtifactShares,
     WorkspaceCatalog,
     ConversationBranchesService,
     SkillPackagesService,

@@ -15,7 +15,7 @@ import { Config } from "./config.js";
 import { AgentService } from "./agent.js";
 import { ModelsService } from "./models.js";
 import { ProjectsService } from "./projects.js";
-import { FilesService } from "./files.js";
+import { FilesService, fileColumns } from "./files.js";
 import { UsageService } from "./usage.js";
 import { ActivityService } from "./activity.js";
 import { WorkspacesService } from "./workspaces.js";
@@ -88,7 +88,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         [id],
       ),
       this.db.rows(
-        "SELECT id,name,size,kind,created FROM files WHERE task_id=$1 ORDER BY created",
+          `SELECT ${fileColumns} FROM files WHERE task_id=$1 ORDER BY created,version`,
         [id],
       ),
     ]);
@@ -431,11 +431,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             );
           }
           if (type === "response_reset") output = "";
-          if (type === "assistant")
+          if (type === "assistant") {
+            const messageId = randomUUID();
             await this.db.query(
               "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,$3,$4)",
-              [randomUUID(), task.id, "assistant", data.text],
+              [messageId, task.id, "assistant", data.text],
             );
+            data = { ...data, messageId };
+          }
           await this.event(task.id, type, data);
         },
       );

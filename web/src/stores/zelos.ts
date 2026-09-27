@@ -60,6 +60,10 @@ export interface Project {
   created: string;
 }
 export interface StoredFile {
+  relative_path?: string | null;
+  artifact_key?: string | null;
+  content_hash?: string | null;
+  version?: number;
   search_status?: string;
   search_error?: string;
   id: string;

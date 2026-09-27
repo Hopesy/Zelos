@@ -242,10 +242,10 @@ export class AgentExecution {
               );
           }
           const files = await this.db.rows(
-            "SELECT id,name,path,size FROM files WHERE task_id=$1 AND kind='artifact'",
+            "SELECT id,name,path,size,created,artifact_key FROM files WHERE task_id=$1 AND kind='artifact' ORDER BY created DESC",
             [this.task.id],
           );
-          const verified = [];
+          const verified: { id: string; name: string; size: number }[] = [];
           for (const file of files) {
             try {
               const stat = await lstat(file.path);
@@ -267,6 +267,8 @@ export class AgentExecution {
           this.state.verifiedFiles = verified;
           this.state.phase = "verified";
           await this.save();
+          const delivered = [...new Map(files.filter(file => new Date(file.created).getTime() >= this.state.startedAt && verified.some(v => v.id === file.id)).reverse().map(file => [file.artifact_key || file.id, file])).values()].slice(0, 20);
+          if (delivered.length) await this.emit("artifact_present", { fileIds: delivered.map(file => file.id), runId: this.state.runId });
           return text({ ...args, verifiedFiles: verified });
         },
       }),
@@ -334,7 +336,7 @@ export class AgentExecution {
         if (mutations.has(tool.name))
           await this.emit("tool_receipt", { ...receipt, status: "started" });
         if (
-          !["finish_task", "get_media_job", "update_plan"].includes(tool.name)
+          !["finish_task", "get_media_job", "update_plan", "present_files"].includes(tool.name)
         )
           this.state.outcome = undefined;
         await this.save();
