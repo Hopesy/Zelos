@@ -23,6 +23,8 @@ export interface Task {
   file_ids?: string[];
 }
 export interface Schedule {
+  workspace_id?: string | null;
+  waiting_for_device?: boolean;
   last_error?: string;
   last_attempt?: string;
   id: string;

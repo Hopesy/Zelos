@@ -23,6 +23,7 @@ test(
       { Database } = await import("../dist/database.js"),
       { TasksService } = await import("../dist/tasks.js"),
       { SchedulesService } = await import("../dist/schedules.js"),
+      { DeviceExecution } = await import("../dist/device-execution.js"),
       { ActivityService } = await import("../dist/activity.js"),
       { ModelsService } = await import("../dist/models.js"),
       { FilesService } = await import("../dist/files.js"),
@@ -475,6 +476,38 @@ test(
           );
         },
       );
+      await t.test('scheduled desktop work waits offline, coalesces missed occurrences and never falls back to cloud', async () => {
+        const service = app.get(SchedulesService), devices = app.get(DeviceExecution), currentDb = app.get(Database);
+        const device = await devices.register(owner.data.id, { name: 'scheduled-desktop', platform: process.platform });
+        const workspaceId = randomUUID();
+        await devices.bind(owner.data.id, device.id, { id: workspaceId, name: 'scheduled-files' });
+        const input = { name: '本机定时任务', prompt: 'Check local files', frequency: '每天', time: '09:00', timezone: 'Asia/Shanghai', enabled: true, workspaceId };
+        const response = await call(owner, 'POST', '/schedules', input);
+        assert.equal(response.status, 201); assert.equal(response.data.workspace_id, workspaceId);
+        assert.equal((await call(other, 'POST', '/schedules', input)).status, 404);
+        const schedule = response.data;
+        const due = new Date(Date.now() + 86400000), now = new Date(due.getTime() + 3 * 86400000);
+        await currentDb.query('UPDATE schedules SET next_run=$2 WHERE id=$1', [schedule.id, due]);
+        await service.tick(now); await service.tick(now);
+        const waiting = await service.get(owner.data.id, schedule.id);
+        assert.equal(waiting.enabled, true); assert.equal(waiting.waiting_for_device, true);
+        assert.equal(new Date(waiting.next_run).getTime(), due.getTime());
+        assert.equal(Number((await currentDb.one('SELECT count(*) AS n FROM tasks WHERE schedule_id=$1', [schedule.id])).n), 0);
+        assert.equal((await call(owner, 'POST', `/schedules/${schedule.id}/run`, { idempotencyKey: randomUUID() })).status, 503);
+        const originalOnline = devices.online;
+        // Availability only is stubbed here; real socket execution is tested in device-execution.test.
+        devices.online = id => id === device.id || originalOnline.call(devices, id);
+        try { await service.tick(now); await service.tick(now); } finally { devices.online = originalOnline; }
+        const tasks = await currentDb.rows('SELECT workspace_id FROM tasks WHERE schedule_id=$1', [schedule.id]);
+        assert.equal(tasks.length, 1); assert.equal(tasks[0].workspace_id, workspaceId);
+        assert.equal((await service.get(owner.data.id, schedule.id)).waiting_for_device, false);
+        await devices.revokeWorkspace(owner.data.id, device.id, workspaceId);
+        await currentDb.query('UPDATE schedules SET next_run=$2 WHERE id=$1', [schedule.id, due]);
+        await service.tick(now);
+        const revoked = await service.get(owner.data.id, schedule.id);
+        assert.equal(revoked.enabled, false); assert.match(revoked.last_error, /撤销/);
+        assert.equal(Number((await currentDb.one('SELECT count(*) AS n FROM tasks WHERE schedule_id=$1', [schedule.id])).n), 1);
+      });
     } finally {
       await app?.close();
       await rm(dir, { recursive: true, force: true });

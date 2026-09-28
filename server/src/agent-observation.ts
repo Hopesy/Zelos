@@ -51,6 +51,14 @@ export function diagnostic(
   };
 }
 
+export function bufferSnapshot(bytes: Buffer) {
+  let text: string | undefined;
+  if (bytes.length <= 64000 && !bytes.includes(0)) {
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { /* Binary data. */ }
+  }
+  return { exists: true, bytes: bytes.length, text };
+}
+
 export async function fileSnapshot(
   path: string,
 ): Promise<{ exists: boolean; bytes: number; text?: string }> {

@@ -11,6 +11,8 @@ import { LocalSkills } from "./skills.js";
 import { LocalOffice, findOffice } from "./office.js";
 import { localDocumentTools, localDocumentFormats } from "../local-document-tools.js";
 import { documentSlice, searchDocument } from "../documents.js";
+import { bufferSnapshot, fileDifference } from "../agent-observation.js";
+import { LocalSnapshots } from "./snapshots.js";
 
 // Pin this helper to the same installed SDK as the tools: drive/file URL/@/Unicode
 // path semantics must be resolved on the execution OS, never on the cloud server.
@@ -65,18 +67,19 @@ export class LocalExecutor {
         await rename(temp, file);
       };
       const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(call.deadline - Date.now(), 10 * 60_000)));
+      let effectStarted = false;
       try {
         if (Date.now() >= call.deadline) controller.abort();
         controller.signal.throwIfAborted();
         const grant = this.grants.get(call.workspaceId);
         if (!grant) throw Error("此工作空间尚未在本机授权或授权已撤销");
         await persist({ digest: signature, status: "started" });
-        const result = await this.invoke(call, grant, controller.signal, update);
+        const result = await this.invoke(call, grant, controller.signal, update, () => { effectStarted = true; });
         const completed: Receipt = { digest: signature, status: "completed", result };
         await persist(completed);
         return completed;
       } catch (error: any) {
-        const failed: Receipt = { digest: signature, status: "failed", error: { code: controller.signal.aborted ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error) } };
+        const failed: Receipt = { digest: signature, status: "failed", error: { code: effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN" ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error) } };
         await persist(failed);
         return failed;
       } finally { clearTimeout(timer); }
@@ -104,7 +107,7 @@ export class LocalExecutor {
     }
     return path;
   }
-  private async invoke(call: DeviceCall, grant: LocalGrant, signal: AbortSignal, update: (value: any) => void) {
+  private async invoke(call: DeviceCall, grant: LocalGrant, signal: AbortSignal, update: (value: any) => void, markEffect: () => void) {
     const root = await realpath(grant.root), args = { ...call.args };
     if (call.tool === "workspace_info") return { cwd: root, platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true };
     const guard = (path: string, write = false) => this.path(grant, path, write);
@@ -126,24 +129,44 @@ export class LocalExecutor {
       return readFile(target);
     };
     const guardedRead = async (path: string) => { const result = await bytes(path); this.versions.set(versionKey(path), sha(result)); return result; };
+    const snapshots = new LocalSnapshots(this.stateDir);
+    const localChanges: NonNullable<ReturnType<typeof fileDifference>>[] = [];
+    const relativePath = (path: string) => relative(root, path).replaceAll("\\", "/");
     const guardedWrite = async (path: string, content: string | Buffer) => {
       signal.throwIfAborted();
       const target = await this.path(grant, path, true);
+      let before: ReturnType<typeof bufferSnapshot> = { exists: false, bytes: 0, text: "" };
       try {
         const existing = await bytes(target), previous = this.versions.get(versionKey(target));
         if (!previous || previous !== sha(existing)) throw Error("文件尚未读取或已被其他程序修改，请重新 read 后再修改");
+        before = bufferSnapshot(existing);
       } catch (error: any) { if (error.code !== "ENOENT") throw error; }
+      const buffer = Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8");
+      // Persist intended bytes before modifying the working copy. A disk failure
+      // cannot leave a successfully registered revision without its snapshot.
+      await snapshots.put(grant.id, root, relativePath(target), buffer);
       signal.throwIfAborted();
-      await writeFile(target, content, "utf8");
+      markEffect();
+      try { await writeFile(target, buffer); }
+      catch (cause) { throw Object.assign(Error("本机写入未确认完成，请先核对文件再继续", { cause }), { code: "EXECUTION_UNCERTAIN" }); }
       this.versions.set(versionKey(target), sha(content));
+      const change = fileDifference(relativePath(target), before, bufferSnapshot(buffer));
+      if (change) localChanges.push(change);
     };
-    const inspect = async (input: string) => {
+    const inspect = async (input: string, capture = true) => {
       const path = await this.path(grant, input), buffer = await bytes(path);
-      return { path: relative(root, path).replaceAll("\\", "/"), name: basename(path), size: buffer.length, hash: sha(buffer) };
+      if (capture) await snapshots.put(grant.id, root, relativePath(path), buffer);
+      return { path: relativePath(path), name: basename(path), size: buffer.length, hash: sha(buffer) };
     };
-    if (["stat_file", "export_file"].includes(call.tool)) {
+    if (["stat_file", "snapshot_file", "export_file"].includes(call.tool)) {
       if (typeof args.path !== "string") throw Error("缺少文件路径");
-      const info = await inspect(args.path);
+      if (call.tool === "export_file" && args.hash) {
+        const path = await this.path(grant, args.path, true);
+        const buffer = await snapshots.get(grant.id, root, relativePath(path), args.hash);
+        if (buffer) return { path: relativePath(path), name: basename(path), size: buffer.length, hash: args.hash, base64: buffer.toString("base64") };
+      }
+      // stat_file deliberately verifies the CURRENT file for finish_task.
+      const info = await inspect(args.path, call.tool === "snapshot_file");
       if (args.hash && args.hash !== info.hash) throw Error("本机文件版本已变化，请重新登记成果");
       if (call.tool === "export_file") {
         if (info.size > 20 * 1024 * 1024) throw Error("单次成果传输上限为 20 MB");
@@ -153,9 +176,15 @@ export class LocalExecutor {
       }
       return info;
     }
-    if (call.tool === "import_file") {
+    if (["import_file", "stage_file"].includes(call.tool)) {
       if (typeof args.path !== "string" || !args.path.startsWith(".zelos-input/")) throw Error("输入文件路径无效");
-      const path = await this.path(grant, args.path, true), buffer = Buffer.from(args.base64 || "", "base64");
+      const path = await this.path(grant, args.path, true);
+      let buffer: Buffer;
+      if (call.tool === "stage_file") {
+        if (typeof args.source !== "string") throw Error("缺少源文件路径");
+        const source = await this.path(grant, args.source, true);
+        buffer = await snapshots.get(grant.id, root, relativePath(source), args.hash) ?? await bytes(source);
+      } else buffer = Buffer.from(args.base64 || "", "base64");
       if (buffer.length > 20 * 1024 * 1024 || sha(buffer) !== args.hash) throw Error("输入文件校验失败");
       await mkdir(dirname(path), { recursive: true });
       await this.path(grant, path, true);
@@ -199,7 +228,7 @@ export class LocalExecutor {
         if (target) {
           await mkdir(await this.path(grant, dirname(target), true), { recursive: true });
           await guardedWrite(target, converted);
-          return { ...text({ source: args.path, outputPath: args.outputPath, notice: "转换已完成，请用 render_artifact 检查实际排版。" }), localFile: await inspect(target) };
+          return { ...text({ source: args.path, outputPath: args.outputPath, notice: "转换已完成，请用 render_artifact 检查实际排版。" }), localFile: await inspect(target), localChanges };
         }
         const { rendered } = await this.documents.execute("render_pdf", { pages: args.pages }, signal, { bytes: converted, name: "document.pdf" });
         if (!rendered) throw Error("页面渲染没有返回结果");
@@ -214,7 +243,7 @@ export class LocalExecutor {
         }
         const review = { source: args.path, sha256: sourceHash, totalPages: rendered.totalPages, renderedPages: rendered.pages.map(page => page.page), passed: true, rendered: true, visualInput: args.includeImages === true,
           notice: `已渲染 ${rendered.pages.length}/${rendered.totalPages} 页。渲染成功不等于排版质量通过；${args.includeImages === true ? "请查看图片核对文字、重叠、裁切和布局。" : "当前模型未开启视觉，只能确认渲染和文件结构，不能声称看过页面。"} Office 排版由 LibreOffice 生成，可能与 Microsoft Office 不同。` };
-        return { content: [...text(review).content, ...images], details: {}, review, localFiles };
+        return { content: [...text(review).content, ...images], details: {}, review, localFiles, localChanges };
       }
       const format = localDocumentFormats[call.tool];
       const path = await this.path(grant, args.path, !!format);
@@ -227,7 +256,7 @@ export class LocalExecutor {
         signal.throwIfAborted();
         await mkdir(await this.path(grant, dirname(path), true), { recursive: true });
         await guardedWrite(path, buffer);
-        return { ...text(`已在本机生成 ${relative(root, path).replaceAll("\\", "/")}，请用 read_file 核验内容。`), localFile: await inspect(path) };
+        return { ...text(`已在本机生成 ${relative(root, path).replaceAll("\\", "/")}，请用 read_file 核验内容。`), localFile: await inspect(path), localChanges };
       }
       const info = await lstat(path);
       if (info.size > 20 * 1024 * 1024) throw Error("文档提取上限为 20 MiB");
@@ -288,8 +317,8 @@ export class LocalExecutor {
     } finally {
       ["TMPDIR", "TEMP", "TMP"].forEach((key, index) => { if (oldTemp[index] === undefined) delete process.env[key]; else process.env[key] = oldTemp[index]; });
     }
-    if (["write", "edit"].includes(call.tool)) {
-      return { ...result, localFile: await inspect(prepared.path) };
+    if (["write", "edit"].includes(call.tool) && !result.isError) {
+      return { ...result, localFile: await inspect(prepared.path), localChanges };
     }
     return result;
   }

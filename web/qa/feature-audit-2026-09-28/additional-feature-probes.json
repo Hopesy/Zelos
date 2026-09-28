@@ -1,0 +1,43 @@
+{
+  "date": "2026-09-28T06:58:58.770Z",
+  "checks": [
+    {
+      "name": "Office upload",
+      "status": 201,
+      "fileId": "80ae2f94-cbcb-4fe4-b883-66fa66e4a3f1"
+    },
+    {
+      "name": "Office extraction",
+      "status": 200,
+      "contentContains12800": true
+    },
+    {
+      "name": "Native skill import via API",
+      "status": 201
+    },
+    {
+      "name": "Workspace rename API",
+      "status": 404,
+      "value": {
+        "message": "Cannot PATCH /api/workspaces/17346b43-1777-400f-9563-c4b946e3cd87",
+        "error": "Not Found",
+        "statusCode": 404
+      }
+    },
+    {
+      "name": "Manual schedule run",
+      "status": "completed",
+      "workspaceId": null,
+      "files": 2
+    },
+    {
+      "name": "Local artifact historical bytes after edit",
+      "oldVersionError": {
+        "code": "TOOL_ERROR",
+        "message": "本机文件版本已变化，请重新登记成果"
+      },
+      "latestVersionReadable": true,
+      "nativeEditHasDiff": true
+    }
+  ]
+}

@@ -36,3 +36,17 @@ test('history reload does not resurrect deleted files or duplicate change entrie
   store.hydrate('t', [file('kept')], events); store.hydrate('t', [file('kept')], events);
   assert.deepEqual(store.session('t').files.map(f => f.id), ['kept']); assert.equal(store.session('t').changes.length, 1);
 });
+
+test('automatic preview follows a new revision while manual historical reading and collapse remain stable', () => {
+  const state = freshArtifacts(); state.runId = 'r1';
+  openArtifact(state, file('one', 'report', 1), false);
+  applyArtifactEvent(state, { id: '1', type: 'artifact', data: file('two', 'report', 2) });
+  assert.equal(state.active, 'file:two'); assert.equal(state.tabs.length, 1);
+  assert.equal(state.files.length, 2);
+  openArtifact(state, file('one', 'report', 1));
+  applyArtifactEvent(state, { id: '2', type: 'artifact', data: file('three', 'report', 3) });
+  assert.equal(state.active, 'file:one');
+  state.open = false;
+  applyArtifactEvent(state, { id: '3', type: 'artifact', data: file('four', 'report', 4) });
+  assert.equal(state.open, false); assert.equal(state.active, 'file:one');
+});

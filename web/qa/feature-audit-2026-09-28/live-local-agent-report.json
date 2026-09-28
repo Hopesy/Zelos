@@ -1,0 +1,27 @@
+{
+  "startedAt": "2026-09-28T06:58:06.518Z",
+  "model": "openai/gpt-6-luna",
+  "provider": "openai-responses",
+  "runs": [
+    {
+      "label": "read-write-readback",
+      "tools": [],
+      "status": "failed",
+      "error": "zelos API error (503): {\"message\":\"Billing service temporarily unavailable. Please retry later.\",\"type\":\"billing_service_error\"}",
+      "output": "",
+      "artifacts": []
+    }
+  ],
+  "checks": [],
+  "passed": false,
+  "requests": [
+    {
+      "number": 1,
+      "path": "/v1/responses",
+      "status": 503,
+      "headersMs": 42892
+    }
+  ],
+  "error": "zelos API error (503): {\"message\":\"Billing service temporarily unavailable. Please retry later.\",\"type\":\"billing_service_error\"}",
+  "finishedAt": "2026-09-28T06:59:00.348Z"
+}

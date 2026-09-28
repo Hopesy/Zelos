@@ -13,12 +13,15 @@ import { ProjectsService } from "./projects.js";
 import { TasksService } from "./tasks.js";
 import { ActivityService } from "./activity.js";
 import { scheduleTiming, type ScheduleTiming } from "./schedule-time.js";
+import { WorkspaceCatalog } from "./workspace-catalog.js";
+import { DeviceExecution, DeviceExecutionError } from "./device-execution.js";
 
 export interface ScheduleInput extends ScheduleTiming {
   name: string;
   prompt: string;
   enabled: boolean;
   projectId?: string;
+  workspaceId?: string;
 }
 @Injectable()
 export class SchedulesService
@@ -31,6 +34,8 @@ export class SchedulesService
     @Inject(ProjectsService) private projects: ProjectsService,
     @Inject(TasksService) private tasks: TasksService,
     @Inject(ActivityService) private activity: ActivityService,
+    @Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog,
+    @Inject(DeviceExecution) private devices: DeviceExecution,
   ) {}
   onApplicationBootstrap() {
     this.timer = setInterval(() => {
@@ -58,10 +63,11 @@ export class SchedulesService
     if (id) await this.get(owner, id);
     if (value.projectId)
       await this.projects.get(owner, value.projectId, "write");
+    await this.workspaceReady(owner, value.workspaceId);
     const { next, cron } = scheduleTiming(value);
     return this.db.one(
-      `INSERT INTO schedules(id,owner_id,project_id,name,prompt,frequency,cron,timezone,next_run,enabled) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-      ON CONFLICT(id) DO UPDATE SET project_id=$3,name=$4,prompt=$5,frequency=$6,cron=$7,timezone=$8,next_run=$9,enabled=$10,last_error=NULL RETURNING *`,
+      `INSERT INTO schedules(id,owner_id,project_id,name,prompt,frequency,cron,timezone,next_run,enabled,workspace_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      ON CONFLICT(id) DO UPDATE SET project_id=$3,name=$4,prompt=$5,frequency=$6,cron=$7,timezone=$8,next_run=$9,enabled=$10,workspace_id=$11,last_error=NULL,waiting_for_device=false RETURNING *`,
       [
         id || randomUUID(),
         owner,
@@ -73,6 +79,7 @@ export class SchedulesService
         value.timezone,
         next,
         value.enabled,
+        value.workspaceId || null,
       ],
     );
   }
@@ -80,6 +87,7 @@ export class SchedulesService
     const row = await this.get(owner, id);
     if (enabled && row.project_id)
       await this.projects.get(owner, row.project_id, "write");
+    if (enabled) await this.workspaceReady(owner, row.workspace_id);
     const next =
       enabled && row.cron
         ? CronExpressionParser.parse(row.cron, { tz: row.timezone })
@@ -89,20 +97,29 @@ export class SchedulesService
     if (enabled && !row.cron && (!next || new Date(next) <= new Date()))
       throw new BadRequestException("单次任务已过期，请编辑执行时间后启用");
     return this.db.one(
-      "UPDATE schedules SET enabled=$3,next_run=$4,last_error=CASE WHEN $3 THEN NULL ELSE last_error END WHERE id=$1 AND owner_id=$2 RETURNING *",
+      "UPDATE schedules SET enabled=$3,next_run=$4,waiting_for_device=false,last_error=CASE WHEN $3 THEN NULL ELSE last_error END WHERE id=$1 AND owner_id=$2 RETURNING *",
       [id, owner, enabled, next],
     );
   }
   preview(value: ScheduleTiming) {
     return scheduleTiming(value);
   }
+  private async workspaceReady(owner: string, id?: string | null) {
+    if (!id) return true;
+    const workspace = await this.catalog.get(owner, id);
+    if (workspace.execution_target !== "desktop") return true;
+    const target = await this.devices.target(owner, id);
+    return this.devices.online(target.device_id);
+  }
   async runNow(owner: string, id: string, key: string) {
     const row = await this.get(owner, id);
+    if (!await this.workspaceReady(owner, row.workspace_id)) throw new DeviceExecutionError("本机设备离线，请打开对应桌面端后再运行");
     return this.tasks.create(
       owner,
       {
         prompt: row.prompt,
         projectId: row.project_id || undefined,
+        workspaceId: row.workspace_id || undefined,
         scheduleId: id,
         idempotencyKey: `manual-schedule:${id}:${key}`,
       },
@@ -127,16 +144,22 @@ export class SchedulesService
   }
   private async dispatch(now: Date) {
     const due = await this.db.rows(
-      "SELECT * FROM schedules WHERE enabled=true AND next_run <= $1 ORDER BY next_run LIMIT 20",
+      "SELECT * FROM schedules WHERE enabled=true AND next_run <= $1 ORDER BY last_attempt NULLS FIRST,next_run LIMIT 20",
       [now],
     );
     for (const row of due) {
       try {
+        if (row.project_id) await this.projects.get(row.owner_id, row.project_id, "write");
+        if (!await this.workspaceReady(row.owner_id, row.workspace_id)) {
+          await this.db.query("UPDATE schedules SET waiting_for_device=true,last_attempt=$2,last_error=NULL WHERE id=$1 AND next_run=$3 AND enabled=true", [row.id, now, row.next_run]);
+          continue;
+        }
         await this.tasks.create(
           row.owner_id,
           {
             prompt: row.prompt,
             projectId: row.project_id || undefined,
+            workspaceId: row.workspace_id || undefined,
             scheduleId: row.id,
             idempotencyKey: `schedule:${row.id}:${new Date(row.next_run).toISOString()}`,
           },
@@ -151,7 +174,7 @@ export class SchedulesService
               .toDate()
           : null;
         await this.db.query(
-          "UPDATE schedules SET next_run=$2,last_run=$3,last_attempt=$3,last_error=NULL,enabled=$4 WHERE id=$1 AND next_run=$5",
+          "UPDATE schedules SET next_run=$2,last_run=$3,last_attempt=$3,last_error=NULL,waiting_for_device=false,enabled=$4 WHERE id=$1 AND next_run=$5",
           [row.id, next, now, Boolean(next), row.next_run],
         );
       } catch (error) {
@@ -161,7 +184,7 @@ export class SchedulesService
         await this.db.transaction(async (tx) => {
           const paused = (
             await tx.query(
-              "UPDATE schedules SET enabled=false,last_error=$2,last_attempt=$3 WHERE id=$1 AND next_run=$4 AND enabled=true RETURNING id",
+              "UPDATE schedules SET enabled=false,last_error=$2,last_attempt=$3,waiting_for_device=false WHERE id=$1 AND next_run=$4 AND enabled=true RETURNING id",
               [row.id, message, now, row.next_run],
             )
           ).rows[0];

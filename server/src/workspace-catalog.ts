@@ -7,6 +7,7 @@ import {
   Injectable,
   NotFoundException,
   Post,
+  Param,
   Req,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -55,6 +56,14 @@ export class WorkspaceCatalog {
     );
     if (!row) throw new NotFoundException("工作空间不存在");
     return row;
+  }
+  async capabilities(owner: string, id: string) {
+    const workspace = await this.get(owner, id);
+    if (workspace.execution_target !== "desktop") return { executionTarget: "cloud", online: true };
+    const target = await this.devices.target(owner, id);
+    if (!this.devices.online(target.device_id)) return { executionTarget: "desktop", online: false };
+    const info = await this.devices.call(owner, { id: randomUUID(), taskId: randomUUID(), runId: "workbench-capabilities", workspaceId: id, tool: "workspace_info", args: {}, deadline: Date.now() + 15000 });
+    return { executionTarget: "desktop", online: true, platform: info.platform, office: info.office, pdfRendering: info.pdfRendering };
   }
   async create(
     owner: string,
@@ -107,6 +116,9 @@ export class WorkspaceCatalogController {
   constructor(@Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog) {}
   @Get() list(@Req() req: Request) {
     return this.catalog.list(req.user.id);
+  }
+  @Get(":id/capabilities") capabilities(@Req() req: Request, @Param("id") id: string) {
+    return this.catalog.capabilities(req.user.id, id);
   }
   @Post() create(@Req() req: Request, @Body() body: unknown) {
     const parsed = z.object({ name: nameSchema }).safeParse(body);

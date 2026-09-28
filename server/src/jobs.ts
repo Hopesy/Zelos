@@ -25,6 +25,8 @@ import { SandboxService } from "./sandbox.js";
 import { MediaService } from "./media.js";
 import { ServicesService } from "./services.js";
 import { ActivityService } from "./activity.js";
+import { DeviceExecution, DeviceExecutionError } from "./device-execution.js";
+import { localJobKinds, runLocalJob } from "./local-jobs.js";
 export const jobKinds = [
   "ocr",
   "pdf",
@@ -54,6 +56,7 @@ export class JobsService {
     @Inject(ServicesService) private services: ServicesService,
     @Inject(Config) private config: Config,
     @Inject(ActivityService) private activity: ActivityService,
+    @Inject(DeviceExecution) private devices: DeviceExecution,
   ) {}
   async onApplicationBootstrap() {
     await this.db.query(
@@ -96,8 +99,9 @@ export class JobsService {
     );
     const remoteFailed = job.result?.progress?.status === "failed";
     const retryMode =
-      !terminal || readOnly
+      !terminal || readOnly || (job.request?.workspaceId && ["TOOL_ERROR", "EXECUTION_UNCERTAIN"].includes(job.result?.executionError))
         ? null
+        : job.request?.workspaceId ? "resume"
         : cached || (job.remote_id && !remoteFailed)
           ? "resume"
           : job.submission_started
@@ -110,7 +114,7 @@ export class JobsService {
       status: job.status,
       phase: job.phase,
       attempts: job.attempts,
-      request: { title: job.request?.title, fileId: job.request?.fileId },
+      request: { title: job.request?.title, fileId: job.request?.fileId, workspaceId: job.request?.workspaceId },
       result: {
         ...job.result,
         text: String(job.result?.text || "").slice(0, 4000),
@@ -151,12 +155,18 @@ export class JobsService {
   }
   async create(owner: string, kind: JobKind, request: any, taskId?: string) {
     if (taskId) await this.taskAccess(owner, taskId, true);
+    if (request.workspaceId) {
+      if (!localJobKinds.has(kind)) throw new BadRequestException("该工具暂不支持本机执行");
+      const target = await this.devices.target(owner, request.workspaceId);
+      if (!this.devices.online(target.device_id)) throw new DeviceExecutionError("本机设备离线，请打开对应桌面端后再执行");
+      if (request.fileId && request.inputPath) throw new BadRequestException("请选择资料文件或输入本机路径中的一种");
+    } else if (request.inputPath) throw new BadRequestException("本机路径需要选择本机工作空间");
     if (
       ["image", "speech", "video", "code", "pdf"].includes(kind) &&
       !request.prompt?.trim()
     )
       throw new BadRequestException("请输入内容");
-    if (["ocr", "convert", "transcription"].includes(kind) && !request.fileId)
+    if (["ocr", "convert", "transcription"].includes(kind) && !request.fileId && !request.inputPath)
       throw new BadRequestException("请选择资料文件");
     if (kind === "browser" && !request.url)
       throw new BadRequestException("请输入网页地址");
@@ -176,7 +186,10 @@ export class JobsService {
       !["pdf", "docx", "xlsx", "pptx"].includes(request.format)
     )
       throw new BadRequestException("请选择输出格式");
-    if (request.fileId) await this.files.get(owner, request.fileId);
+    if (request.fileId) {
+      const file = await this.files.get(owner, request.fileId);
+      if (file.device_id && file.execution_workspace_id !== request.workspaceId) throw new BadRequestException("本机资料需要选择对应的本机工作空间");
+    }
     if (["image", "speech", "transcription", "video"].includes(kind)) {
       const service = await this.services.require(
         owner,
@@ -254,6 +267,7 @@ export class JobsService {
       throw new BadRequestException("作业已经完成");
     if (this.running.has(id))
       throw new ConflictException("正在停止上一次执行，请稍后再试");
+    if (job.request?.workspaceId && !view.retryMode) throw new ConflictException("请先核对本机结果及错误，修正后创建新作业；不能自动重放该操作");
     if (view.retryMode === "confirm" && !allowResubmit)
       throw new ConflictException(
         "无法确认上次请求是否已产生费用。确认重新生成后才能再次提交。",
@@ -345,7 +359,9 @@ export class JobsService {
         ? await this.files.get(job.owner_id, request.fileId)
         : null;
       let result: any = { files: [], text: "" };
-      if (job.kind === "ocr") {
+      if (request.workspaceId) {
+        result = await runLocalJob(this.devices, this.files, job, file, signal);
+      } else if (job.kind === "ocr") {
         if (!file) throw new BadRequestException("请选择扫描件或图片");
         const content = await this.ocr.read(
           file.path,
@@ -465,6 +481,11 @@ export class JobsService {
         [job.id],
       );
       const outputs: Awaited<ReturnType<FilesService["put"]>>[] = [];
+      for (const info of result.localFiles || []) {
+        signal.throwIfAborted();
+        const saved = await this.files.registerLocal({ id: linkedTask?.id || null, owner_id: job.owner_id, workspace_id: request.workspaceId, project_id: linkedTask?.project_id }, info);
+        outputs.push(saved);
+      }
       for (const item of result.files) {
         signal.throwIfAborted();
         const saved = await this.files.put(
@@ -527,6 +548,9 @@ export class JobsService {
       for (const id of created)
         await this.files.remove(job.owner_id, id).catch(() => {});
       let message = error instanceof Error ? error.message : "执行失败";
+      if (request.workspaceId && error instanceof DeviceExecutionError) {
+        await this.db.query("UPDATE integration_jobs SET result=result || $2::jsonb WHERE id=$1", [job.id, JSON.stringify({ executionError: error.code })]);
+      }
       if (request.serviceId) {
         const service = await this.services
           .get(job.owner_id, request.serviceId)

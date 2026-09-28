@@ -1,0 +1,25 @@
+{
+  "date": "2026-09-28T07:04:12.075Z",
+  "commit": "00420d4",
+  "frontend": {
+    "passed": 12,
+    "failed": 0
+  },
+  "backend": {
+    "passed": 196,
+    "failed": 0,
+    "skipped": 0
+  },
+  "webBuild": "passed",
+  "desktopPackage": "not rerun in this audit",
+  "ui": "Browser UI and isolated Electron window; stopped on physical Escape; no further UI actions taken",
+  "model": {
+    "provider": "openai-responses",
+    "model": "openai/gpt-6-luna",
+    "passed": false,
+    "attempts": [
+      "read succeeded, task reached 180-second audit limit",
+      "HTTP 503 billing_service_error after 42892 ms with task limit 600 seconds; automatic retries disabled"
+    ]
+  }
+}

@@ -88,7 +88,21 @@ export function applyArtifactEvent(
   if (state.seen.includes(String(event.id))) return;
   state.seen.push(String(event.id));
   if (event.type === "execution") state.runId = event.data.runId || state.runId;
-  if (event.type === "artifact") addArtifact(state, event.data);
+  if (event.type === "artifact") {
+    const file = event.data as StoredFile;
+    addArtifact(state, file);
+    // Follow revisions of an automatically opened file without opening another
+    // tab or stealing focus from a user-selected historical version/diff.
+    if (live && file.artifact_key && state.manualRun !== state.runId) {
+      for (const tab of state.tabs) {
+        const previous = state.files.find(item => item.id === tab.fileId);
+        if (tab.kind !== "file" || previous?.artifact_key !== file.artifact_key || (previous.version || 1) >= (file.version || 1)) continue;
+        const wasActive = state.active === tab.key;
+        tab.key = "file:" + file.id; tab.fileId = file.id; tab.title = file.name;
+        if (wasActive) state.active = tab.key;
+      }
+    }
+  }
   if (event.type === "file_change" && event.data.change)
     state.changes.push({
       id: String(event.id),

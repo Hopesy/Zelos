@@ -70,6 +70,8 @@
   gap: 10px;
 }
 .tools-page {
+  height: 100%;
+  overflow-y: auto;
   padding: 36px 44px;
   max-width: 1280px;
   margin: auto;

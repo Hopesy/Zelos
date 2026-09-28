@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS execution_calls (
  workspace_id text NOT NULL REFERENCES workspace_catalog(id), task_id text NOT NULL,
  digest text NOT NULL, status text NOT NULL, result jsonb, updated timestamptz NOT NULL DEFAULT now());
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
+ALTER TABLE schedules ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
+ALTER TABLE schedules ADD COLUMN IF NOT EXISTS waiting_for_device boolean NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS permission_mode text NOT NULL DEFAULT 'default' CHECK(permission_mode IN ('default','full'));
 CREATE TABLE IF NOT EXISTS task_tool_permissions (
  task_id text NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, name text NOT NULL, digest text NOT NULL,

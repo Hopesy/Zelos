@@ -10,6 +10,10 @@ const zelos = useZelos(),
   prompt = ref(""),
   title = ref("Zelos 文档"),
   fileId = ref(String(route.query.fileId || "")),
+  workspaceId = ref(""),
+  inputPath = ref(""),
+  localCapability = ref<any>(null),
+  localError = ref(""),
   language = ref("chi_sim"),
   format = ref("pdf"),
   url = ref(""),
@@ -36,8 +40,12 @@ const selected = computed(
 const needsFile = computed(() =>
   ["ocr", "convert", "transcription"].includes(kind.value),
 );
+const supportsLocal = computed(() => ["ocr", "pdf", "convert", "code"].includes(kind.value));
+const local = computed(() => supportsLocal.value && !!workspaceId.value);
+const availableFiles = computed(() => zelos.files.filter(file => !file.device_id || (local.value && file.execution_workspace_id === workspaceId.value)));
 const ready = computed(() =>
-  !capability.value
+  local.value ? !!localCapability.value?.online && (kind.value !== "convert" || localCapability.value.office)
+  : !capability.value
     ? false
     : ["code", "browser", "convert"].includes(kind.value)
       ? capability.value.sandbox.available
@@ -47,6 +55,28 @@ const ready = computed(() =>
             (s: any) => s.kind === kind.value && s.configured,
           ),
 );
+let capabilityVersion = 0;
+async function checkLocal() {
+  const token = ++capabilityVersion;
+  localCapability.value = null; localError.value = "";
+  if (!local.value || !zelos.authenticated) return;
+  try {
+    const value = await api(`/workspaces/${workspaceId.value}/capabilities`);
+    if (token === capabilityVersion) localCapability.value = value;
+  } catch (e) { if (token === capabilityVersion) localError.value = (e as Error).message; }
+}
+watch([workspaceId, supportsLocal, () => zelos.user?.id], () => { void checkLocal(); });
+watch(workspaceId, () => {
+  const selected = zelos.files.find(file => file.id === fileId.value);
+  if (selected?.device_id && selected.execution_workspace_id !== workspaceId.value) fileId.value = "";
+  inputPath.value = "";
+});
+let handledRouteFile = "";
+watch(() => zelos.files.find(file => file.id === route.query.fileId), file => {
+  if (!file || file.id === handledRouteFile) return;
+  if (file.device_id && supportsLocal.value) workspaceId.value = file.execution_workspace_id || "";
+  fileId.value = file.id; handledRouteFile = file.id;
+}, { immediate: true });
 let submissionKey = crypto.randomUUID();
 let version = 0,
   polling = false;
@@ -122,7 +152,9 @@ async function submit() {
         idempotencyKey: submissionKey,
         prompt: prompt.value,
         title: title.value,
-        fileId: fileId.value || undefined,
+        fileId: (needsFile.value || kind.value === "code") && !(local.value && inputPath.value.trim()) ? fileId.value || undefined : undefined,
+        workspaceId: local.value ? workspaceId.value : undefined,
+        inputPath: local.value && (needsFile.value || kind.value === "code") ? inputPath.value.trim() || undefined : undefined,
         language: language.value,
         format: format.value,
         url: url.value || undefined,
@@ -132,7 +164,7 @@ async function submit() {
     });
     submissionKey = crypto.randomUUID();
     await load();
-    zelos.notify("作业已提交，关闭页面仍会继续执行");
+    zelos.notify(local.value ? "作业已提交，请保持桌面端运行；代码命令需要本机确认" : "作业已提交，关闭页面仍会继续执行");
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -189,14 +221,22 @@ async function upload(event: Event) {
             <span :class="['capability-badge', { ready }]">{{
               !zelos.authenticated
                 ? "请先登录"
-                : !capability
+                : local ? (localError ? "连接异常" : !localCapability ? "检查设备中…" : !localCapability.online ? "设备离线" : ready ? "本机就绪" : "需要文档引擎") : !capability
                   ? "检查环境中…"
                   : ready
                     ? "服务就绪"
                     : "需要配置"
             }}</span>
           </div>
-          <p v-if="!ready && capability" class="settings-hint">
+          <label v-if="supportsLocal">执行位置
+            <select v-model="workspaceId">
+              <option value="">云端工具环境</option>
+              <option v-for="workspace in zelos.workspaces.filter(w => w.execution_target === 'desktop' && w.device_id)" :key="workspace.id" :value="workspace.id">{{ workspace.name }} · 本机</option>
+            </select>
+          </label>
+          <p v-if="local" class="settings-hint">在已授权目录中执行，成果保存到 Zelos成果 文件夹。<span v-if="needsFile || kind === 'code'">请选择资料或填写相对路径。</span><button type="button" class="brand" @click="checkLocal">刷新设备状态</button></p>
+          <p v-if="local && !ready" class="settings-hint">{{ localError || (localCapability?.online ? '请在对应桌面端安装本机文档引擎后刷新。' : '请打开对应设备的 Zelos 桌面端。') }}</p>
+          <p v-if="!local && !ready && capability" class="settings-hint">
             {{
               ["code", "browser", "convert"].includes(kind)
                 ? capability?.sandbox.message
@@ -205,10 +245,10 @@ async function upload(event: Event) {
           </p>
           <label v-if="needsFile || kind === 'code'"
             >{{ needsFile ? "选择资料" : "输入资料（可选）"
-            }}<select v-model="fileId" :required="needsFile">
+            }}<select v-model="fileId" :required="needsFile && !(local && inputPath.trim())" :disabled="local && !!inputPath.trim()">
               <option value="">从资料库选择</option>
               <option
-                v-for="file in zelos.files"
+                v-for="file in availableFiles"
                 :key="file.id"
                 :value="file.id"
               >
@@ -217,9 +257,11 @@ async function upload(event: Event) {
             ><input
               type="file"
               aria-label="上传工具资料"
-              :disabled="busy"
+              :disabled="busy || (local && !!inputPath.trim())"
               @change="upload"
           /></label>
+          <label v-if="local && (needsFile || kind === 'code')">本机相对路径{{ needsFile ? '（可替代资料选择）' : '（可选输入）' }}<Input v-model="inputPath" placeholder="例如：资料/报告.docx" maxlength="240" /></label>
+          <p v-if="local && kind === 'code'" class="settings-hint">环境变量 ZELOS_INPUT 是输入文件相对路径；ZELOS_OUTPUT_DIR 是本次成果目录。</p>
           <label v-if="kind === 'ocr'"
             >识别语言<select v-model="language">
               <option value="chi_sim">简体中文与英文</option>
@@ -285,7 +327,7 @@ async function upload(event: Event) {
               kind === "ocr"
                 ? "最多 10 页，识别结果需要人工核对。"
                 : kind === "code"
-                  ? "无网络容器 · 60 秒 · 768 MB，成果请保存到 /work。"
+                  ? local ? "本机权限执行 · 60 秒；每次命令需桌面确认，Python / Node.js 使用本机已安装环境。其他输出文件保留在工作空间，执行日志自动登记。" : "无网络容器 · 60 秒 · 768 MB，成果请保存到 /work。"
                   : kind === "browser"
                     ? "仅支持公开网页读取，不支持登录、提交表单或付费操作。"
                     : kind === "convert"

@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import { officeInputs } from './office-model.mjs';
 import { pdfFixture } from './document-fixtures.mjs';
+import { createCanvas } from '@napi-rs/canvas';
 
 test('cloud Pi loop routes complete tools over authenticated WebSocket to a separate desktop process', { timeout: 150000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-device-e2e-')), root = join(dir, 'desktop-files'); await mkdir(root);
@@ -57,7 +58,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
   });
   await new Promise(r => model.listen(0, '127.0.0.1', r));
   Object.assign(process.env, { DATA_DIR: join(dir, 'cloud-data'), DATABASE_URL: '', NODE_ENV: 'test', ALLOW_REGISTRATION: 'true', AGENT_MODEL: 'fixture', AGENT_API_KEY: 'fixture-secret-never-sent-to-worker', AGENT_BASE_URL: `http://127.0.0.1:${model.address().port}/v1`, PUBLIC_APP_URL: 'https://zelos.example.test', PI_OFFLINE: '1' });
-  const { createApp } = await import('../dist/app.js'), { Database } = await import('../dist/database.js'), { DeviceExecution } = await import('../dist/device-execution.js');
+  const { createApp } = await import('../dist/app.js'), { Database } = await import('../dist/database.js'), { DeviceExecution } = await import('../dist/device-execution.js'), { FilesService } = await import('../dist/files.js');
   const app = await createApp(true); await app.listen(0, '127.0.0.1');
   const server = app.getHttpAdapter().getInstance(), db = app.get(Database), devices = app.get(DeviceExecution), origin = `http://127.0.0.1:${server.server.address().port}`;
   let cookie = '', worker;
@@ -90,12 +91,23 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       const files = await db.rows('SELECT * FROM files WHERE task_id=$1 ORDER BY version', [task.id]);
       assert.equal(files.length, 2); assert.ok(files.every(file => file.device_id === device.id && file.path === ''));
       assert.ok(task.events.some(event => event.type === 'artifact_present'));
+      const changes = task.events.filter(event => event.type === 'file_change');
+      assert.equal(changes.length, 2);
+      assert.equal(changes[0].data.change.kind, 'created');
+      assert.ok(changes[1].data.change.lines.some(line => line.kind === 'remove' && line.text === 'desktop-first'));
+      assert.ok(changes[1].data.change.lines.some(line => line.kind === 'add' && line.text === 'desktop-final'));
+      assert.ok(task.events.some(event => event.type === 'tool_start' && event.data.id === changes[1].data.id));
       assert.ok(!(await readdir(join(dir, 'cloud-data/workspaces', user.data.id, workspaceId))).includes('proof.txt'));
     });
     await t.test('local tree, explicit download and immutable share use the execution device', async () => {
       const tree = await api('GET', `/tasks/${task.id}/workspace-files`); assert.ok(tree.data.entries.some(f => f.path === 'proof.txt'));
       const file = task.files.sort((a, b) => b.version - a.version)[0];
       assert.equal((await api('GET', `/files/${file.id}/download`)).data, 'desktop-final\n');
+      const oldest = task.files.find(f => f.version === 1);
+      assert.equal((await api('GET', `/files/${oldest.id}/download`)).data, 'desktop-first\n');
+      const oldShare = await api('POST', `/files/${oldest.id}/shares`, { days: 1, publish: true });
+      assert.equal(oldShare.status, 201, JSON.stringify(oldShare.data));
+      assert.equal((await api('GET', `/shared/${oldShare.data.url.split('/').pop()}/download`, undefined, '')).data, 'desktop-first\n');
       const shared = await api('POST', `/files/${file.id}/shares`, { days: 1, publish: true }); assert.equal(shared.status, 201, JSON.stringify(shared.data));
       const token = shared.data.url.split('/').pop();
       assert.equal((await api('GET', `/shared/${token}/download`, undefined, '')).data, 'desktop-final\n');
@@ -159,6 +171,56 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
         assert.equal((await readFile(join(root, png.relative_path))).subarray(1, 4).toString(), 'PNG');
       }
       await api('POST', '/models', { provider: 'openai-completions', model: 'fixture', baseUrl: process.env.AGENT_BASE_URL, apiKey: 'fixture-secret-never-sent-to-worker', options: { vision: false } });
+    });
+    await t.test('workbench runs code, OCR and document jobs locally; resumes receipts without rerunning effects', async () => {
+      const capability = await api('GET', `/workspaces/${workspaceId}/capabilities`);
+      assert.equal(capability.status, 200); assert.equal(capability.data.online, true);
+      assert.equal(capability.data.office, !!process.env.ZELOS_TEST_OFFICE_ROOT);
+      const filesService = app.get(FilesService), originalRegister = filesService.registerLocal;
+      let failOnce = true;
+      filesService.registerLocal = async function (context, info, ...rest) {
+        if (info.name === '执行日志.txt' && failOnce) { failOnce = false; throw Error('fixture registration interruption'); }
+        return originalRegister.call(this, context, info, ...rest);
+      };
+      const code = `require('fs').appendFileSync('job-once.txt', 'once\\n'); console.log('local-workbench-success');`;
+      const created = await api('POST', '/jobs', { kind: 'code', request: { workspaceId, language: 'javascript', prompt: code, idempotencyKey: randomUUID() } });
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      const jobState = async id => (await api('GET', '/jobs')).data.find(job => job.id === id);
+      try {
+        const failed = await wait(async () => { const job = await jobState(created.data.id); return job?.status === 'failed' && job; });
+        assert.equal(failed.retryMode, 'resume');
+        assert.equal((await api('POST', `/jobs/${created.data.id}/retry`, {})).status, 201);
+        const finished = await wait(async () => { const job = await jobState(created.data.id); return job?.status === 'completed' && job; });
+        assert.match(finished.result.text, /local-workbench-success/);
+        assert.equal(await readFile(join(root, 'job-once.txt'), 'utf8'), 'once\n');
+        assert.ok(finished.result.files.every(file => file.device_id === device.id));
+      } finally { filesService.registerLocal = originalRegister; }
+      const canvas = createCanvas(1200, 220), ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'white'; ctx.fillRect(0, 0, 1200, 220); ctx.fillStyle = 'black'; ctx.font = '60px Arial'; ctx.fillText('LOCAL WORKBENCH 7284', 35, 130);
+      await writeFile(join(root, 'workbench-scan.png'), canvas.toBuffer('image/png'));
+      const requests = [
+        { kind: 'ocr', request: { workspaceId, inputPath: 'workbench-scan.png', language: 'eng' } },
+        ...(process.platform === 'win32' ? [{ kind: 'pdf', request: { workspaceId, title: '本机工作台', prompt: '预算 7284' } }] : []),
+        ...(process.env.ZELOS_TEST_OFFICE_ROOT ? [{ kind: 'convert', request: { workspaceId, inputPath: officeInputs.docx.path, format: 'pdf' } }] : []),
+      ];
+      for (const request of requests) {
+        const response = await api('POST', '/jobs', request); assert.equal(response.status, 201, JSON.stringify(response.data));
+        const job = await wait(async () => { const value = await jobState(response.data.id); return !['queued', 'running'].includes(value?.status) && value; });
+        assert.equal(job.status, 'completed', JSON.stringify(job));
+        if (request.kind === 'ocr') assert.match(job.result.text, /7284/);
+        for (const file of job.result.files) {
+          assert.equal(file.device_id, device.id); assert.equal(file.task_id, null);
+          const stored = await db.one('SELECT path FROM files WHERE id=$1', [file.id]); assert.equal(stored.path, '');
+          assert.equal((await readFile(join(root, file.relative_path))).length, Number(file.size));
+        }
+      }
+      const wrongSpace = await api('POST', '/jobs', { kind: 'convert', request: { fileId: task.files[0].id, format: 'pdf' } });
+      assert.equal(wrongSpace.status, 400);
+      assert.equal((await api('POST', '/jobs', { kind: 'browser', request: { workspaceId, url: 'https://example.com' } })).status, 400);
+      const badCode = await api('POST', '/jobs', { kind: 'code', request: { workspaceId, language: 'javascript', prompt: "process.exit(7)" } });
+      const failedCode = await wait(async () => { const value = await jobState(badCode.data.id); return value?.status === 'failed' && value; });
+      assert.equal(failedCode.retryMode, null);
+      assert.equal((await api('POST', `/jobs/${failedCode.id}/retry`, {})).status, 409);
     });
     const skillFile = (path, text) => ({ path, data: Buffer.from(text).toString('base64') });
     const skillFiles = [skillFile('SKILL.md', '---\nname: local-review\ndescription: 本机技能验收\n---\nRead references/checks.md then run scripts/check.ps1 on Windows or scripts/check.sh on Unix. Local-skill-body-73.'), skillFile('references/checks.md', 'local-skill-reference-73'), skillFile('scripts/check.ps1', 'Write-Output local-skill-script-73'), skillFile('scripts/check.sh', 'echo local-skill-script-73')];

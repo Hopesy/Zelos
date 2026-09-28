@@ -371,11 +371,13 @@ test(
             baseUrl: "https://example.com/v1",
             apiKey: "backed-up-private-key",
           });
+          const scheduleWorkspace = randomUUID();
+          await app.get(Database).query("INSERT INTO workspace_catalog(id,owner_id,name) VALUES($1,$2,'Restore workspace')", [scheduleWorkspace, owner.data.id]);
           await app
             .get(Database)
             .query(
-              "INSERT INTO schedules(id,owner_id,name,prompt,frequency,timeZone,next_run,enabled) VALUES($1,$2,'Restore schedule','Do not auto run','每天','Asia/Shanghai',now()+interval '1 day',true)",
-              [randomUUID(), owner.data.id],
+              "INSERT INTO schedules(id,owner_id,name,prompt,frequency,timeZone,next_run,enabled,workspace_id,waiting_for_device) VALUES($1,$2,'Restore schedule','Do not auto run','每天','Asia/Shanghai',now()+interval '1 day',true,$3,true)",
+              [randomUUID(), owner.data.id, scheduleWorkspace],
             );
           await app
             .get(Database)
@@ -440,12 +442,14 @@ test(
               c.table_name !== "notifications" &&
               !(
                 c.table_name === "schedules" &&
-                ["last_error", "last_attempt"].includes(c.column_name)
+                ["last_error", "last_attempt", "workspace_id", "waiting_for_device"].includes(c.column_name)
               ),
           );
           for (const row of legacy.rows.schedules) {
             delete row.last_error;
             delete row.last_attempt;
+            delete row.workspace_id;
+            delete row.waiting_for_device;
           }
           legacyArchive = packageFixture(legacy);
         },
@@ -525,6 +529,9 @@ test(
             ).enabled,
             false,
           );
+          const restoredSchedule = await app.get(Database).one("SELECT workspace_id,waiting_for_device FROM schedules WHERE owner_id=$1", [owner.data.id]);
+          assert.ok(restoredSchedule.workspace_id);
+          assert.equal(restoredSchedule.waiting_for_device, false);
           const file = await app
             .get(Database)
             .one("SELECT * FROM files WHERE id=$1", [artifact.id]);

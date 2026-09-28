@@ -1,0 +1,26 @@
+{
+  "date": "2026-09-28",
+  "scope": "local artifacts, workbench and schedules",
+  "build": { "web": "passed", "server": "passed" },
+  "tests": {
+    "backendFull": { "passed": 200, "failed": 0, "skipped": 0, "realLocalOffice": true },
+    "frontendFinal": { "passed": 13, "failed": 0 },
+    "snapshotAndRestoreAdditionalAssertions": { "passed": 14, "failed": 0 },
+    "executorFinalIncludingPersistenceFailure": { "passed": 8, "failed": 0 }
+  },
+  "browserVerified": [
+    "actual local Pi write/read/edit task completes",
+    "sidebar has two changes and shows removed/added lines",
+    "v1 and v2 show their respective contents",
+    "saved schedule retains desktop workspace selection",
+    "workbench PDF job completes on the local worker",
+    "PDF text preview contains test amount 7284",
+    "file-to-workbench navigation selects the matching local workspace",
+    "workbench scroll reaches output preview/download controls"
+  ],
+  "externalModelRetested": false,
+  "electronInstallerRebuilt": false,
+  "gitCommitted": false,
+  "gitPushed": false,
+  "fixtureShutdown": true
+}

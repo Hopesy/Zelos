@@ -21,6 +21,7 @@ const tab = computed(() =>
   date = ref(new Date(Date.now() + 86400000).toLocaleDateString("en-CA")),
   timezone = ref("Asia/Shanghai"),
   enabled = ref(true),
+  workspaceId = ref(""),
   projectId = ref(String(route.query.project || ""));
 const weekdays = ref<number[]>([1]),
   monthDay = ref(1),
@@ -70,6 +71,7 @@ function open(id = "", template = "") {
   monthDay.value = 1;
   timezone.value = s?.timezone || "Asia/Shanghai";
   projectId.value = s?.project_id || String(route.query.project || "");
+  workspaceId.value = s?.workspace_id || "";
   if (s?.cron) {
     const parts = s.cron.split(" ");
     time.value = `${parts[1]!.padStart(2, "0")}:${parts[0]!.padStart(2, "0")}`;
@@ -109,6 +111,7 @@ async function save() {
       timezone: timezone.value,
       enabled: enabled.value,
       projectId: projectId.value || undefined,
+      workspaceId: workspaceId.value || undefined,
     };
     if (!data.name.trim() || !data.prompt.trim())
       throw new Error("请填写名称和任务内容");
@@ -271,7 +274,7 @@ watch(
             :aria-label="'选择' + schedule.name"
           /><button class="schedule-name" @click="open(schedule.id)">
             {{ schedule.name
-            }}<small v-if="schedule.last_error" class="schedule-failure"
+            }}<small class="schedule-next">{{ zelos.workspaces.find(w => w.id === schedule.workspace_id)?.name || '云端独立工作空间' }}</small><small v-if="schedule.waiting_for_device" class="schedule-next">等待本机上线</small><small v-if="schedule.last_error" class="schedule-failure"
               >已暂停：{{ schedule.last_error }}</small
             ></button
           ><span class="muted">{{
@@ -286,7 +289,7 @@ watch(
           >
           <div class="flex-1" />
           <span class="muted">{{
-            schedule.enabled ? "已启用" : "已暂停"
+            schedule.waiting_for_device ? "等待设备" : schedule.enabled ? "已启用" : "已暂停"
           }}</span>
           <div class="schedule-row-actions">
             <button
@@ -344,6 +347,15 @@ watch(
       :initial="prompt"
       placeholder="添加提示词"
     />
+    <label class="field-label">工作空间
+      <select v-model="workspaceId" class="form-select">
+        <option value="">云端独立工作空间</option>
+        <option v-for="workspace in zelos.workspaces" :key="workspace.id" :value="workspace.id" :disabled="workspace.execution_target === 'desktop' && !workspace.device_id">
+          {{ workspace.name }} · {{ workspace.execution_target === 'desktop' ? (workspace.device_id ? (workspace.online ? '本机在线' : '本机离线') : '授权已撤销') : '云端' }}
+        </option>
+      </select>
+    </label>
+    <p v-if="zelos.workspaces.find(w => w.id === workspaceId)?.execution_target === 'desktop'" class="schedule-hint">请保持对应桌面端运行。离线时等待上线再补跑一次；多次错过会合并。Shell 命令仍需在本机确认。</p>
     <ScheduleTimingFields
       v-model:frequency="frequency"
       v-model:time="time"
@@ -403,6 +415,7 @@ watch(
   >
 </template>
 <style scoped>
+.schedule-hint { color: var(--text-secondary); font-size: 12px; line-height: 1.7; margin: 6px 0 12px; }
 .schedule-failure {
   display: block;
   max-width: 320px;

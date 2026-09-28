@@ -54,7 +54,7 @@ async function act(command: string, allowResubmit = false) {
     <div class="job-content">
       <p class="settings-hint">
         {{ phases[job.phase] || "准备执行"
-        }}<span v-if="job.attempts > 1"> · 第 {{ job.attempts }} 次处理</span>
+        }}<span v-if="job.request?.workspaceId"> · 本机执行</span><span v-if="job.attempts > 1"> · 第 {{ job.attempts }} 次处理</span>
       </p>
       <p v-if="active && job.result?.progress?.progress != null">
         生成进度 {{ job.result.progress.progress }}%

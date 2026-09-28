@@ -99,6 +99,7 @@ const schedule = z.object({
   timezone: str(80).default("Asia/Shanghai"),
   enabled: z.boolean().default(true),
   projectId: z.uuid().optional(),
+  workspaceId: z.uuid().optional(),
 });
 const prefs = z.object({
   agent: agentPolicySchema.optional(),

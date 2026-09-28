@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { LocalExecutor } from '../dist/executor/local.js';
+import { LocalSnapshots } from '../dist/executor/snapshots.js';
+import { localAgentTools } from '../dist/local-agent-tools.js';
 import { createCanvas } from '@napi-rs/canvas';
 
 process.env.PI_OFFLINE = '1';
@@ -98,4 +100,53 @@ test('workspace grants can be revoked, and bounded exports verify the registered
   assert.ok((await executor.execute(call('export_file', { path: info.path, hash: info.hash }))).error);
   executor.setGrants([]);
   assert.match((await executor.execute(call('ls'))).error.message, /授权/);
+});
+
+test('local artifact snapshots survive edits, deletion and restart without weakening current-version checks', async t => {
+  const { executor, call, root, state, grant } = await fixture(t);
+  const first = await executor.execute(call('write', { path: 'draft.txt', content: 'first\n' }));
+  assert.equal(first.error, undefined);
+  assert.equal(first.result.localChanges[0].kind, 'created');
+  await executor.execute(call('read', { path: 'draft.txt' }));
+  const edit = await executor.execute(call('edit', { path: 'draft.txt', oldText: 'first', newText: 'second' }));
+  assert.ok(edit.result.details.diff);
+  assert.ok(edit.result.localChanges[0].lines.some(line => line.kind === 'remove' && line.text === 'first'));
+  const old = first.result.localFile;
+  assert.ok((await executor.execute(call('stat_file', { path: old.path, hash: old.hash }))).error);
+  await rm(join(root, 'draft.txt'));
+  const restarted = new LocalExecutor(state, [grant], async () => false);
+  const readOld = await restarted.execute(call('export_file', { path: old.path, hash: old.hash }));
+  assert.equal(readOld.error, undefined, readOld.error?.message);
+  assert.equal(Buffer.from(readOld.result.base64, 'base64').toString(), 'first\n');
+  const staged = await restarted.execute(call('stage_file', { source: old.path, hash: old.hash, path: '.zelos-input/jobs/old.txt' }));
+  assert.equal(staged.error, undefined, staged.error?.message);
+  assert.equal(await readFile(join(root, '.zelos-input/jobs/old.txt'), 'utf8'), 'first\n');
+  assert.ok((await restarted.execute(call('stage_file', { source: old.path, hash: old.hash, path: 'overwrite.txt' }))).error);
+  assert.ok((await restarted.execute(call('stage_file', { source: '../outside.txt', hash: old.hash, path: '.zelos-input/jobs/bad.txt' }))).error);
+  assert.ok((await restarted.execute(call('export_file', { path: 'different.txt', hash: old.hash }))).error);
+  restarted.setGrants([{ ...grant, id: randomUUID() }]);
+  assert.ok((await restarted.execute(call('export_file', { path: old.path, hash: old.hash }))).error);
+});
+
+test('explicit publishing captures shell output; snapshots validate bytes and are scoped to workspace and path', async t => {
+  const { executor, call, root, state, grant } = await fixture(t);
+  await writeFile(join(root, 'published.txt'), 'shell result');
+  const info = (await executor.execute(call('snapshot_file', { path: 'published.txt' }))).result;
+  await writeFile(join(root, 'published.txt'), 'changed outside');
+  assert.equal(Buffer.from((await executor.execute(call('export_file', info))).result.base64, 'base64').toString(), 'shell result');
+  const snapshots = new LocalSnapshots(state);
+  assert.equal(await snapshots.get(randomUUID(), root, info.path, info.hash), undefined);
+  assert.equal(await snapshots.get(grant.id, root, 'other.txt', info.hash), undefined);
+  await assert.rejects(snapshots.get(grant.id, root, info.path, '../bad'), /哈希/);
+  const file = await snapshots.location(grant.id, root, info.path, info.hash);
+  await writeFile(file, 'corrupt');
+  assert.match((await executor.execute(call('export_file', info))).error.message, /快照校验失败/);
+});
+
+test('cloud change persistence failure halts the Agent after a completed native write', async () => {
+  let calls = 0, halted = '';
+  const devices = { call: async () => { calls++; return { content: [], details: {}, localChanges: [{ path: 'file.txt', kind: 'created', beforeBytes: 0, afterBytes: 1, lines: [{ kind: 'add', text: 'x' }] }] }; } };
+  const definitions = localAgentTools(devices, {}, { id: randomUUID(), owner_id: randomUUID(), workspace_id: randomUUID() }, process.platform, 'run', async () => { throw Error('fixture database failure'); }, reason => { halted = reason; });
+  await assert.rejects(definitions.find(tool => tool.name === 'write').execute('write-once', { path: 'file.txt', content: 'x' }), error => error.code === 'EXECUTION_UNCERTAIN');
+  assert.equal(calls, 1); assert.match(halted, /不能重复写入/);
 });

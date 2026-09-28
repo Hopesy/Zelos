@@ -4,6 +4,7 @@ import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefi
 import { DeviceExecution, DeviceExecutionError } from "./device-execution.js";
 import { FilesService } from "./files.js";
 import { localDocumentTools } from "./local-document-tools.js";
+import { diagnostic } from "./agent-observation.js";
 
 export function localAgentTools(devices: DeviceExecution, files: FilesService, task: any, platform: string, runId: string, emit: (type: string, data: any) => Promise<void>, halt: (reason: string) => void, vision = false): ToolDefinition<any, any>[] {
   const definitions: ToolDefinition<any, any>[] = [createReadToolDefinition("."), createWriteToolDefinition("."), createEditToolDefinition("."), createBashToolDefinition("."), createGrepToolDefinition("."), createFindToolDefinition("."), createLsToolDefinition("."), ...(platform === "win32" ? [createPowerShellToolDefinition(".")] : []),
@@ -25,6 +26,15 @@ export function localAgentTools(devices: DeviceExecution, files: FilesService, t
       // closure from the local filesystem factory is invoked on the cloud host.
       execute: async (id: string, args: any, signal: AbortSignal | undefined, update: any) => {
         const result = await invoke(id, definition.name, definition.name === "render_artifact" ? { ...args, includeImages: vision } : args, signal, update);
+        try {
+          for (const change of result.localChanges || []) {
+            await emit("file_change", { id, runId, change: JSON.parse(diagnostic(change, [], 1000000).text) });
+          }
+        } catch {
+          const message = "本机修改已完成，但变更记录保存失败；请先核对文件，不能重复写入";
+          halt(message); throw new DeviceExecutionError(message, "EXECUTION_UNCERTAIN");
+        }
+        delete result.localChanges;
         if (result.localFiles) {
           try {
             const saved = [];
@@ -54,7 +64,7 @@ export function localAgentTools(devices: DeviceExecution, files: FilesService, t
     })),
     defineTool({ name: "publish_file", label: "登记本机成果", description: "将命令生成的本机文件登记到成果侧边栏，只上传路径、大小和版本哈希。不会公开分享或上传文件内容。", executionMode: "sequential", parameters: Type.Object({ path: Type.String({ minLength: 1, maxLength: 240 }) }),
       execute: async (id, args, signal) => {
-        const info = await invoke(id, "stat_file", args, signal);
+        const info = await invoke(id, "snapshot_file", args, signal);
         const file = await files.registerLocal(task, info);
         await emit("artifact", file); await emit("artifact_present", { fileIds: [file.id], runId });
         return { content: [{ type: "text", text: JSON.stringify({ fileId: file.id, path: info.path, hash: info.hash }) }], details: {} };

@@ -49,6 +49,8 @@ export const jobSchema = z.object({
     idempotencyKey: str(150).optional(),
     serviceId: z.uuid().optional(),
     fileId: z.uuid().optional(),
+    workspaceId: z.uuid().optional(),
+    inputPath: str(240).optional(),
     prompt: z.string().max(32000).default(""),
     title: z.string().max(150).optional(),
     language: z

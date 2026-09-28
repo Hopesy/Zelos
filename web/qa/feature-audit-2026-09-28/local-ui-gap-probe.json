@@ -1,0 +1,14 @@
+{
+  "date": "2026-09-28T07:01:04.360Z",
+  "method": "Real LocalExecutor and localAgentTools bridge; in-memory artifact registration stand-in, real frontend event reducer",
+  "nativeEditHasDiff": true,
+  "events": [
+    "artifact",
+    "artifact_present",
+    "artifact",
+    "artifact_present"
+  ],
+  "sidebarChangeCount": 0,
+  "artifactCount": 2,
+  "htmlError": "不支持跨类型转换；文字文档、表格和演示文稿只能转成同类 Office 格式或 PDF"
+}

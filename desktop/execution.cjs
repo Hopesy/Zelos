@@ -144,9 +144,15 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
     const root = await realpath(grant.root), path = resolve(root, meta.relativePath), rel = relative(root, path);
     if (root.toLowerCase() !== resolve(grant.root).toLowerCase() || !rel || rel.startsWith('..' + sep) || rel === '..' || resolve(root, rel) !== path || rel.includes(':')) throw Error('文件超出授权目录');
     let part = root;
-    for (const segment of rel.split(sep)) { part = join(part, segment); if ((await lstat(part)).isSymbolicLink()) throw Error('文件位置是符号链接'); }
+    for (const segment of rel.split(sep)) {
+      part = join(part, segment);
+      try { if ((await lstat(part)).isSymbolicLink()) throw Error('文件位置是符号链接'); }
+      catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+    }
     const info = await lstat(path);
-    if (!info.isFile() || info.size !== meta.size || info.size > 128 * 1024 * 1024 || createHash('sha256').update(await readFile(path)).digest('hex') !== meta.contentHash) throw Error('本机文件版本已变化，请重新登记成果');
+    if (!info.isFile()) throw Error('成果路径不是普通文件');
+    // Historical revisions are served from the executor's immutable snapshot.
+    if (info.size !== meta.size || info.size > 128 * 1024 * 1024 || createHash('sha256').update(await readFile(path)).digest('hex') !== meta.contentHash) return null;
     return { path, name: basename(path), workspace: true };
   }
   return { connect, chooseWorkspace, revokeWorkspace, localArtifact, stop, status: () => ({ online, deviceId: account?.id }) };

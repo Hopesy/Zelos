@@ -1,0 +1,24 @@
+{
+  "startedAt": "2026-09-28T06:51:46.360Z",
+  "model": "openai/gpt-6-luna",
+  "provider": "openai-responses",
+  "runs": [
+    {
+      "label": "read-write-readback",
+      "tools": [
+        {
+          "name": "read",
+          "error": null
+        }
+      ],
+      "status": "cancelled",
+      "error": "任务超过执行时限，请缩小任务范围后重试",
+      "output": "",
+      "artifacts": []
+    }
+  ],
+  "checks": [],
+  "passed": false,
+  "error": "任务超过执行时限，请缩小任务范围后重试",
+  "finishedAt": "2026-09-28T06:54:56.839Z"
+}

@@ -32,9 +32,9 @@ const tables = [
   "team_invites",
   "projects",
   "models",
-  "schedules",
   "execution_devices",
   "workspace_catalog",
+  "schedules",
   "tasks",
   "execution_calls",
   "task_tool_permissions",
@@ -306,7 +306,7 @@ export async function restoreBackup(
     // Allow only known additive migrations; compare column identities, not the
     // physical ALTER order (fresh and upgraded PostgreSQL databases differ).
     const additions: Record<string, Record<string, unknown>> = {
-      schedules: { last_error: null, last_attempt: null },
+      schedules: { last_error: null, last_attempt: null, workspace_id: null, waiting_for_device: false },
       tasks: { agent_state: {}, workspace_id: null, permission_mode: "default" }, models: { options: {}, request_headers: "" }, users: { recovery_hash: null },
       files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null, device_id: null, execution_workspace_id: null },
       workspace_catalog: { execution_target: 'cloud', device_id: null },
@@ -356,7 +356,7 @@ export async function restoreBackup(
             row.status = "interrupted";
             row.error = "从备份恢复，请检查后继续执行";
           }
-          if (table === "schedules") row.enabled = false;
+          if (table === "schedules") { row.enabled = false; row.waiting_for_device = false; }
           if (
             Object.keys(row).sort().join() !==
             columns
