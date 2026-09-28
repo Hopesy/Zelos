@@ -20,6 +20,23 @@ export interface ExecutionState {
     percent: number | null;
   };
 }
+export interface SkillResourceView {
+  name: string;
+  path: string;
+  checksum: string;
+  files: number;
+  manualOnly: boolean;
+}
+export interface DocumentReviewView {
+  source: string;
+  sha256?: string;
+  totalPages?: number;
+  renderedPages?: number[];
+  passed: boolean;
+  visualInput?: boolean;
+  files?: { id: string; name: string }[];
+  error?: string;
+}
 export interface Diagnostic {
   text: string;
   truncated?: boolean;
@@ -37,6 +54,7 @@ export interface FileChange {
   lines: { kind: string; text: string }[];
 }
 export interface AgentToolView {
+  executionTarget?: "desktop" | "cloud";
   awaitingApproval?: boolean;
   id: string;
   name: string;

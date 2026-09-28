@@ -14,9 +14,11 @@ import { ProjectsService } from "./projects.js";
 import { DocumentsService } from "./documents.js";
 import { workspacePath } from "./workspace.js";
 import { taskWorkspaceRoot } from "./workspace-catalog.js";
+import { DeviceExecution } from "./device-execution.js";
+import { z } from "zod";
 
 export const fileColumns =
-  "id,project_id,task_id,name,size,mime,kind,starred,created,search_status,search_error,relative_path,artifact_key,version,content_hash";
+  "id,project_id,task_id,name,size,mime,kind,starred,created,search_status,search_error,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id";
 @Injectable()
 export class FilesService {
   constructor(
@@ -24,6 +26,7 @@ export class FilesService {
     @Inject(Config) private config: Config,
     @Inject(ProjectsService) private projects: ProjectsService,
     @Inject(DocumentsService) private documents: DocumentsService,
+    @Inject(DeviceExecution) private devices: DeviceExecution,
   ) {}
   list(owner: string) {
     return this.db.rows(
@@ -91,12 +94,57 @@ export class FilesService {
     }
   }
   async content(owner: string, id: string) {
-    const file = await this.get(owner, id);
+    const file = await this.materialize(owner, id);
     return this.documents.read(file.path, file.name);
+  }
+  async registerLocal(task: any, info: unknown, kind = "artifact") {
+    const parsed = z.object({ path: z.string().min(1).max(240), name: z.string().min(1).max(180), size: z.number().int().min(0).max(128 * 1024 * 1024), hash: z.string().regex(/^[a-f0-9]{64}$/) }).parse(info);
+    if (parsed.path.split(/[\\/]/).some(p => !p || p === "." || p === ".." || /[:\x00-\x1f]/.test(p))) throw new BadRequestException("本机成果路径无效");
+    const target = await this.devices.target(task.owner_id, task.workspace_id);
+    const key = createHash("sha256").update(JSON.stringify([task.owner_id, task.workspace_id, parsed.path])).digest("hex");
+    return this.db.transaction(async tx => {
+      await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [task.owner_id]);
+      // Deduplicate only the latest revision. Returning an older matching hash
+      // after A → B → A would make the sidebar and completion verifier still
+      // treat B as the newest file, even though the device now contains A.
+      const existing = (await tx.query(`SELECT ${fileColumns} FROM files WHERE artifact_key=$1 AND device_id=$2 ORDER BY version DESC LIMIT 1`, [key, target.device_id])).rows[0];
+      if (existing?.task_id === task.id && existing.content_hash === parsed.hash) return existing;
+      const version = Number((await tx.query("SELECT COALESCE(MAX(version),0)+1 AS n FROM files WHERE artifact_key=$1", [key])).rows[0].n);
+      return (await tx.query(`INSERT INTO files(id,owner_id,project_id,task_id,name,path,size,kind,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id,search_status) VALUES($1,$2,$3,$4,$5,'',$6,$7,$8,$9,$10,$11,$12,$13,'unsupported') RETURNING ${fileColumns}`, [randomUUID(), task.owner_id, task.project_id || null, task.id, parsed.name, parsed.size, kind, parsed.path, key, version, parsed.hash, target.device_id, task.workspace_id])).rows[0];
+    });
+  }
+  async verify(file: any) {
+    if (!file.device_id) {
+      const info = await lstat(file.path);
+      if (!info.isFile() || info.isSymbolicLink() || info.size !== Number(file.size)) throw Error("成果文件校验失败");
+      return info.size;
+    }
+    const info = await this.devices.call(file.owner_id, { id: randomUUID(), taskId: file.task_id || file.id, runId: "artifact-verify", workspaceId: file.execution_workspace_id, tool: "stat_file", args: { path: file.relative_path, hash: file.content_hash } });
+    if (info.size !== Number(file.size)) throw Error("本机成果大小已变化");
+    return info.size;
+  }
+  async bytes(owner: string, id: string) {
+    const file = await this.get(owner, id);
+    if (!file.device_id) return readFile(file.path);
+    const info = await this.devices.call(file.owner_id, { id: randomUUID(), taskId: file.task_id || file.id, runId: "artifact-export", workspaceId: file.execution_workspace_id, tool: "export_file", args: { path: file.relative_path, hash: file.content_hash } });
+    const bytes = Buffer.from(info.base64, "base64");
+    if (bytes.length !== Number(file.size) || createHash("sha256").update(bytes).digest("hex") !== file.content_hash) throw new BadRequestException("本机成果校验失败");
+    return bytes;
+  }
+  // Called only by explicit preview/download/share flows. Registration and Agent
+  // completion store metadata, and never silently upload a local workspace.
+  async materialize(owner: string, id: string) {
+    const file = await this.get(owner, id);
+    if (!file.device_id) return file;
+    const bytes = await this.bytes(owner, id), path = resolve(this.config.dataDir, "local-previews", file.id);
+    await mkdir(resolve(path, ".."), { recursive: true });
+    await writeFile(path, bytes, { mode: 0o600 });
+    return { ...file, path };
   }
   async location(owner: string, id: string) {
     const file = await this.get(owner, id);
     const result = { name: file.name, size: file.size, version: file.version, contentHash: file.content_hash, workspacePath: null as string | null };
+    if (file.device_id) return { ...result, deviceId: file.device_id, workspaceId: file.execution_workspace_id, relativePath: file.relative_path };
     if (process.env.NODE_ENV !== "desktop" || !file.relative_path || !file.task_id) return result;
     const task = await this.db.one("SELECT id,owner_id,workspace_id FROM tasks WHERE id=$1", [file.task_id]);
     if (!task) return result;
@@ -132,7 +180,7 @@ export class FilesService {
         value.starred ?? file.starred,
         value.name ?? file.name,
         file.size,
-        value.content !== undefined || value.name !== undefined,
+        !file.device_id && (value.content !== undefined || value.name !== undefined),
         file.content_hash,
       ],
     );
@@ -143,11 +191,13 @@ export class FilesService {
       id,
       file.owner_id,
     ]);
-    await rm(file.path, { force: true });
+    if (!file.device_id) await rm(file.path, { force: true });
+    else await rm(resolve(this.config.dataDir, "local-previews", file.id), { force: true });
     return { ok: true };
   }
   async reindex(owner: string, id: string) {
-    await this.get(owner, id, true);
+    const file = await this.get(owner, id, true);
+    if (file.device_id) throw new BadRequestException("本机成果不自动上传建立云端索引");
     return this.db.one(`UPDATE files SET search_revision=search_revision+1,search_text='',search_status='pending',search_error=NULL WHERE id=$1 RETURNING ${fileColumns}`, [id]);
   }
 }

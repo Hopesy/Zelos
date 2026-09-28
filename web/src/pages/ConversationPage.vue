@@ -18,7 +18,7 @@ import WorkspacePreview from "@/components/WorkspacePreview.vue";
 import ConversationBranches from "@/components/ConversationBranches.vue";
 import ConversationMessage from "@/components/ConversationMessage.vue";
 import AgentQuestion from "@/components/AgentQuestion.vue";
-import type { ExecutionState, AgentToolView } from "@/lib/agent-types";
+import type { ExecutionState, AgentToolView, DocumentReviewView } from "@/lib/agent-types";
 type TaskEvent = { id: string; type: string; data: any };
 type Detail = Task & {
   messages: { id: string; role: string; content: string }[];
@@ -105,6 +105,7 @@ const steering = ref(""),
 let steeringKey = crypto.randomUUID(),
   resumeKey = crypto.randomUUID();
 const toolLabels: Record<string, string> = {
+  read: "读取本机文件", write: "写入本机文件", edit: "编辑本机文件", ls: "列出本机目录", find: "查找本机文件", grep: "搜索本机内容", bash: "运行本机 Bash", powershell: "运行本机 PowerShell", publish_file: "登记本机成果",
   ask_user: "等待补充信息",
   render_artifact: "渲染检查成果",
   inspect_preview: "检查项目预览",
@@ -169,6 +170,27 @@ const displayedRunning = computed(
     (!selectedRun.value ||
       selectedRun.value === task.value?.agent_state?.runId),
 );
+const skillResources = computed(() =>
+  task.value?.events.find(event => event.type === "skills_ready" && event.data.runId === displayedState.value?.runId)?.data.skills || [],
+);
+const documentReviews = computed(() => {
+  const reviews = new Map<string, DocumentReviewView>();
+  for (const event of task.value?.events || []) {
+    if (event.type !== 'artifact_review' || event.data.runId !== displayedState.value?.runId) continue;
+    const current = event.data as DocumentReviewView, previous = reviews.get(current.source);
+    if (!current.totalPages && current.passed !== false) continue;
+    if (previous && previous.sha256 === current.sha256 && current.passed && previous.passed) {
+      const pages = new Map(previous.renderedPages?.map((page, i) => [page, previous.files?.[i]]));
+      current.renderedPages?.forEach((page, i) => pages.set(page, current.files?.[i]));
+      reviews.set(current.source, { ...current, renderedPages: [...pages.keys()], files: [...pages.values()].filter((file): file is { id: string; name: string } => !!file) });
+    } else reviews.set(current.source, { ...current });
+  }
+  return [...reviews.values()];
+});
+function openReviewFile(id: string) {
+  const file = task.value?.files.find(file => file.id === id);
+  if (task.value && file) artifacts.open(task.value.id, file);
+}
 const tools = computed(() => {
   const records = new Map<string, AgentToolView>();
   for (const event of task.value?.events || []) {
@@ -560,6 +582,9 @@ onBeforeUnmount(() => {
                 :running="displayedRunning"
                 :queued="task.status === 'queued' && displayedRunning"
                 :tools="tools"
+                :skill-resources="skillResources"
+                :document-reviews="documentReviews"
+                @open-file="openReviewFile"
                 :runs="runs"
                 :selected-run="selectedRun"
                 @select-run="selectedRun = $event"
@@ -583,6 +608,9 @@ onBeforeUnmount(() => {
               :running="displayedRunning"
               :queued="task.status === 'queued' && displayedRunning"
               :tools="tools"
+              :skill-resources="skillResources"
+              :document-reviews="documentReviews"
+              @open-file="openReviewFile"
               :runs="runs"
               :selected-run="selectedRun"
               @select-run="selectedRun = $event"

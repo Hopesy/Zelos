@@ -35,6 +35,7 @@ await clean(join(service, 'dist'));
 await cp(join(root, 'server', 'dist'), join(service, 'dist'), { recursive: true, filter: path => !path.endsWith('.map') });
 await copyFile(join(root, 'desktop', 'server-entry.mjs'), join(service, 'desktop-entry.mjs'));
 await copyFile(process.execPath, join(runtime, 'node.exe'));
+await import('./prepare-executor-tools.mjs');
 await writeFile(join(runtime, 'version.txt'), `${process.version} (${process.platform}-${process.arch})\n`);
 // Ship the exact Node release's third-party license notices beside its binary.
 if (!await stat(join(runtime, 'LICENSE.txt')).catch(() => false) || previous !== hash) {

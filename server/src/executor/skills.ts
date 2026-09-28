@@ -1,0 +1,78 @@
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile, lstat, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { skillPackageSchema, validateSkillFiles, skillChecksum } from "../skill-bundle.js";
+import type { DeviceCall } from "../device-execution.js";
+
+type Guard = (path: string, write?: boolean) => Promise<string>;
+type PinnedSkill = { name: string; checksum: string; path: string; files: { path: string; hash: string; size: number }[] };
+const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
+
+/** Run manifests live in private executor state, outside the granted directory. */
+export class LocalSkills {
+  constructor(private stateDir: string) {}
+  private manifest(call: DeviceCall) {
+    return join(this.stateDir, "skills", hash(JSON.stringify([call.workspaceId, call.taskId, call.runId])) + ".json");
+  }
+  private async load(call: DeviceCall): Promise<PinnedSkill[]> {
+    return readFile(this.manifest(call), "utf8").then(JSON.parse).catch((error: any) => { if (error.code !== "ENOENT") throw error; return []; });
+  }
+  private async verify(skill: PinnedSkill, guard: Guard, signal: AbortSignal, base = skill.path) {
+    for (const file of skill.files) {
+      signal.throwIfAborted();
+      try {
+        const path = await guard(`${base}/${file.path}`), stat = await lstat(path);
+        if (!stat.isFile() || stat.size !== file.size || hash(await readFile(path)) !== file.hash) throw Error("内容变化");
+      } catch (error) {
+        signal.throwIfAborted();
+        throw Error(`技能 ${skill.name} 的固定版本缺失或被修改：${file.path}。请恢复文件或重新发起任务，不能继续使用变更后的脚本。`);
+      }
+    }
+  }
+  async verifyRun(call: DeviceCall, guard: Guard, signal: AbortSignal) {
+    for (const skill of await this.load(call)) await this.verify(skill, guard, signal);
+  }
+  async install(call: DeviceCall, guard: Guard, signal: AbortSignal) {
+    if (!/^[a-f0-9-]{36}$/i.test(call.runId)) throw Error("技能运行标识无效");
+    const bundle = skillPackageSchema.parse(call.args);
+    validateSkillFiles(bundle.files);
+    const checksum = skillChecksum(bundle.files);
+    if (checksum !== call.args.checksum) throw Error("技能包校验失败");
+    const path = `.zelos-input/skills/${call.runId}/${bundle.name}`;
+    const skills = await this.load(call), previous = skills.find(skill => skill.name === bundle.name);
+    if (previous && previous.checksum !== checksum) throw Error("运行中的技能版本已固定，不能覆盖");
+    if (!previous && skills.length >= 30) throw Error("每次运行最多 30 个技能包");
+    const pinned: PinnedSkill = { name: bundle.name, checksum, path, files: bundle.files.map(file => { const bytes = Buffer.from(file.data, "base64"); return { path: file.path, hash: hash(bytes), size: bytes.length }; }) };
+    const target = await guard(path, true);
+    const exists = await lstat(target).then(() => true).catch((error: any) => { if (error.code !== "ENOENT") throw error; return false; });
+    if (previous || exists) await this.verify(pinned, guard, signal);
+    else {
+      // A package is visible only after every file has been checked. Never merge
+      // an updated package into an existing run's directory.
+      const staging = `${path}.staging-${randomUUID()}`;
+      await mkdir(await guard(staging, true), { recursive: true });
+      try {
+        for (const file of bundle.files) {
+          signal.throwIfAborted();
+          const destination = await guard(`${staging}/${file.path}`, true);
+          await mkdir(await guard(dirname(destination), true), { recursive: true });
+          await writeFile(await guard(destination, true), Buffer.from(file.data, "base64"), { flag: "wx" });
+        }
+        await this.verify(pinned, guard, signal, staging);
+        signal.throwIfAborted();
+        await rename(await guard(staging), await guard(path, true));
+      } finally {
+        // guard resolves and checks that recursive cleanup stays inside the grant.
+        await rm(await guard(staging, true), { recursive: true, force: true });
+      }
+    }
+    if (!previous) {
+      const manifest = this.manifest(call), temp = manifest + "." + randomUUID() + ".tmp";
+      await mkdir(dirname(manifest), { recursive: true });
+      await writeFile(temp, JSON.stringify([...skills, pinned]), { flag: "wx", mode: 0o600 });
+      await rename(temp, manifest);
+    }
+    const baseDir = await guard(path);
+    return { name: bundle.name, checksum, path: path + "/SKILL.md", baseDir, filePath: await guard(path + "/SKILL.md"), files: bundle.files.length };
+  }
+}

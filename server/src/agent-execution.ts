@@ -49,6 +49,7 @@ const text = (value: unknown) => ({
 });
 const mutations = new Set([
   "write_file",
+  "write", "edit", "bash", "powershell",
   "create_document",
   "create_spreadsheet",
   "create_presentation",
@@ -81,6 +82,7 @@ export class AgentExecution {
     policy: AgentPolicy,
     private emit: (type: string, data: unknown) => Promise<void>,
     private abort: () => void,
+    private verifyFile?: (file: any) => Promise<number>,
   ) {
     const previous = task.agent_state;
     this.state = {
@@ -242,12 +244,20 @@ export class AgentExecution {
               );
           }
           const files = await this.db.rows(
-            "SELECT id,name,path,size,created,artifact_key FROM files WHERE task_id=$1 AND kind='artifact' ORDER BY created DESC",
+            "SELECT * FROM files WHERE task_id=$1 AND kind='artifact' ORDER BY created DESC,version DESC",
             [this.task.id],
           );
           const verified: { id: string; name: string; size: number }[] = [];
+          const localVersions = new Set<string>();
           for (const file of files) {
+            if (file.device_id && localVersions.has(file.artifact_key)) continue;
+            if (file.device_id) localVersions.add(file.artifact_key);
             try {
+              if (this.verifyFile) {
+                const size = await this.verifyFile(file);
+                verified.push({ id: file.id, name: file.name, size });
+                continue;
+              }
               const stat = await lstat(file.path);
               if (
                 !stat.isFile() ||
@@ -352,6 +362,7 @@ export class AgentExecution {
         } catch (e) {
           if (["render_artifact", "inspect_preview"].includes(tool.name))
             await this.emit("artifact_review", {
+              runId: this.state.runId,
               source:
                 tool.name === "inspect_preview"
                   ? "workspace-preview"
@@ -360,7 +371,7 @@ export class AgentExecution {
               error: "渲染检查未成功，请修复后重新检查",
             });
           if (mutations.has(tool.name))
-            await this.emit("tool_receipt", { ...receipt, status: "failed" });
+            await this.emit("tool_receipt", { ...receipt, status: (e as any)?.code === "EXECUTION_UNCERTAIN" ? "started" : "failed" });
           throw e;
         }
       },

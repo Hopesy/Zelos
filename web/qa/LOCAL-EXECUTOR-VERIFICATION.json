@@ -1,0 +1,88 @@
+{
+  "verifiedAt": "2026-09-28T06:08:08.874Z",
+  "sdk": "0.87.1",
+  "tests": {
+    "frontend": {
+      "passed": 12,
+      "failed": 0
+    },
+    "backend": {
+      "passed": 196,
+      "failed": 0
+    },
+    "packagedDesktop": {
+      "passed": 13,
+      "checks": [
+        "Bundled Node, native canvas, Pi SDK and PGlite load without system dependencies",
+        "Package excludes source .env, credentials and user database",
+        "Packaged executable starts its backend and serves the built frontend",
+        "Account creation, workspace, project, file upload and download work",
+        "Packaged Pi agent calls real write/read tools and completes a persisted task using a local protocol fixture",
+        "Artifact delivery events, exact local file locations and local-only share availability work in the package",
+        "Cloud client mode connects to the configured service without starting another backend",
+        "Packaged document worker generates native DOCX/XLSX/PPTX/PDF, extracts/searches locally and performs offline OCR",
+        "Packaged native skill slash command loads pinned resources in the local directory and reads the actual bundled reference",
+        "Packaged executor uses the verified on-demand LibreOffice engine, converts a real DOCX and renders a local page with persisted review metadata",
+        "Packaged local executor registers a native directory grant, runs Pi write/read/find over WebSocket, resolves artifacts and revokes the grant",
+        "Exit shuts down the child process and releases the database lock",
+        "Immediate restart preserves account, workspaces, files and completed agent tasks"
+      ]
+    }
+  },
+  "scenarios": [
+    "whole native Pi tools execute in a separate Node process over authenticated WebSocket",
+    "native truncation, image MIME, edit argument preparation and diff",
+    "file version conflicts, directory traversal and junction rejection",
+    "cancel, native shell timeout, full log continuation",
+    "reconnect receipt replay without repeated command effects",
+    "artifact metadata, download, immutable share and local location",
+    "local workspace preserved across conversation branches",
+    "device metadata preserved by offline backup and restore",
+    "packaged directory grant and revocation; credentials absent from persisted desktop config",
+    "local document generation and extraction use real DOCX/XLSX/PPTX/PDF bytes",
+    "local document source snapshots, cancellation, private snapshot cleanup and content hash cache invalidation",
+    "offline English OCR, character pagination, page locations and explicit 10-of-11-page truncation",
+    "cloud Pi document task stores device metadata; document preview explicitly transfers selected bytes",
+    "A → B → A artifact updates create a new latest revision instead of reusing an old record",
+    "native skill packages synchronized into per-run local directories with stable content checksums",
+    "skill references and approved scripts executed by the actual separate local worker, with no cloud cwd in the model prompt",
+    "automatic skill catalog, manual-only slash command, steer and followUp keep the pinned version after update and disable",
+    "skill path, encoding, checksum and junction validation; resource tamper detection survives restart and install receipt replay",
+    "packaged skill expansion and grep read the actual bundled reference from the native directory grant",
+    "official LibreOffice 26.2.6 MSI downloaded, SHA-256 verified and administratively extracted into private local data without system installation",
+    "real DOCX/XLSX/PPTX conversion to PDF, actual page PNG rendering, source preservation and bounded per-run conversion cache",
+    "page range validation, cancellation and native process timeout, output version conflicts, macro and external relationship rejection",
+    "actual cloud Pi and packaged executor render locally; review events contain page and file metadata; image blocks reach only vision-enabled models",
+    "on-demand engine download corruption and cancellation leave no activated runtime, and concurrent requests share one installation"
+  ],
+  "limitations": [
+    "Deterministic local model protocol fixture; no live external model or public-network load test",
+    "Native dialog responses simulated for a known test directory in package verification",
+    "HTML rendering and long-running previews have not been migrated to the local toolset",
+    "Office generators create complete documents from structured input; no fidelity-preserving edits of arbitrary existing documents",
+    "OCR processes at most the first 10 PDF pages and reports truncation",
+    "Shell runs with local user permissions after explicit approval, not an OS sandbox",
+    "Skill snapshots check original files before tools and after shell approval; no OS sandbox or elimination of filesystem races; old snapshots have no automatic retention policy",
+    "Office engine is an on-demand dependency (356 MiB download, 2 GB recommended free space); installed engine used in real conversion tests and linked only into isolated QA profiles",
+    "Legacy DOC/XLS/PPT, encrypted files, macros, embedded objects, external resources and cross-family conversions are unsupported; LibreOffice layout and formula recalculation may differ from Microsoft Office",
+    "At most 5 pages per render call, page indices 1-200, max image edge 1568 pixels; successful rendering is not automatic visual quality approval",
+    "Native Office engine uses an isolated profile and disables macros/active content, but is not an OS sandbox or a guarantee against malicious document parser vulnerabilities"
+  ],
+  "installer": {
+    "path": "release/Zelos-0.1.0-win-x64-setup.exe",
+    "bytes": 348970640,
+    "sha256": "1859f1ee87ade8e6368a9bc093ceb90ff9fa9129112f310e42146c8405c711e5"
+  },
+  "documentEngine": {
+    "version": "26.2.6",
+    "platform": "win32-x64",
+    "url": "https://download.documentfoundation.org/libreoffice/stable/26.2.6/win/x86_64/LibreOffice_26.2.6_Win_x86-64.msi",
+    "mirrors": [
+      "https://mirrors.nju.edu.cn/tdf/libreoffice/stable/26.2.6/win/x86_64/LibreOffice_26.2.6_Win_x86-64.msi"
+    ],
+    "bytes": 373252096,
+    "sha256": "f9877032fd908beb9c0ddf06df4af5c2e85f419c42e14876c4cce5aae5fb2660",
+    "source": "https://download.documentfoundation.org/libreoffice/stable/26.2.6/win/x86_64/LibreOffice_26.2.6_Win_x86-64.msi.mirrorlist",
+    "license": "https://www.libreoffice.org/about-us/licenses"
+  }
+}

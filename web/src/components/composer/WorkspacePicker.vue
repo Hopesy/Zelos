@@ -26,6 +26,22 @@ const zelos = useZelos(),
   error = ref("");
 const folderInput = ref<HTMLInputElement | null>(null),
   folderFiles = ref<File[]>([]);
+const desktop = window.zelosDesktop?.execution;
+async function localFolder() {
+  emit("update:open", false);
+  if (!zelos.requireLogin() || !desktop || busy.value) return;
+  busy.value = true;
+  try {
+    const workspace = await desktop.chooseWorkspace();
+    if (workspace) { zelos.workspaces.unshift(workspace); select(workspace.id); zelos.notify("已授权本机工作空间，文件在本机执行"); }
+  } catch (error) { zelos.notify((error as Error).message); }
+  finally { busy.value = false; }
+}
+async function revokeLocal() {
+  if (!selected.value || !desktop) return;
+  try { await desktop.revokeWorkspace(selected.value.id); select(""); zelos.workspaces = await api<Workspace[]>("/workspaces"); zelos.notify("已撤销本机目录授权"); }
+  catch (error) { zelos.notify((error as Error).message); }
+}
 const selected = computed(() =>
   zelos.workspaces.find((space) => space.id === props.modelValue),
 );
@@ -40,6 +56,7 @@ watch(
   () => props.open,
   (open) => {
     if (!open) query.value = "";
+    else if (zelos.authenticated) void api<Workspace[]>("/workspaces").then(spaces => { zelos.workspaces = spaces; }).catch(() => {});
   },
 );
 watch(
@@ -186,10 +203,10 @@ async function save() {
             :aria-pressed="modelValue === space.id"
             @click="select(space.id)"
           >
-            <Icon name="Folder" :size="16" /><span :title="space.name">{{
+            <Icon :name="space.execution_target === 'desktop' ? 'Monitor' : 'Folder'" :size="16" /><span :title="space.name">{{
               space.name
             }}</span
-            ><Icon
+            ><small class="workspace-location" :class="{ offline: space.execution_target === 'desktop' && !space.online }">{{ space.execution_target === 'desktop' ? (space.online ? '本机 · 在线' : '本机 · 离线') : '云端' }}</small><Icon
               v-if="modelValue === space.id"
               name="Check"
               :size="14"
@@ -205,11 +222,15 @@ async function save() {
           </p>
         </div>
         <div class="composer-menu-divider" />
+        <button v-if="desktop" type="button" class="composer-menu-item" :disabled="busy" @click="localFolder">
+          <Icon name="Monitor" :size="16" />选择本机工作目录
+        </button>
+        <button v-if="desktop && selected?.execution_target === 'desktop'" type="button" class="composer-menu-item" @click="revokeLocal"><Icon name="ShieldCheck" :size="16" />撤销本机目录授权</button>
         <button type="button" class="composer-menu-item" @click="create">
-          <Icon name="Plus" :size="16" />新建工作空间
+          <Icon name="Plus" :size="16" />新建云端工作空间
         </button>
         <button type="button" class="composer-menu-item" @click="chooseFolder">
-          <Icon name="FolderUp" :size="16" />导入本地文件夹
+          <Icon name="FolderUp" :size="16" />上传文件夹到云端
         </button>
         <template v-if="modelValue"
           ><div class="composer-menu-divider" />
@@ -301,3 +322,7 @@ async function save() {
     </form>
   </Modal>
 </template>
+<style scoped>
+.workspace-location { margin-left: auto; white-space: nowrap; font-size: 10px; color: var(--muted-foreground); }
+.workspace-location.offline { color: #b17b38; }
+</style>

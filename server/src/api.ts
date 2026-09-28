@@ -472,7 +472,7 @@ export class ApiController {
         `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
       )
       .header("X-Content-Type-Options", "nosniff")
-      .send(createReadStream(file.path));
+      .send(file.device_id ? await this.files.bytes(req.user.id, id) : createReadStream(file.path));
   }
   @Patch("files/:id") editFile(
     @Req() req: Request,

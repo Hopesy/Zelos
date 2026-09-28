@@ -1,0 +1,462 @@
+{
+  "auditedAt": "2026-09-28T01:26:33.469Z",
+  "codingAgentVersion": "0.87.1",
+  "agentCoreVersion": "0.87.1",
+  "sourceRoot": "C:\\Users\\zhouh\\Downloads\\pi-main\\pi-main",
+  "sourceVersions": {
+    "coding-agent": "0.87.1",
+    "agent": "0.87.1"
+  },
+  "limits": {
+    "maxLines": 2000,
+    "maxBytes": 51200
+  },
+  "toolSchemaSha256": "cefb1d5b0089df0dc28128197ad471c68c625e6cfbefe678385e36c94cd66ee6",
+  "tools": [
+    {
+      "name": "read",
+      "description": "Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the file to read (relative or absolute)"
+          },
+          "offset": {
+            "type": "number",
+            "description": "Line number to start reading from (1-indexed)"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of lines to read"
+          }
+        }
+      },
+      "constrainedSampling": {
+        "type": "json_schema",
+        "strict": "prefer"
+      },
+      "prepareArguments": false,
+      "executionMode": "inherit-agent-default",
+      "promptSnippet": "Read file contents",
+      "promptGuidelines": [
+        "Use read to examine files instead of cat or sed."
+      ],
+      "hasCallRenderer": true,
+      "hasResultRenderer": true
+    },
+    {
+      "name": "write",
+      "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "path",
+          "content"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the file to write (relative or absolute)"
+          },
+          "content": {
+            "type": "string",
+            "description": "Content to write to the file"
+          }
+        }
+      },
+      "constrainedSampling": {
+        "type": "json_schema",
+        "strict": "prefer"
+      },
+      "prepareArguments": false,
+      "executionMode": "inherit-agent-default",
+      "promptSnippet": "Create or overwrite files",
+      "promptGuidelines": [
+        "Use write only for new files or complete rewrites."
+      ],
+      "hasCallRenderer": true,
+      "hasResultRenderer": true
+    },
+    {
+      "name": "edit",
+      "description": "Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "path",
+          "edits"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path to the file to edit (relative or absolute)"
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "oldText",
+                "newText"
+              ],
+              "properties": {
+                "oldText": {
+                  "type": "string",
+                  "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
+                },
+                "newText": {
+                  "type": "string",
+                  "description": "Replacement text for this targeted edit."
+                }
+              }
+            },
+            "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
+          }
+        }
+      },
+      "constrainedSampling": {
+        "type": "json_schema",
+        "strict": "prefer"
+      },
+      "prepareArguments": true,
+      "executionMode": "inherit-agent-default",
+      "promptSnippet": "Make precise file edits with exact text replacement, including multiple disjoint edits in one call",
+      "promptGuidelines": [
+        "Use edit for precise changes (edits[].oldText must match exactly)",
+        "When changing multiple separate locations in one file, use one edit call with multiple entries in edits[] instead of multiple edit calls",
+        "Each edits[].oldText is matched against the original file, not after earlier edits are applied. Do not emit overlapping or nested edits. Merge nearby changes into one edit.",
+        "Keep edits[].oldText as small as possible while still being unique in the file. Do not pad with large unchanged regions."
+      ],
+      "hasCallRenderer": true,
+      "hasResultRenderer": true
+    },
+    {
+      "name": "bash",
+      "description": "Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Shell command to execute"
+          },
+          "timeout": {
+            "type": "number",
+            "description": "Timeout in seconds (optional, no default timeout)"
+          }
+        }
+      },
+      "constrainedSampling": {
+        "type": "json_schema",
+        "strict": "prefer"
+      },
+      "prepareArguments": false,
+      "executionMode": "inherit-agent-default",
+      "promptSnippet": "Execute bash commands (ls, grep, find, etc.)",
+      "promptGuidelines": [
+        "You can inspect PI_* environment variables for current model and session details."
+      ],
+      "hasCallRenderer": true,
+      "hasResultRenderer": true
+    },
+    {
+      "name": "powershell",
+      "description": "Execute a PowerShell command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Shell command to execute"
+          },
+          "timeout": {
+            "type": "number",
+            "description": "Timeout in seconds (optional, no default timeout)"
+          }
+        }
+      },
+      "constrainedSampling": {
+        "type": "json_schema",
+        "strict": "prefer"
+      },
+      "prepareArguments": false,
+      "executionMode": "inherit-agent-default",
+      "promptSnippet": "Execute PowerShell commands",
+      "promptGuidelines": [
+        "You can inspect PI_* environment variables for current model and session details."
+      ],
+      "hasCallRenderer": true,
+      "hasResultRenderer": true
+    },
+    {
+      "name": "grep",
+      "description": "Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore. Output is truncated to 100 matches or 50KB (whichever is hit first). Long lines are truncated to 500 chars.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "pattern"
+        ],
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "Search pattern (regex or literal string)"
+          },
+          "path": {
+            "type": "string",
+            "description": "Directory or file to search (default: current directory)"
+          },
+          "glob": {
+            "type": "string",
+            "description": "Filter files by glob pattern, e.g. '*.ts' or '**/*.spec.ts'"
+          },
+          "ignoreCase": {
+            "type": "boolean",
+            "description": "Case-insensitive search (default: false)"
+          },
+          "literal": {
+            "type": "boolean",
+            "description": "Treat pattern as literal string instead of regex (default: false)"
+          },
+          "context": {
+            "type": "number",
+            "description": "Number of lines to show before and after each match (default: 0)"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of matches to return (default: 100)"
+          }
+        }
+      },
+      "constrainedSampling": null,
+      "prepareArguments": false,
+      "executionMode": "inherit-agent-default",
+      "promptSnippet": "Search file contents for patterns (respects .gitignore)",
+      "promptGuidelines": [],
+      "hasCallRenderer": true,
+      "hasResultRenderer": true
+    },
+    {
+      "name": "find",
+      "description": "Search for files by glob pattern. Returns matching file paths relative to the search directory. Respects .gitignore. Output is truncated to 1000 results or 50KB (whichever is hit first).",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "pattern"
+        ],
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "Glob pattern to match files, e.g. '*.ts', '**/*.json', or 'src/**/*.spec.ts'"
+          },
+          "path": {
+            "type": "string",
+            "description": "Directory to search in (default: current directory)"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results (default: 1000)"
+          }
+        }
+      },
+      "constrainedSampling": null,
+      "prepareArguments": false,
+      "executionMode": "inherit-agent-default",
+      "promptSnippet": "Find files by glob pattern (respects .gitignore)",
+      "promptGuidelines": [],
+      "hasCallRenderer": true,
+      "hasResultRenderer": true
+    },
+    {
+      "name": "ls",
+      "description": "List directory contents. Returns entries sorted alphabetically, with '/' suffix for directories. Includes dotfiles. Output is truncated to 500 entries or 50KB (whichever is hit first).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Directory to list (default: current directory)"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of entries to return (default: 500)"
+          }
+        }
+      },
+      "constrainedSampling": null,
+      "prepareArguments": false,
+      "executionMode": "inherit-agent-default",
+      "promptSnippet": "List directory contents",
+      "promptGuidelines": [],
+      "hasCallRenderer": true,
+      "hasResultRenderer": true
+    }
+  ],
+  "files": [
+    {
+      "package": "coding-agent",
+      "path": "core/tools/read.js",
+      "sha256": "6be7949968968f42a17ccbe341008db3f061cc1d757b42ff1d269bb0d4cc66f1",
+      "sourceSha256": "297d26092979651091f44de8862a6fd55aaf59e7252f8fb8dd3d7cb3f9771518",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/write.js",
+      "sha256": "0e9daec15a5001cafe651db391aed63a463c346d29b60e6dc91ef09477fd22f5",
+      "sourceSha256": "2ee0a438c24cf83fefd733e349d55a21aa5b633c18934b2c80759fcf14b6f297",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/edit.js",
+      "sha256": "e2e7081b28b170eb11bdd8d4fc295c491d581364cd57ae0670f24031b4057265",
+      "sourceSha256": "31a368c14cf5437ecac157765660001b16063302d9bd746303d6d1b1dcb5625d",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/edit-diff.js",
+      "sha256": "fadc87523d52babf246967a1f1b921e621eb4437e50c50f8426c46cec3f05071",
+      "sourceSha256": "f85a9809eb44b9828236050cf38a8e45933e5cfd583a186e9a0e55a664dd3e8d",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/bash.js",
+      "sha256": "8acde89e7e1ad7ab013ccbf4b2cbfe847422de46f9451ca796f889ab37fee307",
+      "sourceSha256": "3f43b6d80b460bd38334975bee2726b5438ee6e54bf52abdb6fc54400aad28d2",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/powershell.js",
+      "sha256": "329abae972d61c226cddf96c8469202168aa13449791ac4f8f1796347f8624f2",
+      "sourceSha256": "56645690718f03e6c5a19b574a74e3f28f0d0df7563fb226eeee5c88576aefad",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/grep.js",
+      "sha256": "641ae520a88c7eb86406d9a18880f31412cb41cdc15a7ee3e1da5de62979ca7c",
+      "sourceSha256": "88be3d00217d1a1caf8a9e7bb2b8d2e6d96edfa4b790c2cf76c746ab36b8841b",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/find.js",
+      "sha256": "cbb5e3a76e962899f833452ff26670c1fdbf333e7efdecb9953b07f6ebd14ed7",
+      "sourceSha256": "b06bcae6821a0e9fda1b63be613a7ce28eb0e66e1d01d16564e59e83f9ce10ea",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/ls.js",
+      "sha256": "8e06f1a42e48fcf447558686d8bb4defebcb80eb8e73c3483a7892643e1622a9",
+      "sourceSha256": "3d0a5457e4f5b9e9967c44608b76b060374d047e80d6871ecec4459b612cb6a3",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/truncate.js",
+      "sha256": "3a627a6407f3726aa56a9580548db230c20e4fee59b212ea3d12e2c45073f75d",
+      "sourceSha256": "104e61ea602c7f7894097b2771dad8c68de75c5a10ea6222e615c4ad144451c7",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/output-accumulator.js",
+      "sha256": "4fe5f89ce61446ec50da5ea26e9f66e34ed7d628df8563eda403b804a67af50a",
+      "sourceSha256": "c601ddd8e10934be6f3db30696eacba7b9544f2dd1648a5ec3c9935f0d4625c3",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/file-mutation-queue.js",
+      "sha256": "cd300f1ecae2b8d45a7c69011221f4f2e4e289865bf879df537c859889f26e5b",
+      "sourceSha256": "33cb06ac9bcdf32c8b84d9d12e33be44c503a7670f668e003a3262cd34294d11",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/path-utils.js",
+      "sha256": "76acb2622a7f4f54c871a553501340829580f0f9caad627e7dafb8aee8b449af",
+      "sourceSha256": "ab6f420d2388a41366113c17a25e356867820b87b02a169d044cfcf83e1997d3",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "core/tools/tool-definition-wrapper.js",
+      "sha256": "b08ccb77cf3664c3b42e5cee858e150925c0eedbaca397474c3af3de22030abd",
+      "sourceSha256": "98c04e593457dfefdc4160fa84c4e16f1a693adad21672bdf1fbfa4912ef2f8b",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "utils/image-process.js",
+      "sha256": "275b252679b76476d7f83042a9771c77d46321b9d7a3e20e1f8365b2eff2254e",
+      "sourceSha256": "fffb65fba877607644f8028c0f24aa6e74228e15427e112ee367e7983f2a79e5",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "utils/mime.js",
+      "sha256": "36bdb72fc40d809ab5f69e80ecd54651d4131661e92cf7dcec7b719f139badcf",
+      "sourceSha256": "561d5511a976cdf4fc2d1b2ac773b21820bbad62e954e39c473f77c46a77f0af",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "utils/paths.js",
+      "sha256": "09046a2443dfb6434e4c5c62656fb73edc33e776dc6cc35b785ef1dbf8483c93",
+      "sourceSha256": "a687cdb54b82216673fea5be1210c48e64ffa8398d64cfabf2bd7dba5c9d4210",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "utils/tool-result-images.js",
+      "sha256": "455ca6c514d0b3da8342e3538ff94864a6ac295e2746a5b983788f9f17791042",
+      "sourceSha256": "151a2c2a2724e4b09858218a0cb6c9c076fd987080c934597699ab3956a27cf6",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "utils/shell.js",
+      "sha256": "9874bbe8f6e26dd05029c3487d7789b160e92470696b2168424394f5dd00a34a",
+      "sourceSha256": "7ae7fe532fecdf90af48beeae1f0bb465f2f83123d5326e86a559fef4b1568c2",
+      "normalizedMatch": true
+    },
+    {
+      "package": "coding-agent",
+      "path": "utils/tools-manager.js",
+      "sha256": "28e24a2022460ed4e17ac10d0766984b878c4f69eb6286efed9382b958eb2963",
+      "sourceSha256": "cfd082080d10a6209d7994ac7829c29dbb39694bdf3fe549e907c28cfc506a17",
+      "normalizedMatch": true
+    },
+    {
+      "package": "agent",
+      "path": "agent-loop.js",
+      "sha256": "75da7290cd348c070328de834a810503d00fd5ff1ea2cc204786fb498bd046df",
+      "sourceSha256": "c3d99a5b0f24d1e7fde41cbeb2cd7a2f3559aa3e9c1df975abef21d7e0ecd189",
+      "normalizedMatch": true
+    },
+    {
+      "package": "agent",
+      "path": "agent.js",
+      "sha256": "3a890712a7a02fc29754a2af61b758cba43eec97d289e446cd7e432ed0093085",
+      "sourceSha256": "7024a3145a6ebc951a0f030164adb1dfb12d33d6e0dbbac15ef0efda49c87457",
+      "normalizedMatch": false
+    }
+  ],
+  "note": "Normalized source comparison is a build-output check, not a proof of behavioral equivalence. Run the contract tests as well."
+}

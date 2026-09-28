@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdtemp, mkdir, readdir, stat, unlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdtemp, mkdir, readdir, stat, unlink, symlink } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
+import executionModule from '../desktop/execution.cjs';
+import { officeInputs } from '../server/test/office-model.mjs';
+import officeRuntimeModule from '../desktop/office-runtime.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const exe = resolve(process.argv[2] || join(root, 'release', 'win-unpacked', 'Zelos.exe'));
@@ -15,7 +18,7 @@ await mkdir(qaRoot, { recursive: true });
 const profile = await mkdtemp(join(qaRoot, 'package-'));
 const checks = [];
 const checked = message => { checks.push(message); console.log('PASS', message); };
-let instance, cloud, cookie = '', base;
+let instance, cloud, executor, cookie = '', base;
 function launch(userData, serverUrl = '') {
   const env = { ...process.env, ZELOS_USER_DATA: userData, ZELOS_SERVER_URL: serverUrl, ZELOS_SMOKE_TEST: '1', ZELOS_SMOKE_KEEP_OPEN: '1' };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -64,8 +67,22 @@ const model = createServer(async (request, response) => {
     const input = JSON.parse(raw);
     const called = input.messages.flatMap(message => message.tool_calls || []).map(call => call.function.name);
     const call = (name, args) => ({ role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + randomUUID(), type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
-    const delta = !called.includes('write_file') ? call('write_file', { path: 'desktop-proof.md', content: '# Desktop verification\n\nPi package tools work.\n' })
-      : !called.includes('read_file') ? call('read_file', { path: 'desktop-proof.md' })
+    const local = input.tools.some(tool => tool.function.name === 'write'), write = local ? 'write' : 'write_file', read = local ? 'read' : 'read_file';
+    const skillText = input.messages.filter(message => message.role === 'user').map(message => typeof message.content === 'string' ? message.content : (message.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n')).join('\n');
+    const skillPath = skillText.match(/location="([^"\n]+SKILL.md)"/)?.[1];
+    const delta = !called.includes(write) ? call(write, { path: 'desktop-proof.md', content: '# Desktop verification\n\nPi package tools work.\n' })
+      : !called.includes(read) ? call(read, { path: 'desktop-proof.md' })
+      : local && !called.includes('find') ? call('find', { pattern: '*.md' })
+      : local && skillPath && !called.includes('grep') ? call('grep', { pattern: 'package-skill-reference-92', path: skillPath.replace(/SKILL.md$/, 'references/check.md') })
+      : local && !called.includes('create_document') ? call('create_document', officeInputs.docx)
+      : local && !called.includes('read_file') ? call('read_file', { path: officeInputs.docx.path })
+      : local && !called.includes('create_spreadsheet') ? call('create_spreadsheet', officeInputs.xlsx)
+      : local && !called.includes('search_file') ? call('search_file', { path: officeInputs.xlsx.path, query: '12800' })
+      : local && !called.includes('create_presentation') ? call('create_presentation', officeInputs.pptx)
+      : local && !called.includes('create_pdf') ? call('create_pdf', { path: '本机验收.pdf', title: '本机文档验收', content: '预算 12800 元。' })
+      : local && !called.includes('ocr_file') ? call('ocr_file', { path: 'scan.png', language: 'eng' })
+      : local && process.env.ZELOS_TEST_OFFICE_ROOT && !called.includes('convert_document') ? call('convert_document', { path: officeInputs.docx.path, format: 'pdf', outputPath: 'office-export.pdf' })
+      : local && !called.includes('render_artifact') ? call('render_artifact', { path: process.env.ZELOS_TEST_OFFICE_ROOT ? officeInputs.docx.path : '本机验收.pdf', pages: [1] })
       : !called.includes('finish_task') ? call('finish_task', { outcome: 'completed', summary: 'Desktop package verified.', checks: [{ label: 'Read back file', passed: true, evidence: 'read_file returned Pi package tools work.' }] })
       : { role: 'assistant', content: 'Desktop package verified.' };
     response.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -97,7 +114,7 @@ try {
   const file = await api('/files?projectId=' + project.id, 'POST', form);
   assert.equal(await api(`/files/${file.id}/download`), 'Desktop upload proof');
   checked('Account creation, workspace, project, file upload and download work');
-  await api('/models', 'POST', { provider: 'openai-completions', model: 'desktop-fixture', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: 'local-fixture-only' });
+  await api('/models', 'POST', { provider: 'openai-completions', model: 'desktop-fixture', baseUrl: `http://127.0.0.1:${model.address().port}/v1`, apiKey: 'local-fixture-only', options: { vision: true } });
   const task = await api('/tasks', 'POST', { prompt: 'Write desktop-proof.md and read it back to verify the desktop package.', workspaceId: workspace.id });
   let result;
   for (let i = 0; i < 120; i++) {
@@ -121,6 +138,62 @@ try {
   assert.equal(cloudReady.setupRequired, false);
   await stop(cloud); cloud = null;
   checked('Cloud client mode connects to the configured service without starting another backend');
+  const executorProfile = await mkdtemp(join(qaRoot, 'executor-')), localRoot = join(executorProfile, 'authorized-project');
+  await mkdir(localRoot);
+  if (process.env.ZELOS_TEST_OFFICE_ROOT) {
+    const engine = officeRuntimeModule.createOfficeRuntime(executorProfile);
+    await mkdir(dirname(engine.directory), { recursive: true });
+    await symlink(resolve(process.env.ZELOS_TEST_OFFICE_ROOT), engine.directory, 'junction');
+    assert.equal((await engine.status()).ready, true);
+  }
+  const scanFixture = spawnSync(join(resources, 'runtime', 'node.exe'), ['--input-type=module', '-e',
+    "import {createCanvas} from '@napi-rs/canvas'; import {writeFileSync} from 'node:fs'; const canvas=createCanvas(900,180),ctx=canvas.getContext('2d'); ctx.fillStyle='#fff';ctx.fillRect(0,0,900,180);ctx.fillStyle='#000';ctx.font='bold 64px Arial';ctx.fillText('LOCAL BUDGET 12800',20,110);writeFileSync(process.argv[1],canvas.toBuffer('image/png'));", join(localRoot, 'scan.png')],
+    { cwd: service, encoding: 'utf8', windowsHide: true, env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' } });
+  assert.equal(scanFixture.status, 0, scanFixture.stderr);
+  const windowFixture = { isDestroyed: () => false, webContents: { session: { fetch: (url, options) => fetch(url, { ...options, headers: { ...options.headers, cookie } }) } } };
+  executor = executionModule.createExecution({ dataRoot: executorProfile, resources, win: () => windowFixture, origin: () => base, log: console.log,
+    dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [localRoot] }), showMessageBox: async (_win, options) => {
+      // The test accepts only its known directory; it never approves arbitrary commands.
+      assert.equal(options.title, '授权本机工作空间'); assert.ok(options.detail.includes(localRoot)); return { response: 1 };
+    } },
+  });
+  const deviceSpace = await executor.chooseWorkspace();
+  for (let n = 0; n < 100 && !executor.status().online; n++) await delay(100);
+  assert.equal(executor.status().online, true);
+  const packageFile = (path, text) => ({ path, data: Buffer.from(text).toString('base64') });
+  const skill = await api('/skill-packages', 'POST', { name: 'desktop-check', files: [packageFile('SKILL.md', '---\nname: desktop-check\ndescription: Verify the desktop package\n---\nRead references/check.md before checking the package.'), packageFile('references/check.md', 'package-skill-reference-92')] });
+  const localTask = await api('/tasks', 'POST', { prompt: '/skill:desktop-check Generate and read desktop-proof.md on the authorized execution device.', workspaceId: deviceSpace.id });
+  let localResult;
+  for (let n = 0; n < 360; n++) { localResult = await api('/tasks/' + localTask.id); if (!['running', 'queued'].includes(localResult.status)) break; await delay(250); }
+  assert.equal(localResult.status, 'completed', localResult.error);
+  assert.match(await readFile(join(localRoot, 'desktop-proof.md'), 'utf8'), /Pi package tools work/);
+  assert.ok(localResult.events.some(event => event.type === 'tool_end' && event.data.name === 'find' && !event.data.error && JSON.stringify(event).includes('desktop-proof.md')));
+  const localMeta = await api(`/files/${localResult.files.find(file => file.name === 'desktop-proof.md').id}/location`);
+  assert.equal((await executor.localArtifact(localMeta)).path, join(localRoot, 'desktop-proof.md'));
+  for (const name of ['create_document', 'read_file', 'create_spreadsheet', 'search_file', 'create_presentation', 'create_pdf', 'ocr_file']) {
+    const event = localResult.events.find(event => event.type === 'tool_end' && event.data.name === name);
+    assert.ok(event && !event.data.error, name + ': ' + JSON.stringify(event)); assert.equal(event.data.executionTarget, 'desktop');
+  }
+  for (const kind of ['docx', 'xlsx', 'pptx']) assert.equal((await readFile(join(localRoot, officeInputs[kind].path))).subarray(0, 2).toString(), 'PK');
+  assert.equal((await readFile(join(localRoot, '本机验收.pdf'))).subarray(0, 4).toString(), '%PDF');
+  assert.ok(localResult.events.some(event => event.type === 'tool_end' && event.data.name === 'ocr_file' && JSON.stringify(event.data.output).includes('12800')));
+  checked('Packaged document worker generates native DOCX/XLSX/PPTX/PDF, extracts/searches locally and performs offline OCR');
+  const resourcesReady = localResult.events.find(event => event.type === 'skills_ready');
+  assert.equal(resourcesReady.data.skills[0].checksum, skill.checksum);
+  assert.match(await readFile(join(localRoot, resourcesReady.data.skills[0].path), 'utf8'), /Read references/);
+  assert.ok(localResult.events.some(event => event.type === 'tool_end' && event.data.name === 'grep' && !event.data.error && JSON.stringify(event.data.output).includes('package-skill-reference-92')), JSON.stringify(localResult.events.filter(event => event.type === 'tool_end' && event.data.name === 'grep')));
+  checked('Packaged native skill slash command loads pinned resources in the local directory and reads the actual bundled reference');
+  const review = localResult.events.find(event => event.type === 'artifact_review' && event.data.passed);
+  assert.ok(review); assert.equal(review.data.visualInput, true); assert.deepEqual(review.data.renderedPages, [1]);
+  const page = localResult.files.find(file => file.id === review.data.files[0].id);
+  assert.equal((await readFile(join(localRoot, page.relative_path))).subarray(1, 4).toString(), 'PNG');
+  if (process.env.ZELOS_TEST_OFFICE_ROOT) assert.equal((await readFile(join(localRoot, 'office-export.pdf'))).subarray(0, 4).toString(), '%PDF');
+  checked(process.env.ZELOS_TEST_OFFICE_ROOT ? 'Packaged executor uses the verified on-demand LibreOffice engine, converts a real DOCX and renders a local page with persisted review metadata' : 'Packaged executor renders a real PDF locally with persisted review metadata (Office engine not configured in this test)');
+  assert.equal((await readFile(join(executorProfile, 'executor.json'), 'utf8')).includes('token'), false);
+  await executor.revokeWorkspace(deviceSpace.id);
+  assert.equal((await api('/workspaces')).find(space => space.id === deviceSpace.id).device_id, null);
+  await executor.stop(); executor = null;
+  checked('Packaged local executor registers a native directory grant, runs Pi write/read/find over WebSocket, resolves artifacts and revokes the grant');
   await stop(instance); instance = null;
   assert.equal(await stat(join(profile, 'data', '.zelos.lock')).catch(() => null), null);
   await assert.rejects(fetch(base + '/api/health', { signal: AbortSignal.timeout(1500) }));
@@ -139,6 +212,7 @@ try {
   await writeFile(join(qaRoot, 'verification.json'), JSON.stringify(report, null, 2));
   console.log(`Desktop verification passed (${checks.length} checks). Report: desktop/.qa/verification.json`);
 } finally {
+  await executor?.stop().catch(console.error);
   await stop(cloud).catch(console.error);
   await stop(instance).catch(console.error);
   await new Promise(resolve => model.close(resolve));

@@ -1,0 +1,190 @@
+import { BadRequestException, Body, Controller, Delete, Get, Inject, Injectable, NotFoundException, Param, Post, Req, HttpException, type OnModuleDestroy } from "@nestjs/common";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { Server } from "node:http";
+import { WebSocket, WebSocketServer } from "ws";
+import { z } from "zod";
+import { Database } from "./database.js";
+import type { Request } from "./auth.js";
+
+export const wireLimit = 32 * 1024 * 1024;
+export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+export type DeviceCall = { version: 1; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number };
+type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number };
+export class DeviceExecutionError extends HttpException {
+  constructor(message: string, readonly code = "DEVICE_UNAVAILABLE") { super({ message, code }, code === "TOOL_ERROR" ? 400 : 503); }
+}
+
+@Injectable()
+export class DeviceExecution implements OnModuleDestroy {
+  private sockets = new Map<string, WebSocket>();
+  private pending = new Map<string, Pending>();
+  private wss?: WebSocketServer;
+  private heartbeat?: NodeJS.Timeout;
+  private disconnected = new Map<string, NodeJS.Timeout>();
+  private closing = false;
+  constructor(@Inject(Database) private db: Database) {}
+  online(id: string) { return this.sockets.get(id)?.readyState === WebSocket.OPEN; }
+  async list(owner: string) {
+    const rows = await this.db.rows("SELECT id,name,platform,created,last_seen,revoked FROM execution_devices WHERE owner_id=$1 ORDER BY created DESC", [owner]);
+    return rows.map(row => ({ ...row, online: !row.revoked && this.online(row.id) }));
+  }
+  async register(owner: string, input: { id?: string; name: string; platform: string }) {
+    const id = input.id || randomUUID(), token = randomBytes(32).toString("base64url");
+    if (input.id) {
+      const row = await this.db.one("SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL", [id, owner]);
+      if (!row) throw new NotFoundException("设备已撤销，请重新授权本机工作空间");
+      await this.db.query("UPDATE execution_devices SET token_hash=$2,name=$3,platform=$4 WHERE id=$1", [id, digest(token), input.name, input.platform]);
+      this.sockets.get(id)?.close(4003, "credentials renewed");
+    } else {
+      const count = await this.db.one("SELECT count(*) AS n FROM execution_devices WHERE owner_id=$1 AND revoked IS NULL", [owner]);
+      if (Number(count?.n) >= 20) throw new BadRequestException("最多绑定 20 台设备，请先撤销旧设备");
+      await this.db.query("INSERT INTO execution_devices(id,owner_id,name,platform,token_hash) VALUES($1,$2,$3,$4,$5)", [id, owner, input.name, input.platform, digest(token)]);
+    }
+    return { id, token, ownerId: owner };
+  }
+  async revoke(owner: string, id: string) {
+    const row = await this.db.one("UPDATE execution_devices SET revoked=now() WHERE id=$1 AND owner_id=$2 RETURNING id", [id, owner]);
+    if (!row) throw new NotFoundException("设备不存在");
+    this.sockets.get(id)?.close(4003, "device revoked");
+    for (const pending of this.pending.values()) if (pending.device === id) pending.reject(new DeviceExecutionError("本机设备授权已撤销，请核对正在执行的操作", "EXECUTION_UNCERTAIN"));
+    return { ok: true };
+  }
+  async bind(owner: string, device: string, value: { id: string; name: string }) {
+    const found = await this.db.one("SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL", [device, owner]);
+    if (!found) throw new NotFoundException("设备不存在或授权已撤销");
+    return this.db.one("INSERT INTO workspace_catalog(id,owner_id,name,execution_target,device_id) VALUES($1,$2,$3,'desktop',$4) RETURNING id,name,created,execution_target,device_id", [value.id, owner, value.name, device]);
+  }
+  async target(owner: string, workspace: string) {
+    const row = await this.db.one("SELECT w.id,w.name,w.device_id,w.execution_target,d.platform,d.revoked FROM workspace_catalog w LEFT JOIN execution_devices d ON d.id=w.device_id WHERE w.id=$1 AND w.owner_id=$2", [workspace, owner]);
+    if (!row || !row.device_id || row.execution_target !== "desktop" || row.revoked) throw new NotFoundException("本机工作空间不存在或设备已撤销");
+    return row;
+  }
+  async revokeWorkspace(owner: string, device: string, workspace: string) {
+    const row = await this.db.one("UPDATE workspace_catalog SET device_id=NULL WHERE id=$1 AND owner_id=$2 AND device_id=$3 RETURNING id", [workspace, owner, device]);
+    if (!row) throw new NotFoundException("工作空间不存在");
+    for (const item of [...this.pending.values()]) if (item.call.workspaceId === workspace) { this.send(device, { type: "cancel", id: item.call.id }); item.reject(new DeviceExecutionError("本机目录授权已撤销，请核对正在执行的操作", "EXECUTION_UNCERTAIN")); }
+    return { ok: true };
+  }
+  attach(server: Server) {
+    this.wss = new WebSocketServer({ noServer: true, maxPayload: wireLimit, perMessageDeflate: false });
+    server.on("upgrade", (req, socket, head) => {
+      if (req.url !== "/api/devices/connect") return;
+      // Device credentials are carried in headers, never URL/history/logs. Browser
+      // cookie authentication alone must not open the privileged executor channel.
+      const token = req.headers.authorization?.match(/^Bearer ([\w-]{43})$/)?.[1];
+      socket.on("error", () => {});
+      const timer = setTimeout(() => socket.destroy(), 10000);
+      void (async () => {
+        const row = token && await this.db.one("SELECT id FROM execution_devices WHERE token_hash=$1 AND revoked IS NULL", [digest(token)]);
+        if (!row || req.headers.origin || socket.destroyed) { socket.destroy(); return; }
+        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws));
+      })().catch(() => socket.destroy()).finally(() => clearTimeout(timer));
+    });
+    const alive = new WeakSet<WebSocket>();
+    this.heartbeat = setInterval(() => {
+      for (const ws of this.sockets.values()) {
+        if (!alive.has(ws)) { ws.terminate(); continue; }
+        alive.delete(ws); ws.ping();
+      }
+    }, 30000);
+    this.heartbeat.unref();
+    this.wss.on("connection", ws => { alive.add(ws); ws.on("pong", () => alive.add(ws)); });
+  }
+  private connected(id: string, ws: WebSocket) {
+    clearTimeout(this.disconnected.get(id)); this.disconnected.delete(id);
+    this.sockets.get(id)?.close(4002, "replaced");
+    this.sockets.set(id, ws);
+    this.wss!.emit("connection", ws);
+    void this.db.query("UPDATE execution_devices SET last_seen=now() WHERE id=$1", [id]).catch(() => {});
+    ws.on("error", () => {});
+    ws.on("close", () => {
+      if (this.sockets.get(id) !== ws) return;
+      this.sockets.delete(id);
+      if (this.closing) return;
+      for (const item of this.pending.values()) if (item.device === id) item.update?.({ content: [{ type: "text", text: "本机连接已断开，等待设备重连并核对执行回执…" }], details: { disconnected: true } });
+      const timer = setTimeout(() => {
+        this.disconnected.delete(id);
+        for (const item of [...this.pending.values()]) if (item.device === id) item.reject(new DeviceExecutionError("本机设备离线，执行结果尚未确认。设备上线后请核对回执与文件，再继续任务", "EXECUTION_UNCERTAIN"));
+      }, 30000);
+      timer.unref(); this.disconnected.set(id, timer);
+    });
+    ws.on("message", bytes => {
+      let data: any;
+      try { data = JSON.parse(bytes.toString()); } catch { ws.close(1007); return; }
+      if (!data || typeof data.id !== "string") return;
+      const pending = this.pending.get(data.id);
+      if (!pending || pending.device !== id || this.sockets.get(id) !== ws) return;
+      if (data.type === "update" && Number.isSafeInteger(data.seq) && data.seq > pending.seq) {
+        pending.seq = data.seq; pending.update?.(data.result); return;
+      }
+      if (data.type !== "result") return;
+      // Persist before resolving to the Agent. Reconnects replay the same call ID;
+      // the local durable receipt is authoritative about execution, not the socket.
+      void this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [data.id, data.error ? "failed" : "completed", JSON.stringify(data)])
+        .then(() => data.error ? pending.reject(new DeviceExecutionError(String(data.error.message).slice(0, 200000), data.error.code || "TOOL_ERROR")) : pending.resolve(data.result))
+        .catch(() => pending.reject(new DeviceExecutionError("本机结果保存失败，执行状态未知，请先核对文件", "EXECUTION_UNCERTAIN")));
+    });
+    ws.send(JSON.stringify({ type: "ready", version: 1, deviceId: id }));
+    for (const item of this.pending.values()) if (item.device === id) ws.send(JSON.stringify({ type: "call", call: item.call }));
+  }
+  async call(owner: string, input: Omit<DeviceCall, "version" | "deadline"> & { deadline?: number }, signal?: AbortSignal, update?: (result: any) => void) {
+    signal?.throwIfAborted();
+    const target = await this.target(owner, input.workspaceId);
+    if (!this.online(target.device_id)) throw new DeviceExecutionError("本机设备离线，请打开该设备上的 Zelos 后继续；操作未转移到云端");
+    const call: DeviceCall = { ...input, version: 1, deadline: input.deadline ?? Date.now() + 10 * 60_000 };
+    const signature = digest(JSON.stringify([call.taskId, call.runId, call.workspaceId, call.tool, call.args]));
+    const previous = await this.db.one("SELECT * FROM execution_calls WHERE id=$1", [call.id]);
+    if (previous) {
+      if (previous.owner_id !== owner || previous.digest !== signature || previous.device_id !== target.device_id) throw Error("工具调用标识冲突");
+      if (previous.result) {
+        if (previous.result.error) throw new DeviceExecutionError(previous.result.error.message, previous.result.error.code);
+        return previous.result.result;
+      }
+    } else await this.db.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'started')", [call.id, owner, target.device_id, call.workspaceId, call.taskId, signature]);
+    if (this.pending.has(call.id)) throw Error("工具调用已在进行中");
+    return new Promise<any>((resolve, reject) => {
+      const finish = (action: () => void) => { this.pending.get(call.id)?.cleanup(); this.pending.delete(call.id); action(); };
+      const cancel = () => {
+        this.send(target.device_id, { type: "cancel", id: call.id });
+        finish(() => reject(new DeviceExecutionError("本机调用已请求取消；写入可能已经完成，请核对结果", "EXECUTION_UNCERTAIN")));
+      };
+      const timer = setTimeout(cancel, Math.max(1, call.deadline - Date.now()));
+      this.pending.set(call.id, { device: target.device_id, call, seq: -1, update,
+        resolve: value => finish(() => resolve(value)), reject: error => finish(() => reject(error)),
+        cleanup: () => { clearTimeout(timer); signal?.removeEventListener("abort", cancel); } });
+      signal?.addEventListener("abort", cancel, { once: true });
+      if (signal?.aborted) cancel(); else this.send(target.device_id, { type: "call", call });
+    });
+  }
+  private send(device: string, data: unknown) {
+    const ws = this.sockets.get(device);
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+  }
+  async onModuleDestroy() {
+    this.closing = true;
+    clearInterval(this.heartbeat);
+    for (const timer of this.disconnected.values()) clearTimeout(timer);
+    this.disconnected.clear();
+    for (const item of [...this.pending.values()]) item.reject(new DeviceExecutionError("服务正在关闭，本机调用状态需要恢复核对", "EXECUTION_UNCERTAIN"));
+    for (const ws of this.sockets.values()) ws.terminate();
+    this.wss?.close();
+  }
+}
+
+@Controller("api/devices")
+export class DevicesController {
+  constructor(@Inject(DeviceExecution) private devices: DeviceExecution) {}
+  @Get() list(@Req() req: Request) { return this.devices.list(req.user.id); }
+  @Post("register") register(@Req() req: Request, @Body() body: unknown) {
+    const value = z.object({ id: z.uuid().optional(), name: z.string().trim().min(1).max(80), platform: z.enum(["win32", "linux", "darwin"]) }).safeParse(body);
+    if (!value.success) throw new BadRequestException("设备参数无效");
+    return this.devices.register(req.user.id, value.data);
+  }
+  @Delete(":id") revoke(@Req() req: Request, @Param("id") id: string) { return this.devices.revoke(req.user.id, id); }
+  @Post(":id/workspaces/:workspace/revoke") revokeWorkspace(@Req() req: Request, @Param("id") id: string, @Param("workspace") workspace: string) { return this.devices.revokeWorkspace(req.user.id, id, workspace); }
+  @Post(":id/workspaces") bind(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
+    const value = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80) }).safeParse(body);
+    if (!value.success) throw new BadRequestException("工作空间参数无效");
+    return this.devices.bind(req.user.id, id, value.data);
+  }
+}

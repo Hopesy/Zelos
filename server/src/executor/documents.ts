@@ -1,0 +1,70 @@
+import { Worker } from "node:worker_threads";
+import { createHash } from "node:crypto";
+import { extname, join } from "node:path";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import type { DocumentContent } from "../documents.js";
+
+type Source = { bytes: Buffer; name: string };
+export type RenderedDocument = { totalPages: number; pages: { page: number; bytes: Uint8Array; width: number; height: number }[] };
+
+/** Local-only worker boundary: bounded parsing/generation and abortable CPU work. */
+export class LocalDocuments {
+  private cache = new Map<string, DocumentContent>();
+  constructor(private stateDir: string) {}
+
+  async execute(tool: string, args: any, signal: AbortSignal, source?: Source): Promise<{ document?: DocumentContent; bytes?: Buffer; rendered?: RenderedDocument }> {
+    signal.throwIfAborted();
+    const key = source && ["read_file", "search_file", "ocr_file"].includes(tool) ? JSON.stringify([tool === "ocr_file" ? "ocr" : "extract", args.language || "chi_sim", extname(source.name).toLowerCase(), createHash("sha256").update(source.bytes).digest("hex")]) : undefined;
+    if (key && this.cache.has(key)) {
+      const document = this.cache.get(key)!;
+      this.cache.delete(key); this.cache.set(key, document);
+      return { document };
+    }
+    // Parse the exact bytes that passed the grant check. The snapshot stays on
+    // this device; extensions come from the validated filename, never a path.
+    let temporary: string | undefined;
+    try {
+      let path: string | undefined;
+      if (source) {
+        const parent = join(this.stateDir, "document-inputs"); await mkdir(parent, { recursive: true });
+        temporary = await mkdtemp(join(parent, "job-"));
+        path = join(temporary, "source" + extname(source.name).toLowerCase());
+        await writeFile(path, source.bytes, { flag: "wx", mode: 0o600 });
+      }
+      signal.throwIfAborted();
+      const result: any = await new Promise((resolve, reject) => {
+        const worker = new Worker(new URL("./document-worker.mjs", import.meta.url), {
+          workerData: { tool, args, path, name: source?.name }, execArgv: [],
+          resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32 },
+        });
+        let finished = false;
+        const finish = (error?: Error, result?: any) => {
+          if (finished) return;
+          finished = true; clearTimeout(timer); signal.removeEventListener("abort", abort);
+          // Await thread termination before releasing the device queue or its
+          // snapshot. Cancelled work must not continue behind the next tool.
+          void worker.terminate().then(() => error ? reject(error) : resolve(result), reject);
+        };
+        const abort = () => finish(Error("本机文档处理已取消"));
+        const timer = setTimeout(() => finish(Error("本机文档处理超时，请拆分文件后重试")), tool === "ocr_file" ? 100000 : 30000);
+        signal.addEventListener("abort", abort, { once: true });
+        worker.once("message", message => finish(message.error ? Error(message.error) : undefined, message.result));
+        worker.once("error", () => finish(Error("本机文档工作线程失败或超出资源限制")));
+        worker.once("exit", () => { if (!finished) finish(Error("本机文档处理被中断")); });
+        if (signal.aborted) abort();
+      });
+      signal.throwIfAborted();
+      if (key && result.document) {
+        this.cache.set(key, result.document);
+        let characters = [...this.cache.values()].reduce((size, doc) => size + doc.content.length, 0);
+        while (this.cache.size > 16 || characters > 2_000_000) {
+          const oldest = this.cache.keys().next().value!;
+          characters -= this.cache.get(oldest)!.content.length; this.cache.delete(oldest);
+        }
+      }
+      return result.bytes ? { bytes: Buffer.from(result.bytes) } : result;
+    } finally {
+      if (temporary) await rm(temporary, { recursive: true, force: true });
+    }
+  }
+}

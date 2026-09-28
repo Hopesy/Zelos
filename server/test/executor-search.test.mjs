@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm, access } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+const toolsDir = fileURLToPath(new URL('../../desktop/.stage/service/executor-tools', import.meta.url));
+const staged = await access(join(toolsDir, 'bin/fd.exe')).then(() => true, () => false);
+if (staged) process.env.PI_CODING_AGENT_DIR = toolsDir;
+process.env.PI_OFFLINE = '1';
+
+test('packaged fd and rg execute Pi search on the device with Windows glob and ignore semantics', { skip: process.platform !== 'win32' || !staged }, async t => {
+  const { LocalExecutor } = await import('../dist/executor/local.js');
+  const dir = await mkdtemp(join(tmpdir(), 'zelos-native-search-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const root = join(dir, 'project'); await mkdir(join(root, 'src'), { recursive: true }); await mkdir(join(root, '.git'));
+  await writeFile(join(root, '.gitignore'), 'ignored.ts\n');
+  await writeFile(join(root, 'ignored.ts'), 'needle'); await writeFile(join(root, 'src/中文.spec.ts'), 'before\nneedle\nafter');
+  await mkdir(join(root, 'src/nested')); await writeFile(join(root, 'src/nested/child.spec.ts'), 'nested');
+  const workspaceId = randomUUID(), taskId = randomUUID(), executor = new LocalExecutor(join(dir, 'state'), [{ id: workspaceId, name: 'search', root }], async () => false);
+  const call = (tool, args) => executor.execute({ version: 1, id: randomUUID(), taskId, runId: 'search', workspaceId, tool, args, deadline: Date.now() + 10000 });
+  const found = await call('find', { pattern: 'src/**/*.spec.ts' });
+  assert.equal(found.error, undefined, found.error?.message);
+  assert.match(found.result.content[0].text, /src\/中文\.spec\.ts/);
+  assert.match(found.result.content[0].text, /src\/nested\/child\.spec\.ts/);
+  const limited = await call('find', { pattern: '*.spec.ts', limit: 1 });
+  assert.equal(limited.result.details.resultLimitReached, 1);
+  const search = await call('grep', { pattern: 'needle', context: 1 });
+  assert.equal(search.error, undefined, search.error?.message);
+  assert.match(search.result.content[0].text, /中文\.spec\.ts:2: needle/);
+  assert.ok(!search.result.content[0].text.includes('ignored.ts'));
+});

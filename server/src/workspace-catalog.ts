@@ -17,6 +17,7 @@ import { Config } from "./config.js";
 import { Database } from "./database.js";
 import type { Request } from "./auth.js";
 import { workspacePath } from "./workspace.js";
+import { DeviceExecution } from "./device-execution.js";
 
 export type WorkspaceScope = {
   id: string;
@@ -38,16 +39,18 @@ export class WorkspaceCatalog {
   constructor(
     @Inject(Database) private db: Database,
     @Inject(Config) private config: Config,
+    @Inject(DeviceExecution) private devices: DeviceExecution,
   ) {}
-  list(owner: string) {
-    return this.db.rows(
-      "SELECT id,name,created FROM workspace_catalog WHERE owner_id=$1 ORDER BY created DESC",
+  async list(owner: string) {
+    const rows = await this.db.rows(
+      "SELECT id,name,created,execution_target,device_id FROM workspace_catalog WHERE owner_id=$1 ORDER BY created DESC",
       [owner],
     );
+    return rows.map(row => ({ ...row, online: row.execution_target === "cloud" || this.devices.online(row.device_id) }));
   }
   async get(owner: string, id: string) {
     const row = await this.db.one(
-      "SELECT id,name,created FROM workspace_catalog WHERE id=$1 AND owner_id=$2",
+      "SELECT id,name,created,execution_target,device_id FROM workspace_catalog WHERE id=$1 AND owner_id=$2",
       [id, owner],
     );
     if (!row) throw new NotFoundException("工作空间不存在");

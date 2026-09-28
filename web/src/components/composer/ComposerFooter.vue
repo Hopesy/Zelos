@@ -3,6 +3,8 @@ import { ref } from "vue";
 import WorkspacePicker from "./WorkspacePicker.vue";
 import PermissionPicker from "./PermissionPicker.vue";
 import type { PermissionMode } from "@/stores/zelos";
+import { useZelos } from "@/stores/zelos";
+const zelos = useZelos();
 defineProps<{
   workspaceId: string;
   permissionMode: PermissionMode;
@@ -28,6 +30,7 @@ const active = ref<"workspace" | "permission" | null>(null);
       "
     />
     <PermissionPicker
+      :local="zelos.workspaces.find(space => space.id === workspaceId)?.execution_target === 'desktop'"
       :model-value="permissionMode"
       :open="active === 'permission'"
       :disabled="disabled"

@@ -32,7 +32,10 @@ export class WorkspaceController {
     @Inject(Database) private db: Database,
   ) {}
   @Get() async status(@Req() req: Request, @Param("id") id: string) {
-    return this.workspaces.status(await this.tasks.get(req.user.id, id));
+    const task = await this.tasks.get(req.user.id, id);
+    const space = task.workspace_id && await this.db.one("SELECT execution_target FROM workspace_catalog WHERE id=$1", [task.workspace_id]);
+    if (space?.execution_target === "desktop") return { running: false, busy: false, previewPort: null, workspace: "本机目录", local: true };
+    return this.workspaces.status(task);
   }
   @Post("stop") async stop(@Req() req: Request, @Param("id") id: string) {
     return this.workspaces.stopTask(

@@ -3,8 +3,10 @@ export type { ExecutionState, AgentToolView } from "@/lib/agent-types";
 </script>
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import type { ExecutionState, AgentToolView } from "@/lib/agent-types";
+import type { ExecutionState, AgentToolView, SkillResourceView, DocumentReviewView } from "@/lib/agent-types";
 import ToolExecutionRow from "./ToolExecutionRow.vue";
+import AgentSkillResources from "./AgentSkillResources.vue";
+import AgentDocumentReviews from "./AgentDocumentReviews.vue";
 const props = defineProps<{
   state?: ExecutionState;
   running: boolean;
@@ -12,8 +14,10 @@ const props = defineProps<{
   tools: AgentToolView[];
   runs?: ExecutionState[];
   selectedRun?: string;
+  skillResources?: SkillResourceView[];
+  documentReviews?: DocumentReviewView[];
 }>();
-const emit = defineEmits<{ selectRun: [id: string] }>();
+const emit = defineEmits<{ selectRun: [id: string]; openFile: [id: string] }>();
 const expanded = ref(props.running),
   allTools = ref(false);
 watch(
@@ -161,6 +165,7 @@ watch(
     >
       <div class="activity-inner">
         <div class="activity-body">
+          <AgentSkillResources v-if="skillResources?.length" :skills="skillResources" />
           <details
             v-if="state?.steps?.length"
             class="plan-section"
@@ -213,6 +218,7 @@ watch(
                 :running="running"
             /></TransitionGroup>
           </div>
+          <AgentDocumentReviews v-if="documentReviews?.length" :reviews="documentReviews" @open="emit('openFile', $event)" />
           <details v-if="state?.checks?.length" class="verification-section">
             <summary>
               <Icon name="ShieldCheck" :size="14" /><span>交付检查</span

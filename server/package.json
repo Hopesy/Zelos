@@ -8,6 +8,7 @@
     "dev": "tsx watch src/main.ts",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "backup": "node dist/backup-cli.js",
+    "test:executor": "npm run build && node --test --test-concurrency=1 test/local-executor.test.mjs test/local-documents.test.mjs test/local-render.test.mjs test/local-skills.test.mjs test/executor-search.test.mjs test/device-execution.test.mjs",
     "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs"
   },
   "engines": {
@@ -35,6 +36,7 @@
     "ipaddr.js": "2.5.0",
     "linkedom": "0.18.13",
     "mammoth": "1.12.3",
+    "minimatch": "10.2.6",
     "pdfjs-dist": "6.3.289",
     "pdfkit": "0.20.2",
     "pg": "8.23.0",
@@ -44,6 +46,7 @@
     "rxjs": "7.8.2",
     "tesseract.js": "7.0.0",
     "typebox": "1.3.34",
+    "ws": "8.22.0",
     "yauzl": "3.4.0",
     "zod": "4.6.5"
   },
@@ -60,6 +63,7 @@
     "@types/pdfkit": "0.17.6",
     "@types/pg": "8.23.1",
     "@types/proper-lockfile": "4.1.4",
+    "@types/ws": "8.18.1",
     "jszip": "3.10.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2"

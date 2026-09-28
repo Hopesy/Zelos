@@ -13,11 +13,15 @@ async function beneath(root, path) {
   return target;
 }
 // The renderer supplies only a file ID. Authenticated metadata and bytes come from the selected server.
-async function prepareFile({ id, origin, local, dataRoot, fetch: request }) {
+async function prepareFile({ id, origin, local, dataRoot, localArtifact, fetch: request }) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('文件标识无效');
   const metaResponse = await request(`${origin}/api/files/${id}/location`, { redirect: 'error' });
   if (!metaResponse.ok) throw new Error('文件不可访问，请检查登录状态');
   const meta = await metaResponse.json(), name = cleanName(meta.name);
+  if (meta.deviceId && localArtifact) {
+    const prepared = await localArtifact(meta);
+    if (prepared) return prepared;
+  }
   if (!Number.isInteger(meta.size) || meta.size < 0 || meta.size > 20 * 1024 * 1024) throw new Error('文件大小无效');
   if (local && typeof meta.workspacePath === 'string' && /^workspaces\/[0-9a-f-]{36}\/[0-9a-f-]{36}\//i.test(meta.workspacePath)) {
     try {

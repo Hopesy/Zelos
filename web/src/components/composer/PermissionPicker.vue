@@ -11,6 +11,7 @@ const props = defineProps<{
   modelValue: PermissionMode;
   open: boolean;
   disabled?: boolean;
+  local?: boolean;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: PermissionMode];
@@ -45,7 +46,7 @@ function allow() {
         :disabled="disabled"
       >
         <Icon name="ShieldCheck" :size="16" /><span>{{
-          modelValue === "full" ? "完全访问权限" : "默认权限"
+          local ? "本机目录授权" : modelValue === "full" ? "完全访问权限" : "默认权限"
         }}</span
         ><Icon name="ChevronDown" :size="11" class="composer-chevron" /></button
     ></PopoverTrigger>
@@ -58,13 +59,13 @@ function allow() {
     >
       <p class="composer-menu-description">
         {{
-          modelValue === "full"
+          local ? "文件工具只访问在本机授权的目录。每条 Shell 命令会在桌面单独确认，云端权限设置不会扩大本机授权。" : modelValue === "full"
             ? "当前允许完全访问云端工作空间，下载依赖、导入仓库及媒体生成不再逐次确认。"
             : "当前为默认权限，在云端工作空间内操作。下载依赖、导入仓库及媒体生成前会请求允许。"
         }}
       </p>
       <div class="composer-menu-divider" />
-      <div class="permission-switch-row">
+      <div v-if="!local" class="permission-switch-row">
         <label :for="switchId">允许完全访问</label
         ><Switch
           :id="switchId"

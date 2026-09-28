@@ -45,6 +45,16 @@ CREATE TABLE IF NOT EXISTS workspace_catalog (
  id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), name text NOT NULL,
  created timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS workspace_catalog_owner ON workspace_catalog(owner_id, created DESC);
+CREATE TABLE IF NOT EXISTS execution_devices (
+ id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ name text NOT NULL, platform text NOT NULL, token_hash text NOT NULL UNIQUE,
+ created timestamptz NOT NULL DEFAULT now(), last_seen timestamptz, revoked timestamptz);
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS execution_target text NOT NULL DEFAULT 'cloud';
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS device_id text REFERENCES execution_devices(id);
+CREATE TABLE IF NOT EXISTS execution_calls (
+ id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), device_id text NOT NULL REFERENCES execution_devices(id),
+ workspace_id text NOT NULL REFERENCES workspace_catalog(id), task_id text NOT NULL,
+ digest text NOT NULL, status text NOT NULL, result jsonb, updated timestamptz NOT NULL DEFAULT now());
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS permission_mode text NOT NULL DEFAULT 'default' CHECK(permission_mode IN ('default','full'));
 CREATE TABLE IF NOT EXISTS task_tool_permissions (
@@ -79,6 +89,8 @@ ALTER TABLE files ADD COLUMN IF NOT EXISTS relative_path text;
 ALTER TABLE files ADD COLUMN IF NOT EXISTS artifact_key text;
 ALTER TABLE files ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 ALTER TABLE files ADD COLUMN IF NOT EXISTS content_hash text;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS device_id text REFERENCES execution_devices(id);
+ALTER TABLE files ADD COLUMN IF NOT EXISTS execution_workspace_id text REFERENCES workspace_catalog(id);
 CREATE UNIQUE INDEX IF NOT EXISTS artifact_version ON files(artifact_key,version) WHERE artifact_key IS NOT NULL;
 CREATE TABLE IF NOT EXISTS artifact_shares (
  id text PRIMARY KEY, file_id text REFERENCES files(id) ON DELETE SET NULL,

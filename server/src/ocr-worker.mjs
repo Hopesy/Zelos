@@ -25,6 +25,7 @@ try {
   });
   const pages = [],
     warnings = ["OCR 可能误识别数字、表格或手写内容，请核对原文件。"];
+  let totalPages = 1;
   if (workerData.name.toLowerCase().endsWith(".pdf")) {
     const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
     loading = getDocument({
@@ -40,6 +41,7 @@ try {
         ).replaceAll("\\", "/") + "/",
     });
     const pdf = await loading.promise;
+    totalPages = pdf.numPages;
     for (let n = 1; n <= Math.min(pdf.numPages, 10); n++) {
       const page = await pdf.getPage(n),
         base = page.getViewport({ scale: 1 }),
@@ -72,20 +74,23 @@ try {
       confidence: result.data.confidence,
     });
   }
-  const content = pages
-    .map(
-      (p) =>
-        `第 ${p.page} 页（置信度 ${p.confidence.toFixed(0)}%）\n${p.content}`,
-    )
-    .join("\n\n");
+  let content = "";
+  const sections = [];
+  for (const page of pages) {
+    if (content) content += "\n\n";
+    const start = content.length;
+    content += `第 ${page.page} 页（置信度 ${page.confidence.toFixed(0)}%）\n${page.content}`;
+    if (start < 200000) sections.push({ label: `第 ${page.page} 页`, start, end: Math.min(content.length, 200000) });
+  }
   parentPort.postMessage({
     result: {
       format: "ocr",
       content: content.slice(0, 200000),
-      sections: [],
+      sections,
       warnings,
-      totalPages: pages.length,
-      truncated: content.length > 200000,
+      totalPages,
+      processedPages: pages.length,
+      truncated: content.length > 200000 || pages.length < totalPages,
       language,
     },
   });

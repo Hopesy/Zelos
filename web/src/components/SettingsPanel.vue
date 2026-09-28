@@ -17,6 +17,7 @@ import ModelSettings from "./ModelSettings.vue";
 import AgentSettings from "./AgentSettings.vue";
 import RecoverySettings from "./RecoverySettings.vue";
 import MemorySettings from "./MemorySettings.vue";
+import OfficeEngineSettings from "./OfficeEngineSettings.vue";
 import SettingRow from "./SettingRow.vue";
 import ThemePreview from "./ThemePreview.vue";
 import ReferenceImage from "./ReferenceImage.vue";
@@ -258,7 +259,7 @@ async function changePassword() {
                 >配置</Button
               ></SettingRow
             >
-          </div></template
+          </div><OfficeEngineSettings /></template
         >
         <template v-else-if="zelos.settingsTab === 'appearance'"
           ><div class="theme-preview">

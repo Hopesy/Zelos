@@ -33,8 +33,10 @@ const tables = [
   "projects",
   "models",
   "schedules",
+  "execution_devices",
   "workspace_catalog",
   "tasks",
+  "execution_calls",
   "task_tool_permissions",
   "messages",
   "events",
@@ -138,6 +140,7 @@ export async function createBackup(
     }
     await walk(root);
     for (const file of rows.files!) {
+      if (file.device_id) { file.path = ""; continue; }
       file.path = portable(root, file.path);
       if (!files.some((f) => f.name === file.path))
         throw Error("数据库引用的文件缺失，未生成备份");
@@ -225,7 +228,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["workspace_catalog", "task_tool_permissions", "artifact_shares"])
+  for (const table of ["workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
     throw Error("备份数据表无效");
@@ -255,8 +258,11 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
     rowCount += bundle.rows[table].length;
   }
   if (rowCount > 100000) throw Error("备份数据超过 100,000 条记录");
-  for (const file of bundle.rows.files)
-    if (!names.has(file.path.toLowerCase())) throw Error("备份缺少资料文件");
+  for (const file of bundle.rows.files) {
+    if (file.device_id) {
+      if (file.path !== "") throw Error("本机成果元数据不应包含云端文件路径");
+    } else if (!names.has(file.path.toLowerCase())) throw Error("备份缺少资料文件");
+  }
   for (const share of bundle.rows.artifact_shares)
     if (!share.revoked && !names.has(share.path.toLowerCase())) throw Error("备份缺少分享快照");
   for (const task of bundle.rows.tasks)
@@ -302,7 +308,8 @@ export async function restoreBackup(
     const additions: Record<string, Record<string, unknown>> = {
       schedules: { last_error: null, last_attempt: null },
       tasks: { agent_state: {}, workspace_id: null, permission_mode: "default" }, models: { options: {}, request_headers: "" }, users: { recovery_hash: null },
-      files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null },
+      files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null, device_id: null, execution_workspace_id: null },
+      workspace_catalog: { execution_target: 'cloud', device_id: null },
       skills: { package_files: [] },
     };
     const identity = (c: any) => `${c.table_name}.${c.column_name}`;
@@ -313,7 +320,7 @@ export async function restoreBackup(
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["workspace_catalog", "task_tool_permissions", "artifact_shares"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {
@@ -339,7 +346,7 @@ export async function restoreBackup(
         const columns = schema.filter((c) => c.table_name === table);
         for (const original of bundle.rows[table]) {
           const row = { ...original };
-          if (["files", "artifact_shares"].includes(table)) row.path = safePath(root, row.path);
+          if (table === "artifact_shares" || (table === "files" && !row.device_id)) row.path = safePath(root, row.path);
           if (table === "tasks" && row.session_path)
             row.session_path = safePath(root, row.session_path);
           if (

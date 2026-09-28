@@ -8,6 +8,7 @@ const expanded = ref(false),
 const detail = computed(() =>
   String(
     props.tool.args?.path ||
+      props.tool.args?.command || props.tool.args?.pattern ||
       props.tool.args?.query ||
       props.tool.args?.url ||
       props.tool.args?.language ||
@@ -15,9 +16,17 @@ const detail = computed(() =>
   ),
 );
 const output = computed(() => props.tool.done?.output || props.tool.progress);
+const nativeDiff = computed(() => {
+  if (props.tool.name !== "edit" || !output.value?.text) return [];
+  try {
+    const diff = JSON.parse(output.value.text).details?.diff;
+    return typeof diff === "string" ? diff.split("\n").slice(0, 500) : [];
+  } catch { return []; }
+});
 const toolIcon = computed(
   () =>
     ({
+      read: "FileText", write: "FileText", edit: "FileText", ls: "Folder", find: "Search", grep: "Search", bash: "Terminal", powershell: "Terminal", publish_file: "FileText",
       read_file: "FileText",
       write_file: "FileText",
       view_image: "Image",
@@ -36,6 +45,7 @@ const toolIcon = computed(
       create_spreadsheet: "ChartNoAxesCombined",
       create_presentation: "Presentation",
       create_pdf: "FileText",
+      ocr_file: "ScanText",
       browse_url: "Globe",
       ask_user: "MessageCircleQuestion",
     })[props.tool.name] || "Blocks",
@@ -55,8 +65,8 @@ const changeStats = computed(() => ({
 const tabs = computed(() => [
   ["output", props.tool.done ? "结果" : "实时输出"],
   ["input", "参数"],
-  ...(props.tool.changes?.length
-    ? [["changes", `变更 ${props.tool.changes.length}`]]
+  ...(props.tool.changes?.length || nativeDiff.value.length
+    ? [["changes", `变更 ${props.tool.changes?.length || 1}`]]
     : []),
 ]);
 function navigateTab(event: KeyboardEvent, index: number) {
@@ -129,7 +139,7 @@ function display(value?: Diagnostic) {
     >
       <span class="tool-symbol"><Icon :name="toolIcon" :size="16" /></span>
       <span class="tool-copy"
-        ><b>{{ tool.label }}</b
+        ><b>{{ tool.label }}<small v-if="tool.executionTarget === 'desktop'" class="tool-device-label">本机</small></b
         ><code v-if="detail">{{ detail }}</code></span
       >
       <span
@@ -191,6 +201,13 @@ function display(value?: Diagnostic) {
             :aria-labelledby="`tool-tab-${tool.id}-${tab}`"
             tabindex="0"
           >
+            <article v-if="nativeDiff.length" class="file-diff">
+              <header><b>{{ tool.args?.path }}</b><span>本机编辑差异</span></header>
+              <div class="diff-lines">
+                <code v-for="(line, n) in nativeDiff" :key="n" :class="line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-remove' : ''">{{ line }}</code>
+              </div>
+              <p v-if="nativeDiff.length === 500" class="detail-notice">差异显示前 500 行。</p>
+            </article>
             <article
               v-for="(change, index) in tool.changes"
               :key="index"

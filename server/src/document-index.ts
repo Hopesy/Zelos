@@ -18,7 +18,7 @@ export class DocumentIndexService implements OnApplicationBootstrap, OnModuleDes
     return this.pending ||= this.batch().finally(() => { this.pending = undefined; });
   }
   private async batch() {
-    const files = await this.db.rows("SELECT id,path,name,search_revision FROM files WHERE search_status='pending' ORDER BY created LIMIT 3");
+    const files = await this.db.rows("SELECT id,path,name,search_revision FROM files WHERE search_status='pending' AND device_id IS NULL ORDER BY created LIMIT 3");
     for (const file of files) {
       if (this.closing) return;
       let content = '', status = 'ready', error: string | null = null;

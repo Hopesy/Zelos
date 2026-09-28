@@ -1,0 +1,64 @@
+import { createHash } from "node:crypto";
+import { Type } from "typebox";
+import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createPowerShellToolDefinition, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, defineTool, type ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { DeviceExecution, DeviceExecutionError } from "./device-execution.js";
+import { FilesService } from "./files.js";
+import { localDocumentTools } from "./local-document-tools.js";
+
+export function localAgentTools(devices: DeviceExecution, files: FilesService, task: any, platform: string, runId: string, emit: (type: string, data: any) => Promise<void>, halt: (reason: string) => void, vision = false): ToolDefinition<any, any>[] {
+  const definitions: ToolDefinition<any, any>[] = [createReadToolDefinition("."), createWriteToolDefinition("."), createEditToolDefinition("."), createBashToolDefinition("."), createGrepToolDefinition("."), createFindToolDefinition("."), createLsToolDefinition("."), ...(platform === "win32" ? [createPowerShellToolDefinition(".")] : []),
+    ...localDocumentTools.map(tool => ({ ...tool, execute: async () => { throw Error("文档工具必须通过本机执行器运行"); } })),
+  ];
+  const labels: Record<string, string> = { read: "读取本机文件", write: "写入本机文件", edit: "编辑本机文件", bash: "运行本机 Bash", powershell: "运行本机 PowerShell", grep: "搜索本机内容", find: "查找本机文件", ls: "列出本机目录" };
+  const invoke = async (id: string, tool: string, args: any, signal?: AbortSignal, update?: (value: any) => void) => {
+    try {
+      return await devices.call(task.owner_id, { id: createHash("sha256").update(JSON.stringify([task.id, runId, id])).digest("hex"), taskId: task.id, runId, workspaceId: task.workspace_id, tool, args }, signal, update);
+    } catch (error) {
+      if (error instanceof DeviceExecutionError && error.code !== "TOOL_ERROR") halt(error.message);
+      throw error;
+    }
+  };
+  return [
+    ...definitions.map(definition => ({
+      ...definition, label: labels[definition.name] || definition.label, executionMode: "sequential" as const,
+      // Keep Pi schema/argument preparation/prompt metadata intact. No execute
+      // closure from the local filesystem factory is invoked on the cloud host.
+      execute: async (id: string, args: any, signal: AbortSignal | undefined, update: any) => {
+        const result = await invoke(id, definition.name, definition.name === "render_artifact" ? { ...args, includeImages: vision } : args, signal, update);
+        if (result.localFiles) {
+          try {
+            const saved = [];
+            for (const info of result.localFiles) { const file = await files.registerLocal(task, info); saved.push(file); await emit("artifact", file); }
+            if (result.review) await emit("artifact_review", { ...result.review, runId, executionTarget: "desktop", files: saved.map(file => ({ id: file.id, name: file.name })) });
+            result.content.push({ type: "text", text: JSON.stringify({ pages: saved.map(file => ({ fileId: file.id, path: file.relative_path })) }) });
+            delete result.localFiles; delete result.review;
+          } catch {
+            const message = "本机页面图片已生成，但成果登记未完成；请核对本机文件，不要重复执行写入";
+            halt(message); throw new DeviceExecutionError(message, "EXECUTION_UNCERTAIN");
+          }
+        }
+        if (result.localFile) {
+          try {
+            const file = await files.registerLocal(task, result.localFile);
+            await emit("artifact", file);
+            await emit("artifact_present", { fileIds: [file.id], runId });
+            result.content.push({ type: "text", text: `本机成果已登记，文件 ID: ${file.id}（尚未上传文件内容）。` });
+            delete result.localFile;
+          } catch {
+            const message = "本机文件已修改，但云端成果登记未完成；请核对文件并用 publish_file 登记，不能重复写入";
+            halt(message); throw new DeviceExecutionError(message, "EXECUTION_UNCERTAIN");
+          }
+        }
+        return result;
+      },
+    })),
+    defineTool({ name: "publish_file", label: "登记本机成果", description: "将命令生成的本机文件登记到成果侧边栏，只上传路径、大小和版本哈希。不会公开分享或上传文件内容。", executionMode: "sequential", parameters: Type.Object({ path: Type.String({ minLength: 1, maxLength: 240 }) }),
+      execute: async (id, args, signal) => {
+        const info = await invoke(id, "stat_file", args, signal);
+        const file = await files.registerLocal(task, info);
+        await emit("artifact", file); await emit("artifact_present", { fileIds: [file.id], runId });
+        return { content: [{ type: "text", text: JSON.stringify({ fileId: file.id, path: info.path, hash: info.hash }) }], details: {} };
+      },
+    }),
+  ];
+}

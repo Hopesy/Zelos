@@ -1,5 +1,7 @@
 const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain } = require('electron');
 const { prepareFile, performFileAction } = require('./file-actions.cjs');
+const { createExecution } = require('./execution.cjs');
+const { createOfficeRuntime } = require('./office-runtime.cjs');
 const { spawn } = require('node:child_process');
 const { join, resolve } = require('node:path');
 const { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } = require('node:fs');
@@ -27,12 +29,30 @@ ipcMain.handle('artifact:file-action', async (event, id, action) => {
   if (fileOperation) throw new Error('正在处理文件，请稍候');
   fileOperation = true;
   try {
-    const prepared = await prepareFile({ id, origin, local: localMode, dataRoot, fetch: (url, options) => win.webContents.session.fetch(url, { ...options, credentials: 'include', signal: AbortSignal.timeout(30000) }) });
+    const prepared = await prepareFile({ id, origin, local: localMode, dataRoot, localArtifact: meta => execution.localArtifact(meta), fetch: (url, options) => win.webContents.session.fetch(url, { ...options, credentials: 'include', signal: AbortSignal.timeout(30000) }) });
     return await performFileAction({ action, prepared, win, dialog, shell, downloads: app.getPath('downloads') });
   } finally { fileOperation = false; }
 });
 const resources = app.isPackaged ? process.resourcesPath : join(__dirname, '.stage');
 const webRoot = app.isPackaged ? join(resources, 'web') : resolve(__dirname, '../web/dist');
+const execution = createExecution({ dataRoot, resources, win: () => win, origin: () => origin, dialog, log });
+const officeRuntime = createOfficeRuntime(dataRoot);
+for (const [name, handler] of Object.entries({ status: () => officeRuntime.status(), cancel: () => officeRuntime.cancel(), install: async () => {
+  if (!(await officeRuntime.status()).ready) {
+    const answer = await dialog.showMessageBox(win, { type: 'question', title: '安装文档引擎', message: '下载本机 Office 文档引擎？', detail: '将从 LibreOffice 官方发布源下载约 356 MiB，校验后解压到 Zelos 数据目录，建议预留 2 GB 空间。不会更改系统文件关联，安装后可离线转换和渲染文档。', buttons: ['取消', '下载安装'], defaultId: 0, cancelId: 0, noLink: true });
+    if (answer.response !== 1) return officeRuntime.status();
+  }
+  return officeRuntime.install();
+} })) ipcMain.handle('office:' + name, async event => {
+  if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin) throw Error('无法在此页面管理文档引擎');
+  return handler();
+});
+for (const [name, handler] of Object.entries({ connect: () => execution.connect(), chooseWorkspace: () => execution.chooseWorkspace(), status: () => execution.status(), disconnect: () => execution.stop(), revokeWorkspace: id => execution.revokeWorkspace(id) })) {
+  ipcMain.handle('execution:' + name, async (event, ...args) => {
+    if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin) throw Error('无法在此页面连接本机执行器');
+    return handler(...args);
+  });
+}
 
 function cloudUrl(value) {
   const url = new URL(value);
@@ -196,7 +216,7 @@ else {
     event.preventDefault();
     if (stopping) return;
     stopping = true;
-    void stopBackend().finally(() => { stopped = true; app.quit(); });
+    void Promise.all([execution.stop(), officeRuntime.stop()]).then(() => stopBackend()).finally(() => { stopped = true; app.quit(); });
   });
   app.whenReady().then(async () => {
     log(`Starting Zelos ${app.getVersion()}, Electron ${process.versions.electron}`);

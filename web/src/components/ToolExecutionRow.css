@@ -253,3 +253,4 @@
     transition: none !important;
   }
 }
+.tool-device-label { margin-left: 7px; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted-foreground); font-size: 10px; font-weight: 400; }

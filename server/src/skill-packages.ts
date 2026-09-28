@@ -13,63 +13,18 @@ import {
 } from "@nestjs/common";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { resolve, relative, dirname } from "node:path";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { loadSkillsFromDir, type Skill } from "@earendil-works/pi-coding-agent";
 import { z } from "zod";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
 import type { Request } from "./auth.js";
 import { workspacePath } from "./workspace.js";
+import { skillPackageSchema as packageSchema, validateSkillFiles, skillChecksum, type PackageFile } from "./skill-bundle.js";
 
-type PackageFile = { path: string; data: string };
-const packageSchema = z.object({
-  name: z
-    .string()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-    .max(64),
-  files: z
-    .array(
-      z.object({
-        path: z.string().min(1).max(180),
-        data: z.string().max(1_400_000),
-      }),
-    )
-    .min(1)
-    .max(80),
-});
 function validateFiles(files: PackageFile[]) {
-  let bytes = 0;
-  const names = new Set<string>();
-  for (const file of files) {
-    if (
-      file.path.includes("\\") ||
-      file.path
-        .split("/")
-        .some(
-          (p) =>
-            !p ||
-            p === "." ||
-            p === ".." ||
-            /[<>:"|?*\x00-\x1f]/.test(p) ||
-            /[. ]$/.test(p) ||
-            /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p),
-        )
-    )
-      throw new BadRequestException("技能文件路径无效");
-    const key = file.path.toLowerCase();
-    if (names.has(key)) throw new BadRequestException("技能文件路径重复");
-    names.add(key);
-    const decoded = Buffer.from(file.data, "base64");
-    if (decoded.toString("base64") !== file.data)
-      throw new BadRequestException("技能文件编码无效");
-    bytes += decoded.length;
-  }
-  if (bytes > 1024 * 1024) throw new BadRequestException("每个技能包最多 1 MB");
-  if (!files.some((f) => f.path === "SKILL.md"))
-    throw new BadRequestException("技能包根目录必须包含 SKILL.md");
-  if (files.some((f) => f.path !== "SKILL.md" && f.path.endsWith("/SKILL.md")))
-    throw new BadRequestException("一个包只导入一个技能");
-  return bytes;
+  try { return validateSkillFiles(files); }
+  catch (error) { throw new BadRequestException((error as Error).message); }
 }
 async function materializeFiles(root: string, files: PackageFile[]) {
   for (const file of files) {
@@ -117,9 +72,7 @@ export class SkillPackagesService {
               .join("；")
               .slice(0, 250),
         );
-      const checksum = createHash("sha256")
-        .update(JSON.stringify(files))
-        .digest("hex");
+      const checksum = skillChecksum(files);
       return this.db.transaction(async (tx) => {
         await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
         const count = await tx.query(
@@ -178,6 +131,7 @@ export class SkillPackagesService {
       [owner],
     );
     const skills: Skill[] = [];
+    const bundles: { name: string; files: PackageFile[]; checksum: string }[] = [];
     for (const row of rows) {
       validateFiles(row.package_files);
       const dir = await workspacePath(
@@ -187,9 +141,11 @@ export class SkillPackagesService {
       await mkdir(dir, { recursive: true });
       await materializeFiles(dir, row.package_files);
       skills.push(...loadSkillsFromDir({ dir, source: "user" }).skills);
+      bundles.push({ name: row.name, files: row.package_files, checksum: skillChecksum(row.package_files) });
     }
     return {
       skills,
+      bundles,
       diagnostics: [],
       locations: skills.map((s) => ({
         name: s.name,

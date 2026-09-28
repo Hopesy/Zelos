@@ -197,6 +197,6 @@ export class ExtensionsController {
       )
       .header("Cache-Control", "private, no-store")
       .header("Content-Security-Policy", "default-src 'none'; sandbox")
-      .send(createReadStream(file.path));
+      .send(file.device_id ? await this.files.bytes(req.user.id, id) : createReadStream(file.path));
   }
 }

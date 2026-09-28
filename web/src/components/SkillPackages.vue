@@ -108,7 +108,7 @@ function manifestText() {
     <header>
       <div>
         <h3>原生技能包</h3>
-        <p>加载 SKILL.md、参考资料与脚本，在任务中按需调用。</p>
+        <p>加载 SKILL.md、参考资料与脚本。本机任务会同步固定版本，更新或停用在下次运行生效。</p>
       </div>
       <Button variant="outline" @click="open = true"
         ><Icon name="FolderUp" :size="15" />导入技能包</Button
@@ -138,7 +138,7 @@ function manifestText() {
         ><DialogTitle>导入原生技能包</DialogTitle
         ><DialogDescription
           >选择包含 SKILL.md 的文件夹，或单独选择
-          SKILL.md。包内脚本会交由隔离执行环境运行。</DialogDescription
+          SKILL.md。本机工作空间的技能文件会同步到所选目录，脚本经桌面确认后以本机用户权限执行；云端工作空间使用隔离执行环境。</DialogDescription
         ></DialogHeader
       ><input
         ref="directory"

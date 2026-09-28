@@ -23,6 +23,7 @@ import {
   readdir,
   readFile,
   rm,
+  writeFile,
 } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { z } from "zod";
@@ -34,6 +35,7 @@ import { DocumentsService } from "./documents.js";
 import { TasksService } from "./tasks.js";
 import { taskWorkspaceRoot } from "./workspace-catalog.js";
 import { workspacePath } from "./workspace.js";
+import { DeviceExecution } from "./device-execution.js";
 
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -112,7 +114,8 @@ export class ArtifactShares {
       token = randomBytes(32).toString("base64url");
     const path = resolve(this.config.dataDir, "shares", id);
     await mkdir(resolve(path, ".."), { recursive: true });
-    await copyFile(file.path, path);
+    if (file.device_id) await writeFile(path, await this.files.bytes(owner, fileId), { flag: "wx", mode: 0o600 });
+    else await copyFile(file.path, path);
     try {
       const row = await this.db.one(
         "INSERT INTO artifact_shares(id,file_id,owner_id,token_hash,token_encrypted,name,size,path,version,expires) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,version,created,expires,revoked",
@@ -166,6 +169,7 @@ export class ArtifactsController {
     @Inject(Config) private config: Config,
     @Inject(DocumentsService) private documents: DocumentsService,
     @Inject(Database) private db: Database,
+    @Inject(DeviceExecution) private devices: DeviceExecution,
   ) {}
   @Get("files/:id/location") location(
     @Req() req: Request,
@@ -249,6 +253,11 @@ export class ArtifactsController {
     @Param("id") id: string,
   ) {
     const task = await this.tasks.get(req.user.id, parsed(z.uuid(), id));
+    const space = task.workspace_id && await this.db.one("SELECT execution_target FROM workspace_catalog WHERE id=$1", [task.workspace_id]);
+    if (space?.execution_target === "desktop") {
+      if (task.owner_id !== req.user.id) throw new BadRequestException("只有工作空间所有者可以浏览本机目录；已登记成果按项目权限访问");
+      return this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, runId: "workspace-tree", workspaceId: task.workspace_id, tool: "list_tree", args: {} });
+    }
     const root = taskWorkspaceRoot(this.config.dataDir, task),
       entries: {
         path: string;
@@ -313,6 +322,11 @@ export class ArtifactsController {
       z.object({ path: z.string().min(1).max(240) }),
       body,
     );
+    const space = task.workspace_id && await this.db.one("SELECT execution_target FROM workspace_catalog WHERE id=$1", [task.workspace_id]);
+    if (space?.execution_target === "desktop") {
+      const info = await this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, runId: "workspace-snapshot", workspaceId: task.workspace_id, tool: "stat_file", args: { path } });
+      return this.files.registerLocal(task, info, "workspace");
+    }
     const source = await workspacePath(
       taskWorkspaceRoot(this.config.dataDir, task),
       path,

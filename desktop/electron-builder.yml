@@ -8,6 +8,9 @@ files:
   - desktop/main.cjs
   - desktop/preload.cjs
   - desktop/file-actions.cjs
+  - desktop/execution.cjs
+  - desktop/office-runtime.cjs
+  - desktop/office-runtime.json
   - desktop/loading.html
   - desktop/assets/icon.png
   - package.json

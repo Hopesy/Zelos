@@ -46,9 +46,11 @@ import { WorkspaceController } from './workspace-api.js';
 import { WorkspaceCatalog, WorkspaceCatalogController } from './workspace-catalog.js';
 import { ConversationBranchesController, ConversationBranchesService } from './conversation-branches.js';
 import { ArtifactsController, ArtifactShares } from './artifacts.js';
+import { DeviceExecution, DevicesController } from './device-execution.js';
 
 @Module({
   controllers: [
+    DevicesController,
     ArtifactsController,
     WorkspaceCatalogController,
     ConversationBranchesController,
@@ -61,6 +63,7 @@ import { ArtifactsController, ArtifactShares } from './artifacts.js';
     MemorySuggestionsController,
   ],
   providers: [
+    DeviceExecution,
     ArtifactShares,
     WorkspaceCatalog,
     ConversationBranchesService,
@@ -182,6 +185,7 @@ export async function createApp(quiet = false) {
     });
   app.enableShutdownHooks();
   await app.init();
+  app.get(DeviceExecution).attach(server.server);
   await server.ready();
   return app;
 }

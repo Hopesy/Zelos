@@ -39,7 +39,7 @@ export interface Schedule {
   syncBot?: boolean;
 }
 export type PermissionMode = "default" | "full";
-export interface Workspace { id: string; name: string; created: string }
+export interface Workspace { id: string; name: string; created: string; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean }
 export interface PlanItem {
   id: string;
   title: string;
@@ -60,6 +60,8 @@ export interface Project {
   created: string;
 }
 export interface StoredFile {
+  device_id?: string | null;
+  execution_workspace_id?: string | null;
   relative_path?: string | null;
   artifact_key?: string | null;
   content_hash?: string | null;
@@ -235,8 +237,10 @@ export const useZelos = defineStore("zelos", {
         nickname: user.name,
       };
       this.favorites = user.settings.favorites || [];
+      if (typeof window !== "undefined") void window.zelosDesktop?.execution?.connect().catch(error => this.notify((error as Error).message));
     },
     clearAccount() {
+      if (typeof window !== "undefined") void window.zelosDesktop?.execution?.disconnect().catch(() => {});
       this.authenticated = false;
       this.user = null;
       this.tasks = [];

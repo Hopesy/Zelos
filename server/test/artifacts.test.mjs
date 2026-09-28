@@ -74,6 +74,17 @@ test('artifact paths, immutable versions, authenticated workspace access and rev
       process.env.PUBLIC_APP_URL = 'https://zelos.example.test';
       const shared = await req(`/files/${first.id}/shares`, cookie, 'POST', { days: 7, publish: true });
       assert.equal(shared.status, 201);
+      const { DeviceExecution } = await import('../dist/device-execution.js');
+      const devices = app.get(DeviceExecution), localWorkspace = randomUUID();
+      const device = await devices.register(owner.data.id, { name: 'backup-device', platform: 'win32' });
+      await devices.bind(owner.data.id, device.id, { id: localWorkspace, name: 'local metadata only' });
+      const localTask = { id: taskId, owner_id: owner.data.id, workspace_id: localWorkspace };
+      const metadata = { path: 'private.txt', name: 'private.txt', size: 9, hash: 'a'.repeat(64) };
+      const firstLocal = await files.registerLocal(localTask, metadata);
+      const secondLocal = await files.registerLocal(localTask, { ...metadata, hash: 'b'.repeat(64) });
+      const local = await files.registerLocal(localTask, metadata);
+      assert.deepEqual([firstLocal.version, secondLocal.version, local.version], [1, 2, 3]);
+      assert.equal((await files.registerLocal(localTask, metadata)).id, local.id);
       await app.close(); closed = true;
       const { createBackup, restoreBackup } = await import('../dist/backup.js');
       const passphrase = 'Artifact-backup-test-passphrase', backup = await createBackup(dir, '', passphrase);
@@ -86,6 +97,8 @@ test('artifact paths, immutable versions, authenticated workspace access and rev
           const response = await second.getHttpAdapter().getInstance().inject({ url: '/api/shared/' + shared.data.url.split('/').pop() + '/content' });
           assert.equal(response.statusCode, 200); assert.equal(response.json().content, 'public class Before {}');
           const row = await second.get(Database).one('SELECT path FROM artifact_shares WHERE id=$1', [shared.data.id]); assert.ok(row.path.startsWith(restored));
+          const restoredLocal = await second.get(Database).one('SELECT path,device_id,execution_workspace_id FROM files WHERE id=$1', [local.id]);
+          assert.equal(restoredLocal.path, ''); assert.equal(restoredLocal.device_id, device.id); assert.equal(restoredLocal.execution_workspace_id, localWorkspace);
         } finally { await second.close(); }
       } finally { await rm(restored, { recursive: true, force: true }); }
     });
