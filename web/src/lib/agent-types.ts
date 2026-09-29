@@ -7,10 +7,15 @@ export interface ExecutionState {
   tokens: number;
   retryCount: number;
   compactions: number;
+  contextOperation?: { id: string; status: string; error?: string };
   policy: { maxTurns: number; maxTools: number; maxTokens: number };
   steps: { id: string; title: string; status: string; evidence?: string }[];
   outcome?: string;
   summary?: string;
+  goal?: string;
+  request?: string;
+  responseStopReason?: string;
+  responseIncomplete?: boolean;
   question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string };
   checks?: { label: string; passed: boolean; evidence: string }[];
   verifiedFiles?: { id: string; name: string; size: number }[];
@@ -18,6 +23,8 @@ export interface ExecutionState {
     tokens: number | null;
     contextWindow: number;
     percent: number | null;
+    estimatedTokens?: number;
+    estimated?: boolean;
   };
 }
 export interface SkillResourceView {
@@ -36,6 +43,10 @@ export interface DocumentReviewView {
   visualInput?: boolean;
   files?: { id: string; name: string }[];
   error?: string;
+  rendered?: boolean;
+  viewports?: { name: string; width: number; height: number; overflow: boolean }[];
+  errors?: string[];
+  notice?: string;
 }
 export interface Diagnostic {
   text: string;
@@ -54,6 +65,7 @@ export interface FileChange {
   lines: { kind: string; text: string }[];
 }
 export interface AgentToolView {
+  preparing?: boolean;
   executionTarget?: "desktop" | "cloud";
   awaitingApproval?: boolean;
   id: string;

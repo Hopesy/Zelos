@@ -2,7 +2,7 @@
 import { computed, ref, watch, onBeforeUnmount } from "vue";
 import { api } from "@/lib/api";
 import type { DocumentContent } from "@/lib/files";
-import DocumentPreview from "@/components/DocumentPreview.vue";
+import OfficePreview from "@/components/OfficePreview.vue";
 import MarkdownText from "@/components/MarkdownText.vue";
 import hljs from "highlight.js/lib/common";
 import csharp from "highlight.js/lib/languages/csharp";
@@ -26,6 +26,7 @@ const base = computed(() =>
     ? `/shared/${props.sharedToken}`
     : `/files/${props.file.id}`,
 );
+const office = computed(() => /^(docx|xlsx|pptx|odt|ods|odp)$/.test(ext.value));
 const media = computed(() =>
   /^(png|jpe?g|gif|webp)$/.test(ext.value)
     ? "image"
@@ -88,8 +89,8 @@ watch(
     doc.value = null;
     error.value = "";
     source.value = false;
-    busy.value = !media.value;
-    if (media.value) return;
+    busy.value = !media.value && !office.value;
+    if (media.value || office.value) return;
     try {
       const value = await api<DocumentContent>(base.value + "/content", {
         signal: current.signal,
@@ -107,7 +108,8 @@ onBeforeUnmount(() => controller?.abort());
 </script>
 <template>
   <div class="artifact-preview" :aria-busy="busy">
-    <div v-if="busy" class="artifact-loading" role="status">
+    <OfficePreview v-if="office" :base="base" :name="file.name" />
+    <div v-else-if="busy" class="artifact-loading" role="status">
       <span /><span /><span /><span />
       <p>正在加载文件…</p>
     </div>
@@ -175,12 +177,6 @@ onBeforeUnmount(() => controller?.abort());
         :srcdoc="htmlPreview"
         :title="file.name"
       />
-      <div
-        v-else-if="['docx', 'xlsx', 'pptx'].includes(ext)"
-        class="artifact-document"
-      >
-        <DocumentPreview :document="doc" />
-      </div>
       <div v-else class="artifact-code" tabindex="0" aria-label="文件源代码">
         <pre
           class="artifact-line-numbers"

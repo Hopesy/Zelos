@@ -2,6 +2,8 @@ import { createRouter, createWebHashHistory } from "vue-router";
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
+    { path: "/workspaces", component: () => import("./pages/WorkspacesPage.vue") },
+    { path: "/devices", component: () => import("./pages/DevicesPage.vue") },
     { path: "/share/:token", component: () => import("./pages/SharedArtifactPage.vue") },
     {path:"/tools",component:()=>import("./pages/ToolsPage.vue")},
     { path: "/", component: () => import("./pages/HomePage.vue") },

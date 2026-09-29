@@ -56,7 +56,7 @@ Pi 当前开放 26 个受限工具，开启图片理解后增加 `view_image`。
 
 团队已支持邀请、凭邀请注册、角色、项目共享、成员退出/移除和所有权转移。只读成员不能修改共享资料；他人任务可查看，续聊和取消仍由任务作者控制。用量页展示实际任务数、模型返回的 token 数和操作记录，可设置月任务额度。
 
-按当前要求暂缓第三方互联：OAuth、连接器、MCP、邮箱及消息渠道。搜索和图片/音视频模型配置保留，配置有效凭据后才能使用；已验证接口协议，尚未调用真实收费供应商。记忆建议由 Agent 在任务中提出，不扫描历史记录，未经确认不会长期保存。付费套餐/积分和浏览器内完整备份恢复界面尚未实现；完整备份通过管理员命令使用。详细状态见 [功能完成清单](web/docs/IMPLEMENTATION-STATUS.md)。
+按当前要求暂缓第三方互联：OAuth、连接器、邮箱及消息渠道。搜索和图片/音视频模型配置保留，配置有效凭据后才能使用；已验证接口协议，尚未调用真实收费供应商。记忆建议由 Agent 在任务中提出，不扫描历史记录，未经确认不会长期保存。付费套餐/积分和浏览器内完整备份恢复界面尚未实现；完整备份通过管理员命令使用。详细状态见 [功能完成清单](web/docs/IMPLEMENTATION-STATUS.md)。
 
 新增工具的配置、限制和隔离环境部署见 [工具与团队说明](web/docs/EXTENSIONS.md)。本地启用代码、浏览器和文档转换时，启动 Docker 并执行 `npm run sandbox:build`；普通对话、Office 生成、PDF 与 OCR 不需要此镜像。
 
@@ -115,3 +115,5 @@ Office 流程验收：在独立测试环境发送包含「Office 成果验收」
 [架构说明](web/docs/ARCHITECTURE.md) · [设计 Token](web/design-tokens/README.md) · [功能完成清单](web/docs/IMPLEMENTATION-STATUS.md) · [备份恢复](web/docs/BACKUP.md) · [后台任务与记忆验收](web/qa/WORKFLOW-VERIFY.md) · [第一轮功能验收](web/qa/FUNCTIONAL-VERIFY.md) · [文档与多附件验收](web/qa/DOCUMENTS-VERIFY.md) · [Office 与记忆验收](web/qa/OFFICE-MEMORY-VERIFY.md)
 
 Agent 执行与恢复说明见 [Agent 文档](web/docs/AGENT.md)，新增能力、实际测试与尚未完成项见 [Agent 能力扩展验收](web/qa/AGENT-EXPANSION-VERIFY.md)。可运行 `npm run test:workspaces` 和 `npm run test:render` 检查真实 Docker 环境。
+
+MCP 通用工具接入已于 2026-09-29 实现，支持云端远程服务与本机执行器。OAuth 和具体业务连接器仍暂缓；范围与使用见 [MCP 工具接入](web/docs/MCP.md)。

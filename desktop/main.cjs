@@ -1,10 +1,13 @@
-const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain, session } = require('electron');
+const { createPreviewRenderer } = require('./preview-renderer.cjs');
+const { cloudUrl, testConnection, createConnectionSettings } = require('./connection.cjs');
+const { pathToFileURL } = require('node:url');
 const { prepareFile, performFileAction } = require('./file-actions.cjs');
 const { createExecution } = require('./execution.cjs');
 const { createOfficeRuntime } = require('./office-runtime.cjs');
 const { spawn } = require('node:child_process');
 const { join, resolve } = require('node:path');
-const { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } = require('node:fs');
+const { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync } = require('node:fs');
 
 app.setName('Zelos');
 app.setAppUserModelId('com.zelos.desktop');
@@ -14,13 +17,15 @@ const dataRoot = app.getPath('userData');
 mkdirSync(join(dataRoot, 'logs'), { recursive: true });
 const logPath = join(dataRoot, 'logs', 'desktop.log');
 const configPath = join(dataRoot, 'desktop.json');
-function readJson(path) { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return {}; } }
+function readJson(path) { try { return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; } }
 function log(message) {
   try { appendFileSync(logPath, `[${new Date().toISOString()}] ${String(message)}\n`); } catch {}
 }
 let win, backend, origin, stopping = false, stopped = false;
 const settings = readJson(configPath);
 const localMode = !(process.env.ZELOS_SERVER_URL || settings.serverUrl);
+let startupError = '';
+const persistSettings = value => { const temp = configPath + '.tmp'; writeFileSync(temp, JSON.stringify(value, null, 2), { mode: 0o600 }); renameSync(temp, configPath); };
 let fileOperation = false;
 ipcMain.handle('artifact:file-action', async (event, id, action) => {
   if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin)
@@ -35,7 +40,7 @@ ipcMain.handle('artifact:file-action', async (event, id, action) => {
 });
 const resources = app.isPackaged ? process.resourcesPath : join(__dirname, '.stage');
 const webRoot = app.isPackaged ? join(resources, 'web') : resolve(__dirname, '../web/dist');
-const execution = createExecution({ dataRoot, resources, win: () => win, origin: () => origin, dialog, log });
+const execution = createExecution({ dataRoot, resources, win: () => win, origin: () => origin, dialog, log, renderPreview: createPreviewRenderer({ BrowserWindow, session }) });
 const officeRuntime = createOfficeRuntime(dataRoot);
 for (const [name, handler] of Object.entries({ status: () => officeRuntime.status(), cancel: () => officeRuntime.cancel(), install: async () => {
   if (!(await officeRuntime.status()).ready) {
@@ -47,21 +52,29 @@ for (const [name, handler] of Object.entries({ status: () => officeRuntime.statu
   if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin) throw Error('无法在此页面管理文档引擎');
   return handler();
 });
-for (const [name, handler] of Object.entries({ connect: () => execution.connect(), chooseWorkspace: () => execution.chooseWorkspace(), status: () => execution.status(), disconnect: () => execution.stop(), revokeWorkspace: id => execution.revokeWorkspace(id) })) {
+for (const [name, handler] of Object.entries({ connect: () => execution.connect(), reconnect: () => execution.reconnect(), chooseWorkspace: () => execution.chooseWorkspace(), status: () => execution.status(), disconnect: () => execution.stop(), revokeWorkspace: id => execution.revokeWorkspace(id) })) {
   ipcMain.handle('execution:' + name, async (event, ...args) => {
     if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin) throw Error('无法在此页面连接本机执行器');
     return handler(...args);
   });
 }
 
-function cloudUrl(value) {
-  const url = new URL(value);
-  if (url.username || url.password || url.search || url.hash || url.pathname !== '/')
-    throw new Error('云端地址请填写服务根地址，不包含账号、路径或查询参数。');
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)))
-    throw new Error('云端服务需要 HTTPS；本机测试可使用 http://127.0.0.1:端口。');
-  return url.origin;
-}
+const connection = createConnectionSettings({ settings, save: persistSettings, environmentUrl: process.env.ZELOS_SERVER_URL, currentUrl: () => origin, localMode,
+  confirm: async change => {
+    const answer = await dialog.showMessageBox(win, { type: 'question', title: change.kind === 'save' ? '更改 Zelos 服务' : '重启 Zelos',
+      message: change.kind === 'save' ? `下次启动连接「${change.target}」？` : `现在重启并连接「${change.target}」？`,
+      detail: change.kind === 'save' ? `当前：${change.current}\n\n这里填写的是 Zelos 应用地址，不是模型网关。各服务的账号、模型设置、历史任务和目录授权相互独立，不会自动迁移。此时不会中断任务。`
+        : '重启会断开本机执行器、停止本机工具和预览；内置模式的任务也会中断。请先保存编辑内容并结束正在运行的任务。已写入文件保留，云端独立任务可继续运行。',
+      buttons: ['取消', change.kind === 'save' ? '保存配置' : '重启应用'], defaultId: 0, cancelId: 0, noLink: true });
+    return answer.response === 1;
+  }, restart: async () => { app.relaunch(); setImmediate(() => app.quit()); },
+});
+for (const name of ['status', 'test', 'save', 'restart']) ipcMain.handle('connection:' + name, async (event, input) => {
+  const frame = event.senderFrame, file = pathToFileURL(join(__dirname, 'connection.html')).href;
+  if (!win || event.sender !== win.webContents || frame !== win.webContents.mainFrame || !(frame.url === file || (origin && new URL(frame.url).origin === origin))) throw Error('无法在此页面修改服务连接');
+  const result = await connection[name](input);
+  return name === 'status' ? { ...result, startupError } : result;
+});
 function startBackend() {
   return new Promise((resolveReady, reject) => {
     const service = join(resources, 'service');
@@ -75,6 +88,7 @@ function startBackend() {
     Object.assign(env, {
       NODE_ENV: 'desktop', HOST: '127.0.0.1', PORT: '0', DATABASE_URL: '',
       DATA_DIR: join(dataRoot, 'data'), WEB_DIST: webRoot, WEB_ORIGINS: 'http://127.0.0.1',
+      ZELOS_OFFICE_ROOT: join(dataRoot, 'office-engine', require('./office-runtime.json').version),
       ALLOW_REGISTRATION: 'false', NO_COLOR: '1',
     });
     backend = spawn(runtime, [join(service, 'desktop-entry.mjs')], {
@@ -113,13 +127,9 @@ async function stopBackend() {
 async function showFailure(error) {
   if (stopping) return;
   log(`Startup failure: ${error.stack || error.message}`);
-  const result = await dialog.showMessageBox(win, {
-    type: 'error', title: 'Zelos 启动失败', message: error.message,
-    detail: `日志：${logPath}\n如果上次异常退出，请等待 30 秒后重新打开。`,
-    buttons: ['退出', '打开日志目录'], defaultId: 0, cancelId: 0,
-  });
-  if (result.response === 1) await shell.openPath(join(dataRoot, 'logs'));
-  app.quit();
+  startupError = error.message;
+  await execution.stop();
+  if (win && !win.isDestroyed()) { await win.loadFile(join(__dirname, 'connection.html')); win.show(); }
 }
 function openExternal(url) {
   try {
@@ -148,7 +158,7 @@ function createWindow() {
   win.once('ready-to-show', () => { win.show(); if (saved.maximized) win.maximize(); });
   win.on('close', () => {
     if (!origin) return;
-    try { writeFileSync(configPath, JSON.stringify({ ...settings, window: { ...win.getNormalBounds(), maximized: win.isMaximized() } }, null, 2)); } catch (error) { log(error.message); }
+    try { settings.window = { ...win.getNormalBounds(), maximized: win.isMaximized() }; persistSettings(settings); } catch (error) { log(error.message); }
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     // Authenticated PDF previews must keep the desktop session instead of opening an unauthenticated browser.
@@ -224,8 +234,7 @@ else {
     const configured = process.env.ZELOS_SERVER_URL || settings.serverUrl;
     origin = configured ? cloudUrl(configured) : await startBackend();
     if (stopping || win.isDestroyed()) return;
-    const health = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(15_000) });
-    if (!health.ok || !(await health.json()).ok) throw new Error('服务健康检查未通过，请检查服务地址和网络。');
+    await testConnection(origin);
     await win.loadURL(origin);
     log(`Window loaded (${configured ? 'cloud' : 'local'})`);
     if (process.env.ZELOS_SMOKE_TEST === '1') {

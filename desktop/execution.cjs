@@ -1,5 +1,5 @@
 const { spawn } = require('node:child_process');
-const { readFile, writeFile, mkdir, realpath, lstat } = require('node:fs/promises');
+const { readFile, writeFile, mkdir, realpath, lstat, rename } = require('node:fs/promises');
 const { join, resolve, relative, sep, basename } = require('node:path');
 const { existsSync } = require('node:fs');
 const { randomUUID, createHash } = require('node:crypto');
@@ -8,8 +8,12 @@ const officeManifest = require('./office-runtime.json');
 
 // Only main-process authenticated fetch and native dialogs enter this module.
 // Neither device credentials nor arbitrary filesystem/command APIs reach Vue.
-function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
+function createExecution({ dataRoot, resources, win, origin, dialog, log, renderPreview }) {
   let child, account, online = false, connecting, generation = 0;
+  let phase = 'disconnected', lastError = '', lastConnected = null, activeCalls = 0;
+  let configQueue = Promise.resolve();
+  const renders = new Map();
+  const cancelRenders = () => { for (const controller of renders.values()) controller.abort(); renders.clear(); };
   const configFile = join(dataRoot, 'executor.json');
   const request = async (path, body, method = 'GET') => {
     const response = await win().webContents.session.fetch(origin() + '/api' + path, {
@@ -24,7 +28,12 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
     try { return JSON.parse(await readFile(configFile, 'utf8')); }
     catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
   };
-  const save = async value => { await writeFile(configFile, JSON.stringify(value, null, 2), { mode: 0o600 }); };
+  const updateConfig = update => {
+    const job = configQueue.catch(() => {}).then(async () => { const value = await load(); update(value); const temp = configFile + '.' + randomUUID() + '.tmp'; await writeFile(temp, JSON.stringify(value, null, 2), { mode: 0o600 }); await rename(temp, configFile); });
+    configQueue = job; return job;
+  };
+  const saveAccount = current => updateConfig(config => { config[current.key] = { id: current.id, grants: current.grants }; });
+  const status = () => ({ online, phase, error: lastError, deviceId: account?.id, workspaceIds: account?.grants.map(grant => grant.id) || [], lastConnected, activeCalls });
   async function ready(current) {
     if (child === current && online) return;
     await new Promise((resolveReady, reject) => {
@@ -40,8 +49,9 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
     });
   }
   async function stop() {
+    cancelRenders();
     generation++;
-    online = false; account = undefined;
+    online = false; account = undefined; phase = 'disconnected'; lastError = ''; activeCalls = 0;
     const process = child; child = undefined;
     if (process && process.exitCode === null) {
       await new Promise(resolveStop => {
@@ -51,12 +61,18 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
       });
     }
   }
-  async function start(allowNew = false) {
+  async function start(allowNew = false, force = false) {
+    const beforeAuth = generation;
     const user = await request('/auth/me'), key = origin() + '|' + user.id;
-    if (account?.key === key && child && child.exitCode === null) { await ready(child); return { online, deviceId: account.id }; }
+    if (beforeAuth !== generation) throw Error('本机连接已取消');
+    if (!force && account?.key === key && child && child.exitCode === null) { await ready(child); return status(); }
+    const stoppingGeneration = generation + 1;
     await stop();
+    if (generation !== stoppingGeneration) throw Error('本机连接已取消');
     const attempt = ++generation, config = await load(); let saved = config[key];
-    if (!saved && !allowNew) return { online: false };
+    if (generation !== attempt) throw Error('本机连接已取消');
+    phase = 'connecting';
+    if (!saved && !allowNew) { phase = 'unconfigured'; return status(); }
     let registered;
     try { registered = await request('/devices/register', { ...(saved ? { id: saved.id } : {}), name: hostname().slice(0, 80), platform: process.platform }, 'POST'); }
     catch (error) {
@@ -66,8 +82,10 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
     }
     if (registered.ownerId !== user.id || (await request('/auth/me')).id !== user.id) throw Error('账号已变化，请重新连接本机');
     if (generation !== attempt) throw Error('本机连接已取消');
-    account = { key, id: registered.id, grants: saved?.grants || [] };
-    config[key] = { id: registered.id, grants: account.grants }; await save(config);
+    const spaces = await request('/workspaces');
+    if (generation !== attempt) throw Error('本机连接已取消');
+    account = { key, id: registered.id, grants: (saved?.grants || []).filter(grant => spaces.some(space => space.id === grant.id && space.device_id === registered.id)) };
+    await saveAccount(account);
     const staged = join(resources, 'service'), service = existsSync(join(staged, 'dist/executor/worker.js')) ? staged : resolve(__dirname, '../server');
     const runtime = join(resources, 'runtime/node.exe');
     if (!existsSync(runtime)) throw Error('请先构建桌面运行环境：npm run desktop:prepare');
@@ -83,17 +101,32 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
     const current = child = spawn(runtime, [join(service, 'dist/executor/worker.js')], { cwd: service, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     current.stdout.on('data', () => {});
     current.stderr.on('data', () => {});
-    current.on('error', error => { online = false; log('Executor: ' + error.message); });
-    current.on('exit', () => { if (child === current) { child = undefined; online = false; } });
+    current.on('error', error => { if (child === current) { online = false; phase = 'error'; lastError = '本机执行器启动失败，请检查桌面运行环境'; } log('Executor: ' + error.message); });
+    current.on('exit', () => { if (child === current) { cancelRenders(); child = undefined; online = false; activeCalls = 0; if (phase !== 'revoked') { phase = 'error'; lastError ||= '本机执行器已退出，请重新连接'; } } });
     let approvalQueue = Promise.resolve();
     current.on('message', message => {
       if (child !== current) return;
-      if (message?.type === 'status') online = message.online;
+      if (message?.type === 'status') { online = message.online === true; phase = message.phase || (online ? 'online' : 'reconnecting'); lastError = message.error || ''; if (online) lastConnected = new Date().toISOString(); }
+      if (message?.type === 'activity') activeCalls = Math.max(0, Math.min(100, Number(message.activeCalls) || 0));
+      if (message?.type === 'grant-revoked' && account) {
+        account.grants = account.grants.filter(grant => grant.id !== message.workspaceId);
+        void saveAccount(account).catch(error => { lastError = '目录撤销已生效，但本机配置保存失败'; log(error.message); });
+      }
+      if (message?.type === 'preview-cancel') renders.get(message.id)?.abort();
+      if (message?.type === 'preview-render') {
+        const controller = new AbortController();
+        const respond = value => { if (child === current && current.connected) current.send({ type: 'preview-result', id: message.id, ...value }); };
+        if (renders.size || !renderPreview) { respond({ error: renders.size ? '网页截图正在进行' : '此桌面版本不支持网页截图' }); return; }
+        renders.set(message.id, controller);
+        Promise.resolve().then(() => renderPreview(message.request, controller.signal))
+          .then(result => respond({ result }), error => respond({ error: error.message || '网页截图失败' }))
+          .finally(() => { if (renders.get(message.id) === controller) renders.delete(message.id); });
+      }
       if (message?.type === 'approval') {
         approvalQueue = approvalQueue.then(async () => {
           if (child !== current || win().isDestroyed()) return;
           const answer = await dialog.showMessageBox(win(), {
-            type: 'question', title: '允许执行本机命令', message: `在「${message.workspace}」运行 ${message.shell} 命令？`,
+            type: 'question', title: message.shell === 'mcp_request' ? '允许本机 MCP 操作' : '允许执行本机命令', message: message.shell === 'mcp_request' ? `允许在「${message.workspace}」连接或调用 MCP 服务？` : `在「${message.workspace}」运行 ${message.shell} 命令？`,
             detail: `工作目录：${message.root}\n\n${String(message.command).slice(0, 12000)}\n\n命令使用当前系统账号权限，可能访问目录以外的文件及网络。`,
             buttons: ['拒绝', '允许运行本次'], defaultId: 0, cancelId: 0, noLink: true,
           });
@@ -103,15 +136,17 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
     });
     current.send({ type: 'start', settings: { origin: origin(), token: registered.token, stateDir, grants: account.grants, officeRoot: join(dataRoot, 'office-engine', officeManifest.version) } });
     await ready(current);
-    return { online, deviceId: account.id };
+    return status();
   }
-  async function connect(allowNew = false) {
-    if (connecting) await connecting;
-    connecting = start(allowNew);
-    try { return await connecting; } finally { connecting = undefined; }
+  async function connect(allowNew = false, force = false) {
+    if (connecting) return connecting;
+    if (!online) phase = 'connecting'; lastError = '';
+    connecting = start(allowNew, force);
+    try { return await connecting; } catch (error) { if (phase !== 'disconnected' && phase !== 'revoked') { phase = error.status === 404 ? 'revoked' : 'error'; lastError = error.message; } throw error; }
+    finally { connecting = undefined; }
   }
   async function chooseWorkspace() {
-    await request('/auth/me');
+    const user = await request('/auth/me'), selectedOrigin = origin(), beforeDialog = generation;
     const selected = await dialog.showOpenDialog(win(), { title: '选择允许 Zelos 读写的本机工作目录', properties: ['openDirectory', 'createDirectory'] });
     if (selected.canceled || !selected.filePaths[0]) return null;
     const root = await realpath(selected.filePaths[0]);
@@ -121,19 +156,25 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
       buttons: ['取消', '授权此目录'], defaultId: 0, cancelId: 0, noLink: true,
     });
     if (answer.response !== 1) return null;
+    if (generation !== beforeDialog || origin() !== selectedOrigin || (await request('/auth/me')).id !== user.id) throw Error('账号或连接已变化，请重新选择目录');
     await connect(true);
+    const currentAccount = account, currentGeneration = generation;
+    if (!currentAccount || currentAccount.key !== selectedOrigin + '|' + user.id) throw Error('账号已变化，请重新选择目录');
     const grant = { id: randomUUID(), name: (basename(root) || root).slice(0, 80), root };
-    const workspace = await request(`/devices/${account.id}/workspaces`, { id: grant.id, name: grant.name }, 'POST');
-    const config = await load(); account.grants.push(grant); config[account.key] = { id: account.id, grants: account.grants }; await save(config);
-    if (child?.connected) child.send({ type: 'grants', grants: account.grants });
+    const workspace = await request(`/devices/${currentAccount.id}/workspaces`, { id: grant.id, name: grant.name }, 'POST');
+    if (account !== currentAccount || generation !== currentGeneration) throw Error('本机连接已变化，请重新授权目录');
+    currentAccount.grants.push(grant); await saveAccount(currentAccount);
+    if (account !== currentAccount || generation !== currentGeneration) throw Error('本机连接已变化，请重连后核对目录');
+    if (child?.connected) child.send({ type: 'grants', grants: currentAccount.grants });
     return { ...workspace, online };
   }
   async function revokeWorkspace(id) {
     if (!account) return;
-    await request(`/devices/${account.id}/workspaces/${id}/revoke`, {}, 'POST');
-    account.grants = account.grants.filter(grant => grant.id !== id);
-    const config = await load(); config[account.key] = { id: account.id, grants: account.grants }; await save(config);
-    if (child?.connected) child.send({ type: 'grants', grants: account.grants });
+    const current = account;
+    if (!current.grants.some(grant => grant.id === id)) throw Error('此目录未在本机授权');
+    await request(`/devices/${current.id}/workspaces/${id}/revoke`, {}, 'POST');
+    current.grants = current.grants.filter(grant => grant.id !== id); await saveAccount(current);
+    if (account === current && child?.connected) child.send({ type: 'grants', grants: current.grants });
     return { ok: true };
   }
   async function localArtifact(meta) {
@@ -155,6 +196,7 @@ function createExecution({ dataRoot, resources, win, origin, dialog, log }) {
     if (info.size !== meta.size || info.size > 128 * 1024 * 1024 || createHash('sha256').update(await readFile(path)).digest('hex') !== meta.contentHash) return null;
     return { path, name: basename(path), workspace: true };
   }
-  return { connect, chooseWorkspace, revokeWorkspace, localArtifact, stop, status: () => ({ online, deviceId: account?.id }) };
+  const reconnect = async () => { if (connecting) await connecting.catch(() => {}); return connect(true, true); };
+  return { connect, reconnect, chooseWorkspace, revokeWorkspace, localArtifact, stop, status };
 }
 module.exports = { createExecution };

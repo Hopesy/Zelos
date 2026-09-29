@@ -4,6 +4,7 @@ import { useZelos, type StoredFile } from "@/stores/zelos";
 import { api, post, patch, downloadUrl } from "@/lib/api";
 import MarkdownText from "./MarkdownText.vue";
 import DocumentPreview from "./DocumentPreview.vue";
+import OfficePreview from "./OfficePreview.vue";
 import type { DocumentContent } from "@/lib/files";
 const props = defineProps<{
   open: boolean;
@@ -19,6 +20,7 @@ const zelos = useZelos(),
   error = ref(""),
   loaded = ref(false);
 const document = ref<DocumentContent | null>(null);
+const office = computed(() => /\.(docx|xlsx|pptx|odt|ods|odp)$/i.test(props.file?.name || ''));
 const media = computed(() =>
   /\.(png|jpg|jpeg|gif|webp)$/i.test(props.file?.name || "")
     ? "image"
@@ -41,7 +43,7 @@ watch(
     title.value = props.file?.name || "未命名文档.md";
     editing.value = !props.file;
     loaded.value = !props.file;
-    if (props.file && media.value) {
+    if (props.file && (media.value || office.value)) {
       loaded.value = true;
       return;
     }
@@ -142,8 +144,9 @@ async function save() {
         class="animate-spin"
       />正在提取文档内容，首次读取可能需要几秒…
     </p>
+    <div v-if="open && office && file" class="office-dialog-preview"><OfficePreview :base="`/files/${file.id}`" :name="file.name" /></div>
     <img
-      v-if="media === 'image' && file"
+      v-else-if="media === 'image' && file"
       class="media-preview"
       :src="`/api/files/${file.id}/preview`"
       :alt="file.name" /><audio
@@ -169,3 +172,6 @@ async function save() {
         :text="content || '文档暂无内容'" /></template
   ></Modal>
 </template>
+<style scoped>
+.office-dialog-preview{height: min(72vh, 900px);min-height:360px;border:1px solid var(--wb-line);border-radius:10px;overflow:hidden}
+</style>

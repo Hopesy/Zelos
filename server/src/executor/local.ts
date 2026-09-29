@@ -13,6 +13,12 @@ import { localDocumentTools, localDocumentFormats } from "../local-document-tool
 import { documentSlice, searchDocument } from "../documents.js";
 import { bufferSnapshot, fileDifference } from "../agent-observation.js";
 import { LocalSnapshots } from "./snapshots.js";
+import { LocalPreviews, type PreviewRender } from "./previews.js";
+import { localPreviewTools, previewReads } from "../local-preview-tools.js";
+import { renderOfficePage } from "../office-preview-format.js";
+import { McpRuntime } from "../mcp-runtime.js";
+import { mcpConnection, mcpOperation, redactMcp } from "../mcp-schema.js";
+import { readWorkspaceResources } from "../workspace-resources.js";
 
 // Pin this helper to the same installed SDK as the tools: drive/file URL/@/Unicode
 // path semantics must be resolved on the execution OS, never on the cloud server.
@@ -27,6 +33,7 @@ type Receipt = { digest: string; status: string; result?: any; error?: { message
 
 /** Dedicated desktop process: no model, account session or provider credentials. */
 export class LocalExecutor {
+  private mcp = new McpRuntime();
   private active = new Map<string, { digest: string; controller: AbortController; result: Promise<Receipt> }>();
   private queues = new Map<string, Promise<unknown>>();
   private versions = new Map<string, string>();
@@ -34,16 +41,39 @@ export class LocalExecutor {
   private documents: LocalDocuments;
   private skills: LocalSkills;
   private office: LocalOffice;
-  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string } = {}) { this.setGrants(grants); this.documents = new LocalDocuments(stateDir); this.skills = new LocalSkills(stateDir); this.office = new LocalOffice(stateDir, this.documents, options.officeRoot); }
+  private previews: LocalPreviews;
+  private previewReadCount = 0;
+  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender } = {}) { this.previews = new LocalPreviews(options.render); this.setGrants(grants); this.documents = new LocalDocuments(stateDir); this.skills = new LocalSkills(stateDir); this.office = new LocalOffice(stateDir, this.documents, options.officeRoot); }
   setGrants(grants: LocalGrant[]) {
-    if ([...this.grants.keys()].some(id => !grants.some(grant => grant.id === id))) this.cancelAll();
+    if ([...this.grants.values()].some(old => !grants.some(grant => grant.id === old.id && grant.root === old.root))) this.cancelAll();
     this.grants = new Map(grants.map(grant => [grant.id, grant]));
   }
+  revokeGrant(id: string) { this.setGrants([...this.grants.values()].filter(grant => grant.id !== id)); }
   cancel(id: string) { this.active.get(id)?.controller.abort(); }
-  cancelAll() { for (const item of this.active.values()) item.controller.abort(); }
+  cancelAll() { for (const item of this.active.values()) item.controller.abort(); this.previews.stopAll(); this.mcp.close(); }
+  close() { this.cancelAll(); this.previews.close(); }
   async execute(call: DeviceCall, update: (result: any) => void = () => {}): Promise<Receipt> {
     if (call.version !== 1 || !/^[a-f0-9-]{16,80}$/i.test(call.id) || !/^[a-f0-9-]{16,80}$/i.test(call.taskId) || !Number.isFinite(call.deadline)) throw Error("Invalid execution envelope");
     const signature = sha(JSON.stringify([call.taskId, call.runId, call.workspaceId, call.tool, call.args]));
+    if (call.tool === "mcp_close") {
+      if (!this.grants.has(call.workspaceId)) throw Error("本机目录授权已撤销");
+      const prefix = `${call.workspaceId}:`;
+      await this.mcp.closeMatching(key => key.startsWith(prefix) && (typeof call.args?.serverId === "string" ? key.startsWith(`${prefix}${call.args.serverId}:`) : key.endsWith(`:${call.taskId}:${call.runId}`)));
+      return { digest: signature, status: "completed", result: text("MCP 会话已关闭") };
+    }
+    const ephemeral = previewReads.has(call.tool);
+    if (ephemeral && call.tool !== "office_preview") {
+      if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error("预览请求过多"); }
+      try {
+        if (Date.now() >= call.deadline) throw Error("预览请求已过期");
+        const grant = this.grants.get(call.workspaceId); if (!grant) throw Error("本机目录授权已撤销");
+        await this.path(grant, ".");
+        const result = call.tool === "preview_status" ? this.previews.status(call.taskId, grant.id)
+          : await this.previews.fetch(call.taskId, grant.id, call.args?.previewId, typeof call.args?.path === "string" ? call.args.path : "");
+        return { digest: signature, status: "completed", result };
+      } catch (error: any) { return { digest: signature, status: "failed", error: { code: "TOOL_ERROR", message: error.message } }; }
+      finally { this.previewReadCount--; }
+    }
     const running = this.active.get(call.id);
     if (running) {
       if (running.digest !== signature) throw Error("调用标识与参数冲突");
@@ -52,15 +82,16 @@ export class LocalExecutor {
     const controller = new AbortController();
     const pending = (this.queues.get("device") || Promise.resolve()).catch(() => {}).then(async (): Promise<Receipt> => {
       const directory = join(this.stateDir, "receipts");
-      await mkdir(directory, { recursive: true });
+      if (!ephemeral) await mkdir(directory, { recursive: true });
       const file = join(directory, call.id + ".json");
-      const previous: Receipt | undefined = await readFile(file, "utf8").then(JSON.parse).catch((error: any) => { if (error.code !== "ENOENT") throw error; });
+      const previous: Receipt | undefined = ephemeral ? undefined : await readFile(file, "utf8").then(JSON.parse).catch((error: any) => { if (error.code !== "ENOENT") throw error; });
       if (previous) {
         if (previous.digest !== signature) throw Error("调用标识与持久化参数冲突");
         if (previous.status !== "started") return previous;
         return { digest: signature, status: "failed", error: { code: "EXECUTION_UNCERTAIN", message: "上次本机执行已开始但没有完成回执，禁止自动重放；请先核对文件和命令结果" } };
       }
       const persist = async (value: Receipt) => {
+        if (ephemeral) return;
         const temp = file + "." + randomUUID() + ".tmp";
         const handle = await open(temp, "wx", 0o600);
         try { await handle.writeFile(JSON.stringify(value)); await handle.sync(); } finally { await handle.close(); }
@@ -79,7 +110,7 @@ export class LocalExecutor {
         await persist(completed);
         return completed;
       } catch (error: any) {
-        const failed: Receipt = { digest: signature, status: "failed", error: { code: effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN" ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error) } };
+        const failed: Receipt = { digest: signature, status: "failed", error: { code: !ephemeral && (effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN") ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error) } };
         await persist(failed);
         return failed;
       } finally { clearTimeout(timer); }
@@ -109,8 +140,22 @@ export class LocalExecutor {
   }
   private async invoke(call: DeviceCall, grant: LocalGrant, signal: AbortSignal, update: (value: any) => void, markEffect: () => void) {
     const root = await realpath(grant.root), args = { ...call.args };
-    if (call.tool === "workspace_info") return { cwd: root, platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true };
+    if (call.tool === "mcp_request") {
+      const connection = mcpConnection.parse(args.connection), operation = mcpOperation.parse(args.operation);
+      if (typeof args.serverId !== "string" || !/^[a-f0-9-]{36}$/.test(args.serverId) || !Number.isInteger(args.version) || args.version < 1) throw Error("MCP 服务标识无效");
+      if (!Number.isInteger(args.timeoutMs) || args.timeoutMs < 5000 || args.timeoutMs > 120000) throw Error("MCP 超时配置无效");
+      await this.path(grant, ".");
+      const command = `MCP：${String(args.name).slice(0, 60)}\n${operation.action === "scan" ? "连接并发现工具" : `调用工具：${operation.tool}\n参数：${JSON.stringify(operation.args).slice(0, 6000)}`}\n${connection.transport === "stdio" ? `启动程序：${connection.command}\n参数：${JSON.stringify(connection.args)}` : `地址：${connection.url}`}`;
+      if (!await this.approve({ ...call, args: { command } }, grant, signal)) throw Error("用户拒绝本次 MCP 操作，不能绕过许可重试");
+      signal.throwIfAborted();
+      if (this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
+      if (operation.action === "call") markEffect();
+      try { return await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, sessionKey: operation.action === "call" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}:${call.runId}` : undefined }, signal, value => update(redactMcp(value, connection))); }
+      catch (error: any) { throw Object.assign(Error(redactMcp(String(error.message), connection)), { code: error.code }); }
+    }
+    if (call.tool === "workspace_info") return { cwd: root, platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true, htmlRendering: !!this.options.render, staticPreview: true };
     const guard = (path: string, write = false) => this.path(grant, path, write);
+    if (call.tool === "workspace_resources") return readWorkspaceResources(path => guard(path), signal);
     if (call.tool === "install_skill") return this.skills.install(call, guard, signal);
     await this.skills.verifyRun(call, guard, signal);
     const logRoot = join(this.stateDir, "logs", call.taskId);
@@ -158,6 +203,59 @@ export class LocalExecutor {
       if (capture) await snapshots.put(grant.id, root, relativePath(path), buffer);
       return { path: relativePath(path), name: basename(path), size: buffer.length, hash: sha(buffer) };
     };
+    if (call.tool === "office_preview") {
+      if (typeof args.path !== "string" || args.path.length > 240 || !/^[a-f0-9]{64}$/.test(args.hash) || !Number.isInteger(args.page) || args.page < 1 || args.page > 200) throw Error("文档预览参数无效");
+      // Preview the registered revision, including an old snapshot after the
+      // working file changes or disappears. Never publish preview PNGs as files.
+      const path = await this.path(grant, args.path, true);
+      const source = await snapshots.get(grant.id, root, relativePath(path), args.hash) ?? await bytes(path);
+      if (source.length > 20 * 1024 * 1024 || sha(source) !== args.hash) throw Error("所选成果版本不可用，请重新登记文件");
+      const result = await renderOfficePage(this.office, this.documents, { bytes: source, name: basename(path) }, args.page, signal, `preview:${grant.id}`);
+      if (this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
+      signal.throwIfAborted();
+      return result;
+    }
+    const previewTool = localPreviewTools.find(tool => tool.name === call.tool);
+    const htmlRender = call.tool === "render_artifact" && /\.html?$/i.test(args.path || "");
+    if (previewTool || htmlRender) {
+      const schema = previewTool?.parameters || localDocumentTools.find(tool => tool.name === "render_artifact")!.parameters;
+      if (!Boolean(Check(schema, args))) throw Error("预览工具参数不符合 schema");
+      const previewGuard = async (path: string) => {
+        if (this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
+        return this.path(grant, path);
+      };
+      if (call.tool === "start_preview" || htmlRender) {
+        const selected = relativePath(await previewGuard(args.path));
+        if (selected.split("/").some(part => part.startsWith(".") || part === "node_modules")) throw Error("预览不提供隐藏目录或 node_modules 中的文件");
+      }
+      if (call.tool === "start_preview") {
+        const preview = await this.previews.start(call.taskId, grant.id, args.path, previewGuard, signal);
+        return { ...text({ ...preview, notice: "静态网页预览已启动，可在项目预览卡片中打开；用 inspect_preview 检查截图。" }), preview };
+      }
+      if (call.tool === "stop_preview") { this.previews.stop(call.taskId); return { ...text("预览已停止，项目文件保留。"), preview: this.previews.status(call.taskId, grant.id) }; }
+      if (htmlRender && args.pages) throw Error("HTML 按桌面和手机视口截图，不接受 pages 页码参数");
+      const key = htmlRender ? call.id : call.taskId;
+      try {
+        if (htmlRender) await this.previews.start(key, grant.id, args.path, previewGuard, signal);
+        update(text("正在本机截取桌面和手机页面…"));
+        const result = await this.previews.inspect(key, grant.id, signal);
+        if (result.pages.length !== 2) throw Error("网页渲染未返回两个视口");
+        const localFiles = [], images: any[] = [];
+        for (let index = 0; index < result.pages.length; index++) {
+          const page = result.pages[index]!, buffer = Buffer.from(page.base64, "base64");
+          if (buffer.length > 8 * 1024 * 1024 || buffer.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw Error("网页截图无效或超过 8 MiB");
+          const path = await this.path(grant, `.zelos-review/${call.id}/${index === 0 ? "desktop" : "mobile"}.png`, true);
+          await mkdir(await this.path(grant, dirname(path), true), { recursive: true });
+          await guardedWrite(path, buffer); localFiles.push(await inspect(path));
+          if (args.includeImages === true) images.push({ type: "text", text: `${page.name} ${page.width}×${page.height}` }, { type: "image", mimeType: "image/png", data: page.base64 });
+        }
+        const review = { source: htmlRender ? args.path : "workspace-preview", previewId: result.previewId, resources: result.resources,
+          viewports: result.pages.map(({ base64, ...page }) => page), errors: result.errors, rendered: true,
+          passed: !result.errors.length && result.pages.every(page => !page.overflow), visualInput: args.includeImages === true,
+          notice: `已截取桌面和手机的首屏；未检查滚动区域和交互流程。${args.includeImages === true ? "请查看截图核对布局；诊断通过不等于视觉质量通过。" : "当前模型未开启视觉，不能宣称看过页面。"} 外部网络资源不加载，静态构建资源请使用相对路径。` };
+        return { content: [...text(review).content, ...images], details: {}, review, localFiles, localChanges };
+      } finally { if (htmlRender) this.previews.stop(key); }
+    }
     if (["stat_file", "snapshot_file", "export_file"].includes(call.tool)) {
       if (typeof args.path !== "string") throw Error("缺少文件路径");
       if (call.tool === "export_file" && args.hash) {

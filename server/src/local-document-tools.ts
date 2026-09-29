@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Type } from "typebox";
 import { officeParameters } from "./office.js";
+import { localPreviewTools } from "./local-preview-tools.js";
 
 const path = Type.String({ minLength: 1, maxLength: 240 });
 const paging = {
@@ -18,7 +19,7 @@ export const localDocumentTools = [
   },
   {
     name: "render_artifact", label: "渲染本机文档",
-    description: "在本机将 PDF 或 DOCX/XLSX/PPTX/ODT/ODS/ODP 的指定页面渲染成真实 PNG 截图。Office 先经本机文档引擎转换。pages 从 1 开始，默认第一页，每批最多 5 页、页码最多 200；返回实际总页数和本批页码，需分批检查完整文档。视觉模型直接收到图片；纯文本模型只能确认渲染成功。页面图片不是自动排版质量结论。暂不支持 HTML。",
+    description: "在本机将 PDF 或 DOCX/XLSX/PPTX/ODT/ODS/ODP 的指定页面渲染成真实 PNG。Office 先经本机文档引擎转换。pages 从 1 开始，默认第一页，每批最多 5 页、页码最多 200。也支持 HTML，HTML 不接受 pages，固定截取桌面和手机首屏，资源须为相对路径且不加载外部网络。视觉模型直接收到图片；纯文本模型只能检查诊断，渲染成功不等于视觉质量通过。",
     parameters: Type.Object({ path, pages: Type.Optional(Type.Array(Type.Integer({ minimum: 1, maximum: 200 }), { minItems: 1, maxItems: 5 })) }),
   },
   {
@@ -58,7 +59,7 @@ export const localDocumentTools = [
   },
 ];
 
-export const localToolNames = new Set(["read", "write", "edit", "ls", "find", "grep", "bash", "powershell", "publish_file", ...localDocumentTools.map(tool => tool.name)]);
+export const localToolNames = new Set(["read", "write", "edit", "ls", "find", "grep", "bash", "powershell", "publish_file", ...localDocumentTools.map(tool => tool.name), ...localPreviewTools.map(tool => tool.name)]);
 export const localDocumentFormats: Record<string, "docx" | "xlsx" | "pptx" | "pdf"> = {
   create_document: "docx", create_spreadsheet: "xlsx", create_presentation: "pptx", create_pdf: "pdf",
 };

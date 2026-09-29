@@ -1,0 +1,83 @@
+{
+  "recordedAt": "2026-09-29T02:40:49.798Z",
+  "scope": "installed Pi 0.87.1 contract probes; not Zelos end-to-end acceptance",
+  "observations": [
+    {
+      "id": "compaction-custom-file-tracking",
+      "readFiles": [
+        "native-read.txt"
+      ],
+      "modifiedFiles": [
+        "native-edit.txt",
+        "native-write.txt"
+      ],
+      "customToolPathsTracked": false
+    },
+    {
+      "id": "compaction-file-list-is-not-a-receipt",
+      "failedCallStillListedAsModified": true,
+      "filesystemOperationExecutedByProbe": false
+    },
+    {
+      "id": "summary-tool-result-limit",
+      "keptTextCharacters": 2000,
+      "tailEvidencePresent": false,
+      "truncationNotice": true
+    },
+    {
+      "id": "custom-state-and-hidden-message",
+      "rawEntries": 2,
+      "modelMessages": 1,
+      "hiddenDisplayMessageSentToModel": true,
+      "stateOrDetailsSentToModel": false
+    },
+    {
+      "id": "context-edit-branch-scope",
+      "rawOriginalPreserved": true,
+      "activeBranchUsesReplacement": true,
+      "branchingBeforeEditRestoresOriginal": true
+    },
+    {
+      "id": "compaction-history-versus-context",
+      "rawOldDetailPreserved": true,
+      "oldDetailInActiveContext": false,
+      "recentDetailKept": true,
+      "systemCheckpointPreserved": true,
+      "toolDeclarationPreserved": true
+    },
+    {
+      "id": "request-context-transform-boundaries",
+      "contextSawSystem": false,
+      "ordinaryContextPreservesSystem": true,
+      "rawMessagesUnchanged": true,
+      "contextWithSystemMayRemoveSystem": true,
+      "removalReportsError": true
+    },
+    {
+      "id": "extension-hook-failure-policy",
+      "toolCallErrorPropagates": true,
+      "toolResultErrorIsReportedWithoutThrow": true
+    },
+    {
+      "id": "steer-and-followup-scheduling",
+      "order": [
+        "request-1",
+        "first",
+        "second",
+        "request-2",
+        "request-3"
+      ],
+      "steerReceivedAfterWholeToolBatch": true,
+      "followUpReceivedAfterNaturalStop": true
+    },
+    {
+      "id": "context-file-precedence",
+      "loaded": [
+        "GLOBAL",
+        "PARENT",
+        "OVERRIDE"
+      ],
+      "sameDirectoryLoadsAllCandidates": false
+    }
+  ]
+}

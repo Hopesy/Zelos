@@ -10,6 +10,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { resolve } from "node:path";
 import { Config } from "./config.js";
 import { extensionsSchema } from "./extensions-schema.js";
+import { mcpSchema } from "./mcp-schema.js";
 
 export interface Sql {
   query(sql: string, params?: any[]): Promise<{ rows: any[] }>;
@@ -51,11 +52,16 @@ CREATE TABLE IF NOT EXISTS execution_devices (
  created timestamptz NOT NULL DEFAULT now(), last_seen timestamptz, revoked timestamptz);
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS execution_target text NOT NULL DEFAULT 'cloud';
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS device_id text REFERENCES execution_devices(id);
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS updated timestamptz NOT NULL DEFAULT now();
 CREATE TABLE IF NOT EXISTS execution_calls (
  id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), device_id text NOT NULL REFERENCES execution_devices(id),
  workspace_id text NOT NULL REFERENCES workspace_catalog(id), task_id text NOT NULL,
  digest text NOT NULL, status text NOT NULL, result jsonb, updated timestamptz NOT NULL DEFAULT now());
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
+CREATE INDEX IF NOT EXISTS task_workspace_status ON tasks(workspace_id,status);
 ALTER TABLE schedules ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
 ALTER TABLE schedules ADD COLUMN IF NOT EXISTS waiting_for_device boolean NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS permission_mode text NOT NULL DEFAULT 'default' CHECK(permission_mode IN ('default','full'));
@@ -135,8 +141,8 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
         if (!result.rows[0].acquired)
           throw new Error("数据库正在被另一个 Zelos 应用或备份程序使用");
       } else this.local = new PGlite(resolve(this.config.dataDir, "postgres"));
-      if (this.pg) await this.pg.query(schema + extensionsSchema);
-      else await this.local!.exec(schema + extensionsSchema);
+      if (this.pg) await this.pg.query(schema + extensionsSchema + mcpSchema);
+      else await this.local!.exec(schema + extensionsSchema + mcpSchema);
     } catch (error) {
       await this.onApplicationShutdown();
       throw error;

@@ -14,6 +14,8 @@ import {
 import { mkdir, readdir, lstat, copyFile, rm } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
+import { requireActiveWorkspace } from "./workspace-lifecycle.js";
+import { requireContextIdle } from './agent-context-state.js';
 import {
   SessionManager,
   type SessionEntry,
@@ -154,6 +156,7 @@ export class ConversationBranchesService {
     },
   ) {
     const source = await this.tasks.get(owner, id, true);
+    await requireActiveWorkspace(this.db, owner, source.workspace_id);
     const messages = await this.db.rows(
       "SELECT id,role,content FROM messages WHERE task_id=$1 ORDER BY created,id",
       [id],
@@ -167,7 +170,7 @@ export class ConversationBranchesService {
     const users = messages
       .slice(0, index + 1)
       .filter((item) => item.role === "user");
-    const selected = users.at(-1);
+    let selected = users.at(-1);
     if (!selected)
       throw new BadRequestException("未找到这条回复对应的用户消息");
     const manager = await this.manager(source);
@@ -190,9 +193,33 @@ export class ConversationBranchesService {
         !content.startsWith("继续完成尚未完成的工作。") && !!message(entry)
       );
     });
-    let cursor = 0;
+    const links = await this.db.rows(`SELECT data FROM events WHERE task_id=$1 AND type='message_link' ORDER BY id`, [id]);
+    const inputs = await this.db.rows(`SELECT a.data, d.data->>'entryId' AS entry_id,
+      EXISTS(SELECT 1 FROM events c WHERE c.task_id=$1 AND c.type='input_cancelled' AND c.data->>'key'=a.data->>'key') AS cancelled
+      FROM events a LEFT JOIN events d ON d.task_id=a.task_id AND d.type='input_delivered' AND d.data->>'key'=a.data->>'key'
+      WHERE a.task_id=$1 AND a.type='agent_input'`, [id]);
+    const byMessage = new Map<string,string>(links.map(row => [row.data.messageId,row.data.entryId]));
+    for (const row of inputs) if (row.data.messageId && row.entry_id && !row.cancelled) byMessage.set(row.data.messageId,row.entry_id);
     let target: SessionEntry | undefined;
-    for (const user of users) {
+    const linked = byMessage.get(messageId), branch = manager.getBranch();
+    if (linked) {
+      const native = branch.find(entry => entry.id === linked);
+      if (!native || native.type !== 'message' || native.message.role !== messages[index]!.role)
+        throw new BadRequestException('关联的原生会话条目尚未保存或不在当前分支中，请先继续或核对任务');
+      target = value.action === 'edit' ? native : manager.getBranch(native.id).reverse().find(entry => entry.type === 'message' && entry.message.role === 'user' && !!message(entry));
+      if (value.action === 'regenerate' && target) {
+        const entryId = target.id;
+        selected = messages.find(item => item.role === 'user' && byMessage.get(item.id) === entryId)
+          || [...users].reverse().find(item => normalize(item.content) === normalize(message(target!)!.content))
+          || { content: message(target)!.content };
+      }
+    }
+    if (value.action === 'edit' && inputs.some(row => row.data.messageId === messageId && (!row.entry_id || row.cancelled)))
+      throw new ConflictException('尚未投递或已撤回的要求不能从历史重跑，请在补充要求队列中处理');
+    let cursor = 0;
+    // Old conversations have no ID links. Keep the ordered text fallback only
+    // for those records; new expanded templates never depend on text equality.
+    for (const user of target ? [] : users) {
       const offset = entries
         .slice(cursor)
         .findIndex(
@@ -244,6 +271,8 @@ export class ConversationBranchesService {
           delete existing.session_path;
           return existing;
         }
+        await requireActiveWorkspace(tx, owner, source.workspace_id);
+        await requireContextIdle(tx,id);
         const current = (
           await tx.query(
             "SELECT status,session_path FROM tasks WHERE id=$1 FOR UPDATE",

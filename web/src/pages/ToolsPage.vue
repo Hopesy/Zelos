@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
 import JobCard from "@/components/JobCard.vue";
+import { canUseWorkspace, workspaceState } from "@/lib/workspaces";
 const zelos = useZelos(),
   route = useRoute(),
   kind = ref(String(route.query.kind || "ocr")),
@@ -194,6 +195,7 @@ async function upload(event: Event) {
         <h1>工具工作台</h1>
         <p>从资料到成果，每一步都有记录</p>
       </div>
+      <RouterLink to="/settings/mcp"><Button variant="outline"><Icon name="Blocks" />MCP 工具</Button></RouterLink>
       <RouterLink to="/settings/services"
         ><Button variant="outline"
           ><Icon name="SlidersHorizontal" />配置服务</Button
@@ -231,7 +233,7 @@ async function upload(event: Event) {
           <label v-if="supportsLocal">执行位置
             <select v-model="workspaceId">
               <option value="">云端工具环境</option>
-              <option v-for="workspace in zelos.workspaces.filter(w => w.execution_target === 'desktop' && w.device_id)" :key="workspace.id" :value="workspace.id">{{ workspace.name }} · 本机</option>
+              <option v-for="workspace in zelos.workspaces.filter(w => w.execution_target === 'desktop' && (canUseWorkspace(w) || w.id === workspaceId))" :key="workspace.id" :value="workspace.id" :disabled="!canUseWorkspace(workspace)">{{ workspace.name }} · {{ canUseWorkspace(workspace) ? '本机' : workspaceState(workspace) }}</option>
             </select>
           </label>
           <p v-if="local" class="settings-hint">在已授权目录中执行，成果保存到 Zelos成果 文件夹。<span v-if="needsFile || kind === 'code'">请选择资料或填写相对路径。</span><button type="button" class="brand" @click="checkLocal">刷新设备状态</button></p>

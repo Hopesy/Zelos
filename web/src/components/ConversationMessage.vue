@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import MarkdownText from "@/components/MarkdownText.vue";
+import MessageBlocks from "@/components/MessageBlocks.vue";
+import type { MessageFrame } from "@/lib/message-frames";
 import { useZelos } from "@/stores/zelos";
 
 const props = defineProps<{
@@ -8,6 +10,9 @@ const props = defineProps<{
   disabled?: boolean;
   disabledReason?: string;
   busy?: boolean;
+  inputStatus?: string;
+  frame?: MessageFrame;
+  running?: boolean;
 }>();
 const emit = defineEmits<{
   replay: [
@@ -123,6 +128,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
       </form>
       <template v-else>
         <div class="user-message">{{ message.content }}</div>
+        <p v-if="inputStatus" class="input-delivery-status">{{ inputStatus }}</p>
         <div
           class="message-actions user-message-actions"
           role="group"
@@ -149,8 +155,9 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
       </template>
     </template>
     <div v-else class="assistant-message">
-      <div class="message-author"><BrandMark :size="23" />Zelos</div>
-      <MarkdownText :text="message.content" />
+      <div class="message-author"><BrandMark :size="23" />{{ frame?.role === 'custom' ? frame.customType || '扩展消息' : 'Zelos' }}</div>
+      <MessageBlocks v-if="frame" :frame="frame" :running="running" />
+      <MarkdownText v-else :text="message.content" />
       <div class="message-actions" role="group" aria-label="回答操作">
         <button
           type="button"
@@ -181,6 +188,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 </template>
 
 <style scoped>
+.input-delivery-status { margin-top: 6px; text-align: right; font-size: 10px; color: var(--wb-tertiary); }
 .user-turn {
   margin-bottom: 22px;
 }

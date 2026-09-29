@@ -47,9 +47,21 @@ import { WorkspaceCatalog, WorkspaceCatalogController } from './workspace-catalo
 import { ConversationBranchesController, ConversationBranchesService } from './conversation-branches.js';
 import { ArtifactsController, ArtifactShares } from './artifacts.js';
 import { DeviceExecution, DevicesController } from './device-execution.js';
+import { OfficePreviews, OfficePreviewsController } from './office-previews.js';
+import { McpService, McpController } from './mcp.js';
+import { TaskReceipts, TaskReceiptsController } from './task-receipts.js';
+import { AgentResources } from './agent-resources.js';
+import { AgentResourcesController } from './agent-resources-api.js';
+import { AgentContext } from './agent-context.js';
+import { AgentContextController } from './agent-context-api.js';
 
 @Module({
   controllers: [
+    AgentContextController,
+    AgentResourcesController,
+    TaskReceiptsController,
+    OfficePreviewsController,
+    McpController,
     DevicesController,
     ArtifactsController,
     WorkspaceCatalogController,
@@ -63,6 +75,10 @@ import { DeviceExecution, DevicesController } from './device-execution.js';
     MemorySuggestionsController,
   ],
   providers: [
+    AgentContext,
+    AgentResources,
+    TaskReceipts,
+    OfficePreviews,
     DeviceExecution,
     ArtifactShares,
     WorkspaceCatalog,
@@ -84,6 +100,7 @@ import { DeviceExecution, DevicesController } from './device-execution.js';
     DocumentsService,
     OfficeService,
     AgentService,
+    McpService,
     TasksService,
     SchedulesService,
     ServicesService,

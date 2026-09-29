@@ -11,16 +11,26 @@ import { WebSocket } from 'ws';
 import { officeInputs } from './office-model.mjs';
 import { pdfFixture } from './document-fixtures.mjs';
 import { createCanvas } from '@napi-rs/canvas';
+import { electronRenderer } from './preview-electron.mjs';
+import { dialogueMessages } from './model-context.mjs';
 
 test('cloud Pi loop routes complete tools over authenticated WebSocket to a separate desktop process', { timeout: 150000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-device-e2e-')), root = join(dir, 'desktop-files'); await mkdir(root);
-  let modelCalls = 0, toolNames = [], skillRequests = [], renderRequests = [], skillGate, releaseSkill;
+  let modelCalls = 0, toolNames = [], skillRequests = [], renderRequests = [], resourceRequests = [], skillGate, releaseSkill;
   const model = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const body = JSON.parse(raw); modelCalls++; toolNames = body.tools.map(t => t.function.name);
     const called = body.messages.flatMap(m => m.tool_calls || []).map(c => c.function.name);
     const allText = JSON.stringify(body.messages);
+    const resourceTask = allText.includes('本机模板契约'); if (resourceTask) resourceRequests.push(body);
     const renderTask = allText.includes('本机排版验收'); if (renderTask) renderRequests.push(body);
+    const previewTask = allText.includes('本机网页验收');
+    const previewSteps = [
+      ['write', { path: 'site/index.html', content: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><h1>Cloud agent, local preview</h1><script type="module" src="./main.js"></script>' }],
+      ['write', { path: 'site/main.js', content: 'document.title="Local Pi preview";' }],
+      ['start_preview', { path: 'site' }], ['inspect_preview', { includeImages: true }],
+      ['finish_task', { outcome: 'completed', summary: '本机网页验收完成', checks: [{ label: '实际截图', passed: true, evidence: 'inspect_preview 真实 Chromium 截图及页面诊断。当前为纯文本模型，未检查视觉布局。' }] }],
+    ];
     const renderSteps = [
       ...(process.env.ZELOS_TEST_OFFICE_ROOT ? [['convert_document', { path: officeInputs.docx.path, format: 'pdf', outputPath: 'review-export.pdf' }]] : []),
       ['render_artifact', { path: process.env.ZELOS_TEST_OFFICE_ROOT ? officeInputs.docx.path : 'render-source.pdf', pages: [1], includeImages: true }],
@@ -48,7 +58,10 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       ...(process.platform === 'win32' ? [['create_pdf', { path: '本机验收.pdf', title: '本机文档验收', content: '预算 12800 元。' }], ['read_file', { path: '本机验收.pdf' }]] : []),
       ['finish_task', { outcome: 'completed', summary: '本机文档生成与回读完成', checks: [{ label: '原生文档回读', passed: true, evidence: 'read_file 返回 DOCX/XLSX/PPTX 正文及预算 12800，search_file 返回来源位置' }] }],
     ];
-    const next = renderTask ? renderSteps[called.length] || null : skillTask ? skillSteps[called.length] || (body.messages.at(-1).role === 'user' ? skillSteps.at(-1) : null) : documentTask ? documentSteps[called.length] || null : !called.includes('write') ? ['write', { path: 'proof.txt', content: 'desktop-first\n' }]
+    // Pi serializes hidden custom context as a user message. Only actual
+    // conversation turns should trigger this fixture's follow-up verification.
+    const dialogue = dialogueMessages(body.messages);
+    const next = resourceTask ? null : previewTask ? previewSteps[called.length] || null : renderTask ? renderSteps[called.length] || null : skillTask ? skillSteps[called.length] || (dialogue.at(-1).role === 'user' ? skillSteps.at(-1) : null) : documentTask ? documentSteps[called.length] || null : !called.includes('write') ? ['write', { path: 'proof.txt', content: 'desktop-first\n' }]
       : !called.includes('read') ? ['read', { path: 'proof.txt' }]
       : !called.includes('edit') ? ['edit', { path: 'proof.txt', edits: [{ oldText: 'desktop-first', newText: 'desktop-final' }] }]
       : !called.includes('finish_task') ? ['finish_task', { outcome: 'completed', summary: '本机文件已核验', checks: [{ label: '本机写入与编辑', passed: true, evidence: 'read 和 edit 的真实工具回执' }] }] : null;
@@ -61,7 +74,8 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
   const { createApp } = await import('../dist/app.js'), { Database } = await import('../dist/database.js'), { DeviceExecution } = await import('../dist/device-execution.js'), { FilesService } = await import('../dist/files.js');
   const app = await createApp(true); await app.listen(0, '127.0.0.1');
   const server = app.getHttpAdapter().getInstance(), db = app.get(Database), devices = app.get(DeviceExecution), origin = `http://127.0.0.1:${server.server.address().port}`;
-  let cookie = '', worker;
+  let cookie = '', worker, previewRenderer;
+  const renders = new Map();
   const api = async (method, path, payload, auth = cookie) => { const response = await server.inject({ method, url: '/api' + path, payload, headers: auth ? { cookie: auth } : {} }); return { status: response.statusCode, data: (() => { try { return response.json(); } catch { return response.body; } })(), headers: response.headers }; };
   const wait = async predicate => { for (let n = 0; n < 1600; n++) { const result = await predicate(); if (result) return result; await delay(25); } throw Error('Timed out'); };
   try {
@@ -72,9 +86,30 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     const workerEnv = { ...process.env, AGENT_API_KEY: '', AGENT_BASE_URL: '', AGENT_MODEL: '', PI_OFFLINE: '1' };
     worker = spawn(process.execPath, [resolve('dist/executor/worker.js')], { cwd: resolve('.'), env: workerEnv, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
     let workerErrors = ''; worker.stderr.on('data', b => { workerErrors += b; });
-    worker.on('message', message => { if (message.type === 'approval') worker.send({ type: 'approval', id: message.id, allowed: true }); });
+    worker.on('message', async message => {
+      if (message.type === 'approval') worker.send({ type: 'approval', id: message.id, allowed: true });
+      if (message.type === 'preview-cancel') renders.get(message.id)?.abort();
+      if (message.type === 'preview-render') {
+        const controller = new AbortController(); renders.set(message.id, controller);
+        try { const result = await previewRenderer.render(message.request, controller.signal); worker.send({ type: 'preview-result', id: message.id, result }); }
+        catch (error) { worker.send({ type: 'preview-result', id: message.id, error: error.message }); }
+        finally { renders.delete(message.id); }
+      }
+    });
     worker.send({ type: 'start', settings: { origin, token: device.token, stateDir: join(dir, 'desktop-state'), grants: [{ id: workspaceId, name: 'local', root }], officeRoot: process.env.ZELOS_TEST_OFFICE_ROOT } });
     await wait(() => devices.online(device.id));
+    await t.test('workspace rules and templates are read by the executor and expanded before the cloud request', async () => {
+      await mkdir(join(root, '.pi', 'prompts'), { recursive: true });
+      await writeFile(join(root, 'AGENTS.md'), 'DESKTOP_RESOURCE_RULE_92');
+      await writeFile(join(dir, 'AGENTS.md'), 'UNAUTHORIZED_ANCESTOR_92');
+      await writeFile(join(root, '.pi', 'prompts', 'resource-check.md'), '本机模板契约：检查 $1。');
+      const created = await api('POST', '/tasks', { prompt: '/resource-check "两个 单词"', workspaceId });
+      assert.equal(created.status, 201);
+      const completed = await wait(async () => { const value = (await api('GET', '/tasks/' + created.data.id)).data; return !['queued','running'].includes(value.status) && value; });
+      assert.equal(completed.status, 'completed', completed.error); assert.equal(resourceRequests.length, 1);
+      const request = JSON.stringify(resourceRequests[0].messages); assert.match(request, /本机模板契约：检查 两个 单词/); assert.match(request, /DESKTOP_RESOURCE_RULE_92/); assert.doesNotMatch(request, /UNAUTHORIZED_ANCESTOR_92/);
+      assert.equal(completed.events.find(event => event.type === 'resources_ready').data.target, 'desktop');
+    });
     await t.test('invalid credentials and browser Origin cannot attach as an executor', async () => {
       for (const headers of [{ Authorization: 'Bearer ' + 'x'.repeat(43) }, { Authorization: 'Bearer ' + device.token, Origin: origin }]) {
         const ws = new WebSocket(origin.replace('http:', 'ws:') + '/api/devices/connect', { headers });
@@ -111,6 +146,30 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       const shared = await api('POST', `/files/${file.id}/shares`, { days: 1, publish: true }); assert.equal(shared.status, 201, JSON.stringify(shared.data));
       const token = shared.data.url.split('/').pop();
       assert.equal((await api('GET', `/shared/${token}/download`, undefined, '')).data, 'desktop-final\n');
+    });
+    await t.test('Pi starts and inspects an actual desktop webpage; ticket reads stay ephemeral and restart revokes old tickets', async () => {
+      previewRenderer = await electronRenderer(join(dir, 'preview-electron'));
+      const created = await api('POST', '/tasks', { prompt: '本机网页验收：生成静态网页并在本机预览和截图检查。', workspaceId });
+      const result = await wait(async () => { const value = (await api('GET', '/tasks/' + created.data.id)).data; return !['queued', 'running'].includes(value.status) && value; });
+      assert.equal(result.status, 'completed', JSON.stringify({ error: result.error, tools: result.events?.filter(e => e.type === 'tool_end'), workerErrors }));
+      for (const name of ['start_preview', 'inspect_preview']) assert.ok(result.events.some(e => e.type === 'tool_end' && e.data.name === name && !e.data.error && e.data.executionTarget === 'desktop'));
+      const review = result.events.find(e => e.type === 'artifact_review').data;
+      assert.equal(review.passed, true, JSON.stringify(review)); assert.equal(review.visualInput, false, 'model-supplied includeImages must not override host capability');
+      assert.equal(review.files.length, 2); assert.equal(review.viewports[0].title, 'Local Pi preview');
+      assert.ok(result.events.some(e => e.type === 'workspace_preview' && e.data.local));
+      const base = `/tasks/${result.id}/workspace`, ticket = (await api('POST', base + '/ticket')).data;
+      const page = await api('GET', ticket.url.slice(4), undefined, ''); assert.equal(page.status, 200); assert.match(page.data, /Cloud agent, local preview/);
+      assert.match(page.headers['content-security-policy'], /sandbox allow-scripts/);
+      assert.equal((await api('GET', ticket.url.slice(4) + 'main.js', undefined, '')).status, 200);
+      assert.equal((await api('GET', ticket.url.slice(4) + '.env', undefined, '')).status, 404);
+      // No preview response or HTML body is stored in the durable call ledger.
+      const records = await db.rows('SELECT result FROM execution_calls WHERE task_id=$1', [result.id]);
+      assert.ok(!records.some(row => row.result?.result?.body));
+      await devices.call(user.data.id, { id: randomUUID(), taskId: result.id, runId: 'restart', workspaceId, tool: 'start_preview', args: { path: 'site' } });
+      assert.equal((await api('GET', ticket.url.slice(4), undefined, '')).status, 400);
+      assert.equal((await api('POST', base + '/stop')).status, 201); assert.equal((await api('GET', base)).data.running, false);
+      assert.equal((await api('POST', base + '/ticket')).status, 400);
+      await previewRenderer.stop(); previewRenderer = undefined;
     });
     await t.test('reconnect replays a completed call receipt without rerunning command effects', async () => {
       const call = { id: randomUUID(), taskId: task.id, runId: 'replay', workspaceId, tool: process.platform === 'win32' ? 'powershell' : 'bash', args: { command: process.platform === 'win32' ? "Add-Content -Path once.txt -Value once; Start-Sleep -Milliseconds 700; Write-Output finished" : 'echo once >> once.txt; sleep 1; echo finished' } };
@@ -263,12 +322,25 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       assert.equal((await app.get(SkillPackagesService).forTask(user.data.id, join(dir, 'disabled-snapshot'), randomUUID())).skills.length, 0);
     });
     await t.test('revoked directory grants do not fall back to a cloud path', async () => {
+      const freshPreview = { id: randomUUID(), taskId: task.id, runId: 'revoke-preview', workspaceId, tool: 'start_preview', args: { path: 'site' } };
+      await devices.call(user.data.id, freshPreview);
       assert.equal((await api('POST', `/devices/${device.id}/workspaces/${workspaceId}/revoke`, {})).status, 201);
+      const socket = devices.sockets.get(device.id), probeId = randomUUID();
+      const rejectedLocally = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('Local revocation timed out')), 3000);
+        const listener = raw => { const value = JSON.parse(raw.toString()); if (value.type === 'result' && value.id === probeId) { clearTimeout(timer); socket.off('message', listener); resolve(value); } };
+        socket.on('message', listener);
+      });
+      // Simulate a previously queued read arriving after cloud-side revocation.
+      socket.send(JSON.stringify({ type: 'call', call: { ...freshPreview, id: probeId, version: 1, deadline: Date.now() + 3000, tool: 'preview_status', args: {} } }));
+      assert.match((await rejectedLocally).error.message, /授权已撤销/);
       await assert.rejects(devices.call(user.data.id, { id: randomUUID(), taskId: task.id, runId: 'revoked', workspaceId, tool: 'read', args: { path: 'proof.txt' } }), /撤销/);
       assert.equal(await readFile(join(root, 'proof.txt'), 'utf8'), 'desktop-final\n');
     });
   } finally {
     releaseSkill?.();
+    for (const controller of renders.values()) controller.abort();
+    await previewRenderer?.stop();
     if (worker) { const exit = new Promise(r => worker.once('exit', r)); if (worker.connected) worker.send({ type: 'shutdown' }); else worker.kill(); await exit; }
     await app.close(); await new Promise(r => model.close(r)); await rm(dir, { recursive: true, force: true });
   }

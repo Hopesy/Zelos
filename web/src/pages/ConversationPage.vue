@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
 import { useZelos, type Task, type StoredFile } from "@/stores/zelos";
 import { api, post, remove, statusLabel } from "@/lib/api";
+import { workspaceState } from "@/lib/workspaces";
 import Composer from "@/components/Composer.vue";
 import MarkdownText from "@/components/MarkdownText.vue";
 import ArtifactPanel from "@/components/artifacts/ArtifactPanel.vue";
@@ -18,10 +19,14 @@ import WorkspacePreview from "@/components/WorkspacePreview.vue";
 import ConversationBranches from "@/components/ConversationBranches.vue";
 import ConversationMessage from "@/components/ConversationMessage.vue";
 import AgentQuestion from "@/components/AgentQuestion.vue";
+import AgentReceiptReview from "@/components/AgentReceiptReview.vue";
+import AgentInputQueue from "@/components/AgentInputQueue.vue";
+import AgentContextPanel from '@/components/AgentContextPanel.vue';
+import { conversationTimeline, messageFrames } from '@/lib/message-frames';
 import type { ExecutionState, AgentToolView, DocumentReviewView } from "@/lib/agent-types";
 type TaskEvent = { id: string; type: string; data: any };
 type Detail = Task & {
-  messages: { id: string; role: string; content: string }[];
+  messages: { id: string; role: string; content: string; created?: string }[];
   events: TaskEvent[];
   files: StoredFile[];
 };
@@ -34,6 +39,11 @@ const task = ref<Detail | null>(null),
   liveText = ref(""),
   reconnecting = ref(false);
 const replayingMessage = ref("");
+const contextBusy = ref(false);
+const inactiveWorkspace = computed(() => {
+  const space = zelos.workspaces.find(value => value.id === task.value?.workspace_id);
+  return space && (space.archived_at || space.deleted_at) ? space : null;
+});
 const scroll = ref<HTMLElement | null>(null),
   deleteOpen = ref(false);
 const artifacts = useArtifacts(),
@@ -111,6 +121,7 @@ const toolLabels: Record<string, string> = {
   inspect_preview: "检查项目预览",
   update_plan: "安排执行步骤",
   finish_task: "检查交付结果",
+  get_task_state: "核对任务记录",
   suggest_memory: "提出记忆建议",
   search_web: "搜索网络",
   read_webpage: "读取网页",
@@ -122,11 +133,15 @@ const toolLabels: Record<string, string> = {
   create_media: "启动媒体生成",
   get_media_job: "查询生成进度",
   read_file: "读取文件",
+  mcp_list: "发现 MCP 工具",
+  mcp_describe: "查看 MCP 参数",
+  mcp_call: "调用 MCP 工具",
   view_image: "查看图片",
   workspace_exec: "运行工作空间命令",
   install_dependencies: "安装项目依赖",
   import_repository: "导入公开代码仓库",
   start_preview: "启动项目预览",
+  stop_preview: "停止项目预览",
   write_file: "生成文件",
   present_files: "展示成果",
   list_files: "查看工作空间",
@@ -141,7 +156,22 @@ let lastEventId = 0n;
 const running = computed(
   () => !!task.value && ["queued", "running"].includes(task.value.status),
 );
+const inputStatus = computed(() => {
+  const entries = new Map<string, { messageId?: string; status: string }>();
+  for (const event of task.value?.events || []) {
+    const key = event.data?.key;
+    if (event.type === 'agent_input') entries.set(key, { messageId: event.data.messageId, status: '等待投递确认' });
+    if (event.type === 'input_updated' && entries.has(key)) entries.get(key)!.status = '已修改，等待投递确认';
+    if (event.type === 'input_delivered' && entries.has(key)) entries.get(key)!.status = '已交付';
+    if (event.type === 'input_cancelled' && entries.has(key)) entries.get(key)!.status = '已撤回，不会继续投递';
+  }
+  const result = new Map<string,string>();
+  for (const [key, value] of entries) { result.set(key, value.status); if (value.messageId) result.set(value.messageId, value.status); }
+  return result;
+});
 const selectedRun = ref("");
+const timeline = computed(() => conversationTimeline(task.value?.messages || [], task.value?.events || []));
+const hasCurrentFrames = computed(() => [...messageFrames(task.value?.events || []).values()].some(frame => frame.runId === task.value?.agent_state?.runId));
 const lastUserIndex = computed(
   () =>
     task.value?.messages.reduce(
@@ -178,8 +208,8 @@ const documentReviews = computed(() => {
   for (const event of task.value?.events || []) {
     if (event.type !== 'artifact_review' || event.data.runId !== displayedState.value?.runId) continue;
     const current = event.data as DocumentReviewView, previous = reviews.get(current.source);
-    if (!current.totalPages && current.passed !== false) continue;
-    if (previous && previous.sha256 === current.sha256 && current.passed && previous.passed) {
+    if (!current.totalPages && !current.viewports?.length && current.passed !== false) continue;
+    if (previous && current.totalPages && previous.sha256 === current.sha256 && current.passed && previous.passed) {
       const pages = new Map(previous.renderedPages?.map((page, i) => [page, previous.files?.[i]]));
       current.renderedPages?.forEach((page, i) => pages.set(page, current.files?.[i]));
       reviews.set(current.source, { ...current, renderedPages: [...pages.keys()], files: [...pages.values()].filter((file): file is { id: string; name: string } => !!file) });
@@ -202,12 +232,13 @@ const tools = computed(() => {
       continue;
     const key = `${data.runId || ""}:${data.id}`;
     if (
-      event.type === "tool_start" &&
+      ["tool_start", "tool_prepare"].includes(event.type) &&
       !["update_plan", "finish_task"].includes(data.name)
     )
       records.set(key, {
         ...data,
-        id: String(event.id),
+        preparing: event.type === 'tool_prepare',
+        id: key,
         label: toolLabels[data.name] || data.name,
         changes: [],
       });
@@ -238,6 +269,7 @@ async function load() {
   const current = ++generation;
   closeStream();
   task.value = null;
+  contextBusy.value = false;
   selectedRun.value = "";
   shareFile.value = null;
   error.value = "";
@@ -283,6 +315,22 @@ async function load() {
     if (current === generation) error.value = (e as Error).message;
   }
 }
+async function refreshInputs() {
+  // Running conversations receive queue changes over SSE. For stopped tasks,
+  // refresh in place so a queue edit cannot unmount the composer and erase a draft.
+  if (!task.value || running.value) return;
+  const id = task.value.id, current = generation;
+  try {
+    const detail = await api<Detail>(`/tasks/${id}`);
+    if (current !== generation || task.value?.id !== id || running.value) return;
+    if (BigInt(detail.events.at(-1)?.id || '0') < lastEventId) return;
+    task.value.messages = detail.messages;
+    task.value.events = detail.events;
+    task.value.agent_state = detail.agent_state;
+  } catch (e) {
+    if (current === generation) error.value = (e as Error).message;
+  }
+}
 function connect(after: string, current = generation) {
   closeStream();
   source = new EventSource(
@@ -310,11 +358,17 @@ function connect(after: string, current = generation) {
     if (value.type === "execution") task.value.agent_state = value.data;
     if (value.type === "response_reset") liveText.value = "";
     if (value.type === "delta") liveText.value += value.data.text;
+    if (['agent_input','input_updated'].includes(value.type) && value.data.messageId) {
+      const message = task.value.messages.find(item => item.id === value.data.messageId || item.id === value.data.key);
+      if (message) { message.id = value.data.messageId; message.content = value.data.prompt; }
+      else task.value.messages.push({ id: value.data.messageId, role: 'user', content: value.data.prompt, created: new Date().toISOString() });
+    }
     if (value.type === "assistant") {
       task.value.messages.push({
         id: value.data.messageId || `event-${value.id}`,
         role: "assistant",
         content: value.data.text,
+        created: new Date().toISOString(),
       });
       liveText.value = "";
     }
@@ -397,6 +451,7 @@ async function cancel() {
 }
 async function steer() {
   if (!task.value || !steering.value.trim() || steeringBusy.value) return;
+  const id = task.value.id, current = generation;
   steeringBusy.value = true;
   try {
     await post(`/tasks/${task.value.id}/steer`, {
@@ -404,10 +459,13 @@ async function steer() {
       mode: steeringMode.value,
       idempotencyKey: steeringKey,
     });
-    task.value.messages.push({
-      id: steeringKey,
+    if (current !== generation || task.value?.id !== id) return;
+    const messageId = task.value.events.find(event => event.type === 'agent_input' && event.data.key === steeringKey)?.data.messageId || steeringKey;
+    if (!task.value.messages.some(message => message.id === messageId)) task.value.messages.push({
+      id: messageId,
       role: "user",
       content: steering.value,
+      created: new Date().toISOString(),
     });
     steering.value = "";
     steeringKey = crypto.randomUUID();
@@ -515,6 +573,8 @@ onBeforeUnmount(() => {
           statusLabel(task.status)
         }}</span>
         <div class="flex-1" />
+        <AgentContextPanel v-if="task" :key="'context-'+task.id" :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :read-only="task.readOnly"
+          :refresh-key="task.events.filter(e=>['agent_compaction','context_compaction','state'].includes(e.type)).at(-1)?.id" @busy="contextBusy=$event" @changed="refreshInputs" />
         <button
           class="icon-button"
           title="成果面板 Ctrl+Shift+B"
@@ -527,7 +587,7 @@ onBeforeUnmount(() => {
           v-if="task"
           :task-id="task.id"
           :read-only="task.readOnly"
-          :running="running"
+          :running="running || contextBusy"
         />
         <button
           class="icon-button"
@@ -540,7 +600,7 @@ onBeforeUnmount(() => {
           v-if="task && !running"
           class="icon-button"
           aria-label="删除任务"
-          :disabled="task?.readOnly"
+          :disabled="task?.readOnly || contextBusy"
           @click="deleteOpen = true"
         >
           <Icon name="Trash2" />
@@ -559,15 +619,26 @@ onBeforeUnmount(() => {
           <p v-else-if="!task" class="muted">正在加载任务…</p>
           <template v-if="task">
             <template
-              v-for="(message, index) in task.messages"
+              v-for="{message,frame,persisted} in timeline"
               :key="message.id"
             >
               <ConversationMessage
                 :message="message"
-                :disabled="running || pending || task.readOnly"
+                :frame="frame"
+                :running="running && frame?.runId === task.agent_state?.runId"
+                :input-status="inputStatus.get(message.id)"
+                :disabled="!persisted || running || contextBusy || pending || task.readOnly || (!!inputStatus.get(message.id) && inputStatus.get(message.id) !== '已交付')"
                 :disabled-reason="
                   task.readOnly
                     ? '共享对话只允许查看和复制'
+                    : contextBusy
+                      ? '请等待上下文压缩完成或取消后操作'
+                    : inputStatus.get(message.id)?.includes('撤回')
+                      ? '这条补充要求已撤回，可以在输入框中重新提交'
+                    : inputStatus.get(message.id)?.includes('等待')
+                      ? '请在补充要求队列中编辑或撤回'
+                    : !persisted
+                      ? '执行过程中的消息不支持重新生成'
                     : running
                       ? '等待当前回答完成或停止后操作'
                       : '正在提交，请稍候'
@@ -576,7 +647,7 @@ onBeforeUnmount(() => {
                 @replay="replayMessage"
               />
               <AgentProgress
-                v-if="index === lastUserIndex"
+                v-if="message.id === task.messages[lastUserIndex]?.id"
                 :key="task.id"
                 :state="displayedState"
                 :running="displayedRunning"
@@ -591,7 +662,7 @@ onBeforeUnmount(() => {
               />
             </template>
             <div
-              v-if="liveText"
+              v-if="liveText && !hasCurrentFrames"
               :class="['assistant-message', { 'is-streaming': running }]"
               :aria-busy="running"
             >
@@ -627,9 +698,18 @@ onBeforeUnmount(() => {
               v-if="task.status === 'waiting' && task.agent_state?.question"
               :task-id="task.id"
               :question="task.agent_state.question"
-              :read-only="task.readOnly"
+              :read-only="task.readOnly || !!inactiveWorkspace || contextBusy"
               @answered="load"
             />
+            <AgentReceiptReview
+              :key="'receipts-' + task.id"
+              :task-id="task.id"
+              :running="running"
+              :read-only="task.readOnly"
+              :refresh-key="task.events.filter(e => e.type === 'tool_receipt').at(-1)?.id"
+              @reviewed="load"
+            />
+            <AgentInputQueue :key="'inputs-' + task.id" :task-id="task.id" :read-only="task.readOnly" :refresh-key="task.events.filter(e => ['agent_input','input_updated','input_cancelled','input_delivered','agent_queue','state'].includes(e.type)).at(-1)?.id" @changed="refreshInputs" />
             <ArtifactCards
               :files="deliveredFiles"
               :changes="artifactState.changes.length"
@@ -652,12 +732,13 @@ onBeforeUnmount(() => {
             <div v-if="task.error" class="inline-error" role="alert">
               {{ task.error
               }}<Button
-                v-if="!running && !task.readOnly"
+                v-if="!running && !task.readOnly && !inactiveWorkspace && !contextBusy"
                 variant="outline"
                 @click="resumeOpen = true"
                 >继续执行</Button
               >
             </div>
+            <p v-if="inactiveWorkspace" class="inline-error">工作空间「{{ inactiveWorkspace.name }}」{{ workspaceState(inactiveWorkspace) }}，恢复后才能继续执行。<Button variant="outline" @click="router.push('/workspaces')">管理工作空间</Button></p>
             <p v-if="reconnecting && running" class="muted">
               连接恢复中，任务仍在服务端继续执行…
             </p>
@@ -694,6 +775,7 @@ onBeforeUnmount(() => {
           </div>
         </form>
         <Composer
+          :task-id="task.id"
           v-else
           ref="composer"
           compact
@@ -701,7 +783,7 @@ onBeforeUnmount(() => {
           :project-id="task.project_id"
           :workspace-id="task.workspace_id"
           :permission-mode="task.permission_mode"
-          :disabled="running || pending"
+          :disabled="running || contextBusy || pending || !!inactiveWorkspace"
           placeholder="继续提问或补充要求…"
           @submit="send"
         />
@@ -725,7 +807,7 @@ onBeforeUnmount(() => {
     description="保留会话、计划和成果，先检查已执行步骤再继续。本次使用当前预算并计入模型用量；已提交的后台作业不会自动重新生成。"
     ><div class="modal-actions">
       <Button variant="outline" @click="resumeOpen = false">取消</Button
-      ><Button :disabled="pending" @click="resume">继续执行</Button>
+      ><Button :disabled="pending || contextBusy" @click="resume">继续执行</Button>
     </div></Modal
   >
   <Modal

@@ -1,6 +1,8 @@
 // Deterministic protocol fixture. It requests real tools; it does not substitute
 // fabricated document content for their results.
+import { dialogueMessages } from './model-context.mjs';
 export function documentModelTurn(input) {
+  input = { ...input, messages: dialogueMessages(input.messages) };
   const lastUser = input.messages.findLastIndex(
     (message) => message.role === "user",
   );

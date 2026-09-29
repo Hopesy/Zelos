@@ -5,6 +5,7 @@ import { useZelos } from "@/stores/zelos";
 import { post, patch, remove, statusLabel, formatDate } from "@/lib/api";
 import Composer from "@/components/Composer.vue";
 import ScheduleTimingFields from "@/components/ScheduleTimingFields.vue";
+import { canUseWorkspace, workspaceState } from "@/lib/workspaces";
 const zelos = useZelos(),
   route = useRoute(),
   router = useRouter();
@@ -350,8 +351,8 @@ watch(
     <label class="field-label">工作空间
       <select v-model="workspaceId" class="form-select">
         <option value="">云端独立工作空间</option>
-        <option v-for="workspace in zelos.workspaces" :key="workspace.id" :value="workspace.id" :disabled="workspace.execution_target === 'desktop' && !workspace.device_id">
-          {{ workspace.name }} · {{ workspace.execution_target === 'desktop' ? (workspace.device_id ? (workspace.online ? '本机在线' : '本机离线') : '授权已撤销') : '云端' }}
+        <option v-for="workspace in zelos.workspaces.filter(w => canUseWorkspace(w) || w.id === workspaceId)" :key="workspace.id" :value="workspace.id" :disabled="!canUseWorkspace(workspace)">
+          {{ workspace.name }} · {{ !canUseWorkspace(workspace) ? workspaceState(workspace) : workspace.execution_target === 'desktop' ? (workspace.online ? '本机在线' : '本机离线') : '云端' }}
         </option>
       </select>
     </label>

@@ -27,6 +27,7 @@ import { ServicesService } from "./services.js";
 import { ActivityService } from "./activity.js";
 import { DeviceExecution, DeviceExecutionError } from "./device-execution.js";
 import { localJobKinds, runLocalJob } from "./local-jobs.js";
+import { requireActiveWorkspace } from "./workspace-lifecycle.js";
 export const jobKinds = [
   "ocr",
   "pdf",
@@ -154,7 +155,7 @@ export class JobsService {
     return job;
   }
   async create(owner: string, kind: JobKind, request: any, taskId?: string) {
-    if (taskId) await this.taskAccess(owner, taskId, true);
+    const linkedTask = taskId ? await this.taskAccess(owner, taskId, true) : null;
     if (request.workspaceId) {
       if (!localJobKinds.has(kind)) throw new BadRequestException("该工具暂不支持本机执行");
       const target = await this.devices.target(owner, request.workspaceId);
@@ -204,6 +205,8 @@ export class JobsService {
     }
     return this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
+      await requireActiveWorkspace(tx, owner, request.workspaceId);
+      await requireActiveWorkspace(tx, owner, linkedTask?.workspace_id);
       if (request.idempotencyKey) {
         const previous = (
           await tx.query(
@@ -276,6 +279,9 @@ export class JobsService {
       await this.services.require(owner, job.kind, job.service_id);
     await this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
+      await requireActiveWorkspace(tx, owner, job.request?.workspaceId);
+      const linkedTask = job.task_id && (await tx.query("SELECT workspace_id FROM tasks WHERE id=$1 AND owner_id=$2", [job.task_id, owner])).rows[0];
+      await requireActiveWorkspace(tx, owner, linkedTask?.workspace_id);
       const current = (
         await tx.query(
           "SELECT status FROM integration_jobs WHERE id=$1 FOR UPDATE",

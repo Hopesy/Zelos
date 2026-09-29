@@ -8,6 +8,7 @@ const expanded = ref(false),
 const detail = computed(() =>
   String(
     props.tool.args?.path ||
+      props.tool.args?.tool ||
       props.tool.args?.command || props.tool.args?.pattern ||
       props.tool.args?.query ||
       props.tool.args?.url ||
@@ -26,8 +27,10 @@ const nativeDiff = computed(() => {
 const toolIcon = computed(
   () =>
     ({
+      mcp_list: "Blocks", mcp_describe: "FileText", mcp_call: "Plug",
       read: "FileText", write: "FileText", edit: "FileText", ls: "Folder", find: "Search", grep: "Search", bash: "Terminal", powershell: "Terminal", publish_file: "FileText",
       read_file: "FileText",
+      get_task_state: "FileText",
       write_file: "FileText",
       view_image: "Image",
       list_files: "Folder",
@@ -39,6 +42,7 @@ const toolIcon = computed(
       install_dependencies: "Package",
       import_repository: "GitBranch",
       start_preview: "PanelsTopLeft",
+      stop_preview: "PanelsTopLeft",
       inspect_preview: "Monitor",
       render_artifact: "ScanText",
       create_document: "FileText",
@@ -88,7 +92,7 @@ function navigateTab(event: KeyboardEvent, index: number) {
     [next]?.focus();
 }
 const status = computed(() =>
-  props.tool.awaitingApproval ? "等待许可" : props.tool.done
+  props.tool.preparing ? (props.running ? '准备调用' : '未执行') : props.tool.awaitingApproval ? "等待许可" : props.tool.done
     ? props.tool.done.error
       ? "未完成"
       : props.tool.done.durationMs != null

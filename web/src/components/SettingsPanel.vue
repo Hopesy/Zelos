@@ -13,6 +13,7 @@ import { api, post } from "@/lib/api";
 import UsageSettings from "./UsageSettings.vue";
 import TeamSettings from "./TeamSettings.vue";
 import ServiceSettings from "./ServiceSettings.vue";
+import McpSettings from "./McpSettings.vue";
 import ModelSettings from "./ModelSettings.vue";
 import AgentSettings from "./AgentSettings.vue";
 import RecoverySettings from "./RecoverySettings.vue";
@@ -24,6 +25,7 @@ import ReferenceImage from "./ReferenceImage.vue";
 const props = defineProps<{ standalone?: boolean }>(),
   zelos = useZelos(),
   router = useRouter();
+const desktopMode = window.zelosDesktop;
 const groups = [
   {
     title: "设置",
@@ -43,6 +45,7 @@ const groups = [
       ["agents", "Bot", "智能体"],
       ["models", "Package", "模型"],
       ["services", "Plug", "扩展服务"],
+      ["mcp", "Blocks", "MCP 工具"],
       ["teams", "Users", "团队协作"],
       ["assistant", "Bot", "助理设置"],
     ],
@@ -241,9 +244,11 @@ async function changePassword() {
           <h3>任务执行</h3>
           <div class="settings-card">
             <SettingRow
-              title="后台运行"
-              description="关闭网页不会停止服务端正在执行的任务"
-              ><span class="brand">已启用</span></SettingRow
+              title="运行位置"
+              :description="desktopMode ? (desktopMode.local ? '内置服务随桌面应用退出；任务执行时请保持打开' : '云端任务可持续运行；本机工具需要桌面应用保持打开') : '关闭网页不会停止服务端任务；本机工具需要对应桌面设备在线'"
+              ><span class="brand">{{ desktopMode?.local ? '内置服务' : '服务端执行' }}</span></SettingRow
+            ><SettingRow title="设备与连接" description="管理执行设备、目录授权和桌面服务地址"><Button variant="outline" @click="navigate('/devices')">管理</Button></SettingRow
+            ><SettingRow title="工作空间" description="整理目录、归档工作空间和查看关联任务"><Button variant="outline" @click="navigate('/workspaces')">管理</Button></SettingRow
             ><SettingRow
               title="开机自启"
               description="Web 版本由浏览器访问；服务器启动方式由部署配置管理"
@@ -353,6 +358,7 @@ async function changePassword() {
         <AgentSettings v-else-if="zelos.settingsTab === 'agents'" />
         <TeamSettings v-else-if="zelos.settingsTab === 'teams'" />
         <ServiceSettings v-else-if="zelos.settingsTab === 'services'" />
+        <McpSettings v-else-if="zelos.settingsTab === 'mcp'" />
         <ModelSettings v-else-if="zelos.settingsTab === 'models'" />
         <template v-else-if="zelos.settingsTab === 'assistant'"
           ><p class="settings-hint">

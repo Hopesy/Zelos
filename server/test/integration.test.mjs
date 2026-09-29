@@ -20,6 +20,7 @@ import {
 import { documentModelTurn } from "./document-model.mjs";
 import { officeModelTurn } from "./office-model.mjs";
 import { verificationTurn } from "./verification-model.mjs";
+import { dialogueMessages } from "./model-context.mjs";
 
 test(
   "Zelos full stack: auth, ownership, real Pi SDK, tools, SSE, schedules and persistence",
@@ -38,7 +39,7 @@ test(
       let body = "";
       for await (const chunk of req) body += chunk;
       const input = JSON.parse(body);
-      requests.push(input);
+      requests.push({ ...input });
       if (req.url.split("?")[0] === "/v1/messages") {
         assert.equal(req.headers["x-api-key"], "fixture-only-key");
         res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -76,6 +77,7 @@ test(
         return;
       }
       assert.equal(req.headers.authorization, "Bearer fixture-only-key");
+      input.messages = dialogueMessages(input.messages);
       const prompt =
         [...input.messages].reverse().find((m) => m.role === "user")?.content ||
         "";
@@ -507,6 +509,7 @@ test(
               "create_spreadsheet",
               "finish_task",
               "get_media_job",
+              "get_task_state",
               "import_repository",
               "inspect_preview",
               "install_dependencies",

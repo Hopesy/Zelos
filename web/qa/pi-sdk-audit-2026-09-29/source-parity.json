@@ -1,0 +1,286 @@
+{
+  "recordedAt": "2026-09-29T02:21:10.447Z",
+  "sourceRoot": "C:\\Users\\zhouh\\Downloads\\pi-main\\pi-main",
+  "normalization": "CRLF to LF only",
+  "results": [
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/sdk",
+      "installedSourceHash": "b419cd7aa1515d5f85d68d210daa0d79360a1e8eabe456e96b97857bec0498de",
+      "downloadedSourceHash": "50889c5caba428f34fe333cee56f6b5c70f16cef7b88ce353704ec1f2ba04caf",
+      "equal": false
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/agent-session",
+      "installedSourceHash": "e5c020bced4ada5c5e116cbd160f66e111016fc717ae30d79994a45527e7f3d7",
+      "downloadedSourceHash": "b8b1d8a903110acc95338a57ea46798a5c54e8631dcaf181afcf407355b213c6",
+      "equal": false
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/session-manager",
+      "installedSourceHash": "ded5d65112f8666f0e3ae71dab39a302607c29a000745a3d06e00c2103c8f257",
+      "downloadedSourceHash": "39747d1d66286f156c1ba12d5064e553f8bf58f66ce8fbbcc392476106cee6a1",
+      "equal": false
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/model-runtime",
+      "installedSourceHash": "20c1dbfa1dd757a594cf0b4ab6e401fc6c6155484a3f490096bc5328e3c33c2c",
+      "downloadedSourceHash": "98ae8df7d81e5459de4df9ef3ba21d0bebb21a8de6a14391faaada67f5995149",
+      "equal": false
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/resource-loader",
+      "installedSourceHash": "60e8b49790ab7ab7997dcaa647bef5eaaabdb8273c317c72b1f9567d78e99620",
+      "downloadedSourceHash": "799f242a4454e5b66cbcb587deced9f81d72c13ddb23830512dd08fee8687a47",
+      "equal": false
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/settings-manager",
+      "installedSourceHash": "5d1bdac20da52fdbac76d49fb9ce22d142c375e8efd5bf446bf6c047c5edac42",
+      "downloadedSourceHash": "5d1bdac20da52fdbac76d49fb9ce22d142c375e8efd5bf446bf6c047c5edac42",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/cache-warmer",
+      "installedSourceHash": "596080fbe60702a44bcd8a31aeca45a5048d24c53fb0f0b40dd8781f776a8842",
+      "downloadedSourceHash": "596080fbe60702a44bcd8a31aeca45a5048d24c53fb0f0b40dd8781f776a8842",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/extensions/runner",
+      "installedSourceHash": "bf68eaf27a3e54f1cfc0982554e0598c050fd9a06c8e8b7d6cd2d8e3d8d5990c",
+      "downloadedSourceHash": "bf68eaf27a3e54f1cfc0982554e0598c050fd9a06c8e8b7d6cd2d8e3d8d5990c",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/extensions/types",
+      "installedSourceHash": "601261b3deee1d61f85c930efed2767d66fe6c8d9637e19f4f53135b5fecf4d1",
+      "downloadedSourceHash": "27bfc378f0f2525567daad6ac41e206288559a4e2d0590db2ed08a59c6e1124e",
+      "equal": false
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/compaction/compaction",
+      "installedSourceHash": "07c92263026e4c7792a64a1097246199dae70c8ecf3abc8ee55971cd1fcfc41b",
+      "downloadedSourceHash": "07c92263026e4c7792a64a1097246199dae70c8ecf3abc8ee55971cd1fcfc41b",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/compaction/branch-summarization",
+      "installedSourceHash": "0279195d2cddfe99d4e42a1327d18c7f55ff15a8807d2c5d6cd465b2ab163011",
+      "downloadedSourceHash": "0279195d2cddfe99d4e42a1327d18c7f55ff15a8807d2c5d6cd465b2ab163011",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/read",
+      "installedSourceHash": "297d26092979651091f44de8862a6fd55aaf59e7252f8fb8dd3d7cb3f9771518",
+      "downloadedSourceHash": "297d26092979651091f44de8862a6fd55aaf59e7252f8fb8dd3d7cb3f9771518",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/write",
+      "installedSourceHash": "2ee0a438c24cf83fefd733e349d55a21aa5b633c18934b2c80759fcf14b6f297",
+      "downloadedSourceHash": "2ee0a438c24cf83fefd733e349d55a21aa5b633c18934b2c80759fcf14b6f297",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/edit",
+      "installedSourceHash": "31a368c14cf5437ecac157765660001b16063302d9bd746303d6d1b1dcb5625d",
+      "downloadedSourceHash": "31a368c14cf5437ecac157765660001b16063302d9bd746303d6d1b1dcb5625d",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/bash",
+      "installedSourceHash": "3f43b6d80b460bd38334975bee2726b5438ee6e54bf52abdb6fc54400aad28d2",
+      "downloadedSourceHash": "3f43b6d80b460bd38334975bee2726b5438ee6e54bf52abdb6fc54400aad28d2",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/powershell",
+      "installedSourceHash": "56645690718f03e6c5a19b574a74e3f28f0d0df7563fb226eeee5c88576aefad",
+      "downloadedSourceHash": "56645690718f03e6c5a19b574a74e3f28f0d0df7563fb226eeee5c88576aefad",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/grep",
+      "installedSourceHash": "88be3d00217d1a1caf8a9e7bb2b8d2e6d96edfa4b790c2cf76c746ab36b8841b",
+      "downloadedSourceHash": "88be3d00217d1a1caf8a9e7bb2b8d2e6d96edfa4b790c2cf76c746ab36b8841b",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/find",
+      "installedSourceHash": "b06bcae6821a0e9fda1b63be613a7ce28eb0e66e1d01d16564e59e83f9ce10ea",
+      "downloadedSourceHash": "b06bcae6821a0e9fda1b63be613a7ce28eb0e66e1d01d16564e59e83f9ce10ea",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/ls",
+      "installedSourceHash": "3d0a5457e4f5b9e9967c44608b76b060374d047e80d6871ecec4459b612cb6a3",
+      "downloadedSourceHash": "3d0a5457e4f5b9e9967c44608b76b060374d047e80d6871ecec4459b612cb6a3",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "core/tools/truncate",
+      "installedSourceHash": "104e61ea602c7f7894097b2771dad8c68de75c5a10ea6222e615c4ad144451c7",
+      "downloadedSourceHash": "104e61ea602c7f7894097b2771dad8c68de75c5a10ea6222e615c4ad144451c7",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "modes/interactive/interactive-mode",
+      "installedSourceHash": "0af3d03d1af8bbe7672c704aa9414d14bd7f15b511320acc038af7148d214388",
+      "downloadedSourceHash": "eec7499689cb3b4ec3bbb104eb54b66490002754e6a55f74a40aafc5d91403e0",
+      "equal": false
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "modes/interactive/components/assistant-message",
+      "installedSourceHash": "f8a20228291816aec253d3f115fec5ba765807275bc14077780225117e5912cb",
+      "downloadedSourceHash": "f8a20228291816aec253d3f115fec5ba765807275bc14077780225117e5912cb",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "modes/interactive/components/tool-execution",
+      "installedSourceHash": "1463e89622b305847fd129ea81a5f8d969778a650daf5357bd3771c79aef349f",
+      "downloadedSourceHash": "1463e89622b305847fd129ea81a5f8d969778a650daf5357bd3771c79aef349f",
+      "equal": true
+    },
+    {
+      "package": "pi-coding-agent",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "modes/interactive/components/footer",
+      "installedSourceHash": "9e0f71e0f405a9f0fdae901de2778834649facd0f78a78b53c682179f8faf693",
+      "downloadedSourceHash": "9e0f71e0f405a9f0fdae901de2778834649facd0f78a78b53c682179f8faf693",
+      "equal": true
+    },
+    {
+      "package": "pi-agent-core",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "agent",
+      "installedSourceHash": "fad42fdcea126f8b47f01876431def6f866ad72260b1e95d1a10e3acb0b6ddeb",
+      "downloadedSourceHash": "7024a3145a6ebc951a0f030164adb1dfb12d33d6e0dbbac15ef0efda49c87457",
+      "equal": false
+    },
+    {
+      "package": "pi-agent-core",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "agent-loop",
+      "installedSourceHash": "c3d99a5b0f24d1e7fde41cbeb2cd7a2f3559aa3e9c1df975abef21d7e0ecd189",
+      "downloadedSourceHash": "c3d99a5b0f24d1e7fde41cbeb2cd7a2f3559aa3e9c1df975abef21d7e0ecd189",
+      "equal": true
+    },
+    {
+      "package": "pi-agent-core",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "types",
+      "installedSourceHash": "bc8db50886cdf164c55d636f2755da22b2bf12d9172b1fb7383f37c2fe439fe7",
+      "downloadedSourceHash": "bc8db50886cdf164c55d636f2755da22b2bf12d9172b1fb7383f37c2fe439fe7",
+      "equal": true
+    },
+    {
+      "package": "pi-ai",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "api/transform-messages",
+      "installedSourceHash": "6d82d11a49213a4193e0d074f36d7af76e8a911b003104c0aa2c22569b2fe669",
+      "downloadedSourceHash": "6d82d11a49213a4193e0d074f36d7af76e8a911b003104c0aa2c22569b2fe669",
+      "equal": true
+    },
+    {
+      "package": "pi-ai",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "api/openai-completions",
+      "installedSourceHash": "a682245959c697d4f7a5ac54152f2db189099561b304725c651d6dbee22fd752",
+      "downloadedSourceHash": "7c1bc51ddf740ce69b371e1ae391fcdcecde26852428451e7b17eeabdcfb4eb4",
+      "equal": false
+    },
+    {
+      "package": "pi-ai",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "api/openai-responses",
+      "installedSourceHash": "5d524184ea001a2717fd35b4562126043338d1ef3279f4e2ce192ae5592e8479",
+      "downloadedSourceHash": "61c9879ebf16a7f5301c3bdec26246876e5dd7781d1570c0f2c7a38a977ff3b9",
+      "equal": false
+    },
+    {
+      "package": "pi-ai",
+      "installedVersion": "0.87.1",
+      "sourceVersion": "0.87.1",
+      "file": "api/openai-responses-shared",
+      "installedSourceHash": "0caa593dfd0d1a54ac02361745cbc963ba5f93fe2856db7fa5e8512f59a27b36",
+      "downloadedSourceHash": "6683190982e9f65b8a0e191821ac23a7e92d98ad6a58a129586f50e4120328da",
+      "equal": false
+    }
+  ]
+}

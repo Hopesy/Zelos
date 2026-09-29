@@ -34,6 +34,7 @@ const tables = [
   "models",
   "execution_devices",
   "workspace_catalog",
+  "mcp_servers",
   "schedules",
   "tasks",
   "execution_calls",
@@ -228,7 +229,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls"])
+  for (const table of ["workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
     throw Error("备份数据表无效");
@@ -320,7 +321,7 @@ export async function restoreBackup(
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {
@@ -357,6 +358,7 @@ export async function restoreBackup(
             row.error = "从备份恢复，请检查后继续执行";
           }
           if (table === "schedules") { row.enabled = false; row.waiting_for_device = false; }
+          if (table === "mcp_servers") { row.enabled = false; row.checked_at = null; row.catalog = []; row.error = null; }
           if (
             Object.keys(row).sort().join() !==
             columns

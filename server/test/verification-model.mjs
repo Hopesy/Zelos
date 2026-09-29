@@ -1,6 +1,8 @@
 // Deterministic verifier for protocol tests. Checks are assertions about actual
 // tool replies, not a replacement for the host's file and plan checks.
+import { dialogueMessages } from './model-context.mjs';
 export function verificationTurn(input) {
+  input = { ...input, messages: dialogueMessages(input.messages) };
   const at = input.messages.findLastIndex(m => m.role === 'user');
   if (!JSON.stringify(input.messages[at]?.content).includes('[ZELOS_VERIFY]')) return null;
   const last = input.messages.at(-1);

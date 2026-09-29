@@ -184,27 +184,68 @@
 .account-login-dialog {
   width: 440px;
   max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 24px;
 }
 .account-login-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 12px;
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  padding-top: 4px;
   text-align: center;
 }
 .account-dialog-logo {
-  width: 56px;
-  height: 56px;
-  margin: 4px 0 20px;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
 }
-.account-login-content h2 {
+.account-login-intro h2 {
   font-size: 22px;
   line-height: 32px;
-  margin-bottom: 8px;
+  margin: 0;
 }
-.account-login-content > p {
+.account-login-intro p {
   font-size: 13px;
+  line-height: 20px;
   color: var(--wb-tertiary);
+  margin: 6px 0 0;
+}
+.account-login-fields {
+  display: grid;
+  gap: 16px;
+  text-align: left;
+}
+.account-login-fields .field-label {
+  font-size: 13px;
+  line-height: 20px;
+  gap: 8px;
+}
+.account-login-fields input {
+  height: 40px;
+}
+.account-login-actions {
+  display: grid;
+  gap: 12px;
+}
+.account-login-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+}
+.account-login-links button {
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.account-login-notes {
+  display: grid;
+  gap: 8px;
+}
+.account-login-notes .account-service-note {
+  margin: 0;
 }
 .account-demo-profile {
   display: flex;

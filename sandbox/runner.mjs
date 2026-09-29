@@ -317,8 +317,8 @@ async function run(config) {
       }
     } else {
       const input = safePath(config.path);
-      if (!/\.(pdf|docx|pptx|xlsx)$/i.test(input))
-        throw Error("Review supports PDF, DOCX, PPTX, XLSX and HTML");
+      if (!/\.(pdf|docx|pptx|xlsx|odt|ods|odp)$/i.test(input))
+        throw Error("Review supports PDF, DOCX, PPTX, XLSX, ODT, ODS, ODP and HTML");
       let pdf = input;
       if (!/\.pdf$/i.test(input)) {
         const converted = await command("libreoffice", [

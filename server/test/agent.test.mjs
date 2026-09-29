@@ -90,6 +90,7 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       held(); const done = await wait(id); assert.equal(done.status, 'completed', done.error);
       assert.equal(done.messages.filter(m => m.content === body.prompt).length, 1);
       assert.equal(done.events.filter(e => e.type === 'input_delivered').length, 1);
+      assert.equal(done.events.find(e => e.type === 'input_delivered').data.persisted, true);
       assert.ok(JSON.stringify(seen.at(-1)).includes(body.prompt));
     });
     await t.test('cancel then process restart resumes native transcript without repeating successful writes', async () => {
@@ -119,6 +120,13 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       assert.ok(summarized >= 1); assert.ok(done.agent_state.compactions >= 1);
       const row = await app.get(Database).one('SELECT session_path FROM tasks WHERE id=$1', [id]);
       assert.match(await readFile(row.session_path, 'utf8'), /"type":"compaction"/);
+      assert.equal((await api('POST', `/tasks/${id}/messages`, { prompt: 'Continue after compaction', idempotencyKey: randomUUID() })).status, 201);
+      assert.equal((await wait(id)).status, 'completed');
+      const compactedRequest = seen.find(request => request.tools?.length && JSON.stringify(request.messages).includes('## Progress'));
+      assert.ok(compactedRequest, 'model continued with the compacted summary');
+      assert.match(JSON.stringify(compactedRequest.messages), /ZELOS_TASK_CHECKPOINT/);
+      assert.match(JSON.stringify(compactedRequest.messages), /Continue after compaction/);
+      assert.ok(!(await readFile(row.session_path, 'utf8')).includes('ZELOS_TASK_CHECKPOINT'), 'fresh checkpoint must not bloat the native transcript');
     });
     await t.test('unfinished plans reject premature completion and preserve a blocked outcome', async () => {
       const done = await wait(await start('bad-verify')); assert.equal(done.status,'blocked');

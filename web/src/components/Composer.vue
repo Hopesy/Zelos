@@ -3,6 +3,7 @@ import { ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useZelos, type PermissionMode } from "@/stores/zelos";
 import ComposerFooter from "./composer/ComposerFooter.vue";
+import ResourceCommands from "./composer/ResourceCommands.vue";
 import VoiceInput from "./VoiceInput.vue";
 import AttachmentPicker from "./AttachmentPicker.vue";
 import { fileFormat } from "@/lib/files";
@@ -23,6 +24,7 @@ const props = withDefaults(
     disabled?: boolean;
     scheduled?: boolean;
     workspaceId?: string | null;
+    taskId?: string;
     permissionMode?: PermissionMode;
   }>(),
   {
@@ -275,6 +277,7 @@ defineExpose({
               }}<Icon name="ChevronRight" class="ml-auto" :size="12" />
             </button> </PopoverContent
         ></Popover>
+        <ResourceCommands v-if="!design" :task-id="taskId" :workspace-id="workspaceId" :query="prompt" :disabled="busy || disabled" @select="value => prompt = value" />
         <input
           ref="fileInput"
           type="file"

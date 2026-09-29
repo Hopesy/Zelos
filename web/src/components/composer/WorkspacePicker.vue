@@ -2,6 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
+import { useRouter } from "vue-router";
+import { canUseWorkspace, workspaceState } from "@/lib/workspaces";
 import {
   Popover,
   PopoverContent,
@@ -18,7 +20,7 @@ const emit = defineEmits<{
   "update:modelValue": [value: string];
   "update:open": [value: boolean];
 }>();
-const zelos = useZelos(),
+const router = useRouter(), zelos = useZelos(),
   query = ref(""),
   dialog = ref(false),
   name = ref(""),
@@ -31,8 +33,10 @@ async function localFolder() {
   emit("update:open", false);
   if (!zelos.requireLogin() || !desktop || busy.value) return;
   busy.value = true;
+  const owner = zelos.user?.id;
   try {
     const workspace = await desktop.chooseWorkspace();
+    if (owner !== zelos.user?.id) return;
     if (workspace) { zelos.workspaces.unshift(workspace); select(workspace.id); zelos.notify("已授权本机工作空间，文件在本机执行"); }
   } catch (error) { zelos.notify((error as Error).message); }
   finally { busy.value = false; }
@@ -47,7 +51,7 @@ const selected = computed(() =>
 );
 const filtered = computed(() =>
   zelos.workspaces.filter((space) =>
-    space.name
+    canUseWorkspace(space) && space.name
       .toLocaleLowerCase()
       .includes(query.value.trim().toLocaleLowerCase()),
   ),
@@ -56,7 +60,7 @@ watch(
   () => props.open,
   (open) => {
     if (!open) query.value = "";
-    else if (zelos.authenticated) void api<Workspace[]>("/workspaces").then(spaces => { zelos.workspaces = spaces; }).catch(() => {});
+    else if (zelos.authenticated) { const owner = zelos.user?.id; void api<Workspace[]>("/workspaces").then(spaces => { if (owner === zelos.user?.id) zelos.setWorkspaces(spaces); }).catch(() => {}); }
   },
 );
 watch(
@@ -157,7 +161,7 @@ async function save() {
         :title="selected?.name"
       >
         <Icon name="Folder" :size="16" /><span>{{
-          selected?.name || (locked ? "任务工作空间" : "选择工作空间")
+          selected ? selected.name + (!canUseWorkspace(selected) ? ' · ' + workspaceState(selected) : '') : (locked ? "任务工作空间" : "选择工作空间")
         }}</span
         ><Icon name="ChevronDown" :size="11" class="composer-chevron" />
       </button>
@@ -239,6 +243,8 @@ async function save() {
           </button></template
         >
       </template>
+      <div class="composer-menu-divider" />
+      <button type="button" class="composer-menu-item" @click="emit('update:open', false); router.push('/workspaces')"><Icon name="Folder" :size="16" />管理工作空间<span v-if="selected && !canUseWorkspace(selected)" class="workspace-location">{{ workspaceState(selected) }}</span></button>
     </PopoverContent>
   </Popover>
   <input

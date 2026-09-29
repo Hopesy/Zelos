@@ -9,6 +9,10 @@ files:
   - desktop/preload.cjs
   - desktop/file-actions.cjs
   - desktop/execution.cjs
+  - desktop/preview-renderer.cjs
+  - desktop/connection.cjs
+  - desktop/connection.html
+  - desktop/connection-page.js
   - desktop/office-runtime.cjs
   - desktop/office-runtime.json
   - desktop/loading.html

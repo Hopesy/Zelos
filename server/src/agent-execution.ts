@@ -37,7 +37,15 @@ export type ExecutionState = {
     percent: number | null;
   };
   resume?: boolean;
+  goal?: string;
+  request?: string;
+  responseStopReason?: string;
+  responseIncomplete?: boolean;
 };
+
+export class ToolExecutionUncertainError extends Error {
+  readonly code = "EXECUTION_UNCERTAIN";
+}
 const text = (value: unknown) => ({
   content: [
     {
@@ -48,6 +56,7 @@ const text = (value: unknown) => ({
   details: {},
 });
 const mutations = new Set([
+  "mcp_call",
   "write_file",
   "write", "edit", "bash", "powershell",
   "create_document",
@@ -64,6 +73,7 @@ const mutations = new Set([
   "install_dependencies",
   "import_repository",
   "start_preview",
+  "stop_preview",
 ]);
 
 /** Host-side persistence and checks. Pi retains ownership of its agent loop and transcript. */
@@ -77,6 +87,7 @@ export class AgentExecution {
       id: string;
       owner_id: string;
       permission_mode?: PermissionMode;
+      prompt?: string;
       agent_state?: Partial<ExecutionState>;
     },
     policy: AgentPolicy,
@@ -96,24 +107,43 @@ export class AgentExecution {
       retryCount: 0,
       compactions: 0,
       steps: previous?.resume ? previous.steps || [] : [],
+      goal: previous?.resume && previous.goal ? previous.goal : task.prompt,
+      request: task.prompt,
     };
   }
   save() {
     const snapshot = JSON.stringify(this.state);
-    this.saving = this.saving.then(async () => {
+    const operation = this.saving.then(async () => {
       await this.db.query("UPDATE tasks SET agent_state=$2 WHERE id=$1", [
         this.task.id,
         snapshot,
       ]);
       await this.emit("execution", JSON.parse(snapshot));
     });
-    return this.saving;
+    // Let later terminal-state writes run, but never resume side effects after a
+    // persistence failure. Return the rejecting operation to the current caller.
+    this.saving = operation.catch(() => {
+      this.halt("任务状态保存失败，执行已停止；请核对已有成果后继续");
+    });
+    return operation;
+  }
+  private halt(reason: string) {
+    this.halted ||= reason;
+    this.state.phase = "halted";
+    this.state.summary = this.halted;
+    this.state.outcome = undefined;
+    this.state.checks = undefined;
+    this.state.verifiedFiles = undefined;
+    this.abort();
+  }
+  invalidateVerification() {
+    this.state.outcome = undefined;
+    this.state.summary = undefined;
+    this.state.checks = undefined;
+    this.state.verifiedFiles = undefined;
   }
   stop(reason: string): never {
-    this.halted = reason;
-    this.state.phase = "halted";
-    this.state.summary = reason;
-    this.abort();
+    this.halt(reason);
     throw Error(reason);
   }
   get failure() {
@@ -195,7 +225,7 @@ export class AgentExecution {
           )
             throw Error("完成步骤需要实际证据");
           this.state.steps = args.steps;
-          this.state.outcome = undefined;
+          this.invalidateVerification();
           await this.save();
           return text({ steps: this.state.steps });
         },
@@ -221,7 +251,16 @@ export class AgentExecution {
           ),
         }),
         execute: async (_id, args) => {
+          // A new verification attempt supersedes the old verdict even when
+          // validation fails before a replacement verdict can be saved.
+          this.invalidateVerification();
           if (args.outcome === "completed") {
+            const uncertain = await this.db.rows(
+              "SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1",
+              [this.task.id],
+            );
+            if (uncertain.length)
+              throw Error("仍有结果不确定的工具回执，请先核对已有成果；回执未确认前只能报告 blocked");
             const reviews = await this.db.rows(
               "SELECT DISTINCT ON(data->>'source') data FROM events WHERE task_id=$1 AND type='artifact_review' ORDER BY data->>'source',id DESC",
               [this.task.id],
@@ -287,6 +326,9 @@ export class AgentExecution {
   wrap(tool: ToolDefinition): ToolDefinition {
     return {
       ...tool,
+      // All host tools share task state, receipts and completion checks. Pi
+      // serializes the entire batch when a member has this mode.
+      executionMode: "sequential",
       execute: async (id, args, signal, update, ctx) => {
         signal?.throwIfAborted();
         if (this.state.outcome === "waiting")
@@ -298,6 +340,7 @@ export class AgentExecution {
           .update(JSON.stringify(args))
           .digest("hex");
         const key = `${tool.name}:${id}`;
+        const intentDigest = permissionDigest(args);
         const permissionLabel = permissionTools[tool.name];
         if (permissionLabel) {
           const digest = permissionDigest(args);
@@ -330,35 +373,41 @@ export class AgentExecution {
               [this.task.id, key],
             )
           : null;
-        if (previous?.data.digest && previous.data.digest !== digest)
+        if (previous?.data.intentDigest ? previous.data.intentDigest !== intentDigest : previous?.data.digest && previous.data.digest !== digest)
           return this.stop("工具调用标识与参数冲突，已停止执行");
         if (previous?.data.status === "completed") return previous.data.result;
+        if (previous?.data.status === "resolved") {
+          const resolution = previous.data.resolution;
+          if (resolution?.outcome === "not_applied") throw Error("用户已核对旧调用未生效；旧调用 ID 不能复用。如任务仍需要此操作，请创建新调用，原有操作许可仍需遵守。");
+          return text({ source: "用户人工核对，不是执行器返回值", applied: true, evidence: resolution?.note, notice: "这次调用未重新执行。先读取实际成果再核验，不要再次执行已确认完成的操作。" });
+        }
         if (previous?.data.status === "started")
           return this.stop(
             "该工具上次执行结果不确定，请先检查已有成果，不能自动重复提交",
           );
+        if (mutations.has(tool.name)) {
+          const unresolved = await this.db.one("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name'=$2 ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' AND (data->>'intentDigest'=$3 OR data->>'digest'=$4) LIMIT 1", [this.task.id, tool.name, intentDigest, digest]);
+          if (unresolved?.data.status === "started") return this.stop("相同操作仍有未确认回执，不能更换调用 ID 重复执行；请在操作核对中处理已有记录");
+        }
         const receipt = {
           key,
           name: tool.name,
           digest,
+          intentDigest,
           runId: this.state.runId,
         };
-        if (mutations.has(tool.name))
-          await this.emit("tool_receipt", { ...receipt, status: "started" });
         if (
-          !["finish_task", "get_media_job", "update_plan", "present_files"].includes(tool.name)
+          !["finish_task", "get_media_job", "get_task_state", "update_plan", "present_files"].includes(tool.name)
         )
-          this.state.outcome = undefined;
+          this.invalidateVerification();
         await this.save();
+        if (mutations.has(tool.name)) {
+          try { await this.emit("tool_receipt", { ...receipt, status: "started" }); }
+          catch { return this.stop("工具调用登记失败，尚未执行该操作；请稍后继续"); }
+        }
+        let result;
         try {
-          const result = await tool.execute(id, args, signal, update, ctx);
-          if (mutations.has(tool.name))
-            await this.emit("tool_receipt", {
-              ...receipt,
-              status: "completed",
-              result,
-            });
-          return result;
+          result = await tool.execute(id, args, signal, update, ctx);
         } catch (e) {
           if (["render_artifact", "inspect_preview"].includes(tool.name))
             await this.emit("artifact_review", {
@@ -370,15 +419,49 @@ export class AgentExecution {
               passed: false,
               error: "渲染检查未成功，请修复后重新检查",
             });
-          if (mutations.has(tool.name))
-            await this.emit("tool_receipt", { ...receipt, status: (e as any)?.code === "EXECUTION_UNCERTAIN" ? "started" : "failed" });
+          if (mutations.has(tool.name)) {
+            const uncertain = (e as { code?: string })?.code === "EXECUTION_UNCERTAIN";
+            try {
+              await this.emit("tool_receipt", { ...receipt, status: uncertain ? "started" : "failed" });
+            } catch {
+              const reason = "工具结果回执保存失败，执行状态待核对；不能自动重复操作";
+              this.halt(reason);
+              throw new ToolExecutionUncertainError(reason);
+            }
+            if (uncertain) this.halt("工具执行结果尚未确认，请先核对本机回执和已有成果");
+          }
           throw e;
         }
+        if (mutations.has(tool.name)) {
+          try {
+            await this.emit("tool_receipt", { ...receipt, status: "completed", result });
+          } catch {
+            // The durable started receipt remains authoritative. A successful
+            // effect must never become a retryable failed receipt.
+            const reason = "工具已执行，但完成回执保存失败；请核对已有成果，不能重复执行";
+            this.halt(reason);
+            throw new ToolExecutionUncertainError(reason);
+          }
+        }
+        return result;
       },
     };
   }
   async finish(hasAnswer: boolean) {
     if (this.halted) throw Error(this.halted);
+    if (this.state.outcome !== "waiting") {
+      const unresolved = await this.db.rows("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1", [this.task.id]);
+      if (unresolved.length) {
+        this.invalidateVerification();
+        this.state.outcome = "blocked";
+        this.state.summary = "仍有操作结果需要核对，请检查已有成果并在操作核对中记录结论";
+      }
+    }
+    if (this.state.responseIncomplete && this.state.outcome !== "waiting") {
+      this.invalidateVerification();
+      this.state.outcome = "blocked";
+      this.state.summary = "模型答复达到输出上限，内容尚未完整；可继续任务或调整输出上限";
+    }
     if (!this.state.outcome) {
       if (this.state.tools || this.state.steps.length || !hasAnswer) {
         this.state.outcome = "blocked";

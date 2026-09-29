@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { brand } from "../config/brand.ts";
 import { api, post, patch, remove, ApiError } from "../lib/api.ts";
 import { experts, skills } from "../data/market.ts";
+import { canUseWorkspace } from "../lib/workspaces.ts";
 
 export interface Task {
   workspace_id?: string | null;
@@ -41,7 +42,7 @@ export interface Schedule {
   syncBot?: boolean;
 }
 export type PermissionMode = "default" | "full";
-export interface Workspace { id: string; name: string; created: string; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean }
+export interface Workspace { id: string; name: string; created: string; updated?: string; version?: number; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean; archived_at?: string | null; deleted_at?: string | null; task_count?: number; active_tasks?: number; active_jobs?: number; schedule_count?: number; enabled_schedules?: number }
 export interface PlanItem {
   id: string;
   title: string;
@@ -319,8 +320,7 @@ export const useZelos = defineStore("zelos", {
       if (!this.authenticated || this.user?.id !== userId) return;
       this.tasks = tasks;
       this.projects = projects;
-      this.workspaces = workspaces;
-      if (!workspaces.some(space => space.id === this.composerWorkspaceId)) this.setComposerWorkspace("");
+      this.setWorkspaces(workspaces);
       this.schedules = schedules;
       this.files = files;
       this.modelConfig = model;
@@ -409,6 +409,8 @@ export const useZelos = defineStore("zelos", {
       options: { workspaceId?: string; permissionMode?: PermissionMode } = {},
     ) {
       const userId = this.user?.id;
+      const workspace = this.workspaces.find(space => space.id === options.workspaceId);
+      if (workspace && !canUseWorkspace(workspace)) throw new Error("所选工作空间暂不可执行，请恢复工作空间或重新选择");
       const task = await post<Task>("/tasks", {
         prompt,
         projectId,
@@ -424,6 +426,11 @@ export const useZelos = defineStore("zelos", {
     setComposerWorkspace(id: string) {
       this.composerWorkspaceId = id;
       if (this.user) try { localStorage.setItem("zelos-workspace-" + this.user.id, id); } catch {}
+    },
+    setWorkspaces(workspaces: Workspace[]) {
+      this.workspaces = workspaces;
+      // Keep an unavailable selection visible until the user chooses another target.
+      if (!workspaces.some(space => space.id === this.composerWorkspaceId)) this.setComposerWorkspace("");
     },
     async createProject(title: string, description: string) {
       const project = await post<Project>("/projects", { title, description });

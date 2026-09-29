@@ -27,13 +27,13 @@ export class UsageService {
       [randomUUID(), owner, id],
     );
   }
-  async record(owner: string, id: string, usage: any) {
+  async record(owner: string, id: string, usage: any, options?: { sql?: Sql; id?: string }) {
     const count = (value: unknown) =>
       Math.max(0, Math.min(100000000, Math.floor(Number(value) || 0)));
-    await this.db.query(
-      "INSERT INTO usage_entries(id,owner_id,resource_id,kind,input_tokens,output_tokens,cache_tokens) VALUES($1,$2,$3,'tokens',$4,$5,$6)",
+    await (options?.sql || this.db).query(
+      "INSERT INTO usage_entries(id,owner_id,resource_id,kind,input_tokens,output_tokens,cache_tokens) VALUES($1,$2,$3,'tokens',$4,$5,$6) ON CONFLICT(id) DO NOTHING",
       [
-        randomUUID(),
+        options?.id || randomUUID(),
         owner,
         id,
         count(usage.input),

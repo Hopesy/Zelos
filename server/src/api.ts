@@ -353,6 +353,15 @@ export class ApiController {
     const value = parse(z.object({ prompt: str(8000), mode: z.enum(["steer", "followUp"]), idempotencyKey: z.uuid() }), body);
     return this.tasks.steer(req.user.id, id, value.prompt, value.mode, value.idempotencyKey);
   }
+  @Get("tasks/:id/inputs") inputs(@Req() req: Request, @Param("id") id: string) { return this.tasks.inputs(req.user.id, id); }
+  @Patch("tasks/:id/inputs/:key") editInput(@Req() req: Request, @Param("id") id: string, @Param("key") key: string, @Body() body: unknown) {
+    const value = parse(z.object({ version: z.number().int().positive(), prompt: str(8000), mode: z.enum(["steer", "followUp"]) }), body);
+    return this.tasks.changeInput(req.user.id, id, parse(z.uuid(), key), value.version, value);
+  }
+  @Delete("tasks/:id/inputs/:key") cancelInput(@Req() req: Request, @Param("id") id: string, @Param("key") key: string, @Body() body: unknown) {
+    const value = parse(z.object({ version: z.number().int().positive() }), body);
+    return this.tasks.changeInput(req.user.id, id, parse(z.uuid(), key), value.version);
+  }
   @Delete("tasks/:id") deleteTask(
     @Req() req: Request,
     @Param("id") id: string,

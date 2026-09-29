@@ -1,3 +1,5 @@
+import { dialogueMessages } from './model-context.mjs';
+
 export const officeInputs = {
   docx: {
     path: "交付方案.docx",
@@ -58,6 +60,7 @@ export const officeInputs = {
   },
 };
 export function officeModelTurn(input) {
+  input = { ...input, messages: dialogueMessages(input.messages) };
   const prompt = [...input.messages].reverse().find((m) => m.role === "user");
   const promptText = JSON.stringify(prompt?.content) || "";
   const boundary = promptText.includes("Office 边界验收");

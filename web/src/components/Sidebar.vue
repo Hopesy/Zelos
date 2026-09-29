@@ -19,6 +19,7 @@ const nav = [
   ["/", "MessageCirclePlus", "新建任务"],
   ["/assistant", "Bot", "助理"],
   ["/projects", "Share2", "项目"],
+  ["/workspaces", "Folder", "工作空间"],
   ["/market/experts", "Bot", "专家·技能·连接器"],
   ["/schedules", "AlarmClock", "定时任务"],
   ["/library", "BookOpen", "资料库"],
@@ -168,7 +169,7 @@ function go(path: string) {
       <button
         class="icon-button"
         aria-label="设备与助理"
-        @click="zelos.openSettings('assistant')"
+        @click="go('/devices')"
       >
         <Icon name="Monitor" />
       </button>

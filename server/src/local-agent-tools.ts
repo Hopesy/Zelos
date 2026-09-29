@@ -5,10 +5,11 @@ import { DeviceExecution, DeviceExecutionError } from "./device-execution.js";
 import { FilesService } from "./files.js";
 import { localDocumentTools } from "./local-document-tools.js";
 import { diagnostic } from "./agent-observation.js";
+import { localPreviewTools } from "./local-preview-tools.js";
 
 export function localAgentTools(devices: DeviceExecution, files: FilesService, task: any, platform: string, runId: string, emit: (type: string, data: any) => Promise<void>, halt: (reason: string) => void, vision = false): ToolDefinition<any, any>[] {
   const definitions: ToolDefinition<any, any>[] = [createReadToolDefinition("."), createWriteToolDefinition("."), createEditToolDefinition("."), createBashToolDefinition("."), createGrepToolDefinition("."), createFindToolDefinition("."), createLsToolDefinition("."), ...(platform === "win32" ? [createPowerShellToolDefinition(".")] : []),
-    ...localDocumentTools.map(tool => ({ ...tool, execute: async () => { throw Error("文档工具必须通过本机执行器运行"); } })),
+    ...[...localDocumentTools, ...localPreviewTools].map(tool => ({ ...tool, execute: async () => { throw Error("工具必须通过本机执行器运行"); } })),
   ];
   const labels: Record<string, string> = { read: "读取本机文件", write: "写入本机文件", edit: "编辑本机文件", bash: "运行本机 Bash", powershell: "运行本机 PowerShell", grep: "搜索本机内容", find: "查找本机文件", ls: "列出本机目录" };
   const invoke = async (id: string, tool: string, args: any, signal?: AbortSignal, update?: (value: any) => void) => {
@@ -25,8 +26,9 @@ export function localAgentTools(devices: DeviceExecution, files: FilesService, t
       // Keep Pi schema/argument preparation/prompt metadata intact. No execute
       // closure from the local filesystem factory is invoked on the cloud host.
       execute: async (id: string, args: any, signal: AbortSignal | undefined, update: any) => {
-        const result = await invoke(id, definition.name, definition.name === "render_artifact" ? { ...args, includeImages: vision } : args, signal, update);
+        const result = await invoke(id, definition.name, ["render_artifact", "inspect_preview"].includes(definition.name) ? { ...args, includeImages: vision } : args, signal, update);
         try {
+          if (result.preview) { await emit("workspace_preview", { ...result.preview, executionTarget: "desktop" }); delete result.preview; }
           for (const change of result.localChanges || []) {
             await emit("file_change", { id, runId, change: JSON.parse(diagnostic(change, [], 1000000).text) });
           }

@@ -1,10 +1,11 @@
-import { BadRequestException, Body, Controller, Delete, Get, Inject, Injectable, NotFoundException, Param, Post, Req, HttpException, type OnModuleDestroy } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Inject, Injectable, NotFoundException, Param, Patch, Post, Req, HttpException, type OnModuleDestroy } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
 import { Database } from "./database.js";
 import type { Request } from "./auth.js";
+import { previewReads } from "./local-preview-tools.js";
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -25,15 +26,23 @@ export class DeviceExecution implements OnModuleDestroy {
   constructor(@Inject(Database) private db: Database) {}
   online(id: string) { return this.sockets.get(id)?.readyState === WebSocket.OPEN; }
   async list(owner: string) {
-    const rows = await this.db.rows("SELECT id,name,platform,created,last_seen,revoked FROM execution_devices WHERE owner_id=$1 ORDER BY created DESC", [owner]);
-    return rows.map(row => ({ ...row, online: !row.revoked && this.online(row.id) }));
+    const [rows, spaces] = await Promise.all([
+      this.db.rows("SELECT id,name,platform,created,last_seen,revoked FROM execution_devices WHERE owner_id=$1 ORDER BY created DESC", [owner]),
+      this.db.rows("SELECT w.id,w.name,w.device_id,(SELECT count(*) FROM tasks t WHERE t.owner_id=$1 AND t.workspace_id=w.id AND t.status IN ('running','queued')) AS active_tasks FROM workspace_catalog w WHERE w.owner_id=$1 AND w.execution_target='desktop' AND w.device_id IS NOT NULL ORDER BY w.created", [owner]),
+    ]);
+    return rows.map(row => ({ ...row, online: !row.revoked && this.online(row.id), workspaces: spaces.filter(space => space.device_id === row.id).map(({ device_id, ...space }) => ({ ...space, active_tasks: Number(space.active_tasks) })) }));
+  }
+  async rename(owner: string, id: string, name: string) {
+    const row = await this.db.one("UPDATE execution_devices SET name=$3 WHERE id=$1 AND owner_id=$2 AND revoked IS NULL RETURNING id,name", [id, owner, name]);
+    if (!row) throw new NotFoundException("设备不存在或已撤销");
+    return row;
   }
   async register(owner: string, input: { id?: string; name: string; platform: string }) {
     const id = input.id || randomUUID(), token = randomBytes(32).toString("base64url");
     if (input.id) {
       const row = await this.db.one("SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL", [id, owner]);
       if (!row) throw new NotFoundException("设备已撤销，请重新授权本机工作空间");
-      await this.db.query("UPDATE execution_devices SET token_hash=$2,name=$3,platform=$4 WHERE id=$1", [id, digest(token), input.name, input.platform]);
+      await this.db.query("UPDATE execution_devices SET token_hash=$2,platform=$3 WHERE id=$1", [id, digest(token), input.platform]);
       this.sockets.get(id)?.close(4003, "credentials renewed");
     } else {
       const count = await this.db.one("SELECT count(*) AS n FROM execution_devices WHERE owner_id=$1 AND revoked IS NULL", [owner]);
@@ -45,14 +54,20 @@ export class DeviceExecution implements OnModuleDestroy {
   async revoke(owner: string, id: string) {
     const row = await this.db.one("UPDATE execution_devices SET revoked=now() WHERE id=$1 AND owner_id=$2 RETURNING id", [id, owner]);
     if (!row) throw new NotFoundException("设备不存在");
+    await this.db.query("UPDATE workspace_catalog SET device_id=NULL WHERE owner_id=$1 AND device_id=$2", [owner, id]);
     this.sockets.get(id)?.close(4003, "device revoked");
     for (const pending of this.pending.values()) if (pending.device === id) pending.reject(new DeviceExecutionError("本机设备授权已撤销，请核对正在执行的操作", "EXECUTION_UNCERTAIN"));
     return { ok: true };
   }
   async bind(owner: string, device: string, value: { id: string; name: string }) {
-    const found = await this.db.one("SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL", [device, owner]);
-    if (!found) throw new NotFoundException("设备不存在或授权已撤销");
-    return this.db.one("INSERT INTO workspace_catalog(id,owner_id,name,execution_target,device_id) VALUES($1,$2,$3,'desktop',$4) RETURNING id,name,created,execution_target,device_id", [value.id, owner, value.name, device]);
+    return this.db.transaction(async tx => {
+      await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
+      const found = (await tx.query("SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL", [device, owner])).rows[0];
+      if (!found) throw new NotFoundException("设备不存在或授权已撤销");
+      const count = (await tx.query("SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL", [owner])).rows[0];
+      if (Number(count.n) >= 100) throw new BadRequestException("工作空间已达 100 个，请先将不用的工作空间移入回收站");
+      return (await tx.query("INSERT INTO workspace_catalog(id,owner_id,name,execution_target,device_id) VALUES($1,$2,$3,'desktop',$4) RETURNING id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version", [value.id, owner, value.name, device])).rows[0];
+    });
   }
   async target(owner: string, workspace: string) {
     const row = await this.db.one("SELECT w.id,w.name,w.device_id,w.execution_target,d.platform,d.revoked FROM workspace_catalog w LEFT JOIN execution_devices d ON d.id=w.device_id WHERE w.id=$1 AND w.owner_id=$2", [workspace, owner]);
@@ -62,6 +77,7 @@ export class DeviceExecution implements OnModuleDestroy {
   async revokeWorkspace(owner: string, device: string, workspace: string) {
     const row = await this.db.one("UPDATE workspace_catalog SET device_id=NULL WHERE id=$1 AND owner_id=$2 AND device_id=$3 RETURNING id", [workspace, owner, device]);
     if (!row) throw new NotFoundException("工作空间不存在");
+    this.send(device, { type: "revoke-workspace", workspaceId: workspace });
     for (const item of [...this.pending.values()]) if (item.call.workspaceId === workspace) { this.send(device, { type: "cancel", id: item.call.id }); item.reject(new DeviceExecutionError("本机目录授权已撤销，请核对正在执行的操作", "EXECUTION_UNCERTAIN")); }
     return { ok: true };
   }
@@ -96,9 +112,11 @@ export class DeviceExecution implements OnModuleDestroy {
     this.sockets.set(id, ws);
     this.wss!.emit("connection", ws);
     void this.db.query("UPDATE execution_devices SET last_seen=now() WHERE id=$1", [id]).catch(() => {});
+    ws.on("pong", () => { if (this.sockets.get(id) === ws) void this.db.query("UPDATE execution_devices SET last_seen=now() WHERE id=$1 AND revoked IS NULL", [id]).catch(() => {}); });
     ws.on("error", () => {});
     ws.on("close", () => {
       if (this.sockets.get(id) !== ws) return;
+      void this.db.query("UPDATE execution_devices SET last_seen=now() WHERE id=$1", [id]).catch(() => {});
       this.sockets.delete(id);
       if (this.closing) return;
       for (const item of this.pending.values()) if (item.device === id) item.update?.({ content: [{ type: "text", text: "本机连接已断开，等待设备重连并核对执行回执…" }], details: { disconnected: true } });
@@ -120,7 +138,7 @@ export class DeviceExecution implements OnModuleDestroy {
       if (data.type !== "result") return;
       // Persist before resolving to the Agent. Reconnects replay the same call ID;
       // the local durable receipt is authoritative about execution, not the socket.
-      void this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [data.id, data.error ? "failed" : "completed", JSON.stringify(data)])
+      void (previewReads.has(pending.call.tool) || pending.call.tool === "mcp_close" ? Promise.resolve() : this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [data.id, data.error ? "failed" : "completed", JSON.stringify(data)]))
         .then(() => data.error ? pending.reject(new DeviceExecutionError(String(data.error.message).slice(0, 200000), data.error.code || "TOOL_ERROR")) : pending.resolve(data.result))
         .catch(() => pending.reject(new DeviceExecutionError("本机结果保存失败，执行状态未知，请先核对文件", "EXECUTION_UNCERTAIN")));
     });
@@ -132,21 +150,23 @@ export class DeviceExecution implements OnModuleDestroy {
     const target = await this.target(owner, input.workspaceId);
     if (!this.online(target.device_id)) throw new DeviceExecutionError("本机设备离线，请打开该设备上的 Zelos 后继续；操作未转移到云端");
     const call: DeviceCall = { ...input, version: 1, deadline: input.deadline ?? Date.now() + 10 * 60_000 };
+    const ephemeral = previewReads.has(call.tool) || call.tool === "mcp_close";
+    if (ephemeral && [...this.pending.values()].filter(item => item.device === target.device_id && previewReads.has(item.call.tool)).length >= 24) throw new DeviceExecutionError("预览请求过多，请稍后重试", "TOOL_ERROR");
     const signature = digest(JSON.stringify([call.taskId, call.runId, call.workspaceId, call.tool, call.args]));
-    const previous = await this.db.one("SELECT * FROM execution_calls WHERE id=$1", [call.id]);
+    const previous = !ephemeral && await this.db.one("SELECT * FROM execution_calls WHERE id=$1", [call.id]);
     if (previous) {
       if (previous.owner_id !== owner || previous.digest !== signature || previous.device_id !== target.device_id) throw Error("工具调用标识冲突");
       if (previous.result) {
         if (previous.result.error) throw new DeviceExecutionError(previous.result.error.message, previous.result.error.code);
         return previous.result.result;
       }
-    } else await this.db.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'started')", [call.id, owner, target.device_id, call.workspaceId, call.taskId, signature]);
+    } else if (!ephemeral) await this.db.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'started')", [call.id, owner, target.device_id, call.workspaceId, call.taskId, signature]);
     if (this.pending.has(call.id)) throw Error("工具调用已在进行中");
     return new Promise<any>((resolve, reject) => {
       const finish = (action: () => void) => { this.pending.get(call.id)?.cleanup(); this.pending.delete(call.id); action(); };
       const cancel = () => {
         this.send(target.device_id, { type: "cancel", id: call.id });
-        finish(() => reject(new DeviceExecutionError("本机调用已请求取消；写入可能已经完成，请核对结果", "EXECUTION_UNCERTAIN")));
+        finish(() => reject(new DeviceExecutionError(ephemeral ? "预览读取已取消或超时" : "本机调用已请求取消；写入可能已经完成，请核对结果", ephemeral ? "TOOL_ERROR" : "EXECUTION_UNCERTAIN")));
       };
       const timer = setTimeout(cancel, Math.max(1, call.deadline - Date.now()));
       this.pending.set(call.id, { device: target.device_id, call, seq: -1, update,
@@ -175,6 +195,11 @@ export class DeviceExecution implements OnModuleDestroy {
 export class DevicesController {
   constructor(@Inject(DeviceExecution) private devices: DeviceExecution) {}
   @Get() list(@Req() req: Request) { return this.devices.list(req.user.id); }
+  @Patch(":id") rename(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
+    const value = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(body);
+    if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException("设备名称需要 1–80 个字符");
+    return this.devices.rename(req.user.id, id, value.data.name);
+  }
   @Post("register") register(@Req() req: Request, @Body() body: unknown) {
     const value = z.object({ id: z.uuid().optional(), name: z.string().trim().min(1).max(80), platform: z.enum(["win32", "linux", "darwin"]) }).safeParse(body);
     if (!value.success) throw new BadRequestException("设备参数无效");

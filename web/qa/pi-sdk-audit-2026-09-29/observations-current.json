@@ -1,0 +1,76 @@
+{
+  "recordedAt": "2026-09-29T03:17:37.624Z",
+  "piVersion": "0.87.1",
+  "observations": [
+    {
+      "id": "output-length",
+      "scope": "real app + Pi + loopback model",
+      "taskStatus": "blocked",
+      "outcome": "blocked",
+      "assistantMessages": [
+        "The answer is incomplete because"
+      ],
+      "requests": 1
+    },
+    {
+      "id": "truncated-tool-guard",
+      "scope": "real app + Pi + loopback model",
+      "taskStatus": "completed",
+      "files": [],
+      "writeReceipts": 0,
+      "toolErrors": [
+        true
+      ]
+    },
+    {
+      "id": "cloud-ask-write-batch",
+      "scope": "real app + Pi; no fault injection",
+      "taskStatus": "waiting",
+      "outcome": "waiting",
+      "question": true,
+      "files": [],
+      "questionBeforeWrite": false,
+      "requests": 1
+    },
+    {
+      "id": "cloud-finish-write-batch",
+      "scope": "real app + Pi; injected 180ms artifact registration latency",
+      "taskStatus": "blocked",
+      "outcome": "blocked",
+      "files": [
+        "after-verification.txt"
+      ],
+      "requests": 3
+    },
+    {
+      "id": "receipt-persistence-window",
+      "scope": "real AgentExecution wrapper + injected persistence failure",
+      "firstError": "工具已执行，但完成回执保存失败；请核对已有成果，不能重复执行",
+      "retryError": "工具已执行，但完成回执保存失败；请核对已有成果，不能重复执行",
+      "receiptAfterFailure": "started",
+      "effectCount": 1,
+      "receipts": [
+        "started"
+      ]
+    },
+    {
+      "id": "steer-persistence-window",
+      "scope": "real TasksService.steer + fake queue/transaction rollback",
+      "queueError": "Injected transaction failure",
+      "rolledBack": true,
+      "queuedInstructions": 0
+    },
+    {
+      "id": "state-save-chain",
+      "scope": "real AgentExecution.save + one injected failure",
+      "requestedSaves": 2,
+      "databaseAttempts": 2
+    },
+    {
+      "id": "first-user-native-persistence",
+      "scope": "installed Pi SessionManager; business database not involved",
+      "inMemoryEntries": 1,
+      "sessionFileExistsAfterUserMessage": false
+    }
+  ]
+}

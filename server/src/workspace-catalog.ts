@@ -1,8 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   Body,
   Controller,
   Get,
+  Delete,
+  Patch,
   Inject,
   Injectable,
   NotFoundException,
@@ -19,6 +22,7 @@ import { Database } from "./database.js";
 import type { Request } from "./auth.js";
 import { workspacePath } from "./workspace.js";
 import { DeviceExecution } from "./device-execution.js";
+import { requireActiveWorkspace } from "./workspace-lifecycle.js";
 
 export type WorkspaceScope = {
   id: string;
@@ -34,6 +38,8 @@ export function taskWorkspaceRoot(dataDir: string, task: WorkspaceScope) {
   );
 }
 const nameSchema = z.string().trim().min(1).max(80);
+const versionSchema = z.object({ version: z.number().int().positive() });
+const fields = "id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version";
 const manifestSchema = z.array(z.string().min(1).max(220)).min(1).max(100);
 @Injectable()
 export class WorkspaceCatalog {
@@ -44,26 +50,70 @@ export class WorkspaceCatalog {
   ) {}
   async list(owner: string) {
     const rows = await this.db.rows(
-      "SELECT id,name,created,execution_target,device_id FROM workspace_catalog WHERE owner_id=$1 ORDER BY created DESC",
+      `SELECT ${fields},
+        (SELECT count(*) FROM tasks t WHERE t.workspace_id=w.id) AS task_count,
+        (SELECT count(*) FROM tasks t WHERE t.workspace_id=w.id AND (t.status IN ('queued','running') OR COALESCE(t.agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))) AS active_tasks,
+        (SELECT count(*) FROM schedules s WHERE s.workspace_id=w.id) AS schedule_count,
+        (SELECT count(*) FROM schedules s WHERE s.workspace_id=w.id AND s.enabled=true) AS enabled_schedules,
+        (SELECT count(*) FROM integration_jobs j WHERE (j.request->>'workspaceId'=w.id OR j.task_id IN (SELECT id FROM tasks WHERE workspace_id=w.id)) AND j.status IN ('queued','running')) AS active_jobs
+        FROM workspace_catalog w WHERE owner_id=$1 ORDER BY created DESC`,
       [owner],
     );
-    return rows.map(row => ({ ...row, online: row.execution_target === "cloud" || this.devices.online(row.device_id) }));
+    return rows.map(row => ({ ...row, task_count: Number(row.task_count), active_tasks: Number(row.active_tasks), schedule_count: Number(row.schedule_count), enabled_schedules: Number(row.enabled_schedules), active_jobs: Number(row.active_jobs), online: row.execution_target === "cloud" || this.devices.online(row.device_id) }));
   }
   async get(owner: string, id: string) {
     const row = await this.db.one(
-      "SELECT id,name,created,execution_target,device_id FROM workspace_catalog WHERE id=$1 AND owner_id=$2",
+      `SELECT ${fields} FROM workspace_catalog WHERE id=$1 AND owner_id=$2`,
       [id, owner],
     );
     if (!row) throw new NotFoundException("工作空间不存在");
     return row;
   }
   async capabilities(owner: string, id: string) {
+    await requireActiveWorkspace(this.db, owner, id);
     const workspace = await this.get(owner, id);
     if (workspace.execution_target !== "desktop") return { executionTarget: "cloud", online: true };
     const target = await this.devices.target(owner, id);
     if (!this.devices.online(target.device_id)) return { executionTarget: "desktop", online: false };
     const info = await this.devices.call(owner, { id: randomUUID(), taskId: randomUUID(), runId: "workbench-capabilities", workspaceId: id, tool: "workspace_info", args: {}, deadline: Date.now() + 15000 });
     return { executionTarget: "desktop", online: true, platform: info.platform, office: info.office, pdfRendering: info.pdfRendering };
+  }
+  async related(owner: string, id: string) {
+    await this.get(owner, id);
+    const [tasks, schedules, jobs] = await Promise.all([
+      this.db.rows("SELECT id,title,status,updated FROM tasks WHERE owner_id=$1 AND workspace_id=$2 ORDER BY (status IN ('queued','running')) DESC,updated DESC LIMIT 30", [owner, id]),
+      this.db.rows("SELECT id,name,enabled,last_error FROM schedules WHERE owner_id=$1 AND workspace_id=$2 ORDER BY created DESC LIMIT 100", [owner, id]),
+      this.db.rows("SELECT id,kind,status FROM integration_jobs WHERE owner_id=$1 AND (request->>'workspaceId'=$2 OR task_id IN (SELECT id FROM tasks WHERE workspace_id=$2)) AND status IN ('queued','running') ORDER BY created LIMIT 20", [owner, id]),
+    ]);
+    return { tasks, schedules, jobs };
+  }
+  async change(owner: string, id: string, version: number, action: "rename" | "archive" | "trash" | "restore", name?: string) {
+    return this.db.transaction(async tx => {
+      await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
+      const row = (await tx.query(`SELECT ${fields} FROM workspace_catalog WHERE id=$1 AND owner_id=$2 FOR UPDATE`, [id, owner])).rows[0];
+      if (!row) throw new NotFoundException("工作空间不存在");
+      if (row.version !== version) throw new ConflictException("工作空间已被修改，请刷新后重试");
+      if (action === "rename") {
+        if (row.deleted_at) throw new ConflictException("请先从回收站恢复工作空间");
+        return (await tx.query(`UPDATE workspace_catalog SET name=$3,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner, name])).rows[0];
+      }
+      if (action === "restore") {
+        if (row.deleted_at) {
+          const count = (await tx.query("SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL", [owner])).rows[0];
+          if (Number(count.n) >= 100) throw new ConflictException("工作空间已达 100 个，请先将不用的工作空间移入回收站");
+        }
+        // Restoring a record never enables a schedule or recreates revoked device grants.
+        return (await tx.query(`UPDATE workspace_catalog SET archived_at=NULL,deleted_at=NULL,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner])).rows[0];
+      }
+      if (row.deleted_at) throw new ConflictException("工作空间已在回收站");
+      const tasks = (await tx.query("SELECT count(*) AS n FROM tasks WHERE workspace_id=$1 AND (status IN ('queued','running') OR COALESCE(agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))", [id])).rows[0];
+      const jobs = (await tx.query("SELECT count(*) AS n FROM integration_jobs WHERE (request->>'workspaceId'=$1 OR task_id IN (SELECT id FROM tasks WHERE workspace_id=$1)) AND status IN ('queued','running')", [id])).rows[0];
+      if (Number(tasks.n) || Number(jobs.n)) throw new ConflictException(`还有 ${tasks.n} 个任务、${jobs.n} 个工具作业正在执行或排队，请先停止或等待完成`);
+      const reason = action === "archive" ? "工作空间已归档，恢复后请手动启用定时任务" : "工作空间已移入回收站，恢复后请手动启用定时任务";
+      await tx.query("UPDATE schedules SET enabled=false,waiting_for_device=false,last_error=$2 WHERE workspace_id=$1 AND enabled=true", [id, reason]);
+      const column = action === "archive" ? "archived_at" : "deleted_at";
+      return (await tx.query(`UPDATE workspace_catalog SET ${column}=now(),updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner])).rows[0];
+    });
   }
   async create(
     owner: string,
@@ -88,7 +138,7 @@ export class WorkspaceCatalog {
         await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
         const count = (
           await tx.query(
-            "SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1",
+            "SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL",
             [owner],
           )
         ).rows[0];
@@ -96,7 +146,7 @@ export class WorkspaceCatalog {
           throw new BadRequestException("每个账号最多创建 100 个工作空间");
         return (
           await tx.query(
-            "INSERT INTO workspace_catalog(id,owner_id,name) VALUES($1,$2,$3) RETURNING id,name,created",
+            `INSERT INTO workspace_catalog(id,owner_id,name) VALUES($1,$2,$3) RETURNING ${fields}`,
             [id, owner, parsed.data],
           )
         ).rows[0];
@@ -116,6 +166,20 @@ export class WorkspaceCatalogController {
   constructor(@Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog) {}
   @Get() list(@Req() req: Request) {
     return this.catalog.list(req.user.id);
+  }
+  @Get(":id/related") related(@Req() req: Request, @Param("id") id: string) { return this.catalog.related(req.user.id, id); }
+  @Patch(":id") rename(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
+    const value = versionSchema.extend({ name: nameSchema }).safeParse(body);
+    if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException("请输入 1–80 个字符的名称与工作空间版本");
+    return this.catalog.change(req.user.id, id, value.data.version, "rename", value.data.name);
+  }
+  @Post(":id/archive") archive(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) { return this.change(req, id, body, "archive"); }
+  @Post(":id/restore") restore(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) { return this.change(req, id, body, "restore"); }
+  @Delete(":id") trash(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) { return this.change(req, id, body, "trash"); }
+  private change(req: Request, id: string, body: unknown, action: "archive" | "restore" | "trash") {
+    const value = versionSchema.safeParse(body);
+    if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException("工作空间标识或版本无效，请刷新后重试");
+    return this.catalog.change(req.user.id, id, value.data.version, action);
   }
   @Get(":id/capabilities") capabilities(@Req() req: Request, @Param("id") id: string) {
     return this.catalog.capabilities(req.user.id, id);

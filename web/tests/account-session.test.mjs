@@ -33,6 +33,21 @@ test("workspace selection is account-scoped and task submission keeps project an
   store.acceptUser({ id: "account-b", name: "B", settings: {} }); assert.equal(store.composerWorkspaceId, "");
   store.acceptUser({ id: "account-a", name: "A", settings: {} }); assert.equal(store.composerWorkspaceId, "workspace-a");
 });
+test("archiving the selected workspace cannot silently send the draft to a cloud fallback", async () => {
+  const store = fresh(); store.acceptUser({id:'owner',name:'Owner',settings:{}});
+  store.setWorkspaces([{id:'workspace',name:'本机资料',created:'now',execution_target:'desktop',device_id:'device'}]);
+  store.setComposerWorkspace('workspace');
+  store.setWorkspaces([{...store.workspaces[0],archived_at:'now'}]);
+  assert.equal(store.composerWorkspaceId,'workspace');
+  let sent=false; globalThis.fetch=async()=>{sent=true;return new Response('{}');};
+  await assert.rejects(store.createTask('继续工作',undefined,[],{workspaceId:store.composerWorkspaceId}),/恢复工作空间/);
+  assert.equal(sent,false);
+  store.setWorkspaces([{...store.workspaces[0],archived_at:null,deleted_at:'now'}]);
+  await assert.rejects(store.createTask('继续工作',undefined,[],{workspaceId:'workspace'}),/恢复工作空间/);
+  store.setWorkspaces([{...store.workspaces[0],deleted_at:null}]);
+  assert.equal(store.composerWorkspaceId,'workspace');
+});
+
 test("prototype login and tasks cannot impersonate a server account; old work is backed up", () => {
   const legacy = {
     authenticated: true,

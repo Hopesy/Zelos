@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { dialogueMessages } from './model-context.mjs';
 
 test('durable user questions and native conversation branches',{timeout:90000},async t=>{
   const dir=await mkdtemp(join(tmpdir(),'zelos-conversations-'));
@@ -13,7 +14,7 @@ test('durable user questions and native conversation branches',{timeout:90000},a
   const requests=[];const tool=(name,args)=>({role:'assistant',tool_calls:[{index:0,id:randomUUID(),type:'function',function:{name,arguments:JSON.stringify(args)}}]});
   const remote=createServer(async(req,res)=>{
     let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);requests.push(input);
-    const user=input.messages.filter(m=>m.role==='user').at(-1);const text=JSON.stringify(user?.content||'');
+    const user=dialogueMessages(input.messages).filter(m=>m.role==='user').at(-1);const text=JSON.stringify(user?.content||'');
     const called=input.messages.flatMap(m=>m.tool_calls||[]).map(c=>c.function.name);
     let delta={role:'assistant',content:'Reply for '+text};
     if(text.includes('QUESTION_START')&&!called.includes('ask_user'))delta=tool('ask_user',{title:'你希望使用哪一种输出格式？',options:['Markdown','PDF']});
@@ -88,7 +89,8 @@ test('durable user questions and native conversation branches',{timeout:90000},a
       const response=await api('POST',`/tasks/${original.id}/conversation/messages/${selected.id}/replay`,{action:'regenerate',idempotencyKey:randomUUID()});
       assert.equal(response.status,201,JSON.stringify(response.data));
       const done=await wait(response.data.id);assert.equal(done.status,'completed',done.error);
-      const seen=requests[count];assert.equal(seen.messages.filter(m=>m.role==='user').length,2);
+      const seen=requests[count];assert.equal(dialogueMessages(seen.messages).filter(m=>m.role==='user').length,2);
+      assert.equal(seen.messages.filter(m=>JSON.stringify(m.content).includes('[ZELOS_TASK_CHECKPOINT]')).length,1,'the transient host checkpoint is not an extra user turn');
       assert.equal(seen.messages.filter(m=>m.role==='assistant').length,1);
       assert.ok(!JSON.stringify(seen.messages).includes('MUST_NOT_REPLAY_LATER'));
     });

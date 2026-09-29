@@ -17,14 +17,16 @@ const email = ref(""),
   error = ref(""),
   register = ref(false);
 const creating = computed(() => zelos.setupRequired || register.value);
-const recovering = ref(false), recoveryCode = ref('');
+const recovering = ref(false),
+  recoveryCode = ref("");
 watch(
   () => zelos.loginOpen,
   () => {
     error.value = "";
     password.value = "";
     register.value = false;
-    recovering.value = false; recoveryCode.value = '';
+    recovering.value = false;
+    recoveryCode.value = "";
   },
 );
 const panelTitle = computed(
@@ -43,9 +45,14 @@ async function submit() {
   error.value = "";
   try {
     if (recovering.value) {
-      await post('/auth/recover', { email: email.value.trim(), code: recoveryCode.value, password: password.value });
-      recovering.value = false; recoveryCode.value = password.value = '';
-      zelos.notify('密码已重设，请重新登录。登录后请生成新的恢复码。');
+      await post("/auth/recover", {
+        email: email.value.trim(),
+        code: recoveryCode.value,
+        password: password.value,
+      });
+      recovering.value = false;
+      recoveryCode.value = password.value = "";
+      zelos.notify("密码已重设，请重新登录。登录后请生成新的恢复码。");
       return;
     }
     const joining = creating.value && inviteToken.value;
@@ -79,69 +86,133 @@ function settings(section: string) {
 <template>
   <Modal
     v-model:open="zelos.loginOpen"
-    :title="recovering ? '恢复 Zelos 账号' : creating ? '创建 Zelos 账号' : '登录 Zelos'"
+    :title="
+      recovering
+        ? '恢复 Zelos 账号'
+        : creating
+          ? '创建 Zelos 账号'
+          : '登录 Zelos'
+    "
     class="account-login-dialog"
   >
     <form class="account-login-content" @submit.prevent="submit">
-      <img :src="asset('zelos-logo')" alt="Zelos" class="account-dialog-logo" />
-      <h2>你的 AI 工作伙伴</h2>
-      <p>
-        {{
-          zelos.setupRequired
-            ? "首次使用，创建你的账号"
-            : "登录后继续你的任务与项目"
-        }}
-      </p>
-      <label v-if="creating" class="field-label"
-        >称呼<Input
-          v-model="name"
-          autocomplete="name"
-          placeholder="如何称呼你"
-          maxlength="60"
-      /></label>
-      <label class="field-label"
-        >邮箱<Input
-          v-model="email"
-          type="email"
-          autocomplete="username"
-          placeholder="you@example.com"
-          required
-      /></label>
-      <label v-if="recovering" class="field-label">恢复码<Input v-model="recoveryCode" autocomplete="off" placeholder="之前保存的一次性恢复码" required maxlength="100" /></label>
-      <label class="field-label"
-        >{{ recovering ? '新密码' : '密码' }}<Input
-          v-model="password"
-          type="password"
-          :autocomplete="creating || recovering ? 'new-password' : 'current-password'"
-          placeholder="至少 10 个字符"
-          minlength="10"
-          maxlength="128"
-          required
-      /></label>
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-      <Button type="submit" class="account-login-button" :disabled="busy"
-        >{{ busy ? "请稍候…" : recovering ? '重设密码' : creating ? "创建账号并登录" : "登录"
-        }}<Icon name="ArrowRight" :size="16"
-      /></Button>
-      <button
-        v-if="
-          !recovering && !zelos.setupRequired && (zelos.registrationAllowed || inviteToken)
-        "
-        type="button"
-        class="text-link"
-        @click="register = !register"
-      >
-        {{
-          register
-            ? "已有账号，去登录"
-            : inviteToken
-              ? "凭邀请创建账号"
-              : "创建新账号"
-        }}
-      </button>
-      <button v-if="!creating" type="button" class="text-link" @click="recovering = !recovering; password = ''; recoveryCode = ''; error = ''">{{ recovering ? '返回登录' : '忘记密码，使用恢复码' }}</button>
-      <p v-if="recovering" class="account-service-note">使用恢复码后，所有旧登录会话会退出。恢复码需提前在设置 → 安全中心生成并保存。</p>
-      <p class="account-service-note">任务、项目和文件保存在 Zelos 服务端。</p>
+      <div class="account-login-intro">
+        <img
+          :src="asset('zelos-logo')"
+          alt="Zelos"
+          class="account-dialog-logo"
+        />
+        <h2>你的 AI 工作伙伴</h2>
+        <p>
+          {{
+            recovering
+              ? "使用已保存的恢复码重设密码"
+              : creating
+                ? "创建账号，开启你的工作空间"
+                : "登录后继续你的任务与项目"
+          }}
+        </p>
+      </div>
+      <div class="account-login-fields">
+        <label v-if="creating" class="field-label"
+          >称呼<Input
+            v-model="name"
+            autocomplete="name"
+            placeholder="如何称呼你"
+            maxlength="60"
+        /></label>
+        <label class="field-label"
+          >邮箱<Input
+            v-model="email"
+            type="email"
+            autocomplete="username"
+            placeholder="you@example.com"
+            required
+        /></label>
+        <label v-if="recovering" class="field-label"
+          >恢复码<Input
+            v-model="recoveryCode"
+            autocomplete="off"
+            placeholder="之前保存的一次性恢复码"
+            required
+            maxlength="100"
+        /></label>
+        <label class="field-label"
+          >{{ recovering ? "新密码" : "密码"
+          }}<Input
+            v-model="password"
+            type="password"
+            :autocomplete="
+              creating || recovering ? 'new-password' : 'current-password'
+            "
+            placeholder="至少 10 个字符"
+            minlength="10"
+            maxlength="128"
+            required
+        /></label>
+        <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+      </div>
+      <div class="account-login-actions">
+        <Button type="submit" class="account-login-button" :disabled="busy"
+          >{{
+            busy
+              ? "请稍候…"
+              : recovering
+                ? "重设密码"
+                : creating
+                  ? "创建账号并登录"
+                  : "登录"
+          }}<Icon name="ArrowRight" :size="16"
+        /></Button>
+        <div
+          v-if="
+            !creating ||
+            (!zelos.setupRequired && (zelos.registrationAllowed || inviteToken))
+          "
+          class="account-login-links"
+        >
+          <button
+            v-if="
+              !recovering &&
+              !zelos.setupRequired &&
+              (zelos.registrationAllowed || inviteToken)
+            "
+            type="button"
+            class="text-link"
+            @click="register = !register"
+          >
+            {{
+              register
+                ? "已有账号，去登录"
+                : inviteToken
+                  ? "凭邀请创建账号"
+                  : "创建新账号"
+            }}
+          </button>
+          <button
+            v-if="!creating"
+            type="button"
+            class="text-link"
+            @click="
+              recovering = !recovering;
+              password = '';
+              recoveryCode = '';
+              error = '';
+            "
+          >
+            {{ recovering ? "返回登录" : "忘记密码，使用恢复码" }}
+          </button>
+        </div>
+      </div>
+      <div class="account-login-notes">
+        <p v-if="recovering" class="account-service-note">
+          使用恢复码后，所有旧登录会话会退出。恢复码需提前在设置 →
+          安全中心生成并保存。
+        </p>
+        <p class="account-service-note">
+          任务、项目和文件保存在 Zelos 服务端。
+        </p>
+      </div>
     </form>
   </Modal>
   <Modal

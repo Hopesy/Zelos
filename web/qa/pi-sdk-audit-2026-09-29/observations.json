@@ -1,0 +1,81 @@
+{
+  "recordedAt": "2026-09-29T02:23:13.706Z",
+  "piVersion": "0.87.1",
+  "observations": [
+    {
+      "id": "output-length",
+      "scope": "real app + Pi + loopback model",
+      "taskStatus": "completed",
+      "outcome": "completed",
+      "assistantMessages": [
+        "The answer is incomplete because"
+      ],
+      "requests": 1
+    },
+    {
+      "id": "truncated-tool-guard",
+      "scope": "real app + Pi + loopback model",
+      "taskStatus": "completed",
+      "files": [],
+      "writeReceipts": 0,
+      "toolErrors": [
+        true
+      ]
+    },
+    {
+      "id": "cloud-ask-write-batch",
+      "scope": "real app + Pi; no fault injection",
+      "taskStatus": "waiting",
+      "outcome": "waiting",
+      "question": true,
+      "files": [
+        "after-question.txt"
+      ],
+      "questionBeforeWrite": true,
+      "requests": 1
+    },
+    {
+      "id": "cloud-finish-write-batch",
+      "scope": "real app + Pi; injected 180ms artifact registration latency",
+      "taskStatus": "completed",
+      "outcome": "completed",
+      "files": [
+        "after-verification.txt"
+      ],
+      "verifiedFiles": [],
+      "requests": 2
+    },
+    {
+      "id": "receipt-persistence-window",
+      "scope": "real AgentExecution wrapper + injected persistence failure",
+      "firstError": "Injected receipt persistence failure",
+      "receiptAfterFailure": "failed",
+      "effectCount": 2,
+      "receipts": [
+        "started",
+        "failed",
+        "started",
+        "completed"
+      ]
+    },
+    {
+      "id": "steer-persistence-window",
+      "scope": "real TasksService.steer + fake queue/transaction rollback",
+      "queueError": "Injected transaction failure",
+      "rolledBack": true,
+      "queuedInstructions": 1
+    },
+    {
+      "id": "state-save-chain",
+      "scope": "real AgentExecution.save + one injected failure",
+      "requestedSaves": 2,
+      "databaseAttempts": 1
+    },
+    {
+      "id": "first-user-native-persistence",
+      "scope": "installed Pi SessionManager; business database not involved",
+      "inMemoryEntries": 1,
+      "sessionFileExistsAfterUserMessage": false
+    }
+  ]
+}

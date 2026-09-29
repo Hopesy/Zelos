@@ -371,6 +371,9 @@ test(
             baseUrl: "https://example.com/v1",
             apiKey: "backed-up-private-key",
           });
+          const { McpService } = await import('../dist/mcp.js');
+          const mcp = await app.get(McpService).save(owner.data.id, { name: 'Backup MCP', target: 'cloud', connection: { transport: 'http', url: 'https://example.com/mcp', headers: { Authorization: 'Bearer backed-up-mcp-secret' } } });
+          await app.get(Database).query("UPDATE mcp_servers SET enabled=true,checked_at=now() WHERE id=$1", [mcp.id]);
           const scheduleWorkspace = randomUUID();
           await app.get(Database).query("INSERT INTO workspace_catalog(id,owner_id,name) VALUES($1,$2,'Restore workspace')", [scheduleWorkspace, owner.data.id]);
           await app
@@ -437,9 +440,10 @@ test(
           legacy.schema = legacy.schema.filter(c => !additive[c.table_name]?.includes(c.column_name));
           for (const [table, columns] of Object.entries(additive)) for (const row of legacy.rows[table]) for (const column of columns) delete row[column];
           delete legacy.rows.notifications;
+          delete legacy.rows.mcp_servers;
           legacy.schema = legacy.schema.filter(
             (c) =>
-              c.table_name !== "notifications" &&
+              !["notifications", "mcp_servers"].includes(c.table_name) &&
               !(
                 c.table_name === "schedules" &&
                 ["last_error", "last_attempt", "workspace_id", "waiting_for_device"].includes(c.column_name)
@@ -530,6 +534,9 @@ test(
             false,
           );
           const restoredSchedule = await app.get(Database).one("SELECT workspace_id,waiting_for_device FROM schedules WHERE owner_id=$1", [owner.data.id]);
+          const restoredMcp = await app.get(Database).one("SELECT enabled,checked_at,catalog,connection FROM mcp_servers WHERE owner_id=$1", [owner.data.id]);
+          assert.equal(restoredMcp.enabled, false); assert.equal(restoredMcp.checked_at, null); assert.deepEqual(restoredMcp.catalog, []);
+          assert.equal(JSON.parse(app.get(Config).decrypt(restoredMcp.connection)).headers.Authorization, 'Bearer backed-up-mcp-secret');
           assert.ok(restoredSchedule.workspace_id);
           assert.equal(restoredSchedule.waiting_for_device, false);
           const file = await app
