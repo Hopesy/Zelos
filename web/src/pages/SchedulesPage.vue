@@ -72,7 +72,7 @@ function open(id = "", template = "") {
   monthDay.value = 1;
   timezone.value = s?.timezone || "Asia/Shanghai";
   projectId.value = s?.project_id || String(route.query.project || "");
-  workspaceId.value = s?.workspace_id || "";
+  workspaceId.value = s?.workspace_id || zelos.workspaces.find(space => space.is_default)?.id || "";
   if (s?.cron) {
     const parts = s.cron.split(" ");
     time.value = `${parts[1]!.padStart(2, "0")}:${parts[0]!.padStart(2, "0")}`;
@@ -275,7 +275,7 @@ watch(
             :aria-label="'选择' + schedule.name"
           /><button class="schedule-name" @click="open(schedule.id)">
             {{ schedule.name
-            }}<small class="schedule-next">{{ zelos.workspaces.find(w => w.id === schedule.workspace_id)?.name || '云端独立工作空间' }}</small><small v-if="schedule.waiting_for_device" class="schedule-next">等待本机上线</small><small v-if="schedule.last_error" class="schedule-failure"
+            }}<small class="schedule-next">{{ zelos.workspaces.find(w => w.id === schedule.workspace_id)?.name || (schedule.workspace_id ? '工作空间不可用' : zelos.workspaces.find(w => w.is_default)?.name || '默认工作空间') }}</small><small v-if="schedule.waiting_for_device" class="schedule-next">等待本机上线</small><small v-if="schedule.last_error" class="schedule-failure"
               >已暂停：{{ schedule.last_error }}</small
             ></button
           ><span class="muted">{{
@@ -350,9 +350,9 @@ watch(
     />
     <label class="field-label">工作空间
       <select v-model="workspaceId" class="form-select">
-        <option value="">云端独立工作空间</option>
+        <option v-if="!workspaceId" value="">默认工作空间</option>
         <option v-for="workspace in zelos.workspaces.filter(w => canUseWorkspace(w) || w.id === workspaceId)" :key="workspace.id" :value="workspace.id" :disabled="!canUseWorkspace(workspace)">
-          {{ workspace.name }} · {{ !canUseWorkspace(workspace) ? workspaceState(workspace) : workspace.execution_target === 'desktop' ? (workspace.online ? '本机在线' : '本机离线') : '云端' }}
+          {{ workspace.name }}{{ workspace.is_default ? ' · 默认' : '' }} · {{ !canUseWorkspace(workspace) ? workspaceState(workspace) : workspace.execution_target === 'desktop' ? (workspace.online ? '本机在线' : '本机离线') : '云端' }}
         </option>
       </select>
     </label>

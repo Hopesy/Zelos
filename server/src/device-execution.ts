@@ -64,8 +64,8 @@ export class DeviceExecution implements OnModuleDestroy {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       const found = (await tx.query("SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL", [device, owner])).rows[0];
       if (!found) throw new NotFoundException("设备不存在或授权已撤销");
-      const count = (await tx.query("SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL", [owner])).rows[0];
-      if (Number(count.n) >= 100) throw new BadRequestException("工作空间已达 100 个，请先将不用的工作空间移入回收站");
+      const count = (await tx.query("SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL AND is_default=false", [owner])).rows[0];
+      if (Number(count.n) >= 100) throw new BadRequestException("自建工作空间已达 100 个，请先将不用的工作空间移入回收站");
       return (await tx.query("INSERT INTO workspace_catalog(id,owner_id,name,execution_target,device_id) VALUES($1,$2,$3,'desktop',$4) RETURNING id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version", [value.id, owner, value.name, device])).rows[0];
     });
   }

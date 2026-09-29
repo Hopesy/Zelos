@@ -457,7 +457,8 @@ async function changePassword() {
                 v-model="oldPassword"
                 type="password"
                 autocomplete="current-password"
-                minlength="10"
+                minlength="1"
+                maxlength="128"
                 required /></label
             ><label class="field-label"
               >新密码<Input

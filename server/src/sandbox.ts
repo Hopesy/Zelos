@@ -13,6 +13,13 @@ export interface SandboxFile {
   name: string;
   data: string;
 }
+export interface SandboxStatus {
+  available: boolean;
+  image: string;
+  reason?: "docker-missing" | "docker-offline" | "image-missing";
+  message?: string;
+  setupHint?: string;
+}
 @Injectable()
 export class SandboxService {
   private active = new Set<string>();
@@ -41,7 +48,20 @@ export class SandboxService {
       /* Docker is optional; status reports availability. */
     }
   }
-  async status() {
+  async status(): Promise<SandboxStatus> {
+    try {
+      await exec("docker", ["version", "--format", "{{.Server.Version}}"], {
+        timeout: 3000, maxBuffer: 10000, windowsHide: true,
+      });
+    } catch (error) {
+      const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
+      return {
+        available: false, image: this.image,
+        reason: missing ? "docker-missing" : "docker-offline",
+        message: missing ? "云端代码执行暂不可用：服务端未安装 Docker。" : "云端代码执行暂不可用：服务端 Docker 未启动或无法连接。",
+        setupHint: missing ? "在运行 Zelos 后端的机器上安装并启动 Docker，再执行 npm run sandbox:build。" : "在运行 Zelos 后端的机器上启动 Docker；首次使用时执行 npm run sandbox:build。",
+      };
+    }
     try {
       await exec(
         "docker",
@@ -53,7 +73,9 @@ export class SandboxService {
       return {
         available: false,
         image: this.image,
-        message: "请启动 Docker 并执行 npm run sandbox:build",
+        reason: "image-missing",
+        message: "云端代码执行暂不可用：服务端缺少执行镜像。",
+        setupHint: "在运行 Zelos 后端的机器上执行 npm run sandbox:build；如设置了 SANDBOX_IMAGE，请构建对应镜像。",
       };
     }
   }
@@ -81,9 +103,10 @@ export class SandboxService {
       JSON.stringify(config.files || []).length > 28 * 1024 * 1024
     )
       throw new BadRequestException("代码或输入文件超过执行上限");
-    if (!(await this.status()).available)
+    const status = await this.status();
+    if (!status.available)
       throw new ServiceUnavailableException(
-        "执行环境未就绪，请在部署环境构建 Zelos runtime 镜像",
+        `${status.message} ${status.setupHint} 如需操作本机文件，请在新建任务时选择“打开本地文件夹”。`,
       );
     signal?.throwIfAborted();
     if (this.active.size >= 2)

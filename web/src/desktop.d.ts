@@ -1,6 +1,6 @@
 export {};
 export interface OfficeEngineStatus { phase: string; received: number; total: number; ready: boolean; version: string; downloadBytes: number; error?: string }
-export interface ExecutionStatus { online: boolean; phase?: string; error?: string; deviceId?: string; workspaceIds?: string[]; lastConnected?: string | null; activeCalls?: number }
+export interface ExecutionStatus { online: boolean; phase?: string; error?: string; deviceId?: string; workspaceIds?: string[]; workspaces?: {id:string;name:string;path:string}[]; lastConnected?: string | null; activeCalls?: number }
 export interface ConnectionStatus { mode: 'embedded' | 'cloud'; origin: string; configuredMode: 'embedded' | 'cloud'; configuredUrl: string; locked: boolean; environmentUrl: string; pendingRestart: boolean; startupError?: string }
 export interface ConnectionInput { mode: 'embedded' | 'cloud'; url?: string }
 declare global {

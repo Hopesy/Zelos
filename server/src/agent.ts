@@ -17,6 +17,7 @@ import { ModelsService } from "./models.js";
 import { modelSecrets, redactModelSecrets, modelTextRedactor } from "./model-headers.js";
 import { MemoriesService } from "./memories.js";
 import { createModelRuntime } from "./model-runtime.js";
+import { applyModelOutputPolicy } from './model-output.js';
 import { FilesService } from "./files.js";
 import { ProjectsService } from "./projects.js";
 import { OfficeService, officeParameters, type OfficeKind } from "./office.js";
@@ -28,7 +29,7 @@ import {
 
 import { workspacePath } from "./workspace.js";
 export { workspacePath } from "./workspace.js";
-import { ExtensionTools } from "./extension-tools.js";
+import { ExtensionTools, cloudRuntimeTools } from "./extension-tools.js";
 import { AgentExecution } from "./agent-execution.js";
 import { AgentInputs } from "./agent-inputs.js";
 import { AgentCheckpoint } from "./agent-checkpoint.js";
@@ -36,7 +37,7 @@ import { AgentTranscript } from "./agent-transcript.js";
 import { AgentResources } from "./agent-resources.js";
 import { workspacePromptExtension } from "./workspace-resources.js";
 import { publicCompaction } from './agent-context-native.js';
-import { agentPolicy } from "./agent-policy.js";
+import { agentPolicy, defaultContextWindow } from "./agent-policy.js";
 import {
   diagnostic,
   fileSnapshot,
@@ -167,7 +168,7 @@ export class AgentService {
       () => abortSession(),
       (file) => this.files.verify(file),
     );
-    const checkpoint = new AgentCheckpoint(this.db, task.id, execution, secrets, modelConfig.options?.contextWindow || 64000);
+    const checkpoint = new AgentCheckpoint(this.db, task.id, execution, secrets, modelConfig.options?.contextWindow || defaultContextWindow);
     await execution.save();
     const resources = await this.resources.snapshot(task, execution.state.runId, signal);
     await emit("resources_ready", { ...resources.metadata, runId: execution.state.runId });
@@ -524,6 +525,12 @@ export class AgentService {
         ...customTools.filter(tool => ["ask_user", "update_plan", "finish_task", "present_files", "search_web", "read_webpage", "suggest_memory"].includes(tool.name)).map(tool => ({ ...tool, executionMode: "sequential" })),
         ...localAgentTools(this.devices, this.files, task, desktop.platform, execution.state.runId, emit, reason => { deviceFailure = reason; abortSession(); }, !!modelConfig.options?.vision),
       ];
+    } else {
+      const cloud = await this.extensions.cloudExecutionStatus();
+      if (!cloud.available) {
+        customTools = customTools.filter(tool => !cloudRuntimeTools.has(tool.name));
+        systemPrompt += `\n\n当前执行能力：${cloud.message} 代码执行、安装依赖、项目预览、浏览器截图和文档转换工具本轮不可用。可继续使用已提供的文件与文档生成工具；涉及运行代码或渲染验证时，必须说明尚未执行。不要重复尝试不可用工具，也不要将未验证的成果标记为已通过。需要这些能力时，请说明可在新建任务中选择本地文件夹，或由部署者恢复云端执行环境。`;
+      }
     }
     customTools.push(checkpoint.tool());
     const mcpServers = await this.mcp.available(task.owner_id, task.workspace_id);
@@ -583,11 +590,11 @@ export class AgentService {
           enabled: execution.state.policy.autoCompact,
           reserveTokens: Math.min(
             8192,
-            Math.floor((modelConfig.options?.contextWindow || 64000) / 4),
+            Math.floor((modelConfig.options?.contextWindow || defaultContextWindow) / 4),
           ),
           keepRecentTokens: Math.min(
             12000,
-            Math.floor((modelConfig.options?.contextWindow || 64000) / 3),
+            Math.floor((modelConfig.options?.contextWindow || defaultContextWindow) / 3),
           ),
         },
         retry: {
@@ -603,6 +610,7 @@ export class AgentService {
         },
       }),
     });
+    applyModelOutputPolicy(session, modelConfig);
     abortSession = () => {
       void session.abort();
     };

@@ -1,0 +1,44 @@
+import type { AgentToolView, ExecutionState } from './agent-types.ts';
+
+const labels: Record<string, string> = {
+  read: '读取文件', write: '写入文件', edit: '编辑文件', ls: '列出目录', find: '查找文件', grep: '搜索内容', bash: '运行 Bash', powershell: '运行 PowerShell', publish_file: '登记成果',
+  ask_user: '等待补充信息', render_artifact: '渲染检查成果', inspect_preview: '检查项目预览', update_plan: '安排执行步骤', finish_task: '检查交付结果', get_task_state: '核对任务记录', suggest_memory: '提出记忆建议',
+  search_web: '搜索网络', read_webpage: '读取网页', create_pdf: '生成 PDF', ocr_file: '识别扫描文字', run_code: '隔离执行代码', browse_url: '浏览公开网页', convert_document: '转换文档', create_media: '启动媒体生成', get_media_job: '查询生成进度',
+  read_file: '读取文件', mcp_list: '发现 MCP 工具', mcp_describe: '查看 MCP 参数', mcp_call: '调用 MCP 工具', view_image: '查看图片', workspace_exec: '运行工作空间命令', install_dependencies: '安装项目依赖', import_repository: '导入公开代码仓库', start_preview: '启动项目预览', stop_preview: '停止项目预览',
+  write_file: '生成文件', present_files: '展示成果', list_files: '查看工作空间', search_file: '检索文件内容', create_document: '生成 Word 文档', create_spreadsheet: '生成 Excel 表格', create_presentation: '生成 PowerPoint',
+};
+export const toolKey = (runId: string | undefined, id: string) => `${runId || ''}:${id}`;
+export const toolLabel = (name: string) => labels[name] || name;
+
+/** Fold execution events into one live record per call, across every run. */
+export function agentTools(events: { id?: string; type: string; data: any }[], runs: ExecutionState[] = []) {
+  const records = new Map<string, AgentToolView>(), seen = new Set<string>();
+  let eventTime = 0;
+  for (const event of events) {
+    if (event.id && seen.has(event.id)) continue;
+    if (event.id) seen.add(event.id);
+    const data = event.data;
+    eventTime = Math.max(eventTime, data.startedAt || 0);
+    if (!['tool_prepare', 'tool_start', 'tool_update', 'tool_end', 'file_change'].includes(event.type) || !data.id) continue;
+    const key = toolKey(data.runId, data.id), previous = records.get(key);
+    if (['tool_prepare', 'tool_start', 'tool_end'].includes(event.type) && data.name) {
+      records.set(key, {
+        ...previous, ...data, id: key, label: toolLabel(data.name),
+        startedAt: previous?.startedAt || data.startedAt || eventTime,
+        preparing: event.type === 'tool_prepare' ? previous?.preparing ?? true : false,
+        changes: previous?.changes || [],
+      });
+    }
+    const record = records.get(key);
+    if (!record) continue;
+    if (event.type === 'tool_end') record.done = data;
+    if (event.type === 'tool_update') record.progress = data.output;
+    if (event.type === 'file_change' && data.change) record.changes!.push(data.change);
+  }
+  for (const state of runs) {
+    if (state.outcome !== 'waiting' || state.question?.kind !== 'permission') continue;
+    const pending = [...records.values()].reverse().find(tool => tool.runId === state.runId && tool.name === state.question?.tool);
+    if (pending) pending.awaitingApproval = true;
+  }
+  return records;
+}

@@ -65,6 +65,9 @@ export interface FileChange {
   lines: { kind: string; text: string }[];
 }
 export interface AgentToolView {
+  runId?: string;
+  messageId?: string;
+  startedAt?: number;
   preparing?: boolean;
   executionTarget?: "desktop" | "cloud";
   awaitingApproval?: boolean;

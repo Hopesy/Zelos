@@ -22,7 +22,7 @@ defineProps<{ dark?: boolean }>();
         <span>日常办公</span><b>代码开发</b><span>设计创意</span>
       </div>
       <div class="preview-composer">
-        <span>今天帮你做些什么？</span><img :src="brand.mascot" alt="" />
+        <span>今天帮你做些什么？</span>
         <div>＋<small>选择模型&nbsp; ↑</small></div>
       </div>
       <p>选择工作空间</p>
@@ -134,13 +134,6 @@ defineProps<{ dark?: boolean }>();
   padding: 10px;
   color: #888;
 }
-.preview-composer > img {
-  position: absolute;
-  right: 3px;
-  top: -32px;
-  width: 34px;
-  height: 34px;
-}
 .preview-composer > div {
   position: absolute;
   left: 10px;
@@ -212,11 +205,6 @@ defineProps<{ dark?: boolean }>();
     height: 47px;
     padding: 5px;
     font-size: 4px;
-  }
-  .preview-composer > img {
-    height: 26px;
-    width: 26px;
-    top: -24px;
   }
   .preview-workspace > p {
     font-size: 4px;

@@ -92,7 +92,7 @@ function navigateTab(event: KeyboardEvent, index: number) {
     [next]?.focus();
 }
 const status = computed(() =>
-  props.tool.preparing ? (props.running ? '准备调用' : '未执行') : props.tool.awaitingApproval ? "等待许可" : props.tool.done
+  props.tool.awaitingApproval ? "等待许可" : props.tool.preparing ? (props.running ? '准备调用' : '未执行') : props.tool.done
     ? props.tool.done.error
       ? "未完成"
       : props.tool.done.durationMs != null

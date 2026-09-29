@@ -5,6 +5,7 @@ import { useZelos } from "@/stores/zelos";
 import { asset } from "@/lib/assets";
 import AccountMenu from "./AccountMenu.vue";
 import NotificationMenu from "./NotificationMenu.vue";
+import SidebarTasks from "./SidebarTasks.vue";
 import {
   Popover,
   PopoverContent,
@@ -16,7 +17,6 @@ const zelos = useZelos(),
   moreOpen = ref(false),
   discoverOpen = ref(false);
 const nav = [
-  ["/", "MessageCirclePlus", "新建任务"],
   ["/assistant", "Bot", "助理"],
   ["/projects", "Share2", "项目"],
   ["/workspaces", "Folder", "工作空间"],
@@ -34,6 +34,9 @@ const more = [
 function go(path: string) {
   router.push(path);
   moreOpen.value = false;
+}
+function newTask() {
+  if (zelos.requestNewTask()) go('/');
 }
 </script>
 <template>
@@ -85,6 +88,9 @@ function go(path: string) {
       ></Popover>
     </div>
     <nav>
+      <button type="button" class="nav-item" :class="{ selected: route.path === '/' }" @click="newTask">
+        <Icon name="MessageCirclePlus" />新建任务
+      </button>
       <RouterLink
         v-for="item in nav"
         :key="item[0]"
@@ -140,16 +146,10 @@ function go(path: string) {
           <Icon name="ListFilter" :size="14" />
         </button>
       </div>
-      <RouterLink
-        v-for="task in zelos.tasks"
-        :to="'/task/' + task.id"
-        class="side-task"
-        ><Icon name="MessageCirclePlus" :size="14" /><span>{{
-          task.title
-        }}</span></RouterLink
-      ><template v-if="zelos.projects.length"
+      <SidebarTasks />
+      <template v-if="zelos.projects.length"
         ><div class="task-label">
-          空间 ({{ zelos.projects.length }})<Icon name="Plus" :size="13" />
+          项目 ({{ zelos.projects.length }})
         </div>
         <RouterLink
           v-for="project in zelos.projects"

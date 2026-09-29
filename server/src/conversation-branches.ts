@@ -119,7 +119,7 @@ export class ConversationBranchesService {
     return SessionManager.open(
       path,
       runtime,
-      resolve(this.config.dataDir, "workspaces", task.owner_id, destinationId),
+      taskWorkspaceRoot(this.config.dataDir, { ...task, id: destinationId }),
     );
   }
   async tree(owner: string, id: string) {
@@ -250,8 +250,7 @@ export class ConversationBranchesService {
   ) {
     const source = await this.tasks.get(owner, id, true);
     const branchSecrets = modelSecrets(await this.models.require(owner));
-    const sourceSpace = source.workspace_id ? await this.db.one("SELECT execution_target FROM workspace_catalog WHERE id=$1", [source.workspace_id]) : null;
-    const localWorkspace = sourceSpace?.execution_target === "desktop";
+    const sharedWorkspace = Boolean(source.workspace_id);
     if (source.project_id)
       await this.projects.get(owner, source.project_id, "write");
     const childId = randomUUID(),
@@ -341,8 +340,12 @@ export class ConversationBranchesService {
             }
           }
         }
-        await mkdir(root, { recursive: true });
-        if (!localWorkspace) await this.workspaces.withFrozenFiles(source, () => copy(sourceRoot));
+        // Named/default workspaces remain attached to the branch. Only legacy
+        // task-owned directories need a copy to preserve their existing files.
+        if (!sharedWorkspace) {
+          await mkdir(root, { recursive: true });
+          await this.workspaces.withFrozenFiles(source, () => copy(sourceRoot));
+        }
         const task = (
           await tx.query(
             "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path,permission_mode,workspace_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids,permission_mode,workspace_id",
@@ -355,7 +358,7 @@ export class ConversationBranchesService {
               JSON.stringify(source.file_ids || []),
               sessionPath,
               source.permission_mode,
-              localWorkspace ? source.workspace_id : null,
+              source.workspace_id || null,
             ],
           )
         ).rows[0];
@@ -386,7 +389,7 @@ export class ConversationBranchesService {
               key: value.idempotencyKey,
               copiedFiles: count,
               notice:
-                localWorkspace ? "继续使用同一个本机目录，不复制或回滚文件和外部操作。" : "复制当前工作文件，不回滚历史文件或外部操作；依赖需重新安装。",
+                sharedWorkspace ? "继续使用同一个工作空间，不复制或回滚文件和外部操作。" : "复制当前工作文件，不回滚历史文件或外部操作；依赖需重新安装。",
             }),
             JSON.stringify({ status: "queued" }),
           ],

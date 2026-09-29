@@ -1,13 +1,15 @@
+import { DEFAULT_CONTEXT_WINDOW } from "@/lib/model-options";
 import { defineStore } from "pinia";
 import { brand } from "../config/brand.ts";
 import { api, post, patch, remove, ApiError } from "../lib/api.ts";
 import { experts, skills } from "../data/market.ts";
-import { canUseWorkspace } from "../lib/workspaces.ts";
+import { workspaceIssue, canUseWorkspace } from "../lib/workspaces.ts";
 
 export interface Task {
+  workspace?: Workspace | null;
   workspace_id?: string | null;
   permission_mode?: PermissionMode;
-  agent_state?: import("@/components/AgentProgress.vue").ExecutionState;
+  agent_state?: import("@/lib/agent-types").ExecutionState;
   owner_id?: string;
   readOnly?: boolean;
   id: string;
@@ -42,7 +44,7 @@ export interface Schedule {
   syncBot?: boolean;
 }
 export type PermissionMode = "default" | "full";
-export interface Workspace { id: string; name: string; created: string; updated?: string; version?: number; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean; archived_at?: string | null; deleted_at?: string | null; task_count?: number; active_tasks?: number; active_jobs?: number; schedule_count?: number; enabled_schedules?: number }
+export interface Workspace { id: string; name: string; is_default?: boolean; created: string; updated?: string; version?: number; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean; archived_at?: string | null; deleted_at?: string | null; task_count?: number; active_tasks?: number; active_jobs?: number; schedule_count?: number; enabled_schedules?: number }
 export interface PlanItem {
   id: string;
   title: string;
@@ -131,7 +133,7 @@ export const useZelos = defineStore("zelos", {
       configured: false,
       hasApiKey: false,
       headerNames: [] as string[],
-      options: { contextWindow: 64000, maxOutputTokens: 4096, reasoning: false, vision: false, thinkingLevel: "off" },
+      options: { contextWindow: DEFAULT_CONTEXT_WINDOW, outputLimit: 'auto', maxOutputTokens: 4096, reasoning: false, vision: false, thinkingLevel: "off" },
     },
     loginOpen: false,
     logoutOpen: false,
@@ -144,6 +146,7 @@ export const useZelos = defineStore("zelos", {
     projects: [] as Project[],
     workspaces: [] as Workspace[],
     composerWorkspaceId: "",
+    composerDraftKey: 0,
     schedules: [] as Schedule[],
     files: [] as StoredFile[],
     userSkills: [] as Skill[],
@@ -250,6 +253,7 @@ export const useZelos = defineStore("zelos", {
       this.projects = [];
       this.workspaces = [];
       this.composerWorkspaceId = "";
+      this.composerDraftKey++;
       this.schedules = [];
       this.files = [];
       this.userSkills = [];
@@ -268,7 +272,7 @@ export const useZelos = defineStore("zelos", {
         configured: false,
         hasApiKey: false,
         headerNames: [] as string[],
-        options: { contextWindow: 64000, maxOutputTokens: 4096, reasoning: false, vision: false, thinkingLevel: "off" },
+        options: { contextWindow: DEFAULT_CONTEXT_WINDOW, outputLimit: 'auto', maxOutputTokens: 4096, reasoning: false, vision: false, thinkingLevel: "off" },
       };
     },
     async signIn(
@@ -409,13 +413,17 @@ export const useZelos = defineStore("zelos", {
       options: { workspaceId?: string; permissionMode?: PermissionMode } = {},
     ) {
       const userId = this.user?.id;
-      const workspace = this.workspaces.find(space => space.id === options.workspaceId);
-      if (workspace && !canUseWorkspace(workspace)) throw new Error("所选工作空间暂不可执行，请恢复工作空间或重新选择");
+      const workspaceId = options.workspaceId || this.workspaces.find(space => space.is_default)?.id;
+      const workspace = this.workspaces.find(space => space.id === workspaceId);
+      if (workspaceId && !workspace) throw new Error("所选工作空间不可用，请重新选择");
+      const issue = workspaceIssue(workspace);
+      if (issue) throw new Error(issue);
       const task = await post<Task>("/tasks", {
         prompt,
         projectId,
         fileIds,
         ...options,
+        workspaceId,
         idempotencyKey: crypto.randomUUID(),
       });
       if (this.user?.id !== userId)
@@ -423,14 +431,34 @@ export const useZelos = defineStore("zelos", {
       this.upsertTask(task);
       return task.id;
     },
+    requestNewTask() {
+      if (!this.requireLogin()) return false;
+      this.settingsOpen = false;
+      this.searchOpen = false;
+      this.setComposerWorkspace("");
+      this.composerDraftKey++;
+      this.mobileNavOpen = false;
+      return true;
+    },
+    startNewChat(workspaceId: string) {
+      if (!this.requireLogin()) return false;
+      const workspace = this.workspaces.find(space => space.id === workspaceId);
+      if (!workspace || !canUseWorkspace(workspace)) {
+        this.notify("该工作空间不可用，请重新选择");
+        return false;
+      }
+      this.setComposerWorkspace(workspaceId);
+      this.composerDraftKey++;
+      this.mobileNavOpen = false;
+      return true;
+    },
     setComposerWorkspace(id: string) {
       this.composerWorkspaceId = id;
       if (this.user) try { localStorage.setItem("zelos-workspace-" + this.user.id, id); } catch {}
     },
     setWorkspaces(workspaces: Workspace[]) {
-      this.workspaces = workspaces;
-      // Keep an unavailable selection visible until the user chooses another target.
-      if (!workspaces.some(space => space.id === this.composerWorkspaceId)) this.setComposerWorkspace("");
+      this.workspaces = [...workspaces].sort((a,b) => Number(!!b.is_default) - Number(!!a.is_default));
+      // Refreshing the catalog must not change an explicit selection or an empty draft.
     },
     async createProject(title: string, description: string) {
       const project = await post<Project>("/projects", { title, description });

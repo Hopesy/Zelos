@@ -21,6 +21,7 @@ import { promisify } from "node:util";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { Database } from "./database.js";
 import { Config } from "./config.js";
+import { ensureDefaultWorkspace } from "./workspace-lifecycle.js";
 
 const derive = promisify(scrypt),
   hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -85,6 +86,7 @@ export class AuthService {
           [randomUUID(), email, name, passwordHash],
         )
       ).rows[0] as User;
+      await ensureDefaultWorkspace(tx, user.id);
       if (invite) {
         await tx.query(
           "INSERT INTO team_members(team_id,user_id,role) VALUES($1,$2,$3)",

@@ -14,8 +14,8 @@ const action = ref<{kind:Kind;workspace?:Workspace}|null>(null), name = ref(''),
 let epoch = 0, fetching = false, refreshPending = false, disposed = false;
 const tabs = [{id:'active',label:'使用中'},{id:'archived',label:'已归档'},{id:'trash',label:'回收站'}] as const;
 const inTab = (space:Workspace, selected:string) => selected === 'trash' ? !!space.deleted_at : selected === 'archived' ? !!space.archived_at && !space.deleted_at : !space.archived_at && !space.deleted_at;
-const visible = computed(() => zelos.workspaces.filter(space => inTab(space,tab.value) && (location.value === 'all' || (space.execution_target || 'cloud') === location.value) && space.name.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase())));
-const total = computed(() => zelos.workspaces.filter(space => !space.deleted_at).length);
+const visible = computed(() => zelos.workspaces.filter(space => inTab(space,tab.value) && (location.value === 'all' || (space.execution_target || 'cloud') === location.value) && space.name.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase())).sort((a,b) => Number(!!b.is_default) - Number(!!a.is_default)));
+const total = computed(() => zelos.workspaces.filter(space => !space.deleted_at && !space.is_default).length);
 const title = computed(() => ({create:'新建云端工作空间',rename:'修改工作空间名称',archive:'归档工作空间',trash:'移入回收站',restore:'恢复使用工作空间'}[action.value?.kind || 'create']));
 const description = computed(() => {
   const space = action.value?.workspace, label = space ? `「${space.name}」` : '';
@@ -67,16 +67,16 @@ async function confirm() {
 async function addLocal() {
   if (!desktop || busy.value || !zelos.requireLogin()) return;
   const current = epoch; busy.value = true; error.value = ''; notice.value = '';
-  try { const space = await desktop.chooseWorkspace(); if (current !== epoch) return; if (space) { tab.value = 'active'; notice.value = '本机目录已授权。'; await refresh(); } }
+  try { const space = await desktop.chooseWorkspace(); if (current !== epoch) return; if (space) { tab.value = 'active'; notice.value = '已打开本地文件夹。'; await refresh(); } }
   catch(e) { if (current === epoch) error.value = (e as Error).message; }
   finally { if (current === epoch) busy.value = false; }
 }
 </script>
 <template>
-  <div class="spaces-page"><main class="spaces-wrap"><header class="spaces-header"><div><div class="eyebrow">WORKSPACE / LIBRARY</div><h1>工作空间</h1><p>把文件和任务留在一起，让每项工作有自己的位置。</p></div><div class="header-actions"><Button v-if="desktop" variant="outline" :disabled="busy" @click="addLocal"><Icon name="Monitor" :size="15" />本机目录</Button><Button :disabled="busy" @click="ask('create')"><Icon name="Plus" :size="15" />新建工作空间</Button></div></header>
+  <div class="spaces-page"><main class="spaces-wrap"><header class="spaces-header"><div><div class="eyebrow">WORKSPACE / LIBRARY</div><h1>工作空间</h1><p>把文件和任务留在一起，让每项工作有自己的位置。</p></div><div class="header-actions"><Button v-if="desktop" variant="outline" :disabled="busy" @click="addLocal"><Icon name="Folder" :size="15" />打开本地文件夹</Button><Button :disabled="busy" @click="ask('create')"><Icon name="Plus" :size="15" />新建工作空间</Button></div></header>
     <div v-if="!zelos.authenticated" class="spaces-empty"><Icon name="Folder" :size="32" /><h2>登录后整理你的工作空间</h2><p>工作空间和目录授权按账号分别保存。</p><Button @click="zelos.requireLogin()">登录 Zelos</Button></div>
     <template v-else><div class="spaces-toolbar"><div class="space-tabs" role="group" aria-label="工作空间状态"><button v-for="item in tabs" :key="item.id" :aria-pressed="tab === item.id" :class="{selected:tab === item.id}" @click="tab = item.id">{{ item.label }}<span>{{ zelos.workspaces.filter(space => inTab(space,item.id)).length }}</span></button></div><button class="refresh-button" :disabled="loading || busy" @click="error = ''; refresh(true)"><Icon name="RefreshCw" :size="14" />刷新</button></div>
-    <div class="space-filters"><label class="space-search"><Icon name="Search" :size="15" /><input v-model="query" aria-label="搜索工作空间" placeholder="搜索工作空间" maxlength="80" /></label><select v-model="location" aria-label="执行位置"><option value="all">全部位置</option><option value="desktop">本机目录</option><option value="cloud">云端空间</option></select><span class="space-quota">{{ total }} / 100 个工作空间</span></div>
+    <div class="space-filters"><label class="space-search"><Icon name="Search" :size="15" /><input v-model="query" aria-label="搜索工作空间" placeholder="搜索工作空间" maxlength="80" /></label><select v-model="location" aria-label="执行位置"><option value="all">全部位置</option><option value="desktop">本机目录</option><option value="cloud">云端空间</option></select><span class="space-quota">{{ total }} / 100 个自建空间</span></div>
     <p v-if="error && !action" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="space-notice" role="status">{{ notice }}</p><p v-if="tab === 'trash'" class="space-explanation">回收站保留文件、历史记录和目录授权，不会自动清理磁盘。恢复后可继续使用，定时任务需要手动启用。</p><p v-else-if="tab === 'archived'" class="space-explanation">归档空间保留历史与成果，暂不接受新任务。恢复使用后可继续原来的对话。</p>
     <div v-if="loading && !zelos.workspaces.length" class="spaces-empty" role="status">正在读取工作空间…</div><div v-else-if="!visible.length" class="spaces-empty"><Icon :name="tab === 'trash' ? 'Trash2' : 'Folder'" :size="32" /><h2>{{ query || location !== 'all' ? '没有匹配的工作空间' : tab === 'trash' ? '回收站是空的' : tab === 'archived' ? '还没有归档的工作空间' : '创建第一个工作空间' }}</h2><p>{{ tab === 'active' ? '新建云端空间，或在桌面端选择本机目录。' : '使用中的工作空间可通过卡片上的操作整理。' }}</p></div><div v-else class="space-grid"><WorkspaceCard v-for="space in visible" :key="space.id" :workspace="space" :busy="busy" @action="kind => cardAction(kind,space)" /></div>
     <div class="spaces-footnote"><Icon name="ShieldCheck" :size="14" /><span>文件仍保存在原位置。管理本机目录的访问权限，请前往 <RouterLink to="/devices">设备与连接</RouterLink>。</span></div></template>

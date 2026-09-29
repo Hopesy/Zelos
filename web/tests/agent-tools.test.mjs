@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { agentTools, toolKey } from '../src/lib/agent-tools.ts';
+import { conversationTimeline, frameTool } from '../src/lib/message-frames.ts';
+
+const event = (type, data) => ({ type, data: {runId:'run', id:'call', name:'read', ...data} });
+const message = (blocks, final = false) => ({type:'message_frame',data:{id:'assistant',runId:'run',role:'assistant',startedAt:200,final,blocks}});
+const call = {index:1,type:'toolCall',id:'call',name:'read'};
+
+test('one inline call retains identity and details through preparation, output and completion', () => {
+  const events = [message([{index:0,type:'text',text:'Read first.'}]),event('tool_prepare',{messageId:'assistant'})];
+  let tools = agentTools(events), timeline = conversationTimeline([],events,tools);
+  assert.equal(timeline.length,1); // preparation precedes the throttled frame update
+  assert.equal(timeline[0].frame.blocks[1].id,'call');
+  assert.equal(frameTool(timeline[0].frame,call,tools).preparing,true);
+  events.push(message([{index:0,type:'text',text:'Read first.'},call],true),event('tool_start',{startedAt:210,input:{text:'{"path":"README.md"}'},args:{path:'README.md'}}),event('tool_update',{output:{text:'line 1'}}));
+  tools = agentTools(events); timeline = conversationTimeline([],events,tools);
+  assert.equal(timeline.length,1);
+  assert.equal(timeline[0].frame.blocks.filter(block=>block.type==='toolCall').length,1);
+  const running = frameTool(timeline[0].frame,call,tools);
+  assert.equal(running.id,'run:call'); assert.equal(running.preparing,false); assert.equal(running.progress.text,'line 1');
+  events.push({id:'change',...event('file_change',{change:{path:'README.md',lines:[]}})},event('tool_end',{output:{text:'line 1\nline 2'},error:false,durationMs:80}));
+  tools = agentTools([...events,...events.filter(e=>e.id)]);
+  const ended = tools.get('run:call');
+  assert.equal(tools.size,1); assert.equal(ended.done.output.text,'line 1\nline 2'); assert.equal(ended.input.text,'{"path":"README.md"}'); assert.equal(ended.messageId,'assistant'); assert.equal(ended.changes.length,1);
+});
+
+test('multiple tools stay in message block order and repeated call IDs in another run stay separate', () => {
+  const blocks = [{index:0,type:'thinking',text:'Plan'},call,{index:2,type:'text',text:'Then write.'},{index:3,type:'toolCall',id:'write',name:'write'}];
+  const events = [message(blocks,true),event('tool_start',{startedAt:220}),event('tool_start',{id:'write',name:'write',startedAt:240}),{type:'message_frame',data:{...message([call],true).data,id:'second',runId:'next',startedAt:400}},event('tool_start',{runId:'next',startedAt:420}),event('tool_end',{runId:'next',error:true,output:{text:'Denied'}})];
+  const tools=agentTools(events), entries=conversationTimeline([],events,tools);
+  assert.deepEqual(entries.map(entry=>entry.message.id),['assistant','second']);
+  assert.deepEqual(entries[0].frame.blocks.map(block=>block.type),['thinking','toolCall','text','toolCall']);
+  assert.equal(frameTool(entries[0].frame,call,tools).done,undefined);
+  assert.equal(frameTool(entries[1].frame,call,tools).done.error,true);
+});
+
+test('legacy unframed tools retain chronological positions and permission/interruption state', () => {
+  const messages=[{id:'user',role:'user',content:'Read',created:new Date(100).toISOString()},{id:'answer',role:'assistant',content:'Done',created:new Date(400).toISOString()}];
+  const events=[event('tool_start',{startedAt:200}),event('tool_end',{error:true,output:{text:'Permission required'}})];
+  const tools=agentTools(events,[{runId:'run',outcome:'waiting',question:{kind:'permission',tool:'read'}}]);
+  const entries=conversationTimeline(messages,events,tools);
+  assert.deepEqual(entries.map(entry=>entry.message.role),['user','tool','assistant']);
+  assert.equal(entries[1].tool.awaitingApproval,true);
+  assert.equal(entries[1].tool.done.error,true);
+});
+
+test('a frame without execution events shows an unexecuted call with its final parameters', () => {
+  const block={...call,input:{text:'{"path":"README.md"}'}};
+  const tool=frameTool(message([block],true).data,block,new Map());
+  assert.equal(tool.preparing,true); assert.equal(tool.done,undefined); assert.equal(tool.input,block.input);
+  assert.equal(tool.id,toolKey('run','call'));
+});

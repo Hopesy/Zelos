@@ -33,14 +33,24 @@ function connect() {
   const url = new URL("/api/devices/connect", settings.origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   const current = socket = new WebSocket(url, { headers: { Authorization: "Bearer " + settings.token }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
-  current.on("error", () => { if (!closing) process.send?.({ type: "status", online: false, phase: "reconnecting", error: "无法建立设备通道，请检查网络、HTTPS 证书及服务的 WebSocket 转发" }); });
+  let connectionError = '';
+  current.on("error", (error: Error & {code?: string}) => {
+    if (closing) return;
+    connectionError ||= error.code === 'ECONNREFUSED' ? '无法连接 Zelos 服务，请确认服务已启动后重试' : /certificate|cert_|ssl|tls/i.test(error.code || error.message) ? '服务的 HTTPS 证书无效，请检查证书配置' : '设备通道未连接成功，请确认服务支持 WebSocket 转发';
+    process.send?.({ type: "status", online: false, phase: "reconnecting", error: connectionError });
+  });
   current.on("close", code => {
-    process.send?.({ type: "status", online: false, phase: code === 4003 ? "revoked" : code === 4002 ? "error" : "reconnecting", error: code === 4003 ? "设备凭据已更新或授权已撤销，请重新连接并核对授权" : code === 4002 ? "设备连接被另一连接替代" : "设备通道已断开，正在自动重连" });
+    process.send?.({ type: "status", online: false, phase: code === 4003 ? "revoked" : code === 4002 ? "error" : "reconnecting", error: code === 4003 ? "设备凭据已更新或授权已撤销，请重新连接并核对授权" : code === 4002 ? "设备连接被另一连接替代" : connectionError || "设备通道已断开，正在自动重连" });
     if (code === 4003 || code === 4002) { closing = true; executor?.cancelAll(); setTimeout(() => process.exit(), 1500); return; }
     disconnectTimeout ??= setTimeout(() => { executor?.cancelAll(); disconnectTimeout = undefined; }, 30000);
     if (!closing) reconnect = setTimeout(connect, 1500);
   });
-  current.on("unexpected-response", (_req, response) => { response.resume(); current.terminate(); });
+  current.on("unexpected-response", (_req, response) => {
+    const status = response.statusCode;
+    connectionError = status === 401 || status === 403 ? '设备身份验证失败，请在设备与连接中重新连接' : `设备通道未能升级为 WebSocket（HTTP ${status || '未知'}），请检查服务转发配置`;
+    if (!closing) process.send?.({ type: 'status', online: false, phase: status === 401 || status === 403 ? 'error' : 'reconnecting', error: connectionError });
+    response.resume(); current.terminate();
+  });
   current.on("message", async data => {
     let message: any; try { message = JSON.parse(data.toString()); } catch { current.close(1007); return; }
     if (message.type === "ready") { clearTimeout(disconnectTimeout); disconnectTimeout = undefined; process.send?.({ type: "status", online: true, deviceId: message.deviceId }); return; }
@@ -62,7 +72,7 @@ process.on("message", (message: any) => {
     settings = message.settings;
     executor = new LocalExecutor(settings.stateDir, settings.grants, (call, grant, signal) => new Promise(resolve => {
       const finish = (allowed: boolean) => { approvals.delete(call.id); signal.removeEventListener("abort", abort); resolve(allowed); };
-      const abort = () => finish(false);
+      const abort = () => { process.send?.({ type: 'approval-cancel', id: call.id }); finish(false); };
       approvals.set(call.id, finish);
       signal.addEventListener("abort", abort, { once: true });
       if (signal.aborted) abort(); else process.send?.({ type: "approval", id: call.id, command: call.args.command, shell: call.tool, workspace: grant.name, root: grant.root });

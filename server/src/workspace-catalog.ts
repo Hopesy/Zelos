@@ -22,7 +22,7 @@ import { Database } from "./database.js";
 import type { Request } from "./auth.js";
 import { workspacePath } from "./workspace.js";
 import { DeviceExecution } from "./device-execution.js";
-import { requireActiveWorkspace } from "./workspace-lifecycle.js";
+import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-lifecycle.js";
 
 export type WorkspaceScope = {
   id: string;
@@ -39,7 +39,7 @@ export function taskWorkspaceRoot(dataDir: string, task: WorkspaceScope) {
 }
 const nameSchema = z.string().trim().min(1).max(80);
 const versionSchema = z.object({ version: z.number().int().positive() });
-const fields = "id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version";
+const fields = "id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version,is_default";
 const manifestSchema = z.array(z.string().min(1).max(220)).min(1).max(100);
 @Injectable()
 export class WorkspaceCatalog {
@@ -49,6 +49,10 @@ export class WorkspaceCatalog {
     @Inject(DeviceExecution) private devices: DeviceExecution,
   ) {}
   async list(owner: string) {
+    await this.db.transaction(async tx => {
+      await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
+      await ensureDefaultWorkspace(tx, owner);
+    });
     const rows = await this.db.rows(
       `SELECT ${fields},
         (SELECT count(*) FROM tasks t WHERE t.workspace_id=w.id) AS task_count,
@@ -56,7 +60,7 @@ export class WorkspaceCatalog {
         (SELECT count(*) FROM schedules s WHERE s.workspace_id=w.id) AS schedule_count,
         (SELECT count(*) FROM schedules s WHERE s.workspace_id=w.id AND s.enabled=true) AS enabled_schedules,
         (SELECT count(*) FROM integration_jobs j WHERE (j.request->>'workspaceId'=w.id OR j.task_id IN (SELECT id FROM tasks WHERE workspace_id=w.id)) AND j.status IN ('queued','running')) AS active_jobs
-        FROM workspace_catalog w WHERE owner_id=$1 ORDER BY created DESC`,
+        FROM workspace_catalog w WHERE owner_id=$1 ORDER BY is_default DESC,created DESC`,
       [owner],
     );
     return rows.map(row => ({ ...row, task_count: Number(row.task_count), active_tasks: Number(row.active_tasks), schedule_count: Number(row.schedule_count), enabled_schedules: Number(row.enabled_schedules), active_jobs: Number(row.active_jobs), online: row.execution_target === "cloud" || this.devices.online(row.device_id) }));
@@ -67,7 +71,7 @@ export class WorkspaceCatalog {
       [id, owner],
     );
     if (!row) throw new NotFoundException("工作空间不存在");
-    return row;
+    return { ...row, online: row.execution_target === "cloud" || this.devices.online(row.device_id) };
   }
   async capabilities(owner: string, id: string) {
     await requireActiveWorkspace(this.db, owner, id);
@@ -93,14 +97,16 @@ export class WorkspaceCatalog {
       const row = (await tx.query(`SELECT ${fields} FROM workspace_catalog WHERE id=$1 AND owner_id=$2 FOR UPDATE`, [id, owner])).rows[0];
       if (!row) throw new NotFoundException("工作空间不存在");
       if (row.version !== version) throw new ConflictException("工作空间已被修改，请刷新后重试");
+      if (row.is_default && (action === "archive" || action === "trash"))
+        throw new ConflictException("默认工作空间始终保留，不能归档或移入回收站");
       if (action === "rename") {
         if (row.deleted_at) throw new ConflictException("请先从回收站恢复工作空间");
         return (await tx.query(`UPDATE workspace_catalog SET name=$3,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner, name])).rows[0];
       }
       if (action === "restore") {
         if (row.deleted_at) {
-          const count = (await tx.query("SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL", [owner])).rows[0];
-          if (Number(count.n) >= 100) throw new ConflictException("工作空间已达 100 个，请先将不用的工作空间移入回收站");
+          const count = (await tx.query("SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL AND is_default=false", [owner])).rows[0];
+          if (Number(count.n) >= 100) throw new ConflictException("自建工作空间已达 100 个，请先将不用的工作空间移入回收站");
         }
         // Restoring a record never enables a schedule or recreates revoked device grants.
         return (await tx.query(`UPDATE workspace_catalog SET archived_at=NULL,deleted_at=NULL,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner])).rows[0];
@@ -138,12 +144,12 @@ export class WorkspaceCatalog {
         await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
         const count = (
           await tx.query(
-            "SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL",
+            "SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL AND is_default=false",
             [owner],
           )
         ).rows[0];
         if (Number(count.n) >= 100)
-          throw new BadRequestException("每个账号最多创建 100 个工作空间");
+          throw new BadRequestException("每个账号最多创建 100 个工作空间，默认空间不计入数量");
         return (
           await tx.query(
             `INSERT INTO workspace_catalog(id,owner_id,name) VALUES($1,$2,$3) RETURNING ${fields}`,

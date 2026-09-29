@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useZelos } from "@/stores/zelos";
-import { asset } from "@/lib/assets";
 import Composer from "@/components/Composer.vue";
 const zelos = useZelos(),
   composer = ref<InstanceType<typeof Composer> | null>(null),
@@ -94,10 +93,8 @@ function scene(id: string) {
               <Icon name="ChevronRight" :size="14" />
             </button>
           </div>
-          <div class="mascot">
-            <img :src="asset('zelos-orbit')" alt="Zelos Agent" />
-          </div>
           <Composer
+            :key="zelos.composerDraftKey"
             ref="composer"
             :design="zelos.settings.scene === 'design'"
           />

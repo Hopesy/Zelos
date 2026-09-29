@@ -56,6 +56,8 @@ ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS updated timestamptz NOT NULL DEFAULT now();
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS is_default boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS workspace_owner_default ON workspace_catalog(owner_id) WHERE is_default=true;
 CREATE TABLE IF NOT EXISTS execution_calls (
  id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), device_id text NOT NULL REFERENCES execution_devices(id),
  workspace_id text NOT NULL REFERENCES workspace_catalog(id), task_id text NOT NULL,

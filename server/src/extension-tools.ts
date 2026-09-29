@@ -17,6 +17,10 @@ import { WorkspacesService } from "./workspaces.js";
 import { remoteRequest } from "./http.js";
 import { randomUUID, createHash } from "node:crypto";
 import { visionImage } from "./vision.js";
+export const cloudRuntimeTools = new Set([
+  "run_code", "browse_url", "convert_document", "render_artifact",
+  "workspace_exec", "install_dependencies", "import_repository", "start_preview", "inspect_preview",
+]);
 @Injectable()
 export class ExtensionTools {
   constructor(
@@ -30,6 +34,9 @@ export class ExtensionTools {
     @Inject(MemorySuggestionsService)
     private suggestions: MemorySuggestionsService,
   ) {}
+  cloudExecutionStatus() {
+    return this.sandbox.status();
+  }
   create(
     task: any,
     root: string,

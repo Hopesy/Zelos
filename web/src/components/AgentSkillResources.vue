@@ -5,7 +5,7 @@ defineProps<{ skills: SkillResourceView[] }>();
 <template>
   <details class="skill-resources">
     <summary><Icon name="Package" :size="14" /><span>本机技能已就绪</span><small>{{ skills.length }} 个</small><Icon name="ChevronDown" :size="13" /></summary>
-    <p>本轮使用以下固定版本。就绪表示文件已同步，实际调用见操作记录。</p>
+    <p>本轮使用以下固定版本。就绪表示文件已同步，实际调用见对话中的工具记录。</p>
     <div v-for="skill in skills" :key="skill.name" class="skill-resource">
       <div><b>{{ skill.name }}</b><span v-if="skill.manualOnly">手动调用</span><small>{{ skill.files }} 个文件 · 版本 {{ skill.checksum.slice(0, 8) }}</small></div>
       <code>{{ skill.path }}</code>

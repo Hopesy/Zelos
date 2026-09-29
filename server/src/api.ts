@@ -38,11 +38,16 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
     );
   return result.data;
 }
-const account = z.object({
+// Authenticate the stored password; creation rules do not apply retroactively.
+const currentPassword = z.string().min(1).max(128);
+const credentials = z.object({
   email: z
     .email()
     .max(200)
     .transform((x) => x.toLowerCase()),
+  password: currentPassword,
+});
+const account = credentials.extend({
   password: z.string().min(10).max(128),
   name: str(60).default("Zelos 用户"),
   inviteToken: z.string().min(20).max(100).optional(),
@@ -166,7 +171,7 @@ export class ApiController {
     @Body() body: unknown,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const v = parse(account, body);
+    const v = parse(credentials, body);
     return this.auth.issue(await this.auth.login(v.email, v.password), reply);
   }
   @Get("auth/me") me(@Req() req: Request) {
@@ -179,7 +184,7 @@ export class ApiController {
   @Post("files/:id/index") reindex(@Req() req: Request, @Param("id") id: string) { return this.files.reindex(req.user.id, parse(z.uuid(), id)); }
   @Get("auth/recovery-code") recoveryStatus(@Req() req: Request) { return this.auth.recoveryStatus(req.user); }
   @Post("auth/recovery-code") recoveryCode(@Req() req: Request, @Body() body: unknown) {
-    const value = parse(z.object({ password: z.string().min(10).max(128) }), body);
+    const value = parse(z.object({ password: currentPassword }), body);
     return this.auth.recoveryCode(req.user, value.password);
   }
   @Public() @Post("auth/recover") recover(@Body() body: unknown) {
@@ -193,7 +198,7 @@ export class ApiController {
   ) {
     const value = parse(
       z.object({
-        oldPassword: z.string().min(10).max(128),
+        oldPassword: currentPassword,
         newPassword: z.string().min(10).max(128),
       }),
       body,

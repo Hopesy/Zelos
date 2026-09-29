@@ -82,7 +82,7 @@ async function fork() {
       ><DialogHeader
         ><DialogTitle>会话历史与分支</DialogTitle
         ><DialogDescription
-          >选一条消息，编辑后重跑或从该回复继续。原对话会保留；云端分支复制当前文件，本机分支继续使用同一目录。分支不会回滚文件或外部操作。</DialogDescription
+          >选一条消息，编辑后重跑或从该回复继续。原对话会保留；共用工作空间的分支继续使用同一目录，不会回滚文件或外部操作。</DialogDescription
         ></DialogHeader
       >
       <div v-if="branches.length" class="related-branches">

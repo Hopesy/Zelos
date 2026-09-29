@@ -15,7 +15,7 @@ import { ActivityService } from "./activity.js";
 import { scheduleTiming, type ScheduleTiming } from "./schedule-time.js";
 import { WorkspaceCatalog } from "./workspace-catalog.js";
 import { DeviceExecution, DeviceExecutionError } from "./device-execution.js";
-import { requireActiveWorkspace } from "./workspace-lifecycle.js";
+import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-lifecycle.js";
 
 export interface ScheduleInput extends ScheduleTiming {
   name: string;
@@ -68,7 +68,8 @@ export class SchedulesService
     const { next, cron } = scheduleTiming(value);
     return this.db.transaction(async tx => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
-      await requireActiveWorkspace(tx, owner, value.workspaceId);
+      const workspaceId = value.workspaceId || (await ensureDefaultWorkspace(tx, owner)).id;
+      await requireActiveWorkspace(tx, owner, workspaceId);
       return (await tx.query(
       `INSERT INTO schedules(id,owner_id,project_id,name,prompt,frequency,cron,timezone,next_run,enabled,workspace_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
       ON CONFLICT(id) DO UPDATE SET project_id=$3,name=$4,prompt=$5,frequency=$6,cron=$7,timezone=$8,next_run=$9,enabled=$10,workspace_id=$11,last_error=NULL,waiting_for_device=false RETURNING *`,
@@ -83,7 +84,7 @@ export class SchedulesService
         value.timezone,
         next,
         value.enabled,
-        value.workspaceId || null,
+        workspaceId,
       ],
       )).rows[0];
     });

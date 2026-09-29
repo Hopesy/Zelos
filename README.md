@@ -12,12 +12,18 @@ Windows Electron 测试版：安装包位于 `release/`，执行 `npm run deskto
 
 需要 Node.js 24+。在项目根目录运行：
 
+Windows 可双击根目录 `start.cmd`，选择桌面版（默认）或网页版。也可运行 `npm run launch`；直接启动桌面版使用 `npm run desktop:dev`。启动器加载当前源码，账号与任务沿用 `server/data`，不需要重新打包。页面修改自动更新，后端和 Electron 主进程修改后需重新启动。
+
+启动器会等待服务就绪、复用已运行的开发服务，退出时只关闭本次启动的进程；启动日志位于 `logs/launch-*.log`。已有打包版桌面窗口需先退出，再启动开发桌面。依赖缺失时，先运行 `npm ci` 和 `npm run setup`。
+
+`start.cmd` / `npm run launch` 会检查云端执行环境：Windows 上自动后台启动已安装的 Docker Desktop，通过源码指纹检查默认执行镜像；镜像缺失、没有源码标记或 `sandbox/` 内容改变时自动增量构建，未变化时复用。手动 `npm run sandbox:build` 使用同一源码标记。Docker 不随 Zelos 退出而关闭。引擎启动或镜像构建失败会明确显示原因，应用仍可使用本机目录工具；自定义 `SANDBOX_IMAGE` 需要预先准备。
+
 ```powershell
 npm run setup
 npm run dev
 ```
 
-打开 http://127.0.0.1:5173/ 。前端将 `/api` 代理到 3000 端口。开发环境默认使用 PGlite（内嵌 PostgreSQL），无需启动 Docker。
+打开 http://127.0.0.1:5173/ 。前端将 `/api` 代理到 3000 端口。开发环境的 PGlite 数据库和本机目录工具不依赖 Docker；云端代码执行、预览和文档转换需要 Docker。上面的 `npm run dev` 只启动前后端，需要自动准备执行环境时请使用 `npm run launch`。
 
 1. 点击左下角「登录」，首次运行会创建第一个账号；后续公开注册默认关闭。
 2. 在「设置 → 模型」填写接口协议、API 地址、模型 ID 和 API Key，保存后点击「测试连接」。支持 OpenAI Chat Completions、Responses 兼容接口与 Anthropic Messages。连接测试实际调用模型，通常最多 64 输出 token；Responses 最多 1024 token（包含推理），等待上限 90 秒，可能产生少量模型费用。

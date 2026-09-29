@@ -8,7 +8,7 @@ type Receipt = {
   resolution?: { outcome: "applied" | "not_applied"; note: string; at: string };
 };
 type Page = { items: Receipt[]; pending: number; total: number; nextOffset: number | null; readOnly: boolean };
-const props = defineProps<{ taskId: string; running: boolean; refreshKey?: string; readOnly?: boolean }>();
+const props = defineProps<{ taskId: string; running: boolean; refreshKey?: string | number; readOnly?: boolean }>();
 const emit = defineEmits<{ reviewed: [] }>();
 const page = ref<Page>(), error = ref(""), loading = ref(false), busy = ref(false);
 const selected = ref<Receipt>(), open = ref(false), outcome = ref<"" | "applied" | "not_applied">(""), note = ref(""), saveError = ref("");

@@ -5,7 +5,9 @@ import { useMediaQuery } from "@vueuse/core";
 import { useZelos, type Task, type StoredFile } from "@/stores/zelos";
 import { api, post, remove, statusLabel } from "@/lib/api";
 import { workspaceState } from "@/lib/workspaces";
+import { useConversationScroll } from "@/lib/conversation-scroll";
 import Composer from "@/components/Composer.vue";
+import ComposerFooter from "@/components/composer/ComposerFooter.vue";
 import MarkdownText from "@/components/MarkdownText.vue";
 import ArtifactPanel from "@/components/artifacts/ArtifactPanel.vue";
 import ArtifactCards from "@/components/artifacts/ArtifactCards.vue";
@@ -14,7 +16,9 @@ import { useArtifacts } from "@/stores/artifacts";
 import { latestArtifacts } from "@/lib/artifact-state";
 import TaskJobs from "@/components/TaskJobs.vue";
 import MemorySuggestions from "@/components/MemorySuggestions.vue";
-import AgentProgress from "@/components/AgentProgress.vue";
+import AgentRunDetails from "@/components/AgentRunDetails.vue";
+import ToolExecutionRow from "@/components/ToolExecutionRow.vue";
+import { agentTools } from "@/lib/agent-tools";
 import WorkspacePreview from "@/components/WorkspacePreview.vue";
 import ConversationBranches from "@/components/ConversationBranches.vue";
 import ConversationMessage from "@/components/ConversationMessage.vue";
@@ -23,7 +27,7 @@ import AgentReceiptReview from "@/components/AgentReceiptReview.vue";
 import AgentInputQueue from "@/components/AgentInputQueue.vue";
 import AgentContextPanel from '@/components/AgentContextPanel.vue';
 import { conversationTimeline, messageFrames } from '@/lib/message-frames';
-import type { ExecutionState, AgentToolView, DocumentReviewView } from "@/lib/agent-types";
+import type { ExecutionState, DocumentReviewView } from "@/lib/agent-types";
 type TaskEvent = { id: string; type: string; data: any };
 type Detail = Task & {
   messages: { id: string; role: string; content: string; created?: string }[];
@@ -40,12 +44,17 @@ const task = ref<Detail | null>(null),
   reconnecting = ref(false);
 const replayingMessage = ref("");
 const contextBusy = ref(false);
+const currentWorkspace = computed(() => zelos.workspaces.find(value => value.id === task.value?.workspace_id) || task.value?.workspace);
+const workspaceLabel = computed(() => currentWorkspace.value?.name || (task.value?.workspace_id ? '工作空间不可用' : '历史任务空间'));
 const inactiveWorkspace = computed(() => {
-  const space = zelos.workspaces.find(value => value.id === task.value?.workspace_id);
+  const space = currentWorkspace.value;
   return space && (space.archived_at || space.deleted_at) ? space : null;
 });
 const scroll = ref<HTMLElement | null>(null),
   deleteOpen = ref(false);
+const scrollContent = ref<HTMLElement | null>(null);
+const scrolling = useConversationScroll(scroll, scrollContent);
+const showJump = scrolling.showJump;
 const artifacts = useArtifacts(),
   artifactPanel = ref<InstanceType<typeof ArtifactPanel> | null>(null),
   shareFile = ref<StoredFile | null>(null),
@@ -109,47 +118,10 @@ watch(composer, (value) => {
 });
 const pageUrl = () => window.location.href;
 const steering = ref(""),
-  steeringMode = ref<"steer" | "followUp">("steer"),
   steeringBusy = ref(false),
   resumeOpen = ref(false);
 let steeringKey = crypto.randomUUID(),
   resumeKey = crypto.randomUUID();
-const toolLabels: Record<string, string> = {
-  read: "读取本机文件", write: "写入本机文件", edit: "编辑本机文件", ls: "列出本机目录", find: "查找本机文件", grep: "搜索本机内容", bash: "运行本机 Bash", powershell: "运行本机 PowerShell", publish_file: "登记本机成果",
-  ask_user: "等待补充信息",
-  render_artifact: "渲染检查成果",
-  inspect_preview: "检查项目预览",
-  update_plan: "安排执行步骤",
-  finish_task: "检查交付结果",
-  get_task_state: "核对任务记录",
-  suggest_memory: "提出记忆建议",
-  search_web: "搜索网络",
-  read_webpage: "读取网页",
-  create_pdf: "生成 PDF",
-  ocr_file: "识别扫描文字",
-  run_code: "隔离执行代码",
-  browse_url: "浏览公开网页",
-  convert_document: "转换文档",
-  create_media: "启动媒体生成",
-  get_media_job: "查询生成进度",
-  read_file: "读取文件",
-  mcp_list: "发现 MCP 工具",
-  mcp_describe: "查看 MCP 参数",
-  mcp_call: "调用 MCP 工具",
-  view_image: "查看图片",
-  workspace_exec: "运行工作空间命令",
-  install_dependencies: "安装项目依赖",
-  import_repository: "导入公开代码仓库",
-  start_preview: "启动项目预览",
-  stop_preview: "停止项目预览",
-  write_file: "生成文件",
-  present_files: "展示成果",
-  list_files: "查看工作空间",
-  search_file: "检索文件内容",
-  create_document: "生成 Word 文档",
-  create_spreadsheet: "生成 Excel 表格",
-  create_presentation: "生成 PowerPoint",
-};
 let source: EventSource | undefined,
   generation = 0;
 let lastEventId = 0n;
@@ -170,15 +142,8 @@ const inputStatus = computed(() => {
   return result;
 });
 const selectedRun = ref("");
-const timeline = computed(() => conversationTimeline(task.value?.messages || [], task.value?.events || []));
+const timeline = computed(() => conversationTimeline(task.value?.messages || [], task.value?.events || [], tools.value));
 const hasCurrentFrames = computed(() => [...messageFrames(task.value?.events || []).values()].some(frame => frame.runId === task.value?.agent_state?.runId));
-const lastUserIndex = computed(
-  () =>
-    task.value?.messages.reduce(
-      (last, message, index) => (message.role === "user" ? index : last),
-      -1,
-    ) ?? -1,
-);
 const runs = computed(() => {
   const history = new Map<string, ExecutionState>();
   for (const event of task.value?.events || [])
@@ -221,52 +186,14 @@ function openReviewFile(id: string) {
   const file = task.value?.files.find(file => file.id === id);
   if (task.value && file) artifacts.open(task.value.id, file);
 }
-const tools = computed(() => {
-  const records = new Map<string, AgentToolView>();
-  for (const event of task.value?.events || []) {
-    const data = event.data;
-    if (
-      displayedState.value?.runId &&
-      data.runId !== displayedState.value.runId
-    )
-      continue;
-    const key = `${data.runId || ""}:${data.id}`;
-    if (
-      ["tool_start", "tool_prepare"].includes(event.type) &&
-      !["update_plan", "finish_task"].includes(data.name)
-    )
-      records.set(key, {
-        ...data,
-        preparing: event.type === 'tool_prepare',
-        id: key,
-        label: toolLabels[data.name] || data.name,
-        changes: [],
-      });
-    const record = records.get(key);
-    if (!record) continue;
-    if (event.type === "tool_end") record.done = data;
-    if (event.type === "tool_update") record.progress = data.output;
-    if (event.type === "file_change") record.changes!.push(data.change);
-  }
-  const values = [...records.values()];
-  const question = displayedState.value?.question;
-  if (
-    displayedState.value?.outcome === "waiting" &&
-    question?.kind === "permission"
-  ) {
-    const pendingTool = [...values]
-      .reverse()
-      .find((record) => record.name === question.tool);
-    if (pendingTool) pendingTool.awaitingApproval = true;
-  }
-  return values;
-});
+const tools = computed(() => agentTools(task.value?.events || [], task.value?.agent_state ? [task.value.agent_state] : []));
 function closeStream() {
   source?.close();
   source = undefined;
 }
 async function load() {
   const current = ++generation;
+  scrolling.reset();
   closeStream();
   task.value = null;
   contextBusy.value = false;
@@ -310,7 +237,7 @@ async function load() {
       .join("");
     if (running.value) connect(detail.events.at(-1)?.id || "0", current);
     await nextTick();
-    if (scroll.value) scroll.value.scrollTop = scroll.value.scrollHeight;
+    scrolling.jumpToBottom();
   } catch (e) {
     if (current === generation) error.value = (e as Error).message;
   }
@@ -347,12 +274,6 @@ function connect(after: string, current = generation) {
     const value: TaskEvent = JSON.parse(event.data);
     if (BigInt(value.id) <= lastEventId) return;
     lastEventId = BigInt(value.id);
-    const nearBottom =
-      !scroll.value ||
-      scroll.value.scrollHeight -
-        scroll.value.scrollTop -
-        scroll.value.clientHeight <
-        140;
     if (value.type !== "delta") task.value.events.push(value);
     artifacts.event(task.value.id, value);
     if (value.type === "execution") task.value.agent_state = value.data;
@@ -396,21 +317,7 @@ function connect(after: string, current = generation) {
       }
     }
     await nextTick();
-    if (nearBottom && scroll.value) {
-      if (["delta", "assistant", "state"].includes(value.type))
-        scroll.value.scrollTop = scroll.value.scrollHeight;
-      else if (running.value) {
-        const card = scroll.value.querySelector(".agent-activity");
-        if (card)
-          scroll.value.scrollTop = Math.max(
-            scroll.value.scrollTop,
-            scroll.value.scrollTop +
-              card.getBoundingClientRect().bottom -
-              scroll.value.getBoundingClientRect().bottom +
-              16,
-          );
-      }
-    }
+    scrolling.follow();
   });
 }
 async function send(
@@ -456,7 +363,7 @@ async function steer() {
   try {
     await post(`/tasks/${task.value.id}/steer`, {
       prompt: steering.value,
-      mode: steeringMode.value,
+      mode: "steer",
       idempotencyKey: steeringKey,
     });
     if (current !== generation || task.value?.id !== id) return;
@@ -469,11 +376,7 @@ async function steer() {
     });
     steering.value = "";
     steeringKey = crypto.randomUUID();
-    zelos.notify(
-      steeringMode.value === "steer"
-        ? "补充要求已排入当前任务"
-        : "已排入后续处理",
-    );
+    zelos.notify("补充要求已发送，等待处理");
   } catch (e) {
     zelos.fail(e);
   } finally {
@@ -572,9 +475,8 @@ onBeforeUnmount(() => {
         ><span v-if="task" class="task-status" :data-status="task.status">{{
           statusLabel(task.status)
         }}</span>
+        <span v-if="task" class="task-workspace-label" :title="`${workspaceLabel} · ${currentWorkspace?.execution_target === 'desktop' ? '本机目录' : '云端工作空间'}`"><Icon :name="currentWorkspace?.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="13" /><span>{{ workspaceLabel }}</span><small v-if="currentWorkspace?.execution_target === 'desktop' && currentWorkspace.online === false">离线</small></span>
         <div class="flex-1" />
-        <AgentContextPanel v-if="task" :key="'context-'+task.id" :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :read-only="task.readOnly"
-          :refresh-key="task.events.filter(e=>['agent_compaction','context_compaction','state'].includes(e.type)).at(-1)?.id" @busy="contextBusy=$event" @changed="refreshInputs" />
         <button
           class="icon-button"
           title="成果面板 Ctrl+Shift+B"
@@ -606,8 +508,8 @@ onBeforeUnmount(() => {
           <Icon name="Trash2" />
         </button>
       </header>
-      <div ref="scroll" class="conversation-scroll">
-        <div class="conversation-content">
+      <div ref="scroll" class="conversation-scroll" tabindex="0" aria-label="对话内容" @scroll.passive="scrolling.onScroll" @wheel.passive="scrolling.onWheel" @keydown="scrolling.onKeydown">
+        <div ref="scrollContent" class="conversation-content">
           <div v-if="error" class="inline-error" role="alert">
             {{ error
             }}<Button
@@ -619,10 +521,18 @@ onBeforeUnmount(() => {
           <p v-else-if="!task" class="muted">正在加载任务…</p>
           <template v-if="task">
             <template
-              v-for="{message,frame,persisted} in timeline"
+              v-for="{message,frame,persisted,tool} in timeline"
               :key="message.id"
             >
+              <ToolExecutionRow
+                v-if="tool"
+                class="legacy-tool-call"
+                :tool="tool"
+                :running="running && tool.runId === task.agent_state?.runId"
+              />
               <ConversationMessage
+                v-else
+                :tools="tools"
                 :message="message"
                 :frame="frame"
                 :running="running && frame?.runId === task.agent_state?.runId"
@@ -646,20 +556,6 @@ onBeforeUnmount(() => {
                 :busy="replayingMessage === message.id"
                 @replay="replayMessage"
               />
-              <AgentProgress
-                v-if="message.id === task.messages[lastUserIndex]?.id"
-                :key="task.id"
-                :state="displayedState"
-                :running="displayedRunning"
-                :queued="task.status === 'queued' && displayedRunning"
-                :tools="tools"
-                :skill-resources="skillResources"
-                :document-reviews="documentReviews"
-                @open-file="openReviewFile"
-                :runs="runs"
-                :selected-run="selectedRun"
-                @select-run="selectedRun = $event"
-              />
             </template>
             <div
               v-if="liveText && !hasCurrentFrames"
@@ -673,12 +569,11 @@ onBeforeUnmount(() => {
               </div>
               <MarkdownText :text="liveText" :streaming="running" />
             </div>
-            <AgentProgress
-              v-if="lastUserIndex < 0"
+            <AgentRunDetails
+              :key="task.id"
               :state="displayedState"
               :running="displayedRunning"
               :queued="task.status === 'queued' && displayedRunning"
-              :tools="tools"
               :skill-resources="skillResources"
               :document-reviews="documentReviews"
               @open-file="openReviewFile"
@@ -745,35 +640,51 @@ onBeforeUnmount(() => {
           </template>
         </div>
       </div>
+      <div class="conversation-scroll-actions">
+        <Transition name="jump-bottom">
+          <button v-if="showJump" class="jump-to-bottom" type="button" aria-label="滚动到底部" @click="scrolling.jumpToBottom">
+            <Icon name="ArrowUp" :size="15" class="jump-arrow" />回到底部
+          </button>
+        </Transition>
+      </div>
       <div
         v-if="task && !task.readOnly && task.status !== 'waiting'"
         class="bottom-composer"
       >
-        <form v-if="running" class="agent-steering" @submit.prevent="steer">
-          <textarea
-            v-model="steering"
-            aria-label="补充执行要求"
-            placeholder="任务还在进行，可以补充要求…"
-            maxlength="8000"
-            rows="2"
-            :disabled="steeringBusy"
+        <div v-if="running" class="composer compact embedded">
+          <form class="agent-steering" @submit.prevent="steer">
+            <textarea
+              v-model="steering"
+              aria-label="补充执行要求"
+              placeholder="任务还在进行，可以补充要求…"
+              maxlength="8000"
+              rows="2"
+              :disabled="steeringBusy"
+            />
+            <div>
+              <div class="flex-1" />
+              <AgentContextPanel :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :refresh-key="task.events.filter(e=>['agent_compaction','context_compaction','state'].includes(e.type)).at(-1)?.id" @busy="contextBusy=$event" @changed="refreshInputs" />
+              <span class="running-model" :title="zelos.settings.model"><BrandMark :size="15" />{{ zelos.settings.model }}</span>
+              <button type="button" class="steering-stop" @click="cancel">
+                <Icon name="Square" :size="11" />停止</button
+              ><Button
+                type="submit"
+                size="sm"
+                :disabled="
+                  !steering.trim() || steeringBusy || task.status === 'queued'
+                "
+                ><Icon name="ArrowUp" :size="14" />补充要求</Button
+              >
+            </div>
+          </form>
+          <ComposerFooter
+            :workspace-id="task.workspace_id || ''"
+            :workspace="currentWorkspace"
+            :permission-mode="task.permission_mode || 'default'"
+            locked
+            disabled
           />
-          <div>
-            <select v-model="steeringMode" aria-label="补充指令时机">
-              <option value="steer">当前步骤后处理</option>
-              <option value="followUp">本轮结束后处理</option></select
-            ><button type="button" class="steering-stop" @click="cancel">
-              <Icon name="Square" :size="11" />停止</button
-            ><Button
-              type="submit"
-              size="sm"
-              :disabled="
-                !steering.trim() || steeringBusy || task.status === 'queued'
-              "
-              ><Icon name="ArrowUp" :size="14" />补充要求</Button
-            >
-          </div>
-        </form>
+        </div>
         <Composer
           :task-id="task.id"
           v-else
@@ -782,12 +693,21 @@ onBeforeUnmount(() => {
           embedded
           :project-id="task.project_id"
           :workspace-id="task.workspace_id"
+          :workspace="currentWorkspace"
           :permission-mode="task.permission_mode"
           :disabled="running || contextBusy || pending || !!inactiveWorkspace"
           placeholder="继续提问或补充要求…"
           @submit="send"
-        />
+        >
+          <template #before-model>
+            <AgentContextPanel :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :refresh-key="task.events.filter(e=>['agent_compaction','context_compaction','state'].includes(e.type)).at(-1)?.id" @busy="contextBusy=$event" @changed="refreshInputs" />
+          </template>
+        </Composer>
         <p class="ai-disclaimer">内容由 AI 生成，请仔细甄别</p>
+      </div>
+      <div v-else-if="task" class="conversation-readonly-meta">
+        <AgentContextPanel :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :read-only="task.readOnly" @busy="contextBusy=$event" @changed="refreshInputs" />
+        <span class="running-model"><BrandMark :size="15" />{{ zelos.settings.model }}</span>
       </div>
     </section>
     <ArtifactPanel
@@ -821,6 +741,21 @@ onBeforeUnmount(() => {
   >
 </template>
 <style scoped>
+.conversation-scroll-actions { position: relative; flex-shrink: 0; height: 0; z-index: 5; display: flex; justify-content: center; }
+.jump-to-bottom { position: absolute; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--wb-line); border-radius: 99px; background: var(--wb-surface); color: var(--wb-secondary); box-shadow: 0 3px 14px #0000000b; font-size: 11px; transition: color .15s, box-shadow .15s; }
+.jump-to-bottom:hover { color: var(--wb-text); box-shadow: 0 4px 18px #00000014; }
+.jump-to-bottom:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 3px; }
+.jump-arrow { transform: rotate(180deg); }
+.jump-bottom-enter-active,.jump-bottom-leave-active { transition: opacity .16s, transform .16s; }
+.jump-bottom-enter-from,.jump-bottom-leave-to { opacity: 0; transform: translateY(5px); }
+.running-model { display: inline-flex; align-items: center; gap: 5px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wb-secondary); font-size: 11px; }
+.conversation-readonly-meta { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 8px 24px 14px; }
+@media(prefers-reduced-motion:reduce) { .jump-bottom-enter-active,.jump-bottom-leave-active { transition: none; } }
+.task-workspace-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex-shrink: 1; max-width: 180px; color: var(--wb-tertiary); font-size: 11px; }
+.task-workspace-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-workspace-label > svg, .task-workspace-label > small { flex-shrink: 0; }
+.task-workspace-label > small { color: var(--destructive); font-size: 10px; }
+@media (max-width: 700px) { .task-workspace-label { max-width: 100px; } }
 .conversation-scroll {
   min-height: 0;
   padding-bottom: 20px;
@@ -854,16 +789,9 @@ onBeforeUnmount(() => {
 .agent-steering > div {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   margin-top: 6px;
-}
-.agent-steering select {
-  background: transparent;
-  color: var(--wb-tertiary);
-  border: 0;
-  font-size: 11px;
-  max-width: 50%;
-  margin-right: auto;
 }
 .steering-stop {
   display: flex;

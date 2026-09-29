@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+  <title>Zelos · 本机授权</title>
+  <link rel="stylesheet" href="approval.css" />
+  <script src="approval-page.js" defer></script>
+</head>
+<body>
+  <header><span class="wordmark"><img src="assets/icon.png" alt="" />Zelos</span><button id="close" class="close" type="button" aria-label="取消授权"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg></button></header>
+  <main>
+    <div class="heading-icon"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6l-8-3Z" /><path d="m8.5 11.5 2.5 2.5 4.5-4.5" /></svg></div>
+    <h1 id="title">打开本地文件夹</h1>
+    <p id="subtitle" class="subtitle">授权后，Zelos 可以在此文件夹中处理任务。</p>
+    <section class="folder" aria-label="授权目录"><svg viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z" /></svg><div><strong id="folder-name">正在读取目录…</strong><p id="folder-path"></p></div><span class="local-tag">本机</span></section>
+    <div id="folder-permissions" class="permissions">
+      <div><svg viewBox="0 0 24 24"><path d="M14 3H5v18h14V8l-5-5ZM14 3v5h5M8 12h8M8 16h6" /></svg><p><b>读取和修改文件</b><span>文件保留在本机，命令执行仍会单独询问。</span></p></div>
+      <div><svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 0-10 6 6 0 0 1 11-1 5.5 5.5 0 0 1 0 11H7Z" /></svg><p><b>按需提供任务上下文</b><span>处理所需的文件片段和工具结果会发送到云端。</span></p></div>
+    </div>
+    <section id="command-section" hidden><div class="command-label"><span id="command-label">待执行命令</span><span>仅本次</span></div><pre id="command" tabindex="0"></pre><p class="command-warning">使用当前系统账号权限，可能访问此目录以外的文件和网络。</p></section>
+    <p id="error" role="alert" hidden></p>
+  </main>
+  <footer><p id="footer-note">可在「设备与连接」中随时撤销授权。</p><div class="actions"><button id="cancel" type="button" autofocus>取消</button><button id="allow" class="primary" type="button" disabled>授权并打开</button></div></footer>
+</body>
+</html>

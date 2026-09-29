@@ -4,6 +4,7 @@ const { cloudUrl, testConnection, createConnectionSettings } = require('./connec
 const { pathToFileURL } = require('node:url');
 const { prepareFile, performFileAction } = require('./file-actions.cjs');
 const { createExecution } = require('./execution.cjs');
+const { createApprovals } = require('./approval.cjs');
 const { createOfficeRuntime } = require('./office-runtime.cjs');
 const { spawn } = require('node:child_process');
 const { join, resolve } = require('node:path');
@@ -40,7 +41,9 @@ ipcMain.handle('artifact:file-action', async (event, id, action) => {
 });
 const resources = app.isPackaged ? process.resourcesPath : join(__dirname, '.stage');
 const webRoot = app.isPackaged ? join(resources, 'web') : resolve(__dirname, '../web/dist');
-const execution = createExecution({ dataRoot, resources, win: () => win, origin: () => origin, dialog, log, renderPreview: createPreviewRenderer({ BrowserWindow, session }) });
+const development = !app.isPackaged && process.env.ZELOS_DEV_NODE ? { node: resolve(process.env.ZELOS_DEV_NODE), service: resolve(__dirname, '../server') } : undefined;
+const approvals = createApprovals({ BrowserWindow, ipcMain, parent: () => win, fontRoot: join(app.isPackaged ? webRoot : resolve(__dirname, '../web/public'), 'fonts/pingfang'), log });
+const execution = createExecution({ dataRoot, resources, development, approve: (details, signal) => approvals.request(details, signal), win: () => win, origin: () => origin, dialog, log, renderPreview: createPreviewRenderer({ BrowserWindow, session }) });
 const officeRuntime = createOfficeRuntime(dataRoot);
 for (const [name, handler] of Object.entries({ status: () => officeRuntime.status(), cancel: () => officeRuntime.cancel(), install: async () => {
   if (!(await officeRuntime.status()).ready) {
@@ -128,6 +131,7 @@ async function showFailure(error) {
   if (stopping) return;
   log(`Startup failure: ${error.stack || error.message}`);
   startupError = error.message;
+  if (development && process.connected) process.send({ type: 'zelos-launcher-error', message: error.message });
   await execution.stop();
   if (win && !win.isDestroyed()) { await win.loadFile(join(__dirname, 'connection.html')); win.show(); }
 }
@@ -217,6 +221,7 @@ function createWindow() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
+  if (development) process.on('message', message => { if (message?.type === 'zelos-launcher-stop') app.quit(); });
   if (process.env.ZELOS_SMOKE_TEST === '1' && process.env.ZELOS_USER_DATA)
     process.on('message', message => { if (message?.type === 'smoke-stop') app.quit(); });
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
@@ -226,6 +231,7 @@ else {
     event.preventDefault();
     if (stopping) return;
     stopping = true;
+    approvals.close();
     void Promise.all([execution.stop(), officeRuntime.stop()]).then(() => stopBackend()).finally(() => { stopped = true; app.quit(); });
   });
   app.whenReady().then(async () => {
@@ -237,6 +243,7 @@ else {
     await testConnection(origin);
     await win.loadURL(origin);
     log(`Window loaded (${configured ? 'cloud' : 'local'})`);
+    if (development && process.connected) process.send({ type: 'zelos-launcher-ready', origin });
     if (process.env.ZELOS_SMOKE_TEST === '1') {
       // Only a dedicated temporary profile is eligible for automated package smoke tests.
       if (!process.env.ZELOS_USER_DATA) throw new Error('Smoke tests require an isolated profile');

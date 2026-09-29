@@ -1,3 +1,4 @@
+import { defaultContextWindow } from "./agent-policy.js";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -31,7 +32,7 @@ export async function createModelRuntime(
         reasoning: config.options?.reasoning || false,
         input: config.options?.vision ? ["text", "image"] : ["text"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: config.options?.contextWindow || 64000,
+        contextWindow: config.options?.contextWindow || defaultContextWindow,
         maxTokens,
       },
     ],

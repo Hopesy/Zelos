@@ -2,7 +2,6 @@
 import { computed, ref, watch } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
-import { useRouter } from "vue-router";
 import { canUseWorkspace, workspaceState } from "@/lib/workspaces";
 import {
   Popover,
@@ -10,52 +9,68 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type { Workspace } from "@/stores/zelos";
+import Modal from "../Modal.vue";
 const props = defineProps<{
   modelValue: string;
   open: boolean;
   disabled?: boolean;
   locked?: boolean;
+  workspace?: Workspace | null;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: string];
   "update:open": [value: boolean];
 }>();
-const router = useRouter(), zelos = useZelos(),
+const zelos = useZelos(),
   query = ref(""),
   dialog = ref(false),
   name = ref(""),
   busy = ref(false),
   error = ref("");
-const folderInput = ref<HTMLInputElement | null>(null),
-  folderFiles = ref<File[]>([]);
 const desktop = window.zelosDesktop?.execution;
+const localPaths = ref<Record<string, string>>({});
+const cloudUnavailable = ref("");
+let capabilityVersion = 0;
 async function localFolder() {
   emit("update:open", false);
-  if (!zelos.requireLogin() || !desktop || busy.value) return;
+  if (props.disabled || props.locked || busy.value || !desktop || !zelos.requireLogin()) return;
   busy.value = true;
   const owner = zelos.user?.id;
   try {
     const workspace = await desktop.chooseWorkspace();
     if (owner !== zelos.user?.id) return;
-    if (workspace) { zelos.workspaces.unshift(workspace); select(workspace.id); zelos.notify("已授权本机工作空间，文件在本机执行"); }
-  } catch (error) { zelos.notify((error as Error).message); }
-  finally { busy.value = false; }
-}
-async function revokeLocal() {
-  if (!selected.value || !desktop) return;
-  try { await desktop.revokeWorkspace(selected.value.id); select(""); zelos.workspaces = await api<Workspace[]>("/workspaces"); zelos.notify("已撤销本机目录授权"); }
-  catch (error) { zelos.notify((error as Error).message); }
+    if (workspace) { zelos.setWorkspaces([...zelos.workspaces.filter(space => space.id !== workspace.id), workspace]); select(workspace.id); zelos.notify("已打开本地文件夹"); }
+  } catch (error) { if (owner === zelos.user?.id) zelos.notify((error as Error).message); }
+  finally { if (owner === zelos.user?.id) busy.value = false; }
 }
 const selected = computed(() =>
-  zelos.workspaces.find((space) => space.id === props.modelValue),
+  zelos.workspaces.find((space) => space.id === props.modelValue) || props.workspace,
 );
+const label = computed(() => selected.value?.name || (props.modelValue ? '工作空间不可用' : props.locked ? '历史任务空间' : '选择工作空间'));
+watch(() => [props.open, selected.value?.execution_target, zelos.user?.id], async () => {
+  const version = ++capabilityVersion;
+  cloudUnavailable.value = "";
+  if (!props.open || !zelos.authenticated || selected.value?.execution_target === "desktop") return;
+  try {
+    const status = await api<{sandbox: {available: boolean}}>("/capabilities");
+    if (version === capabilityVersion && !status.sandbox.available) cloudUnavailable.value = "文件读写仍可用，代码执行、预览和文档转换暂不可用。";
+  } catch { /* Connection errors are handled by the task and account surfaces. */ }
+});
+const unavailable = computed(() => selected.value && !canUseWorkspace(selected.value) ? workspaceState(selected.value) : selected.value?.execution_target === 'desktop' && selected.value.online === false ? '离线' : '');
+const spaceTitle = (space?: Workspace) => space ? [space.name, space.execution_target === 'desktop' ? '本机目录' : '云端工作空间', localPaths.value[space.id]].filter(Boolean).join('\n') : label.value;
 const filtered = computed(() =>
   zelos.workspaces.filter((space) =>
     canUseWorkspace(space) && space.name
       .toLocaleLowerCase()
       .includes(query.value.trim().toLocaleLowerCase()),
-  ),
+  ).sort((a,b) => Number(!!b.is_default) - Number(!!a.is_default)),
 );
+watch(() => [props.open, props.modelValue, zelos.user?.id], async () => {
+  localPaths.value = {};
+  if (!desktop || !zelos.user) return;
+  const owner = zelos.user.id;
+  try { const status = await desktop.status(); if (zelos.user?.id === owner) localPaths.value = Object.fromEntries((status.workspaces || []).map(space => [space.id, space.path])); } catch { /* Paths are optional display metadata. */ }
+}, {immediate:true});
 watch(
   () => props.open,
   (open) => {
@@ -67,9 +82,10 @@ watch(
   () => zelos.user?.id,
   () => {
     dialog.value = false;
-    folderFiles.value = [];
     name.value = "";
     error.value = "";
+    busy.value = false;
+    localPaths.value = {};
     emit("update:open", false);
   },
 );
@@ -79,74 +95,27 @@ function select(value: string) {
 }
 function create() {
   emit("update:open", false);
-  if (!zelos.requireLogin()) return;
+  if (props.disabled || props.locked || busy.value || !zelos.requireLogin()) return;
   name.value = "";
   error.value = "";
-  folderFiles.value = [];
-  dialog.value = true;
-}
-function chooseFolder() {
-  emit("update:open", false);
-  if (zelos.requireLogin()) folderInput.value?.click();
-}
-function readFolder(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const files = Array.from(input.files || []);
-  input.value = "";
-  if (!files.length) return;
-  folderFiles.value = files;
-  name.value = files[0]!.webkitRelativePath.split("/")[0] || "导入的文件夹";
-  error.value =
-    files.length > 100 ||
-    files.some((file) => file.size > 20 * 1024 * 1024) ||
-    files.reduce((sum, file) => sum + file.size, 0) > 50 * 1024 * 1024
-      ? "最多导入 100 个文件，单个文件不超过 20 MB，合计不超过 50 MB。请选择更小的文件夹。"
-      : "";
   dialog.value = true;
 }
 async function save() {
-  if (busy.value || !name.value.trim()) return;
+  if (props.disabled || props.locked || busy.value || !name.value.trim() || !zelos.requireLogin()) return;
   const owner = zelos.user?.id;
   busy.value = true;
   error.value = "";
   try {
-    let workspace: Workspace;
-    if (folderFiles.value.length) {
-      const body = new FormData();
-      body.append("name", name.value.trim());
-      body.append(
-        "paths",
-        JSON.stringify(
-          folderFiles.value.map((file) =>
-            file.webkitRelativePath.split("/").slice(1).join("/"),
-          ),
-        ),
-      );
-      folderFiles.value.forEach((file, index) =>
-        body.append("file_" + index, file),
-      );
-      workspace = await api<Workspace>("/workspaces/import", {
-        method: "POST",
-        body,
-      });
-    } else
-      workspace = await post<Workspace>("/workspaces", {
-        name: name.value.trim(),
-      });
+    const workspace = await post<Workspace>("/workspaces", { name: name.value.trim() });
     if (owner !== zelos.user?.id) return;
-    zelos.workspaces.unshift(workspace);
+    zelos.setWorkspaces([...zelos.workspaces, workspace]);
     select(workspace.id);
     dialog.value = false;
-    zelos.notify(
-      folderFiles.value.length
-        ? "文件夹已导入，后续任务可复用这些文件"
-        : "工作空间已创建并选中",
-    );
-    folderFiles.value = [];
+    zelos.notify("云端工作空间已创建并选中");
   } catch (e) {
-    error.value = (e as Error).message;
+    if (owner === zelos.user?.id) error.value = (e as Error).message;
   } finally {
-    busy.value = false;
+    if (owner === zelos.user?.id) busy.value = false;
   }
 }
 </script>
@@ -158,11 +127,9 @@ async function save() {
         class="composer-footer-control"
         aria-label="选择工作空间"
         :disabled="disabled"
-        :title="selected?.name"
+        :title="spaceTitle(selected)"
       >
-        <Icon name="Folder" :size="16" /><span>{{
-          selected ? selected.name + (!canUseWorkspace(selected) ? ' · ' + workspaceState(selected) : '') : (locked ? "任务工作空间" : "选择工作空间")
-        }}</span
+        <Icon :name="selected?.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="16" /><span class="workspace-current-name">{{ label }}</span><small v-if="unavailable" class="workspace-current-state">{{ unavailable }}</small
         ><Icon name="ChevronDown" :size="11" class="composer-chevron" />
       </button>
     </PopoverTrigger>
@@ -178,9 +145,10 @@ async function save() {
           {{
             selected
               ? "当前对话使用「" + selected.name + "」。"
-              : "当前对话使用独立任务空间。"
+              : "此历史对话保留原有目录。"
           }}新建任务时可以选择其他工作空间。
         </p>
+        <p v-if="selected && localPaths[selected.id]" class="workspace-path">{{ localPaths[selected.id] }}</p>
       </template>
       <template v-else>
         <div class="workspace-search">
@@ -204,14 +172,14 @@ async function save() {
             :key="space.id"
             type="button"
             class="composer-menu-item"
-            :aria-pressed="modelValue === space.id"
+            :aria-pressed="selected?.id === space.id"
             @click="select(space.id)"
           >
-            <Icon :name="space.execution_target === 'desktop' ? 'Monitor' : 'Folder'" :size="16" /><span :title="space.name">{{
+            <Icon :name="space.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="16" /><span class="workspace-option-name" :title="spaceTitle(space)">{{
               space.name
             }}</span
-            ><small class="workspace-location" :class="{ offline: space.execution_target === 'desktop' && !space.online }">{{ space.execution_target === 'desktop' ? (space.online ? '本机 · 在线' : '本机 · 离线') : '云端' }}</small><Icon
-              v-if="modelValue === space.id"
+            ><small v-if="space.is_default" class="workspace-default-badge">默认</small><small class="workspace-location" :class="{ offline: space.execution_target === 'desktop' && !space.online }">{{ space.execution_target === 'desktop' ? (space.online ? '本机' : '本机 · 离线') : '云端' }}</small><Icon
+              v-if="selected?.id === space.id"
               name="Check"
               :size="14"
               class="workspace-check"
@@ -226,43 +194,22 @@ async function save() {
           </p>
         </div>
         <div class="composer-menu-divider" />
+        <button type="button" class="composer-menu-item" :disabled="busy" @click="create">
+          <Icon name="Plus" :size="16" />新建工作空间
+        </button>
         <button v-if="desktop" type="button" class="composer-menu-item" :disabled="busy" @click="localFolder">
-          <Icon name="Monitor" :size="16" />选择本机工作目录
+          <Icon name="Folder" :size="16" />打开本地文件夹
         </button>
-        <button v-if="desktop && selected?.execution_target === 'desktop'" type="button" class="composer-menu-item" @click="revokeLocal"><Icon name="ShieldCheck" :size="16" />撤销本机目录授权</button>
-        <button type="button" class="composer-menu-item" @click="create">
-          <Icon name="Plus" :size="16" />新建云端工作空间
-        </button>
-        <button type="button" class="composer-menu-item" @click="chooseFolder">
-          <Icon name="FolderUp" :size="16" />上传文件夹到云端
-        </button>
-        <template v-if="modelValue"
-          ><div class="composer-menu-divider" />
-          <button type="button" class="composer-menu-item" @click="select('')">
-            <Icon name="X" :size="16" />不使用工作空间
-          </button></template
-        >
       </template>
-      <div class="composer-menu-divider" />
-      <button type="button" class="composer-menu-item" @click="emit('update:open', false); router.push('/workspaces')"><Icon name="Folder" :size="16" />管理工作空间<span v-if="selected && !canUseWorkspace(selected)" class="workspace-location">{{ workspaceState(selected) }}</span></button>
+      <div v-if="cloudUnavailable" class="workspace-runtime-note" role="status">
+        <Icon name="Info" :size="14" /><div><b>云端执行环境未就绪</b><p>{{ cloudUnavailable }}</p><p v-if="desktop">可在新建任务时打开本地文件夹，使用本机工具。</p></div>
+      </div>
     </PopoverContent>
   </Popover>
-  <input
-    ref="folderInput"
-    type="file"
-    webkitdirectory
-    multiple
-    hidden
-    @change="readFolder"
-  />
   <Modal
     :open="dialog"
-    :title="folderFiles.length ? '导入本地文件夹' : '新建工作空间'"
-    :description="
-      folderFiles.length
-        ? '上传文件夹的副本到云端工作空间，保留目录结构。本地文件不会被修改。'
-        : '把同一项工作的文件保存在一起，在不同任务中继续使用。'
-    "
+    title="新建工作空间"
+    description="创建云端工作空间，在不同任务间复用文件。"
     @update:open="!busy && (dialog = $event)"
   >
     <form class="workspace-create-form" @submit.prevent="save">
@@ -270,34 +217,11 @@ async function save() {
         >工作空间名称<Input
           v-model="name"
           autofocus
+          required
           maxlength="80"
           :disabled="busy"
           placeholder="例如：产品网站"
       /></label>
-      <div v-if="folderFiles.length" class="workspace-import-summary">
-        <span
-          >{{ folderFiles.length }} 个文件 ·
-          {{
-            (
-              folderFiles.reduce((sum, file) => sum + file.size, 0) /
-              1024 /
-              1024
-            ).toFixed(1)
-          }}
-          MB</span
-        >
-        <ul>
-          <li
-            v-for="file in folderFiles.slice(0, 6)"
-            :key="file.webkitRelativePath"
-          >
-            {{ file.webkitRelativePath }}
-          </li>
-        </ul>
-        <small v-if="folderFiles.length > 6"
-          >以及其他 {{ folderFiles.length - 6 }} 个文件</small
-        >
-      </div>
       <p v-if="error" role="alert" class="workspace-form-error">{{ error }}</p>
       <div class="modal-actions">
         <Button
@@ -308,27 +232,24 @@ async function save() {
           >取消</Button
         ><Button
           type="submit"
-          :disabled="
-            busy ||
-            !name.trim() ||
-            folderFiles.length > 100 ||
-            folderFiles.some((file) => file.size > 20 * 1024 * 1024) ||
-            folderFiles.reduce((sum, file) => sum + file.size, 0) >
-              50 * 1024 * 1024
-          "
-          >{{
-            busy
-              ? "正在保存…"
-              : folderFiles.length
-                ? "导入并使用"
-                : "创建并使用"
-          }}</Button
+          :disabled="busy || !name.trim()"
+          >{{ busy ? "正在创建…" : "创建并使用" }}</Button
         >
       </div>
     </form>
   </Modal>
 </template>
 <style scoped>
+.workspace-current-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-current-state { font-size: 10px; color: var(--destructive); white-space: nowrap; }
+.workspace-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-default-badge { flex-shrink: 0; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--z-hover-soft); color: var(--wb-tertiary); }
+.workspace-path { margin: 0 10px 10px; font-size: 11px; color: var(--wb-tertiary); overflow-wrap: anywhere; }
 .workspace-location { margin-left: auto; white-space: nowrap; font-size: 10px; color: var(--muted-foreground); }
 .workspace-location.offline { color: #b17b38; }
+.workspace-runtime-note { display: flex; align-items: flex-start; gap: 7px; margin: 6px; padding: 10px; border-radius: 7px; background: var(--wb-panel); color: var(--wb-secondary); }
+.workspace-runtime-note > :first-child { flex-shrink: 0; margin-top: 2px; }
+.workspace-runtime-note b { font-size: 11px; font-weight: 500; }
+.workspace-runtime-note p { font-size: 11px; line-height: 1.7; margin-top: 3px; color: var(--wb-tertiary); }
+@media (max-width: 600px) { .workspace-current-name { max-width: 105px; } }
 </style>

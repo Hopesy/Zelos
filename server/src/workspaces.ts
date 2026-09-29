@@ -13,6 +13,7 @@ import { Config } from "./config.js";
 import { workspacePath } from "./workspace.js";
 import { remoteRequest } from "./http.js";
 import { taskWorkspaceRoot, type WorkspaceScope } from "./workspace-catalog.js";
+import { SandboxService } from "./sandbox.js";
 const exec = promisify(execFile);
 const docker = (args: string[], timeout = 15000) =>
   exec("docker", args, {
@@ -34,7 +35,7 @@ export class WorkspacesService {
   private creating = new Map<string, Promise<Workspace>>();
   private cleanup?: NodeJS.Timeout;
   private readonly namespace: string;
-  constructor(@Inject(Config) private config: Config) {
+  constructor(@Inject(Config) private config: Config, @Inject(SandboxService) private sandbox: SandboxService) {
     this.namespace = createHash("sha256")
       .update(config.dataDir)
       .digest("hex")
@@ -115,6 +116,8 @@ export class WorkspacesService {
         throw new ServiceUnavailableException(
           "持续工作空间已达并发上限，请先停止一个预览或稍后重试",
         );
+      const status = await this.sandbox.status();
+      if (!status.available) throw new ServiceUnavailableException(`${status.message} ${status.setupHint}`);
       const base = taskWorkspaceRoot(this.config.dataDir, task);
       await mkdir(base, { recursive: true });
       const target = await workspacePath(base, "environment");

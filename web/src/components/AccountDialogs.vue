@@ -145,8 +145,8 @@ function settings(section: string) {
             :autocomplete="
               creating || recovering ? 'new-password' : 'current-password'
             "
-            placeholder="至少 10 个字符"
-            minlength="10"
+            :placeholder="creating || recovering ? '至少 10 个字符' : '请输入密码'"
+            :minlength="creating || recovering ? 10 : 1"
             maxlength="128"
             required
         /></label>

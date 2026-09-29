@@ -13,8 +13,10 @@ export function agentPolicy(value: unknown): AgentPolicy {
   return parsed.success ? parsed.data : agentPolicySchema.parse({});
 }
 
+export const defaultContextWindow = 1_000_000;
 export const modelOptionsSchema = z.object({
-  contextWindow: z.number().int().min(8192).max(2000000).default(64000),
+  contextWindow: z.number().int().min(8192).max(2000000).default(defaultContextWindow),
+  outputLimit: z.enum(['auto', 'custom']).default('auto'),
   maxOutputTokens: z.number().int().min(256).max(65536).default(4096),
   reasoning: z.boolean().default(false),
   vision: z.boolean().default(false),

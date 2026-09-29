@@ -460,7 +460,7 @@ export class AgentExecution {
     if (this.state.responseIncomplete && this.state.outcome !== "waiting") {
       this.invalidateVerification();
       this.state.outcome = "blocked";
-      this.state.summary = "模型答复达到输出上限，内容尚未完整；可继续任务或调整输出上限";
+      this.state.summary = "模型接口因输出长度限制截断了答复，内容已保留，可继续任务。自动模式不额外限制输出，实际容量仍由模型服务决定。";
     }
     if (!this.state.outcome) {
       if (this.state.tools || this.state.steps.length || !hasAnswer) {

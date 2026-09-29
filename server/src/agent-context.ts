@@ -1,3 +1,4 @@
+import { defaultContextWindow } from "./agent-policy.js";
 import { BadRequestException, ConflictException, Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { open, rename, unlink } from 'node:fs/promises';
@@ -66,7 +67,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       row = await this.db.one('SELECT status,session_path,agent_state FROM tasks WHERE id=$1', [task.id]);
     }
     const current = { ...task, ...row }, operation: Operation | undefined = row?.agent_state?.contextOperation;
-    const model = await this.models.resolve(task.owner_id), secrets = modelSecrets(model), window = model.options?.contextWindow || 64000;
+    const model = await this.models.resolve(task.owner_id), secrets = modelSecrets(model), window = model.options?.contextWindow || defaultContextWindow;
     const busy = contextBusy(operation), executing = ['queued','running'].includes(current.status);
     const value: any = { operation:this.publicOperation(operation), busy, executing, readOnly:task.readOnly,
       model:{ name:model.model, provider:model.provider, contextWindow:window }, canCompact:false, version:null,
@@ -91,7 +92,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
   async start(task: any, request: Request) {
     if (this.closing) throw new ConflictException('服务正在关闭，请稍后再试');
     if (task.project_id) await this.projects.get(task.owner_id, task.project_id, 'write');
-    const model = await this.models.require(task.owner_id), window = model.options?.contextWindow || 64000;
+    const model = await this.models.require(task.owner_id), window = model.options?.contextWindow || defaultContextWindow;
     const accepted = await this.db.transaction(async tx => {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [task.owner_id]);
       const duplicate = (await tx.query("SELECT data FROM events WHERE task_id=$1 AND type='context_compaction' AND data->>'id'=$2 ORDER BY id DESC LIMIT 1", [task.id, request.idempotencyKey])).rows[0];

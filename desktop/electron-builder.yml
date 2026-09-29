@@ -9,6 +9,11 @@ files:
   - desktop/preload.cjs
   - desktop/file-actions.cjs
   - desktop/execution.cjs
+  - desktop/approval.cjs
+  - desktop/approval-preload.cjs
+  - desktop/approval.html
+  - desktop/approval.css
+  - desktop/approval-page.js
   - desktop/preview-renderer.cjs
   - desktop/connection.cjs
   - desktop/connection.html

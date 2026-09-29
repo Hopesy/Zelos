@@ -3,6 +3,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import MarkdownText from "@/components/MarkdownText.vue";
 import MessageBlocks from "@/components/MessageBlocks.vue";
 import type { MessageFrame } from "@/lib/message-frames";
+import type { AgentToolView } from "@/lib/agent-types";
 import { useZelos } from "@/stores/zelos";
 
 const props = defineProps<{
@@ -13,6 +14,7 @@ const props = defineProps<{
   inputStatus?: string;
   frame?: MessageFrame;
   running?: boolean;
+  tools: Map<string, AgentToolView>;
 }>();
 const emit = defineEmits<{
   replay: [
@@ -155,8 +157,8 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
       </template>
     </template>
     <div v-else class="assistant-message">
-      <div class="message-author"><BrandMark :size="23" />{{ frame?.role === 'custom' ? frame.customType || '扩展消息' : 'Zelos' }}</div>
-      <MessageBlocks v-if="frame" :frame="frame" :running="running" />
+      <div class="message-author"><BrandMark :size="23" />{{ frame?.role === 'custom' ? frame.customType || '扩展消息' : 'Zelos' }}<span v-if="running && frame && !frame.final && frame.blocks.at(-1)?.type === 'text'" class="muted">正在回复</span></div>
+      <MessageBlocks v-if="frame" :frame="frame" :running="running" :tools="tools" />
       <MarkdownText v-else :text="message.content" />
       <div class="message-actions" role="group" aria-label="回答操作">
         <button

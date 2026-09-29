@@ -11,18 +11,6 @@
 .zelos-sidebar-brand small {
   padding-left: 26px;
 }
-.mascot {
-  width: 84px;
-  height: 80px;
-  top: -48px;
-  right: 0;
-}
-.mascot img {
-  width: 84px;
-  height: 84px;
-  top: 0;
-  left: 0;
-}
 .about-resources {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

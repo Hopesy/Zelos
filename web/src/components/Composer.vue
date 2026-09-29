@@ -1,7 +1,8 @@
 ﻿<script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import { useRouter } from "vue-router";
-import { useZelos, type PermissionMode } from "@/stores/zelos";
+import { useZelos, type PermissionMode, type Workspace } from "@/stores/zelos";
+import { workspaceIssue } from "@/lib/workspaces";
 import ComposerFooter from "./composer/ComposerFooter.vue";
 import ResourceCommands from "./composer/ResourceCommands.vue";
 import VoiceInput from "./VoiceInput.vue";
@@ -24,6 +25,7 @@ const props = withDefaults(
     disabled?: boolean;
     scheduled?: boolean;
     workspaceId?: string | null;
+    workspace?: Workspace | null;
     taskId?: string;
     permissionMode?: PermissionMode;
   }>(),
@@ -79,6 +81,8 @@ const workspaceId = computed({
     if (!props.embedded) zelos.setComposerWorkspace(id);
   },
 });
+const selectedWorkspace = computed(() => zelos.workspaces.find(space => space.id === workspaceId.value) || props.workspace);
+const workspaceError = computed(() => workspaceId.value && !selectedWorkspace.value ? '所选工作空间不可用，请重新选择。' : workspaceIssue(selectedWorkspace.value || undefined));
 watch(
   () => props.permissionMode,
   (value) => {
@@ -86,7 +90,7 @@ watch(
   },
 );
 const canSend = computed(
-  () => Boolean(prompt.value.trim()) && !busy.value && !props.disabled,
+  () => Boolean(prompt.value.trim()) && !busy.value && !props.disabled && !workspaceError.value,
 );
 async function send() {
   if (!canSend.value) return;
@@ -315,6 +319,7 @@ defineExpose({
           ></template
         >
         <div class="flex-1" />
+        <slot name="before-model" />
         <Popover v-model:open="modelOpen"
           ><PopoverTrigger as-child
             ><button class="model-trigger" aria-label="选择模型">
@@ -390,6 +395,7 @@ defineExpose({
           :disabled="!canSend"
           class="send-button"
           aria-label="发送任务"
+          :title="workspaceError || '发送任务'"
           @click="send"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -408,7 +414,9 @@ defineExpose({
       v-model:permission-mode="permission"
       :disabled="busy || disabled"
       :locked="embedded"
+      :workspace="selectedWorkspace"
     />
+    <p v-if="workspaceError && !scheduled" class="composer-workspace-notice" role="status">{{ workspaceError }}</p>
   </div>
   <AttachmentPicker
     v-model:open="pickerOpen"
@@ -416,3 +424,6 @@ defineExpose({
     @select="attachmentIds = $event"
   />
 </template>
+<style scoped>
+.composer-workspace-notice { margin: 6px 14px 0; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }
+</style>

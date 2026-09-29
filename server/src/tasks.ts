@@ -20,7 +20,7 @@ import { UsageService } from "./usage.js";
 import { ActivityService } from "./activity.js";
 import { WorkspacesService } from "./workspaces.js";
 import { WorkspaceCatalog } from "./workspace-catalog.js";
-import { requireActiveWorkspace } from "./workspace-lifecycle.js";
+import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-lifecycle.js";
 import type { PermissionMode } from "./tool-permissions.js";
 import { inputStateSql, pendingInputSql } from "./agent-input-state.js";
 import { persistedInputs } from "./agent-inputs.js";
@@ -64,7 +64,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   list(owner: string) {
     return this.db.rows(
-      `SELECT ${columns} FROM tasks WHERE ${resourceAccess("tasks", "$1")} ORDER BY created DESC LIMIT 500`,
+      `SELECT ${columns.split(',').map(column => 'tasks.' + column).join(',')},
+        CASE WHEN w.id IS NULL THEN NULL ELSE jsonb_build_object(
+          'id',w.id,'name',w.name,'created',w.created,'is_default',w.is_default,
+          'execution_target',w.execution_target,'device_id',w.device_id,
+          'archived_at',w.archived_at,'deleted_at',w.deleted_at
+        ) END AS workspace
+        FROM tasks LEFT JOIN workspace_catalog w ON w.id=tasks.workspace_id AND w.owner_id=tasks.owner_id
+        WHERE ${resourceAccess("tasks", "$1")} ORDER BY tasks.created DESC LIMIT 500`,
       [owner],
     );
   }
@@ -96,7 +103,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         [id],
       ),
     ]);
-    return { ...task, messages, events, files };
+    // Task access was checked above, including shared project conversations.
+    const workspace = task.workspace_id ? await this.catalog.get(task.owner_id, task.workspace_id) : null;
+    return { ...task, messages, events, files, workspace };
   }
   async create(
     owner: string,
@@ -113,7 +122,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     coalesceScheduled = false,
   ) {
     if (!allowUnconfigured) await this.models.require(owner);
-    if (value.workspaceId) await this.catalog.get(owner, value.workspaceId);
+    const selectedWorkspace = value.workspaceId ? await this.catalog.get(owner, value.workspaceId) : null;
     if (value.projectId)
       await this.projects.get(owner, value.projectId, "write");
     for (const id of value.fileIds || []) await this.files.get(owner, id);
@@ -128,7 +137,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           ).rows[0]
         : null;
       if (existing) return existing;
-      await requireActiveWorkspace(tx, owner, value.workspaceId);
+      if (selectedWorkspace?.execution_target === "desktop" && !selectedWorkspace.device_id)
+        throw new BadRequestException("本机目录授权已撤销，请重新授权或选择其他工作空间");
+      if (selectedWorkspace?.execution_target === "desktop" && !selectedWorkspace.online)
+        throw new BadRequestException("本机设备离线，请打开对应设备上的 Zelos 后再开始任务");
+      const workspaceId = value.workspaceId || (await ensureDefaultWorkspace(tx, owner)).id;
+      await requireActiveWorkspace(tx, owner, workspaceId);
       if (coalesceScheduled && value.scheduleId) {
         const active = (
           await tx.query(
@@ -151,7 +165,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             value.idempotencyKey || null,
             JSON.stringify(value.fileIds || []),
             value.scheduleId ? "schedule" : "manual",
-            value.workspaceId || null,
+            workspaceId,
             value.permissionMode || "default",
           ],
         )
