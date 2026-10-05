@@ -1,18 +1,27 @@
+export interface GeneralPreferences { lockRun: 'off' | 'background' | 'screen'; proxyMode: 'system' | 'direct' | 'manual'; proxyUrl: string; autoStart: boolean; supportsAutoStart: boolean }
 export {};
 export interface OfficeEngineStatus { phase: string; received: number; total: number; ready: boolean; version: string; downloadBytes: number; error?: string }
-export interface ExecutionStatus { online: boolean; phase?: string; error?: string; deviceId?: string; workspaceIds?: string[]; workspaces?: {id:string;name:string;path:string}[]; lastConnected?: string | null; activeCalls?: number }
+export interface ExecutionStatus { online: boolean; phase?: string; error?: string; ownerId?: string; deviceId?: string; workspaceIds?: string[]; workspaces?: {id:string;name:string;path:string}[]; lastConnected?: string | null; activeCalls?: number }
 export interface ConnectionStatus { mode: 'embedded' | 'cloud'; origin: string; configuredMode: 'embedded' | 'cloud'; configuredUrl: string; locked: boolean; environmentUrl: string; pendingRestart: boolean; startupError?: string }
 export interface ConnectionInput { mode: 'embedded' | 'cloud'; url?: string }
 declare global {
   interface Window {
     zelosDesktop?: Readonly<{ platform: string; local: boolean; fileAction: (id: string, action: "open" | "reveal" | "save") => Promise<{ ok: boolean; cancelled?: boolean }>;
+      general?: Readonly<{ status: () => Promise<GeneralPreferences>; save: (value: Partial<GeneralPreferences>) => Promise<GeneralPreferences> }>;
+      openLink?: (url: string, mode: string) => Promise<void>;
+      setTheme?: (theme: string) => Promise<void>;
+      storage?: Readonly<{ status:() => Promise<{appBytes:number;approximate:boolean;diskTotal:number|null;diskAvailable:number|null;configurationDirectory:string;workspaceDirectory:string}>; open:() => Promise<void>; chooseDirectory:() => Promise<{cancelled:boolean;workspaceDirectory?:string}> }>;
+      notifications?: Readonly<{ show:(input:{ownerId:string;notice:import('./lib/notification-delivery').Notice}) => Promise<{shown:boolean}>; reset:() => Promise<void>; onOpen:(callback:(value:{ownerId:string;notice:import('./lib/notification-delivery').Notice}) => void) => () => void }>;
+      resources?: Readonly<{ list: () => Promise<{ items: any[]; errors: { path: string; message: string }[]; skillsDir: string; pluginsDir: string }>; prepare: (id: string) => Promise<any>; installSkill: (id: string) => Promise<{ name: string; id: string; warning?: string }> }>;
       office?: Readonly<{ status: () => Promise<OfficeEngineStatus>; install: () => Promise<OfficeEngineStatus>; cancel: () => Promise<{ cancelled: boolean; message?: string }> }>;
       connection?: Readonly<{ status: () => Promise<ConnectionStatus>; test: (input: ConnectionInput) => Promise<{ ok: boolean; origin: string; latencyMs: number; version: string }>; save: (input: ConnectionInput) => Promise<ConnectionStatus & { saved?: boolean; cancelled?: boolean }>; restart: () => Promise<{ cancelled?: boolean; restarting?: boolean }> }>;
       execution?: Readonly<{
         connect: () => Promise<ExecutionStatus>;
         reconnect?: () => Promise<ExecutionStatus>;
         status: () => Promise<ExecutionStatus>;
-        chooseWorkspace: () => Promise<import("./stores/zelos").Workspace | null>;
+        chooseWorkspace: (workspaceId?: string) => Promise<import("./stores/zelos").Workspace | null>;
+        createWorkspace?: (name:string) => Promise<import('./stores/zelos').Workspace | null>;
+        openWorkspace?: (id:string) => Promise<{ok:boolean}>;
         revokeWorkspace: (id: string) => Promise<void>;
         disconnect: () => Promise<void>;
       }>;

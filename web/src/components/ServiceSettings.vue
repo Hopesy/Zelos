@@ -97,7 +97,7 @@ async function disconnect(item: any) {
     <div class="extension-heading">
       <div>
         <h3>扩展服务</h3>
-        <p class="settings-hint">为联网检索、图片、语音和视频生成配置服务。</p>
+        <p class="settings-hint">联网搜索已内置，可选配 Tavily；图片、语音和视频生成需配置服务。</p>
       </div>
       <Button :disabled="!zelos.authenticated || busy" @click="edit()"
         ><Icon name="Plus" />添加服务</Button
@@ -118,9 +118,9 @@ async function disconnect(item: any) {
       >
     </div>
     <div v-if="!items.length && !editing" class="extension-empty">
-      <Icon name="Plug" :size="28" />
+      <Icon name="Shapes" :size="28" />
       <p>还没有扩展服务</p>
-      <small>网页阅读、OCR 和 PDF 无需供应商密钥。</small>
+      <small>默认联网搜索、网页阅读、OCR 和 PDF 无需填写供应商密钥。</small>
     </div>
     <p class="settings-hint">
       密钥加密存储，不返回浏览器。媒体调用按供应商规则计费；填写该供应商支持的模型
@@ -138,11 +138,15 @@ async function disconnect(item: any) {
             maxlength="80"
             placeholder="例如：我的图像服务" /></label
         ><label
-          >服务类型<select v-model="form.kind">
-            <option v-for="(label, value) in kinds" :key="value" :value="value">
-              {{ label }}
-            </option>
-          </select></label
+          >服务类型<AppSelect
+            v-model="form.kind"
+            :options="[
+              ...Object.entries(kinds).map(([value, label]) => ({
+                value: value,
+                label: String(label).trim(),
+              })),
+            ]"
+          /></label
         ><label
           >API 地址<Input
             v-model="form.baseUrl"

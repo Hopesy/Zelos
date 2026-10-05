@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { asset } from "@/lib/assets";
+import { copyText } from '@/lib/clipboard';
 import {
   Popover,
   PopoverContent,
@@ -20,7 +21,7 @@ function showPanel(panel: NonNullable<typeof zelos.accountPanel>) {
 }
 async function copyId() {
   try {
-    await navigator.clipboard.writeText(zelos.user?.id || "");
+    await copyText(zelos.user?.id || "");
     zelos.notify("用户 ID 已复制");
   } catch {
     zelos.notify("复制失败，请重试");
@@ -94,33 +95,6 @@ async function copyId() {
             查看<Icon name="ChevronRight" :size="12" />
           </button>
         </div>
-        <button
-          class="account-menu-item account-benefit"
-          @click="showPanel('fuel')"
-        >
-          <Icon name="Gift" :size="16" />Zelos加油站<Icon
-            name="ChevronRight"
-            class="ml-auto"
-            :size="12"
-          />
-        </button>
-        <button
-          class="account-menu-item account-benefit"
-          @click="settings('teams')"
-        >
-          <Icon name="Users" :size="16" />邀请成员<span class="account-menu-hint"
-            >团队协作</span
-          ><Icon name="ChevronRight" :size="12" />
-        </button>
-        <button
-          class="account-menu-item account-benefit"
-          @click="showPanel('growth')"
-        >
-          <Icon name="CheckSquare" :size="16" />成长计划<span
-            class="account-menu-hint"
-            >暂未开放</span
-          ><Icon name="ChevronRight" :size="12" />
-        </button>
         <div class="account-menu-separator" />
         <button class="account-menu-item" @click="settings('general')">
           <Icon name="Settings" :size="16" />设置<span class="account-menu-hint"
@@ -129,11 +103,6 @@ async function copyId() {
         </button>
         <button class="account-menu-item" @click="settings('memory')">
           <Icon name="Lightbulb" :size="16" />记忆与进化
-        </button>
-        <button class="account-menu-item" @click="settings('appearance')">
-          <Icon name="Palette" :size="16" />外观<span class="account-menu-hint"
-            >外观上新</span
-          ><Icon name="ChevronRight" :size="12" />
         </button>
         <button class="account-menu-item" @click="showPanel('help')">
           <Icon name="HelpCircle" :size="16" />帮助与反馈

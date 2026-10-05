@@ -122,14 +122,15 @@ function create() {
           </button>
         </div>
         <div class="flex-1" />
-        <SearchBox v-model="query" placeholder="筛选文件名称" /><Button variant="outline" @click="zelos.searchOpen = true"><Icon name="Search" :size="14" />正文检索</Button><select
+        <SearchBox v-model="query" placeholder="筛选文件名称" /><Button variant="outline" @click="zelos.openSearch('产物')"><Icon name="Search" :size="14" />正文检索</Button><AppSelect
           v-model="type"
           aria-label="资料类型"
-        >
-          <option>全部类型</option>
-          <option>文档</option>
-          <option>上传文件</option></select
-        ><FileUploadButton /><Button @click="create"
+          :options="[
+            { value: '全部类型', label: '全部类型' },
+            { value: '文档', label: '文档' },
+            { value: '上传文件', label: '上传文件' },
+          ]"
+        /><FileUploadButton /><Button @click="create"
           ><Icon name="Plus" />新建文档</Button
         >
       </div>

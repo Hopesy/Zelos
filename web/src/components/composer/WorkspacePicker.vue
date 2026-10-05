@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
-import { canUseWorkspace, workspaceState } from "@/lib/workspaces";
+import { canUseWorkspace, workspaceState, workspaceConnection, needsLocalFolder } from "@/lib/workspaces";
 import {
   Popover,
   PopoverContent,
@@ -28,6 +28,7 @@ const zelos = useZelos(),
   busy = ref(false),
   error = ref("");
 const desktop = window.zelosDesktop?.execution;
+const creationTarget = ref('cloud');
 const localPaths = ref<Record<string, string>>({});
 const cloudUnavailable = ref("");
 let capabilityVersion = 0;
@@ -37,9 +38,9 @@ async function localFolder() {
   busy.value = true;
   const owner = zelos.user?.id;
   try {
-    const workspace = await desktop.chooseWorkspace();
+    const workspace = await zelos.chooseLocalWorkspace();
     if (owner !== zelos.user?.id) return;
-    if (workspace) { zelos.setWorkspaces([...zelos.workspaces.filter(space => space.id !== workspace.id), workspace]); select(workspace.id); zelos.notify("已打开本地文件夹"); }
+    if (workspace) { emit('update:modelValue', workspace.id); zelos.notify("已打开本地文件夹"); }
   } catch (error) { if (owner === zelos.user?.id) zelos.notify((error as Error).message); }
   finally { if (owner === zelos.user?.id) busy.value = false; }
 }
@@ -56,8 +57,9 @@ watch(() => [props.open, selected.value?.execution_target, zelos.user?.id], asyn
     if (version === capabilityVersion && !status.sandbox.available) cloudUnavailable.value = "文件读写仍可用，代码执行、预览和文档转换暂不可用。";
   } catch { /* Connection errors are handled by the task and account surfaces. */ }
 });
-const unavailable = computed(() => selected.value && !canUseWorkspace(selected.value) ? workspaceState(selected.value) : selected.value?.execution_target === 'desktop' && selected.value.online === false ? '离线' : '');
-const spaceTitle = (space?: Workspace) => space ? [space.name, space.execution_target === 'desktop' ? '本机目录' : '云端工作空间', localPaths.value[space.id]].filter(Boolean).join('\n') : label.value;
+const connection = (space?: Workspace | null) => workspaceConnection(space || undefined, zelos.executionStatus);
+const unavailable = computed(() => selected.value && !canUseWorkspace(selected.value) ? workspaceState(selected.value) : !connection(selected.value).online ? connection(selected.value).label : '');
+const spaceTitle = (space?: Workspace | null) => space ? [space.name, space.execution_target === 'desktop' ? '本机目录' : '云端工作空间', localPaths.value[space.id]].filter(Boolean).join('\n') : label.value;
 const filtered = computed(() =>
   zelos.workspaces.filter((space) =>
     canUseWorkspace(space) && space.name
@@ -75,7 +77,7 @@ watch(
   () => props.open,
   (open) => {
     if (!open) query.value = "";
-    else if (zelos.authenticated) { const owner = zelos.user?.id; void api<Workspace[]>("/workspaces").then(spaces => { if (owner === zelos.user?.id) zelos.setWorkspaces(spaces); }).catch(() => {}); }
+    else if (zelos.authenticated) void zelos.refreshWorkspaces().catch(() => {});
   },
 );
 watch(
@@ -89,7 +91,15 @@ watch(
     emit("update:open", false);
   },
 );
-function select(value: string) {
+async function select(value: string) {
+  if (busy.value) return;
+  const space = zelos.workspaces.find(space => space.id === value);
+  if (desktop && needsLocalFolder(space, zelos.executionStatus)) {
+    emit('update:open', false); busy.value = true;
+    try { if (!await zelos.chooseLocalWorkspace(value)) return; }
+    catch (error) { zelos.fail(error); return; }
+    finally { busy.value = false; }
+  }
   emit("update:modelValue", value);
   emit("update:open", false);
 }
@@ -97,6 +107,7 @@ function create() {
   emit("update:open", false);
   if (props.disabled || props.locked || busy.value || !zelos.requireLogin()) return;
   name.value = "";
+  creationTarget.value = desktop?.createWorkspace && selected.value?.execution_target === 'desktop' ? 'desktop' : 'cloud';
   error.value = "";
   dialog.value = true;
 }
@@ -106,12 +117,16 @@ async function save() {
   busy.value = true;
   error.value = "";
   try {
-    const workspace = await post<Workspace>("/workspaces", { name: name.value.trim() });
+    const workspace = creationTarget.value === 'desktop'
+      ? await zelos.chooseLocalWorkspace(undefined, name.value.trim())
+      : await post<Workspace>("/workspaces", { name: name.value.trim() });
     if (owner !== zelos.user?.id) return;
-    zelos.setWorkspaces([...zelos.workspaces, workspace]);
-    select(workspace.id);
+    if (!workspace) return;
+    zelos.setWorkspaces([...zelos.workspaces.filter(item => item.id !== workspace.id), workspace]);
+    emit("update:modelValue", workspace.id);
+    emit("update:open", false);
     dialog.value = false;
-    zelos.notify("云端工作空间已创建并选中");
+    zelos.notify("工作空间已创建并选中");
   } catch (e) {
     if (owner === zelos.user?.id) error.value = (e as Error).message;
   } finally {
@@ -129,7 +144,7 @@ async function save() {
         :disabled="disabled"
         :title="spaceTitle(selected)"
       >
-        <Icon :name="selected?.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="16" /><span class="workspace-current-name">{{ label }}</span><small v-if="unavailable" class="workspace-current-state">{{ unavailable }}</small
+        <Icon :name="!selected && !modelValue && !locked ? 'Plus' : selected?.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="16" /><span class="workspace-current-name">{{ label }}</span><small v-if="unavailable" class="workspace-current-state">{{ unavailable }}</small
         ><Icon name="ChevronDown" :size="11" class="composer-chevron" />
       </button>
     </PopoverTrigger>
@@ -178,7 +193,7 @@ async function save() {
             <Icon :name="space.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="16" /><span class="workspace-option-name" :title="spaceTitle(space)">{{
               space.name
             }}</span
-            ><small v-if="space.is_default" class="workspace-default-badge">默认</small><small class="workspace-location" :class="{ offline: space.execution_target === 'desktop' && !space.online }">{{ space.execution_target === 'desktop' ? (space.online ? '本机' : '本机 · 离线') : '云端' }}</small><Icon
+            ><small v-if="space.is_default" class="workspace-default-badge">默认</small><small class="workspace-location" :class="{ offline: !connection(space).online }">{{ space.execution_target === 'desktop' ? '本地' : '云端' }}</small><Icon
               v-if="selected?.id === space.id"
               name="Check"
               :size="14"
@@ -209,10 +224,11 @@ async function save() {
   <Modal
     :open="dialog"
     title="新建工作空间"
-    description="创建云端工作空间，在不同任务间复用文件。"
+    description="选择云端或本地空间，在不同任务间复用文件。"
     @update:open="!busy && (dialog = $event)"
   >
     <form class="workspace-create-form" @submit.prevent="save">
+      <label v-if="desktop?.createWorkspace" class="field-label">保存位置<AppSelect v-model="creationTarget" aria-label="保存位置" :disabled="busy" :options="[{value:'cloud',label:'云端空间'},{value:'desktop',label:'本地空间 · 使用默认存储位置'}]" /></label>
       <label class="field-label"
         >工作空间名称<Input
           v-model="name"

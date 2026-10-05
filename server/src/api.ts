@@ -24,7 +24,8 @@ import { ProjectsService } from "./projects.js";
 import { FilesService } from "./files.js";
 import { TasksService } from "./tasks.js";
 import { SchedulesService } from "./schedules.js";
-import { agentPolicySchema, modelOptionsSchema } from "./agent-policy.js";
+import { agentPolicySchema, modelOptionsSchema, thinkingLevelSchema } from "./agent-policy.js";
+import { taskScenes, matchingSceneSkills } from './task-scenes.js';
 
 const str = (max = 200) => z.string().trim().min(1).max(max);
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -50,7 +51,6 @@ const credentials = z.object({
 const account = credentials.extend({
   password: z.string().min(10).max(128),
   name: str(60).default("Zelos 用户"),
-  inviteToken: z.string().min(20).max(100).optional(),
 });
 const planItem = z.object({
   id: str(100),
@@ -60,7 +60,6 @@ const planItem = z.object({
 });
 const project = z.object({
   version: z.number().int().min(0).optional(),
-  teamId: z.uuid().nullable().optional(),
   title: str(120),
   description: z.string().max(2000).default(""),
   instructions: z.string().max(12000).optional(),
@@ -79,9 +78,11 @@ const project = z.object({
 });
 const task = z.object({
   prompt: str(32000),
+  model: str(200).optional(),
   projectId: z.uuid().optional(),
   workspaceId: z.uuid().optional(),
   permissionMode: z.enum(["default", "full"]).optional(),
+  scene: z.object({ id: str(80), templateId: str(80).optional() }).strict().optional(),
   fileIds: z.array(z.uuid()).max(10).default([]),
   idempotencyKey: str(150).optional(),
 });
@@ -108,20 +109,11 @@ const schedule = z.object({
 });
 const prefs = z.object({
   agent: agentPolicySchema.optional(),
-  theme: z
-    .enum([
-      "light",
-      "dark",
-      "system",
-      "forest",
-      "qq",
-      "music",
-      "autumn",
-      "water",
-      "cloud",
-      "color",
-    ])
-    .optional(),
+  theme: z.enum(["light", "dark"]).optional(),
+  replyStyle: z.enum(["default", "concise", "professional", "friendly", "detailed", "creative"]).optional(),
+  linkOpenMode: z.enum(["auto", "browser", "internal"]).optional(),
+  clientNotifications: z.boolean().optional(),
+  notificationSound: z.enum(["none", "lively", "sunny", "calm"]).optional(),
   scene: str(30).optional(),
   language: str(40).optional(),
   fontSize: z.number().int().min(12).max(24).optional(),
@@ -163,7 +155,7 @@ export class ApiController {
   ) {
     const v = parse(account, body);
     return this.auth.issue(
-      await this.auth.register(v.email, v.password, v.name, v.inviteToken),
+      await this.auth.register(v.email, v.password, v.name),
       reply,
     );
   }
@@ -210,37 +202,6 @@ export class ApiController {
       reply,
     );
   }
-  @Get("account/export") async export(@Req() req: Request) {
-    const tasks = await this.db.rows(
-      "SELECT id,project_id,schedule_id,source,title,prompt,status,output,error,model,created,updated FROM tasks WHERE owner_id=$1 ORDER BY created",
-      [req.user.id],
-    );
-    const [projects, schedules, files, skills, messages] = await Promise.all([
-      this.projects.list(req.user.id),
-      this.schedules.list(req.user.id),
-      this.files.list(req.user.id),
-      this.db.rows(
-        "SELECT name,instructions,kind,enabled,package_files FROM skills WHERE owner_id=$1",
-        [req.user.id],
-      ),
-      this.db.rows(
-        "SELECT m.id,m.task_id,m.role,m.content,m.created FROM messages m JOIN tasks t ON t.id=m.task_id WHERE t.owner_id=$1 ORDER BY m.created",
-        [req.user.id],
-      ),
-    ]);
-    return {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      account: req.user,
-      projects,
-      tasks,
-      messages,
-      schedules,
-      files,
-      skills,
-      memories: await this.memories.list(req.user.id),
-    };
-  }
   @Public() @Post("auth/logout") logout(
     @Req() req: Request,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -259,6 +220,9 @@ export class ApiController {
   }
   @Get("models") model(@Req() req: Request) {
     return this.models.public(req.user.id);
+  }
+  @Patch("models/thinking") setModelThinking(@Req() req: Request, @Body() body: unknown) {
+    return this.models.setThinking(req.user.id, parse(z.object({ thinkingLevel: thinkingLevelSchema }).strict(), body).thinkingLevel);
   }
   @Post("models/test") testModel(@Req() req: Request) {
     return this.models.test(req.user.id);
@@ -288,7 +252,8 @@ export class ApiController {
       parse(
         z.object({
           provider: z.enum(modelProviders),
-          model: str(200),
+          model: z.string().trim().max(200).default(""),
+          modelIds: z.array(str(200)).max(5000).optional(),
           baseUrl: z.url().max(1000),
           apiKey: z.string().trim().max(2000).default(""),
           headers: z.record(z.string(), z.string()).optional(),
@@ -297,6 +262,14 @@ export class ApiController {
         body,
       ),
     );
+  }
+  @Post("models/discover") discoverModels(@Req() req: Request, @Body() body: unknown) {
+    return this.models.discover(req.user.id, parse(z.object({
+      provider: z.enum(modelProviders),
+      baseUrl: z.url().max(1000),
+      apiKey: z.string().trim().max(2000).default(""),
+      headers: z.record(z.string(), z.string()).optional(),
+    }), body));
   }
   @Get("projects") listProjects(@Req() req: Request) {
     return this.projects.list(req.user.id);
@@ -327,6 +300,11 @@ export class ApiController {
   ) {
     return this.projects.remove(req.user.id, id);
   }
+  @Public() @Get('task-scenes') taskScenes() { return taskScenes; }
+  @Get('task-scenes/skills') async sceneSkills(@Req() req: Request) {
+    const rows = await this.db.rows('SELECT name FROM skills WHERE owner_id=$1 AND enabled=true', [req.user.id]);
+    return Object.fromEntries(taskScenes.map(scene => [scene.id, matchingSceneSkills(scene, rows.map(row => row.name))]));
+  }
   @Get("tasks") listTasks(@Req() req: Request) {
     return this.tasks.list(req.user.id);
   }
@@ -336,13 +314,18 @@ export class ApiController {
   @Get("tasks/:id") getTask(@Req() req: Request, @Param("id") id: string) {
     return this.tasks.detail(req.user.id, id);
   }
+  @Patch("tasks/:id") editTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
+    const value = parse(z.object({ title: str(200).optional(), archived: z.boolean().optional() })
+      .strict().refine(value => value.title !== undefined || value.archived !== undefined, '请选择要修改的任务信息'), body);
+    return this.tasks.update(req.user.id, id, value);
+  }
   @Post("tasks/:id/messages") followup(
     @Req() req: Request,
     @Param("id") id: string,
     @Body() body: unknown,
   ) {
     const v = parse(task, body);
-    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode);
+    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode, v.model);
   }
   @Post("tasks/:id/cancel") cancelTask(
     @Req() req: Request,

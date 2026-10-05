@@ -7,6 +7,17 @@ const event = (type, data) => ({ type, data: {runId:'run', id:'call', name:'read
 const message = (blocks, final = false) => ({type:'message_frame',data:{id:'assistant',runId:'run',role:'assistant',startedAt:200,final,blocks}});
 const call = {index:1,type:'toolCall',id:'call',name:'read'};
 
+test('permission is attached to the exact call, and answered/stopped prompts cannot be submitted again', () => {
+  const question={id:'q',kind:'permission',tool:'bash',callId:'first',options:['allow']};
+  const state={runId:'run',outcome:'waiting',question};
+  const events=[event('tool_start',{id:'first',name:'bash'}),event('tool_start',{id:'second',name:'bash'}),{type:'execution',data:state}];
+  let tools=agentTools(events,[state]);
+  assert.equal(tools.get('run:first').approval.id,'q'); assert.equal(tools.get('run:second').approval,undefined);
+  assert.equal(agentTools(events,[]).get('run:first').approval,undefined);
+  events.push({type:'question_answer',data:{questionId:'q',answer:'always'}});
+  tools=agentTools(events,[state]); assert.equal(tools.get('run:first').approval,undefined); assert.equal(tools.get('run:first').approvalAnswer,'always');
+});
+
 test('one inline call retains identity and details through preparation, output and completion', () => {
   const events = [message([{index:0,type:'text',text:'Read first.'}]),event('tool_prepare',{messageId:'assistant'})];
   let tools = agentTools(events), timeline = conversationTimeline([],events,tools);

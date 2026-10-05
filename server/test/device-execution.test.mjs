@@ -16,12 +16,13 @@ import { dialogueMessages } from './model-context.mjs';
 
 test('cloud Pi loop routes complete tools over authenticated WebSocket to a separate desktop process', { timeout: 150000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-device-e2e-')), root = join(dir, 'desktop-files'); await mkdir(root);
-  let modelCalls = 0, toolNames = [], skillRequests = [], renderRequests = [], resourceRequests = [], skillGate, releaseSkill;
+  let modelCalls = 0, toolNames = [], skillRequests = [], renderRequests = [], resourceRequests = [], imageRequests = [], skillGate, releaseSkill;
   const model = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const body = JSON.parse(raw); modelCalls++; toolNames = body.tools.map(t => t.function.name);
     const called = body.messages.flatMap(m => m.tool_calls || []).map(c => c.function.name);
     const allText = JSON.stringify(body.messages);
+    const imageTask = allText.includes('视觉附件验收'); if (imageTask) imageRequests.push(body);
     const resourceTask = allText.includes('本机模板契约'); if (resourceTask) resourceRequests.push(body);
     const renderTask = allText.includes('本机排版验收'); if (renderTask) renderRequests.push(body);
     const previewTask = allText.includes('本机网页验收');
@@ -61,7 +62,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     // Pi serializes hidden custom context as a user message. Only actual
     // conversation turns should trigger this fixture's follow-up verification.
     const dialogue = dialogueMessages(body.messages);
-    const next = resourceTask ? null : previewTask ? previewSteps[called.length] || null : renderTask ? renderSteps[called.length] || null : skillTask ? skillSteps[called.length] || (dialogue.at(-1).role === 'user' ? skillSteps.at(-1) : null) : documentTask ? documentSteps[called.length] || null : !called.includes('write') ? ['write', { path: 'proof.txt', content: 'desktop-first\n' }]
+    const next = resourceTask || imageTask ? null : previewTask ? previewSteps[called.length] || null : renderTask ? renderSteps[called.length] || null : skillTask ? skillSteps[called.length] || (dialogue.at(-1).role === 'user' ? skillSteps.at(-1) : null) : documentTask ? documentSteps[called.length] || null : !called.includes('write') ? ['write', { path: 'proof.txt', content: 'desktop-first\n' }]
       : !called.includes('read') ? ['read', { path: 'proof.txt' }]
       : !called.includes('edit') ? ['edit', { path: 'proof.txt', edits: [{ oldText: 'desktop-first', newText: 'desktop-final' }] }]
       : !called.includes('finish_task') ? ['finish_task', { outcome: 'completed', summary: '本机文件已核验', checks: [{ label: '本机写入与编辑', passed: true, evidence: 'read 和 edit 的真实工具回执' }] }] : null;
@@ -87,7 +88,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     worker = spawn(process.execPath, [resolve('dist/executor/worker.js')], { cwd: resolve('.'), env: workerEnv, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
     let workerErrors = ''; worker.stderr.on('data', b => { workerErrors += b; });
     worker.on('message', async message => {
-      if (message.type === 'approval') worker.send({ type: 'approval', id: message.id, allowed: true });
+      assert.notEqual(message.type, 'approval', 'worker must never open a separate desktop permission dialog');
       if (message.type === 'preview-cancel') renders.get(message.id)?.abort();
       if (message.type === 'preview-render') {
         const controller = new AbortController(); renders.set(message.id, controller);
@@ -98,6 +99,28 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     });
     worker.send({ type: 'start', settings: { origin, token: device.token, stateDir: join(dir, 'desktop-state'), grants: [{ id: workspaceId, name: 'local', root }], officeRoot: process.env.ZELOS_TEST_OFFICE_ROOT } });
     await wait(() => devices.online(device.id));
+    await t.test('default vision sends uploaded and explicitly attached local images in the first model request', async () => {
+      const canvas=createCanvas(64,64), context=canvas.getContext('2d'); context.fillStyle='#ef4444';context.fillRect(0,0,64,64);
+      const png=canvas.toBuffer('image/png'), files=app.get(FilesService);
+      const upload=await files.put(user.data.id,'attached.png',png);
+      async function run(fileId) {
+        imageRequests=[];
+        const created=await api('POST','/tasks',{prompt:'视觉附件验收：直接查看附件颜色。',workspaceId,fileIds:[fileId]});
+        assert.equal(created.status,201,JSON.stringify(created.data));
+        const done=await wait(async()=>{const value=(await api('GET','/tasks/'+created.data.id)).data;return !['queued','running'].includes(value.status)&&value;});
+        assert.equal(done.status,'completed',done.error);
+        const parts=imageRequests[0].messages.flatMap(message=>Array.isArray(message.content)?message.content:[]);
+        assert.equal(parts.filter(part=>part.type==='image_url').length,1);
+        assert.ok(!JSON.stringify(done.events).includes('data:image/'));
+        return done;
+      }
+      const first=await run(upload.id);
+      const path=`.zelos-input/${upload.id}-attached.png`;
+      const info=await devices.call(user.data.id,{id:randomUUID(),taskId:first.id,runId:'fixture-image',workspaceId,tool:'snapshot_file',args:{path}});
+      const local=await files.registerLocal({...first,owner_id:user.data.id,workspace_id:workspaceId},info);
+      assert.equal((await files.get(user.data.id,local.id)).path,'');
+      await run(local.id);
+    });
     await t.test('workspace rules and templates are read by the executor and expanded before the cloud request', async () => {
       await mkdir(join(root, '.pi', 'prompts'), { recursive: true });
       await writeFile(join(root, 'AGENTS.md'), 'DESKTOP_RESOURCE_RULE_92');
@@ -154,7 +177,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       assert.equal(result.status, 'completed', JSON.stringify({ error: result.error, tools: result.events?.filter(e => e.type === 'tool_end'), workerErrors }));
       for (const name of ['start_preview', 'inspect_preview']) assert.ok(result.events.some(e => e.type === 'tool_end' && e.data.name === name && !e.data.error && e.data.executionTarget === 'desktop'));
       const review = result.events.find(e => e.type === 'artifact_review').data;
-      assert.equal(review.passed, true, JSON.stringify(review)); assert.equal(review.visualInput, false, 'model-supplied includeImages must not override host capability');
+      assert.equal(review.passed, true, JSON.stringify(review)); assert.equal(review.visualInput, true, 'the default model accepts actual preview screenshots');
       assert.equal(review.files.length, 2); assert.equal(review.viewports[0].title, 'Local Pi preview');
       assert.ok(result.events.some(e => e.type === 'workspace_preview' && e.data.local));
       const base = `/tasks/${result.id}/workspace`, ticket = (await api('POST', base + '/ticket')).data;
@@ -173,6 +196,9 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     });
     await t.test('reconnect replays a completed call receipt without rerunning command effects', async () => {
       const call = { id: randomUUID(), taskId: task.id, runId: 'replay', workspaceId, tool: process.platform === 'win32' ? 'powershell' : 'bash', args: { command: process.platform === 'win32' ? "Add-Content -Path once.txt -Value once; Start-Sleep -Milliseconds 700; Write-Output finished" : 'echo once >> once.txt; sleep 1; echo finished' } };
+      await assert.rejects(devices.call(user.data.id,call),/尚未.*授权/);
+      const { permissionDigest } = await import('../dist/tool-permissions.js');
+      await db.query('INSERT INTO task_tool_permissions(task_id,name,digest,allowed) VALUES($1,$2,$3,true)',[task.id,call.tool,permissionDigest(call.args)]);
       const pending = devices.call(user.data.id, call);
       await wait(() => readFile(join(root, 'once.txt'), 'utf8').catch(() => false));
       devices.sockets.get(device.id).terminate();
@@ -287,7 +313,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     await t.test('native skill slash command uses desktop locations and invokes actual local resources and script', async () => {
       installed = await api('POST', '/skill-packages', { name: 'local-review', files: skillFiles });
       assert.equal(installed.status, 201);
-      const created = await api('POST', '/tasks', { prompt: '/skill:local-review 本机技能验收', workspaceId });
+      const created = await api('POST', '/tasks', { prompt: '/skill:local-review 本机技能验收', workspaceId, permissionMode: 'full' });
       const result = await wait(async () => { const value = (await api('GET', '/tasks/' + created.data.id)).data; return !['queued', 'running'].includes(value.status) && value; });
       assert.equal(result.status, 'completed', JSON.stringify({ error: result.error, events: result.events?.filter(e => e.type === 'tool_end') }));
       assert.match(JSON.stringify(skillRequests[0].messages), /Local-skill-body-73/);
@@ -301,7 +327,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       const manualFiles = [skillFile('SKILL.md', '---\nname: manual-review\ndescription: MANUAL_CATALOG_SECRET\ndisable-model-invocation: true\n---\nManual-original-84.')];
       const manual = await api('POST', '/skill-packages', { name: 'manual-review', files: manualFiles }); assert.equal(manual.status, 201);
       skillRequests = []; skillGate = new Promise(resolve => { releaseSkill = resolve; });
-      const created = await api('POST', '/tasks', { prompt: '本机技能验收：根据可用技能检查资料', workspaceId });
+      const created = await api('POST', '/tasks', { prompt: '本机技能验收：根据可用技能检查资料', workspaceId, permissionMode: 'full' });
       try {
         await wait(() => skillRequests.length);
         assert.ok(!JSON.stringify(skillRequests[0].messages.filter(m => m.role !== 'user')).includes('MANUAL_CATALOG_SECRET'));

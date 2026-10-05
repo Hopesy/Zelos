@@ -19,6 +19,7 @@ import { renderOfficePage } from "../office-preview-format.js";
 import { McpRuntime } from "../mcp-runtime.js";
 import { mcpConnection, mcpOperation, redactMcp } from "../mcp-schema.js";
 import { readWorkspaceResources } from "../workspace-resources.js";
+import { capturePreview, previewPath } from './project-preview.js';
 
 // Pin this helper to the same installed SDK as the tools: drive/file URL/@/Unicode
 // path semantics must be resolved on the execution OS, never on the cloud server.
@@ -43,7 +44,7 @@ export class LocalExecutor {
   private office: LocalOffice;
   private previews: LocalPreviews;
   private previewReadCount = 0;
-  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender } = {}) { this.previews = new LocalPreviews(options.render); this.setGrants(grants); this.documents = new LocalDocuments(stateDir); this.skills = new LocalSkills(stateDir); this.office = new LocalOffice(stateDir, this.documents, options.officeRoot); }
+  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; userHome?: string } = {}) { this.previews = new LocalPreviews(options.render); this.setGrants(grants); this.documents = new LocalDocuments(stateDir); this.skills = new LocalSkills(stateDir); this.office = new LocalOffice(stateDir, this.documents, options.officeRoot); }
   setGrants(grants: LocalGrant[]) {
     if ([...this.grants.values()].some(old => !grants.some(grant => grant.id === old.id && grant.root === old.root))) this.cancelAll();
     this.grants = new Map(grants.map(grant => [grant.id, grant]));
@@ -68,6 +69,24 @@ export class LocalExecutor {
         if (Date.now() >= call.deadline) throw Error("预览请求已过期");
         const grant = this.grants.get(call.workspaceId); if (!grant) throw Error("本机目录授权已撤销");
         await this.path(grant, ".");
+        if (call.tool === 'preview_snapshot' || call.tool === 'preview_resource') {
+          const snapshots = new LocalSnapshots(this.stateDir), root = await this.path(grant, '.');
+          const guard = async (path: string) => {
+            if (this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+            return this.path(grant, path, true);
+          };
+          if (call.tool === 'preview_snapshot') {
+            const entry = call.args?.entry;
+            if (typeof entry !== 'string') throw Error('网站入口无效');
+            const manifest = await capturePreview(entry, guard, snapshots, grant.id, root);
+            return { digest: signature, status: 'completed', result: manifest };
+          }
+          const path = previewPath(encodeURIComponent(String(call.args?.path || '')));
+          await this.path(grant, path, true);
+          const bytes = await snapshots.get(grant.id, root, path, call.args?.hash, 8 * 1024 * 1024);
+          if (!bytes) throw Error('网站资源快照不可用');
+          return { digest: signature, status: 'completed', result: { body: bytes.toString('base64') } };
+        }
         const result = call.tool === "preview_status" ? this.previews.status(call.taskId, grant.id)
           : await this.previews.fetch(call.taskId, grant.id, call.args?.previewId, typeof call.args?.path === "string" ? call.args.path : "");
         return { digest: signature, status: "completed", result };
@@ -155,7 +174,7 @@ export class LocalExecutor {
     }
     if (call.tool === "workspace_info") return { cwd: root, platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true, htmlRendering: !!this.options.render, staticPreview: true };
     const guard = (path: string, write = false) => this.path(grant, path, write);
-    if (call.tool === "workspace_resources") return readWorkspaceResources(path => guard(path), signal);
+    if (call.tool === "workspace_resources") return readWorkspaceResources(path => guard(path), signal, this.options.userHome);
     if (call.tool === "install_skill") return this.skills.install(call, guard, signal);
     await this.skills.verifyRun(call, guard, signal);
     const logRoot = join(this.stateDir, "logs", call.taskId);

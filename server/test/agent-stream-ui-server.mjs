@@ -21,6 +21,10 @@ let stage=0;
 async function advance() {
   stage++;
   if(stage===1){
+    await event('tool_start',{runId,id:'plan',name:'update_plan',messageId:frameId,startedAt:Date.now(),args:{steps:[{id:'read',title:'读取项目规范',status:'running'},{id:'build',title:'检查构建',status:'pending'}]}});
+    await event('tool_end',{runId,id:'plan',name:'update_plan',error:false,durationMs:5,output:{text:'执行计划已保存'}});
+    Object.assign(state,{steps:[{id:'read',title:'读取项目规范',status:'running'},{id:'build',title:'检查构建',status:'pending'}]});
+    await event('execution',state);
     blocks.push({index:1,type:'text',text:'先读取项目规范。'},{index:2,type:'toolCall',id:'read',name:'read'});
     await event('tool_prepare',{runId,id:'read',name:'read',messageId:frameId});await frame(true);
     await event('tool_start',{runId,id:'read',name:'read',startedAt:Date.now(),executionTarget:'desktop',args:{path:'AGENTS.md'},input:{text:'{"path":"AGENTS.md"}'}});
@@ -41,7 +45,7 @@ async function advance() {
     const latest=await db.one("SELECT data FROM events WHERE task_id=$1 AND type='message_frame' ORDER BY id DESC LIMIT 1",[id]);
     await event('message_frame',{...latest.data,final:true,stopReason:'stop'});
     await db.query("INSERT INTO messages(id,task_id,role,content,created) VALUES($1,$2,'assistant',$3,$4)",[latest.data.id,id,latest.data.blocks.at(-1).text,new Date(latest.data.startedAt)]);
-    Object.assign(state,{phase:'verified',outcome:'completed',tools:2,tokens:720,checks:[{label:'构建检查',passed:true,evidence:'验收示例：0 errors'}]});
+    Object.assign(state,{phase:'verified',outcome:'completed',tools:3,tokens:720,steps:state.steps.map(step=>({...step,status:'completed'})),checks:[{label:'构建检查',passed:true,evidence:'验收示例：0 errors'}]});
     await db.query("UPDATE tasks SET status='completed',agent_state=$2 WHERE id=$1",[id,JSON.stringify(state)]);
     await event('execution',state);await event('state',{status:'completed'});
   }

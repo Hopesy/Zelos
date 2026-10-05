@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import { api, post, remove } from "@/lib/api";
 import { useZelos, type StoredFile } from "@/stores/zelos";
 import { fileSize } from "@/lib/files";
+import { copyText } from '@/lib/clipboard';
 const props = defineProps<{ file: StoredFile | null }>();
 const emit = defineEmits<{ close: [] }>();
 type Share = {
@@ -67,7 +68,7 @@ async function revoke(share: Share) {
 }
 async function copy(url: string) {
   try {
-    await navigator.clipboard.writeText(url);
+    await copyText(url);
     zelos.notify("分享链接已复制");
   } catch {
     zelos.notify("复制失败，请手动选择下方链接");
@@ -98,11 +99,14 @@ async function copy(url: string) {
           <span>访问权限</span><b>获得链接的人 · 可查看和下载</b>
         </div>
         <label class="artifact-share-settings"
-          >有效期<select v-model="days">
-            <option :value="1">1 天</option>
-            <option :value="7">7 天</option>
-            <option :value="30">30 天</option>
-          </select></label
+          >有效期<AppSelect
+            v-model="days"
+            :options="[
+              { value: 1, label: '1 天' },
+              { value: 7, label: '7 天' },
+              { value: 30, label: '30 天' },
+            ]"
+          /></label
         ><Button :disabled="busy" class="w-full" @click="publish">{{
           busy ? "正在发布…" : "发布并创建分享链接"
         }}</Button></template

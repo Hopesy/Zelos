@@ -1,0 +1,54 @@
+{
+  "syncedAt": "2026-09-30",
+  "source": "ChatGPT Plugin Management public catalog",
+  "connectors": [
+    {
+      "id": "plugin_connector_1p_1a69035c238881919c4190932b2df699",
+      "name": "github",
+      "displayName": "GitHub",
+      "description": "Inspect repositories, triage pull requests and issues, debug CI, and publish changes through a hybrid GitHub connector and CLI workflow."
+    },
+    {
+      "id": "plugin_connector_1p_ab21a553bfbc81919ea8fd1858e3ffa7",
+      "name": "google-drive",
+      "displayName": "Google Drive",
+      "description": "Use Google Drive as the single entrypoint for Drive, Docs, Sheets, and Slides work."
+    },
+    {
+      "id": "plugin_asdk_app_69c18c28f1188191bf5b8445c4ab0a2e",
+      "name": "notion",
+      "displayName": "Notion",
+      "description": "Notion workflows for implementation planning, research synthesis, meeting preparation, and knowledge capture."
+    },
+    {
+      "id": "plugin_asdk_app_69a1d78e929881919bba0dbda1f6436d",
+      "name": "slack",
+      "displayName": "Slack",
+      "description": "Work with Slack using the configured Slack integration."
+    },
+    {
+      "id": "plugin_asdk_app_69a089a326dc8191b32a3f2553f5be2c",
+      "name": "linear",
+      "displayName": "Linear",
+      "description": "Search, create and update Linear issues, projects, and initiatives. Draft PRDs, write updates, analyze customer requests, and keep plans up to date — all from within ChatGPT"
+    },
+    {
+      "id": "plugin_asdk_app_69ef18c674308191a2f952431f91ea61",
+      "name": "app-69ef18c674308191a2f952431f91ea61",
+      "displayName": "Context7",
+      "description": "LLMs rely on outdated or generic information about the libraries you use. You get outdated code examples based on year-old training data and hallucinated APIs that don't even exist.\n\nContext7 fetches up-to-date code examples and documentation right into your LLM's context. No tab-switching, no hallucinated APIs that don't exist, no outdated code generation."
+    },
+    {
+      "id": "plugin_asdk_app_6939e86417648191b7bda087d872685b",
+      "name": "hugging-face",
+      "displayName": "Hugging Face",
+      "description": "Inspect models, datasets, Spaces, and research"
+    },
+    {
+      "id": "plugin_connector_1p_32dba5a7095c8191adca04ee30276304",
+      "name": "openai-developers",
+      "displayName": "OpenAI Developers",
+      "description": "Develop AI apps and agents with OpenAI best practices"
+    }
+  ]
+}

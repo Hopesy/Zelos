@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 import {
   freshArtifacts,
+  followArtifactTabs,
   openArtifact,
   addArtifact,
   applyArtifactEvent,
@@ -31,7 +32,7 @@ export const useArtifacts = defineStore("artifacts", () => {
                 (t: any) =>
                   t &&
                   typeof t.key === "string" &&
-                  ["file", "diff"].includes(t.kind) &&
+                  ["file", "diff", "project"].includes(t.kind) &&
                   typeof t.title === "string",
               )
               .slice(0, 30)
@@ -80,7 +81,9 @@ export const useArtifacts = defineStore("artifacts", () => {
   ) {
     const state = session(id);
     state.files = [];
+    state.projectAvailable = events.some(event => event.type === 'workspace_preview');
     files.forEach((f) => addArtifact(state, f));
+    followArtifactTabs(state);
     events.forEach((event) =>
       applyArtifactEvent(
         state,
@@ -91,7 +94,7 @@ export const useArtifacts = defineStore("artifacts", () => {
     state.tabs = state.tabs.filter((t) =>
       t.kind === "file"
         ? state.files.some((f) => f.id === t.fileId)
-        : state.changes.some((c) => c.id === t.changeId),
+        : t.kind === 'project' || state.changes.some((c) => c.id === t.changeId),
     );
     if (!state.tabs.some((t) => t.key === state.active))
       state.active = state.tabs[0]?.key || "";

@@ -159,7 +159,7 @@ export class JobsService {
     if (request.workspaceId) {
       if (!localJobKinds.has(kind)) throw new BadRequestException("该工具暂不支持本机执行");
       const target = await this.devices.target(owner, request.workspaceId);
-      if (!this.devices.online(target.device_id)) throw new DeviceExecutionError("本机设备离线，请打开对应桌面端后再执行");
+      if (!this.devices.online(target.device_id)) throw new DeviceExecutionError("本地执行环境未就绪，请检查本地文件夹后再执行");
       if (request.fileId && request.inputPath) throw new BadRequestException("请选择资料文件或输入本机路径中的一种");
     } else if (request.inputPath) throw new BadRequestException("本机路径需要选择本机工作空间");
     if (

@@ -325,6 +325,7 @@ test(
                 {
                   nickname: "Updated Owner",
                   customInstructions: "Be accurate.",
+                  replyStyle: "professional",
                 },
                 owner.cookie,
               )
@@ -459,6 +460,9 @@ test(
           );
           const done = await until(firstTask.id, owner.cookie);
           assert.equal(done.status, "completed", done.error);
+          const modelUsage = await app.get(Database).rows("SELECT model,provider FROM usage_entries WHERE resource_id=$1 AND kind='tokens'",[firstTask.id]);
+          assert.equal(Number((await app.get(Database).one("SELECT count(*) AS n FROM usage_entries WHERE kind <> 'tokens'")).n),0);
+          assert.ok(modelUsage.length > 0);assert.ok(modelUsage.every(row=>row.model==='fixture-model' && row.provider==='openai-completions'));
           assert.match(done.output, /任务已完成/);
           assert.ok(
             done.events.some(
@@ -492,7 +496,7 @@ test(
           assert.ok(
             requests[0].messages.some(
               (m) =>
-                m.role === "system" &&
+                ["system", "developer"].includes(m.role) &&
                 JSON.stringify(m.content).includes("Use concise Chinese."),
             ),
           );
@@ -507,8 +511,10 @@ test(
               "create_pdf",
               "create_presentation",
               "create_spreadsheet",
+              "fetch_content",
               "finish_task",
               "get_media_job",
+              "get_search_content",
               "get_task_state",
               "import_repository",
               "inspect_preview",
@@ -517,14 +523,14 @@ test(
               "ocr_file",
               "present_files",
               "read_file",
-              "read_webpage",
               "render_artifact",
               "run_code",
               "search_file",
-              "search_web",
               "start_preview",
               "suggest_memory",
               "update_plan",
+              "view_image",
+              "web_search",
               "workspace_exec",
               "write_file",
             ],
@@ -798,14 +804,16 @@ test(
               "completed",
             );
             return JSON.stringify(
-              requests.at(-1).messages.find((m) => m.role === "system"),
+              requests.at(-1).messages.filter((m) => ["system", "developer"].includes(m.role)),
             );
           };
           let system = await run(project.id);
           assert.match(system, /MEM_GLOBAL/);
+          assert.match(system, /用户偏好的回复风格为专业/);
           assert.match(system, /MEM_PROJECT/);
           system = await run();
           assert.match(system, /MEM_GLOBAL/);
+          assert.match(system, /用户偏好的回复风格为专业/);
           assert.doesNotMatch(system, /MEM_PROJECT/);
           assert.equal(
             (
@@ -873,8 +881,7 @@ test(
           );
           assert.match(
             JSON.stringify(
-              (await call("GET", "/account/export", undefined, owner.cookie))
-                .data.memories,
+              (await call("GET", "/memories", undefined, owner.cookie)).data,
             ),
             /MEM_PROJECT/,
           );
@@ -1059,11 +1066,11 @@ test(
         },
       );
       await t.test(
-        "password rotation revokes old sessions and account export excludes credentials",
+        "password rotation revokes old sessions and account responses exclude credentials",
         async () => {
           const exported = await call(
             "GET",
-            "/account/export",
+            "/auth/me",
             undefined,
             other.cookie,
           );
@@ -1072,7 +1079,6 @@ test(
             JSON.stringify(exported.data).includes("password_hash"),
             false,
           );
-          assert.equal(exported.data.tasks.length, 0);
           const changed = await call(
             "POST",
             "/auth/password",

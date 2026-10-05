@@ -23,6 +23,17 @@ test('workspace lifecycle protects execution, schedules and retained history', {
     let space = await app.get(WorkspaceCatalog).create(owner,'原始名称',[{path:'keep.txt',bytes:Buffer.from('重要原稿，生命周期操作不得删除。')}]);
     const originalPath = join(taskWorkspaceRoot(dir,{id:space.id,owner_id:owner}),'environment','keep.txt');
     let task, schedule, fileId=randomUUID();
+    await t.test('pins are account-scoped, versioned and retained independently of project history', async () => {
+      const pin = (body, auth) => api('POST',`/workspaces/${space.id}/pin`,body,auth);
+      assert.equal((await pin({version:space.version,pinned:true},otherCookie)).statusCode,404);
+      assert.equal((await pin({version:space.version,pinned:'true'})).statusCode,400);
+      const previous=space;
+      space=success(await pin({version:space.version,pinned:true}));
+      assert.ok(space.pinned_at);
+      assert.equal((await state(space.id)).pinned_at,space.pinned_at);
+      assert.equal((await pin({version:previous.version,pinned:false})).statusCode,409);
+      assert.equal(await readFile(originalPath,'utf8'),'重要原稿，生命周期操作不得删除。');
+    });
     await t.test('renames retain identity and file paths, reject stale writes and isolate owners', async () => {
       assert.equal((await changes(space,'rename',{name:'侵入'},otherCookie)).statusCode,404);
       assert.equal((await api('GET',`/workspaces/${space.id}/related`,undefined,otherCookie)).statusCode,404);
@@ -62,8 +73,9 @@ test('workspace lifecycle protects execution, schedules and retained history', {
       space=success(await changes(space,'trash')); assert.ok(space.deleted_at);
       assert.equal((await api('GET',`/tasks/${task.id}`)).json().workspace_id,space.id); assert.match((await api('GET',`/files/${fileId}/download`)).body,/重要原稿/);
       assert.equal((await api('POST','/tasks',{prompt:'失效页面提交',workspaceId:space.id})).statusCode,409);
-      await app.close(); await boot(); const reloaded=await state(space.id); assert.equal(reloaded.version,space.version); assert.ok(reloaded.deleted_at);
+      await app.close(); await boot(); const reloaded=await state(space.id); assert.equal(reloaded.version,space.version); assert.ok(reloaded.deleted_at); assert.equal(reloaded.pinned_at,space.pinned_at);
       space=success(await changes(reloaded,'restore')); assert.equal(space.archived_at,null); assert.equal(space.deleted_at,null);
+      space=success(await api('POST',`/workspaces/${space.id}/pin`,{version:space.version,pinned:false})); assert.equal(space.pinned_at,null);
       assert.equal((await api('GET','/schedules')).json().find(row=>row.id===schedule.id).enabled,false);
       assert.equal(await readFile(originalPath,'utf8'),'重要原稿，生命周期操作不得删除。');
       const resumed=success(await api('POST',`/tasks/${task.id}/messages`,{prompt:'恢复后继续'})); assert.equal(resumed.status,'queued'); await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[task.id]);

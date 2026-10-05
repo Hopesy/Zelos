@@ -1,14 +1,28 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { ExecutionState, SkillResourceView, DocumentReviewView } from '@/lib/agent-types';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import type { ExecutionState, SkillResourceView, DocumentReviewView, AgentToolView } from '@/lib/agent-types';
+import { responseDuration, formatResponseDuration, type ResponseTiming } from '@/lib/response-timing';
 import AgentSkillResources from './AgentSkillResources.vue';
 import AgentDocumentReviews from './AgentDocumentReviews.vue';
+import ToolExecutionRow from './ToolExecutionRow.vue';
 const props = defineProps<{
   state?: ExecutionState; running: boolean; queued?: boolean; runs: ExecutionState[]; selectedRun?: string;
   skillResources: SkillResourceView[]; documentReviews: DocumentReviewView[];
+  internalTools?: AgentToolView[];
+  timing?: ResponseTiming;
 }>();
 defineEmits<{ selectRun: [id: string]; openFile: [id: string] }>();
-const hasDetails = computed(() => props.runs.length > 1 || props.state?.steps?.length || props.state?.checks?.length || props.skillResources.length || props.documentReviews.length || props.state?.tokens || props.state?.tools);
+const now = ref(Date.now());
+let clock: ReturnType<typeof setInterval> | undefined;
+const ticking = computed(() => props.timing?.startedAt != null && props.timing.endedAt == null && ['queued', 'running', 'waiting'].includes(props.timing.status));
+watch(ticking, value => {
+  clearInterval(clock);
+  now.value = Date.now();
+  if (value) clock = setInterval(() => { now.value = Date.now(); }, 1000);
+}, { immediate: true });
+onBeforeUnmount(() => clearInterval(clock));
+const duration = computed(() => responseDuration(props.timing, now.value));
+const hasDetails = computed(() => duration.value != null || props.runs.length > 1 || props.state?.steps?.length || props.state?.checks?.length || props.skillResources.length || props.documentReviews.length || props.internalTools?.length || props.state?.tokens || props.state?.tools);
 const completed = computed(() => props.state?.steps?.filter(step => step.status === 'completed').length || 0);
 // Only exceptional waits need their own notice. Normal thinking, answering and
 // tool execution already have a position and a status in the message stream.
@@ -21,9 +35,17 @@ const notice = computed(() => !props.running ? '' : props.queued ? '任务已排
     <div class="run-details-body">
       <div v-if="runs.length > 1" class="run-history">
         <label for="agent-run-select">执行历史</label>
-        <select id="agent-run-select" :value="selectedRun || runs.at(-1)?.runId" @change="$emit('selectRun', ($event.target as HTMLSelectElement).value)">
-          <option v-for="(run, index) in runs" :key="run.runId" :value="run.runId">第 {{ index + 1 }} 次执行{{ run.startedAt ? ' · ' + new Date(run.startedAt).toLocaleString('zh-CN', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '' }}{{ index === runs.length - 1 ? '（最新）' : '' }}</option>
-        </select>
+        <AppSelect
+          id="agent-run-select"
+          :model-value="selectedRun || runs.at(-1)?.runId"
+          @update:model-value="$emit('selectRun', $event)"
+          :options="[...(runs.filter(run => run.runId)).map((run, index) => ({ value: run.runId!, label: ('第 ' + String(index + 1) + ' 次执行' + String(run.startedAt ? ' · ' + new Date(run.startedAt).toLocaleString('zh-CN', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '') + String(index === runs.length - 1 ? '（最新）' : '')).trim() }))]"
+        />
+      </div>
+      <div v-if="duration != null" class="response-duration" title="从提交本次请求到回答结束，包含排队、思考、工具执行和授权等待；继续执行时累计计算。">
+        <Icon name="Clock" :size="13" />
+        <span>本次回答总用时</span><strong>{{ formatResponseDuration(duration) }}</strong>
+        <small v-if="ticking">{{ timing?.status === 'waiting' ? '等待中' : '计时中' }}</small>
       </div>
       <AgentSkillResources v-if="skillResources.length" :skills="skillResources" />
       <details v-if="state?.steps?.length" class="plan-section" :open="running">
@@ -44,7 +66,11 @@ const notice = computed(() => !props.running ? '' : props.queued ? '任务已排
         <p v-if="state.verifiedFiles?.length" class="run-notice">已检查 {{ state.verifiedFiles.length }} 份成果文件的存在性与大小，内容检查见上方证据。</p>
       </details>
       <p v-if="state?.summary" class="execution-summary">{{ state.summary }}</p>
-      <div v-if="state?.policy" class="run-usage"><span>{{ state.turns }}/{{ state.policy.maxTurns }} 轮</span><span>{{ state.tools }}/{{ state.policy.maxTools }} 次工具</span><span>{{ (state.tokens || 0).toLocaleString() }} token</span><span v-if="state.context?.percent != null">上下文 {{ Math.round(state.context.percent) }}%</span><span v-if="state.retryCount">重试 {{ state.retryCount }} 次</span><span v-if="state.compactions">整理 {{ state.compactions }} 次</span></div>
+      <details v-if="internalTools?.length" class="internal-tools">
+        <summary><span>任务记录</span><small>{{ internalTools.length }} 项<span v-if="internalTools.some(tool => tool.done?.error)"> · 有未完成操作</span></small></summary>
+        <ToolExecutionRow v-for="tool in internalTools" :key="tool.id" :tool="tool" :running="running" />
+      </details>
+      <div v-if="state?.policy" class="run-usage"><span>{{ state.turns }} 轮</span><span>{{ state.tools }} 次工具</span><span>{{ (state.tokens || 0).toLocaleString() }} token</span><span v-if="state.context?.percent != null">上下文 {{ Math.round(state.context.percent) }}%</span><span v-if="state.retryCount">重试 {{ state.retryCount }} 次</span><span v-if="state.compactions">整理 {{ state.compactions }} 次</span></div>
     </div>
   </details>
 </template>
@@ -61,6 +87,9 @@ summary small { margin-left: auto; color: var(--wb-tertiary); font-size: 11px; }
 .run-details-body { padding: 4px 0 4px 14px; border-left: 1px solid var(--wb-line); }
 .run-history { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 11px; }
 .run-history select { min-width: 0; max-width: 80%; padding: 5px; background: var(--wb-canvas); color: var(--wb-secondary); border: 1px solid var(--wb-line); border-radius: 5px; }
+.response-duration { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0 10px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.response-duration > svg, .response-duration small { color: var(--wb-tertiary); }
+.response-duration strong { color: var(--wb-text); font-weight: 500; }
 .execution-steps { list-style: none; display: grid; gap: 10px; margin: 5px 0 12px; padding: 0; }
 .execution-steps li, .verification-item { display: flex; align-items: flex-start; gap: 8px; line-height: 1.7; }
 .execution-steps li > svg, .verification-item > svg { flex-shrink: 0; margin-top: 4px; color: var(--wb-tertiary); }

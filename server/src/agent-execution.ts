@@ -7,7 +7,8 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { Database } from "./database.js";
 import type { AgentPolicy } from "./agent-policy.js";
-import { permissionTools, permissionDigest, type PermissionMode } from "./tool-permissions.js";
+import type { ContextBreakdown } from './context-breakdown.js';
+import { permissionTools, permissionDigest, permissionScope, type PermissionMode } from "./tool-permissions.js";
 
 type Step = {
   id: string;
@@ -27,7 +28,7 @@ export type ExecutionState = {
   compactions: number;
   steps: Step[];
   outcome?: "completed" | "blocked" | "waiting";
-  question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string; digest?: string };
+  question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string; digest?: string; scope?: string; callId?: string };
   summary?: string;
   checks?: { label: string; passed: boolean; evidence: string }[];
   verifiedFiles?: { id: string; name: string; size: number }[];
@@ -35,6 +36,9 @@ export type ExecutionState = {
     tokens: number | null;
     contextWindow: number;
     percent: number | null;
+    estimatedTokens?: number;
+    estimated?: boolean;
+    breakdown?: ContextBreakdown;
   };
   resume?: boolean;
   goal?: string;
@@ -150,14 +154,11 @@ export class AgentExecution {
     return this.halted;
   }
   turn() {
-    if (++this.state.turns > this.state.policy.maxTurns)
-      this.stop("已达到本次执行的模型轮次上限，可调整预算后继续");
+    this.state.turns++;
     this.state.phase = "running";
   }
   usage(tokens: number) {
     this.state.tokens += Math.max(0, tokens || 0);
-    if (this.state.tokens >= this.state.policy.maxTokens)
-      this.stop("已达到本次执行的累计 token 预算，可调整预算后继续");
   }
   controls() {
     return [
@@ -334,8 +335,7 @@ export class AgentExecution {
         if (this.state.outcome === "waiting")
           return text("已保存待回答的问题，暂停执行直到用户答复。");
         if (this.halted) throw Error(this.halted);
-        if (++this.state.tools > this.state.policy.maxTools)
-          return this.stop("已达到本次执行的工具调用上限，可调整预算后继续");
+        this.state.tools++;
         const digest = createHash("sha256")
           .update(JSON.stringify(args))
           .digest("hex");
@@ -344,10 +344,11 @@ export class AgentExecution {
         const permissionLabel = permissionTools[tool.name];
         if (permissionLabel) {
           const digest = permissionDigest(args);
-          const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest=$3", [this.task.id, tool.name, digest]);
+          const scope = permissionScope(tool.name, args);
+          const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [this.task.id, tool.name, digest, scope]);
           if (decision?.allowed === false) throw Error("用户拒绝了这次操作，请调整方案，不要重试或绕过许可。");
           if (!decision && this.task.permission_mode !== "full") {
-            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, title: "需要你的允许：" + permissionLabel + "。请核对上方工具调用中的具体内容。", options: ["允许本次操作", "拒绝本次操作"] };
+            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, scope, callId: id, title: "需要你的允许：" + permissionLabel, options: ["允许本次操作", "总是允许", "拒绝本次操作"] };
             this.state.outcome = "waiting";
             this.state.phase = "waiting";
             this.state.summary = "等待操作许可";
@@ -375,7 +376,11 @@ export class AgentExecution {
           : null;
         if (previous?.data.intentDigest ? previous.data.intentDigest !== intentDigest : previous?.data.digest && previous.data.digest !== digest)
           return this.stop("工具调用标识与参数冲突，已停止执行");
-        if (previous?.data.status === "completed") return previous.data.result;
+        // Pi 1.x can return an error result instead of throwing (e.g. a nonzero
+        // shell exit). Its recorded result is still final for this call ID.
+        if (previous?.data.status === "completed" ||
+          (previous?.data.status === "failed" && previous.data.result))
+          return previous.data.result;
         if (previous?.data.status === "resolved") {
           const resolution = previous.data.resolution;
           if (resolution?.outcome === "not_applied") throw Error("用户已核对旧调用未生效；旧调用 ID 不能复用。如任务仍需要此操作，请创建新调用，原有操作许可仍需遵守。");
@@ -434,7 +439,7 @@ export class AgentExecution {
         }
         if (mutations.has(tool.name)) {
           try {
-            await this.emit("tool_receipt", { ...receipt, status: "completed", result });
+            await this.emit("tool_receipt", { ...receipt, status: result.isError ? "failed" : "completed", result });
           } catch {
             // The durable started receipt remains authoritative. A successful
             // effect must never become a retryable failed receipt.

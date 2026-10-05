@@ -243,8 +243,9 @@ Zelos 当前从 `createAgentSession()` 进入经典 Agent / agent-loop。一次�
 | `import_repository` | 从公开 GitHub 下载仓库并在工作区初始化 Git | 按目标执行位置落盘；保留大小与来源约束，不等于推送远端 |
 | `start_preview` | 长驻开发服务及预览代理 | 建立设备归属、端口/生命周期与受限访问通道 |
 | `suggest_memory` | 账号记忆建议 | 留云端，与本机文件执行无关 |
-| `search_web` | 公共网络检索 | 可留云端 |
-| `read_webpage` | 网页读取及地址限制 | 可留云端，保持现有访问限制 |
+| `web_search` | pi-web-access 公共网络检索，支持多查询及时间/域名筛选 | 可留云端 |
+| `fetch_content` | pi-web-access 网页正文提取及地址限制 | 可留云端，保持现有访问限制 |
+| `get_search_content` | 按 responseId 分页或查找已取得的资料 | 按账号/会话隔离缓存 |
 | `create_pdf` | 生成 PDF 与登记成果 | 目标路径/执行位置一致；云端生成时显式交付本机 |
 | `ocr_file` | 对文件运行 OCR | 文件所属设备和 OCR 依赖能力一致，或明确上传范围 |
 | `run_code` | 临时隔离容器，时间/内存/输入大小限制 | 不等于本机任意 Shell，保留两者区别 |

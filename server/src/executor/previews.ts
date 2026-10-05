@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import { lstat, readFile } from "node:fs/promises";
 import { dirname, basename, extname, join, relative, isAbsolute, sep } from "node:path";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { rewritePreviewHtml, previewCss, previewScript } from '../preview-document.js';
 
 type Guard = (path: string) => Promise<string>;
 export type PreviewRender = (request: { url: string; baseUrl: string }, signal: AbortSignal) => Promise<{ pages: { name: string; width: number; height: number; base64: string; overflow: boolean; title: string }[]; errors: string[] }>;
@@ -9,8 +10,7 @@ type Preview = { id: string; workspace: string; source: string; root: string; en
 const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const mime: Record<string, string> = { ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".txt": "text/plain", ".wasm": "application/wasm" };
 export function previewHtml(html: string, prefix: string) {
-  return html.replace(/(<(?:script|img|link|source|a)\b[^>]*\b(?:src|href)=['"])\/(?!\/)/gi, "$1" + prefix)
-    .replace(/(<script\b)(?![^>]*crossorigin)/gi, '$1 crossorigin="anonymous"');
+  return rewritePreviewHtml(html, prefix);
 }
 
 /** Static files only; no process launch, directory listing or public listener. */
@@ -44,7 +44,7 @@ export class LocalPreviews {
         const bytes = Buffer.from(result.body, "base64");
         res.writeHead(result.status, { "Content-Type": result.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
           "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'" });
-        res.end(result.type.startsWith("text/html") ? previewHtml(bytes.toString("utf8"), prefix) : bytes);
+        res.end(result.type.startsWith("text/html") ? previewHtml(bytes.toString("utf8"), prefix) : result.type.startsWith('text/css') ? previewCss(bytes.toString('utf8'), prefix) : result.type.includes('javascript') ? previewScript(bytes.toString('utf8'), prefix) : bytes);
       })().catch(() => { if (!res.headersSent) res.writeHead(404); res.end(); });
     });
     try {

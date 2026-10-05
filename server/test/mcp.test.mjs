@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { respond } from './mcp-fixture.mjs';
 
-test('MCP adapter: actual HTTP, desktop stdio, Pi loop, permissions, isolation and cancellation', { timeout: 150000 }, async t => {
+test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, isolation and cancellation', { timeout: 150000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-mcp-')), root = join(dir, 'workspace'); await mkdir(root);
-  const calls = [], modelRequests = []; let modelServerId, fixtureAuthorization, rejectApproval = false, holdApproval = false, approvals = 0;
+  const calls = [], modelRequests = []; let modelServerId, fixtureAuthorization, approvals = 0;
   const mcp = createServer(async (req,res) => {
     if (req.method !== 'POST') { res.writeHead(405); res.end(); return; }
     let raw = ''; for await(const chunk of req) raw += chunk;
@@ -55,7 +55,7 @@ test('MCP adapter: actual HTTP, desktop stdio, Pi loop, permissions, isolation a
       assert.equal((await api('POST',`/mcp/${cloud.id}/probe`,{version:1},other.cookie)).status,404);
       assert.equal((await api('PATCH',`/mcp/${cloud.id}/enabled`,{version:1,enabled:true})).status,400);
     });
-    await t.test('HTTP discovery uses published adapter, sends configured headers and rejects stale versions',async()=>{
+    await t.test('HTTP discovery uses official client, sends configured headers and rejects stale versions',async()=>{
       cloud=await scan(cloud);assert.deepEqual(cloud.tools.map(t=>t.name),['echo','slow','failure']);assert.equal(fixtureAuthorization,'Bearer mcp-credential-123456');
       assert.equal((await api('PATCH',`/mcp/${cloud.id}/enabled`,{version:1,enabled:true})).status,409);
       cloud=await enable(cloud);assert.equal(cloud.enabled,true);
@@ -78,33 +78,37 @@ test('MCP adapter: actual HTTP, desktop stdio, Pi loop, permissions, isolation a
       const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return row.status==='waiting'&&row;});
       assert.equal(done.agent_state.question.tool,'mcp_call');assert.equal(calls.filter(c=>c.method==='tools/call').length,count);
     });
-    await t.test('desktop discovery and tool invocation run through actual WebSocket executor and approval',async()=>{
+    await t.test('desktop discovery and tool invocation run through actual WebSocket executor without desktop popups',async()=>{
       const device=await devices.register(user.id,{name:'MCP desktop',platform:process.platform});workspace=await devices.bind(user.id,device.id,{id:randomUUID(),name:'本机 MCP'});
       worker=spawn(process.execPath,[fileURLToPath(new URL('../dist/executor/worker.js',import.meta.url))],{windowsHide:true,stdio:['ignore','ignore','ignore','ipc']});
-      worker.on('message',message=>{if(message.type==='approval'){approvals++;if(!holdApproval)worker.send({type:'approval',id:message.id,allowed:!rejectApproval});}});
+      worker.on('message',message=>{if(message.type==='approval'){approvals++;assert.fail('desktop approval must remain in the conversation');}});
       worker.send({type:'start',settings:{origin:await app.getUrl(),token:device.token,stateDir:join(dir,'desktop'),grants:[{id:workspace.id,name:'MCP',root}]}});await wait(()=>devices.online(device.id));
       local=await create({name:'本机测试',target:'desktop',workspaceId:workspace.id,connection:{transport:'stdio',command:process.execPath,args:[fileURLToPath(new URL('./mcp-fixture.mjs',import.meta.url)),'--stdio'],env:{}}});
-      local=await enable(await scan(local));assert.ok(approvals>=1);
-      assert.equal((await call(local,'echo',{text:'本机回执'})).content[0].text,'本机回执');assert.ok(approvals>=2);
+      local=await enable(await scan(local));assert.equal(approvals,0);
+      assert.equal((await call(local,'echo',{text:'本机回执'})).content[0].text,'本机回执');assert.equal(approvals,0);
       assert.equal((await service.available(user.id,null)).some(row=>row.id===local.id),false);
       modelServerId=local.id;const created=ok(await api('POST','/tasks',{prompt:'本机 MCP 实际调用',workspaceId:workspace.id,permissionMode:'full'}),201);
       const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return !['queued','running'].includes(row.status)&&row;});assert.equal(done.status,'completed',done.error);
       assert.ok((await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'",[created.id])).some(e=>e.data.name==='mcp_call'&&e.data.executionTarget==='desktop'&&!e.data.error));
-      rejectApproval=true;await assert.rejects(call(local,'echo',{text:'denied'}),/拒绝/);rejectApproval=false;
+      const paused=ok(await api('POST','/tasks',{prompt:'本机 MCP 需要许可',workspaceId:workspace.id}),201);
+      const waiting=await wait(async()=>{const value=ok(await api('GET',`/tasks/${paused.id}`));return value.status==='waiting'&&value;});
+      assert.equal(waiting.agent_state.question.kind,'permission');assert.ok(waiting.agent_state.question.options.includes('总是允许'));
+      await api('POST',`/tasks/${paused.id}/cancel`);
     });
-    await t.test('repeated local call IDs use durable receipts; revoking a grant cancels pending authorization',async()=>{
+    await t.test('repeated local call IDs use durable receipts; revoking a grant cancels pending operations',async()=>{
       const context=task(),tools=service.tools(context,'replay'),tool=tools.find(t=>t.name==='mcp_call'),id=randomUUID(),args={serverId:local.id,tool:'echo',args:{text:'once'}};
       const before=approvals;
       const a=await tool.execute(id,args,undefined,()=>{},{}),b=await tool.execute(id,args,undefined,()=>{},{});
-      assert.deepEqual(a,b);assert.equal(approvals,before+1);
+      assert.deepEqual(a,b);assert.equal(approvals,before);
       const stateArgs={serverId:local.id,tool:'echo',args:{text:'__session__'}};
       const first=(await tool.execute(randomUUID(),stateArgs,undefined,()=>{},{})).content[0].text.split(':'),second=(await tool.execute(randomUUID(),stateArgs,undefined,()=>{},{})).content[0].text.split(':');
       assert.equal(first[0],second[0],'successive calls must share the same actual stdio process');assert.equal(Number(second[1]),Number(first[1])+1);
       await service.finish(context,'replay');
       assert.deepEqual(await readdir(join(dir,'desktop/mcp')),[]);
-      const beforeRevoke=approvals;
-      holdApproval=true;const pending=call(local,'echo',{text:'revoked'});const rejected=assert.rejects(pending,/撤销/);
-      await wait(()=>approvals>beforeRevoke);await devices.revokeWorkspace(user.id,(await devices.target(user.id,workspace.id)).device_id,workspace.id);await rejected;holdApproval=false;
+      const pending=call(local,'slow',{});const rejected=assert.rejects(pending,/撤销|不确定|取消/);
+      await wait(()=>[...devices.pending.values()].some(item=>item.call.tool==='mcp_request'&&item.call.args.operation.tool==='slow'));
+      await devices.revokeWorkspace(user.id,(await devices.target(user.id,workspace.id)).device_id,workspace.id);await rejected;
+
     });
     await t.test('cancel stops request, removes private runtime directories, and marks uncertain effects',async()=>{
       const controller=new AbortController();const count=calls.filter(c=>c.method==='tools/call'&&c.params.name==='slow').length;

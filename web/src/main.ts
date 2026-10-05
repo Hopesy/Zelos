@@ -13,6 +13,7 @@ import BrandMark from "./components/BrandMark.vue";
 import Modal from "./components/Modal.vue";
 import EmptyState from "./components/EmptyState.vue";
 import SearchBox from "./components/SearchBox.vue";
+import AppSelect from "./components/AppSelect.vue";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { Textarea } from "./components/ui/textarea";
@@ -25,6 +26,7 @@ for (const [name, component] of Object.entries({
   Modal,
   EmptyState,
   SearchBox,
+  AppSelect,
   Button,
   Input,
   Textarea,
@@ -61,3 +63,4 @@ import "./visual-system.css";
 import "./markdown.css";
 import "./composer.css";
 import "./artifacts.css";
+import "./menus.css";

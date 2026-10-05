@@ -3,7 +3,6 @@ import { ref, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useZelos, type PlanItem } from "@/stores/zelos";
 import { remove, formatDate, statusLabel } from "@/lib/api";
-import ProjectSharing from "@/components/ProjectSharing.vue";
 import Composer from "@/components/Composer.vue";
 import FileTable from "@/components/FileTable.vue";
 import FileUploadButton from "@/components/FileUploadButton.vue";
@@ -157,7 +156,7 @@ async function deleteProject() {
         >项目</RouterLink
       ><span class="muted">/</span><b>{{ project.title }}</b>
       <div class="flex-1" />
-      <ProjectSharing :project="project" /><Button
+      <Button
         :disabled="project.role === 'viewer'"
         variant="outline"
         @click="openConfig('项目信息')"
@@ -291,16 +290,17 @@ async function deleteProject() {
                 ><i
                   class="plan-status-dot"
                   :class="{ done: row.status === '已完成' }"
-                /><select
+                /><AppSelect
                   v-model="row.status"
                   aria-label="计划状态"
                   :disabled="readOnly"
-                  @change="savePlan"
-                >
-                  <option>待开始</option>
-                  <option>进行中</option>
-                  <option>已完成</option>
-                </select></span
+                  @update:model-value="savePlan"
+                  :options="[
+                    { value: '待开始', label: '待开始' },
+                    { value: '进行中', label: '进行中' },
+                    { value: '已完成', label: '已完成' },
+                  ]"
+                /></span
               ><span
                 ><button
                   aria-label="删除计划项"
@@ -347,16 +347,17 @@ async function deleteProject() {
                     @change="savePlan"
                   />
                   <div>
-                    <select
+                    <AppSelect
                       v-model="row.status"
                       aria-label="计划状态"
                       :disabled="readOnly"
-                      @change="savePlan"
-                    >
-                      <option>待开始</option>
-                      <option>进行中</option>
-                      <option>已完成</option></select
-                    ><button
+                      @update:model-value="savePlan"
+                      :options="[
+                        { value: '待开始', label: '待开始' },
+                        { value: '进行中', label: '进行中' },
+                        { value: '已完成', label: '已完成' },
+                      ]"
+                    /><button
                       class="ml-auto"
                       aria-label="删除计划项"
                       :disabled="readOnly"

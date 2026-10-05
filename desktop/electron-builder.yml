@@ -5,17 +5,18 @@ directories:
   output: release
   buildResources: desktop/assets
 files:
+  - server/runtime-home.cjs
   - desktop/main.cjs
+  - desktop/permissions.cjs
   - desktop/preload.cjs
   - desktop/file-actions.cjs
   - desktop/execution.cjs
-  - desktop/approval.cjs
-  - desktop/approval-preload.cjs
-  - desktop/approval.html
-  - desktop/approval.css
-  - desktop/approval-page.js
   - desktop/preview-renderer.cjs
   - desktop/connection.cjs
+  - desktop/general-preferences.cjs
+  - desktop/login-startup.cjs
+  - desktop/storage.cjs
+  - desktop/notifications.cjs
   - desktop/connection.html
   - desktop/connection-page.js
   - desktop/office-runtime.cjs

@@ -125,7 +125,7 @@ export class SchedulesService
   }
   async runNow(owner: string, id: string, key: string) {
     const row = await this.get(owner, id);
-    if (!await this.workspaceReady(owner, row.workspace_id)) throw new DeviceExecutionError("本机设备离线，请打开对应桌面端后再运行");
+    if (!await this.workspaceReady(owner, row.workspace_id)) throw new DeviceExecutionError("本地执行环境未就绪，将在本地文件夹可用后运行");
     return this.tasks.create(
       owner,
       {

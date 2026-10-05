@@ -6,6 +6,15 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
+import {
+  DialogRoot,
+  DialogPortal,
+  DialogOverlay,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from "reka-ui";
 import type { PermissionMode } from "@/stores/zelos";
 const props = defineProps<{
   modelValue: PermissionMode;
@@ -20,6 +29,25 @@ const emit = defineEmits<{
 const confirm = ref(false),
   acknowledged = ref(false);
 const switchId = useId();
+const trigger = ref<HTMLButtonElement | null>(null);
+const cancel = ref<HTMLButtonElement | null>(null);
+const permissions = [
+  {
+    icon: "Folder",
+    title: "文件操作",
+    description: "读取、创建、修改、上传或删除此计算机上任意位置的文件",
+  },
+  {
+    icon: "Terminal",
+    title: "终端命令",
+    description: "运行命令、安装软件和更改系统设置",
+  },
+  {
+    icon: "Globe",
+    title: "访问互联网",
+    description: "访问网站、发送数据并使用已启用的连接器",
+  },
+];
 watch(confirm, () => {
   acknowledged.value = false;
 });
@@ -40,13 +68,14 @@ function allow() {
   <Popover :open="open" @update:open="emit('update:open', $event)">
     <PopoverTrigger as-child
       ><button
+        ref="trigger"
         type="button"
         class="composer-footer-control"
         aria-label="执行权限"
         :disabled="disabled"
       >
         <Icon name="ShieldCheck" :size="16" /><span>{{
-          local ? "本机目录授权" : modelValue === "full" ? "完全访问权限" : "默认权限"
+          modelValue === "full" ? "完全访问权限" : "默认权限"
         }}</span
         ><Icon name="ChevronDown" :size="11" class="composer-chevron" /></button
     ></PopoverTrigger>
@@ -59,13 +88,13 @@ function allow() {
     >
       <p class="composer-menu-description">
         {{
-          local ? "文件工具只访问在本机授权的目录。每条 Shell 命令会在桌面单独确认，云端权限设置不会扩大本机授权。" : modelValue === "full"
-            ? "当前允许完全访问云端工作空间，下载依赖、导入仓库及媒体生成不再逐次确认。"
-            : "当前为默认权限，在云端工作空间内操作。下载依赖、导入仓库及媒体生成前会请求允许。"
+          modelValue === "full"
+            ? "执行命令、调用 MCP 等操作不再逐次确认。"
+            : "执行命令、调用 MCP、下载依赖等操作前，会在消息流中请求允许。"
         }}
       </p>
       <div class="composer-menu-divider" />
-      <div v-if="!local" class="permission-switch-row">
+      <div class="permission-switch-row">
         <label :for="switchId">允许完全访问</label
         ><Switch
           :id="switchId"
@@ -77,23 +106,241 @@ function allow() {
       </div>
     </PopoverContent>
   </Popover>
-  <Modal
-    v-model:open="confirm"
-    title="允许完全访问"
-    description="Agent 将自动完成当前云端工作空间内的操作，包括下载依赖、导入仓库和提交媒体生成作业。媒体服务可能产生用量费用。"
-  >
-    <p class="permission-confirm-note">
-      权限仅适用于云端工作空间，不授予你电脑上的文件访问权。你可以随时在发送下一条消息前切回默认权限。
-    </p>
-    <label class="permission-acknowledge"
-      ><input
-        v-model="acknowledged"
-        type="checkbox"
-      />我了解这些操作将不再逐次请求允许</label
-    >
-    <div class="modal-actions">
-      <Button variant="outline" @click="confirm = false">取消</Button
-      ><Button :disabled="!acknowledged" @click="allow">允许完全访问</Button>
-    </div>
-  </Modal>
+  <DialogRoot v-model:open="confirm">
+    <DialogPortal>
+      <DialogOverlay class="full-access-overlay" />
+      <DialogContent
+        class="full-access-dialog"
+        @open-auto-focus.prevent="cancel?.focus()"
+        @close-auto-focus.prevent="trigger?.focus()"
+      >
+        <div class="full-access-heading">
+          <span class="full-access-warning" aria-hidden="true">
+            <Icon name="CircleAlert" :size="16" />
+          </span>
+          <DialogTitle class="full-access-title"
+            >确认允许完全访问？</DialogTitle
+          >
+        </div>
+        <DialogClose class="full-access-close" aria-label="关闭">
+          <Icon name="X" :size="16" />
+        </DialogClose>
+        <div class="full-access-body">
+          <DialogDescription class="full-access-description">
+            开启完全访问后，所有任务将减少确认步骤并直接操作您的电脑，请谨慎操作。包括以下内容：
+          </DialogDescription>
+          <ul class="full-access-permissions">
+            <li v-for="permission in permissions" :key="permission.title">
+              <Icon :name="permission.icon" :size="16" aria-hidden="true" />
+              <div>
+                <p class="full-access-permission-title">
+                  {{ permission.title }}
+                </p>
+                <p class="full-access-permission-description">
+                  {{ permission.description }}
+                </p>
+              </div>
+            </li>
+          </ul>
+          <label class="full-access-acknowledge">
+            <input v-model="acknowledged" type="checkbox" />
+            <span>我已了解风险，并对自己的数据安全负责</span>
+          </label>
+          <div class="full-access-actions">
+            <DialogClose as-child>
+              <button ref="cancel" type="button" class="full-access-cancel">
+                取消
+              </button>
+            </DialogClose>
+            <button
+              type="button"
+              class="full-access-allow"
+              :disabled="!acknowledged"
+              @click="allow"
+            >
+              允许完全访问
+            </button>
+          </div>
+        </div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
+
+<style scoped>
+.full-access-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgb(0 0 0 / 60%);
+}
+.full-access-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 50;
+  width: 480px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  padding: 24px 26px 24px 28px;
+  border-radius: 24px;
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 12%);
+  outline: none;
+  font-size: 14px;
+}
+.full-access-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding-right: 24px;
+}
+.full-access-warning {
+  position: relative;
+  display: flex;
+  flex: 0 0 16px;
+  color: #ce7390;
+}
+.full-access-warning::before {
+  position: absolute;
+  z-index: -1;
+  inset: -25px -22px -15px;
+  background: radial-gradient(ellipse, #a3e5f44d, transparent 70%);
+  content: "";
+}
+.full-access-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.full-access-close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wb-secondary);
+  cursor: pointer;
+}
+.full-access-close:hover {
+  background: var(--wb-hover);
+}
+.full-access-body {
+  margin-left: 24px;
+}
+.full-access-description {
+  margin: 16px 0 16px;
+  color: var(--wb-secondary);
+  font-size: 14px;
+  line-height: 22px;
+}
+.full-access-permissions {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 16px;
+  list-style: none;
+  border-radius: 16px;
+  background: var(--wb-panel);
+}
+.full-access-permissions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.full-access-permissions li > .wb-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.full-access-permission-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.full-access-permission-description {
+  margin: 0;
+  color: var(--wb-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+.full-access-acknowledge {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.full-access-acknowledge input {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: #e76b78;
+  cursor: pointer;
+}
+.full-access-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+.full-access-actions button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.full-access-cancel {
+  min-width: 68px;
+  border-color: var(--wb-line) !important;
+  background: var(--wb-surface);
+  color: var(--wb-text);
+}
+.full-access-cancel:hover {
+  background: var(--wb-hover);
+}
+.full-access-allow {
+  width: 108px;
+  padding: 0 !important;
+  background: #e76b78;
+  color: #fff;
+}
+.full-access-allow:hover:not(:disabled) {
+  background: #dc5b69;
+}
+.full-access-allow:disabled {
+  background: #f4b8bd;
+  opacity: 1;
+  cursor: not-allowed;
+}
+.full-access-dialog button:focus-visible,
+.full-access-acknowledge input:focus-visible {
+  outline: 2px solid #ce7390;
+  outline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .full-access-dialog {
+    padding: 24px;
+  }
+  .full-access-body {
+    margin-left: 0;
+  }
+}
+</style>

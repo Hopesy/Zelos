@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseEnv, promisify } from 'node:util';
 import { runtimeSourceHash, runtimeSourceLabel, runtimeBuildArgs } from './runtime-image.mjs';
+import runtimeHome from '../server/runtime-home.cjs';
+import { homedir } from 'node:os';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const apiUrl = 'http://127.0.0.1:3000';
@@ -34,8 +36,9 @@ function requireFile(path, command) {
 
 function start(name, executable, args, options = {}) {
   if (stopping) throw Error('启动已取消');
-  mkdirSync(join(root, 'logs'), { recursive: true });
-  const logPath = join(root, 'logs', `launch-${name}-${Date.now()}.log`);
+  const logsDir = runtimeHome.layout().logsDir;
+  mkdirSync(logsDir, { recursive: true });
+  const logPath = join(logsDir, `launch-${name}-${Date.now()}.log`);
   const log = createWriteStream(logPath, { flags: 'a' });
   log.on('error', error => console.error(`日志写入失败：${error.message}`));
   const child = spawn(executable, args, {
@@ -100,7 +103,7 @@ async function ensureService(name, port, url, kind, args, options) {
 }
 
 async function ensureCloudRuntime() {
-  const envFile = join(root, 'server/.env');
+  const envFile = runtimeHome.layout().envFile;
   const settings = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
   const env = { ...process.env };
   for (const key of ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'])
@@ -240,7 +243,8 @@ async function main() {
   requireFile('server/node_modules/tsx/dist/loader.mjs', 'npm run setup');
   requireFile('web/node_modules/vite/bin/vite.js', 'npm run setup');
   if (mode === 'desktop') requireFile('node_modules/electron/dist/electron.exe', 'npm ci');
-  console.log('\n账号与任务沿用 server/data；首次启动请先创建账号。');
+  const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
+  console.log(`\n运行目录：${configuration.home}\n账号与任务：${configuration.dataDir}`);
   await ensureCloudRuntime().catch(error => {
     if (stopping) throw error;
     console.warn(`云端执行环境未就绪：${error.message}`);

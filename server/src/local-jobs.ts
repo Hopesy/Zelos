@@ -16,6 +16,9 @@ export async function runLocalJob(devices: DeviceExecution, files: FilesService,
   const invoke = (step: string, tool: string, args: any) => devices.call(job.owner_id, {
     id: hash(JSON.stringify(["workbench", job.id, step])), taskId: job.task_id || job.id,
     runId: "workbench:" + job.id, workspaceId, tool, args,
+    // Workbench jobs are explicitly submitted by their owner; like cloud jobs,
+    // they do not ask for a second, platform-specific authorization.
+    authorized: true,
   }, signal);
   const outputDir = `Zelos成果/${job.id}`;
   let input: string | undefined;

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -146,4 +146,4 @@ try {
 // Preserve the original pre-fix audit evidence when rerunning against new code.
 const output = fileURLToPath(new URL('../../web/qa/pi-sdk-audit-2026-09-29/observations-current.json', import.meta.url));
 await mkdir(resolve(output, '..'), { recursive: true });
-await writeFile(output, JSON.stringify({ recordedAt: new Date().toISOString(), piVersion: '0.87.1', observations }, null, 2) + '\n');
+await writeFile(output, JSON.stringify({ recordedAt: new Date().toISOString(), piVersion: JSON.parse(await readFile(new URL('../package.json', import.meta.resolve('@earendil-works/pi-coding-agent')), 'utf8')).version, observations }, null, 2) + '\n');

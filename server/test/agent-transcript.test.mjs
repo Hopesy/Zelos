@@ -32,5 +32,27 @@ test('final message survives stream throttling and presentation limits', () => {
   transcript.observe({ type: 'message_start', message: { role: 'assistant', content: [] } });
   for (let n=0;n<20;n++) transcript.observe({ type: 'message_update', message: { role: 'assistant', content: [{ type: 'text', text: 'outdated' }] } });
   transcript.observe({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text: 'x'.repeat(140000) }] } });
-  assert.equal(events.at(-1).data.final, true); assert.equal(events.at(-1).data.blocks[0].text.length, 128000); assert.equal(events.at(-1).data.blocks[0].truncated, true);
+  assert.equal(events.at(-1).data.final, true); assert.equal(events.at(-1).data.blocks[0].text.length, 140000); assert.equal(events.at(-1).data.truncated, false);
+});
+
+test('long live replies keep updating via deltas, recover from snapshots, and never starve the answer', async t => {
+  const { messageFrames, conversationTurns } = await import('../../web/src/lib/message-frames.ts');
+  let now = 1700000000000;
+  t.mock.method(Date, 'now', () => now);
+  const events = [], transcript = new AgentTranscript('long', [], (type,data) => events.push({type,data}));
+  transcript.observe({type:'message_start',message:{role:'assistant',content:[]}});
+  for (let n=1;n<=100;n++) {
+    now+=110;
+    transcript.observe({type:'message_update',message:{role:'assistant',content:[{type:'text',text:'x'.repeat(n*1000)}]}});
+    assert.equal(messageFrames(events).get(transcript.messageId).blocks[0].text.length,n*1000);
+  }
+  assert.ok(events.some(e=>e.type==='message_patch'));
+  assert.ok(JSON.stringify(events).length < 500000, 'transport should not repeatedly send the entire growing answer');
+  transcript.observe({type:'message_end',message:{role:'assistant',stopReason:'stop',content:[{type:'thinking',thinking:'r'.repeat(130000)},{type:'text',text:'Complete answer'}]}});
+  const final=messageFrames(events).get(transcript.messageId);
+  assert.equal(final.blocks[1].text,'Complete answer');assert.equal(final.blocks[0].text.length,130000);
+  const saved=[{id:final.id,role:'assistant',content:'Complete answer',created:new Date(now).toISOString()}];
+  assert.equal(conversationTurns(saved,events)[0].message.content,'Complete answer');
+  const snapshotIndex=events.findLastIndex(e=>e.type==='message_frame'&&!e.data.final);
+  assert.deepEqual([...messageFrames(events.slice(snapshotIndex)).values()], [...messageFrames(events).values()]);
 });

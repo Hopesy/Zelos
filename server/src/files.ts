@@ -109,6 +109,7 @@ export class FilesService {
       // treat B as the newest file, even though the device now contains A.
       const existing = (await tx.query(`SELECT ${fileColumns} FROM files WHERE artifact_key=$1 AND device_id=$2 ORDER BY version DESC LIMIT 1`, [key, target.device_id])).rows[0];
       if (existing?.task_id === task.id && existing.content_hash === parsed.hash) return existing;
+      if (kind === 'workspace' && existing?.task_id === task.id && existing.kind === 'artifact') kind = 'artifact';
       const version = Number((await tx.query("SELECT COALESCE(MAX(version),0)+1 AS n FROM files WHERE artifact_key=$1", [key])).rows[0].n);
       return (await tx.query(`INSERT INTO files(id,owner_id,project_id,task_id,name,path,size,kind,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id,search_status) VALUES($1,$2,$3,$4,$5,'',$6,$7,$8,$9,$10,$11,$12,$13,'unsupported') RETURNING ${fileColumns}`, [randomUUID(), task.owner_id, task.project_id || null, task.id, parsed.name, parsed.size, kind, parsed.path, key, version, parsed.hash, target.device_id, task.workspace_id])).rows[0];
     });
@@ -123,10 +124,10 @@ export class FilesService {
     if (info.size !== Number(file.size)) throw Error("本机成果大小已变化");
     return info.size;
   }
-  async bytes(owner: string, id: string) {
+  async bytes(owner: string, id: string, signal?: AbortSignal) {
     const file = await this.get(owner, id);
     if (!file.device_id) return readFile(file.path);
-    const info = await this.devices.call(file.owner_id, { id: randomUUID(), taskId: file.task_id || file.id, runId: "artifact-export", workspaceId: file.execution_workspace_id, tool: "export_file", args: { path: file.relative_path, hash: file.content_hash } });
+    const info = await this.devices.call(file.owner_id, { id: randomUUID(), taskId: file.task_id || file.id, runId: "artifact-export", workspaceId: file.execution_workspace_id, tool: "export_file", args: { path: file.relative_path, hash: file.content_hash } }, signal);
     const bytes = Buffer.from(info.base64, "base64");
     if (bytes.length !== Number(file.size) || createHash("sha256").update(bytes).digest("hex") !== file.content_hash) throw new BadRequestException("本机成果校验失败");
     return bytes;

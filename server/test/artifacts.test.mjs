@@ -64,6 +64,12 @@ test('artifact paths, immutable versions, authenticated workspace access and rev
       const snap = await req(`/tasks/${taskId}/workspace-files`, cookie, 'POST', { path: 'src/MainWindow.xaml' }); assert.equal(snap.status, 201);
       assert.equal((await req(`/files/${snap.data.id}/content`, cookie)).data.content, '<Window Title="Zelos"/>');
       const again = await req(`/tasks/${taskId}/workspace-files`, cookie, 'POST', { path: 'src/MainWindow.xaml' }); assert.equal(again.data.id, snap.data.id);
+      await writeFile(join(root,'src','MainWindow.xaml'),'revision B');
+      const second = await req(`/tasks/${taskId}/workspace-files`,cookie,'POST',{path:'src/MainWindow.xaml'});
+      await writeFile(join(root,'src','MainWindow.xaml'),'<Window Title="Zelos"/>');
+      const restored = await req(`/tasks/${taskId}/workspace-files`,cookie,'POST',{path:'src/MainWindow.xaml'});
+      assert.deepEqual([snap.data.version,second.data.version,restored.data.version],[1,2,3]);
+      assert.notEqual(restored.data.id,snap.data.id);
       assert.ok((await req(`/tasks/${taskId}/workspace-files`, cookie, 'POST', { path: '../outside.txt' })).status >= 400);
       process.env.NODE_ENV = 'desktop';
       const location = await req(`/files/${snap.data.id}/location`, cookie); assert.ok(location.data.workspacePath.endsWith('src/MainWindow.xaml'));

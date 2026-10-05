@@ -7,10 +7,21 @@ import MarkdownText from "@/components/MarkdownText.vue";
 import hljs from "highlight.js/lib/common";
 import csharp from "highlight.js/lib/languages/csharp";
 import DOMPurify from "dompurify";
+import ProjectPreview from './ProjectPreview.vue';
 hljs.registerLanguage("csharp", csharp);
 const props = defineProps<{
-  file: { id?: string; name: string; size: number };
+  file: {
+    id?: string;
+    name: string;
+    size: number;
+    artifact_key?: string | null;
+    relative_path?: string | null;
+  };
   sharedToken?: string;
+  taskId?: string;
+  revision?: string;
+  followLatest?: boolean;
+  active?: boolean;
 }>();
 const doc = ref<DocumentContent | null>(null),
   error = ref(""),
@@ -18,6 +29,7 @@ const doc = ref<DocumentContent | null>(null),
   source = ref(false),
   retry = ref(0);
 let controller: AbortController | undefined;
+let identity = "";
 const ext = computed(
   () => props.file.name.split(".").pop()?.toLowerCase() || "txt",
 );
@@ -78,7 +90,9 @@ const lines = computed(() =>
 );
 const htmlPreview = computed(
   () =>
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'"><meta charset="utf-8">${doc.value?.content || ""}`,
+    // Scripts can animate this document, but the iframe keeps an opaque origin:
+    // no access to the parent or its account state. CSP restricts resource/data requests.
+    `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">${doc.value?.content || ""}`,
 );
 watch(
   [base, () => props.file.name, retry],
@@ -86,9 +100,14 @@ watch(
     controller?.abort();
     controller = new AbortController();
     const current = controller;
-    doc.value = null;
+    const nextIdentity =
+      props.sharedToken || props.file.artifact_key || base.value;
+    if (nextIdentity !== identity) {
+      doc.value = null;
+      source.value = false;
+    }
+    identity = nextIdentity;
     error.value = "";
-    source.value = false;
     busy.value = !media.value && !office.value;
     if (media.value || office.value) return;
     try {
@@ -109,7 +128,7 @@ onBeforeUnmount(() => controller?.abort());
 <template>
   <div class="artifact-preview" :aria-busy="busy">
     <OfficePreview v-if="office" :base="base" :name="file.name" />
-    <div v-else-if="busy" class="artifact-loading" role="status">
+    <div v-else-if="busy && !doc" class="artifact-loading" role="status">
       <span /><span /><span /><span />
       <p>正在加载文件…</p>
     </div>
@@ -158,8 +177,8 @@ onBeforeUnmount(() => controller?.abort());
         <button :class="{ active: !source }" @click="source = false">
           预览</button
         ><button :class="{ active: source }" @click="source = true">
-          源代码</button
-        ><small v-if="ext !== 'md'">静态预览</small>
+          源代码
+        </button>
       </div>
       <div
         v-if="doc.truncated || doc.content.length > 160000"
@@ -170,14 +189,18 @@ onBeforeUnmount(() => controller?.abort());
       <div v-if="ext === 'md' && !source" class="artifact-markdown">
         <MarkdownText :text="doc.content" />
       </div>
+      <!-- Preserve the live document while inspecting its source, including SVG playback state. -->
+      <ProjectPreview v-else-if="['html', 'htm'].includes(ext) && taskId && file.relative_path && !sharedToken" v-show="!source" :task-id="taskId" :file-id="file.id" :revision="revision" :follow-latest="followLatest" :active="active" />
       <iframe
-        v-else-if="['html', 'htm', 'svg'].includes(ext) && !source"
+        v-else-if="['html', 'htm', 'svg'].includes(ext)"
+        v-show="!source"
         class="artifact-frame"
-        sandbox=""
+        sandbox="allow-scripts"
+        referrerpolicy="no-referrer"
         :srcdoc="htmlPreview"
         :title="file.name"
       />
-      <div v-else class="artifact-code" tabindex="0" aria-label="文件源代码">
+      <div v-if="source || !['md', 'html', 'htm', 'svg'].includes(ext)" class="artifact-code" tabindex="0" aria-label="文件源代码">
         <pre
           class="artifact-line-numbers"
           aria-hidden="true"

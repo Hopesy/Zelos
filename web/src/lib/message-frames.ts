@@ -1,14 +1,40 @@
 import type { AgentToolView, Diagnostic } from './agent-types.ts';
-import { toolKey, toolLabel } from './agent-tools.ts';
+import { isInternalTool, toolKey, toolLabel } from './agent-tools.ts';
 export type MessageBlock = { index: number; type: 'text' | 'thinking' | 'toolCall'; text?: string; id?: string; name?: string; input?: Diagnostic; unavailable?: boolean; truncated?: boolean };
-export type MessageFrame = { id: string; runId: string; startedAt: number; role: string; customType?: string; blocks: MessageBlock[]; final: boolean; stopReason?: string; incomplete?: boolean; truncated?: boolean };
+export type MessageFrame = { id: string; runId: string; startedAt: number; role: string; customType?: string; blocks: MessageBlock[]; final: boolean; stopReason?: string; incomplete?: boolean; truncated?: boolean; version?: number; recovering?: boolean; activeBlockIndex?: number | null };
+// Presentation fragments must keep the original streaming position even when
+// they contain only a reasoning block from an earlier part of the message.
+export function activeFrameBlock(frame: MessageFrame): number | null {
+  return frame.final ? null : frame.activeBlockIndex !== undefined ? frame.activeBlockIndex : frame.blocks.at(-1)?.index ?? null;
+}
+// Event arrays are immutable records appended by SSE; a reload uses a new array.
+const frameCache = new WeakMap<object, { length: number; last: unknown; frames: Map<string, MessageFrame> }>();
 export function messageFrames(events: { type: string; data: any }[]) {
-  const frames = new Map<string, MessageFrame>();
-  for (const event of events) if (event.type === 'message_frame' && event.data.id) frames.set(event.data.id, event.data);
-  return frames;
+  let cache = frameCache.get(events);
+  if (!cache || cache.length > events.length || cache.length && events[cache.length - 1] !== cache.last) cache = { length: 0, last: undefined, frames: new Map() };
+  for (let index = cache.length; index < events.length; index++) {
+    const event = events[index]!, data = event.data;
+    if (!data?.id) continue;
+    if (event.type === 'message_frame') cache.frames.set(data.id, data);
+    if (event.type === 'message_patch') {
+      const previous = cache.frames.get(data.id);
+      if (!previous || (previous.version || 0) >= data.version) continue;
+      if (previous.version !== data.baseVersion) { cache.frames.set(data.id, { ...previous, recovering: true }); continue; }
+      const blocks = new Map(previous.blocks.filter(block => !data.removed?.includes(block.index)).map(block => [block.index, block]));
+      for (const update of data.blocks || []) {
+        const { append, ...block } = update;
+        blocks.set(block.index, typeof append === 'string' ? { ...block, text: (blocks.get(block.index)?.text || '') + append } : block);
+      }
+      const { baseVersion: _, removed: __, ...metadata } = data;
+      cache.frames.set(data.id, { ...previous, ...metadata, recovering: false, blocks: [...blocks.values()].sort((a,b) => a.index-b.index) });
+    }
+  }
+  cache.length = events.length; cache.last = events.at(-1); frameCache.set(events, cache);
+  return new Map(cache.frames);
 }
 type Message = { id: string; role: string; content: string; created?: string };
-type TimelineEntry = { message: Message; frame?: MessageFrame; tool?: AgentToolView; persisted: boolean; time: number };
+export type TimelineEntry = { message: Message; frame?: MessageFrame; tool?: AgentToolView; persisted: boolean; time: number };
+export type ConversationTurn = { id: string; message: Message; frame?: MessageFrame; runId?: string; runIds: string[]; parts: TimelineEntry[]; persisted: boolean };
 export function frameTool(frame: MessageFrame, block: MessageBlock, tools: Map<string, AgentToolView>) {
   const id = toolKey(frame.runId, block.id || `message-${frame.id}-${block.index}`);
   const tool = tools.get(id);
@@ -35,4 +61,48 @@ export function conversationTimeline(messages: Message[], events: { type: string
   // details in the chronological stream instead of dropping or grouping them.
   for (const tool of tools.values()) if (!linked.has(tool.id)) entries.push({ message: { id: `tool-${tool.id}`, role: 'tool', content: '' }, tool, persisted: false, time: tool.startedAt || entries.at(-1)?.time || 0 });
   return entries.sort((a,b) => a.time - b.time);
+}
+
+/** A reply continues until the next user message, even when
+ * permission approval or recovery starts a new execution run. Keep each frame and call identity
+ * inside it so streaming updates do not remount expanded tool details. */
+export function conversationTurns(messages: Message[], events: { type: string; data: any }[], tools = new Map<string, AgentToolView>()) {
+  const turns: ConversationTurn[] = [];
+  for (const entry of conversationTimeline(messages, events, tools)) {
+    const assistant = entry.message.role === 'assistant' || entry.message.role === 'custom' || !!entry.tool;
+    const runId = entry.frame?.runId || entry.tool?.runId;
+    const previous = turns.at(-1);
+    const continues = assistant && previous?.message.role === 'assistant';
+    if (continues) {
+      previous.parts.push(entry);
+      previous.runId = runId || previous.runId;
+      if (runId && !previous.runIds.includes(runId)) previous.runIds.push(runId);
+      if (entry.frame) previous.frame = entry.frame;
+      if (entry.persisted) {
+        previous.message = { ...entry.message, role: 'assistant' };
+        previous.persisted = true;
+      }
+    } else {
+      turns.push({
+        id: entry.message.id, message: { ...entry.message, role: assistant ? 'assistant' : entry.message.role },
+        frame: entry.frame, runId, runIds: runId ? [runId] : [], parts: [entry], persisted: entry.persisted,
+      });
+    }
+  }
+  for (const turn of turns) {
+    turn.parts = turn.parts.flatMap(entry => {
+      if (entry.tool) return isInternalTool(entry.tool.name) ? [] : [entry];
+      if (!entry.frame) return [entry];
+      const frame = entry.frame;
+      const blocks = frame.blocks.filter(block => block.type !== 'toolCall' || !isInternalTool(frameTool(frame, block, tools).name));
+      if (!blocks.length && !frame.incomplete && !frame.truncated && (frame.final || frame.blocks.length)) return [];
+      return [{ ...entry, frame: { ...frame, activeBlockIndex: activeFrameBlock(frame), blocks } }];
+    });
+    if (turn.message.role === 'assistant') {
+      turn.message.content = turn.parts.map(entry => entry.persisted && entry.message.content.trim() ? entry.message.content : entry.frame
+        ? entry.frame.blocks.filter(block => block.type === 'text').map(block => block.text || '').join('')
+        : entry.message.content).filter(text => text.trim()).join('\n\n');
+    }
+  }
+  return turns.filter(turn => turn.parts.length);
 }

@@ -79,7 +79,8 @@ function portable(root: string, path: string) {
 }
 async function layout(db: Database) {
   const columns = await db.rows(
-    "SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name,ordinal_position",
+    // Migration markers are recreated by Database; archives contain user data.
+    "SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema='public' AND table_name<>'schema_migrations' ORDER BY table_name,ordinal_position",
   );
   const names = [...new Set(columns.map((c) => c.table_name))];
   if (names.some((n) => !tables.includes(n)))

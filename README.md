@@ -12,9 +12,9 @@ Windows Electron 测试版：安装包位于 `release/`，执行 `npm run deskto
 
 需要 Node.js 24+。在项目根目录运行：
 
-Windows 可双击根目录 `start.cmd`，选择桌面版（默认）或网页版。也可运行 `npm run launch`；直接启动桌面版使用 `npm run desktop:dev`。启动器加载当前源码，账号与任务沿用 `server/data`，不需要重新打包。页面修改自动更新，后端和 Electron 主进程修改后需重新启动。
+Windows 可双击根目录 `start.cmd`，选择桌面版（默认）或网页版。也可运行 `npm run launch`；直接启动桌面版使用 `npm run desktop:dev`。启动器加载当前源码，运行配置和数据统一保存到 `%USERPROFILE%/.zelos`。首次升级自动复制唯一一份旧数据并保留原目录。页面修改自动更新，后端和 Electron 主进程修改后需重新启动。目录布局、加载优先级与迁移说明见 [运行配置](docs/runtime-configuration.md)。
 
-启动器会等待服务就绪、复用已运行的开发服务，退出时只关闭本次启动的进程；启动日志位于 `logs/launch-*.log`。已有打包版桌面窗口需先退出，再启动开发桌面。依赖缺失时，先运行 `npm ci` 和 `npm run setup`。
+启动器会等待服务就绪、复用已运行的开发服务，退出时只关闭本次启动的进程；启动日志位于 `~/.zelos/logs/launch-*.log`。已有打包版桌面窗口需先退出，再启动开发桌面。依赖缺失时，先运行 `npm ci` 和 `npm run setup`。
 
 `start.cmd` / `npm run launch` 会检查云端执行环境：Windows 上自动后台启动已安装的 Docker Desktop，通过源码指纹检查默认执行镜像；镜像缺失、没有源码标记或 `sandbox/` 内容改变时自动增量构建，未变化时复用。手动 `npm run sandbox:build` 使用同一源码标记。Docker 不随 Zelos 退出而关闭。引擎启动或镜像构建失败会明确显示原因，应用仍可使用本机目录工具；自定义 `SANDBOX_IMAGE` 需要预先准备。
 
@@ -60,7 +60,7 @@ Pi 当前开放 26 个受限工具，开启图片理解后增加 `view_image`。
 
 文档支持文字提取，PDF / 图片 / 音视频可直接预览。扫描 PDF、PNG 和 JPEG 可进行本地中英文 OCR；Office 转换使用隔离环境内的 LibreOffice。Excel 预览不重算公式，复杂 Office 排版转换可能有差异。单文件上限 20 MB，更多限制见 [文档处理说明](web/docs/DOCUMENTS.md)。
 
-团队已支持邀请、凭邀请注册、角色、项目共享、成员退出/移除和所有权转移。只读成员不能修改共享资料；他人任务可查看，续聊和取消仍由任务作者控制。用量页展示实际任务数、模型返回的 token 数和操作记录，可设置月任务额度。
+用量页只展示模型返回的 Token 用量、趋势和调用明细，支持模型及日期筛选，每页 10 条。不再统计其他用量、记录账号操作或设置月任务额度；团队协作入口与相关接口已移除。
 
 按当前要求暂缓第三方互联：OAuth、连接器、邮箱及消息渠道。搜索和图片/音视频模型配置保留，配置有效凭据后才能使用；已验证接口协议，尚未调用真实收费供应商。记忆建议由 Agent 在任务中提出，不扫描历史记录，未经确认不会长期保存。付费套餐/积分和浏览器内完整备份恢复界面尚未实现；完整备份通过管理员命令使用。详细状态见 [功能完成清单](web/docs/IMPLEMENTATION-STATUS.md)。
 
@@ -114,7 +114,7 @@ Office 流程验收：在独立测试环境发送包含「Office 成果验收」
 | `web/src/stores/zelos.ts` | Pinia 服务端状态与 UI 状态 |
 | `web/src/lib/api.ts` | API 请求、错误与状态格式化 |
 | `server/src` | Nest 控制器、认证、数据、项目、模型、文件、任务、Pi 和定时服务 |
-| `server/data` | 开发数据库、加密密钥、上传文件、Pi 会话与工作目录（不提交） |
+| `~/.zelos/data` | 数据库、加密密钥、上传文件、Pi 会话与工作目录；旧 `server/data` 迁移后保留 |
 | `server/test` | 集成测试、测试模型与验收资料 |
 | `workbuddy-design-audit` | 历史界面调研和原版截图；保留来源名称 |
 

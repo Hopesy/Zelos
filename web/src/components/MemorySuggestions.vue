@@ -96,20 +96,18 @@ onUnmounted(() => {
           aria-label="建议记忆内容"
       /></label>
       <label
-        >适用范围<select
+        >适用范围<AppSelect
           v-model="item.scope"
           class="form-select"
           aria-label="建议记忆范围"
-        >
-          <option value="">所有任务</option>
-          <option
-            v-for="project in zelos.projects"
-            :key="project.id"
-            :value="project.id"
-          >
-            {{ project.title }}
-          </option>
-        </select></label
+          :options="[
+            { value: '', label: '所有任务' },
+            ...zelos.projects.map((project) => ({
+              value: project.id,
+              label: String(project.title).trim(),
+            })),
+          ]"
+        /></label
       >
       <div class="modal-actions">
         <Button variant="ghost" :disabled="!!busy" @click="act(item, 'dismiss')"

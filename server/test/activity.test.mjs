@@ -74,7 +74,7 @@ test(
       }
       throw Error("Timed out");
     };
-    let privateTask, sharedTask, team, project;
+    let privateTask, sharedTask, project;
     try {
       await t.test(
         "search finds conversation bodies, project descriptions and literal file names with current access",
@@ -85,21 +85,8 @@ test(
             "只有正文包含北极星发布计划",
           );
           await seed(other, "Other private", "北极星发布计划不属于当前用户");
-          team = randomUUID();
           project = randomUUID();
-          await db.query("INSERT INTO teams(id,name) VALUES($1,$2)", [
-            team,
-            "Search team",
-          ]);
-          for (const user of [owner, other])
-            await db.query(
-              "INSERT INTO team_members(team_id,user_id,role) VALUES($1,$2,'member')",
-              [team, user.data.id],
-            );
-          await db.query(
-            "INSERT INTO projects(id,owner_id,team_id,title,description) VALUES($1,$2,$3,$4,$5)",
-            [project, owner.data.id, team, "Shared", "项目说明里包含白桦计划"],
-          );
+          await db.query("INSERT INTO projects(id,owner_id,title,description) VALUES($1,$2,$3,$4)", [project, owner.data.id, "Private project", "项目说明里包含白桦计划"]);
           sharedTask = await seed(
             owner,
             "Shared history",
@@ -126,8 +113,8 @@ test(
                 "GET",
                 "/search?q=" + encodeURIComponent("白桦计划"),
               )
-            ).data.items[0].id,
-            project,
+            ).data.items.length,
+            0,
           );
           await app
             .get(FilesService)
@@ -146,7 +133,7 @@ test(
         },
       );
       await t.test(
-        "search paginates server records and membership revocation removes matches",
+        "search paginates records and never exposes another account",
         async () => {
           for (let i = 0; i < 25; i++)
             await seed(owner, "分页任务 " + i, "专用分页线索");
@@ -173,10 +160,6 @@ test(
           assert.equal(
             new Set([...first.items, ...second.items].map((r) => r.id)).size,
             25,
-          );
-          await db.query(
-            "DELETE FROM team_members WHERE team_id=$1 AND user_id=$2",
-            [team, other.data.id],
           );
           assert.equal(
             (
@@ -437,8 +420,8 @@ test(
               name: "正常计划",
             });
           await currentDb.query(
-            "DELETE FROM team_members WHERE team_id=$1 AND user_id=$2",
-            [team, owner.data.id],
+            "UPDATE projects SET owner_id=$2 WHERE id=$1",
+            [project, other.data.id],
           );
           const due = new Date(Date.now() + 86400000),
             now = new Date(due.getTime() + 1000);

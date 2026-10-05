@@ -1,7 +1,7 @@
 // Installed-Pi contract observations prompted by the historical architecture article.
 // No provider, credentials, application database, or production workspace is used.
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -125,4 +125,4 @@ try {
 }
 const output = fileURLToPath(new URL('../../web/qa/pi-sdk-audit-2026-09-29/article-contracts.json', import.meta.url));
 await mkdir(dirname(output), { recursive: true });
-await writeFile(output, JSON.stringify({ recordedAt: new Date().toISOString(), scope: 'installed Pi 0.87.1 contract probes; not Zelos end-to-end acceptance', observations }, null, 2) + '\n');
+await writeFile(output, JSON.stringify({ recordedAt: new Date().toISOString(), scope: 'installed Pi contract probes; not Zelos end-to-end acceptance', piVersion: JSON.parse(await readFile(new URL('../package.json', import.meta.resolve('@earendil-works/pi-coding-agent')), 'utf8')).version, observations }, null, 2) + '\n');

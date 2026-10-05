@@ -125,14 +125,8 @@ test(
           const result = await api("POST", "/workspaces", { name: "产品网站" });
           assert.equal(result.statusCode, 201, result.body);
           workspace = result.json();
-          assert.equal(
-            (await api("GET", "/workspaces")).json()[0].id,
-            workspace.id,
-          );
-          assert.deepEqual(
-            (await api("GET", "/workspaces", undefined, other)).json(),
-            [],
-          );
+          assert.ok((await api('GET','/workspaces')).json().some(space=>space.id===workspace.id));
+          assert.ok(!(await api('GET','/workspaces',undefined,other)).json().some(space=>space.id===workspace.id));
           assert.deepEqual((await api("GET", "/projects")).json(), []);
           assert.equal(
             (
@@ -318,6 +312,27 @@ test(
           );
         },
       );
+      await t.test('always permission survives follow-up rounds, remains scoped to this task, and is audited without an extra user message', async () => {
+        calls = 0;
+        const created = (await api('POST','/tasks',{prompt:'permission check'})).json();
+        const paused = await wait(created.id), question = paused.agent_state.question;
+        assert.ok(question.options.includes('总是允许')); assert.equal(question.scope,'always:install_dependencies');
+        const payload = {questionId:question.id,answer:'总是允许'};
+        assert.equal((await api('POST',`/tasks/${created.id}/answer`,payload,other)).statusCode,404);
+        assert.equal((await api('POST',`/tasks/${created.id}/answer`,payload)).statusCode,201);
+        const done = await wait(created.id); assert.equal(done.status,'completed'); assert.equal(calls,1);
+        assert.ok(!done.messages.some(message=>message.content==='总是允许'));
+        assert.equal((await api('POST',`/tasks/${created.id}/answer`,payload)).statusCode,201);
+        assert.equal(calls,1);
+        await api('POST',`/tasks/${created.id}/messages`,{prompt:'permission check'});
+        assert.equal((await wait(created.id)).status,'completed'); assert.equal(calls,2);
+        const separate=(await api('POST','/tasks',{prompt:'permission check'})).json();
+        const waiting = await wait(separate.id);
+        assert.equal(waiting.status,'waiting'); assert.equal(calls,2);
+        assert.equal((await api('POST',`/tasks/${separate.id}/cancel`)).json().status,'cancelled');
+        assert.equal((await api('POST',`/tasks/${separate.id}/answer`,{questionId:waiting.agent_state.question.id,answer:'总是允许'})).statusCode,409);
+        assert.equal(calls,2);
+      });
     } finally {
       await app.close();
       assert.ok(

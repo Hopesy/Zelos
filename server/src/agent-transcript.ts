@@ -6,7 +6,7 @@ import { modelTextRedactor } from "./model-headers.js";
  * Never serializes reasoning signatures, hidden custom content or arbitrary details. */
 export class AgentTranscript {
   private id = "";
-  private states = new Map<string, { id: string; lastAt: number; last: string; streamed: number; startedAt: number }>();
+  private states = new Map<string, { id: string; lastAt: number; snapshotAt: number; previous?: any; version: number; startedAt: number }>();
   private prepares = new Set<string>();
   constructor(private runId: string, private secrets: string[], private emit: (type: string, data: any) => void) {}
   get messageId() { return this.id; }
@@ -14,7 +14,7 @@ export class AgentTranscript {
     if (!["message_start", "message_update", "message_end"].includes(event.type)) return;
     const message = event.message;
     if (!message || !["assistant", "custom"].includes(message.role) || (message.role === "custom" && message.display !== true)) return;
-    if (event.type === "message_start" || !this.states.has(message.role)) this.states.set(message.role, { id: randomUUID(), startedAt: Date.now(), lastAt: 0, last: "", streamed: 0 });
+    if (event.type === "message_start" || !this.states.has(message.role)) this.states.set(message.role, { id: randomUUID(), startedAt: Date.now(), lastAt: 0, snapshotAt: 0, version: 0 });
     const state = this.states.get(message.role)!;
     this.id = state.id;
     const final = event.type === "message_end", now = Date.now();
@@ -24,21 +24,40 @@ export class AgentTranscript {
       this.prepares.add(part.id);
       this.emit("tool_prepare", { id: part.id, name: part.name, runId: this.runId, messageId: this.id });
     }
-    if (!final && (now - state.lastAt < 100 || state.streamed >= 2_000_000)) return;
-    let remaining = 128000;
-    const blocks = parts.slice(0, 64).flatMap((part: any, index: number) => {
+    if (!final && now - state.lastAt < 100) return;
+    const blocks = parts.flatMap((part: any, index: number) => {
       if (["text", "thinking"].includes(part.type)) {
         if (part.type === "thinking" && part.redacted) return [{ index, type: "thinking", text: "", unavailable: true }];
         const text = modelTextRedactor(this.secrets).push(String(part.type === "text" ? part.text || "" : part.thinking || ""), final);
-        const visible = text.slice(0, Math.max(0, remaining)); remaining -= visible.length;
-        return [{ index, type: part.type, text: visible, truncated: visible.length < text.length }];
+        return [{ index, type: part.type, text }];
       }
       if (part.type === "toolCall") return [{ index, type: "toolCall", id: String(part.id || ""), name: String(part.name || ""), input: final ? diagnostic(part.arguments, this.secrets, 16000) : undefined }];
       return [];
     });
     const frame = { id: this.id, runId: this.runId, startedAt: state.startedAt, role: message.role, customType: message.role === "custom" ? String(message.customType || "扩展消息").slice(0, 100) : undefined,
-      blocks, final, stopReason: final ? message.stopReason : undefined, incomplete: final && ["length", "error", "aborted"].includes(message.stopReason), truncated: parts.length > 64 || remaining === 0 };
-    const encoded = JSON.stringify(frame);
-    if (encoded !== state.last) { this.emit("message_frame", frame); state.last = encoded; state.lastAt = now; state.streamed += encoded.length; }
+      blocks, final, stopReason: final ? message.stopReason : undefined, incomplete: final && ["length", "error", "aborted"].includes(message.stopReason), truncated: false };
+    // The live transport carries deltas, never a cumulative output budget.
+    // Periodic and final snapshots are authoritative recovery points for replay.
+    const previous = state.previous;
+    if (!previous || final || now - state.snapshotAt >= 5000) {
+      this.emit("message_frame", { ...frame, version: ++state.version });
+      state.snapshotAt = now;
+    } else {
+      const changed = blocks.flatMap((block: any) => {
+        const old = previous.blocks.find((value: any) => value.index === block.index);
+        if (JSON.stringify(old) === JSON.stringify(block)) return [];
+        if (old?.type === block.type && typeof block.text === 'string' && block.text.startsWith(old.text || '')) {
+          const { text, ...metadata } = block;
+          return [{ ...metadata, append: text.slice((old.text || '').length) }];
+        }
+        return [block];
+      });
+      const removed = previous.blocks.filter((block: any) => !blocks.some((value: any) => value.index === block.index)).map((block: any) => block.index);
+      if (!changed.length && !removed.length) return;
+      const { blocks: _, ...metadata } = frame;
+      this.emit("message_patch", { ...metadata, baseVersion: state.version, version: ++state.version, blocks: changed, removed });
+    }
+    state.previous = frame;
+    state.lastAt = now;
   }
 }

@@ -20,7 +20,7 @@ type RuntimeInput = {
   timeoutMs: number;
   sessionKey?: string;
 };
-type AdapterSession = {
+type McpSession = {
   key: string;
   signature: string;
   child: ChildProcess;
@@ -32,10 +32,10 @@ type AdapterSession = {
   idle?: NodeJS.Timeout;
 };
 
-/** Each task/run/server owns a process and a private agent directory. Reuse
+/** Each task/run/server owns a process and a private runtime directory. Reuse
  * connections within a run so stateful stdio tools (e.g. browsers) keep state. */
 export class McpRuntime {
-  private sessions = new Map<string, AdapterSession>();
+  private sessions = new Map<string, McpSession>();
   private busy = new Set<string>();
   async closeMatching(predicate: (key: string) => boolean) {
     await Promise.all(
@@ -70,7 +70,7 @@ export class McpRuntime {
     timer.unref();
     child.once("exit", () => clearTimeout(timer));
   }
-  private dispose(session: AdapterSession): Promise<void> {
+  private dispose(session: McpSession): Promise<void> {
     if (session.closing) return session.closing;
     clearTimeout(session.idle);
     if (this.sessions.get(session.key) === session)
@@ -92,7 +92,7 @@ export class McpRuntime {
     key: string,
     signature: string,
     input: RuntimeInput,
-  ): Promise<AdapterSession> {
+  ): Promise<McpSession> {
     if (this.sessions.size >= 16)
       throw Error("MCP 会话较多，请结束部分任务后重试");
     const root = resolve(input.stateDir, "mcp");
@@ -114,7 +114,6 @@ export class McpRuntime {
       "LANG",
     ])
       if (process.env[key]) env[key] = process.env[key];
-    env.PI_CODING_AGENT_DIR = directory;
     if (process.env.NODE_ENV === "test") {
       env.NODE_ENV = "test";
       env.ZELOS_TEST_ALLOW_LOOPBACK = process.env.ZELOS_TEST_ALLOW_LOOPBACK;
@@ -122,8 +121,6 @@ export class McpRuntime {
     const child = spawn(
       process.execPath,
       [
-        "--import",
-        import.meta.resolve("tsx"),
         fileURLToPath(new URL("./mcp-runner.mjs", import.meta.url)),
       ],
       {
@@ -138,7 +135,7 @@ export class McpRuntime {
     const exited = new Promise<void>((done) =>
       child.once("close", () => done()),
     );
-    const session: AdapterSession = {
+    const session: McpSession = {
       key,
       signature,
       child,
@@ -167,7 +164,7 @@ export class McpRuntime {
     if (this.busy.has(key))
       throw Error("同一 MCP 会话正在执行，请等待当前调用完成");
     this.busy.add(key);
-    let session: AdapterSession | undefined,
+    let session: McpSession | undefined,
       success = false;
     try {
       const signature = createHash("sha256")
@@ -217,7 +214,7 @@ export class McpRuntime {
           );
         };
         const exit = () => finish(error("MCP 进程已退出，调用结果未确认"));
-        const failed = () => finish(error("无法启动或连接 MCP 适配器进程"));
+        const failed = () => finish(error("无法启动或连接 MCP 客户端进程"));
         const send = () => {
           if (!child.connected) return exit();
           child.send({ type: "request", id, operation }, (err) => {

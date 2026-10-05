@@ -22,7 +22,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
     CREATE TABLE users(id text PRIMARY KEY);
     INSERT INTO users VALUES('owner');
     CREATE TABLE tasks(id text PRIMARY KEY,status text DEFAULT 'running',agent_state jsonb DEFAULT '{}',output text DEFAULT '',error text,updated timestamptz DEFAULT now());
-    CREATE TABLE events(id bigserial PRIMARY KEY,task_id text,type text,data jsonb);
+    CREATE TABLE events(id bigserial PRIMARY KEY,task_id text,type text,data jsonb,created timestamptz DEFAULT now());
     CREATE TABLE messages(id text,task_id text,role text,content text);
     CREATE TABLE files(id text,name text,relative_path text,artifact_key text,version integer,content_hash text,device_id text,created timestamptz DEFAULT now(),task_id text,kind text);
     CREATE TABLE integration_jobs(id text,kind text,status text,task_id text,created timestamptz DEFAULT now());
@@ -38,7 +38,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
   const tasksFor = (database, agent) => new TasksService(database, { timeout: 5000 }, agent, {}, {}, {}, { reserve: async () => {}, record: async () => {} }, { notify: async () => {} }, {}, {});
   try {
     await t.test('memory-only input is not acknowledged; a fresh runtime reconstructs its queue', async () => {
-      const task = await newTask(), pending = await input(task), manager = native(), offered = [];
+      const task = await newTask(), pending = await input(task), manager = SessionManager.inMemory(directory), offered = [];
       const session = sessionFor(manager, offered), queue = new AgentInputs(db, task.id, session);
       await queue.offer(); await queue.offer(); assert.equal(offered.length, 1);
       manager.appendMessage({ role: 'user', content: offered[0][1], timestamp: 1 });
@@ -47,11 +47,11 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       const restarted = new AgentInputs(db, task.id, sessionFor(native(), offered));
       await restarted.offer(true); assert.equal(offered.length, 2); assert.match(offered[1][1], new RegExp(pending.key));
     });
-    await t.test('persisted native consumption survives lost database acknowledgement without replay', async () => {
+    await t.test('Pi persists the first user input before a reply; recovery acknowledges it without replay', async () => {
       const task = await newTask(); await input(task, 'followUp'); const manager = native(), offered = [];
       const queue = new AgentInputs(db, task.id, sessionFor(manager, offered));
       await queue.offer(); assert.equal(offered[0][0], 'followUp');
-      manager.appendMessage({ role: 'user', content: offered[0][1], timestamp: 1 }); manager.appendMessage(assistant);
+      manager.appendMessage({ role: 'user', content: offered[0][1], timestamp: 1 });
       assert.match(await readFile(manager.getSessionFile(), 'utf8'), /补充指令/);
       const reopened = SessionManager.open(manager.getSessionFile());
       const recovery = new AgentInputs(db, task.id, sessionFor(reopened, offered));
@@ -90,7 +90,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       const tasks = tasksFor(db, { run: async () => { await input(task); return { outcome: 'completed' }; } });
       await tasks.execute(task, new AbortController());
       const stored = await db.one('SELECT * FROM tasks WHERE id=$1', [task.id]);
-      assert.equal(stored.status, 'queued'); assert.equal(stored.agent_state.resume, true);
+      assert.equal(stored.status, 'queued', stored.error); assert.equal(stored.agent_state.resume, true);
     });
     await t.test('checkpoint uses latest real versions and receipts, redacts values, and paginates', async () => {
       const task = await newTask(), execution = new AgentExecution(db, task, policy, async () => {}, () => {});
@@ -104,6 +104,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       await event(task, 'input_delivered', { key: pending.key, entryId: 'fixture-persisted' });
       const checkpoint = new AgentCheckpoint(db, task.id, execution, ['secret"with\\escape'], 8192);
       const full = await checkpoint.read(); assert.equal(full.artifactTotal, 1); assert.equal(full.receiptTotal, 24); assert.equal(full.uncertainReceipts, 1);
+      assert.equal('budget' in full,false); assert.equal(full.usage.tokens,execution.state.tokens);
       await assert.rejects(execution.controls().find(tool => tool.name === 'finish_task').execute('finish', { outcome: 'completed', summary: 'done', checks: [{ passed: true, label: 'fixture', evidence: 'fixture' }] }), /回执未确认/);
       assert.deepEqual(full.artifacts.map(f => [f.id, f.version, f.verified]), [['latest', 2, true]]);
       assert.equal(full.receipts[0].status, 'started'); assert.equal(full.nextOffset, 20); assert.equal((await checkpoint.read(20)).receipts.length, 4);

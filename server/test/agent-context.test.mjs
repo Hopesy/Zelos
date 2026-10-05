@@ -55,7 +55,7 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
       const operation=await wait(task);assert.equal(operation.status,'completed',JSON.stringify(operation));assert.match(operation.result.summary,/REDACTED/);assert.doesNotMatch(operation.result.summary,/context-fixture-secret/);
       const after=await readNativeContext(task.path,64000);assert.notEqual(after.version,contextHash(before));assert.equal(after.branch.filter(e=>e.type==='compaction').length,1);assert.equal(after.branch.filter(e=>e.type==='message').length,18);assert.equal(after.context.tokens,null);assert.ok(after.context.estimatedTokens>0);
       const stored=await db.one('SELECT status,agent_state FROM tasks WHERE id=$1',[task.id]);assert.equal(stored.status,'cancelled');for(const key of ['goal','request','steps','tools','turns','tokens'])assert.deepEqual(stored.agent_state[key],task.state[key]);
-      const usageRows=await db.rows("SELECT * FROM usage_entries WHERE resource_id=$1 AND kind='tokens'",[task.id]);assert.equal(usageRows.length,1);assert.ok(usageRows[0].output_tokens>0);
+      const usageRows=await db.rows("SELECT * FROM usage_entries WHERE resource_id=$1 AND kind='tokens'",[task.id]);assert.equal(usageRows.length,1);assert.ok(usageRows[0].output_tokens>0);assert.equal(usageRows[0].model,'fixture');assert.equal(usageRows[0].provider,'openai-completions');
       const countAfter=requests.length;assert.ok(countAfter>count);assert.ok(requests.slice(count).every(item=>!item.tools?.length));assert.doesNotMatch(JSON.stringify(requests.slice(count)),/PENDING_DO_NOT_LEAK/);
       assert.equal((await start(task,req)).status,201);assert.equal(requests.length,countAfter);
       assert.equal((await start(task,{...req,instructions:'different'})).status,409);
@@ -119,7 +119,7 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
       const count=requests.length;await app.close();app=await createApp(true);http=app.getHttpAdapter().getInstance();db=app.get(Database);context=app.get(AgentContext);
       const view=await detail(task);assert.equal(view.operation.status,'interrupted');assert.equal(requests.length,count);assert.deepEqual(await readFile(task.path),before);assert.ok(!(await readdir(task.runtime)).some(name=>name.endsWith('.tmp')));
     });
-    await t.test('commit boundary rejects late cancellation; model quota and damaged paths fail before requests',async()=>{
+    await t.test('commit boundary rejects late cancellation; retired quotas do not block compaction and damaged paths fail before requests',async()=>{
       const task=await seeded(),req=await request(task),before=await readFile(task.path);let reachedCommit,releaseCommit;
       const arrived=new Promise(done=>reachedCommit=done),gate=new Promise(done=>releaseCommit=done),original=context.finish.bind(context);
       context.finish=async(t,op)=>{await original(t,op);if(t.id===task.id&&op.status==='prepared'){reachedCommit();await gate;}};
@@ -129,10 +129,11 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
         assert.equal((await api('POST',`/tasks/${task.id}/context/cancel`,{id:req.idempotencyKey},owner.cookie)).status,409);
       }finally{releaseCommit();context.finish=original;}
       assert.equal((await wait(task)).status,'completed');
-      const otherTask=await seeded(),otherRequest=await request(otherTask),count=requests.length;
-      process.env.MONTHLY_TASK_LIMIT='1';try{assert.equal((await start(otherTask,otherRequest)).status,429);}finally{delete process.env.MONTHLY_TASK_LIMIT;}
-      assert.equal(requests.length,count);assert.equal((await detail(otherTask)).operation,null);
-      await db.query("UPDATE tasks SET status='running' WHERE id=$1",[otherTask.id]);assert.equal((await start(otherTask,otherRequest)).status,409);
+      const otherTask=await seeded(),otherRequest=await request(otherTask);
+      process.env.MONTHLY_TASK_LIMIT='1';try{assert.equal((await start(otherTask,otherRequest)).status,201);assert.equal((await wait(otherTask)).status,'completed');}finally{delete process.env.MONTHLY_TASK_LIMIT;}
+      const count=requests.length;
+      assert.equal(Number((await db.one("SELECT count(*) AS n FROM usage_entries WHERE kind <> 'tokens'")).n),0);
+      await db.query("UPDATE tasks SET status='running' WHERE id=$1",[otherTask.id]);assert.equal((await start(otherTask,{...otherRequest,idempotencyKey:randomUUID()})).status,409);
       await db.query("UPDATE tasks SET status='cancelled',session_path=$2 WHERE id=$1",[otherTask.id,join(directory,'outside.jsonl')]);
       const protectedView=await detail(otherTask);assert.equal(protectedView.canCompact,false);assert.ok(!JSON.stringify(protectedView).includes(directory));
       await db.query('UPDATE tasks SET session_path=$2 WHERE id=$1',[otherTask.id,otherTask.path]);await writeFile(otherTask.path,'{broken-native-record');

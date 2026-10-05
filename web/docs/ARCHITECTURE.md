@@ -54,7 +54,7 @@ SSE 使用 `event: task`，事件有递增 `id` 和 `{ id, type, data }`。支�
 
 ## Pi 边界
 
-锁定 `@earendil-works/pi-coding-agent@0.87.1`，用 SDK 创建会话，不启动独立 RPC 服务。每次运行显式指定模型、工作目录、会话目录、设置、工具白名单和资源加载器。关闭默认 Shell 工具与项目/全局扩展发现。
+锁定 `@earendil-works/pi-coding-agent@1.0.2`，同步使用官方 `pi-mcp@1.0.2`，用 SDK 创建会话，不启动独立 RPC 服务。每次运行显式指定模型、工作目录、会话目录、设置、工具白名单和资源加载器。关闭默认 Shell 工具与项目/全局扩展发现。
 
 - `list_files`：列出当前任务中的输入和输出。
 - `read_file`：读取 PDF / DOCX / XLSX / PPTX / UTF-8 文本，按字符偏移分页，默认 12,000 字符，单次最多 16,000 字符，返回下一段偏移。
@@ -64,7 +64,7 @@ SSE 使用 `event: task`，事件有递增 `id` 和 `{ id, type, data }`。支�
 
 路径拒绝越界、绝对驱动器路径与符号链接。输入资料禁止覆盖。任务会复制用户明确附加的最多 10 份资料，以及所属项目最近 20 份上传文件/文档。上传最大 20 MB；PDF / Office 文字提取与 OCR 分别通过显式工具调用。共享项目输入先验证当前团队成员权限。
 
-新增 `search_web`、`read_webpage`、`create_pdf`、`ocr_file`、`run_code`、`browse_url`、`convert_document`、`create_media`、`get_media_job`、`suggest_memory`，另加 update_plan / finish_task，合计 19 个工具。代码、浏览器与 LibreOffice 在临时 Docker 容器中运行；父进程只复制输入/输出文件，浏览器请求经过公共网络校验代理。容器不挂载用户目录，不启用网络，具备资源与超时限制。详见 [工具与团队](EXTENSIONS.md)。
+网络工具由 `pi-web-access@0.36.0` 提供，通过官方 MCP 入口暴露 `web_search`、`fetch_content`、`get_search_content`；其进程、配置与缓存按账号/会话隔离，默认搜索无需密钥，已有 Tavily 配置继续生效。其余扩展包括 `create_pdf`、`ocr_file`、`run_code`、`browse_url`、`convert_document`、`create_media`、`get_media_job`、`suggest_memory` 和任务计划/交付工具。代码、浏览器与 LibreOffice 在临时 Docker 容器中运行；父进程只复制输入/输出文件，浏览器请求经过公共网络校验代理。容器不挂载用户目录，不启用网络，具备资源与超时限制。详见 [工具与团队](EXTENSIONS.md)。
 
 文档提取使用 Node `worker_threads`，仍随同一个后端应用部署。最多同时运行 2 个解析线程，每次 15 秒，V8 老生代上限 192 MB。Office 压缩包先检查并读取条目验证真实大小，限制展开内容 40 MB / 2,000 条目；提取结果限制 20 万字符并显式标记截断。缓存最多 32 条、400 万字符，由文件路径、修改时间、大小和扩展名决定键值；每次预览仍先校验文件归属。线程是性能与资源控制措施，不是操作系统沙箱。详细字段和格式限制见 [文档处理](DOCUMENTS.md)。
 

@@ -25,9 +25,10 @@ import type { PermissionMode } from "./tool-permissions.js";
 import { inputStateSql, pendingInputSql } from "./agent-input-state.js";
 import { persistedInputs } from "./agent-inputs.js";
 import { contextBusySql, requireContextIdle } from './agent-context-state.js';
+import { resolveScene, type SceneSelection } from './task-scenes.js';
 
 const columns =
-  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,created,updated,file_ids,agent_state";
+  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,created,updated,file_ids,agent_state,scene_context,archived_at";
 @Injectable()
 export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -95,7 +96,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         [id],
       ),
       this.db.rows(
-        "SELECT id,type,CASE WHEN type='tool_receipt' THEN data-'result' ELSE data END AS data FROM events WHERE task_id=$1 ORDER BY id",
+        "SELECT id,type,created,CASE WHEN type='tool_receipt' THEN data-'result' ELSE data END AS data FROM events WHERE task_id=$1 ORDER BY id",
         [id],
       ),
       this.db.rows(
@@ -111,17 +112,24 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     owner: string,
     value: {
       prompt: string;
+      model?: string;
       projectId?: string;
       fileIds?: string[];
       idempotencyKey?: string;
       scheduleId?: string;
       workspaceId?: string;
       permissionMode?: PermissionMode;
+      scene?: SceneSelection;
     },
     allowUnconfigured = false,
     coalesceScheduled = false,
   ) {
-    if (!allowUnconfigured) await this.models.require(owner);
+    let sceneContext;
+    try { sceneContext = resolveScene(value.scene); }
+    catch (error) { throw new BadRequestException((error as Error).message); }
+    const model = allowUnconfigured
+      ? (await this.models.resolve(owner)).model
+      : (await this.models.require(owner, value.model)).model;
     const selectedWorkspace = value.workspaceId ? await this.catalog.get(owner, value.workspaceId) : null;
     if (value.projectId)
       await this.projects.get(owner, value.projectId, "write");
@@ -140,7 +148,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       if (selectedWorkspace?.execution_target === "desktop" && !selectedWorkspace.device_id)
         throw new BadRequestException("本机目录授权已撤销，请重新授权或选择其他工作空间");
       if (selectedWorkspace?.execution_target === "desktop" && !selectedWorkspace.online)
-        throw new BadRequestException("本机设备离线，请打开对应设备上的 Zelos 后再开始任务");
+        throw new BadRequestException("本地执行环境未就绪，请在桌面版中检查本地文件夹后再开始任务");
       const workspaceId = value.workspaceId || (await ensureDefaultWorkspace(tx, owner)).id;
       await requireActiveWorkspace(tx, owner, workspaceId);
       if (coalesceScheduled && value.scheduleId) {
@@ -154,7 +162,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const task = (
         await tx.query(
-          `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source,workspace_id,permission_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
+          `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source,workspace_id,permission_mode,scene_context,model) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
           [
             randomUUID(),
             owner,
@@ -167,6 +175,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             value.scheduleId ? "schedule" : "manual",
             workspaceId,
             value.permissionMode || "default",
+            sceneContext ? JSON.stringify(sceneContext) : null,
+            model,
           ],
         )
       ).rows[0];
@@ -177,7 +187,6 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             [owner, value.idempotencyKey],
           )
         ).rows[0];
-      await this.usage.reserve(tx, owner, task.id);
       await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,$3,$4)",
         [randomUUID(), task.id, "user", value.prompt],
@@ -196,9 +205,10 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     prompt: string,
     fileIds: string[] = [],
     permissionMode?: PermissionMode,
+    model?: string,
   ) {
-    await this.models.require(owner);
     const previous = await this.get(owner, id, true);
+    const selected = await this.models.require(owner, model || previous.model);
     if (previous.project_id)
       await this.projects.get(owner, previous.project_id, "write");
     for (const fileId of fileIds) await this.files.get(owner, fileId);
@@ -208,14 +218,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       await requireContextIdle(tx, id);
       const task = (
         await tx.query(
-          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state='{}',updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
-          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null],
+          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state='{}',model=$6,updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
+          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model],
         )
       ).rows[0];
       if (!task)
         throw new ConflictException("任务正在运行，请等待完成或先停止");
-      await tx.query("DELETE FROM task_tool_permissions WHERE task_id=$1", [id]);
-      await this.usage.reserve(tx, owner, id);
+      await tx.query("DELETE FROM task_tool_permissions WHERE task_id=$1 AND digest NOT LIKE 'always:%'", [id]);
       await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,$3,$4)",
         [randomUUID(), id, "user", prompt],
@@ -230,7 +239,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async resume(owner: string, id: string, key: string) {
     const current = await this.get(owner, id, true);
-    await this.models.require(owner);
+    await this.models.require(owner, current.model);
     if (current.project_id)
       await this.projects.get(owner, current.project_id, "write");
     return this.db.transaction(async (tx) => {
@@ -255,7 +264,6 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         throw new ConflictException(
           "只有失败、停止、中断或待处理的任务可以继续",
         );
-      await this.usage.reserve(tx, owner, id);
       await tx.query(
         "INSERT INTO events(task_id,type,data) VALUES($1,'resume',$2)",
         [id, JSON.stringify({ key })],
@@ -269,7 +277,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async answer(owner: string, id: string, questionId: string, answer: string) {
     const current = await this.get(owner, id, true);
-    await this.models.require(owner);
+    await this.models.require(owner, current.model);
     if (current.project_id)
       await this.projects.get(owner, current.project_id, "write");
     return this.db.transaction(async (tx) => {
@@ -298,15 +306,16 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         throw new ConflictException("问题已回答或任务状态已变化，请刷新后重试");
       const question = current.agent_state?.question;
       if (question?.kind === "permission") {
-        if (!["允许本次操作", "拒绝本次操作"].includes(answer))
+        if (!["允许本次操作", "总是允许", "拒绝本次操作"].includes(answer))
           throw new BadRequestException("请选择允许或拒绝本次操作");
+        if (answer === "总是允许" && !question.scope)
+          throw new BadRequestException("请先允许本次操作；后续授权可选择总是允许");
         await tx.query(
           "INSERT INTO task_tool_permissions(task_id,name,digest,allowed) VALUES($1,$2,$3,$4) ON CONFLICT(task_id,name,digest) DO UPDATE SET allowed=EXCLUDED.allowed",
-          [id, question.tool, question.digest, answer === "允许本次操作"],
+          [id, question.tool, answer === "总是允许" ? question.scope : question.digest, answer !== "拒绝本次操作"],
         );
       }
-      await this.usage.reserve(tx, owner, id);
-      await tx.query(
+      if (question?.kind !== "permission") await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",
         [randomUUID(), id, answer],
       );
@@ -354,7 +363,6 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         throw new ConflictException(
           "最多等待 5 条补充指令，请等待处理后再发送",
         );
-      await this.usage.reserve(tx, owner, id);
       const messageId = randomUUID();
       await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",
@@ -374,7 +382,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   async cancel(owner: string, id: string) {
     await this.get(owner, id, true);
     const cancelled = await this.db.one(
-      "UPDATE tasks SET status='cancelled',updated=now() WHERE id=$1 AND owner_id=$2 AND status='queued' RETURNING id",
+      "UPDATE tasks SET status='cancelled',agent_state=(agent_state-'question') || '{\"phase\":\"cancelled\"}'::jsonb,updated=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','waiting') RETURNING id",
       [id, owner],
     );
     if (cancelled) await this.event(id, "state", { status: "cancelled" });
@@ -405,6 +413,19 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       return { ok: true };
     }));
   }
+  async update(owner: string, id: string, value: { title?: string; archived?: boolean }) {
+    // Archiving only organizes the owner's list. Execution and saved context
+    // remain intact, and restoring a task does not create another conversation.
+    const task = await this.db.one(
+      `UPDATE tasks SET title=COALESCE($3,title),
+       archived_at=CASE WHEN $4::boolean IS NULL THEN archived_at
+         WHEN $4 THEN COALESCE(archived_at,now()) ELSE NULL END,
+       updated=now() WHERE id=$1 AND owner_id=$2 RETURNING ${columns}`,
+      [id, owner, value.title ?? null, value.archived ?? null],
+    );
+    if (!task) throw new NotFoundException('任务不存在');
+    return { ...task, readOnly: false };
+  }
   async remove(owner: string, id: string) {
     const task = await this.get(owner, id, true);
     if (["queued", "running"].includes(task.status))
@@ -429,14 +450,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async event(id: string, type: string, data: any) {
     return this.db.one(
-      "INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id,type,data",
+      "INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id,type,data,created",
       [id, type, JSON.stringify(data)],
     );
   }
   async events(owner: string, id: string, after: number) {
     await this.get(owner, id);
     return this.db.rows(
-      "SELECT id,type,CASE WHEN type='tool_receipt' THEN data-'result' ELSE data END AS data FROM events WHERE task_id=$1 AND id>$2 ORDER BY id LIMIT 500",
+      "SELECT id,type,created,CASE WHEN type='tool_receipt' THEN data-'result' ELSE data END AS data FROM events WHERE task_id=$1 AND id>$2 ORDER BY id LIMIT 500",
       [id, after],
     );
   }

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Inject, Injectable, NotFoundException, Param, Patch, Post, Req, HttpException, type OnModuleDestroy } from "@nestjs/common";
+import { BadRequestException, ConflictException, Body, Controller, Delete, Get, Inject, Injectable, NotFoundException, Param, Patch, Post, Req, HttpException, type OnModuleDestroy } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
@@ -6,10 +6,11 @@ import { z } from "zod";
 import { Database } from "./database.js";
 import type { Request } from "./auth.js";
 import { previewReads } from "./local-preview-tools.js";
+import { permissionDigest, permissionScope } from "./tool-permissions.js";
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-export type DeviceCall = { version: 1; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number };
+export type DeviceCall = { version: 1; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number; authorized?: boolean };
 type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number };
 export class DeviceExecutionError extends HttpException {
   constructor(message: string, readonly code = "DEVICE_UNAVAILABLE") { super({ message, code }, code === "TOOL_ERROR" ? 400 : 503); }
@@ -74,6 +75,26 @@ export class DeviceExecution implements OnModuleDestroy {
     if (!row || !row.device_id || row.execution_target !== "desktop" || row.revoked) throw new NotFoundException("本机工作空间不存在或设备已撤销");
     return row;
   }
+  async attachWorkspace(owner: string, device: string, workspace: string) {
+    let previous: string | null = null;
+    const result = await this.db.transaction(async tx => {
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [owner]);
+      const registered = (await tx.query('SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL', [device, owner])).rows[0];
+      const space = (await tx.query('SELECT * FROM workspace_catalog WHERE id=$1 AND owner_id=$2 FOR UPDATE', [workspace, owner])).rows[0];
+      if (!registered || !space) throw new NotFoundException('本地空间不存在');
+      if (space.execution_target !== 'desktop' || space.archived_at || space.deleted_at) throw new BadRequestException('请选择使用中的本地空间');
+      if (!this.online(device)) throw new ConflictException('本地执行环境正在准备，请稍后再试');
+      const busy = (await tx.query(`SELECT
+        (SELECT count(*) FROM tasks WHERE workspace_id=$1 AND (status IN ('queued','running') OR COALESCE(agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))) +
+        (SELECT count(*) FROM integration_jobs WHERE status IN ('queued','running') AND (request->>'workspaceId'=$1 OR task_id IN (SELECT id FROM tasks WHERE workspace_id=$1))) AS total`, [workspace])).rows[0];
+      if (Number(busy.total) || [...this.pending.values()].some(item => item.call.workspaceId === workspace)) throw new ConflictException('此空间仍有任务正在执行，请结束后再选择文件夹');
+      previous = space.device_id;
+      return (await tx.query(`UPDATE workspace_catalog SET device_id=$3,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2
+        RETURNING id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version,is_default`, [workspace, owner, device])).rows[0];
+    });
+    if (previous && previous !== device) this.send(previous, { type: 'revoke-workspace', workspaceId: workspace });
+    return { ...result, online: true };
+  }
   async revokeWorkspace(owner: string, device: string, workspace: string) {
     const row = await this.db.one("UPDATE workspace_catalog SET device_id=NULL WHERE id=$1 AND owner_id=$2 AND device_id=$3 RETURNING id", [workspace, owner, device]);
     if (!row) throw new NotFoundException("工作空间不存在");
@@ -122,7 +143,7 @@ export class DeviceExecution implements OnModuleDestroy {
       for (const item of this.pending.values()) if (item.device === id) item.update?.({ content: [{ type: "text", text: "本机连接已断开，等待设备重连并核对执行回执…" }], details: { disconnected: true } });
       const timer = setTimeout(() => {
         this.disconnected.delete(id);
-        for (const item of [...this.pending.values()]) if (item.device === id) item.reject(new DeviceExecutionError("本机设备离线，执行结果尚未确认。设备上线后请核对回执与文件，再继续任务", "EXECUTION_UNCERTAIN"));
+        for (const item of [...this.pending.values()]) if (item.device === id) item.reject(new DeviceExecutionError("本地执行环境已断开，执行结果尚未确认。恢复后请核对回执与文件，再继续任务", "EXECUTION_UNCERTAIN"));
       }, 30000);
       timer.unref(); this.disconnected.set(id, timer);
     });
@@ -148,8 +169,15 @@ export class DeviceExecution implements OnModuleDestroy {
   async call(owner: string, input: Omit<DeviceCall, "version" | "deadline"> & { deadline?: number }, signal?: AbortSignal, update?: (result: any) => void) {
     signal?.throwIfAborted();
     const target = await this.target(owner, input.workspaceId);
-    if (!this.online(target.device_id)) throw new DeviceExecutionError("本机设备离线，请打开该设备上的 Zelos 后继续；操作未转移到云端");
+    if (!this.online(target.device_id)) throw new DeviceExecutionError("本地执行环境未就绪，请检查本地文件夹后继续");
     const call: DeviceCall = { ...input, version: 1, deadline: input.deadline ?? Date.now() + 10 * 60_000 };
+    if (["bash", "powershell"].includes(call.tool) && call.authorized !== true) {
+      const task = await this.db.one("SELECT permission_mode FROM tasks WHERE id=$1 AND owner_id=$2 AND workspace_id=$3", [call.taskId, owner, call.workspaceId]);
+      const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [call.taskId, call.tool, permissionDigest(call.args), permissionScope(call.tool, call.args)]);
+      if (!task || decision?.allowed === false || (!decision?.allowed && task.permission_mode !== "full"))
+        throw new DeviceExecutionError("命令尚未在对话中获得授权", "TOOL_ERROR");
+      call.authorized = true;
+    }
     const ephemeral = previewReads.has(call.tool) || call.tool === "mcp_close";
     if (ephemeral && [...this.pending.values()].filter(item => item.device === target.device_id && previewReads.has(item.call.tool)).length >= 24) throw new DeviceExecutionError("预览请求过多，请稍后重试", "TOOL_ERROR");
     const signature = digest(JSON.stringify([call.taskId, call.runId, call.workspaceId, call.tool, call.args]));
@@ -207,6 +235,7 @@ export class DevicesController {
   }
   @Delete(":id") revoke(@Req() req: Request, @Param("id") id: string) { return this.devices.revoke(req.user.id, id); }
   @Post(":id/workspaces/:workspace/revoke") revokeWorkspace(@Req() req: Request, @Param("id") id: string, @Param("workspace") workspace: string) { return this.devices.revokeWorkspace(req.user.id, id, workspace); }
+  @Post(':id/workspaces/:workspace/attach') attachWorkspace(@Req() req: Request, @Param('id') id: string, @Param('workspace') workspace: string) { return this.devices.attachWorkspace(req.user.id, id, workspace); }
   @Post(":id/workspaces") bind(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
     const value = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80) }).safeParse(body);
     if (!value.success) throw new BadRequestException("工作空间参数无效");

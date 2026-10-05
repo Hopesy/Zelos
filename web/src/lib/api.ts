@@ -10,14 +10,18 @@ export async function api<T = any>(
   options: RequestInit = {},
 ): Promise<T> {
   let response: Response;
+  const headers = new Headers(options.headers);
+  if (
+    options.body != null &&
+    !(options.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  )
+    headers.set("Content-Type", "application/json");
   try {
     response = await fetch("/api" + path, {
       credentials: "same-origin",
       ...options,
-      headers:
-        options.body instanceof FormData
-          ? options.headers
-          : { "Content-Type": "application/json", ...options.headers },
+      headers,
       signal: options.signal || AbortSignal.timeout(30000),
     });
   } catch {
@@ -33,8 +37,8 @@ export async function api<T = any>(
     );
   return data as T;
 }
-export const post = <T = any>(path: string, body: unknown = {}) =>
-  api<T>(path, { method: "POST", body: JSON.stringify(body) });
+export const post = <T = any>(path: string, body: unknown = {}, options: RequestInit = {}) =>
+  api<T>(path, { ...options, method: "POST", body: JSON.stringify(body) });
 export const patch = <T = any>(path: string, body: unknown) =>
   api<T>(path, { method: "PATCH", body: JSON.stringify(body) });
 export const remove = (path: string) => api(path, { method: "DELETE" });

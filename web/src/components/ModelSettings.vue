@@ -4,51 +4,80 @@ import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
 import { DEFAULT_CONTEXT_WINDOW } from "@/lib/model-options";
 import SettingsSelect from "./SettingsSelect.vue";
+import ThinkingSlider from "./ThinkingSlider.vue";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 const zelos = useZelos(),
   busy = ref(false),
   error = ref(""),
   saved = ref(false);
 const testing = ref(false),
-  testResult = ref("");
+  testResult = ref(""),
+  testFailed = ref(false),
+  showKey = ref(false);
 const headers = ref<{ name: string; value: string }[]>([]);
+const formElement = ref<HTMLFormElement | null>(null);
+const manualIds = ref("");
+const modelSearch = ref("");
+const candidates = ref<string[]>([]);
+const discovering = ref(false);
+const discoveryError = ref("");
+const modelListOpen = ref(false);
+const modelPullButton = ref<HTMLButtonElement | null>(null);
+const modelSearchInput = ref<HTMLInputElement | null>(null);
+let discoveryController: AbortController | undefined;
 const protocols = [
   { value: "openai-completions", label: "Chat Completions" },
   { value: "openai-responses", label: "Responses" },
   { value: "anthropic-messages", label: "Anthropic Messages" },
 ];
-const outputOptions = [{ value: "auto", label: "自动 · 由模型服务决定" }, { value: "custom", label: "自定义上限" }];
-const thinkingOptions = [
-  { value: "off", label: "关闭" }, { value: "minimal", label: "最低" },
-  { value: "low", label: "低" }, { value: "medium", label: "中" }, { value: "high", label: "高" },
+const outputOptions = [
+  { value: "auto", label: "自动 · 由模型服务决定" },
+  { value: "custom", label: "自定义上限" },
 ];
 let generation = 0;
 const form = reactive({
   provider: "openai-completions",
   model: "",
+  modelIds: [] as string[],
   baseUrl: "https://api.openai.com/v1",
   apiKey: "",
   options: {
     contextWindow: DEFAULT_CONTEXT_WINDOW,
-    outputLimit: 'auto',
+    outputLimit: "auto",
     maxOutputTokens: 4096,
-    reasoning: false,
-    vision: false,
-    thinkingLevel: "off",
+    reasoning: true,
+    vision: true,
+    thinkingLevel: "high",
   },
 });
-const endpointChanged = computed(() =>
-  form.provider !== zelos.modelConfig.provider ||
-  form.baseUrl.replace(/\/$/, "") !== zelos.modelConfig.baseUrl.replace(/\/$/, ""),
+const endpointChanged = computed(
+  () =>
+    form.provider !== zelos.modelConfig.provider ||
+    form.baseUrl.replace(/\/$/, "") !==
+      zelos.modelConfig.baseUrl.replace(/\/$/, ""),
 );
+const thinkingDepth = computed({
+  get: () => form.options.thinkingLevel,
+  set: (level: string) => { form.options.thinkingLevel=level;form.options.reasoning=true; },
+});
 const capacityLabel = computed(() => {
   const size = form.options.contextWindow;
   if (!Number.isFinite(size) || size <= 0) return "—";
-  return size >= 1_000_000 ? `${Number((size / 1_000_000).toFixed(2))}M` : `${Number((size / 1000).toFixed(1))}k`;
+  return size >= 1_000_000
+    ? `${Number((size / 1_000_000).toFixed(2))}M`
+    : `${Number((size / 1000).toFixed(1))}k`;
 });
 const dirty = computed(
   () =>
     form.provider !== zelos.modelConfig.provider ||
     form.model !== zelos.modelConfig.model ||
+    JSON.stringify(form.modelIds) !==
+      JSON.stringify(zelos.modelConfig.modelIds) ||
     form.baseUrl.replace(/\/$/, "") !==
       zelos.modelConfig.baseUrl.replace(/\/$/, "") ||
     !!form.apiKey.trim() ||
@@ -59,34 +88,92 @@ const dirty = computed(
       headers.value.map((h) => h.name.trim().toLowerCase()).sort(),
     ) !== JSON.stringify([...(zelos.modelConfig.headerNames || [])].sort()),
 );
+const statusLabel = computed(() => {
+  if (busy.value) return "保存中";
+  if (testing.value) return "测试中";
+  if (dirty.value) return "待保存";
+  if (testFailed.value) return "连接失败";
+  if (testResult.value) return "连接正常";
+  return zelos.modelConfig.configured ? "已配置" : "待配置";
+});
+const capabilitySummary = computed(() =>
+  [
+    `${capacityLabel.value} 上下文`,
+    form.provider === "anthropic-messages" ||
+    form.options.outputLimit === "custom"
+      ? "自定义输出"
+      : "自动输出",
+    ...(form.options.reasoning ? ["推理"] : []),
+    ...(form.options.vision ? ["图片理解"] : []),
+  ].join(" · "),
+);
+const protocolHint = computed(() =>
+  form.provider === "anthropic-messages"
+    ? "填写服务根地址，无需追加 /messages。"
+    : "填写服务根地址，无需追加 /chat/completions 或 /responses。",
+);
+function clearFeedback() {
+  error.value = "";
+  testResult.value = "";
+  testFailed.value = false;
+  saved.value = false;
+}
+function resetForm(value = zelos.modelConfig) {
+  Object.assign(form, value, {
+    apiKey: "",
+    modelIds: [...value.modelIds],
+    options: { ...value.options, vision: value.options.vision !== false },
+  });
+  candidates.value = [...new Set([...candidates.value, ...value.modelIds])];
+  headers.value = (value.headerNames || []).map((name) => ({
+    name,
+    value: "",
+  }));
+  showKey.value = false;
+  clearFeedback();
+}
+function revealInvalidField(event: Event) {
+  if (!(event.target instanceof HTMLElement)) return;
+  const details = event.target.closest("details");
+  if (details) details.open = true;
+}
 watch(
   () => zelos.user?.id,
   () => {
     generation++;
+    discoveryController?.abort();
+    discovering.value = false;
+    candidates.value = [];
+    manualIds.value = "";
+    modelSearch.value = "";
+    discoveryError.value = "";
+    modelListOpen.value = false;
     busy.value = false;
     testing.value = false;
     error.value = "";
     testResult.value = "";
+    testFailed.value = false;
     saved.value = false;
     form.apiKey = "";
+    showKey.value = false;
     headers.value = [];
   },
 );
-watch(form, () => {
-  testResult.value = "";
-  saved.value = false;
-}, { flush: "sync" });
-watch(
-  headers,
-  () => {
-    testResult.value = "";
-    saved.value = false;
-  },
-  { deep: true, flush: "sync" },
-);
+watch(form, clearFeedback, { flush: "sync" });
+watch(headers, clearFeedback, { deep: true, flush: "sync" });
 onBeforeUnmount(() => {
   generation++;
+  discoveryController?.abort();
 });
+watch(
+  () => [form.provider, form.baseUrl.replace(/\/+$/, "")],
+  () => {
+    discoveryController?.abort();
+    candidates.value = [...form.modelIds];
+    discoveryError.value = "";
+    modelListOpen.value = false;
+  },
+);
 function chooseProvider() {
   if (
     ["https://api.openai.com/v1", "https://api.anthropic.com"].includes(
@@ -100,42 +187,134 @@ function chooseProvider() {
 }
 watch(
   () => zelos.modelConfig,
-  (value) => {
-    Object.assign(form, value, { apiKey: "", options: { ...value.options } });
-    headers.value = (value.headerNames || []).map((name) => ({
-      name,
-      value: "",
-    }));
-  },
+  (value) => resetForm(value),
   { immediate: true, flush: "sync" },
 );
-async function save() {
-  if (!zelos.requireLogin() || busy.value || testing.value) return;
+function requestHeaders() {
+  const names = headers.value.map((h) => h.name.trim().toLowerCase());
+  if (names.some((name) => !name) || new Set(names).size !== names.length)
+    throw Error("请求头名称不能为空或重复");
+  return Object.fromEntries(headers.value.map((h, i) => [names[i], h.value]));
+}
+const visibleModels = computed(() =>
+  candidates.value.filter((id) =>
+    id.toLowerCase().includes(modelSearch.value.trim().toLowerCase()),
+  ),
+);
+async function save(notify = true) {
+  if (!zelos.requireLogin() || busy.value || testing.value || discovering.value)
+    return false;
   const current = generation;
   busy.value = true;
   error.value = "";
   saved.value = false;
   try {
-    const names = headers.value.map((h) => h.name.trim().toLowerCase());
-    if (names.some((name) => !name) || new Set(names).size !== names.length)
-      throw Error("请求头名称不能为空或重复");
     const config = await post("/models", {
       ...form,
-      headers: Object.fromEntries(
-        headers.value.map((h, i) => [names[i], h.value]),
-      ),
+      headers: requestHeaders(),
     });
-    if (current !== generation) return;
-    zelos.modelConfig = config;
-    zelos.settings.model = zelos.modelConfig.model;
+    if (current !== generation) return false;
+    zelos.acceptModelConfig(config);
     form.apiKey = "";
     saved.value = true;
-    zelos.notify("模型配置已保存");
+    if (notify) zelos.notify("模型配置已保存");
+    return true;
   } catch (e) {
     if (current === generation) error.value = (e as Error).message;
+    return false;
   } finally {
     if (current === generation) busy.value = false;
   }
+}
+async function saveSelection(ids: string[], preferred = form.model) {
+  if (
+    busy.value ||
+    testing.value ||
+    discovering.value ||
+    !formElement.value?.reportValidity()
+  )
+    return false;
+  const previous = { model: form.model, ids: [...form.modelIds] },
+    current = generation;
+  form.modelIds = ids;
+  form.model = ids.includes(preferred) ? preferred : ids[0] || "";
+  const ok = await save(false);
+  if (!ok && current === generation) {
+    const message = error.value;
+    form.modelIds = previous.ids;
+    form.model = previous.model;
+    error.value = message;
+  }
+  return ok;
+}
+async function toggleModel(id: string, event: Event) {
+  const selected = form.modelIds.includes(id);
+  (event.target as HTMLInputElement).checked = selected;
+  await saveSelection(
+    selected
+      ? form.modelIds.filter((value) => value !== id)
+      : [...form.modelIds, id],
+  );
+}
+async function addModels() {
+  const ids = [
+    ...new Set(manualIds.value.split(/[\s,，;；]+/).filter(Boolean)),
+  ];
+  if (!ids.length) return;
+  if (ids.some((id) => id.length > 200)) {
+    error.value = "模型 ID 不能超过 200 个字符";
+    return;
+  }
+  if (await saveSelection([...new Set([...form.modelIds, ...ids])])) {
+    manualIds.value = "";
+    modelSearch.value = "";
+  }
+}
+async function discoverModels() {
+  if (
+    !zelos.requireLogin() ||
+    busy.value ||
+    testing.value ||
+    discovering.value ||
+    !formElement.value?.reportValidity()
+  )
+    return;
+  const current = generation,
+    controller = new AbortController();
+  discoveryController = controller;
+  modelListOpen.value = true;
+  discovering.value = true;
+  error.value = "";
+  discoveryError.value = "";
+  try {
+    const result = await api<{ modelIds: string[] }>("/models/discover", {
+      method: "POST",
+      body: JSON.stringify({
+        provider: form.provider,
+        baseUrl: form.baseUrl,
+        apiKey: form.apiKey,
+        headers: requestHeaders(),
+      }),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]),
+    });
+    if (current !== generation || controller.signal.aborted) return;
+    candidates.value = [
+      ...new Set([...form.modelIds, ...candidates.value, ...result.modelIds]),
+    ];
+  } catch (e) {
+    if (current === generation && !controller.signal.aborted)
+      discoveryError.value = (e as Error).message;
+  } finally {
+    if (current === generation) discovering.value = false;
+  }
+}
+async function openModels() {
+  if (modelListOpen.value) {
+    modelListOpen.value = false;
+    return;
+  }
+  modelSearch.value = "";
+  await discoverModels();
 }
 async function testConnection() {
   if (!zelos.requireLogin() || busy.value || testing.value || dirty.value)
@@ -144,6 +323,7 @@ async function testConnection() {
   testing.value = true;
   error.value = "";
   testResult.value = "";
+  testFailed.value = false;
   try {
     const result = await api<{ latencyMs: number; model: string }>(
       "/models/test",
@@ -157,7 +337,10 @@ async function testConnection() {
     if (current === generation)
       testResult.value = `连接成功 · ${result.model} · ${(result.latencyMs / 1000).toFixed(2)} 秒`;
   } catch (e) {
-    if (current === generation) error.value = (e as Error).message;
+    if (current === generation) {
+      error.value = (e as Error).message;
+      testFailed.value = true;
+    }
   } finally {
     if (current === generation) testing.value = false;
   }
@@ -166,177 +349,1369 @@ async function testConnection() {
 <template>
   <section class="model-settings">
     <header class="model-page-heading">
-      <div><h2>模型配置</h2><p>连接模型服务，设置 Agent 的模型能力。</p></div>
-      <span class="model-status" :class="{ configured: zelos.modelConfig.configured }">
-        <span />{{ zelos.modelConfig.configured ? "已配置" : "未配置" }}
+      <div class="model-heading-copy">
+        <h2>模型配置</h2>
+        <p>连接模型服务，选择你要使用的模型。</p>
+      </div>
+      <span
+        v-if="zelos.authenticated"
+        class="model-status"
+        :class="{
+          connected: !!testResult && !dirty,
+          failed: testFailed && !dirty,
+          pending: dirty,
+        }"
+        role="status"
+      >
+        <Icon
+          :name="
+            busy || testing || discovering
+              ? 'LoaderCircle'
+              : dirty
+                ? 'Pencil'
+                : testFailed
+                  ? 'CircleAlert'
+                  : testResult
+                    ? 'Check'
+                    : 'Plug'
+          "
+          :size="12"
+          :class="{ 'model-spinner': busy || testing || discovering }"
+        />{{ statusLabel }}
       </span>
     </header>
 
-    <form v-if="zelos.authenticated" @submit.prevent="save">
-      <fieldset :disabled="busy || testing" class="model-fields">
-        <section class="model-section" aria-labelledby="model-connection-heading">
-          <div class="section-heading"><Icon name="Plug" :size="15" /><h3 id="model-connection-heading">服务连接</h3></div>
+    <form
+      v-if="zelos.authenticated"
+      ref="formElement"
+      class="model-form"
+      @submit.prevent="save()"
+      @invalid.capture="revealInvalidField"
+    >
+      <fieldset :disabled="busy || testing || discovering" class="model-fields">
+        <section
+          class="model-section"
+          aria-labelledby="model-connection-heading"
+        >
+          <div class="model-section-heading">
+            <span class="model-section-icon"
+              ><Icon name="Server" :size="16"
+            /></span>
+            <div>
+              <h3 id="model-connection-heading">连接信息</h3>
+              <p>填写模型服务提供的接口与密钥</p>
+            </div>
+          </div>
           <div class="connection-grid">
-            <div class="field-label">
+            <div class="field-label full-width">
               <span>接口协议</span>
-              <SettingsSelect v-model="form.provider" :options="protocols" label="接口协议" :disabled="busy || testing" @update:model-value="chooseProvider" />
+              <SettingsSelect
+                v-model="form.provider"
+                :options="protocols"
+                label="接口协议"
+                :disabled="busy || testing || discovering"
+                @update:model-value="chooseProvider"
+              />
             </div>
-            <label class="field-label">模型 ID
-              <Input v-model.trim="form.model" required placeholder="供应商提供的模型标识" autocomplete="off" spellcheck="false" />
-            </label>
-            <label class="field-label full-width">API 地址
-              <Input v-model.trim="form.baseUrl" type="url" required placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false" />
-            </label>
-            <label class="field-label full-width">
-              <span class="field-caption">API Key<small v-if="zelos.modelConfig.hasApiKey && !endpointChanged"><Icon name="Lock" :size="11" />已加密保存</small></span>
-              <Input v-model.trim="form.apiKey" type="password" autocomplete="new-password" :required="!zelos.modelConfig.hasApiKey || endpointChanged"
-                :placeholder="zelos.modelConfig.hasApiKey && !endpointChanged ? '留空保留已保存的密钥' : '输入 API Key'" />
-            </label>
-          </div>
-          <p class="field-hint">{{ endpointChanged ? "服务地址或协议已更改，请重新填写密钥和请求头值。" : "密钥加密保存在服务端，仅用于模型请求。" }}</p>
-        </section>
-
-        <section class="model-section" aria-labelledby="model-capabilities-heading">
-          <div class="section-heading"><Icon name="SlidersHorizontal" :size="15" /><h3 id="model-capabilities-heading">模型能力</h3><span class="capacity-badge">{{ capacityLabel }} 上下文</span></div>
-          <div class="connection-grid">
-            <label class="field-label">
-              <span class="field-caption">上下文窗口<small>tokens</small></span>
-              <Input v-model.number="form.options.contextWindow" type="number" min="8192" max="2000000" step="1" required />
-            </label>
-            <div v-if="form.provider !== 'anthropic-messages'" class="field-label">
-              <span>单次输出</span>
-              <SettingsSelect v-model="form.options.outputLimit" :options="outputOptions" label="单次输出" :disabled="busy || testing" />
+            <div class="field-label full-width">
+              <label for="model-api-url">API 地址</label>
+              <Input
+                id="model-api-url"
+                v-model.trim="form.baseUrl"
+                type="url"
+                required
+                placeholder="https://api.example.com/v1"
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="model-url-hint"
+              />
+              <small id="model-url-hint" class="input-hint">{{
+                protocolHint
+              }}</small>
             </div>
-            <label v-if="form.options.outputLimit === 'custom' || form.provider === 'anthropic-messages'" class="field-label">
-              <span class="field-caption">输出上限<small>tokens</small></span>
-              <Input v-model.number="form.options.maxOutputTokens" type="number" min="256" max="65536" step="1" required />
-            </label>
+            <div class="field-label full-width">
+              <div class="field-caption">
+                <label for="model-api-key">API Key</label
+                ><small v-if="zelos.modelConfig.hasApiKey && !endpointChanged"
+                  ><Icon name="Lock" :size="11" />已保存密钥</small
+                >
+              </div>
+              <div class="model-key-input">
+                <Icon
+                  name="KeyRound"
+                  :size="15"
+                  class="model-key-icon"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="model-api-key"
+                  v-model.trim="form.apiKey"
+                  :type="showKey ? 'text' : 'password'"
+                  autocomplete="new-password"
+                  spellcheck="false"
+                  :required="!zelos.modelConfig.hasApiKey || endpointChanged"
+                  aria-describedby="model-key-hint"
+                  :placeholder="
+                    zelos.modelConfig.hasApiKey && !endpointChanged
+                      ? '留空保留已保存的密钥'
+                      : '输入 API Key'
+                  "
+                />
+                <button
+                  type="button"
+                  class="model-key-toggle"
+                  :aria-label="
+                    showKey ? '隐藏新输入的密钥' : '显示新输入的密钥'
+                  "
+                  :aria-pressed="showKey"
+                  :disabled="!form.apiKey || busy || testing || discovering"
+                  @click="showKey = !showKey"
+                >
+                  <Icon :name="showKey ? 'EyeOff' : 'Eye'" :size="15" />
+                </button>
+              </div>
+            </div>
           </div>
-          <p class="field-hint context-hint">
-            <span>默认 1M（1,000,000 tokens），用于计算用量和自动整理。</span>
-            <button v-if="form.options.contextWindow !== DEFAULT_CONTEXT_WINDOW" type="button" @click="form.options.contextWindow = DEFAULT_CONTEXT_WINDOW">恢复默认</button>
+          <p
+            id="model-key-hint"
+            class="field-hint key-hint"
+            :class="{ 'endpoint-notice': endpointChanged }"
+          >
+            <Icon
+              :name="endpointChanged ? 'Info' : 'ShieldCheck'"
+              :size="13"
+            />{{
+              endpointChanged
+                ? "地址或协议已更改，请重新填写密钥和请求头值。"
+                : "密钥加密保存，已保存的密钥不会显示在页面中。"
+            }}
           </p>
-          <p v-if="form.provider === 'anthropic-messages'" class="field-hint">Anthropic 协议需要填写单次输出上限。</p>
-          <div class="capability-row">
-            <div><label for="model-reasoning">推理能力</label><p>为支持推理的模型启用思考强度设置</p></div>
-            <Switch id="model-reasoning" v-model="form.options.reasoning" :disabled="busy || testing" />
-          </div>
-          <div v-if="form.options.reasoning" class="thinking-row">
-            <span>思考强度</span><SettingsSelect v-model="form.options.thinkingLevel" :options="thinkingOptions" label="思考强度" :disabled="busy || testing" />
-          </div>
-          <div class="capability-row">
-            <div><label for="model-vision">图片理解</label><p>允许支持视觉的模型直接读取图片</p></div>
-            <Switch id="model-vision" v-model="form.options.vision" :disabled="busy || testing" />
-          </div>
         </section>
 
-        <details class="model-section model-headers">
-          <summary><Icon name="Code2" :size="15" /><span>自定义请求头</span><small>{{ headers.length ? headers.length + " 项" : "可选" }}</small><Icon name="ChevronDown" :size="14" class="disclosure-arrow" /></summary>
-          <div class="headers-body">
-            <p class="field-hint">用于网关鉴权或兼容设置。已保存的值留空保留；更换地址或协议后需重新填写。</p>
-            <div v-for="(header, index) in headers" :key="index" class="header-row">
-              <Input v-model="header.name" :aria-label="`请求头名称 ${index + 1}`" placeholder="请求头名称" autocomplete="off" spellcheck="false" />
-              <Input v-model="header.value" :aria-label="`请求头值 ${index + 1}`" type="password" autocomplete="new-password"
-                :placeholder="!endpointChanged && zelos.modelConfig.headerNames?.includes(header.name.trim().toLowerCase()) ? '已保存 · 留空保留' : '请求头值'" />
-              <Button type="button" variant="ghost" class="remove-header" :aria-label="`删除请求头 ${index + 1}`" @click="headers.splice(index, 1)"><Icon name="X" :size="14" /></Button>
+        <section
+          class="model-section model-catalog"
+          aria-labelledby="model-catalog-heading"
+        >
+          <div class="model-section-heading">
+            <span class="model-section-icon"
+              ><Icon name="Blocks" :size="16"
+            /></span>
+            <div class="model-catalog-copy">
+              <h3 id="model-catalog-heading">
+                模型 ID
+                <span class="model-count"
+                  >{{ form.modelIds.length }} 个已启用</span
+                >
+              </h3>
+              <p>勾选即保存，聊天时可切换模型</p>
             </div>
-            <Button type="button" variant="outline" class="add-header" :disabled="headers.length >= 16" @click="headers.push({ name: '', value: '' })"><Icon name="Plus" :size="13" />添加请求头</Button>
+          </div>
+          <Popover
+            :open="modelListOpen"
+            @update:open="
+              (value) => (value ? openModels() : (modelListOpen = false))
+            "
+          >
+            <PopoverAnchor as-child>
+              <div class="model-id-field">
+                <div
+                  v-if="form.modelIds.length"
+                  class="model-id-tags"
+                  aria-label="已启用的模型"
+                >
+                  <span
+                    v-for="id in form.modelIds"
+                    :key="id"
+                    class="model-id-tag"
+                  >
+                    <span :title="id">{{ id }}</span
+                    ><small v-if="id === form.model">默认</small>
+                    <button
+                      type="button"
+                      :aria-label="`停用 ${id}`"
+                      @click="
+                        saveSelection(
+                          form.modelIds.filter((value) => value !== id),
+                        )
+                      "
+                    >
+                      <Icon name="X" :size="11" />
+                    </button>
+                  </span>
+                </div>
+                <div class="model-id-entry">
+                  <textarea
+                    v-model="manualIds"
+                    aria-label="手动添加模型 ID"
+                    :placeholder="
+                      form.modelIds.length
+                        ? '继续输入模型 ID…'
+                        : '输入模型 ID，多个用逗号分隔'
+                    "
+                    rows="1"
+                    spellcheck="false"
+                    @keydown.enter.exact.prevent="
+                      !$event.isComposing && addModels()
+                    "
+                  />
+                  <button
+                    v-if="manualIds.trim()"
+                    type="button"
+                    class="add-model-ids"
+                    aria-label="添加模型 ID"
+                    @click="addModels"
+                  >
+                    <Icon name="Plus" :size="14" />
+                  </button>
+                  <PopoverTrigger as-child
+                    ><button
+                      ref="modelPullButton"
+                      type="button"
+                      class="discover-models"
+                    >
+                      <Icon
+                        :name="discovering ? 'LoaderCircle' : 'RefreshCw'"
+                        :size="13"
+                        :class="{ 'model-spinner': discovering }"
+                      />{{ discovering ? "拉取中…" : "拉取模型" }}
+                    </button></PopoverTrigger
+                  >
+                </div>
+              </div>
+            </PopoverAnchor>
+            <PopoverContent
+              class="model-catalog-popover"
+              align="start"
+              side="bottom"
+              :side-offset="6"
+              aria-label="选择模型"
+              @open-auto-focus.prevent="modelSearchInput?.focus()"
+              @close-auto-focus.prevent="modelPullButton?.focus()"
+            >
+              <div class="model-popup-heading">
+                <strong>选择模型</strong
+                ><span>{{ form.modelIds.length }} 个已启用</span
+                ><button
+                  type="button"
+                  aria-label="关闭模型列表"
+                  @click="modelListOpen = false"
+                >
+                  <Icon name="X" :size="14" />
+                </button>
+              </div>
+              <div class="model-search">
+                <Icon name="Search" :size="14" /><input
+                  ref="modelSearchInput"
+                  v-model="modelSearch"
+                  aria-label="筛选模型 ID"
+                  placeholder="搜索模型 ID"
+                />
+              </div>
+              <p v-if="discovering" class="model-popup-notice" role="status">
+                <Icon
+                  name="LoaderCircle"
+                  :size="14"
+                  class="model-spinner"
+                />正在拉取模型…
+              </p>
+              <p
+                v-else-if="discoveryError"
+                class="model-popup-error"
+                role="alert"
+              >
+                {{ discoveryError }}
+              </p>
+              <div
+                class="model-catalog-scroll"
+                role="group"
+                aria-label="可用模型"
+                :aria-busy="busy || discovering"
+              >
+                <div
+                  v-for="id in visibleModels"
+                  :key="id"
+                  class="model-catalog-row"
+                  :class="{ enabled: form.modelIds.includes(id) }"
+                >
+                  <label
+                    ><input
+                      type="checkbox"
+                      :disabled="busy || testing || discovering"
+                      :checked="form.modelIds.includes(id)"
+                      :aria-label="`启用 ${id}`"
+                      @change="toggleModel(id, $event)"
+                    /><span :title="id">{{ id }}</span></label
+                  >
+                  <span v-if="id === form.model" class="default-model-badge"
+                    >默认</span
+                  >
+                  <button
+                    v-else-if="form.modelIds.includes(id)"
+                    type="button"
+                    class="set-default-model"
+                    :disabled="busy || testing || discovering"
+                    :aria-label="`将 ${id} 设为默认`"
+                    @click="saveSelection([...form.modelIds], id)"
+                  >
+                    设为默认
+                  </button>
+                </div>
+                <p
+                  v-if="
+                    !visibleModels.length && !discovering && !discoveryError
+                  "
+                  class="model-catalog-empty"
+                >
+                  {{
+                    modelSearch
+                      ? "没有匹配的模型"
+                      : "服务未返回模型，可手动输入模型 ID"
+                  }}
+                </p>
+              </div>
+              <div class="model-popup-footer">
+                <span role="status">{{
+                  busy ? "保存中…" : error ? "保存失败，请重试" : "勾选即保存"
+                }}</span
+                ><button
+                  type="button"
+                  :disabled="busy || testing || discovering"
+                  @click="discoverModels"
+                >
+                  重新拉取
+                </button>
+              </div>
+              <p v-if="error" class="model-popup-error" role="alert">
+                {{ error }}
+              </p>
+            </PopoverContent>
+          </Popover>
+          <p class="model-entry-hint">
+            输入后按 Enter 添加，支持逗号或换行分隔多个 ID
+          </p>
+        </section>
+
+        <section class="model-section model-thinking-section">
+          <ThinkingSlider v-model="thinkingDepth" :disabled="busy || testing || discovering" />
+        </section>
+
+        <details class="model-section model-disclosure model-capabilities">
+          <summary>
+            <span class="model-section-icon"
+              ><Icon name="SlidersHorizontal" :size="16" /></span
+            ><span class="disclosure-copy"
+              ><strong>模型能力</strong
+              ><small>{{ capabilitySummary }}</small></span
+            ><Icon name="ChevronDown" :size="15" class="disclosure-arrow" />
+          </summary>
+          <div class="capabilities-body">
+            <div class="connection-grid">
+              <label class="field-label">
+                <span class="field-caption"
+                  >上下文窗口<small>tokens</small></span
+                >
+                <Input
+                  v-model.number="form.options.contextWindow"
+                  type="number"
+                  min="8192"
+                  max="2000000"
+                  step="1"
+                  required
+                />
+              </label>
+              <div
+                v-if="form.provider !== 'anthropic-messages'"
+                class="field-label"
+              >
+                <span>单次输出</span>
+                <SettingsSelect
+                  v-model="form.options.outputLimit"
+                  :options="outputOptions"
+                  label="单次输出"
+                  :disabled="busy || testing || discovering"
+                />
+              </div>
+              <label
+                v-if="
+                  form.options.outputLimit === 'custom' ||
+                  form.provider === 'anthropic-messages'
+                "
+                class="field-label"
+              >
+                <span class="field-caption">输出上限<small>tokens</small></span>
+                <Input
+                  v-model.number="form.options.maxOutputTokens"
+                  type="number"
+                  min="256"
+                  max="65536"
+                  step="1"
+                  required
+                />
+              </label>
+            </div>
+            <p class="field-hint context-hint">
+              <span>按模型实际规格填写，用于估算上下文占用和自动整理。</span>
+              <button
+                v-if="form.options.contextWindow !== DEFAULT_CONTEXT_WINDOW"
+                type="button"
+                @click="form.options.contextWindow = DEFAULT_CONTEXT_WINDOW"
+              >
+                恢复默认
+              </button>
+            </p>
+            <p v-if="form.provider === 'anthropic-messages'" class="field-hint">
+              Anthropic 协议需要填写单次输出上限。
+            </p>
+            <div class="capability-row">
+              <span class="capability-icon"
+                ><Icon name="Image" :size="16"
+              /></span>
+              <div class="capability-copy">
+                <label for="model-vision">图片理解</label>
+                <p>默认开启，可直接理解图片与截图；纯文本模型可关闭</p>
+              </div>
+              <Switch
+                id="model-vision"
+                v-model="form.options.vision"
+                :disabled="busy || testing || discovering"
+              />
+            </div>
+          </div>
+        </details>
+
+        <details class="model-section model-disclosure model-headers">
+          <summary>
+            <span class="model-section-icon"
+              ><Icon name="Code2" :size="16" /></span
+            ><span class="disclosure-copy"
+              ><strong>自定义请求头</strong
+              ><small>{{
+                headers.length
+                  ? `已添加 ${headers.length} 项`
+                  : "可选，用于网关鉴权或兼容设置"
+              }}</small></span
+            ><Icon name="ChevronDown" :size="15" class="disclosure-arrow" />
+          </summary>
+          <div class="headers-body">
+            <p class="field-hint">
+              用于网关鉴权或兼容设置。已保存的值留空保留；更换地址或协议后需重新填写。
+            </p>
+            <div
+              v-for="(header, index) in headers"
+              :key="index"
+              class="header-row"
+            >
+              <Input
+                v-model="header.name"
+                :aria-label="`请求头名称 ${index + 1}`"
+                placeholder="请求头名称"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <Input
+                v-model="header.value"
+                :aria-label="`请求头值 ${index + 1}`"
+                type="password"
+                autocomplete="new-password"
+                :placeholder="
+                  !endpointChanged &&
+                  zelos.modelConfig.headerNames?.includes(
+                    header.name.trim().toLowerCase(),
+                  )
+                    ? '已保存 · 留空保留'
+                    : '请求头值'
+                "
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                class="remove-header"
+                :aria-label="`删除请求头 ${index + 1}`"
+                @click="headers.splice(index, 1)"
+                ><Icon name="X" :size="14"
+              /></Button>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              class="add-header"
+              :disabled="headers.length >= 16"
+              @click="headers.push({ name: '', value: '' })"
+              ><Icon name="Plus" :size="13" />添加请求头</Button
+            >
           </div>
         </details>
       </fieldset>
 
-      <div class="model-feedback" aria-live="polite">
-        <p v-if="error" class="model-feedback-error" role="alert"><Icon name="CircleAlert" :size="14" />{{ error }}</p>
-        <p v-else-if="testResult" class="model-feedback-success"><Icon name="Check" :size="14" />{{ testResult }}</p>
-      </div>
       <footer class="model-footer">
-        <div class="save-state">
-          <span v-if="saved && !dirty"><Icon name="Check" :size="13" />已保存</span>
-          <span v-else-if="dirty">有未保存的更改</span>
-          <span v-else>{{ zelos.modelConfig.configured ? '配置已同步到账号' : '填写连接信息后保存' }}</span>
-          <small>测试连接会发起一次简短的模型请求</small>
+        <div
+          v-if="error || testResult"
+          class="model-feedback"
+          aria-live="polite"
+        >
+          <p v-if="error" class="model-feedback-error" role="alert">
+            <Icon name="CircleAlert" :size="14" />{{ error }}
+          </p>
+          <p v-else-if="testResult" class="model-feedback-success">
+            <Icon name="Check" :size="14" />{{ testResult }}
+          </p>
         </div>
-        <div class="model-actions">
-          <Button type="button" variant="outline" :disabled="busy || testing || dirty || !zelos.modelConfig.configured" :title="dirty ? '请先保存更改' : '使用已保存的配置发送测试请求，可能产生少量费用'" @click="testConnection">
-            <Icon v-if="testing" name="LoaderCircle" :size="14" class="model-spinner" />{{ testing ? "连接中" : "测试连接" }}
-          </Button>
-          <Button type="submit" :disabled="busy || testing || (!dirty && zelos.modelConfig.configured)">
-            <Icon v-if="busy" name="LoaderCircle" :size="14" class="model-spinner" />{{ busy ? "保存中" : "保存配置" }}
-          </Button>
+        <div class="model-footer-main">
+          <div class="save-state">
+            <span v-if="saved && !dirty"
+              ><Icon name="Check" :size="13" />已保存</span
+            >
+            <span v-else-if="dirty"
+              ><i class="unsaved-dot" />有未保存的更改<button
+                v-if="zelos.modelConfig.configured"
+                type="button"
+                class="reset-model"
+                :disabled="busy || testing || discovering"
+                @click="resetForm()"
+              >
+                还原
+              </button></span
+            >
+            <span v-else>{{
+              zelos.modelConfig.configured
+                ? "配置已同步到账号"
+                : "填写连接信息后保存"
+            }}</span>
+            <small>{{
+              dirty
+                ? "保存后即可测试连接"
+                : testing
+                  ? "正在等待模型服务响应…"
+                  : "测试会发送一条简短请求，按服务商规则计费"
+            }}</small>
+          </div>
+          <div class="model-actions">
+            <Button
+              type="button"
+              variant="outline"
+              :disabled="
+                busy ||
+                testing ||
+                discovering ||
+                dirty ||
+                !zelos.modelConfig.configured
+              "
+              :title="
+                dirty
+                  ? '请先保存更改'
+                  : '使用已保存的配置发送测试请求，可能产生少量费用'
+              "
+              @click="testConnection"
+            >
+              <Icon
+                :name="testing ? 'LoaderCircle' : 'Plug'"
+                :size="14"
+                :class="{ 'model-spinner': testing }"
+              />{{ testing ? "测试中…" : "测试连接" }}
+            </Button>
+            <Button
+              type="submit"
+              :disabled="
+                busy ||
+                testing ||
+                discovering ||
+                (!dirty && zelos.modelConfig.configured)
+              "
+            >
+              <Icon
+                :name="busy ? 'LoaderCircle' : 'Check'"
+                :size="14"
+                :class="{ 'model-spinner': busy }"
+              />{{ busy ? "保存中…" : "保存配置" }}
+            </Button>
+          </div>
         </div>
       </footer>
     </form>
-    <div v-else class="model-login"><Icon name="Lock" :size="24" /><p>登录后配置你的模型服务</p><Button @click="zelos.requestLogin()">登录账号</Button></div>
+    <div v-else class="model-login">
+      <Icon name="Lock" :size="24" />
+      <p>登录后配置你的模型服务</p>
+      <Button @click="zelos.requestLogin()">登录账号</Button>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.model-settings { padding: 0 4px; min-width: 0; container-type: inline-size; }
-.model-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 2px 20px; }
-.model-page-heading h2 { font-size: 18px; font-weight: 600; letter-spacing: -.3px; }
-.model-page-heading p { margin-top: 6px; font-size: 12px; line-height: 1.6; color: var(--wb-secondary); }
-.model-status { display: inline-flex; align-items: center; gap: 6px; color: var(--wb-tertiary); font-size: 11px; white-space: nowrap; }
-.model-status > span { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.model-status.configured { color: var(--z-success); }
-.model-fields { gap: 12px; }
-.model-section { border: 1px solid var(--wb-line); border-radius: 12px; background: var(--wb-canvas); padding: 18px; min-width: 0; }
-.section-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; color: var(--wb-secondary); }
-.section-heading h3 { color: var(--wb-text); font-size: 13px; font-weight: 550; }
-.capacity-badge { margin-left: auto; border-radius: 5px; padding: 2px 6px; color: var(--wb-secondary); background: var(--wb-panel); font-size: 10px; font-variant-numeric: tabular-nums; }
-.connection-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 16px; }
-.model-settings .field-label { display: flex; flex-direction: column; gap: 7px; min-width: 0; margin: 0; font-size: 12px; font-weight: 400; color: var(--wb-secondary); }
-.full-width { grid-column: 1 / -1; }
-.field-caption { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.field-caption small { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--wb-tertiary); }
-.model-settings :deep(input) { width: 100%; height: 36px; min-width: 0; padding: 0 11px; font-size: 12px; font-variant-numeric: tabular-nums; border: 1px solid var(--wb-line); border-radius: 8px; color: var(--wb-text); background: var(--wb-canvas); box-shadow: none; }
-.model-settings :deep(input::placeholder) { color: var(--wb-tertiary); }
-.model-settings :deep(input:focus-visible) { border-color: var(--z-border-strong); outline: 2px solid var(--ring); outline-offset: 1px; }
-.field-hint { margin: 10px 0 0; color: var(--wb-tertiary); font-size: 11px; line-height: 1.7; }
-.context-hint { display: flex; flex-wrap: wrap; gap: 3px 10px; }
-.context-hint button { color: var(--wb-secondary); text-decoration: underline; text-underline-offset: 3px; }
-.capability-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--wb-line); }
-.capability-row label { font-size: 12px; color: var(--wb-text); cursor: pointer; }
-.capability-row p { margin-top: 4px; color: var(--wb-tertiary); font-size: 11px; line-height: 1.6; }
-.thinking-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 13px; color: var(--wb-secondary); font-size: 12px; }
-.thinking-row :deep(.settings-select) { width: 148px; }
-.model-headers { padding: 0; }
-.model-headers summary { display: flex; align-items: center; gap: 8px; padding: 15px 18px; font-size: 12px; cursor: pointer; color: var(--wb-secondary); list-style: none; }
-.model-headers summary::-webkit-details-marker { display: none; }
-.model-headers summary > span { color: var(--wb-text); font-weight: 500; }
-.model-headers summary small { margin-left: auto; color: var(--wb-tertiary); font-size: 11px; }
-.disclosure-arrow { transition: transform 160ms ease; }
-.model-headers[open] .disclosure-arrow { transform: rotate(180deg); }
-.headers-body { padding: 0 18px 16px; display: grid; gap: 12px; }
-.headers-body .field-hint { margin-top: 0; }
-.header-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 28px; gap: 8px; align-items: center; }
-.remove-header { width: 28px; height: 28px; padding: 0; color: var(--wb-tertiary); }
-.add-header { justify-self: start; height: 29px; font-size: 11px; }
-.model-feedback:empty { display: none; }
-.model-feedback p { display: flex; align-items: flex-start; gap: 7px; margin-top: 12px; border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.model-feedback :deep(svg) { flex-shrink: 0; margin-top: 3px; }
-.model-feedback-error { background: var(--z-danger-soft); color: var(--z-danger); }
-.model-feedback-success { background: var(--z-success-soft); color: var(--z-success); }
-.model-footer { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding: 14px 0 18px; background: var(--wb-panel); border-top: 1px solid var(--wb-line); }
-.save-state { display: grid; gap: 4px; min-width: 0; font-size: 11px; color: var(--wb-secondary); }
-.save-state span { display: flex; align-items: center; gap: 5px; }
-.save-state small { font-size: 10px; color: var(--wb-tertiary); }
-.model-actions { display: flex; gap: 8px; flex-shrink: 0; }
-.model-actions > button { height: 33px; padding: 0 13px; font-size: 12px; border-radius: 8px; }
-.model-login { display: grid; justify-items: center; gap: 16px; padding: 64px 20px; color: var(--wb-secondary); font-size: 13px; }
-.model-spinner { animation: model-spin 1s linear infinite; }
-@keyframes model-spin { to { transform: rotate(360deg); } }
+.model-settings {
+  min-width: 0;
+  container-type: inline-size;
+}
+/* The picker is portalled; keep its styles independent of .model-settings. */
+.model-catalog-copy {
+  flex: 1;
+  min-width: 0;
+}
+.model-count {
+  margin-left: 6px;
+  color: var(--wb-tertiary);
+  font-size: 10px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.model-id-field {
+  border: 1px solid var(--wb-line);
+  border-radius: 9px;
+  background: var(--wb-canvas);
+  padding: 6px;
+}
+.model-id-field:focus-within {
+  border-color: var(--z-border-strong);
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.model-id-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 105px;
+  overflow-y: auto;
+  padding: 2px 2px 5px;
+}
+.model-id-tag {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 5px 3px 7px;
+  border-radius: 5px;
+  background: var(--wb-panel);
+  color: var(--wb-secondary);
+  font-size: 11px;
+}
+.model-id-tag > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-id-tag small {
+  font-size: 9px;
+  color: var(--wb-tertiary);
+  flex-shrink: 0;
+}
+.model-id-tag button {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  color: var(--wb-tertiary);
+}
+.model-id-tag button:hover:not(:disabled) {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+.model-id-entry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.model-id-entry textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  height: 30px;
+  border: 0;
+  outline: 0;
+  padding: 6px 5px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--wb-text);
+  background: transparent;
+}
+.model-id-entry textarea::placeholder {
+  color: var(--wb-tertiary);
+}
+.discover-models {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 5px;
+  background: var(--wb-panel);
+  color: var(--wb-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.discover-models:hover:not(:disabled),
+.discover-models[aria-expanded="true"] {
+  color: var(--wb-text);
+  background: var(--wb-hover);
+}
+.add-model-ids {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  color: var(--wb-secondary);
+}
+.add-model-ids:hover {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+.model-entry-hint {
+  margin: 7px 0 0;
+  color: var(--wb-tertiary);
+  font-size: 10px;
+  line-height: 1.6;
+}
+:global(.model-catalog-popover[data-slot="popover-content"]) {
+  width: var(--reka-popover-trigger-width);
+  min-width: min(300px, calc(100vw - 24px));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.model-popup-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 8px;
+}
+.model-popup-heading strong {
+  font-size: 12px;
+  font-weight: 550;
+}
+.model-popup-heading > span {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--wb-tertiary);
+}
+.model-popup-heading > button {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 5px;
+  color: var(--wb-tertiary);
+}
+.model-popup-heading > button:hover {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+.model-search {
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  margin: 0 10px 6px;
+  gap: 7px;
+  color: var(--wb-tertiary);
+  border: 1px solid var(--wb-line);
+  border-radius: 6px;
+  background: var(--wb-canvas);
+}
+.model-search input {
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  padding: 0;
+  height: 30px;
+  width: 100%;
+  min-width: 0;
+  color: var(--wb-text);
+  font-size: 12px;
+  background: transparent;
+}
+.model-search input::placeholder {
+  color: var(--wb-tertiary);
+}
+.model-search:focus-within {
+  border-color: var(--z-border-strong);
+}
+.model-catalog-scroll {
+  min-height: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 5px 5px;
+}
+.model-catalog-row {
+  display: flex;
+  align-items: center;
+  min-height: 37px;
+  padding: 6px 7px;
+  gap: 8px;
+  border-radius: 6px;
+}
+.model-catalog-row:hover {
+  background: var(--wb-hover);
+}
+.model-catalog-row label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--wb-secondary);
+}
+.model-catalog-row.enabled label {
+  color: var(--wb-text);
+}
+.model-catalog-row label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-catalog-row input[type="checkbox"] {
+  appearance: auto;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--wb-text);
+  cursor: pointer;
+}
+.model-catalog-row input:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.default-model-badge {
+  border-radius: 4px;
+  background: var(--wb-panel);
+  color: var(--wb-secondary);
+  padding: 2px 6px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.set-default-model {
+  font-size: 10px;
+  color: var(--wb-tertiary);
+  padding: 3px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.set-default-model:hover {
+  color: var(--wb-text);
+  background: var(--wb-panel);
+}
+:is(.model-catalog-popover, .model-id-field) button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.model-catalog-empty {
+  padding: 18px 10px;
+  margin: 0;
+  text-align: center;
+  color: var(--wb-tertiary);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.model-popup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-top: 1px solid var(--wb-line);
+  color: var(--wb-tertiary);
+  font-size: 11px;
+}
+.model-popup-footer button {
+  color: var(--wb-secondary);
+}
+.model-popup-footer button:hover:not(:disabled) {
+  color: var(--wb-text);
+}
+.model-popup-footer button:disabled {
+  opacity: 0.5;
+}
+.model-popup-notice,
+.model-popup-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--wb-secondary);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.model-popup-error {
+  color: var(--z-danger);
+}
+.model-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.model-heading-copy {
+  min-width: 0;
+}
+.model-page-heading h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.5;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+}
+.model-page-heading p {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--wb-tertiary);
+}
+.model-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid var(--wb-line);
+  border-radius: 7px;
+  background: var(--wb-canvas);
+  color: var(--wb-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.model-status.connected {
+  color: var(--z-success);
+  background: var(--z-success-soft);
+  border-color: transparent;
+}
+.model-status.pending {
+  color: var(--wb-text);
+}
+.model-status.failed {
+  color: var(--z-danger);
+  background: var(--z-danger-soft);
+  border-color: transparent;
+}
+.model-form {
+  margin: 0;
+}
+.model-fields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.model-section {
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
+  background: var(--wb-canvas);
+  padding: 14px;
+  min-width: 0;
+}
+.model-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+.model-section-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--wb-panel);
+  color: var(--wb-secondary);
+}
+.model-section-heading h3 {
+  margin: 0;
+  color: var(--wb-text);
+  font-size: 13px;
+  font-weight: 550;
+}
+.model-section-heading p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--wb-tertiary);
+}
+.connection-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 11px 12px;
+}
+.model-settings .field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--wb-secondary);
+}
+.full-width {
+  grid-column: 1 / -1;
+}
+.field-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.field-caption small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--wb-tertiary);
+}
+.model-settings :deep(input) {
+  width: 100%;
+  height: 34px;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--wb-line);
+  border-radius: 8px;
+  color: var(--wb-text);
+  background: var(--wb-canvas);
+  box-shadow: none;
+}
+.model-settings :deep(input::placeholder) {
+  color: var(--wb-tertiary);
+}
+.model-settings :deep(input:focus-visible) {
+  border-color: var(--z-border-strong);
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.model-settings :deep(.settings-select) {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.input-hint {
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--wb-tertiary);
+}
+.model-key-input {
+  position: relative;
+}
+.model-key-input :deep(input) {
+  padding-left: 33px;
+  padding-right: 36px;
+}
+.model-key-icon {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  color: var(--wb-tertiary);
+  pointer-events: none;
+}
+.model-key-toggle {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--wb-tertiary);
+}
+.model-key-toggle:hover:not(:disabled) {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+.model-key-toggle:disabled {
+  opacity: 0.4;
+}
+.field-hint {
+  margin: 9px 0 0;
+  color: var(--wb-tertiary);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.key-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.key-hint :deep(svg) {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.endpoint-notice {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--wb-panel);
+  color: var(--wb-secondary);
+}
+.context-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+}
+.context-hint button {
+  color: var(--wb-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.capability-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--wb-line);
+}
+.capability-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--wb-panel);
+  color: var(--wb-tertiary);
+}
+.capability-copy {
+  flex: 1;
+  min-width: 0;
+}
+.capability-row label {
+  font-size: 12px;
+  color: var(--wb-text);
+  cursor: pointer;
+}
+.capability-row p {
+  margin-top: 3px;
+  color: var(--wb-tertiary);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.model-thinking-section { padding:16px; }
+.model-disclosure {
+  padding: 0;
+}
+.model-disclosure summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  cursor: pointer;
+  color: var(--wb-secondary);
+  list-style: none;
+  transition: background 140ms ease;
+}
+.model-disclosure summary:hover {
+  background: var(--wb-hover);
+}
+.model-disclosure summary:focus-visible {
+  outline: 2px solid var(--wb-primary);
+  outline-offset: -3px;
+}
+.model-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.disclosure-copy {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.disclosure-copy strong {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 550;
+  color: var(--wb-text);
+}
+.disclosure-copy small {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--wb-tertiary);
+  overflow-wrap: anywhere;
+}
+.disclosure-arrow {
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+.model-disclosure[open] .disclosure-arrow {
+  transform: rotate(180deg);
+}
+.capabilities-body,
+.headers-body {
+  padding: 0 14px 14px;
+}
+.headers-body {
+  display: grid;
+  gap: 10px;
+}
+.headers-body .field-hint {
+  margin-top: 0;
+}
+.header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 28px;
+  gap: 8px;
+  align-items: center;
+}
+.remove-header {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--wb-tertiary);
+}
+.add-header {
+  justify-self: start;
+  height: 29px;
+  font-size: 11px;
+}
+.model-feedback p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 10px;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.model-feedback :deep(svg) {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.model-feedback-error {
+  background: var(--z-danger-soft);
+  color: var(--z-danger);
+}
+.model-feedback-success {
+  background: var(--z-success-soft);
+  color: var(--z-success);
+}
+.model-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--wb-canvas);
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
+  box-shadow: 0 -4px 16px #00000004;
+}
+.model-footer-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.save-state {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--wb-secondary);
+}
+.save-state > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  line-height: 1.5;
+}
+.save-state small {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--wb-tertiary);
+}
+.unsaved-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--wb-secondary);
+}
+.reset-model {
+  margin-left: 3px;
+  padding: 0 3px;
+  color: var(--wb-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reset-model:hover:not(:disabled) {
+  color: var(--wb-text);
+}
+.model-actions {
+  display: flex;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.model-actions > button {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.model-login {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 42px 20px;
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
+  background: var(--wb-canvas);
+  color: var(--wb-secondary);
+  font-size: 13px;
+}
+.model-spinner {
+  animation: model-spin 1s linear infinite;
+}
+@keyframes model-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @container (max-width: 420px) {
-  .connection-grid { grid-template-columns: minmax(0, 1fr); }
-  .model-section { padding: 16px; }
-  .model-headers { padding: 0; }
-  .model-footer { flex-wrap: wrap; }
-  .save-state small { display: none; }
-  .model-actions { margin-left: auto; }
-  .header-row { grid-template-columns: minmax(0, 1fr) 28px; }
-  .header-row > :first-child { grid-column: 1 / -1; }
+  .connection-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .model-footer-main {
+    flex-wrap: wrap;
+  }
+  .model-actions {
+    width: 100%;
+  }
+  .model-actions > button {
+    flex: 1;
+  }
+  .model-page-heading {
+    align-items: flex-start;
+  }
+  .header-row {
+    grid-template-columns: minmax(0, 1fr) 28px;
+  }
+  .header-row > :first-child {
+    grid-column: 1 / -1;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .disclosure-arrow { transition: none; }
-  .model-spinner { animation: none; }
+  .disclosure-arrow,
+  .model-disclosure summary {
+    transition: none;
+  }
+  .model-spinner {
+    animation: none;
+  }
 }
 </style>

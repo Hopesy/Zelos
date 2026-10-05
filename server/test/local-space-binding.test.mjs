@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve, relative, isAbsolute } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { setTimeout as delay } from 'node:timers/promises';
+const { createExecution } = createRequire(import.meta.url)('../../desktop/execution.cjs');
+const { createStorage } = createRequire(import.meta.url)('../../desktop/storage.cjs');
+
+test('local spaces attach to the selected current folder, preserve history and block unsafe handover', {timeout:60000}, async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'zelos-local-space-'));
+  Object.assign(process.env,{DATA_DIR:join(dir,'cloud'),DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_API_KEY:'',AGENT_MODEL:''});
+  const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{DeviceExecution}=await import('../dist/device-execution.js');
+  const app=await createApp(true);await app.listen(0,'127.0.0.1');
+  const server=app.getHttpAdapter().getInstance(),db=app.get(Database),devices=app.get(DeviceExecution),origin=await app.getUrl();
+  let cookie='';const runtimes=[];
+  const api=async(method,path,payload,auth=cookie)=>{const res=await server.inject({method,url:'/api'+path,payload,headers:auth?{cookie:auth}:{}});return {status:res.statusCode,data:res.json(),cookie:res.headers['set-cookie']?.split(';')[0]};};
+  const wait=async predicate=>{for(let n=0;n<100;n++){if(await predicate())return;await delay(30);}throw Error('Grant did not settle');};
+  try {
+    const owner=await api('POST','/auth/register',{email:'local@zelos.test',name:'Owner',password:randomUUID()});cookie=owner.cookie;
+    const other=await api('POST','/auth/register',{email:'other@zelos.test',name:'Other',password:randomUUID()},'');
+    const make=async name=>{
+      const profile=join(dir,name),folder=join(profile,'folder');await mkdir(folder,{recursive:true});
+      await writeFile(join(folder,'keep.txt'),name);
+      let cancel=false;
+      const storage=createStorage({home:profile,userHome:profile,read:()=>({}),write:()=>{},dialog:{},win:()=>undefined,shell:{}});
+      const execution=createExecution({storage,dataRoot:profile,resources:join(dir,'resources'),development:{node:process.execPath,service:resolve('.')},origin:()=>origin,log:()=>{},win:()=>({webContents:{session:{fetch:(url,options)=>fetch(url,{...options,headers:{...options.headers,cookie}})}}}),dialog:{showOpenDialog:async()=>({canceled:cancel,filePaths:cancel?[]:[folder]})}});
+      runtimes.push(execution);await execution.connect(true);
+      assert.equal(execution.status().online,true);assert.equal(execution.status().ownerId,owner.data.id);
+      assert.deepEqual(execution.status().workspaceIds,[]);
+      return {execution,folder,cancel:value=>cancel=value};
+    };
+    const first=await make('first'),second=await make('second');
+    const space=await first.execution.chooseWorkspace(),taskId=randomUUID();
+    const originalId=first.execution.status().deviceId,newId=second.execution.status().deviceId;
+    await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status) VALUES($1,$2,$3,'History','test','completed')",[taskId,owner.data.id,space.id]);
+    const attach=`/devices/${newId}/workspaces/${space.id}/attach`;
+    assert.equal((await api('GET',`/workspaces/${space.id}`,undefined,other.cookie)).status,404);
+    assert.equal((await api('GET','/workspaces/invalid')).status,400);
+    assert.equal((await api('POST',attach,{},other.cookie)).status,404);
+    const cloud=(await api('GET','/workspaces')).data.find(space=>space.execution_target==='cloud');
+    assert.equal((await api('POST',`/devices/${newId}/workspaces/${cloud.id}/attach`,{})).status,400);
+    second.cancel(true);assert.equal(await second.execution.chooseWorkspace(space.id),null);
+    assert.equal((await devices.target(owner.data.id,space.id)).device_id,originalId);second.cancel(false);
+    await db.query("UPDATE tasks SET status='running' WHERE id=$1",[taskId]);
+    await assert.rejects(second.execution.chooseWorkspace(space.id),/正在执行/);
+    assert.equal((await devices.target(owner.data.id,space.id)).device_id,originalId);
+    await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[taskId]);
+    const attached=await second.execution.chooseWorkspace(space.id);assert.equal(attached.id,space.id);assert.equal(attached.name,space.name);
+    assert.equal((await devices.target(owner.data.id,space.id)).device_id,newId);
+    await wait(()=>!first.execution.status().workspaceIds.includes(space.id));
+    assert.deepEqual(second.execution.status().workspaceIds,[space.id]);
+    assert.equal((await db.one('SELECT workspace_id FROM tasks WHERE id=$1',[taskId])).workspace_id,space.id);
+    assert.equal(await readFile(join(first.folder,'keep.txt'),'utf8'),'first');
+    assert.equal(await readFile(join(second.folder,'keep.txt'),'utf8'),'second');
+    await second.execution.stop();await second.execution.connect(true);
+    assert.deepEqual(second.execution.status().workspaceIds,[space.id]);
+    assert.equal(second.execution.status().online,true);
+    const created=await second.execution.createWorkspace('New local space');
+    assert.equal(created.execution_target,'desktop');
+    assert.equal(second.execution.status().workspaces.find(item=>item.id===created.id).path,join(dir,'second','Zelos','New local space'));
+    assert.equal((await devices.target(owner.data.id,created.id)).device_id,newId);
+    assert.equal(await readFile(join(second.folder,'keep.txt'),'utf8'),'second');
+  } finally {
+    for(const runtime of runtimes)await runtime.stop();await app.close();
+    const inside=relative(resolve(tmpdir()),resolve(dir));if(inside.startsWith('zelos-local-space-')&&!inside.startsWith('..')&&!isAbsolute(inside))await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+  }
+});

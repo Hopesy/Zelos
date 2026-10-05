@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import MarkdownText from "@/components/MarkdownText.vue";
 import MessageBlocks from "@/components/MessageBlocks.vue";
-import type { MessageFrame } from "@/lib/message-frames";
+import type { MessageFrame, TimelineEntry } from "@/lib/message-frames";
 import type { AgentToolView } from "@/lib/agent-types";
 import { useZelos } from "@/stores/zelos";
+import { copyText } from '@/lib/clipboard';
+import ReplyContent from './ReplyContent.vue';
+import ResponseProgress from './ResponseProgress.vue';
+import { splitReply } from '@/lib/reply-content';
+import type { ResponseTiming } from '@/lib/response-timing';
 
 const props = defineProps<{
   message: { id: string; role: string; content: string };
@@ -13,8 +18,11 @@ const props = defineProps<{
   busy?: boolean;
   inputStatus?: string;
   frame?: MessageFrame;
+  parts?: TimelineEntry[];
   running?: boolean;
   tools: Map<string, AgentToolView>;
+  timing?: ResponseTiming;
+  phase?: string;
 }>();
 const emit = defineEmits<{
   replay: [
@@ -28,6 +36,22 @@ const emit = defineEmits<{
   ];
 }>();
 const zelos = useZelos();
+const split = computed(() => splitReply(props.parts || []));
+const active = computed(() => !!props.running || props.timing?.status === 'waiting');
+// A new timing object arrives with each stream event. Derive only the default;
+// once the reader toggles this answer, preserve their choice through completion.
+const processPreference = ref<boolean | null>(null);
+const processOpen = computed(() => processPreference.value ?? (active.value || !split.value.answer.length || ['failed', 'interrupted', 'cancelled'].includes(props.timing?.status || '')));
+const progressLabel = computed(() => {
+  if (props.timing?.status === 'waiting') return '等待你的授权或补充';
+  if (props.timing?.status === 'queued') return '正在准备';
+  if (props.phase === 'retrying') return '正在恢复模型连接';
+  if (props.phase === 'compacting') return '正在整理上下文';
+  if (props.phase === 'verifying') return '正在检查结果';
+  const tool = [...props.tools.values()].reverse().find(tool => tool.runId === props.frame?.runId && !tool.done);
+  if (tool) return tool.awaitingApproval ? '等待工具授权' : tool.label;
+  return props.frame?.blocks.at(-1)?.type === 'thinking' ? '正在思考' : '正在生成回复';
+});
 const editing = ref(false),
   draft = ref(""),
   error = ref(""),
@@ -70,7 +94,7 @@ function replay(action: "edit" | "regenerate") {
 }
 async function copy() {
   try {
-    await navigator.clipboard.writeText(props.message.content);
+    await copyText(props.message.content);
     copied.value = true;
     clearTimeout(copyTimer);
     copyTimer = setTimeout(() => {
@@ -157,10 +181,19 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
       </template>
     </template>
     <div v-else class="assistant-message">
-      <div class="message-author"><BrandMark :size="23" />{{ frame?.role === 'custom' ? frame.customType || '扩展消息' : 'Zelos' }}<span v-if="running && frame && !frame.final && frame.blocks.at(-1)?.type === 'text'" class="muted">正在回复</span></div>
-      <MessageBlocks v-if="frame" :frame="frame" :running="running" :tools="tools" />
+      <div class="message-author"><BrandMark :size="23" />Zelos</div>
+      <template v-if="parts">
+        <details v-if="split.process.length" class="reply-process" :open="processOpen" @click.capture="processPreference = processOpen">
+          <summary @click.prevent="processPreference = !processOpen"><ResponseProgress :timing="timing" :running="active" :label="progressLabel" /><Icon name="ChevronRight" :size="12" /></summary>
+          <ReplyContent :parts="split.process" :tools="tools" :running="running" />
+        </details>
+        <ResponseProgress v-else :timing="timing" :running="active" :label="progressLabel" />
+        <ReplyContent :parts="split.answer" :tools="tools" :running="running" />
+      </template>
+      <MessageBlocks v-else-if="frame" :frame="frame" :running="running" :tools="tools" />
       <MarkdownText v-else :text="message.content" />
-      <div class="message-actions" role="group" aria-label="回答操作">
+      <slot />
+      <div v-if="!active && message.content.trim()" class="message-actions" role="group" aria-label="回答操作">
         <button
           type="button"
           :aria-label="copied ? '已复制回复' : '复制回复'"
@@ -190,6 +223,13 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 </template>
 
 <style scoped>
+.reply-part + .reply-part { margin-top: 12px; }
+.reply-process { margin: 2px 0 14px; }
+.reply-process > summary { display: flex; align-items: center; gap: 7px; width: fit-content; list-style: none; cursor: pointer; color: var(--wb-tertiary); }
+.reply-process > summary::-webkit-details-marker { display: none; }
+.reply-process > summary > svg { transition: transform 160ms; }
+.reply-process[open] > summary > svg { transform: rotate(90deg); }
+.reply-process > .reply-content { margin-top: 10px; }
 .input-delivery-status { margin-top: 6px; text-align: right; font-size: 10px; color: var(--wb-tertiary); }
 .user-turn {
   margin-bottom: 22px;

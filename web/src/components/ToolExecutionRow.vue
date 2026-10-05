@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, inject } from "vue";
+import AgentQuestion from './AgentQuestion.vue';
+import { toolApprovalContext } from '@/lib/tool-approval';
 import type { AgentToolView, Diagnostic } from "@/lib/agent-types";
+import { toolIcon } from '@/lib/agent-tools';
 const props = defineProps<{ tool: AgentToolView; running: boolean }>();
+const approvalContext = inject(toolApprovalContext, undefined);
 const expanded = ref(false),
   mounted = ref(false),
   tab = ref("output");
@@ -11,7 +15,9 @@ const detail = computed(() =>
       props.tool.args?.tool ||
       props.tool.args?.command || props.tool.args?.pattern ||
       props.tool.args?.query ||
+      (Array.isArray(props.tool.args?.queries) ? props.tool.args.queries.join(' · ') : '') ||
       props.tool.args?.url ||
+      (Array.isArray(props.tool.args?.urls) ? props.tool.args.urls.join(' · ') : '') || props.tool.args?.findText || props.tool.args?.responseId ||
       props.tool.args?.language ||
       "",
   ),
@@ -24,36 +30,6 @@ const nativeDiff = computed(() => {
     return typeof diff === "string" ? diff.split("\n").slice(0, 500) : [];
   } catch { return []; }
 });
-const toolIcon = computed(
-  () =>
-    ({
-      mcp_list: "Blocks", mcp_describe: "FileText", mcp_call: "Plug",
-      read: "FileText", write: "FileText", edit: "FileText", ls: "Folder", find: "Search", grep: "Search", bash: "Terminal", powershell: "Terminal", publish_file: "FileText",
-      read_file: "FileText",
-      get_task_state: "FileText",
-      write_file: "FileText",
-      view_image: "Image",
-      list_files: "Folder",
-      search_file: "Search",
-      search_web: "Globe",
-      read_webpage: "Globe",
-      run_code: "Terminal",
-      workspace_exec: "Terminal",
-      install_dependencies: "Package",
-      import_repository: "GitBranch",
-      start_preview: "PanelsTopLeft",
-      stop_preview: "PanelsTopLeft",
-      inspect_preview: "Monitor",
-      render_artifact: "ScanText",
-      create_document: "FileText",
-      create_spreadsheet: "ChartNoAxesCombined",
-      create_presentation: "Presentation",
-      create_pdf: "FileText",
-      ocr_file: "ScanText",
-      browse_url: "Globe",
-      ask_user: "MessageCircleQuestion",
-    })[props.tool.name] || "Blocks",
-);
 const changeStats = computed(() => ({
   added:
     props.tool.changes?.reduce(
@@ -92,7 +68,7 @@ function navigateTab(event: KeyboardEvent, index: number) {
     [next]?.focus();
 }
 const status = computed(() =>
-  props.tool.awaitingApproval ? "等待许可" : props.tool.preparing ? (props.running ? '准备调用' : '未执行') : props.tool.done
+  props.tool.awaitingApproval ? "等待许可" : props.tool.approvalAnswer ? props.tool.approvalAnswer : props.tool.preparing ? (props.running ? '准备调用' : '未执行') : props.tool.done
     ? props.tool.done.error
       ? "未完成"
       : props.tool.done.durationMs != null
@@ -141,9 +117,9 @@ function display(value?: Diagnostic) {
         expanded = !expanded;
       "
     >
-      <span class="tool-symbol"><Icon :name="toolIcon" :size="16" /></span>
+      <span class="tool-symbol"><Icon :name="toolIcon(tool.name)" :size="16" /></span>
       <span class="tool-copy"
-        ><b>{{ tool.label }}<small v-if="tool.executionTarget === 'desktop'" class="tool-device-label">本机</small></b
+        ><b>{{ tool.label }}</b
         ><code v-if="detail">{{ detail }}</code></span
       >
       <span
@@ -154,13 +130,12 @@ function display(value?: Diagnostic) {
           >−{{ changeStats.removed }}</span
         ></span
       >
-      <span class="tool-state"
+      <span class="tool-state" :aria-label="tool.done && !tool.done.error && !tool.awaitingApproval ? `已完成 · ${status}` : status"
         ><Icon
+          v-if="tool.awaitingApproval || tool.done?.error || !tool.done"
           :name="
-            tool.awaitingApproval ? 'ShieldCheck' : tool.done
-              ? tool.done.error
-                ? 'CircleAlert'
-                : 'Check'
+            tool.awaitingApproval ? 'ShieldCheck' : tool.done?.error
+              ? 'CircleAlert'
               : running
                 ? 'LoaderCircle'
                 : 'Pause'
@@ -169,6 +144,7 @@ function display(value?: Diagnostic) {
         />{{ status }}</span
       ><Icon name="ChevronRight" :size="12" class="tool-chevron" />
     </button>
+    <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
     <div
       :id="`tool-detail-${tool.id}`"
       class="tool-detail-collapse"
@@ -196,6 +172,7 @@ function display(value?: Diagnostic) {
             >
               {{ item[1] }}
             </button>
+            <span v-if="tool.executionTarget" class="tool-location">执行位置 · {{ tool.executionTarget === 'desktop' ? '本地' : '云端' }}</span>
           </div>
           <div
             v-if="tab === 'changes'"
@@ -206,7 +183,7 @@ function display(value?: Diagnostic) {
             tabindex="0"
           >
             <article v-if="nativeDiff.length" class="file-diff">
-              <header><b>{{ tool.args?.path }}</b><span>本机编辑差异</span></header>
+              <header><b>{{ tool.args?.path }}</b><span>文件变更</span></header>
               <div class="diff-lines">
                 <code v-for="(line, n) in nativeDiff" :key="n" :class="line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-remove' : ''">{{ line }}</code>
               </div>
@@ -276,7 +253,7 @@ function display(value?: Diagnostic) {
               v-if="(tab === 'input' ? tool.input : output)?.truncated"
               class="detail-notice"
             >
-              内容较长，当前显示截取的日志。
+              {{ (tab === 'input' ? tool.input : output)?.tail ? '内容较长，当前显示最新的日志片段。' : '内容较长，当前显示截取的日志。' }}
             </p>
             <p
               v-if="!tool.done && !tool.progress && tab === 'output'"

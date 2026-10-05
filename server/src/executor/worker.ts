@@ -6,7 +6,6 @@ import type { PreviewRender } from "./previews.js";
 
 let socket: WebSocket | undefined, executor: LocalExecutor | undefined, closing = false;
 let reconnect: NodeJS.Timeout | undefined, disconnectTimeout: NodeJS.Timeout | undefined;
-const approvals = new Map<string, (allowed: boolean) => void>();
 const renders = new Map<string, (value: any) => void>();
 const render: PreviewRender = (request, signal) => new Promise((resolve, reject) => {
   const id = randomUUID();
@@ -16,7 +15,7 @@ const render: PreviewRender = (request, signal) => new Promise((resolve, reject)
   renders.set(id, finish); signal.addEventListener("abort", abort, { once: true });
   if (signal.aborted) abort(); else process.send?.({ type: "preview-render", id, request });
 });
-let settings: { origin: string; token: string; stateDir: string; grants: LocalGrant[]; officeRoot?: string };
+let settings: { origin: string; token: string; stateDir: string; grants: LocalGrant[]; officeRoot?: string; userHome?: string };
 let activeCalls = 0;
 const send = (value: any) => {
   if (socket?.readyState !== WebSocket.OPEN) return;
@@ -70,16 +69,13 @@ function connect() {
 process.on("message", (message: any) => {
   if (message?.type === "start" && !settings) {
     settings = message.settings;
-    executor = new LocalExecutor(settings.stateDir, settings.grants, (call, grant, signal) => new Promise(resolve => {
-      const finish = (allowed: boolean) => { approvals.delete(call.id); signal.removeEventListener("abort", abort); resolve(allowed); };
-      const abort = () => { process.send?.({ type: 'approval-cancel', id: call.id }); finish(false); };
-      approvals.set(call.id, finish);
-      signal.addEventListener("abort", abort, { once: true });
-      if (signal.aborted) abort(); else process.send?.({ type: "approval", id: call.id, command: call.args.command, shell: call.tool, workspace: grant.name, root: grant.root });
-    }), { officeRoot: settings.officeRoot, render });
+    // The authenticated server checks the same conversation permissions for
+    // local and cloud tools. Never create a second desktop approval dialog.
+    executor = new LocalExecutor(settings.stateDir, settings.grants,
+      async (call, _grant, signal) => !signal.aborted && call.authorized === true,
+      { officeRoot: settings.officeRoot, render, userHome: settings.userHome });
     connect();
   } else if (message?.type === "grants") executor?.setGrants(message.grants);
-  else if (message?.type === "approval") approvals.get(message.id)?.(message.allowed === true);
   else if (message?.type === "preview-result") renders.get(message.id)?.(message);
   else if (message?.type === "shutdown") {
     closing = true; clearTimeout(reconnect); executor?.close(); socket?.close();

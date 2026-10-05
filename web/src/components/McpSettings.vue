@@ -9,6 +9,9 @@ import {
 import { api, formatDate } from "@/lib/api";
 import { useZelos } from "@/stores/zelos";
 import { canUseWorkspace } from "@/lib/workspaces";
+import LocalResources from './LocalResources.vue';
+const localImport = ref(false), hasLocalResources = !!window.zelosDesktop?.resources;
+const props = defineProps<{ embedded?: boolean; filter?: string }>();
 
 type Server = {
   id: string;
@@ -49,6 +52,13 @@ const empty = () => ({
   replace: true,
 });
 const form = ref(empty());
+const visibleItems = computed(() =>
+  items.value.filter((item) =>
+    `${item.name} ${item.endpoint}`
+      .toLowerCase()
+      .includes((props.filter || "").trim().toLowerCase()),
+  ),
+);
 const workspaces = computed(() =>
   zelos.workspaces.filter(
     (space) =>
@@ -116,6 +126,21 @@ function open(item?: Server) {
   error.value = "";
   editing.value = true;
 }
+function addPreset(preset?: { name: string; url: string }) {
+  if (!zelos.requireLogin() || busy.value) return false;
+  open();
+  if (preset) Object.assign(form.value, preset);
+  return true;
+}
+function importLocal(value: any) {
+  open();
+  const connection = value.connection;
+  Object.assign(form.value, { name: value.name, transport: connection.transport,
+    target: connection.transport === 'stdio' ? 'desktop' : 'cloud', url: connection.url || '', command: connection.command || 'npx',
+    args: JSON.stringify(connection.args || [], null, 2), secrets: JSON.stringify(connection.headers || connection.env || {}, null, 2) });
+  localImport.value = false;
+}
+defineExpose({ addPreset });
 function json(value: string, array = false) {
   const data = JSON.parse(value || (array ? "[]" : "{}"));
   if (
@@ -260,8 +285,10 @@ const workspaceName = (id: string | null) =>
 </script>
 
 <template>
-  <div class="mcp-settings">
-    <header class="mcp-heading">
+  <div class="mcp-settings" :class="{ 'mcp-embedded': embedded }">
+    <div v-if="hasLocalResources" style="display:flex;justify-content:flex-end;margin-bottom:12px"><Button variant="outline" :disabled="!!busy" @click="localImport = !localImport">{{ localImport ? '收起本机资源' : '从本机导入 MCP' }}</Button></div>
+    <LocalResources v-if="localImport" kind="mcp" @select="importLocal" />
+    <header v-if="!embedded" class="mcp-heading">
       <div>
         <h2>MCP 工具</h2>
         <p>连接你的工具，让 Agent 在工作中直接使用</p>
@@ -270,8 +297,8 @@ const workspaceName = (id: string | null) =>
         ><Icon name="Plus" :size="15" />添加服务</Button
       >
     </header>
-    <div class="mcp-guide">
-      <Icon name="Plug" :size="18" />
+    <div v-if="!embedded" class="mcp-guide">
+      <Icon name="Network" :size="18" />
       <p>
         远程服务由云端连接，本机服务在所选工作空间的设备上执行。<br /><span
           >连接信息加密保存，密钥不会放入模型上下文。</span
@@ -286,13 +313,13 @@ const workspaceName = (id: string | null) =>
       <Icon name="LoaderCircle" class="mcp-spin" />正在读取服务…
     </div>
     <div v-else-if="!items.length" class="mcp-empty">
-      <span class="mcp-empty-icon"><Icon name="Plug" :size="26" /></span>
+      <span class="mcp-empty-icon"><Icon name="Network" :size="26" /></span>
       <h3>把常用工具连接到 Zelos</h3>
       <p>支持 HTTP / SSE 远程服务与本机 stdio 程序</p>
       <Button variant="outline" @click="open()">添加第一个 MCP 服务</Button>
     </div>
     <article
-      v-for="item in items"
+      v-for="item in visibleItems"
       :key="item.id"
       class="mcp-card"
       :aria-busy="busy === item.id"
@@ -330,7 +357,7 @@ const workspaceName = (id: string | null) =>
       <div v-if="busy === item.id" class="mcp-progress" role="status">
         <Icon name="LoaderCircle" class="mcp-spin" :size="14" /><span>{{
           item.target === "desktop"
-            ? "等待本机处理，请留意桌面端确认窗口…"
+            ? "等待本机处理…"
             : "正在连接服务…"
         }}</span
         ><button @click="cancel">取消</button>
@@ -406,9 +433,12 @@ const workspaceName = (id: string | null) =>
         </p>
       </div>
     </article>
+    <p v-if="items.length && !visibleItems.length" class="settings-hint">
+      没有找到匹配的连接器
+    </p>
     <p class="mcp-footnote">
       默认权限下，Agent
-      调用前会请求确认。本机服务还需在桌面端授权。当前支持公开服务和请求头凭据；OAuth
+      调用前会在消息流中请求确认，本地与云端规则一致。当前支持公开服务和请求头凭据；OAuth
       登录暂未接入。
     </p>
     <Dialog
@@ -435,37 +465,30 @@ const workspaceName = (id: string | null) =>
           /></label>
           <div class="mcp-form-grid">
             <label
-              >执行位置<select
+              >执行位置<AppSelect
                 v-model="form.target"
-                @change="
+                @update:model-value="
                   form.workspaceId = '';
                   form.replace = true;
                   if (form.target === 'cloud') form.transport = 'http';
                 "
-              >
-                <option value="cloud">云端 · 远程服务</option>
-                <option value="desktop">本机 · 桌面执行器</option>
-              </select></label
+                :options="[
+                  { value: 'cloud', label: '云端 · 远程服务' },
+                  { value: 'desktop', label: '本机 · 桌面执行器' },
+                ]"
+              /></label
             ><label
-              >工作空间<select
+              >工作空间<AppSelect
                 v-model="form.workspaceId"
                 :required="form.target === 'desktop'"
-              >
-                <option value="">
-                  {{
-                    form.target === "desktop"
-                      ? "请选择已授权目录"
-                      : "全部工作空间"
-                  }}
-                </option>
-                <option
-                  v-for="space in workspaces"
-                  :key="space.id"
-                  :value="space.id"
-                >
-                  {{ space.name }}
-                </option>
-              </select></label
+                :options="[
+                  {
+                    value: '',
+                    label: String(form.target === 'desktop' ? '请选择已授权目录' : '全部工作空间').trim(),
+                  },
+                  ...workspaces.map((space) => ({ value: space.id, label: String(space.name).trim() })),
+                ]"
+              /></label
             >
           </div>
           <p
@@ -481,12 +504,13 @@ const workspaceName = (id: string | null) =>
           >
           <template v-if="form.replace"
             ><label
-              >连接方式<select v-model="form.transport">
-                <option value="http">HTTP / SSE</option>
-                <option v-if="form.target === 'desktop'" value="stdio">
-                  stdio · 本机程序
-                </option>
-              </select></label
+              >连接方式<AppSelect
+                v-model="form.transport"
+                :options="[
+                  { value: 'http', label: 'HTTP / SSE' },
+                  ...(form.target === 'desktop' ? [{ value: 'stdio', label: 'stdio · 本机程序' }] : []),
+                ]"
+              /></label
             ><label v-if="form.transport === 'http'"
               >服务地址<Input
                 v-model="form.url"
@@ -580,6 +604,9 @@ const workspaceName = (id: string | null) =>
 <style scoped>
 .mcp-settings {
   max-width: 850px;
+}
+.mcp-embedded {
+  max-width: none;
 }
 .mcp-heading,
 .mcp-card-top,

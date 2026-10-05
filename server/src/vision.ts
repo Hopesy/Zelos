@@ -5,12 +5,15 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 export const isVisionImage = (name: string) =>
   /\.(png|jpe?g|webp)$/i.test(name);
 /** Decode only bounded raster formats; never forward arbitrary SVG or remote image URLs. */
-export async function visionImage(path: string, signal?: AbortSignal) {
+export async function visionImage(path: string | Buffer, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  const stat = await lstat(path);
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 20 * 1024 * 1024)
-    throw Error("图片文件无效或超过 20 MB");
-  const bytes = await readFile(path);
+  if (typeof path === 'string') {
+    const stat = await lstat(path);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 20 * 1024 * 1024)
+      throw Error("图片文件无效或超过 20 MB");
+  }
+  const bytes = typeof path === 'string' ? await readFile(path) : path;
+  if (bytes.length > 20 * 1024 * 1024) throw Error("图片文件无效或超过 20 MB");
   let dimensions;
   try {
     dimensions = imageSize(bytes);

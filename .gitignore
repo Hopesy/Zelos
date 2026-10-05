@@ -17,3 +17,5 @@ backups/
 release/
 desktop/.stage/
 desktop/.qa/
+logs/
+web/.qa/

@@ -1,0 +1,21 @@
+// Disposable data for manual sidebar acceptance, isolated from the desktop account.
+import {createServer} from 'node:http';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve,relative,isAbsolute} from 'node:path';
+import {randomUUID} from 'node:crypto';
+const directory=await mkdtemp(join(tmpdir(),'zelos-directory-ui-'));
+Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'',AGENT_API_KEY:'',WEB_DIST:resolve('../web/dist'),PI_OFFLINE:'1'});
+const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{AuthService}=await import('../dist/auth.js'),{WorkspaceCatalog}=await import('../dist/workspace-catalog.js');
+const app=await createApp(true),db=app.get(Database),auth=app.get(AuthService),owner=await auth.register('directories@zelos.test',randomUUID(),'项目管理验收');
+const catalog=app.get(WorkspaceCatalog),space=await catalog.create(owner.id,'产品网站'),empty=await catalog.create(owner.id,'设计资料'),id=randomUUID();
+await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status) VALUES($1,$2,$3,'首页视觉设计','设计产品首页','completed'),($4,$2,$3,'交互动效优化','优化动效','completed')",[id,owner.id,space.id,randomUUID()]);
+await db.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'assistant','首页与交互动效已经完成，所有聊天记录都归属于产品网站工作目录。')",[randomUUID(),id]);
+await app.listen(0,'127.0.0.2');const origin=await app.getUrl();let cookie;
+await auth.issue(owner,{setCookie(name,value){cookie=`${name}=${value}; Path=/; HttpOnly; SameSite=Strict`;}});
+let stop;const stopping=new Promise(done=>stop=done);
+const entry=createServer((req,res)=>{if(req.url==='/__fixture'){res.writeHead(302,{'Set-Cookie':cookie,Location:`${origin}/#/task/${id}`});res.end();return;}if(req.url==='/__stop'&&req.method==='POST'){res.writeHead(200);res.end('Closing');stop();return;}res.writeHead(404);res.end();});
+await new Promise(done=>entry.listen(0,'127.0.0.2',done));
+console.log(JSON.stringify({origin,fixtureUrl:`http://127.0.0.2:${entry.address().port}/__fixture`,stopUrl:`http://127.0.0.2:${entry.address().port}/__stop`,directory,pid:process.pid}));
+process.on('SIGINT',()=>stop());process.on('SIGTERM',()=>stop());await stopping;await app.close();entry.closeAllConnections();await new Promise(done=>entry.close(done));
+const inside=relative(resolve(tmpdir()),resolve(directory));if(inside.startsWith('zelos-directory-ui-')&&!isAbsolute(inside)&&!inside.startsWith('..'))await rm(directory,{recursive:true,force:true});

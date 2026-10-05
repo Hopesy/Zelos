@@ -1,0 +1,79 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useZelos, type Task } from '@/stores/zelos';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+const props = defineProps<{ task: Task; contextBusy?: boolean }>();
+const zelos = useZelos(), route = useRoute(), router = useRouter();
+const menuOpen = ref(false), action = ref<'rename' | 'delete' | null>(null), name = ref(''), busy = ref(false), error = ref('');
+const running = computed(() => ['queued','running'].includes(props.task.status));
+const compacting = computed(() => props.contextBusy || ['running','prepared','cancelling'].includes(props.task.agent_state?.contextOperation?.status || ''));
+const deletionBlocked = computed(() => running.value ? '请先停止任务再删除' : compacting.value ? '请等待上下文压缩完成再删除' : '');
+watch(() => zelos.accountEpoch, () => { menuOpen.value=false;action.value=null;error.value='';busy.value=false; });
+function show(kind: 'rename' | 'delete') { name.value=props.task.title;error.value='';action.value=kind;menuOpen.value=false; }
+function close(open: boolean) { if (!open && !busy.value) action.value=null; }
+function focusInput(event: Event) {
+  if (action.value !== 'rename') return;
+  event.preventDefault();
+  input.value?.focus();input.value?.select();
+}
+const input = ref<HTMLInputElement>();
+const trigger = ref<HTMLButtonElement>();
+function returnFocus(event: Event) { event.preventDefault();trigger.value?.focus({preventScroll:true}); }
+async function archive() {
+  if (busy.value) return;
+  const epoch=zelos.accountEpoch, archived=!props.task.archived_at;
+  busy.value=true;menuOpen.value=false;
+  try {
+    await zelos.updateTask(props.task.id,{archived});
+    if (epoch===zelos.accountEpoch) zelos.notify(archived ? '任务已归档，可在“已归档”中恢复' : '任务已恢复到当前列表');
+  } catch(e) { if (epoch===zelos.accountEpoch) zelos.fail(e); }
+  finally { if (epoch===zelos.accountEpoch) busy.value=false; }
+}
+async function confirm() {
+  if (busy.value || !action.value || (action.value==='rename' && !name.value.trim())) return;
+  const epoch=zelos.accountEpoch,id=props.task.id,kind=action.value;
+  busy.value=true;error.value='';
+  try {
+    if (kind==='rename') await zelos.updateTask(id,{title:name.value.trim()});
+    else await zelos.deleteTask(id);
+    if (epoch!==zelos.accountEpoch) return;
+    action.value=null;
+    zelos.notify(kind==='rename' ? '任务名称已更新' : '任务已删除');
+    if (kind==='delete' && route.params.id===id) await router.push('/');
+  } catch(e) { if (epoch===zelos.accountEpoch) error.value=(e as Error).message; }
+  finally { if (epoch===zelos.accountEpoch) busy.value=false; }
+}
+</script>
+<template>
+  <span v-if="!task.readOnly" class="task-actions">
+    <DropdownMenu v-model:open="menuOpen">
+      <DropdownMenuTrigger as-child><button ref="trigger" type="button" class="task-actions-trigger" :aria-label="`任务管理：${task.title}`" title="任务管理" :disabled="busy"><Icon :name="busy ? 'LoaderCircle' : 'Ellipsis'" :size="16" /></button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" class="task-actions-menu" @close-auto-focus="event => { if (action) event.preventDefault(); }">
+        <DropdownMenuItem @select="show('rename')"><Icon name="Pencil" :size="14" />重命名</DropdownMenuItem>
+        <DropdownMenuItem @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" :disabled="!!deletionBlocked" @select="show('delete')"><Icon name="Trash2" :size="14" />删除</DropdownMenuItem>
+        <p v-if="deletionBlocked" class="task-delete-hint">{{ deletionBlocked }}</p>
+      </DropdownMenuContent>
+    </DropdownMenu>
+    <Dialog :open="!!action" @update:open="close">
+      <DialogContent v-if="action" class="task-management-dialog" :show-close-button="!busy" @open-auto-focus="focusInput" @close-auto-focus="returnFocus">
+        <DialogTitle>{{ action==='rename' ? '重命名任务' : '删除任务' }}</DialogTitle>
+        <DialogDescription>{{ action==='rename' ? '给任务起一个便于查找的名字。' : '这条对话和执行记录将永久删除，已生成的文件会保留在成果中。' }}</DialogDescription>
+        <form @submit.prevent="confirm">
+          <label v-if="action==='rename'" class="task-rename-label">任务名称<input ref="input" v-model="name" maxlength="200" :disabled="busy" autocomplete="off" /></label>
+          <p v-else class="task-delete-name">{{ task.title }}</p>
+          <p v-if="error" role="alert" class="form-error">{{ error }}</p>
+          <div class="task-management-buttons"><Button type="button" variant="outline" :disabled="busy" @click="action=null">取消</Button><Button type="submit" :variant="action==='delete' ? 'destructive' : 'default'" :disabled="busy || (action==='rename' && (!name.trim() || name.trim()===task.title))">{{ busy ? '处理中…' : action==='rename' ? '保存' : '删除' }}</Button></div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  </span>
+</template>
+<style scoped>
+.task-actions { display:inline-flex; flex:none; }.task-actions-trigger { display:grid; place-items:center; width:25px; height:25px; border-radius:6px; color:var(--wb-tertiary); }.task-actions-trigger:hover,.task-actions-trigger[data-state="open"] { background:var(--wb-hover); color:var(--wb-text); }.task-actions-trigger:focus-visible { outline:2px solid var(--wb-brand); outline-offset:1px; }
+:global(.task-actions-menu[data-slot="dropdown-menu-content"]) { min-width:152px; }.task-delete-hint { max-width:190px; padding:5px 8px; font-size:10px; color:var(--wb-tertiary); line-height:1.6; }
+.task-rename-label { display:grid; gap:8px; font-size:12px; color:var(--wb-secondary); }.task-rename-label input { width:100%; padding:9px 11px; border:1px solid var(--wb-line); border-radius:8px; background:var(--wb-panel); color:var(--wb-text); font-size:13px; outline:none; }.task-rename-label input:focus { border-color:var(--wb-secondary); }.task-delete-name { padding:10px 12px; border-radius:8px; background:var(--wb-panel); font-size:13px; overflow-wrap:anywhere; }.task-management-buttons { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }.form-error { margin-top:10px; }
+</style>

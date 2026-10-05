@@ -44,7 +44,7 @@ export class AgentCheckpoint {
       steps: state.steps,
       question: state.question ? { title: state.question.title, kind: state.question.kind || "information" } : null,
       checks: state.checks || [],
-      budget: { turns: state.turns, maxTurns: state.policy.maxTurns, tools: state.tools, maxTools: state.policy.maxTools, tokens: state.tokens, maxTokens: state.policy.maxTokens },
+      usage: { turns: state.turns, tools: state.tools, tokens: state.tokens },
       artifacts: files.map(file => ({ id: file.id, path: file.relative_path || file.name, version: file.version, hash: file.content_hash, target: file.device_id ? "desktop" : "cloud", verified: Boolean(state.verifiedFiles?.some(verified => verified.id === file.id)) })),
       receipts: receipts.map(receipt => ({ key: receipt.data.key, tool: receipt.data.name, status: receipt.data.status, runId: receipt.data.runId, resolution: receipt.data.resolution ? { outcome: receipt.data.resolution.outcome, note: receipt.data.resolution.note, source: "用户人工核对；不是自动执行回执，也不授予重试许可" } : undefined })),
       inputs: inputs.map(input => ({ key: input.data.key, mode: input.data.mode, delivered: input.delivered, prompt: input.delivered ? input.data.prompt.slice(0, 400) : undefined, nextInputOffset: input.delivered && input.data.prompt.length > 400 ? 400 : null, notice: input.delivered ? undefined : "待投递；当前轮不提前应用此要求" })),

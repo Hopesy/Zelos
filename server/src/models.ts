@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { createModelRuntime } from "./model-runtime.js";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
-import { defaultModelOptions, type ModelOptions } from "./agent-policy.js";
+import { defaultModelOptions, resolveModelOptions, type ModelOptions } from "./agent-policy.js";
 import {
   modelHeaders,
   modelSecrets,
@@ -24,6 +24,7 @@ export type ModelProvider = (typeof modelProviders)[number];
 export interface ModelConfig {
   provider: ModelProvider;
   model: string;
+  modelIds?: string[];
   baseUrl: string;
   apiKey: string;
   headers?: Record<string, string>;
@@ -45,12 +46,13 @@ export class ModelsService {
       ? {
           provider: row.provider,
           model: row.model,
+          modelIds: row.model_ids ?? (row.model ? [row.model] : []),
           baseUrl: row.base_url,
           apiKey: row.api_key ? this.config.decrypt(row.api_key) : "",
           headers: row.request_headers
             ? modelHeaders(JSON.parse(this.config.decrypt(row.request_headers)))
             : {},
-          options: { ...defaultModelOptions, ...row.options },
+          options: resolveModelOptions(row.options),
         }
       : {
           provider: modelProviders.includes(
@@ -59,6 +61,7 @@ export class ModelsService {
             ? (process.env.AGENT_PROVIDER as ModelProvider)
             : "openai-completions",
           model: process.env.AGENT_MODEL || "",
+          modelIds: process.env.AGENT_MODEL ? [process.env.AGENT_MODEL] : [],
           baseUrl: process.env.AGENT_BASE_URL || "https://api.openai.com/v1",
           apiKey: process.env.AGENT_API_KEY || "",
           headers: modelHeaders(
@@ -66,7 +69,7 @@ export class ModelsService {
           ),
           options: {
             ...defaultModelOptions,
-            vision: process.env.AGENT_VISION === "true",
+            vision: process.env.AGENT_VISION !== "false",
           },
         };
   }
@@ -79,15 +82,29 @@ export class ModelsService {
       headerNames: Object.keys(headers || {}),
     };
   }
-  async require(user: string) {
+  async require(user: string, selectedModel?: string | null) {
     const config = await this.resolve(user);
     if (!config.apiKey || !config.model)
       throw new BadRequestException(
         "请先在设置 → 模型服务中配置模型和 API Key",
       );
-    return config;
+    if (selectedModel && !config.modelIds?.includes(selectedModel))
+      throw new BadRequestException("所选模型已停用，请在模型配置中启用，或选择其他模型");
+    return { ...config, model: selectedModel || config.model };
   }
-  async save(user: string, value: ModelConfig) {
+  async setThinking(user: string, thinkingLevel: ModelOptions['thinkingLevel']) {
+    const config = await this.require(user);
+    const selection = { thinkingLevel, reasoning: true };
+    // Update only these options. A quick menu change must not overwrite model
+    // IDs, secrets, custom headers or other connection edits with a stale form.
+    const row = await this.db.one(
+      "UPDATE models SET options=COALESCE(options,'{}'::jsonb) || $2::jsonb,updated=now() WHERE user_id=$1 RETURNING user_id",
+      [user, JSON.stringify(selection)],
+    );
+    if (!row) return this.save(user, { ...config, options: { ...defaultModelOptions, ...config.options, ...selection } });
+    return this.public(user);
+  }
+  private async connection(user: string, value: Pick<ModelConfig, "provider" | "baseUrl" | "apiKey" | "headers">) {
     const url = new URL(value.baseUrl);
     if (
       !["http:", "https:"].includes(url.protocol) ||
@@ -128,24 +145,84 @@ export class ModelsService {
         return [name, content];
       }),
     );
+    return { previous, key, headers };
+  }
+  async save(user: string, value: ModelConfig) {
+    const { previous, key, headers } = await this.connection(user, value);
+    const modelIds = [...new Set((value.modelIds ?? (value.model ? [value.model] : [])).map(id => id.trim()))];
+    if (modelIds.some(id => !id || id.length > 200 || /[\r\n]/.test(id)))
+      throw new BadRequestException("模型 ID 不能为空、换行或超过 200 个字符");
+    const model = modelIds.includes(value.model) ? value.model : modelIds[0] || "";
     await this.db.query(
-      `INSERT INTO models(user_id,provider,model,base_url,api_key,options,request_headers) VALUES($1,$2,$3,$4,$5,$6,$7)
-      ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key=$5,options=$6,request_headers=$7,updated=now()`,
+      `INSERT INTO models(user_id,provider,model,base_url,api_key,options,request_headers,model_ids) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+      ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key=$5,options=$6,request_headers=$7,model_ids=$8,updated=now()`,
       [
         user,
         value.provider,
-        value.model,
+        model,
         value.baseUrl.replace(/\/$/, ""),
         this.config.encrypt(key),
         JSON.stringify(
-          value.options || previous.options || defaultModelOptions,
+          resolveModelOptions(value.options || previous.options),
         ),
         Object.keys(headers).length
           ? this.config.encrypt(JSON.stringify(headers))
           : "",
+        JSON.stringify(modelIds),
       ],
     );
     return this.public(user);
+  }
+  async discover(user: string, value: Pick<ModelConfig, "provider" | "baseUrl" | "apiKey" | "headers">) {
+    const { key, headers } = await this.connection(user, value);
+    const url = new URL(value.baseUrl);
+    const path = url.pathname.replace(/\/+$/, "");
+    url.pathname = /\/v\d+(?:beta)?$/.test(path) ? `${path}/models` : `${path}/v1/models`;
+    const signal = AbortSignal.timeout(20000);
+    try {
+      const response = await fetch(url, {
+        signal, redirect: "error",
+        headers: {
+          accept: "application/json",
+          ...(value.provider === "anthropic-messages"
+            ? { "x-api-key": key, "anthropic-version": "2023-06-01" }
+            : { authorization: `Bearer ${key}` }),
+          ...headers,
+        },
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(response.status === 401 || response.status === 403
+          ? "鉴权失败，请检查密钥和请求头"
+          : response.status === 404 ? "服务未提供模型列表，可手动输入模型 ID"
+          : `服务返回 HTTP ${response.status}`);
+      }
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("服务未返回模型列表");
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        while (true) {
+          const { value: chunk, done } = await reader.read();
+          if (done) break;
+          size += chunk.byteLength;
+          if (size > 4 * 1024 * 1024) throw new Error("模型列表响应过大，请手动输入模型 ID");
+          chunks.push(chunk);
+        }
+      } finally { await reader.cancel(); }
+      let body;
+      try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+      catch { throw new Error("模型列表格式不正确，可手动输入模型 ID"); }
+      if (!Array.isArray(body?.data)) throw new Error("服务未返回有效的模型列表，可手动输入模型 ID");
+      const modelIds = [...new Set<string>(body.data
+        .map((item: any) => typeof item?.id === "string" ? item.id.trim() : "")
+        .filter((id: string) => id && id.length <= 200 && !/[\r\n]/.test(id)))];
+      return { modelIds };
+    } catch (error) {
+      const detail = signal.aborted ? "请求超时，请检查服务地址或稍后重试"
+        : redactModelSecrets(error instanceof Error ? error.message : "服务请求失败", [key, ...Object.values(headers)]).slice(0, 300);
+      throw new BadRequestException("获取模型失败：" + detail);
+    }
   }
   async test(user: string) {
     const config = await this.require(user);

@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./bootstrap.js";
 import { createApp } from "./app.js";
 import { Config } from "./config.js";
 

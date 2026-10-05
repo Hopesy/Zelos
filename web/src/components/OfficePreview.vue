@@ -32,7 +32,17 @@ onBeforeUnmount(() => { epoch++; layout.reset(); text.reset(); });
   <section class="office-preview" :aria-busy="busy" aria-label="Office 文件预览">
     <div class="office-toolbar">
       <div class="office-modes" role="group" aria-label="Office 预览方式"><button :aria-pressed="mode === 'layout'" @click="switchMode('layout')"><Icon name="PanelsTopLeft" :size="14" />版式</button><button :aria-pressed="mode === 'text'" @click="switchMode('text')"><Icon name="FileText" :size="14" />文本</button></div>
-      <template v-if="mode === 'layout'"><div class="office-pager"><button aria-label="上一页" :disabled="busy || page <= 1" @click="go(page - 1)"><Icon name="ChevronLeft" :size="16" /></button><form @submit.prevent="go(Number(pageInput))"><input v-model="pageInput" aria-label="预览页码" inputmode="numeric" maxlength="3" :disabled="busy || !total" @blur="go(Number(pageInput))" /><span>/ {{ total || '—' }}</span></form><button aria-label="下一页" :disabled="busy || page >= max" @click="go(page + 1)"><Icon name="ChevronRight" :size="16" /></button></div><select v-model="zoom" aria-label="预览缩放"><option value="fit">适合宽度</option><option value="page">适合页面</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select></template>
+      <template v-if="mode === 'layout'"><div class="office-pager"><button aria-label="上一页" :disabled="busy || page <= 1" @click="go(page - 1)"><Icon name="ChevronLeft" :size="16" /></button><form @submit.prevent="go(Number(pageInput))"><input v-model="pageInput" aria-label="预览页码" inputmode="numeric" maxlength="3" :disabled="busy || !total" @blur="go(Number(pageInput))" /><span>/ {{ total || '—' }}</span></form><button aria-label="下一页" :disabled="busy || page >= max" @click="go(page + 1)"><Icon name="ChevronRight" :size="16" /></button></div><AppSelect
+        v-model="zoom"
+        aria-label="预览缩放"
+        :options="[
+          { value: 'fit', label: '适合宽度' },
+          { value: 'page', label: '适合页面' },
+          { value: '100', label: '100%' },
+          { value: '125', label: '125%' },
+          { value: '150', label: '150%' },
+        ]"
+      /></template>
       <span v-else class="office-text-label">提取正文 · 可查找</span>
     </div>
     <div v-if="busy" class="office-loading" role="status"><div class="office-paper-skeleton"><span/><span/><span/><span/><span/></div><p>{{ mode === 'layout' ? '正在准备文档页面…' : '正在提取文档内容…' }}</p><small v-if="mode === 'layout'">首次打开需要转换，原文件保持不变</small></div>

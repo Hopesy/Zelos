@@ -1,9 +1,72 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freshArtifacts, addArtifact, openArtifact, applyArtifactEvent, latestArtifacts } from '../src/lib/artifact-state.ts';
+import { freshArtifacts, addArtifact, openArtifact, openProject, applyArtifactEvent, latestArtifacts } from '../src/lib/artifact-state.ts';
 import { createPinia, setActivePinia } from 'pinia';
 import { useArtifacts } from '../src/stores/artifacts.ts';
+import { previewRevision } from '../src/lib/preview-revision.ts';
+import { responseArtifacts } from '../src/lib/response-artifacts.ts';
 const file = (id, key = id, version = 1) => ({ id, name: 'index.ts', artifact_key: key, version, kind: 'artifact', size: 12, created: '2026-09-27', starred: false });
+
+test('website preview belongs to its answer and remains available with no HTML artifact', () => {
+  const turns = [{id:'first',message:{role:'assistant'},runIds:['r1']},{id:'second',message:{role:'assistant'},runIds:['r2']}];
+  const events = [{id:'1',type:'execution',data:{runId:'r1'}},{id:'2',type:'workspace_preview',data:{port:4173}},{id:'3',type:'execution',data:{runId:'r2'}}];
+  const delivery = responseArtifacts(turns, [...events, events[1]], []);
+  assert.equal(delivery.get('first').projectPreview, true);
+  assert.equal(delivery.get('second').projectPreview, false);
+  assert.equal(responseArtifacts(turns,[{id:'legacy',type:'workspace_preview',data:{port:4173}}],[]).get('second').projectPreview,true);
+});
+
+test('preview delivery opens once, preserves collapse, and stays accessible after tab closure or replay', () => {
+  setActivePinia(createPinia()); const store=useArtifacts(), state=store.session('website');
+  const execution={id:'1',type:'execution',data:{runId:'r1'}}, preview={id:'2',type:'workspace_preview',data:{port:4173}};
+  applyArtifactEvent(state,execution); applyArtifactEvent(state,preview);
+  assert.equal(state.active,'project:workspace'); assert.equal(state.open,true); assert.equal(state.projectAvailable,true);
+  const html={...file('html'),name:'index.html'};
+  applyArtifactEvent(state,{id:'3',type:'artifact',data:html});
+  applyArtifactEvent(state,{id:'4',type:'artifact_present',data:{fileIds:['html'],runId:'r1'}});
+  assert.equal(state.active,'project:workspace','HTML source delivery must not replace the running website');
+  store.collapse('website'); applyArtifactEvent(state,{...preview,id:'5'}); assert.equal(state.open,false);
+  store.close('website','project:workspace'); assert.equal(state.projectAvailable,true);
+  openProject(state); assert.equal(state.active,'project:workspace'); assert.equal(state.tabs.filter(t=>t.kind==='project').length,1);
+  const replay=store.session('history'); store.hydrate('history',[],[execution,preview],'r1');
+  assert.equal(replay.projectAvailable,true); assert.equal(replay.open,false);
+  store.hydrate('history',[],[execution,preview],'r1'); assert.equal(replay.projectAvailable,true);
+  assert.equal(previewRevision([preview]),'2');
+  assert.equal(previewRevision([preview,{id:'stop',type:'tool_end',data:{name:'stop_preview'}}]),'stop');
+});
+
+test('each answer keeps its delivered versions across approval runs and duplicate event replay', () => {
+  const turns=[{id:'first',message:{role:'assistant'},runIds:['r1','resume']},{id:'next',message:{role:'assistant'},runIds:['r2']}];
+  const files=[file('v1','site',1),file('v2','site',2),file('v3','site',3)];
+  const events=[{id:'a',type:'artifact',data:{id:'v1',runId:'r1'}},{id:'b',type:'artifact_present',data:{runId:'resume',fileIds:['v2']}},{id:'c',type:'file_change',data:{runId:'resume'}},{id:'d',type:'artifact_present',data:{runId:'r2',fileIds:['v3']}}];
+  const deliveries=responseArtifacts(turns,[...events,...events],files);
+  assert.deepEqual(deliveries.get('first').files.map(f=>f.id),['v2']);
+  assert.deepEqual(deliveries.get('next').files.map(f=>f.id),['v3']);
+  assert.equal(deliveries.get('first').changes,1);
+});
+
+test('manually opened latest HTML follows every round, ignores old events, and survives reconnect', () => {
+  setActivePinia(createPinia()); const store = useArtifacts(), state = store.session('live');
+  openArtifact(state, file('v1', 'index.html', 1));
+  state.manualRun = state.runId;
+  applyArtifactEvent(state, {id:'1',type:'artifact',data:file('v2','index.html',2)});
+  applyArtifactEvent(state, {id:'2',type:'execution',data:{runId:'next'}});
+  applyArtifactEvent(state, {id:'3',type:'artifact',data:file('v3','index.html',3)});
+  applyArtifactEvent(state, {id:'4',type:'artifact',data:file('v2','index.html',2)});
+  assert.equal(state.active,'file:v3'); assert.equal(state.tabs.length,1);
+  state.open = false;
+  store.hydrate('live',[file('v4','index.html',4),file('v3','index.html',3)],[],'next');
+  assert.equal(state.active,'file:v4'); assert.equal(state.open,false);
+  store.diff('live',{id:'change',change:{path:'index.html',lines:[]}});
+  addArtifact(state,file('v5','index.html',5));
+  assert.equal(state.active,'diff:change'); assert.equal(state.tabs[0].fileId,'v5');
+});
+
+test('preview invalidation follows writes and command results but not token or read events', () => {
+  const events=[{id:'1',type:'tool_end',data:{name:'bash'}},{id:'2',type:'usage',data:{}},{id:'3',type:'tool_end',data:{name:'read'}}];
+  assert.equal(previewRevision(events),'1');
+  events.push({id:'4',type:'file_change',data:{}}); assert.equal(previewRevision(events),'4');
+});
 test('same names in separate directories remain distinct; updates retain version history', () => {
   const state = freshArtifacts();
   [file('one', 'src', 1), file('two', 'test', 1), file('three', 'src', 2), file('three', 'src', 2)].forEach(f => addArtifact(state, f));

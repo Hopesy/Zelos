@@ -7,7 +7,7 @@ import { z } from "zod";
 
 const textFile = z.object({ path: z.string().max(240), content: z.string().max(32768), hash: z.string().regex(/^[a-f0-9]{64}$/) });
 export const resourceSnapshotSchema = z.object({
-  version: z.literal(1), agents: z.array(textFile).max(1), templates: z.array(textFile).max(32),
+  version: z.literal(1), agents: z.array(textFile).max(2), templates: z.array(textFile).max(32),
   diagnostics: z.array(z.object({ path: z.string().max(240), message: z.string().max(300) })).max(40),
 });
 export type ResourceSnapshot = z.infer<typeof resourceSnapshotSchema>;
@@ -18,14 +18,14 @@ const reserved = new Set(["compact", "reload", "model", "thinking", "tree", "exp
 
 /** Read an immutable, bounded snapshot on the machine that owns the workspace.
  * No ancestor, user home, settings, JavaScript extension or symlink discovery. */
-export async function readWorkspaceResources(guard: (path: string) => Promise<string>, signal?: AbortSignal): Promise<ResourceSnapshot> {
+export async function readWorkspaceResources(guard: (path: string) => Promise<string>, signal?: AbortSignal, userHome?: string): Promise<ResourceSnapshot> {
   const snapshot: ResourceSnapshot = { version: 1, agents: [], templates: [], diagnostics: [] };
   let total = 0;
   const warn = (path: string, message: string) => { if (snapshot.diagnostics.length < 40) snapshot.diagnostics.push({ path, message }); };
   const read = async (path: string, max: number) => {
     signal?.throwIfAborted();
     try {
-      const target = await guard(path), before = await lstat(target);
+      const target = path === '$ZELOS_HOME/AGENTS.md' && userHome ? join(userHome, 'AGENTS.md') : await guard(path), before = await lstat(target);
       if (!before.isFile() || before.isSymbolicLink()) throw Error("只支持普通文件，不能使用符号链接");
       if (before.size > max || total + before.size > 256 * 1024) throw Error("资源超出大小限制，请精简后刷新");
       const handle = await open(target, "r");
@@ -36,7 +36,7 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
         let used = 0;
         while (used < buffer.length) { const result = await handle.read(buffer, used, buffer.length - used, used); if (!result.bytesRead) break; used += result.bytesRead; }
         if (used > max || total + used > 256 * 1024) throw Error("资源超出大小限制，请精简后刷新");
-        await guard(path);
+        if (path !== '$ZELOS_HOME/AGENTS.md') await guard(path);
         const after = await lstat(target);
         if (after.ino !== info.ino || after.dev !== info.dev || after.size !== used || after.mtimeMs !== before.mtimeMs) throw Error("文件在读取时变化，请刷新重试");
         const content = new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, used)).replace(/^\uFEFF/, "");
@@ -50,6 +50,7 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
       return undefined;
     }
   };
+  if (userHome) { const user = await read('$ZELOS_HOME/AGENTS.md', 32 * 1024); if (user) snapshot.agents.push(user); }
   for (const path of candidates) {
     const file = await read(path, 32 * 1024);
     if (file) { snapshot.agents.push(file); break; }
@@ -76,7 +77,7 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
 export function compileWorkspaceResources(raw: unknown, target: "cloud" | "desktop") {
   const snapshot = resourceSnapshotSchema.parse(raw);
   for (const file of [...snapshot.agents, ...snapshot.templates]) if (hash(file.content) !== file.hash) throw Error("工作空间资源校验失败，请重新读取");
-  if (snapshot.agents.some(file => !candidates.includes(file.path)) || snapshot.templates.some(file => !/^\.pi\/prompts\/[\p{L}\p{N}_-]{1,64}\.md$/u.test(file.path))) throw Error("工作空间资源路径无效");
+  if (snapshot.agents.some(file => !candidates.includes(file.path) && file.path !== '$ZELOS_HOME/AGENTS.md') || snapshot.agents.filter(file => file.path !== '$ZELOS_HOME/AGENTS.md').length > 1 || snapshot.templates.some(file => !/^\.pi\/prompts\/[\p{L}\p{N}_-]{1,64}\.md$/u.test(file.path))) throw Error("工作空间资源路径无效");
   const files = [...snapshot.agents, ...snapshot.templates];
   if (new Set(files.map(file => file.path)).size !== files.length ||
       files.reduce((size, file) => size + Buffer.byteLength(file.content), 0) > 256 * 1024 ||
@@ -93,7 +94,7 @@ export function compileWorkspaceResources(raw: unknown, target: "cloud" | "deskt
   }
   const metadata = {
     version: hash(JSON.stringify(snapshot)), scannedAt: new Date().toISOString(), target,
-    scope: "只读取当前授权工作空间根目录的规范和 .pi/prompts/*.md；不会向授权根之外扫描。每轮执行固定快照，修改在下一轮生效。",
+    scope: "按顺序加载本机 Zelos 用户规范（如有）、当前授权工作空间根目录规范和 .pi/prompts/*.md。每轮执行固定快照，修改在下一轮生效。",
     agents: snapshot.agents.map(({ content, ...file }) => ({ ...file, characters: content.length })),
     prompts: prompts.map(({ content, sourceInfo, ...prompt }) => ({ ...prompt, hash: snapshot.templates.find(file => file.path === prompt.filePath)!.hash, characters: content.length })),
     diagnostics,

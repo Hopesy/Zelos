@@ -1,32 +1,87 @@
-const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain, session, powerSaveBlocker, Notification } = require('electron');
+const { createStorage } = require('./storage.cjs');
+const { createNotifications } = require('./notifications.cjs');
+const { createGeneralPreferences } = require('./general-preferences.cjs');
+const { loginItemOptions } = require('./login-startup.cjs');
 const { createPreviewRenderer } = require('./preview-renderer.cjs');
+const { installWindowPermissions } = require('./permissions.cjs');
 const { cloudUrl, testConnection, createConnectionSettings } = require('./connection.cjs');
 const { pathToFileURL } = require('node:url');
 const { prepareFile, performFileAction } = require('./file-actions.cjs');
 const { createExecution } = require('./execution.cjs');
-const { createApprovals } = require('./approval.cjs');
 const { createOfficeRuntime } = require('./office-runtime.cjs');
 const { spawn } = require('node:child_process');
 const { join, resolve } = require('node:path');
 const { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync } = require('node:fs');
+const runtimeHome = require('../server/runtime-home.cjs');
 
 app.setName('Zelos');
 app.setAppUserModelId('com.zelos.desktop');
-// Used by repeatable package verification; normal installs use %APPDATA%/Zelos.
-if (process.env.ZELOS_USER_DATA) app.setPath('userData', resolve(process.env.ZELOS_USER_DATA));
-const dataRoot = app.getPath('userData');
+const legacyDesktop = app.getPath('userData');
+const runtimePaths = runtimeHome.initializeHome({ legacyDesktop });
+const dataRoot = runtimePaths.home;
+// Keep the existing Chromium login profile on upgrades; isolated profiles stay isolated.
+if (process.env.ZELOS_HOME || process.env.ZELOS_USER_DATA) {
+  const profile = process.env.ZELOS_USER_DATA ? dataRoot : join(dataRoot, 'cache', 'desktop');
+  mkdirSync(profile, { recursive: true }); app.setPath('userData', profile);
+}
 mkdirSync(join(dataRoot, 'logs'), { recursive: true });
 const logPath = join(dataRoot, 'logs', 'desktop.log');
-const configPath = join(dataRoot, 'desktop.json');
+const configPath = runtimePaths.settingsFile;
 function readJson(path) { try { return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; } }
 function log(message) {
   try { appendFileSync(logPath, `[${new Date().toISOString()}] ${String(message)}\n`); } catch {}
 }
 let win, backend, origin, stopping = false, stopped = false;
-const settings = readJson(configPath);
+const settings = runtimeHome.readSettings(dataRoot).desktop || {};
 const localMode = !(process.env.ZELOS_SERVER_URL || settings.serverUrl);
 let startupError = '';
-const persistSettings = value => { const temp = configPath + '.tmp'; writeFileSync(temp, JSON.stringify(value, null, 2), { mode: 0o600 }); renameSync(temp, configPath); };
+const persistSettings = value => runtimeHome.writeSettings(dataRoot, current => {
+  const desktop = { ...current.desktop, ...value };
+  if (!value.serverUrl) delete desktop.serverUrl;
+  return { ...current, desktop };
+});
+function requireMainFrame(event) {
+  if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin) throw Error('无法在此页面读取本机配置');
+}
+let generalPreferences;
+const storage = createStorage({ home:dataRoot, read:() => settings.storage, write:value => {
+  runtimeHome.writeSettings(dataRoot, current => ({ ...current, desktop:{ ...current.desktop, storage:value } })); settings.storage = value;
+}, dialog, win:() => win, shell });
+const notifications = createNotifications({ Notification, win:() => win, account:async () => {
+  const response = await win.webContents.session.fetch(origin + '/api/auth/me', { credentials:'include', signal:AbortSignal.timeout(10000) });
+  if (!response.ok) throw Error('请先登录'); return response.json();
+} });
+for (const name of ['status','open','chooseDirectory']) ipcMain.handle('storage:' + name, event => { requireMainFrame(event); return storage[name](); });
+ipcMain.handle('notifications:show', (event, input) => { requireMainFrame(event); return notifications.show(input); });
+ipcMain.handle('notifications:reset', event => { requireMainFrame(event); notifications.reset(); });
+ipcMain.handle('general:status', event => { requireMainFrame(event); return generalPreferences.status(); });
+ipcMain.handle('general:save', (event, input) => { requireMainFrame(event); return generalPreferences.save(input); });
+ipcMain.handle('appearance:theme', (event, theme) => {
+  requireMainFrame(event);
+  if (!['light', 'dark'].includes(theme)) throw Error('无效的选项');
+  nativeTheme.themeSource = theme;
+  win.setBackgroundColor(theme === 'dark' ? '#141414' : '#ffffff');
+  win.setTitleBarOverlay({ color: theme === 'dark' ? '#1f1f1f' : '#f3f3f3', symbolColor: theme === 'dark' ? '#eeeeee' : '#555555', height: 30 });
+});
+ipcMain.handle('links:open', async (event, url, mode) => {
+  requireMainFrame(event);
+  if (typeof url !== 'string' || url.length > 8192 || !['internal', 'browser'].includes(mode)) throw Error('无效的选项');
+  const target = new URL(url);
+  if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) throw Error('不支持的链接');
+  if (mode === 'browser') { await shell.openExternal(target.href); return; }
+  const preview = new BrowserWindow({ parent: win, width: 1100, height: 780, title: 'Zelos · 浏览器', autoHideMenuBar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, partition: 'zelos-links' } });
+  preview.setMenu(null);
+  preview.webContents.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
+  preview.webContents.session.setPermissionCheckHandler(() => false);
+  preview.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
+  const guard = (event, url) => { try { const parsed = new URL(url); if (['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password) return; } catch {} event.preventDefault(); };
+  preview.webContents.on('will-navigate', guard); preview.webContents.on('will-redirect', guard);
+  preview.webContents.on('will-attach-webview', event => event.preventDefault());
+  win.once('closed', () => { if (!preview.isDestroyed()) preview.destroy(); });
+  await preview.loadURL(target.href);
+});
 let fileOperation = false;
 ipcMain.handle('artifact:file-action', async (event, id, action) => {
   if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin)
@@ -42,8 +97,27 @@ ipcMain.handle('artifact:file-action', async (event, id, action) => {
 const resources = app.isPackaged ? process.resourcesPath : join(__dirname, '.stage');
 const webRoot = app.isPackaged ? join(resources, 'web') : resolve(__dirname, '../web/dist');
 const development = !app.isPackaged && process.env.ZELOS_DEV_NODE ? { node: resolve(process.env.ZELOS_DEV_NODE), service: resolve(__dirname, '../server') } : undefined;
-const approvals = createApprovals({ BrowserWindow, ipcMain, parent: () => win, fontRoot: join(app.isPackaged ? webRoot : resolve(__dirname, '../web/public'), 'fonts/pingfang'), log });
-const execution = createExecution({ dataRoot, resources, development, approve: (details, signal) => approvals.request(details, signal), win: () => win, origin: () => origin, dialog, log, renderPreview: createPreviewRenderer({ BrowserWindow, session }) });
+const localResources = require(app.isPackaged ? join(resources, 'service', 'local-resources.cjs') : '../server/local-resources.cjs').createLocalResources({ home: dataRoot });
+ipcMain.handle('resources:list', async event => { requireMainFrame(event); return localResources.list(); });
+ipcMain.handle('resources:prepare', async (event, id) => { requireMainFrame(event); return localResources.prepare(id); });
+ipcMain.handle('resources:install-skill', async (event, id) => {
+  requireMainFrame(event);
+  const sourceOrigin = origin;
+  const request = async (path, body) => {
+    const response = await win.webContents.session.fetch(sourceOrigin + '/api' + path, { method: body ? 'POST' : 'GET', credentials: 'include', redirect: 'error', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const value = await response.json(); if (!response.ok) throw Error(value.message || '导入失败'); return value;
+  };
+  const owner = await request('/auth/me'), item = await localResources.prepare(id);
+  if (item.kind !== 'skill') throw Error('请选择一个技能');
+  // Match the account again immediately before the write if login state changed during disk IO.
+  if ((await request('/auth/me')).id !== owner.id || origin !== sourceOrigin) throw Error('账号已切换，请重新导入');
+  const installed = await request('/skill-packages', { name: item.name, files: item.files });
+  let warning;
+  try { localResources.record({ origin: sourceOrigin, owner: owner.id, id: installed.id, ...item }); }
+  catch { warning = '技能已导入，但本机来源清单写入失败'; }
+  return { name: item.name, id: installed.id, warning };
+});
+const execution = createExecution({ dataRoot, resources, development, win: () => win, origin: () => origin, dialog, shell, log, storage, renderPreview: createPreviewRenderer({ BrowserWindow, session }) });
 const officeRuntime = createOfficeRuntime(dataRoot);
 for (const [name, handler] of Object.entries({ status: () => officeRuntime.status(), cancel: () => officeRuntime.cancel(), install: async () => {
   if (!(await officeRuntime.status()).ready) {
@@ -55,7 +129,7 @@ for (const [name, handler] of Object.entries({ status: () => officeRuntime.statu
   if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin) throw Error('无法在此页面管理文档引擎');
   return handler();
 });
-for (const [name, handler] of Object.entries({ connect: () => execution.connect(), reconnect: () => execution.reconnect(), chooseWorkspace: () => execution.chooseWorkspace(), status: () => execution.status(), disconnect: () => execution.stop(), revokeWorkspace: id => execution.revokeWorkspace(id) })) {
+for (const [name, handler] of Object.entries({ connect: () => execution.connect(true), reconnect: () => execution.reconnect(), chooseWorkspace: id => execution.chooseWorkspace(id), createWorkspace: name => execution.createWorkspace(name), openWorkspace: id => execution.openWorkspace(id), status: () => execution.status(), disconnect: () => execution.stop(), revokeWorkspace: id => execution.revokeWorkspace(id) })) {
   ipcMain.handle('execution:' + name, async (event, ...args) => {
     if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin) throw Error('无法在此页面连接本机执行器');
     return handler(...args);
@@ -143,7 +217,6 @@ function openExternal(url) {
   } catch {}
 }
 function createWindow() {
-  let microphoneAllowed = false;
   const saved = settings.window || {};
   win = new BrowserWindow({
     width: Math.max(860, Math.min(Number(saved.width) || 1280, 2400)),
@@ -162,7 +235,7 @@ function createWindow() {
   win.once('ready-to-show', () => { win.show(); if (saved.maximized) win.maximize(); });
   win.on('close', () => {
     if (!origin) return;
-    try { settings.window = { ...win.getNormalBounds(), maximized: win.isMaximized() }; persistSettings(settings); } catch (error) { log(error.message); }
+    try { settings.window = { ...win.getNormalBounds(), maximized: win.isMaximized() }; runtimeHome.writeSettings(dataRoot, current => ({ ...current, desktop: { ...current.desktop, window: settings.window } })); } catch (error) { log(error.message); }
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     // Authenticated PDF previews must keep the desktop session instead of opening an unauthenticated browser.
@@ -193,21 +266,7 @@ function createWindow() {
   win.webContents.on('will-navigate', guardNavigation);
   win.webContents.on('will-redirect', guardNavigation);
   win.webContents.on('will-attach-webview', event => event.preventDefault());
-  win.webContents.session.setPermissionRequestHandler(async (contents, permission, callback, details) => {
-    // Voice input is the only device capability used by Zelos. Consent lasts for this window.
-    if (contents !== win.webContents || permission !== 'media' || !origin ||
-        details.requestingUrl?.split('/').slice(0, 3).join('/') !== origin ||
-        !details.mediaTypes?.length || details.mediaTypes.some(type => type !== 'audio')) return callback(false);
-    const choice = await dialog.showMessageBox(win, {
-      type: 'question', title: '语音输入', message: '允许 Zelos 在本次打开期间使用麦克风？',
-      buttons: ['取消', '允许录音'], defaultId: 0, cancelId: 0,
-    });
-    microphoneAllowed = choice.response === 1;
-    callback(microphoneAllowed);
-  });
-  win.webContents.session.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
-    contents === win.webContents && permission === 'media' && requestingOrigin === origin &&
-    details.mediaType === 'audio' && microphoneAllowed);
+  installWindowPermissions(win, () => origin, dialog);
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r'))) {
       event.preventDefault(); if (origin) win.webContents.reload();
@@ -231,10 +290,21 @@ else {
     event.preventDefault();
     if (stopping) return;
     stopping = true;
-    approvals.close();
+    notifications.reset();
+    generalPreferences?.stop();
     void Promise.all([execution.stop(), officeRuntime.stop()]).then(() => stopBackend()).finally(() => { stopped = true; app.quit(); });
   });
   app.whenReady().then(async () => {
+    const networkSessions = [session.defaultSession, session.fromPartition('zelos-links')];
+    const startupNode = development?.node || join(resources, 'runtime', 'node.exe');
+    const loginItem = process.platform === 'win32' && (app.isPackaged || existsSync(startupNode))
+      ? loginItemOptions({ packaged:app.isPackaged, executable:process.execPath, node:startupNode, root:resolve(__dirname, '..') }) : undefined;
+    generalPreferences = createGeneralPreferences({ app, loginItem, session: {
+      setProxy: value => Promise.all(networkSessions.map(target => target.setProxy(value))),
+      closeAllConnections: () => Promise.all(networkSessions.map(target => target.closeAllConnections())),
+    }, powerSaveBlocker,
+      read: () => settings.general, write: value => { runtimeHome.writeSettings(dataRoot, current => ({ ...current, desktop: { ...current.desktop, general: value } })); settings.general = value; } });
+    await generalPreferences.initialize();
     log(`Starting Zelos ${app.getVersion()}, Electron ${process.versions.electron}`);
     await createWindow();
     const configured = process.env.ZELOS_SERVER_URL || settings.serverUrl;

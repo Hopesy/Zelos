@@ -394,26 +394,7 @@ export class ExtensionTools {
         execute: async (_id, args) =>
           result(await this.suggestions.propose(task.owner_id, task.id, args)),
       }),
-      defineTool({
-        name: "search_web",
-        label: "搜索网络",
-        description:
-          "通过已配置的搜索服务检索公开网页，返回来源链接和摘要。引用返回的 URL。",
-        parameters: Type.Object({
-          query: Type.String({ minLength: 1, maxLength: 500 }),
-        }),
-        execute: async (_id, args, signal) =>
-          result(await this.web.search(task.owner_id, args.query, signal)),
-      }),
-      defineTool({
-        name: "read_webpage",
-        label: "读取网页",
-        description:
-          "读取公开 HTTP(S) 网页正文，不执行 JavaScript。不允许访问内网。",
-        parameters: Type.Object({ url: Type.String({ maxLength: 2000 }) }),
-        execute: async (_id, args, signal) =>
-          result(await this.web.read(args.url, signal)),
-      }),
+      ...this.web.tools(task.owner_id, task.id),
       defineTool({
         name: "create_pdf",
         label: "生成 PDF",

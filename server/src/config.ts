@@ -2,10 +2,14 @@ import { Injectable } from "@nestjs/common";
 import { resolve } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
+import { createRequire } from "node:module";
+const runtimeHome = createRequire(import.meta.url)('../runtime-home.cjs');
 
 @Injectable()
 export class Config {
-  readonly dataDir = resolve(process.env.DATA_DIR || "./data");
+  readonly home: string = runtimeHome.layout().home;
+  readonly dataDir: string = runtimeHome.layout().dataDir;
+  readonly localRuntime = process.env.ZELOS_LAUNCHER === '1' || process.env.NODE_ENV === 'desktop';
   readonly databaseUrl = process.env.DATABASE_URL || "";
   readonly port = Number(process.env.PORT || 3000);
   readonly host = process.env.HOST || "127.0.0.1";

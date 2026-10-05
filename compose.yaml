@@ -9,7 +9,6 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a 32-byte base64 ENCRYPTION_KEY in .env}
       WEB_ORIGINS: ${WEB_ORIGINS:?Set your HTTPS application origin}
       ALLOW_REGISTRATION: "false"
-      MONTHLY_TASK_LIMIT: ${MONTHLY_TASK_LIMIT:-0}
     volumes:
       - zelos-data:/app/data
     depends_on:

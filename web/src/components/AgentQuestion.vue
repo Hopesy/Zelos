@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { post } from "@/lib/api";
 const props = defineProps<{
   taskId: string;
-  question: { id: string; title: string; options: string[]; kind?: "permission" };
+  question: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string };
   readOnly?: boolean;
 }>();
 const emit = defineEmits<{ answered: [] }>();
@@ -18,7 +18,7 @@ watch(
   },
 );
 async function submit() {
-  if (!answer.value.trim()) return;
+  if (!answer.value.trim() || busy.value || props.readOnly) return;
   busy.value = true;
   error.value = "";
   try {
@@ -35,13 +35,14 @@ async function submit() {
 }
 </script>
 <template>
-  <section class="agent-question">
+  <section class="agent-question" :class="{ 'tool-permission': question.kind === 'permission' }">
     <div class="question-heading">
       <Icon name="MessageCircleQuestion" :size="20" /><span
         >{{ question.kind === 'permission' ? '需要你的操作许可' : '需要你补充一点信息' }}</span
       ><small>进度已保存</small>
     </div>
     <p>{{ question.title }}</p>
+    <small v-if="question.kind === 'permission'" class="muted">{{ question.tool === 'mcp_call' ? '总是允许仅限本对话中当前 MCP 服务的当前工具。' : '总是允许：本对话内后续同类工具不再询问。' }}</small>
     <form v-if="!readOnly" @submit.prevent="submit">
       <div v-if="question.options.length" class="question-options">
         <button
@@ -50,9 +51,10 @@ async function submit() {
           type="button"
           :class="{ selected: answer === option }"
           :aria-pressed="answer === option"
-          @click="answer = option"
+          :disabled="busy"
+          @click="answer = option; if (question.kind === 'permission') submit()"
         >
-          {{ option }}<Icon v-if="answer === option" name="Check" :size="14" />
+          {{ question.kind === 'permission' ? option.replace('本次操作', option.startsWith('拒绝') ? '' : '本次') : option }}<Icon v-if="answer === option" name="Check" :size="14" />
         </button>
       </div>
       <textarea
@@ -64,7 +66,7 @@ async function submit() {
         maxlength="8000"
         :disabled="busy"
       />
-      <div class="question-footer">
+      <div v-if="question.kind !== 'permission'" class="question-footer">
         <span>答复后将继续当前任务</span
         ><Button size="sm" :disabled="busy || !answer.trim()" type="submit"
           >{{ busy ? "正在继续…" : "答复并继续"
@@ -77,6 +79,11 @@ async function submit() {
   </section>
 </template>
 <style scoped>
+.agent-question.tool-permission { margin: 8px 0 0; border: 1px solid var(--wb-line); border-radius: 12px; padding: 14px 16px; }
+.tool-permission .question-options { display: flex; flex-wrap: wrap; margin-bottom: 0; }
+.agent-question.tool-permission > p { margin: 9px 0; font-size: 13px; }
+.question-options button:disabled { opacity: .5; cursor: wait; }
+.question-options button:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
 .agent-question {
   margin: 22px 0;
   padding: 20px;

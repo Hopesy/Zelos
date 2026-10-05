@@ -27,6 +27,7 @@ const emit = defineEmits<{
   attach: [file: StoredFile];
   share: [file: StoredFile];
   pin: [];
+  project: [];
 }>();
 const zelos = useZelos(),
   expanded = ref(false),
@@ -48,6 +49,7 @@ const files = computed(() =>
 const shown = computed(() =>
   expanded.value || filter.value ? files.value : files.value.slice(0, 5),
 );
+const showProject = computed(() => props.state.projectAvailable && (!filter.value || '网站预览'.includes(filter.value)));
 const visibleTree = computed(() =>
   tree.value.filter((entry) => {
     if (filter.value)
@@ -197,8 +199,11 @@ async function action(file: StoredFile, kind: "open" | "reveal" | "save") {
     <div class="artifact-overview-body">
       <template v-if="state.mode === 'overview'"
         ><h4>
-          产物 <span>{{ files.length }}</span>
+          产物 <span>{{ files.length + Number(showProject) }}</span>
         </h4>
+        <div v-if="showProject" class="artifact-overview-row" :class="{ selected: state.active === 'project:workspace' }">
+          <button class="artifact-overview-file" @click="emit('project')"><Icon name="PanelsTopLeft" :size="17" /><span>网站预览<small>查看当前版本</small></span></button>
+        </div>
         <div
           v-for="file in shown"
           :key="file.id"
@@ -247,7 +252,7 @@ async function action(file: StoredFile, kind: "open" | "reveal" | "save") {
           {{ expanded ? "收起" : `展开更多 (${files.length - 5})`
           }}<Icon name="ChevronDown" :size="14" />
         </button>
-        <p v-if="!files.length" class="artifact-nav-empty">
+        <p v-if="!files.length && !showProject" class="artifact-nav-empty">
           {{ filter ? "没有匹配的文件" : "生成的成果会显示在这里" }}
         </p></template
       >

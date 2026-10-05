@@ -9,8 +9,13 @@ const props = defineProps<{ standalone?: boolean }>();
 const zelos = useZelos(),
   router = useRouter(),
   query = ref(""),
-  tab = ref("全部"),
+  tab = computed({
+    get: () => zelos.searchType,
+    set: (value: typeof zelos.searchType) => { zelos.searchType = value; },
+  }),
   selectedIndex = ref(0);
+const tabs = ["全部", "任务", "空间", "产物"] as const;
+const typeLabel = (type: string) => type === "任务" ? "聊天记录" : type;
 type SearchResult = {
   id: string;
   title: string;
@@ -94,7 +99,6 @@ function handleSearchKeys(event: KeyboardEvent) {
     (event.key === "ArrowLeft" || event.key === "ArrowRight")
   ) {
     event.preventDefault();
-    const tabs = ["全部", "任务", "空间", "产物"];
     tab.value =
       tabs[
         (tabs.indexOf(tab.value) + (event.key === "ArrowRight" ? 1 : 3)) % 4
@@ -134,20 +138,21 @@ function handleSearchKeys(event: KeyboardEvent) {
     </div>
     <SearchBox
       v-model="query"
-      placeholder="搜索对话、项目和文档正文"
+      :placeholder="tab === '任务' ? '搜索聊天标题和消息内容' : '搜索对话、项目和文档正文'"
       @keydown="handleSearchKeys"
     />
     <div class="line-tabs">
       <button
-        v-for="name in ['全部', '任务', '空间', '产物']"
+        v-for="name in tabs"
+        :key="name"
         :class="{ active: tab === name }"
         @click="tab = name"
       >
-        {{ name }}
+        {{ typeLabel(name) }}
       </button>
     </div>
     <div class="search-results">
-      <p v-if="query && indexing" class="muted search-feedback">{{ indexing }} 份文件正在建立正文索引，稍后可重新搜索。</p>
+      <p v-if="query && indexing && (tab === '全部' || tab === '产物')" class="muted search-feedback">{{ indexing }} 份文件正在建立正文索引，稍后可重新搜索。</p>
       <button
         v-for="(result, index) in results"
         :key="result.type + result.id"
@@ -159,7 +164,7 @@ function handleSearchKeys(event: KeyboardEvent) {
         /><span class="search-result-copy"
           ><b>{{ result.title }}</b
           ><small>{{ result.snippet }}</small></span
-        ><small>{{ result.type }}</small
+        ><small>{{ typeLabel(result.type) }}</small
         ><Icon name="ArrowRight" />
       </button>
       <p v-if="loading" class="muted search-feedback" role="status">
@@ -180,19 +185,19 @@ function handleSearchKeys(event: KeyboardEvent) {
         icon="Search"
         :title="
           !zelos.authenticated
-            ? '登录后搜索工作内容'
+            ? (tab === '任务' ? '登录后搜索聊天记录' : '登录后搜索工作内容')
             : query
               ? '没有找到相关内容'
               : standalone
                 ? '输入关键字进行检索'
-                : '搜索你的工作内容'
+                : tab === '任务' ? '搜索历史聊天记录' : '搜索你的工作内容'
         "
         :description="
           query
             ? '试试其他关键词'
             : standalone
               ? ''
-              : '检索历史对话、项目说明和 PDF、Office、文本资料的正文'
+              : tab === '任务' ? '输入关键词，查找聊天标题和消息内容' : '检索历史对话、项目说明和 PDF、Office、文本资料的正文'
         "
       />
     </div>

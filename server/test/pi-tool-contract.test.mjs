@@ -40,7 +40,7 @@ const mockBash = (root, output, exitCode = 0, error) => createBashToolDefinition
 });
 
 test('Pi dependency version and independent output limits are pinned', async () => {
-  assert.equal(JSON.parse(await readFile(packageFile, 'utf8')).version, '0.87.1');
+  assert.equal(JSON.parse(await readFile(packageFile, 'utf8')).version, '1.0.2');
   assert.equal(DEFAULT_MAX_LINES, 2000);
   assert.equal(DEFAULT_MAX_BYTES, 50 * 1024);
 });
@@ -252,7 +252,11 @@ test('bash oversized single line returns its UTF-8-safe suffix and a full log', 
 test('bash no-output, nonzero and null exit status preserve failure semantics', async t => {
   const root = await fixture(t);
   assert.equal(text(await invoke(mockBash(root, ''), { command: 'fixture' })), '(no output)');
-  await assert.rejects(invoke(mockBash(root, 'stderr message', 2), { command: 'fixture' }), /stderr message\n\nCommand exited with code 2/);
+  const failed = await invoke(mockBash(root, 'stderr message', 2), { command: 'fixture' });
+  assert.equal(failed.isError, true);
+  assert.match(text(failed), /stderr message\n\nCommand exited with code 2/);
+  assert.equal(failed.structuredContent.exit_code, 2);
+  assert.equal(failed.structuredContent.output, 'stderr message');
   await assert.rejects(invoke(mockBash(root, 'partial', null), { command: 'fixture' }), /terminated without an exit code/);
 });
 

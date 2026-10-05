@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, relative, resolve, isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { McpRuntime } from '../dist/mcp-runtime.js';
+import { setTimeout as delay } from 'node:timers/promises';
+
+test('official MCP transports preserve discovery, results, isolation and uncertain effects', { timeout: 30000 }, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zelos-mcp-native-'));
+  const log = join(directory, 'protocol.jsonl'), runtime = new McpRuntime();
+  const original = process.env.AGENT_API_KEY;
+  process.env.AGENT_API_KEY = 'must-not-reach-mcp';
+  const input = { connection: { transport: 'stdio', command: process.execPath, args: [fileURLToPath(new URL('./mcp-native-fixture.mjs', import.meta.url))], env: { MCP_TEST_LOG: log, MCP_CONFIGURED: 'explicit-config-value' } }, cwd: directory, stateDir: directory, cloud: false, timeoutMs: 5000, sessionKey: 'native' };
+  const request = (operation, signal, update) => runtime.request({ ...input, operation }, signal, update);
+  const call = (tool, args = {}, signal, update) => request({ action: 'call', tool, args }, signal, update);
+  const recorded = async () => (await readFile(log, 'utf8')).trim().split('\n').map(JSON.parse);
+  let pid;
+  try {
+    await t.test('pagination and server notifications refresh the actual catalog on a reused connection', async () => {
+      assert.deepEqual((await request({ action: 'scan' })).tools.map(t => t.name), ['inspect', 'content', 'extend', 'slow', 'drop']);
+      const first = JSON.parse((await call('inspect')).content[0].text);
+      const second = JSON.parse((await call('inspect')).content[0].text);
+      pid = first.pid;
+      assert.equal(second.pid, pid); assert.equal(second.count, first.count + 1);
+      assert.equal(first.inheritedProvider, false); assert.equal(first.configured, true); assert.equal(first.cwd, directory);
+      await call('extend');
+      assert.equal((await call('added')).content[0].text, 'added');
+      assert.equal((await recorded()).filter(r => r.method === 'initialize').length, 1);
+    });
+    await t.test('structured-only, images, embedded resources, tool errors and truncation remain usable', async () => {
+      assert.deepEqual(JSON.parse((await call('content', { kind: 'structured' })).content[0].text), { value: 42 });
+      const image = await call('content', { kind: 'image' });
+      assert.deepEqual(image.content[0], { type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' });
+      assert.equal(image.content[1].text, 'embedded text'); assert.match(image.content[2].text, /https:\/\/example.com\/report/);
+      const error = await call('content', { kind: 'error' }); assert.equal(error.isError, true); assert.equal(error.details.error, 'tool_error');
+      const long = await call('content', { kind: 'long' }); assert.equal(long.content[0].text.length, 100000); assert.equal(long.details.truncated, true); assert.match(long.content[1].text, /100,000/);
+    });
+    await t.test('progress reaches the host and cancellation notifies the server and closes its process', async () => {
+      const controller = new AbortController(), updates = [];
+      await assert.rejects(call('slow', {}, controller.signal, value => { updates.push(value); controller.abort(); }), error => error.code === 'EXECUTION_UNCERTAIN');
+      assert.equal(updates[0].details.progress, 1); assert.equal(updates[0].details.total, 3); assert.equal(updates[0].content[0].text, 'started');
+      assert.ok((await recorded()).some(r => r.method === 'notifications/cancelled'));
+      assert.throws(() => process.kill(pid, 0), /ESRCH/);
+      assert.deepEqual(await readdir(join(directory, 'mcp')), []);
+    });
+    await t.test('a lost response never retries the tool call', async () => {
+      await assert.rejects(call('drop'), error => error.code === 'EXECUTION_UNCERTAIN');
+      assert.equal((await recorded()).filter(r => r.method === 'tools/call' && r.params.name === 'drop').length, 1);
+      assert.deepEqual(await readdir(join(directory, 'mcp')), []);
+    });
+    await t.test('cancelling during initialize waits for stdio process cleanup', async () => {
+      const controller = new AbortController(), count = (await recorded()).length;
+      const pending = runtime.request({ ...input, connection: { ...input.connection, args: [...input.connection.args, '--hang-init'] }, operation: { action: 'scan' } }, controller.signal);
+      const rejected = assert.rejects(pending, error => error.code === 'MCP_ERROR');
+      let started;
+      for (let i = 0; i < 200; i++) {
+        started = (await recorded()).slice(count).find(r => r.method === 'initialize');
+        if (started) break;
+        await delay(10);
+      }
+      controller.abort(); await rejected;
+      assert.ok(started, 'fixture reached initialize');
+      assert.throws(() => process.kill(started.fixturePid, 0), /ESRCH/);
+      assert.deepEqual(await readdir(join(directory, 'mcp')), []);
+    });
+  } finally {
+    await runtime.close();
+    if (original === undefined) delete process.env.AGENT_API_KEY; else process.env.AGENT_API_KEY = original;
+    const inside = relative(resolve(tmpdir()), resolve(directory));
+    assert.ok(inside.startsWith('zelos-mcp-native-') && !inside.startsWith('..') && !isAbsolute(inside));
+    await rm(directory, { recursive: true, force: true });
+  }
+});

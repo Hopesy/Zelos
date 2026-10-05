@@ -1,4 +1,5 @@
 // Runs with the bundled Node runtime, never Electron's Node ABI.
+import './dist/bootstrap.js';
 import { createApp } from './dist/app.js';
 
 let app;

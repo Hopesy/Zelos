@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { api, patch, post, remove } from "@/lib/api";
-import SettingRow from "./SettingRow.vue";
 import { Switch } from "./ui/switch";
 import MemorySuggestions from "./MemorySuggestions.vue";
 type Memory = {
@@ -111,37 +110,30 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <h3>长期记忆</h3>
-  <p class="settings-hint">
-    保存常用背景、术语和工作偏好。自动整理的建议会附上你的原话，确认后才会成为长期记忆。
-  </p>
-  <div class="settings-card">
-    <SettingRow
-      title="使用已保存的记忆"
-      description="可按项目限定范围；关闭后不再向后续任务消息加入记忆。正在运行的任务与已有对话不受此开关影响。"
-    >
-      <label class="memory-toggle"
-        ><Switch
+  <div class="memory-settings-page">
+    <header class="memory-heading"><h3>记忆与进化</h3><p>保存工作背景和偏好，让后续对话更贴合你。</p></header>
+    <div class="memory-preferences">
+      <div class="memory-preference-row">
+        <span class="memory-preference-icon"><Icon name="Lightbulb" :size="19" /></span>
+        <div class="memory-preference-copy"><b>使用已保存的记忆</b><p>关闭后不再加入后续消息，已有对话与运行中任务不受影响。</p></div>
+        <Switch
           v-model="zelos.settings.memory"
           :disabled="!zelos.authenticated"
           aria-label="使用已保存的记忆"
-        />{{ zelos.settings.memory ? "开启" : "关闭" }}</label
-      >
-    </SettingRow>
-  </div>
-  <template v-if="zelos.authenticated">
-    <SettingRow
-      title="生成记忆建议"
-      description="根据任务中明确的工作偏好和项目背景提出建议，不会自动保存。"
-      ><Switch
-        v-model="zelos.settings.memorySuggestions"
-        aria-label="生成记忆建议"
-    /></SettingRow>
+        />
+      </div>
+      <div class="memory-preference-row">
+        <span class="memory-preference-icon"><Icon name="Sparkles" :size="19" /></span>
+        <div class="memory-preference-copy"><b>生成记忆建议</b><p>从对话中整理建议，附带原话，由你确认后保存。</p></div>
+        <Switch v-model="zelos.settings.memorySuggestions" :disabled="!zelos.authenticated" aria-label="生成记忆建议" />
+      </div>
+      <p class="memory-scope-note"><Icon name="Info" :size="13" />每条记忆可用于所有任务，也可限定在指定项目。</p>
+    </div>
+    <template v-if="zelos.authenticated">
     <MemorySuggestions @saved="load" />
+    <div class="memory-section-heading"><h4>已保存的记忆</h4><span>{{ memories.length }} / 50</span></div>
     <div class="memory-toolbar">
-      <SearchBox v-model="query" placeholder="搜索记忆" /><span class="muted"
-        >{{ memories.length }} / 50</span
-      ><Button :disabled="loading || memories.length >= 50" @click="edit()"
+      <SearchBox v-model="query" placeholder="搜索记忆" /><Button :disabled="loading || memories.length >= 50" @click="edit()"
         ><Icon name="Plus" :size="15" />添加记忆</Button
       >
     </div>
@@ -180,14 +172,14 @@ onBeforeUnmount(() => {
         <p>{{ memory.content }}</p>
       </article>
     </div>
-    <EmptyState
-      v-else-if="!error"
-      icon="Lightbulb"
-      :title="query ? '没有匹配的记忆' : '还没有保存记忆'"
-      description="例如：项目报告先列结论，预算统一使用人民币。"
-    />
+    <div v-else-if="!error" class="memory-empty" role="status">
+      <span class="memory-empty-icon"><Icon :name="query ? 'Search' : 'Lightbulb'" :size="25" /></span>
+      <div><b>{{ query ? '没有匹配的记忆' : '还没有保存记忆' }}</b><p>{{ query ? '试试其他关键词，或清除搜索。' : '从一条常用偏好开始，例如：报告先列结论，预算统一使用人民币。' }}</p></div>
+      <button v-if="query" type="button" @click="query = ''">清除搜索</button>
+    </div>
   </template>
-  <Button v-else @click="zelos.requestLogin()">登录后管理记忆</Button>
+  <Button v-else class="memory-login" @click="zelos.requestLogin()">登录后管理记忆</Button>
+  </div>
   <Modal
     v-model:open="editor"
     :title="selected ? '编辑记忆' : '添加记忆'"
@@ -203,20 +195,18 @@ onBeforeUnmount(() => {
           class="memory-input" /></label
       ><small class="muted">{{ form.content.length }} / 500</small
       ><label class="field-label"
-        >适用范围<select
+        >适用范围<AppSelect
           v-model="form.projectId"
           class="form-select"
           aria-label="记忆适用范围"
-        >
-          <option value="">所有任务</option>
-          <option
-            v-for="project in zelos.projects"
-            :key="project.id"
-            :value="project.id"
-          >
-            {{ project.title }}
-          </option>
-        </select></label
+          :options="[
+            { value: '', label: '所有任务' },
+            ...zelos.projects.map((project) => ({
+              value: project.id,
+              label: String(project.title).trim(),
+            })),
+          ]"
+        /></label
       ><label class="memory-toggle"
         ><input v-model="form.enabled" type="checkbox" />启用这条记忆</label
       >
@@ -243,3 +233,20 @@ onBeforeUnmount(() => {
     </div></Modal
   >
 </template>
+<style scoped>
+.memory-settings-page { container-type: inline-size; }
+.memory-heading { margin-bottom: 14px; }.memory-heading h3 { margin: 0; font-size: 17px; font-weight: 600; }.memory-heading p { margin: 4px 0 0; font-size: 12px; color: var(--wb-tertiary); }
+.memory-preferences { border: 1px solid var(--wb-line); border-radius: 12px; overflow: hidden; background: var(--wb-canvas); }
+.memory-preference-row { display: flex; align-items: center; gap: 11px; padding: 14px; }.memory-preference-row + .memory-preference-row { border-top: 1px solid var(--wb-line); }
+.memory-preference-icon { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; color: var(--wb-secondary); background: var(--wb-panel); }
+.memory-preference-copy { flex: 1; min-width: 0; }.memory-preference-copy b { font-size: 13px; font-weight: 550; }.memory-preference-copy p { margin: 4px 0 0; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }
+.memory-preference-row :deep([role="switch"]) { flex-shrink: 0; }
+.memory-scope-note { display: flex; align-items: flex-start; gap: 6px; padding: 9px 14px; margin: 0; border-top: 1px solid var(--wb-line); color: var(--wb-tertiary); font-size: 11px; line-height: 1.6; }.memory-scope-note svg { flex-shrink: 0; margin-top: 2px; }
+.memory-section-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; }.memory-section-heading h4 { margin: 0; font-size: 13px; font-weight: 550; }.memory-section-heading > span { font-size: 11px; color: var(--wb-tertiary); font-variant-numeric: tabular-nums; }
+.memory-toolbar { gap: 8px; margin: 9px 0 12px; }.memory-toolbar :deep(.search-box) { height: 32px; min-width: 0; }.memory-toolbar :deep([data-slot="button"]) { height: 32px; font-size: 12px; flex-shrink: 0; }
+.memory-card { padding: 10px 13px; border-color: var(--wb-line); border-radius: 10px; }.memory-meta { gap: 8px; font-size: 11px; }.memory-card p { margin-top: 6px; font-size: 12px; line-height: 1.7; }.memory-meta .icon-button { width: 28px; height: 28px; }
+.memory-empty { display: flex; align-items: center; gap: 14px; padding: 24px 18px; border: 1px dashed var(--wb-line); border-radius: 12px; background: var(--wb-canvas); }.memory-empty-icon { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; background: var(--wb-panel); color: var(--wb-tertiary); }.memory-empty > div { flex: 1; min-width: 0; }.memory-empty b { font-size: 13px; font-weight: 550; color: var(--wb-secondary); }.memory-empty p { margin: 6px 0 0; font-size: 11px; line-height: 1.7; color: var(--wb-tertiary); }.memory-empty button { font-size: 11px; color: var(--wb-secondary); white-space: nowrap; text-decoration: underline; }
+.memory-login { margin-top: 14px; }
+.memory-settings-page :deep(.suggestion-list) { margin: 18px 0; }.memory-settings-page :deep(.suggestion-list h3) { font-size: 13px; }.memory-settings-page :deep(.suggestion-card) { padding: 13px; margin-top: 10px; }
+@container(max-width: 380px) { .memory-preference-row { gap: 9px; padding: 12px; }.memory-empty { flex-wrap: wrap; padding: 18px 14px; }.memory-empty button { margin-left: 58px; } }
+</style>

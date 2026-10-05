@@ -6,7 +6,7 @@ import { Minimatch } from "minimatch";
 const sdk = dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")));
 const { ensureTool } = await import(pathToFileURL(join(sdk, "utils/tools-manager.js")).href);
 
-// Pi 0.87.1 replaces '/' with a character class for fd on Windows. This turns
+// Pi (verified through 1.0.2) replaces '/' with a character class for fd on Windows. This turns
 // '**/' into an ordinary wildcard plus a mandatory separator, losing the
 // zero-directory match. Let fd retain traversal/ignore rules and match normalized
 // paths through Pi's own glob dependency. The surrounding native Pi find tool

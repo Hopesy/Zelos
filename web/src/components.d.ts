@@ -1,6 +1,7 @@
 export {};
 declare module "vue" {
   export interface GlobalComponents {
+    AppSelect: (typeof import("./components/AppSelect.vue"))["default"];
     BrandMark: typeof import('./components/BrandMark.vue')['default']
     Icon: (typeof import("./components/Icon.vue"))["default"];
     Button: (typeof import("./components/ui/button"))["Button"];

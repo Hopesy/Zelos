@@ -67,10 +67,10 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       row = await this.db.one('SELECT status,session_path,agent_state FROM tasks WHERE id=$1', [task.id]);
     }
     const current = { ...task, ...row }, operation: Operation | undefined = row?.agent_state?.contextOperation;
-    const model = await this.models.resolve(task.owner_id), secrets = modelSecrets(model), window = model.options?.contextWindow || defaultContextWindow;
+    const model = await this.models.resolve(task.owner_id), secrets = modelSecrets(model), window = row?.agent_state?.context?.contextWindow || model.options?.contextWindow || defaultContextWindow;
     const busy = contextBusy(operation), executing = ['queued','running'].includes(current.status);
     const value: any = { operation:this.publicOperation(operation), busy, executing, readOnly:task.readOnly,
-      model:{ name:model.model, provider:model.provider, contextWindow:window }, canCompact:false, version:null,
+      model:{ name:task.model || model.model, provider:model.provider, contextWindow:window }, canCompact:false, version:null,
       context:row?.agent_state?.context || null, history:[], reason:'' };
     if (executing) {
       value.reason = '请等待任务结束或先停止，再手动压缩';
@@ -92,7 +92,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
   async start(task: any, request: Request) {
     if (this.closing) throw new ConflictException('服务正在关闭，请稍后再试');
     if (task.project_id) await this.projects.get(task.owner_id, task.project_id, 'write');
-    const model = await this.models.require(task.owner_id), window = model.options?.contextWindow || defaultContextWindow;
+    const model = await this.models.require(task.owner_id, task.model), window = model.options?.contextWindow || defaultContextWindow;
     const accepted = await this.db.transaction(async tx => {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [task.owner_id]);
       const duplicate = (await tx.query("SELECT data FROM events WHERE task_id=$1 AND type='context_compaction' AND data->>'id'=$2 ORDER BY id DESC LIMIT 1", [task.id, request.idempotencyKey])).rows[0];
@@ -110,7 +110,6 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       if (snapshot.version !== request.version) throw new ConflictException('对话已变化，请刷新上下文后重新压缩');
       if (!snapshot.canCompact) throw new BadRequestException('对话尚短或已经压缩，没有可整理的早期内容');
       const operation: Operation = { id:request.idempotencyKey, version:snapshot.version, instructionHash:contextHash(request.instructions), usageId:randomUUID(), status:'running', startedAt:new Date().toISOString(), model:model.model, provider:model.provider, contextWindow:window };
-      await this.usage.reserve(tx, task.owner_id, task.id);
       await this.save(tx, task.id, operation);
       return { operation, duplicate:false, task:row };
     });
@@ -141,7 +140,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [task.owner_id]);
       const row = (await tx.query('SELECT agent_state FROM tasks WHERE id=$1 FOR UPDATE', [task.id])).rows[0];
       if (row?.agent_state?.contextOperation?.id !== operation.id) throw Error('压缩操作的会话锁已变化');
-      if (operation.result?.usage) await this.usage.record(task.owner_id, task.id, operation.result.usage, {sql:tx, id:operation.usageId});
+      if (operation.result?.usage) await this.usage.record(task.owner_id, task.id, operation.result.usage, {sql:tx, id:operation.usageId,model:operation.model,provider:operation.provider});
       await this.save(tx, task.id, operation);
     });
   }

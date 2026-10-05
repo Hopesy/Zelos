@@ -70,13 +70,17 @@ onBeforeUnmount(() => {
   <div class="schedule-timing-fields">
     <div class="schedule-form-row">
       <label
-        >执行频率<select v-model="frequency" aria-label="执行频率">
-          <option>每天</option>
-          <option>工作日</option>
-          <option>每周</option>
-          <option>每月</option>
-          <option>单次</option>
-        </select></label
+        >执行频率<AppSelect
+          v-model="frequency"
+          aria-label="执行频率"
+          :options="[
+            { value: '每天', label: '每天' },
+            { value: '工作日', label: '工作日' },
+            { value: '每周', label: '每周' },
+            { value: '每月', label: '每月' },
+            { value: '单次', label: '单次' },
+          ]"
+        /></label
       >
       <label
         >执行时间<Input v-model="time" type="time" aria-label="执行时间"

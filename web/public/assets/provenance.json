@@ -124,16 +124,6 @@
     "sha256": "470dc2fd63639bbf574a2e97707b6286b9a5631668db4f57366a3fa8b966ad5f",
     "bytes": 5627
   },
-  "ima-DBOaxaRD.svg": {
-    "source": "WorkBuddy v5.6.2 / renderer/assets/ima-DBOaxaRD.svg",
-    "sha256": "4c6da175d980ba52051e2f556decc6aeb11a34a5a1a04f9d51dcf56f296dc79d",
-    "bytes": 6027
-  },
-  "ima-source-NdrsSw0O.svg": {
-    "source": "WorkBuddy v5.6.2 / renderer/assets/ima-source-NdrsSw0O.svg",
-    "sha256": "43c39b15e97fc0ded379f4243366f0d94a636b37b21a9abeae723ffe655501c9",
-    "bytes": 5714
-  },
   "inspiration-fallback-1-m8CwnVTg.png": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/inspiration-fallback-1-m8CwnVTg.png",
     "sha256": "e65218153e27b70e43d0f86dbce91e1cf0bdb19299e2b6efc3d795c23f54565e",
@@ -158,11 +148,6 @@
     "source": "WorkBuddy v5.6.2 / renderer/assets/lark-D6tGQOWd.png",
     "sha256": "8654ca64c696c5c11cd7e5e8a2649e658629e51db1fad013dca7bea9b0df2f65",
     "bytes": 15418
-  },
-  "lexiang-DvYlzGjp.png": {
-    "source": "WorkBuddy v5.6.2 / renderer/assets/lexiang-DvYlzGjp.png",
-    "sha256": "ded56bcb717c91f51dfa87384a5d8a4d4c455f5084af8e98f7f36cdbc610bb6a",
-    "bytes": 11262
   },
   "logo-qq-bot-C2LCAdlJ.png": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/logo-qq-bot-C2LCAdlJ.png",
@@ -193,11 +178,6 @@
     "source": "WorkBuddy v5.6.2 / renderer/assets/preview-light-BbpPCukh.png",
     "sha256": "0b1f24f382c53fa6d3b364bf89d0bbe62b4c6c403dc5a6263c9c5b7fcec7f925",
     "bytes": 113024
-  },
-  "qq-email-9DHFpnxy.png": {
-    "source": "WorkBuddy v5.6.2 / renderer/assets/qq-email-9DHFpnxy.png",
-    "sha256": "31ba78ba8f3b39fe69ba61789848717ba2a91b8d924ff8c980c84bbf595d2e04",
-    "bytes": 59187
   },
   "qrcode-workbuddy-app-Cju32Aid.png": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/qrcode-workbuddy-app-Cju32Aid.png",
@@ -233,16 +213,6 @@
     "source": "WorkBuddy v5.6.2 / renderer/assets/robot-C5Z5pzro.webp",
     "sha256": "9b42fb8d89a69c735353f73d72fa58b21ac4d9ae606cff168b2843f916832873",
     "bytes": 290494
-  },
-  "tencent-docs-BVOJFIiR.png": {
-    "source": "WorkBuddy v5.6.2 / renderer/assets/tencent-docs-BVOJFIiR.png",
-    "sha256": "b50f4b25c85d047d523f559e31b01d63bea845551c59dade925f189b78246d6f",
-    "bytes": 57959
-  },
-  "tencent-docs-BprqnGYL.png": {
-    "source": "WorkBuddy v5.6.2 / renderer/assets/tencent-docs-BprqnGYL.png",
-    "sha256": "1e8e2613cab61a14859da09b737c5bdd9ce85bca1737387d66e3c83b03a67957",
-    "bytes": 41484
   },
   "tencent-meeting-skill-BfIZXfyY.png": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/tencent-meeting-skill-BfIZXfyY.png",

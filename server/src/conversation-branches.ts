@@ -27,7 +27,6 @@ import { TasksService } from "./tasks.js";
 import { ModelsService } from "./models.js";
 import { modelSecrets, redactModelSecrets } from "./model-headers.js";
 import { ProjectsService } from "./projects.js";
-import { UsageService } from "./usage.js";
 import { workspacePath } from "./workspace.js";
 import { diagnostic } from "./agent-observation.js";
 import type { Request } from "./auth.js";
@@ -82,7 +81,6 @@ export class ConversationBranchesService {
     @Inject(TasksService) private tasks: TasksService,
     @Inject(ModelsService) private models: ModelsService,
     @Inject(ProjectsService) private projects: ProjectsService,
-    @Inject(UsageService) private usage: UsageService,
     @Inject(WorkspacesService) private workspaces: WorkspacesService,
   ) {}
   private async manager(
@@ -249,7 +247,8 @@ export class ConversationBranchesService {
     value: { entryId: string; prompt: string; idempotencyKey: string },
   ) {
     const source = await this.tasks.get(owner, id, true);
-    const branchSecrets = modelSecrets(await this.models.require(owner));
+    const selectedModel = await this.models.require(owner, source.model);
+    const branchSecrets = modelSecrets(selectedModel);
     const sharedWorkspace = Boolean(source.workspace_id);
     if (source.project_id)
       await this.projects.get(owner, source.project_id, "write");
@@ -348,7 +347,7 @@ export class ConversationBranchesService {
         }
         const task = (
           await tx.query(
-            "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path,permission_mode,workspace_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids,permission_mode,workspace_id",
+            "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path,permission_mode,workspace_id,model) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids,permission_mode,workspace_id,model",
             [
               childId,
               owner,
@@ -359,10 +358,10 @@ export class ConversationBranchesService {
               sessionPath,
               source.permission_mode,
               source.workspace_id || null,
+              selectedModel.model,
             ],
           )
         ).rows[0];
-        await this.usage.reserve(tx, owner, childId);
         let order = 0;
         for (const item of history.map(message).filter(Boolean))
           await tx.query(

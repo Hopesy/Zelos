@@ -30,10 +30,10 @@ test('vision sends bounded images and image tool results through the native Pi p
     const user=await api('POST','/auth/register',{email:'vision@test.example',password:'Vision-test-only-2026',name:'Vision'});cookie=user.cookies.map(c=>c.name+'='+c.value).join('; ');
     const canvas=createCanvas(1800,1200),context=canvas.getContext('2d');context.fillStyle='#ef4444';context.fillRect(0,0,1800,1200);
     const file=await app.get(FilesService).put(user.json().id,'color.png',canvas.toBuffer('image/png'));imagePath=`input/${file.id.slice(0,8)}-color.png`;
-    const configure=()=>api('POST','/models',{provider:'openai-completions',model:'vision-fixture',baseUrl:process.env.AGENT_BASE_URL,apiKey:'',options:{vision}});
+    const configure=()=>api('POST','/models',{provider:'openai-completions',model:'vision-fixture',baseUrl:process.env.AGENT_BASE_URL,apiKey:'',options:vision ? {} : {vision:false}});
     const run=async()=>{requests=[];const task=(await api('POST','/tasks',{prompt:'查看附件颜色，再用 view_image 复核',fileIds:[file.id],idempotencyKey:randomUUID()})).json();for(let i=0;i<400;i++){const done=(await api('GET','/tasks/'+task.id)).json();if(!['queued','running'].includes(done.status))return done;await delay(30);}throw Error('timeout');};
     await t.test('attachment and view_image both reach the provider, diagnostics exclude base64',async()=>{
-      await configure();const done=await run();assert.equal(done.status,'completed',done.error);
+      const configured=await configure();assert.equal(configured.json().options.vision,true);const done=await run();assert.equal(done.status,'completed',done.error);
       const imageParts=requests[0].messages.flatMap(m=>Array.isArray(m.content)?m.content:[]).filter(c=>c.type==='image_url');assert.equal(imageParts.length,1);
       const encoded=imageParts[0].image_url.url.split(',')[1],decoded=await loadImage(Buffer.from(encoded,'base64'));assert.equal(decoded.width,1568);
       assert.ok(requests.slice(1).some(r=>r.messages.flatMap(m=>Array.isArray(m.content)?m.content:[]).filter(c=>c.type==='image_url').length>=2));

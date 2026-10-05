@@ -9,17 +9,20 @@ import {
 } from "vue";
 import { useArtifacts } from "@/stores/artifacts";
 import type { StoredFile } from "@/stores/zelos";
+import { api } from '@/lib/api';
+import { addArtifact, openProject } from '@/lib/artifact-state';
 import ArtifactTabs from "./ArtifactTabs.vue";
 import ArtifactToolbar from "./ArtifactToolbar.vue";
 import ArtifactOverview from "./ArtifactOverview.vue";
 import ArtifactPreview from "./ArtifactPreview.vue";
+import ProjectPreview from './ProjectPreview.vue';
 import ArtifactDiff from "./ArtifactDiff.vue";
 import {
   Popover,
   PopoverTrigger,
   PopoverContent,
 } from "@/components/ui/popover";
-const props = defineProps<{ taskId: string; readOnly?: boolean }>();
+const props = defineProps<{ taskId: string; readOnly?: boolean; revision?: string }>();
 const emit = defineEmits<{
   share: [file: StoredFile];
   attach: [file: StoredFile];
@@ -38,6 +41,37 @@ const file = computed(() =>
 const change = computed(() =>
   state.value.changes.find((e) => e.id === active.value?.changeId),
 );
+const visited = ref(new Set<string>());
+const fileTabs = computed(() => state.value.tabs.filter(tab => tab.kind === 'file').flatMap(tab => {
+  const file = state.value.files.find(file => file.id === tab.fileId);
+  return file ? [{ tab, file, viewerKey: (tab.followLatest === false ? 'history:' + file.id : 'live:' + (file.artifact_key || file.id)) }] : [];
+}));
+watch(() => [state.value.active, fileTabs.value], () => {
+  const selected = fileTabs.value.find(value => value.tab.key === state.value.active);
+  if (selected) visited.value.add(selected.viewerKey);
+}, { immediate: true });
+const refreshError = ref('');
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let refreshController: AbortController | undefined;
+function refreshPreview() {
+  clearTimeout(refreshTimer);
+  refreshController?.abort();
+  refreshError.value = '';
+  const path = file.value?.relative_path, taskId = props.taskId, session = state.value;
+  if (!session.open || props.readOnly || !path || active.value?.followLatest === false) return;
+  const controller = refreshController = new AbortController();
+  refreshTimer = setTimeout(async () => {
+    try {
+      const latest = await api<StoredFile>(`/tasks/${taskId}/workspace-files`, {
+        method: 'POST', body: JSON.stringify({ path }), signal: controller.signal,
+      });
+      if (!controller.signal.aborted && taskId === props.taskId) addArtifact(session, latest);
+    } catch (error) {
+      if (!controller.signal.aborted) refreshError.value = '自动更新未完成：' + (error as Error).message;
+    }
+  }, 400);
+}
+watch([() => props.taskId, () => props.revision, () => state.value.open, () => file.value?.relative_path, () => active.value?.followLatest, () => props.readOnly], refreshPreview, { immediate: true });
 const versions = computed(() =>
   file.value?.artifact_key
     ? state.value.files
@@ -65,7 +99,11 @@ function overview(mode: "overview" | "files" | "changes") {
   state.value.manualRun = state.value.runId;
   if (!state.value.pinned) popover.value = true;
 }
-defineExpose({ overview });
+function project() {
+  openProject(state.value);
+  popover.value = false;
+}
+defineExpose({ overview, project });
 function resize(event: PointerEvent) {
   if (event.button !== 0) return;
   event.preventDefault();
@@ -116,6 +154,8 @@ watch(
 );
 onMounted(() => document.addEventListener("keydown", keys));
 onBeforeUnmount(() => {
+  clearTimeout(refreshTimer);
+  refreshController?.abort();
   cleanupDrag?.();
   document.removeEventListener("keydown", keys);
   state.value.fullscreen = false;
@@ -168,6 +208,7 @@ onBeforeUnmount(() => {
             :task-id="taskId"
             :state="state"
             :read-only="readOnly"
+            @project="project"
             @file="open"
             @diff="
               store.diff(taskId, $event);
@@ -216,6 +257,7 @@ onBeforeUnmount(() => {
           :task-id="taskId"
           :state="state"
           :read-only="readOnly"
+          @project="project"
           @file="open"
           @diff="store.diff(taskId, $event)"
           @pin="pin"
@@ -224,6 +266,7 @@ onBeforeUnmount(() => {
         />
       </div>
       <div class="artifact-viewer">
+        <p v-if="refreshError" class="artifact-notice" role="status">{{ refreshError }} <button class="tool-text" @click="refreshPreview">重试</button></p>
         <template v-if="file"
           ><ArtifactToolbar
             :file="file"
@@ -231,9 +274,13 @@ onBeforeUnmount(() => {
             :read-only="readOnly"
             @share="emit('share', file)"
             @attach="emit('attach', file)"
-            @version="open" /><ArtifactPreview :key="file.id" :file="file"
-        /></template>
-        <template v-else-if="change"
+            @version="open" /></template>
+        <div class="artifact-viewer-stage">
+        <div v-for="item in fileTabs" :key="item.viewerKey" class="artifact-tab-view" :inert="state.active !== item.tab.key" :aria-hidden="state.active !== item.tab.key">
+          <ArtifactPreview v-if="visited.has(item.viewerKey)" :file="item.file" :task-id="taskId" :revision="revision" :follow-latest="item.tab.followLatest" :active="state.open && state.active === item.tab.key" />
+        </div>
+        <div v-if="state.tabs.some(tab => tab.kind === 'project')" class="artifact-tab-view" :inert="active?.kind !== 'project'" :aria-hidden="active?.kind !== 'project'"><ProjectPreview :task-id="taskId" :revision="revision" :active="state.open && active?.kind === 'project'" /></div>
+        <template v-if="change"
           ><div class="artifact-toolbar">
             <div class="artifact-toolbar-name">
               <b>{{ change.change.path }}</b
@@ -251,7 +298,7 @@ onBeforeUnmount(() => {
           </div>
           <ArtifactDiff :change="change.change"
         /></template>
-        <div v-else class="artifact-empty">
+        <div v-if="!file && !change && active?.kind !== 'project'" class="artifact-empty">
           <span class="artifact-empty-symbol"
             ><Icon name="Files" :size="30" /></span
           ><b>成果，触手可及</b>
@@ -260,7 +307,14 @@ onBeforeUnmount(() => {
             >浏览成果</Button
           >
         </div>
+        </div>
       </div>
     </div>
   </aside>
 </template>
+<style scoped>
+.artifact-viewer-stage { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.artifact-tab-view { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.artifact-tab-view[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
+.artifact-tab-view > :deep(.artifact-preview) { flex: 1; min-height: 0; }
+</style>

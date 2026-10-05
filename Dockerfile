@@ -21,6 +21,8 @@ WORKDIR /app/server
 COPY --from=server-build /build/server/package.json ./
 COPY --from=server-build /build/server/node_modules ./node_modules
 COPY --from=server-build /build/server/dist ./dist
+COPY --from=server-build /build/server/runtime-home.cjs ./runtime-home.cjs
+COPY --from=server-build /build/server/local-resources.cjs ./local-resources.cjs
 COPY --from=web-build /build/web/dist /app/web
 RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node

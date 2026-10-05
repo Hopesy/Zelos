@@ -7,9 +7,29 @@ import { join, resolve, relative, isAbsolute } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { AgentExecution } from '../dist/agent-execution.js';
+import { agentPolicy } from '../dist/agent-policy.js';
 
 const policy = { maxTools: 60, maxTurns: 30, maxTokens: 200000, retries: 0, autoCompact: true };
 const task = { id: 'task', owner_id: 'owner', permission_mode: 'full' };
+
+test('retired token budgets are ignored without resetting other saved execution settings', () => {
+  const parsed = agentPolicy({autoCompact:false,retries:0,maxTurns:8,maxTools:12,maxTokens:1});
+  assert.deepEqual(parsed,{autoCompact:false,retries:0});
+  assert.equal('maxTokens' in agentPolicy({}),false);
+});
+
+test('resumed runs retain progress and count usage beyond the former token limit without aborting', async () => {
+  let aborted = 0, saved;
+  const steps = [{id:'verify',title:'核对成果',status:'running'}];
+  const run = new AgentExecution({query:async(_sql,values)=>{saved=JSON.parse(values[1]);}},
+    {...task,agent_state:{resume:true,steps,tokens:200000,phase:'halted',policy}},
+    agentPolicy({...policy,maxTokens:1000}),async()=>{},()=>{aborted++;});
+  run.turn(); run.usage(2100000); run.usage(3200000); run.usage(-40);
+  await run.save();
+  assert.equal(aborted,0); assert.equal(run.failure,''); assert.equal(saved.phase,'running');
+  assert.equal(saved.tokens,5300000); assert.deepEqual(saved.steps,steps);
+  assert.equal('maxTokens' in saved.policy,false);
+});
 test('a completed effect with a failed receipt cannot run again, including after host recovery', async () => {
   const receipts = []; let effects = 0, fail = true;
   const db = { query: async () => ({}), one: async () => receipts.length ? { data: receipts.at(-1) } : null };
@@ -115,7 +135,7 @@ test('cloud task barriers and truncated answers use actual Pi scheduling', { tim
     await t.test('output length stop remains incomplete and can be resumed', async () => {
       const result = await run('length'); assert.equal(result.status, 'blocked', result.error);
       assert.equal(result.agent_state.responseStopReason, 'length'); assert.equal(result.agent_state.responseIncomplete, true);
-      assert.match(result.error, /输出上限/); assert.ok(result.messages.some(m => m.content.includes('Incomplete answer')));
+      assert.match(result.error, /输出长度限制截断/); assert.ok(result.messages.some(m => m.content.includes('Incomplete answer')));
       mode = 'resumed'; count = 0;
       await api('POST', `/tasks/${result.id}/resume`, { idempotencyKey: randomUUID() });
       let resumed;

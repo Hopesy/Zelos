@@ -23,8 +23,13 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
     const input = JSON.parse(raw); seen.push(input); const n = ++count;
     if (mode === 'retry' && n === 1) { res.writeHead(503); res.end(JSON.stringify({ error: { message: 'temporarily overloaded fixture-agent-key' } })); return; }
     if (mode === 'steer' && n === 1 || mode === 'resume' && n === 3) { held = () => send(res, { role: 'assistant', content: '当前步骤完成' }); res.on('close', () => { held = undefined; }); return; }
-    if (mode === 'budget') { send(res, callTool('list_files', {})); return; }
-    if (mode === 'tokens') { send(res, { role:'assistant', content:'Usage limit response' }, 2000); return; }
+    if (mode === 'budget') { send(res, n <= 65 ? callTool('list_files', {}) : n === 66 ? finish() : { role: 'assistant', content: 'Finished without host caps' }); return; }
+    if (mode === 'tokens') {
+      const delta = n === 1 ? callTool('list_files', {}) : n === 2
+        ? callTool('finish_task', { outcome:'completed', summary:'目录清单已核对', checks:[{label:'目录检查',passed:true,evidence:'list_files 已返回目录清单'}] })
+        : { role:'assistant', content:'累计用量已记录，任务继续完成。' };
+      send(res, delta, 2000001); return;
+    }
     if (mode === 'bad-verify') { send(res, n === 1 ? plan('running') : n === 2 ? finish() : n === 3 ? callTool('finish_task', { outcome:'blocked', summary:'仍有未完成步骤', checks:[{label:'计划未完成', passed:false,evidence:'计划步骤还在运行，宿主拒绝完成声明'}] }) : {role:'assistant',content:'尚未完成'}); return; }
     if (mode === 'unverified') { send(res, n === 1 ? callTool('write_file', { path: 'unverified.txt', content: 'expected-content' }) : { role: 'assistant', content: '没有调用核验工具' }); return; }
     if (mode === 'compaction') {
@@ -109,10 +114,12 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
     await t.test('missing completion checks cannot silently mark a tool task complete', async () => {
       const done = await wait(await start('unverified')); assert.equal(done.status, 'blocked'); assert.match(done.error, /核验/);
     });
-    await t.test('hard host tool budget aborts a looping model', async () => {
-      await api('PATCH', '/settings', { agent: { maxTools: 2 } });
-      const done = await wait(await start('budget')); assert.equal(done.status, 'failed'); assert.match(done.error, /工具调用上限/);
-      assert.ok(count <= 3); await api('PATCH', '/settings', { agent: { maxTools: 60 } });
+    await t.test('legacy model/tool budgets do not interrupt a multi-round task', async () => {
+      await api('PATCH', '/settings', { agent: { maxTurns: 2, maxTools: 2, autoCompact: false } });
+      const done = await wait(await start('budget')); assert.equal(done.status, 'completed', done.error);
+      assert.equal(count, 67); assert.equal(done.agent_state.turns, 67); assert.equal(done.agent_state.tools, 66);
+      assert.equal('maxTurns' in done.agent_state.policy, false); assert.equal('maxTools' in done.agent_state.policy, false);
+      await api('PATCH', '/settings', { agent: { autoCompact: true } });
     });
     await t.test('Pi compacts high usage context and persists a summary before continuing', async () => {
       await api('POST', '/models', { provider: 'openai-completions', model: 'fixture', baseUrl: process.env.AGENT_BASE_URL, apiKey: '', options: { contextWindow: 8192, maxOutputTokens: 1024 } });
@@ -133,10 +140,20 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       assert.equal(done.agent_state.steps[0].status,'running');
       assert.ok(done.events.some(e => e.type === 'tool_end' && e.data.name === 'finish_task' && e.data.error));
     });
-    await t.test('token budget stops after actual provider usage and records the reason', async () => {
-      await api('PATCH','/settings',{agent:{maxTokens:1000}});
-      const done=await wait(await start('tokens')); assert.equal(done.status,'failed'); assert.match(done.error,/token 预算/);
-      assert.equal(done.agent_state.phase,'halted'); assert.ok(done.agent_state.tokens>=2000);
+    await t.test('usage above former token budgets preserves tool execution, final answers and accounting', async () => {
+      const settings = await api('PATCH','/settings',{agent:{maxTokens:1000,autoCompact:false}});
+      assert.equal(settings.status,200); assert.equal('maxTokens' in settings.data.settings.agent,false);
+      // Existing accounts may still have a pre-removal budget stored in the database.
+      await app.get(Database).query("UPDATE users SET settings=jsonb_set(settings,'{agent,maxTokens}','1000'::jsonb) WHERE id=$1",[owner.data.id]);
+      const done=await wait(await start('tokens')); assert.equal(done.status,'completed',done.error);
+      assert.equal(done.agent_state.phase,'completed'); assert.equal(done.agent_state.tokens,6000033);
+      assert.equal('maxTokens' in done.agent_state.policy,false); assert.equal(count,3);
+      assert.equal(done.events.filter(event=>event.type==='usage').length,3);
+      assert.ok(done.events.some(event=>event.type==='tool_end' && event.data.name==='list_files' && !event.data.error));
+      assert.ok(done.messages.some(message=>message.content==='累计用量已记录，任务继续完成。'));
+      const recorded=await app.get(Database).one("SELECT sum(input_tokens+output_tokens+cache_tokens)::int AS total FROM usage_entries WHERE resource_id=$1 AND kind='tokens'",[done.id]);
+      assert.equal(recorded.total,6000033);
+      assert.ok(!JSON.stringify(seen.map(request=>request.messages)).includes('累计 1000 token'));
     });
   } finally { await app.close(); remote.closeAllConnections(); await new Promise(done => remote.close(done)); await rm(dir, { recursive: true, force: true }); }
 });

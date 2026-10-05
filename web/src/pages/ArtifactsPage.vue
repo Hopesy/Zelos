@@ -43,16 +43,20 @@ const files = computed(() =>
       ><b>任务成果</b>
     </header>
     <div class="artifacts-toolbar">
-      <select v-model="type" aria-label="成果类型">
-        <option>全部类型</option>
-        <option>文档</option>
-        <option>网页</option>
-        <option>表格</option>
-        <option>演示文稿</option>
-        <option>图片</option>
-        <option>音频</option>
-        <option>视频</option></select
-      ><SearchBox v-model="search" placeholder="搜索任务成果" />
+      <AppSelect
+        v-model="type"
+        aria-label="成果类型"
+        :options="[
+          { value: '全部类型', label: '全部类型' },
+          { value: '文档', label: '文档' },
+          { value: '网页', label: '网页' },
+          { value: '表格', label: '表格' },
+          { value: '演示文稿', label: '演示文稿' },
+          { value: '图片', label: '图片' },
+          { value: '音频', label: '音频' },
+          { value: '视频', label: '视频' },
+        ]"
+      /><SearchBox v-model="search" placeholder="搜索任务成果" />
       <div class="flex-1" />
       <RouterLink to="/tools"
         ><Button><Icon name="WandSparkles" />工具工作台</Button></RouterLink

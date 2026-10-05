@@ -21,7 +21,7 @@ test('device management isolates owners, retains names and reconciles actual des
     const owner = await api('POST', '/auth/register', { email: 'device-owner@example.test', name: 'Owner', password: randomUUID() }); cookie = owner.cookie;
     const other = await api('POST', '/auth/register', { email: 'device-other@example.test', name: 'Other', password: randomUUID() }, '');
     execution = createExecution({ dataRoot: profile, resources, origin: () => origin, log: () => {}, win: () => ({ isDestroyed: () => false, webContents: { session: { fetch: async (url, options) => { if (url.endsWith('/auth/me') && holdAuth) await holdAuth; return fetch(url, { ...options, headers: { ...options.headers, cookie } }); } } } }),
-      dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [root] }), showMessageBox: async (_window, detail) => { assert.equal(detail.title, '授权本机工作空间'); confirmations++; afterApproval?.(); return { response: 1 }; } },
+      dialog: { showOpenDialog: async () => { confirmations++; afterApproval?.(); return { canceled: false, filePaths: [root] }; } },
     });
     await t.test('sign-in alone does not register a machine; explicit connection creates an empty grant set', async () => {
       assert.equal((await execution.connect()).phase, 'unconfigured'); assert.deepEqual((await api('GET', '/devices')).data, []);

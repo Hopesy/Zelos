@@ -31,9 +31,8 @@ import { PdfService } from "./pdf.js";
 import { SandboxService } from "./sandbox.js";
 import { MediaService } from "./media.js";
 import { JobsService } from "./jobs.js";
-import { TeamsService } from "./teams.js";
 import { UsageService } from "./usage.js";
-import { TeamsController } from "./teams-api.js";
+import { UsageController } from "./usage-api.js";
 import { ExtensionTools } from "./extension-tools.js";
 import { MemorySuggestionsService } from "./memory-suggestions.js";
 import { MemorySuggestionsController } from "./memory-suggestions-api.js";
@@ -71,7 +70,7 @@ import { AgentContextController } from './agent-context-api.js';
     ActivityController,
     ApiController,
     ExtensionsController,
-    TeamsController,
+    UsageController,
     MemorySuggestionsController,
   ],
   providers: [
@@ -88,7 +87,6 @@ import { AgentContextController } from './agent-context-api.js';
     DocumentIndexService,
     ActivityService,
     MemorySuggestionsService,
-    TeamsService,
     UsageService,
     Config,
     Database,
@@ -131,33 +129,6 @@ export async function createApp(quiet = false) {
   await server.register(cookie);
   await server.register(multipart);
   app.enableCors({ origin: config.origins, credentials: true });
-  server.addHook("onResponse", async (request, reply) => {
-    const user = (request as any).user;
-    if (
-      !user ||
-      !["POST", "PATCH", "DELETE"].includes(request.method) ||
-      reply.statusCode >= 400 || request.routeOptions.url === "/api/schedules/preview"
-    )
-      return;
-    const resource =
-      request.url.match(
-        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
-      )?.[0] || null;
-    await app
-      .get(Database)
-      .query(
-        "INSERT INTO audit_log(owner_id,action,resource_id,details) VALUES($1,$2,$3,$4)",
-        [
-          user.id,
-          request.method +
-            " " +
-            (request.routeOptions.url || request.url.split("?")[0]),
-          resource,
-          JSON.stringify({ status: reply.statusCode }),
-        ],
-      )
-      .catch(() => {});
-  });
   const attempts = new Map<string, { count: number; reset: number }>();
   server.addHook("onRequest", async (request, reply) => {
     reply

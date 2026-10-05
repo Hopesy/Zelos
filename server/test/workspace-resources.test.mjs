@@ -29,6 +29,15 @@ test('workspace resource snapshots follow Pi precedence without reading parent o
   assert.notEqual(compileWorkspaceResources(await f.read(), 'cloud').metadata.version, value.metadata.version);
   assert.equal(value.agentsFiles[0].content, 'Override instruction');
 });
+test('an explicit Zelos home loads user rules before workspace rules and keeps the run snapshot immutable', async t => {
+  const f = await fixture(t), home = join(f.base, 'user-home'); await mkdir(home);
+  await writeFile(join(home, 'AGENTS.md'), 'User rule'); await writeFile(join(f.root, 'AGENTS.md'), 'Workspace rule');
+  const snapshot = await readWorkspaceResources(path => workspacePath(f.root, path), undefined, home);
+  const compiled = compileWorkspaceResources(snapshot, 'desktop');
+  assert.deepEqual(compiled.agentsFiles.map(file => file.content), ['User rule', 'Workspace rule']);
+  await writeFile(join(home, 'AGENTS.md'), 'Updated user rule');
+  assert.equal(compiled.agentsFiles[0].content, 'User rule');
+});
 test('invalid, oversized and linked resources produce diagnostics and never read linked contents', async t => {
   const f = await fixture(t);
   await writeFile(join(f.root, 'AGENTS.override.md'), Buffer.from([0xff, 0xfe, 0x00]));

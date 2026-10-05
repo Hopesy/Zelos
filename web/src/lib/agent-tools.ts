@@ -1,14 +1,36 @@
 import type { AgentToolView, ExecutionState } from './agent-types.ts';
 
 const labels: Record<string, string> = {
+  web_search: '搜索网络', fetch_content: '读取网页', get_search_content: '续读网络资料',
   read: '读取文件', write: '写入文件', edit: '编辑文件', ls: '列出目录', find: '查找文件', grep: '搜索内容', bash: '运行 Bash', powershell: '运行 PowerShell', publish_file: '登记成果',
-  ask_user: '等待补充信息', render_artifact: '渲染检查成果', inspect_preview: '检查项目预览', update_plan: '安排执行步骤', finish_task: '检查交付结果', get_task_state: '核对任务记录', suggest_memory: '提出记忆建议',
+  ask_user: '等待补充信息', render_artifact: '渲染检查成果', inspect_preview: '检查项目预览', update_plan: '更新任务计划', finish_task: '检查交付结果', get_task_state: '核对任务记录', suggest_memory: '提出记忆建议',
   search_web: '搜索网络', read_webpage: '读取网页', create_pdf: '生成 PDF', ocr_file: '识别扫描文字', run_code: '隔离执行代码', browse_url: '浏览公开网页', convert_document: '转换文档', create_media: '启动媒体生成', get_media_job: '查询生成进度',
   read_file: '读取文件', mcp_list: '发现 MCP 工具', mcp_describe: '查看 MCP 参数', mcp_call: '调用 MCP 工具', view_image: '查看图片', workspace_exec: '运行工作空间命令', install_dependencies: '安装项目依赖', import_repository: '导入公开代码仓库', start_preview: '启动项目预览', stop_preview: '停止项目预览',
   write_file: '生成文件', present_files: '展示成果', list_files: '查看工作空间', search_file: '检索文件内容', create_document: '生成 Word 文档', create_spreadsheet: '生成 Excel 表格', create_presentation: '生成 PowerPoint',
 };
+const icons: Record<string, string> = {
+  read: 'FileText', read_file: 'FileText',
+  write: 'FilePlus2', write_file: 'FilePlus2', edit: 'FilePenLine',
+  ls: 'Folder', list_files: 'Folder', find: 'FolderSearch',
+  grep: 'FileSearch', search_file: 'FileSearch',
+  web_search: 'Search', search_web: 'Search',
+  fetch_content: 'Globe', read_webpage: 'Globe', browse_url: 'Globe', get_search_content: 'BookOpen',
+  bash: 'Terminal', powershell: 'Terminal', workspace_exec: 'Terminal', run_code: 'Code2',
+  view_image: 'Image', ocr_file: 'ScanText',
+  publish_file: 'FileOutput', present_files: 'Files',
+  install_dependencies: 'Package', import_repository: 'GitBranch',
+  start_preview: 'PanelsTopLeft', stop_preview: 'PanelsTopLeft', inspect_preview: 'Monitor', render_artifact: 'ScanText',
+  create_document: 'FileText', create_spreadsheet: 'Table', create_presentation: 'Presentation', create_pdf: 'FileText', convert_document: 'RefreshCw',
+  create_media: 'Video', get_media_job: 'Clock',
+  mcp_list: 'Blocks', mcp_describe: 'FileText', mcp_call: 'Plug',
+  ask_user: 'MessageCircleQuestion', suggest_memory: 'Brain',
+  update_plan: 'ListChecks', finish_task: 'ClipboardList', get_task_state: 'ClipboardList',
+};
+// Keep the tool's identity in both completed summaries and expanded records.
+export const toolIcon = (name: string) => icons[name] || 'Blocks';
 export const toolKey = (runId: string | undefined, id: string) => `${runId || ''}:${id}`;
 export const toolLabel = (name: string) => labels[name] || name;
+export const isInternalTool = (name: string) => ['update_plan', 'finish_task', 'get_task_state'].includes(name);
 
 /** Fold execution events into one live record per call, across every run. */
 export function agentTools(events: { id?: string; type: string; data: any }[], runs: ExecutionState[] = []) {
@@ -35,10 +57,19 @@ export function agentTools(events: { id?: string; type: string; data: any }[], r
     if (event.type === 'tool_update') record.progress = data.output;
     if (event.type === 'file_change' && data.change) record.changes!.push(data.change);
   }
+  const answers = new Map(events.filter(e => e.type === 'question_answer').map(e => [e.data.questionId, e.data.answer]));
+  for (const event of events) {
+    const state = event.type === 'execution' ? event.data as ExecutionState : undefined;
+    if (state?.question?.kind !== 'permission') continue;
+    const question = state.question;
+    const record = [...records.values()].reverse().find(tool => tool.runId === state.runId && (question.callId ? tool.id === toolKey(state.runId, question.callId) : tool.name === question.tool));
+    if (record && answers.has(question.id)) record.approvalAnswer = answers.get(question.id);
+  }
   for (const state of runs) {
     if (state.outcome !== 'waiting' || state.question?.kind !== 'permission') continue;
-    const pending = [...records.values()].reverse().find(tool => tool.runId === state.runId && tool.name === state.question?.tool);
-    if (pending) pending.awaitingApproval = true;
+    if (answers.has(state.question.id)) continue;
+    const pending = [...records.values()].reverse().find(tool => tool.runId === state.runId && (state.question?.callId ? tool.id === toolKey(state.runId, state.question.callId) : tool.name === state.question?.tool));
+    if (pending) { pending.awaitingApproval = true; pending.approval = state.question; }
   }
   return records;
 }

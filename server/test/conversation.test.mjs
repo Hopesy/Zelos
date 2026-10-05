@@ -41,8 +41,10 @@ test('durable user questions and native conversation branches',{timeout:90000},a
       const done=await wait(task.id);assert.equal(done.status,'completed',done.error);assert.equal(done.messages.filter(m=>m.content==='Markdown').length,1);assert.equal(done.events.filter(e=>e.type==='question_answer').length,1);
       assert.ok(JSON.stringify(requests.at(-1)).includes('你希望使用哪一种输出格式'));
     });
-    await t.test('editing an earlier user message forks, copies files and does not alter original history',async()=>{
+    await t.test('editing a legacy task forks, copies task-owned files and does not alter original history',async()=>{
       const original=await start('ORIGINAL_FIRST');await api('POST',`/tasks/${original.id}/messages`,{prompt:'ORIGINAL_SECOND',fileIds:[]});await wait(original.id);
+      // New tasks share their selected workspace; this case exercises pre-workspace task-owned folders.
+      await app.get(Database).query('UPDATE tasks SET workspace_id=NULL WHERE id=$1',[original.id]);
       const root=join(dir,'workspaces',owner.data.id,original.id);await mkdir(join(root,'environment'),{recursive:true});await writeFile(join(root,'environment','proof.txt'),'current-file');
       const before=await api('GET','/tasks/'+original.id),tree=await api('GET',`/tasks/${original.id}/conversation`);assert.equal(tree.status,200);
       const user=tree.data.nodes.find(n=>n.role==='user'&&n.content.includes('ORIGINAL_FIRST'));assert.ok(user);

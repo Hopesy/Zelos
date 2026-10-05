@@ -1,21 +1,21 @@
-// Only this dedicated process loads the third-party Pi extension. It has no
-// model credentials and never prompts a model. Pi supplies its extension lifecycle.
-import { join } from "node:path";
+// One isolated official MCP client per task/run/server. The parent supplies
+// only explicit connection settings and a sanitized environment.
 import { lookup } from "node:dns";
 import { Agent, fetch as httpFetch } from "undici";
 import ipaddr from "ipaddr.js";
+import { McpClient, StdioTransport, StreamableHttpTransport, toLlmContent } from "@earendil-works/pi-mcp";
 
-let session,
-  gateway,
-  controller,
-  initialized = false;
-// Resolve the source-only package at runtime, outside the host's tsc graph.
-const load = (specifier) => import(specifier);
+let client, clientClosing, controller, configuration, dispatcher, guardedFetch, catalog;
+let catalogRevision = 0, initialized = false, closing = false;
+const maxMessageBytes = 8 * 1024 * 1024;
 const send = (value) => {
-  if (process.connected) process.send(value);
+  if (process.connected) process.send(value, () => {});
 };
-let closing = false,
-  serverConnected = false;
+function closeClient() {
+  // Cancellation during initialize and host shutdown may both request closure.
+  // Await the same cleanup, or the runner could exit before stdio is terminated.
+  return clientClosing ||= client?.close();
+}
 async function close() {
   if (closing) return;
   closing = true;
@@ -23,28 +23,56 @@ async function close() {
   const timer = setTimeout(() => process.exit(), 2000);
   timer.unref();
   try {
-    await session?.extensionRunner.emit({
-      type: "session_shutdown",
-      reason: "quit",
-    });
-    session?.dispose();
+    await closeClient();
+    await dispatcher?.destroy();
   } finally {
     process.exit();
   }
 }
+async function connect(signal) {
+  signal.throwIfAborted();
+  if (client?.connectionState === "connected") return;
+  await closeClient();
+  catalog = undefined;
+  const { connection, cwd, timeoutMs } = configuration;
+  const transport = connection.transport === "http"
+    ? new StreamableHttpTransport({ url: connection.url, headers: connection.headers, fetch: guardedFetch, maxMessageBytes })
+    : new StdioTransport({
+        command: connection.command, args: connection.args, cwd,
+        env: { ...process.env, ...connection.env }, inheritEnv: false,
+        maxMessageBytes, closeTimeoutMs: 750,
+      });
+  client = new McpClient({ name: "zelos", version: "0.1.0", requestTimeoutMs: timeoutMs });
+  clientClosing = undefined;
+  client.onNotification("notifications/tools/list_changed", () => { catalog = undefined; catalogRevision++; });
+  // Connecting has no signal argument; closing the transport interrupts it.
+  const abort = () => { void closeClient()?.catch(() => {}); };
+  signal.addEventListener("abort", abort, { once: true });
+  try { signal.throwIfAborted(); await client.connect(transport); signal.throwIfAborted(); }
+  finally { signal.removeEventListener("abort", abort); }
+}
+async function tools(signal, refresh) {
+  if (refresh || !catalog) {
+    const revision = catalogRevision;
+    const result = await client.listTools({ signal });
+    // A notification received during discovery also invalidates that snapshot.
+    if (revision === catalogRevision) catalog = result;
+    return result;
+  }
+  return catalog;
+}
 process.on("disconnect", close);
 process.on("message", async (message) => {
   if (message.type === "close") return close();
-  if (message.type === "cancel") {
-    controller?.abort();
-    return;
-  }
+  if (message.type === "cancel") { controller?.abort(); return; }
+  if (closing) return;
   try {
     if (message.type === "init" && !initialized) {
       initialized = true;
-      const { connection, directory, cwd, cloud, timeoutMs } = message;
+      configuration = message;
+      const { cloud } = message;
       if (cloud) {
-        const dispatcher = new Agent({
+        dispatcher = new Agent({
           connect: {
             lookup(hostname, options, callback) {
               lookup(hostname, { all: true }, (error, records) => {
@@ -70,7 +98,7 @@ process.on("message", async (message) => {
             },
           },
         });
-        globalThis.fetch = (input, init = {}) => {
+        guardedFetch = (input, init = {}) => {
           const url = new URL(
             typeof input === "string" || input instanceof URL
               ? input
@@ -97,174 +125,52 @@ process.on("message", async (message) => {
           return httpFetch(input, { ...init, dispatcher, redirect: "error" });
         };
       }
-      const { createMcpAdapter } = await load("pi-mcp-adapter");
-      const {
-        createAgentSession,
-        DefaultResourceLoader,
-        SettingsManager,
-        SessionManager,
-        ModelRuntime,
-      } = await import("@earendil-works/pi-coding-agent");
-      const definition =
-        connection.transport === "http"
-          ? { url: connection.url, headers: connection.headers }
-          : {
-              command: connection.command,
-              args: connection.args,
-              env: connection.env,
-              cwd,
-              inheritEnv: false,
-              literalEnv: true,
-            };
-      const factory = createMcpAdapter({
-        config: {
-          mcpServers: {
-            zelos: {
-              ...definition,
-              auth: false,
-              oauth: false,
-              lifecycle: "lazy",
-              requestTimeoutMs: timeoutMs,
-            },
-          },
-          settings: {
-            hostConfigDiscovery: "off",
-            directTools: false,
-            namespaceProxyTools: false,
-            scriptMode: false,
-            exposeResources: false,
-            autoAuth: false,
-            sampling: false,
-            elicitation: false,
-            jev: false,
-            approveTools: false,
-            deferWithMissingMetadata: true,
-            outputGuard: false,
-          },
-        },
-      });
-      const settingsManager = SettingsManager.inMemory({
-        packages: [],
-        compaction: { enabled: false },
-      });
-      const loader = new DefaultResourceLoader({
-        cwd,
-        agentDir: directory,
-        settingsManager,
-        noExtensions: true,
-        noSkills: true,
-        noPromptTemplates: true,
-        noThemes: true,
-        noContextFiles: true,
-        extensionFactories: [factory],
-      });
-      await loader.reload();
-      if (loader.getExtensions().errors.length)
-        throw Error(loader.getExtensions().errors[0].error);
-      const modelRuntime = await ModelRuntime.create({
-        authPath: join(directory, "auth.json"),
-        modelsPath: null,
-        modelsStorePath: join(directory, "models-cache.json"),
-        allowModelNetwork: false,
-      });
-      ({ session } = await createAgentSession({
-        cwd,
-        agentDir: directory,
-        modelRuntime,
-        resourceLoader: loader,
-        settingsManager,
-        sessionManager: SessionManager.inMemory(cwd),
-        noTools: "builtin",
-        tools: ["mcp"],
-      }));
-      await session.bindExtensions({ mode: "rpc" });
-      gateway = session.extensionRunner.getToolDefinition("mcp");
-      if (!gateway) throw Error("MCP 适配器没有注册工具");
       send({ type: "ready" });
-    } else if (message.type === "request" && gateway && !controller) {
+    } else if (message.type === "request" && initialized && !controller) {
       controller = new AbortController();
       try {
-        const context = session.extensionRunner.createContext();
-        const connected = serverConnected
-          ? undefined
-          : await gateway.execute(
-              message.id,
-              { connect: "zelos" },
-              controller.signal,
-              undefined,
-              context,
-            );
-        const { loadMetadataCache } =
-          await import("pi-mcp-adapter/metadata-cache");
-        const catalog = loadMetadataCache()?.servers?.zelos?.tools;
-        if (!catalog || connected?.details?.error)
-          throw Error(
-            connected?.content
-              ?.filter((c) => c.type === "text")
-              .map((c) => c.text)
-              .join("\n") || "未获得 MCP 工具列表",
-          );
-        serverConnected = true;
+        const signal = controller.signal;
+        await connect(signal);
+        const catalog = await tools(signal, message.operation.action === "scan");
         let result;
         if (message.operation.action === "scan") result = { tools: catalog };
         else {
           if (!catalog.some((tool) => tool.name === message.operation.tool))
             throw Error("MCP 工具不存在，请刷新工具列表");
-          result = await gateway.execute(
-            message.id,
-            {
-              server: "zelos",
-              tool: message.operation.tool,
-              args: message.operation.args,
-            },
-            controller.signal,
-            (value) => send({ type: "update", id: message.id, result: value }),
-            context,
-          );
-          // Do not expose upstream spill-file paths: the isolated directory is
-          // deliberately removed at shutdown. Keep the result explicitly bounded.
-          const failed = !!(
-            result.isError ||
-            result.details?.error ||
-            result.details?.mcpResult?.isError
-          );
-          let remaining = 100000,
-            truncated = false;
-          const content = (result.content || []).map((part) => {
+          // Never retry a call after transport failure: its effects may already
+          // have happened. The parent records an uncertain execution receipt.
+          const raw = await client.callTool(message.operation.tool, message.operation.args, {
+            signal,
+            onProgress: ({ progress, total, message: text }) => send({
+              type: "update", id: message.id,
+              result: { content: text ? [{ type: "text", text: text.slice(0, 4000) }] : [], details: { progress, total } },
+            }),
+          });
+          let remaining = 100000, truncated = false;
+          const content = toLlmContent(raw).map((part) => {
             if (part.type !== "text") return part;
             const text = part.text.slice(0, remaining);
             remaining -= text.length;
             if (text.length < part.text.length) truncated = true;
             return { type: "text", text };
           });
-          if (truncated)
-            content.push({
-              type: "text",
-              text: "[MCP 返回内容超过 100,000 字符，已截断。请用服务提供的查询或分页参数缩小读取范围；不要因此重复执行写入操作。]",
-            });
+          if (truncated) content.push({
+            type: "text",
+            text: "[MCP 返回内容超过 100,000 字符，已截断。请用服务提供的查询或分页参数缩小读取范围；不要因此重复执行写入操作。]",
+          });
           result = {
-            content,
-            isError: failed,
-            details: {
-              server: "zelos",
-              tool: message.operation.tool,
-              truncated,
-              ...(failed ? { error: "tool_error" } : {}),
+            content, isError: !!raw.isError,
+            details: { server: "zelos", tool: message.operation.tool, truncated,
+              ...(raw.isError ? { error: "tool_error" } : {}),
             },
           };
         }
-        if (Buffer.byteLength(JSON.stringify(result)) > 8 * 1024 * 1024)
+        if (Buffer.byteLength(JSON.stringify(result)) > maxMessageBytes)
           throw Error("MCP 结果超过 8 MiB，请缩小请求范围");
         send({ type: "result", id: message.id, result });
-      } finally {
-        controller = undefined;
-      }
+      } finally { controller = undefined; }
     }
   } catch (error) {
-    send({
-      type: "error",
-      id: message.id,
-      error: error.message || String(error),
-    });
+    send({ type: "error", id: message.id, error: error.message || String(error) });
   }
 });

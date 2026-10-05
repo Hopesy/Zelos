@@ -32,7 +32,7 @@ async function run(action: 'test' | 'save' | 'restart') {
       <p v-if="state.locked" class="connection-note">地址由 ZELOS_SERVER_URL 环境变量指定。移除覆盖并重启后可在这里修改。</p>
       <div class="connection-actions"><Button v-if="mode === 'cloud'" variant="outline" :disabled="busy || !url.trim()" @click="run('test')">{{ busy ? '正在处理…' : '测试连接' }}</Button><Button :disabled="busy || state.locked || !dirty" @click="run('save')">保存配置</Button><Button v-if="state.pendingRestart" variant="outline" :disabled="busy" @click="run('restart')">重启应用</Button></div>
     </template>
-    <p v-else-if="!bridge" class="connection-note">服务地址在 Zelos 桌面端配置。这个页面可以查看与管理当前账号的设备。</p>
+    <p v-else-if="!bridge" class="connection-note">服务地址在 Zelos 桌面端配置。这里可以查看当前账号的云端空间和本地空间。</p>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="connection-notice" role="status">{{ notice }}</p>
   </section>
 </template>

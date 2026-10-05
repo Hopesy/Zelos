@@ -339,15 +339,15 @@ export class ArtifactsController {
     const bytes = await readFile(source),
       relativePath = path.replaceAll("\\", "/");
     const existing = await this.db.one(
-      `SELECT ${fileColumns} FROM files WHERE task_id=$1 AND relative_path=$2 AND content_hash=$3 ORDER BY created DESC LIMIT 1`,
-      [id, relativePath, createHash("sha256").update(bytes).digest("hex")],
+      `SELECT ${fileColumns} FROM files WHERE task_id=$1 AND relative_path=$2 ORDER BY version DESC LIMIT 1`,
+      [id, relativePath],
     );
     return (
-      existing ||
+      existing?.content_hash === createHash("sha256").update(bytes).digest("hex") ? existing :
       this.files.put(req.user.id, path, bytes, {
         taskId: task.id,
         projectId: task.project_id,
-        kind: "workspace",
+        kind: existing?.kind === "artifact" ? "artifact" : "workspace",
         relativePath,
       })
     );

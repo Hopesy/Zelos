@@ -20,6 +20,13 @@ export async function createModelRuntime(
     refreshOnCreate: false,
     signal,
   });
+  // Pi's extended levels are opt-in. Without these mappings Pi silently
+  // clamps XHigh/Max to High before assembling the provider request.
+  // Keep provider-specific mappings/compatibility from Pi's own catalog
+  // for native Anthropic models (including adaptive versus budget thinking).
+  const native = config.provider === 'anthropic-messages'
+    ? runtime.getModel('anthropic', config.model)
+    : undefined;
   runtime.registerProvider("zelos", {
     api: config.provider,
     baseUrl: config.baseUrl,
@@ -30,7 +37,9 @@ export async function createModelRuntime(
         id: config.model,
         name: config.model,
         reasoning: config.options?.reasoning || false,
-        input: config.options?.vision ? ["text", "image"] : ["text"],
+        thinkingLevelMap: { xhigh: 'xhigh', max: 'max', ...native?.thinkingLevelMap },
+        ...(native?.compat ? { compat: native.compat } : {}),
+        input: config.options?.vision !== false ? ["text", "image"] : ["text"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: config.options?.contextWindow || defaultContextWindow,
         maxTokens,

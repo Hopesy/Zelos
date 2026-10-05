@@ -1,13 +1,24 @@
 import { createHash } from 'node:crypto';
+import { findPackageJSON } from 'node:module';
 import { open } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildSessionProjection, CURRENT_SESSION_VERSION, parseSessionEntries, type SessionEntry, type CompactionResult } from '@earendil-works/pi-coding-agent';
 import { redactModelSecrets } from './model-headers.js';
+import { contextBreakdown } from './context-breakdown.js';
 
 // Pin preparation and estimates to the installed Pi implementation.
 const sdkDist = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
 const { prepareCompaction, estimateProjectedContextTokens } = await import(pathToFileURL(join(sdkDist, 'core/compaction/compaction.js')).href);
+const sdkAiRoot = dirname(findPackageJSON('@earendil-works/pi-ai', import.meta.resolve('@earendil-works/pi-coding-agent'))!);
+const { getCurrentSystemMessage } = await import(pathToFileURL(join(sdkAiRoot, 'dist/utils/transcript.js')).href);
+export function projectedContext(projection: ReturnType<typeof buildSessionProjection>, branch: SessionEntry[], window: number) {
+  const estimate = estimateProjectedContextTokens(projection, branch);
+  return { tokens: estimate.usageTokens > 0 ? estimate.tokens : null, estimatedTokens: estimate.tokens,
+    contextWindow: window, percent: estimate.tokens / window * 100,
+    estimated: estimate.usageTokens === 0 || estimate.trailingTokens > 0,
+    breakdown: contextBreakdown(projection.messages, getCurrentSystemMessage(projection.messages), estimate.tokens) };
+}
 export const contextHash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 export const contextSettings = (window: number) => ({ enabled: true, reserveTokens: Math.min(8192, Math.floor(window / 4)), keepRecentTokens: Math.min(12000, Math.floor(window / 3)) });
 export async function readNativeContext(path: string, window: number) {
@@ -40,7 +51,7 @@ export async function readNativeContext(path: string, window: number) {
   }
   const projection = buildSessionProjection(branch), estimate = estimateProjectedContextTokens(projection, branch);
   return { bytes, version:contextHash(bytes), branch, projection, estimate,
-    context:{ tokens:estimate.usageTokens > 0 ? estimate.tokens : null, estimatedTokens:estimate.tokens, contextWindow:window, percent:estimate.tokens / window * 100, estimated:estimate.usageTokens === 0 },
+    context:projectedContext(projection, branch, window),
     canCompact: !!prepareCompaction(branch, contextSettings(window)),
   };
 }

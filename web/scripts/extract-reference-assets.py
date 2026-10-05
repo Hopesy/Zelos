@@ -5,7 +5,7 @@ import json, struct, pathlib, hashlib
 root=pathlib.Path(__file__).resolve().parents[1]
 out=root/'public'/'assets'
 out.mkdir(parents=True,exist_ok=True)
-prefixes=('logo-workbuddy','creator-avatar','assistant-avatar','default-account','default-miao','mascot-new','robot-','header-cat','header-icon','header-','card-hero','banner-bg','card1-','card2-','card3-','claw-','cloud-assistant','genie-home-empty','inspiration-fallback','landing-hero','page-bg','preview-','QQ-','ima-','lexiang-','logo-qq','qq-email','tencent-docs','tencent-meeting','wechat-','wecom-','wxwork-','lark-','dingtalk-','empty-','qrcode-workbuddy','workbuddy-logo')
+prefixes=('logo-workbuddy','creator-avatar','assistant-avatar','default-account','default-miao','mascot-new','robot-','header-cat','header-icon','header-','card-hero','banner-bg','card1-','card2-','card3-','claw-','cloud-assistant','genie-home-empty','inspiration-fallback','landing-hero','page-bg','preview-','QQ-','logo-qq','tencent-meeting','wechat-','wecom-','wxwork-','lark-','dingtalk-','empty-','qrcode-workbuddy','workbuddy-logo')
 manifest={}
 with open(r'C:\Program Files\WorkBuddy\resources\app.asar','rb') as f:
     h=struct.unpack('<4I',f.read(16));tree=json.loads(f.read(h[3]));base=8+h[1]

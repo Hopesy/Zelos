@@ -7,6 +7,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { LocalSnapshots } from '../dist/executor/snapshots.js';
 import { localAgentTools } from '../dist/local-agent-tools.js';
+import { AgentExecution } from '../dist/agent-execution.js';
 import { createCanvas } from '@napi-rs/canvas';
 
 process.env.PI_OFFLINE = '1';
@@ -89,6 +90,24 @@ test('local approval, cancellation, full logs and task-scoped continuation are e
   const slow = call(shell, { command: process.platform === 'win32' ? "Write-Output 'started'; Start-Sleep -Seconds 10" : 'echo started; sleep 10' });
   const done = executor.execute(slow, update => { if (JSON.stringify(update).includes('started')) executor.cancel(slow.id); });
   assert.equal((await done).error.code, 'EXECUTION_UNCERTAIN');
+});
+
+test('native shell error results survive desktop transport and replay without repeating effects', async t => {
+  const { executor, call, root } = await fixture(t, async () => true);
+  const shell = process.platform === 'win32' ? 'powershell' : 'bash';
+  const command = process.platform === 'win32'
+    ? "Add-Content -LiteralPath once.txt -Value once; Write-Output 'command failed'; exit 2"
+    : "echo once >> once.txt; echo 'command failed'; exit 2";
+  const envelope = call(shell, { command, timeout: 5 }), receipts = [];
+  const db = { query: async () => ({}), one: async sql => sql.startsWith('SELECT allowed') ? null : receipts.length ? { data: receipts.at(-1) } : null };
+  const run = () => new AgentExecution(db, { id: envelope.taskId, permission_mode: 'full' }, { retries: 0, autoCompact: true }, async (type, value) => { if (type === 'tool_receipt') receipts.push(value); }, () => {});
+  const tool = { name: shell, execute: async () => (await executor.execute(envelope)).result };
+  const first = await run().wrap(tool).execute(envelope.id, envelope.args);
+  assert.equal(first.isError, true); assert.equal(first.structuredContent.exit_code, 2);
+  assert.equal(receipts.at(-1).status, 'failed');
+  assert.deepEqual(await run().wrap(tool).execute(envelope.id, envelope.args), first);
+  assert.deepEqual((await executor.execute(envelope)).result, JSON.parse(JSON.stringify(first)));
+  assert.equal((await readFile(join(root, 'once.txt'), 'utf8')).trim(), 'once');
 });
 test('workspace grants can be revoked, and bounded exports verify the registered revision', async t => {
   const { executor, call, root } = await fixture(t);

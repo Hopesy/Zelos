@@ -1,15 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import { asset } from "@/lib/assets";
 import { post } from "@/lib/api";
 const zelos = useZelos();
-const route = useRoute(),
-  router = useRouter();
-const inviteToken = computed(() =>
-  typeof route.query.invite === "string" ? route.query.invite : undefined,
-);
 const email = ref(""),
   password = ref(""),
   name = ref(""),
@@ -32,9 +26,6 @@ watch(
 const panelTitle = computed(
   () =>
     ({
-      fuel: "Zelos 加油站",
-      invite: "邀请好友",
-      growth: "成长计划",
       help: "帮助与反馈",
       updates: "版本信息",
     })[zelos.accountPanel || "help"],
@@ -55,23 +46,15 @@ async function submit() {
       zelos.notify("密码已重设，请重新登录。登录后请生成新的恢复码。");
       return;
     }
-    const joining = creating.value && inviteToken.value;
     await zelos.signIn(
       {
         email: email.value.trim(),
         password: password.value,
         name: name.value.trim() || "Zelos 用户",
-        ...(joining ? { inviteToken: joining } : {}),
       },
       creating.value,
     );
     password.value = "";
-    if (joining) {
-      const query = { ...route.query };
-      delete query.invite;
-      await router.replace({ query });
-      zelos.notify("账号已创建，已加入受邀团队");
-    }
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -167,7 +150,7 @@ function settings(section: string) {
         <div
           v-if="
             !creating ||
-            (!zelos.setupRequired && (zelos.registrationAllowed || inviteToken))
+            (!zelos.setupRequired && (zelos.registrationAllowed))
           "
           class="account-login-links"
         >
@@ -175,7 +158,7 @@ function settings(section: string) {
             v-if="
               !recovering &&
               !zelos.setupRequired &&
-              (zelos.registrationAllowed || inviteToken)
+              (zelos.registrationAllowed)
             "
             type="button"
             class="text-link"
@@ -184,9 +167,7 @@ function settings(section: string) {
             {{
               register
                 ? "已有账号，去登录"
-                : inviteToken
-                  ? "凭邀请创建账号"
-                  : "创建新账号"
+                : "创建新账号"
             }}
           </button>
           <button
@@ -256,14 +237,5 @@ function settings(section: string) {
       </div>
       <Button class="w-full" @click="zelos.accountPanel = null">完成</Button>
     </template>
-    <template v-else
-      ><EmptyState
-        icon="Sparkles"
-        title="暂未开放"
-        description="当前使用你配置的模型服务，费用由对应模型供应商收取。积分、邀请奖励和成长活动尚未接入。"
-      /><Button class="w-full" @click="settings('models')"
-        >查看模型配置</Button
-      ></template
-    >
   </Modal>
 </template>

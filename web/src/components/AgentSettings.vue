@@ -1,18 +1,46 @@
 <script setup lang="ts">
 import { useZelos } from '@/stores/zelos';
-import SettingRow from './SettingRow.vue';
+import AppSelect from './AppSelect.vue';
 const zelos = useZelos();
+const retryOptions = Array.from({ length: 6 }, (_, value) => ({ value, label: `${value} 次` }));
 </script>
 <template>
-  <h3>Zelos Agent</h3>
-  <p class="settings-hint">任务在服务端持续执行。计划和工具记录会保存到会话，中断后可以核对已有成果再继续。</p>
-  <div class="settings-card">
-    <SettingRow title="自动整理上下文" description="接近模型上下文容量时，使用 Pi 保留摘要并继续执行"><Switch v-model="zelos.settings.agent.autoCompact" aria-label="自动整理上下文" :disabled="!zelos.authenticated" /></SettingRow>
-    <SettingRow title="请求重试" description="模型临时不可用时按退避策略重试"><select v-model.number="zelos.settings.agent.retries" class="form-select" aria-label="请求重试" :disabled="!zelos.authenticated"><option v-for="n in 6" :key="n" :value="n - 1">{{ n - 1 }} 次</option></select></SettingRow>
-    <div class="agent-budget-fields"><label>每次最多模型轮数<Input v-model.number="zelos.settings.agent.maxTurns" type="number" min="2" max="100" :disabled="!zelos.authenticated" /></label><label>每次最多工具调用<Input v-model.number="zelos.settings.agent.maxTools" type="number" min="1" max="200" :disabled="!zelos.authenticated" /></label><label>累计 token 预算<Input v-model.number="zelos.settings.agent.maxTokens" type="number" min="1000" max="2000000" step="1000" :disabled="!zelos.authenticated" /></label></div>
-    <p class="settings-hint">预算在每次执行开始时生效，包含输入、输出、缓存和上下文整理用量。达到上限后会停止；已发出的请求可能产生少量超额用量。</p>
-    <SettingRow title="成果核验" description="工具覆盖计划、执行、工作空间和核验。使用工具完成任务后，登记检查证据并校验生成文件。"><Icon name="ShieldCheck" class="brand" /></SettingRow>
-    <SettingRow title="执行环境" description="文件按任务隔离，代码和浏览器在临时容器执行"><RouterLink to="/tools" @click="zelos.settingsOpen = false">工具工作台</RouterLink></SettingRow>
+  <div class="agent-settings-page">
+    <header class="agent-heading"><h3>智能体</h3><p>管理上下文整理与请求重试，让任务连续推进。</p></header>
+    <section class="agent-preferences" aria-label="执行偏好">
+      <div class="agent-setting-row">
+        <span class="agent-setting-icon"><Icon name="FileText" :size="19" /></span>
+        <div class="agent-setting-copy"><b>自动整理上下文</b><p>接近模型上下文容量时，保留摘要并继续执行。</p></div>
+        <Switch v-model="zelos.settings.agent.autoCompact" aria-label="自动整理上下文" :disabled="!zelos.authenticated" />
+      </div>
+      <div class="agent-setting-row">
+        <span class="agent-setting-icon"><Icon name="RefreshCw" :size="19" /></span>
+        <div class="agent-setting-copy"><label for="agent-retries">请求重试</label><p>模型临时不可用时，等待后自动重试。</p></div>
+        <AppSelect id="agent-retries" v-model="zelos.settings.agent.retries" class="agent-retry-select" aria-label="请求重试" :disabled="!zelos.authenticated" :options="retryOptions" />
+      </div>
+    </section>
+    <section class="agent-execution" aria-labelledby="agent-execution-title">
+      <h4 id="agent-execution-title">任务执行</h4>
+      <div class="agent-execution-card">
+        <div class="agent-execution-row"><Icon name="Clock" :size="17" /><div><b>持续执行</b><p>模型轮次、工具调用和 Token 持续统计，不设累计上限。</p></div></div>
+        <div class="agent-execution-row"><Icon name="ShieldCheck" :size="17" /><div><b>过程与成果</b><p>计划、工具记录与产物保留在会话中，方便核对结果和继续任务。</p></div></div>
+        <RouterLink class="agent-workbench" to="/tools" @click="zelos.settingsOpen = false"><span class="agent-setting-icon"><Icon name="Blocks" :size="18" /></span><span><b>工具工作台</b><small>查看工具与执行环境，任务按所选云端或本地空间运行。</small></span><Icon name="ChevronRight" :size="16" /></RouterLink>
+      </div>
+    </section>
+    <Button v-if="!zelos.authenticated" class="agent-login" @click="zelos.requestLogin()">登录后设置</Button>
   </div>
 </template>
-<style scoped>.agent-budget-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:18px 0}.agent-budget-fields label{font-size:12px;display:grid;gap:8px;color:var(--wb-secondary)}.form-select{width:85px}@media(max-width:600px){.agent-budget-fields{grid-template-columns:1fr}}</style>
+
+<style scoped>
+.agent-settings-page { container-type: inline-size; }
+.agent-heading { margin-bottom: 14px; }.agent-heading h3 { margin: 0; font-size: 17px; font-weight: 600; }.agent-heading p { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: var(--wb-tertiary); }
+.agent-preferences, .agent-execution-card { overflow: hidden; border: 1px solid var(--wb-line); border-radius: 12px; background: var(--wb-canvas); }
+.agent-setting-row { display: flex; align-items: center; gap: 11px; padding: 14px; }.agent-setting-row + .agent-setting-row { border-top: 1px solid var(--wb-line); }
+.agent-setting-icon { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border-radius: 9px; color: var(--wb-secondary); background: var(--wb-panel); }
+.agent-setting-copy { flex: 1; min-width: 0; }.agent-setting-copy b, .agent-setting-copy label { font-size: 13px; font-weight: 550; }.agent-setting-copy p { margin: 4px 0 0; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }.agent-setting-row :deep([role="switch"]) { flex-shrink: 0; }.agent-setting-row :deep(.agent-retry-select) { width: 96px; height: 32px; flex-shrink: 0; }
+.agent-execution { margin-top: 20px; }.agent-execution h4 { margin: 0 0 10px; font-size: 13px; font-weight: 550; }
+.agent-execution-row { display: flex; align-items: flex-start; gap: 10px; padding: 13px 16px; }.agent-execution-row + .agent-execution-row { border-top: 1px solid var(--wb-line); }.agent-execution-row > svg { color: var(--wb-tertiary); margin-top: 2px; flex-shrink: 0; }.agent-execution-row b { font-size: 12px; font-weight: 550; }.agent-execution-row p { margin: 4px 0 0; font-size: 11px; line-height: 1.7; color: var(--wb-tertiary); }
+.agent-workbench { display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-top: 1px solid var(--wb-line); color: var(--wb-text); }.agent-workbench > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 4px; }.agent-workbench b { font-size: 12px; font-weight: 550; }.agent-workbench small { font-size: 11px; color: var(--wb-tertiary); line-height: 1.6; }.agent-workbench > svg { flex-shrink: 0; color: var(--wb-tertiary); }.agent-workbench:hover { background: var(--wb-hover); }.agent-workbench:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: -3px; }
+.agent-login { margin-top: 14px; }
+@container(max-width: 380px) { .agent-setting-row { gap: 9px; padding: 12px; }.agent-setting-row :deep(.agent-retry-select) { width: 78px; } }
+</style>

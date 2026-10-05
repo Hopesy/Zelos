@@ -349,14 +349,35 @@ watch(
       placeholder="添加提示词"
     />
     <label class="field-label">工作空间
-      <select v-model="workspaceId" class="form-select">
-        <option v-if="!workspaceId" value="">默认工作空间</option>
-        <option v-for="workspace in zelos.workspaces.filter(w => canUseWorkspace(w) || w.id === workspaceId)" :key="workspace.id" :value="workspace.id" :disabled="!canUseWorkspace(workspace)">
-          {{ workspace.name }}{{ workspace.is_default ? ' · 默认' : '' }} · {{ !canUseWorkspace(workspace) ? workspaceState(workspace) : workspace.execution_target === 'desktop' ? (workspace.online ? '本机在线' : '本机离线') : '云端' }}
-        </option>
-      </select>
+      <AppSelect
+        v-model="workspaceId"
+        class="form-select"
+        :options="[
+          ...(!workspaceId ? [{ value: '', label: '默认工作空间' }] : []),
+          ...zelos.workspaces
+            .filter((w) => canUseWorkspace(w) || w.id === workspaceId)
+            .map((workspace) => ({
+              value: workspace.id,
+              label: (
+                String(workspace.name) +
+                String(workspace.is_default ? ' · 默认' : '') +
+                ' · ' +
+                String(
+                  !canUseWorkspace(workspace)
+                    ? workspaceState(workspace)
+                    : workspace.execution_target === 'desktop'
+                      ? workspace.online
+                        ? '本机在线'
+                        : '等待本地环境'
+                      : '云端',
+                )
+              ).trim(),
+              disabled: !canUseWorkspace(workspace),
+            })),
+        ]"
+      />
     </label>
-    <p v-if="zelos.workspaces.find(w => w.id === workspaceId)?.execution_target === 'desktop'" class="schedule-hint">请保持对应桌面端运行。离线时等待上线再补跑一次；多次错过会合并。Shell 命令仍需在本机确认。</p>
+    <p v-if="zelos.workspaces.find(w => w.id === workspaceId)?.execution_target === 'desktop'" class="schedule-hint">本地任务需要保持桌面版运行，文件夹就绪后执行；关闭期间错过的任务会合并补跑一次。需要授权的操作会在任务消息流中等待确认。</p>
     <ScheduleTimingFields
       v-model:frequency="frequency"
       v-model:time="time"
@@ -366,16 +387,16 @@ watch(
       v-model:month-day="monthDay"
     />
     <label class="field-label"
-      >所属项目<select v-model="projectId" class="form-select">
-        <option value="">独立任务</option>
-        <option
-          v-for="project in zelos.projects.filter((p) => p.role !== 'viewer')"
-          :key="project.id"
-          :value="project.id"
-        >
-          {{ project.title }}
-        </option>
-      </select></label
+      >所属项目<AppSelect
+        v-model="projectId"
+        class="form-select"
+        :options="[
+          { value: '', label: '独立任务' },
+          ...zelos.projects
+            .filter((p) => p.role !== 'viewer')
+            .map((project) => ({ value: project.id, label: String(project.title).trim() })),
+        ]"
+      /></label
     >
     <p v-if="!zelos.modelConfig.configured" class="form-error">
       尚未配置模型，触发时将无法执行。请先在设置中配置模型服务。

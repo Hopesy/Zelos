@@ -17,7 +17,7 @@ export class AgentResources {
     const desktop = workspace?.execution_target === "desktop";
     const raw = desktop
       ? await this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, workspaceId: task.workspace_id!, runId, tool: "workspace_resources", args: {}, deadline: Date.now() + 30000 }, signal)
-      : await this.workspaces.withFrozenFiles(task, () => readWorkspaceResources(path => workspacePath(taskWorkspaceRoot(this.config.dataDir, task), path), signal));
+      : await this.workspaces.withFrozenFiles(task, () => readWorkspaceResources(path => workspacePath(taskWorkspaceRoot(this.config.dataDir, task), path), signal, this.config.localRuntime ? this.config.home : undefined));
     return compileWorkspaceResources(raw, desktop ? "desktop" : "cloud");
   }
 }

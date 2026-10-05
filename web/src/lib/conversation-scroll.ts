@@ -10,8 +10,11 @@ export function useConversationScroll(viewport: Ref<HTMLElement | null>, content
   };
   function update() { showJump.value = distance() > 80; }
   function follow() {
-    cancelAnimationFrame(frame);
+    // SSE and Markdown's ResizeObserver can both request the same paint.
+    // Coalesce them without continually postponing the pending frame.
+    if (frame) return;
     frame = requestAnimationFrame(() => {
+      frame = 0;
       const element = viewport.value;
       if (element && following) {
         element.scrollTop = element.scrollHeight;
@@ -28,6 +31,14 @@ export function useConversationScroll(viewport: Ref<HTMLElement | null>, content
     update();
   }
   function onWheel(event: WheelEvent) { if (event.deltaY < 0) following = false; }
+  function onClick(event: MouseEvent) {
+    // Run in capture phase, before <details> or a tool row changes its height.
+    // Inspecting an earlier part of a reply is an explicit reading action.
+    if ((event.target as Element)?.closest?.('summary, button[aria-expanded]')) {
+      following = false;
+      follow();
+    }
+  }
   function onKeydown(event: KeyboardEvent) {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement)?.tagName)) return;
     if (['ArrowUp', 'PageUp', 'Home'].includes(event.key) || (event.key === ' ' && event.shiftKey)) following = false;
@@ -43,5 +54,5 @@ export function useConversationScroll(viewport: Ref<HTMLElement | null>, content
     cleanup(() => observer.disconnect());
   }, { flush: 'post' });
   onBeforeUnmount(() => cancelAnimationFrame(frame));
-  return { showJump, onScroll, onWheel, onKeydown, jumpToBottom, reset, follow };
+  return { showJump, onScroll, onWheel, onClick, onKeydown, jumpToBottom, reset, follow };
 }

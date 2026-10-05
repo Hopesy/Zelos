@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { Config } from "./config.js";
 import { extensionsSchema } from "./extensions-schema.js";
 import { mcpSchema } from "./mcp-schema.js";
+import { finishDataMigration } from './data-migration.js';
 
 export interface Sql {
   query(sql: string, params?: any[]): Promise<{ rows: any[] }>;
@@ -53,6 +54,7 @@ CREATE TABLE IF NOT EXISTS execution_devices (
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS execution_target text NOT NULL DEFAULT 'cloud';
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS device_id text REFERENCES execution_devices(id);
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS pinned_at timestamptz;
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS updated timestamptz NOT NULL DEFAULT now();
@@ -71,6 +73,8 @@ CREATE TABLE IF NOT EXISTS task_tool_permissions (
  task_id text NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, name text NOT NULL, digest text NOT NULL,
  allowed boolean NOT NULL, PRIMARY KEY(task_id,name,digest));
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS file_ids jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scene_context jsonb;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'manual';
 UPDATE tasks SET source='schedule' WHERE schedule_id IS NOT NULL AND source='manual';
 CREATE TABLE IF NOT EXISTS messages (
@@ -145,6 +149,7 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
       } else this.local = new PGlite(resolve(this.config.dataDir, "postgres"));
       if (this.pg) await this.pg.query(schema + extensionsSchema + mcpSchema);
       else await this.local!.exec(schema + extensionsSchema + mcpSchema);
+      await finishDataMigration(this);
     } catch (error) {
       await this.onApplicationShutdown();
       throw error;

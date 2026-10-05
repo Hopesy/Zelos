@@ -8,6 +8,8 @@ import { promisify } from "node:util";
 import { randomUUID, createHash } from "node:crypto";
 import { resolve as absolutePath } from "node:path";
 import { remoteRequest } from "./http.js";
+import { createRequire } from 'node:module';
+const runtimeHome = createRequire(import.meta.url)('../runtime-home.cjs');
 const exec = promisify(execFile);
 export interface SandboxFile {
   name: string;
@@ -25,7 +27,7 @@ export class SandboxService {
   private active = new Set<string>();
   private readonly image = process.env.SANDBOX_IMAGE || "zelos-runtime:0.1.0";
   private readonly namespace = createHash("sha256")
-    .update(absolutePath(process.env.DATA_DIR || "./data"))
+    .update(runtimeHome.layout().dataDir)
     .digest("hex")
     .slice(0, 20);
   async onApplicationBootstrap() {

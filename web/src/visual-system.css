@@ -82,10 +82,6 @@ select:focus-visible {
   width: 25px;
   height: 25px;
 }
-.zelos-sidebar-brand small {
-  letter-spacing: 0.04em;
-  font-size: 10px;
-}
 .dark img[src="/brand/zelos-mark.svg"],
 .dark img[src="/brand/zelos-orbit.svg"] {
   filter: invert(1);
@@ -254,16 +250,6 @@ select:focus-visible {
   margin-top: 3px;
   line-height: 18px;
   opacity: 0.8;
-}
-.conversation-page .agent-steering {
-  padding: 13px 15px;
-  border-color: var(--z-border-strong);
-  border-radius: 18px;
-  box-shadow: 0 3px 14px #00000005;
-}
-.conversation-page .agent-steering textarea {
-  font-size: 14px;
-  line-height: 1.7;
 }
 .conversation-page .assistant-message.is-streaming::after {
   width: 5px;

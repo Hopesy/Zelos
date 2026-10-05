@@ -13,7 +13,8 @@ const props = withDefaults(
   defineProps<PopoverContentProps & { class?: HTMLAttributes["class"] }>(),
   {
     align: "center",
-    sideOffset: 4,
+    sideOffset: 6,
+    collisionPadding: 8,
   },
 );
 const emits = defineEmits<PopoverContentEmits>();

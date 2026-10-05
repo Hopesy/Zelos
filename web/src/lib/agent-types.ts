@@ -8,7 +8,7 @@ export interface ExecutionState {
   retryCount: number;
   compactions: number;
   contextOperation?: { id: string; status: string; error?: string };
-  policy: { maxTurns: number; maxTools: number; maxTokens: number };
+  policy: { autoCompact?: boolean; retries?: number };
   steps: { id: string; title: string; status: string; evidence?: string }[];
   outcome?: string;
   summary?: string;
@@ -16,7 +16,7 @@ export interface ExecutionState {
   request?: string;
   responseStopReason?: string;
   responseIncomplete?: boolean;
-  question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string };
+  question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string; scope?: string; callId?: string };
   checks?: { label: string; passed: boolean; evidence: string }[];
   verifiedFiles?: { id: string; name: string; size: number }[];
   context?: {
@@ -24,7 +24,8 @@ export interface ExecutionState {
     contextWindow: number;
     percent: number | null;
     estimatedTokens?: number;
-    estimated?: boolean;
+      estimated?: boolean;
+      breakdown?: import('./context-usage').ContextUsage['breakdown'];
   };
 }
 export interface SkillResourceView {
@@ -50,6 +51,7 @@ export interface DocumentReviewView {
 }
 export interface Diagnostic {
   text: string;
+  tail?: boolean;
   truncated?: boolean;
   totalCharacters?: number;
 }
@@ -71,6 +73,8 @@ export interface AgentToolView {
   preparing?: boolean;
   executionTarget?: "desktop" | "cloud";
   awaitingApproval?: boolean;
+  approval?: ExecutionState["question"];
+  approvalAnswer?: string;
   id: string;
   name: string;
   label: string;

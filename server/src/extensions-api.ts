@@ -166,8 +166,8 @@ export class ExtensionsController {
       valid(z.object({ query: str(500) }), body).query,
     );
   }
-  @Post("web/read") read(@Body() body: unknown) {
-    return this.web.read(valid(z.object({ url: z.url().max(2000) }), body).url);
+  @Post("web/read") read(@Req() req: Request, @Body() body: unknown) {
+    return this.web.read(req.user.id, valid(z.object({ url: z.url().max(2000) }), body).url);
   }
   @Get("files/:id/preview") async preview(
     @Req() req: Request,

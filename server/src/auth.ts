@@ -51,7 +51,6 @@ export class AuthService {
     email: string,
     password: string,
     name: string,
-    inviteToken?: string,
   ) {
     const salt = randomBytes(16).toString("hex");
     const passwordHash =
@@ -63,17 +62,7 @@ export class AuthService {
       const count = Number(
         (await tx.query("SELECT count(*) AS n FROM users")).rows[0].n,
       );
-      const invite = inviteToken
-        ? (
-            await tx.query(
-              "SELECT * FROM team_invites WHERE token_hash=$1 AND used_at IS NULL AND expires>now() FOR UPDATE",
-              [hash(inviteToken)],
-            )
-          ).rows[0]
-        : undefined;
-      if (inviteToken && (!invite || invite.email !== email.toLowerCase()))
-        throw new BadRequestException("邀请无效、已过期或与注册邮箱不匹配");
-      if (count && !this.config.registration && !invite)
+      if (count && !this.config.registration)
         throw new ForbiddenException("注册已关闭，请联系管理员");
       if (
         (await tx.query("SELECT id FROM users WHERE email=$1", [email])).rows
@@ -87,19 +76,6 @@ export class AuthService {
         )
       ).rows[0] as User;
       await ensureDefaultWorkspace(tx, user.id);
-      if (invite) {
-        await tx.query(
-          "INSERT INTO team_members(team_id,user_id,role) VALUES($1,$2,$3)",
-          [invite.team_id, user.id, invite.role],
-        );
-        await tx.query("UPDATE team_invites SET used_at=now() WHERE id=$1", [
-          invite.id,
-        ]);
-        await tx.query(
-          "INSERT INTO audit_log(owner_id,action,resource_id) VALUES($1,'team.join',$2)",
-          [user.id, invite.team_id],
-        );
-      }
       return user;
     });
   }
@@ -196,7 +172,6 @@ export class AuthService {
       if (!timingSafeEqual(Buffer.from(candidate, "hex"), Buffer.from(expected, "hex")) || !user?.recovery_hash) throw new UnauthorizedException("邮箱或恢复码不正确");
       await tx.query("UPDATE users SET password_hash=$2,recovery_hash=NULL WHERE id=$1", [user.id, passwordHash]);
       await tx.query("DELETE FROM sessions WHERE user_id=$1", [user.id]);
-      await tx.query("INSERT INTO audit_log(owner_id,action) VALUES($1,'account.recovered')", [user.id]);
     });
     return { ok: true };
   }

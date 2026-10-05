@@ -196,23 +196,6 @@
   transform: translateX(10px) !important;
   background: var(--wb-on-primary) !important;
 }
-.permission-confirm-note {
-  font-size: 13px;
-  line-height: 22px;
-  color: var(--wb-secondary);
-}
-.permission-acknowledge {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin-top: 18px;
-  font-size: 13px;
-  line-height: 20px;
-}
-.permission-acknowledge input {
-  margin-top: 3px;
-  accent-color: var(--wb-primary);
-}
 .workspace-create-form {
   display: grid;
   gap: 12px;
@@ -283,3 +266,5 @@
     transition: none;
   }
 }
+.selected-model-id { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-trigger:disabled { cursor: default; }

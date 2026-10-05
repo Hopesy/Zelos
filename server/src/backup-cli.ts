@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir, lstat } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { createBackup, inspectBackup, restoreBackup } from "./backup.js";
+import { runtimeConfiguration } from './bootstrap.js';
 const [command, archive] = process.argv.slice(2),
   passphrase = process.env.ZELOS_BACKUP_PASSPHRASE || "";
 try {
@@ -9,7 +10,7 @@ try {
       "用法：backup create|verify|restore <备份文件>，设置 DATA_DIR、DATABASE_URL 和 ZELOS_BACKUP_PASSPHRASE",
     );
   const path = resolve(archive),
-    dataDir = resolve(process.env.DATA_DIR || "./data"),
+    dataDir = runtimeConfiguration.dataDir,
     databaseUrl = process.env.DATABASE_URL || "";
   if (command === "create") {
     if (

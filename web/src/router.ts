@@ -7,10 +7,6 @@ export const router = createRouter({
     { path: "/share/:token", component: () => import("./pages/SharedArtifactPage.vue") },
     {path:"/tools",component:()=>import("./pages/ToolsPage.vue")},
     { path: "/", component: () => import("./pages/HomePage.vue") },
-    {
-      path: "/assistant",
-      component: () => import("./pages/AssistantPage.vue"),
-    },
     { path: "/projects", component: () => import("./pages/ProjectsPage.vue") },
     {
       path: "/projects/:id",
@@ -37,10 +33,7 @@ export const router = createRouter({
       path: "/inspiration",
       component: () => import("./pages/InspirationPage.vue"),
     },
-    {
-      path: "/integration/:service",
-      component: () => import("./pages/IntegrationPage.vue"),
-    },
+    { path: "/settings/help", redirect: "/settings/general" },
     {
       path: "/settings/:section?",
       component: () => import("./pages/SettingsPage.vue"),

@@ -25,7 +25,7 @@ test('one-use account recovery and permission-scoped document indexing', { timeo
       const code2 = (await api(owner,'POST','/auth/recovery-code',{password:'Index-test-only-2026'})).data.code;
       const row = await app.get(Database).one('SELECT recovery_hash FROM users WHERE id=$1',[owner.data.id]);
       assert.ok(row.recovery_hash && !row.recovery_hash.includes(code2));
-      assert.ok(!JSON.stringify((await api(owner,'GET','/account/export')).data).includes('recovery_hash'));
+      assert.ok(!JSON.stringify((await api(owner,'GET','/auth/me')).data).includes('recovery_hash'));
       const body = code => ({email:'owner@index.test',code,password:'New-index-test-2026'});
       assert.equal((await api(null,'POST','/auth/recover',body(code1))).status,401);
       const results = await Promise.all([api(null,'POST','/auth/recover',body(code2)),api(null,'POST','/auth/recover',body(code2))]);

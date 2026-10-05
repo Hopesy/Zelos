@@ -7,7 +7,7 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Type } from 'typebox';
-import { createReadToolDefinition, createEditToolDefinition } from '@earendil-works/pi-coding-agent';
+import { createReadToolDefinition, createEditToolDefinition, createBashToolDefinition } from '@earendil-works/pi-coding-agent';
 
 // Resolve Pi's actual nested dependency, rather than accidentally testing a
 // separately installed version of pi-agent-core. No provider/network is used.
@@ -49,6 +49,16 @@ test('Pi defaults to parallel execution but commits tool results in call order',
   assert.deepEqual(order, ['first:start', 'second:start', 'second:end', 'first:end']);
   assert.deepEqual(output.events.filter(e => e.type === 'tool_execution_end').map(e => e.toolCallId), ['second', 'first']);
   assert.deepEqual(output.results.map(e => e.toolCallId), ['first', 'second']);
+});
+
+test('native nonzero shell results mark streamed events and model history as errors', async () => {
+  const shell = createBashToolDefinition(tmpdir(), { exposeSessionEnvironment: false, operations: {
+    exec: async (_command, _cwd, { onData }) => { onData(Buffer.from('failed command')); return { exitCode: 2 }; },
+  } });
+  const observed = await run([shell], [call('bash', { command: 'fixture' })]);
+  assert.equal(observed.results[0].isError, true);
+  assert.equal(observed.events.find(event => event.type === 'tool_execution_end').isError, true);
+  assert.match(observed.results[0].content[0].text, /Command exited with code 2/);
 });
 
 test('one sequential tool forces the entire batch to execute in call order', async () => {

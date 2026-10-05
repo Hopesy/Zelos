@@ -1,31 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useZelos, type Task, type Workspace } from '@/stores/zelos';
+import { useZelos } from '@/stores/zelos';
+import { taskDirectories, type TaskDirectory as Group } from '@/lib/task-directories';
 import { canUseWorkspace } from '@/lib/workspaces';
 import { statusLabel } from '@/lib/api';
+import WorkspaceDirectory from './workspaces/WorkspaceDirectory.vue';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 const zelos = useZelos(), route = useRoute(), router = useRouter();
-const collapsed = ref(new Set<string>()), paths = ref<Record<string, string>>({});
-type Group = { id: string; name: string; workspace?: Workspace; tasks: Task[] };
-const groups = computed(() => {
-  const spaces = new Map(zelos.workspaces.map(space => [space.id, space]));
-  const grouped = new Map<string, Group>();
-  for (const task of zelos.tasks) {
-    const id = task.workspace_id || 'legacy';
-    if (!grouped.has(id)) {
-      const workspace = spaces.get(id) || task.workspace || undefined;
-      grouped.set(id, { id, workspace, name: workspace?.name || (id === 'legacy' ? '历史任务' : '工作空间不可用'), tasks: [] });
-    }
-    grouped.get(id)!.tasks.push(task);
-  }
-  return [...grouped.values()];
-});
-const activeGroup = computed(() => groups.value.find(group => group.tasks.some(task => task.id === route.params.id))?.id);
-watch([() => route.params.id, activeGroup], () => {
-  if (activeGroup.value) collapsed.value.delete(activeGroup.value);
-}, { immediate: true });
-watch(() => zelos.user?.id, () => { collapsed.value.clear(); paths.value = {}; });
+const expanded = ref(new Set<string>()), paths = ref<Record<string, string>>({});
+const view = ref('active');
+const groups = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,view.value));
+const archivedCount = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,'archived').length);
+const activeCount = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,'active').length);
+watch(() => zelos.user?.id, () => { expanded.value.clear(); paths.value = {}; view.value='active'; });
 watch(() => [zelos.user?.id, zelos.workspaces.filter(space => space.execution_target === 'desktop').map(space => space.id).join(',')], async () => {
   paths.value = {};
   const owner = zelos.user?.id;
@@ -36,8 +25,8 @@ watch(() => [zelos.user?.id, zelos.workspaces.filter(space => space.execution_ta
   } catch { /* A directory label does not require an online executor. */ }
 }, { immediate: true });
 function toggle(id: string) {
-  if (collapsed.value.has(id)) collapsed.value.delete(id);
-  else collapsed.value.add(id);
+  if (expanded.value.has(id)) expanded.value.delete(id);
+  else expanded.value.add(id);
 }
 function title(group: Group) {
   return group.id === 'legacy' ? '早期任务各自保存文件，尚未归入工作空间' : [group.name, group.workspace?.execution_target === 'desktop' ? '本地文件夹' : '云端工作空间', paths.value[group.id]].filter(Boolean).join('\n');
@@ -49,21 +38,37 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 </script>
 
 <template>
+  <div class="task-label">
+    <span>{{ view==='archived' ? '已归档项目' : '任务' }} ({{ groups.length }})</span>
+    <DropdownMenu>
+      <DropdownMenuTrigger as-child><button type="button" class="task-filter" aria-label="筛选项目" :title="view==='archived' ? '已归档项目' : '当前项目'"><Icon :name="view==='archived' ? 'Archive' : 'ListFilter'" :size="14" /></button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuRadioGroup v-model="view"><DropdownMenuRadioItem value="active"><Icon name="Folder" :size="14" />当前项目 <small>{{ activeCount }}</small></DropdownMenuRadioItem><DropdownMenuRadioItem value="archived"><Icon name="Archive" :size="14" />已归档项目 <small>{{ archivedCount }}</small></DropdownMenuRadioItem></DropdownMenuRadioGroup>
+        <DropdownMenuItem @select="router.push('/workspaces')"><Icon name="Trash2" :size="14" />管理工作空间与回收站</DropdownMenuItem>
+        <DropdownMenuSeparator /><DropdownMenuItem @select="zelos.openSearch('任务')"><Icon name="Search" :size="14" />搜索任务</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>
+  <p v-if="!groups.length" class="task-list-empty">{{ view==='archived' ? '暂无已归档项目' : '暂无当前项目' }}</p>
   <section v-for="group in groups" :key="group.id" class="task-directory">
-    <div class="directory-heading">
-      <button class="directory-toggle" :aria-expanded="!collapsed.has(group.id)" :aria-controls="'directory-' + group.id" :title="title(group)" @click="toggle(group.id)">
-        <Icon name="ChevronRight" :size="11" class="directory-chevron" :class="{ expanded: !collapsed.has(group.id) }" />
-        <Icon :name="group.id === 'legacy' ? 'History' : group.workspace?.execution_target === 'desktop' ? 'Folder' : 'Cloud'" :size="14" />
+    <WorkspaceDirectory v-if="group.workspace" :workspace="group.workspace" :count="group.tasks.length" :expanded="expanded.has(group.id)" :path="paths[group.id]" @toggle="toggle(group.id)" @create="create(group)" />
+    <div v-else class="directory-heading">
+      <button class="directory-toggle" :aria-expanded="expanded.has(group.id)" :aria-controls="'directory-' + group.id" :title="title(group)" @click="toggle(group.id)">
+        <Icon name="ChevronRight" :size="11" class="directory-chevron" :class="{ expanded: expanded.has(group.id) }" />
+        <Icon :name="group.id === 'legacy' ? 'History' : 'Folder'" :size="14" />
         <span>{{ group.name }}</span><small>{{ group.tasks.length }}</small>
       </button>
       <button v-if="canCreate(group)" class="directory-new" :aria-label="'在' + group.name + '中新建聊天'" title="新聊天" @click="create(group)"><Icon name="Plus" :size="13" /></button>
     </div>
-    <div v-show="!collapsed.has(group.id)" :id="'directory-' + group.id" class="directory-tasks">
-      <RouterLink v-for="task in group.tasks" :key="task.id" :to="'/task/' + task.id" class="side-task directory-task" :class="{ active: route.params.id === task.id }" :title="task.title">
-        <span class="task-name">{{ task.title }}</span>
-        <span v-if="task.status === 'running' || task.status === 'queued'" class="task-running" :class="{ queued: task.status === 'queued' }" :aria-label="statusLabel(task.status)" :title="statusLabel(task.status)" />
-      </RouterLink>
+    <div v-show="expanded.has(group.id)" :id="'directory-' + group.id" class="directory-tasks">
+      <div v-for="task in group.tasks" :key="task.id" class="directory-task-row" :class="{active:route.params.id===task.id}">
+        <RouterLink :to="'/task/' + task.id" class="side-task directory-task" :title="task.title">
+          <span class="task-name">{{ task.title }}</span>
+          <span v-if="task.status === 'running' || task.status === 'queued'" class="task-running" :class="{ queued: task.status === 'queued' }" :aria-label="statusLabel(task.status)" :title="statusLabel(task.status)" />
+        </RouterLink>
+      </div>
     </div>
+    <p v-if="expanded.has(group.id) && !group.tasks.length" class="directory-empty">暂无聊天记录</p>
   </section>
 </template>
 
@@ -80,8 +85,12 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 .directory-new { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 5px; color: var(--wb-secondary); opacity: 0; }
 .directory-heading:hover .directory-new, .directory-heading:focus-within .directory-new { opacity: 1; }
 .directory-new:hover { background: var(--wb-selected); color: var(--wb-text); }
-.directory-task { margin: 1px 5px; padding: 6px 9px 6px 31px; gap: 8px; color: var(--wb-secondary); font-size: 12px; min-width: 0; }
-.directory-task.active { background: var(--wb-selected); color: var(--wb-text); }
+.directory-task-row { display:flex; align-items:center; margin:1px 5px; border-radius:6px; padding-right:3px; }
+.directory-task-row:hover,.directory-task-row:focus-within,.directory-task-row.active { background:var(--wb-selected); }
+.directory-task { flex:1; padding:6px 4px 6px 31px; gap:8px; color:var(--wb-secondary); font-size:12px; min-width:0; background:transparent; }
+.directory-task-row.active .directory-task { color:var(--wb-text); }
+.directory-empty { padding:7px 12px 7px 40px; font-size:11px; color:var(--wb-tertiary); }
+.task-filter { display:grid; place-items:center; width:24px; height:24px; border-radius:5px; }.task-filter:hover,.task-filter[data-state="open"] { background:var(--wb-hover); color:var(--wb-text); }.task-list-empty { padding:5px 12px 12px; color:var(--wb-tertiary); font-size:11px; }.task-filter:focus-visible { outline:2px solid var(--wb-brand); outline-offset:1px; }
 .task-name { flex: 1; min-width: 0; }
 .task-running { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--z-success); animation: task-breathe 1.8s ease-in-out infinite; }
 .task-running.queued { background: var(--wb-tertiary); animation: none; }

@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import type { Workspace } from '@/stores/zelos';
-import { canUseWorkspace, workspaceState } from '@/lib/workspaces';
+import { canUseWorkspace, workspaceState, workspaceConnection } from '@/lib/workspaces';
+import { useZelos } from '@/stores/zelos';
 import { formatDate } from '@/lib/api';
 defineProps<{ workspace: Workspace; busy?: boolean }>();
+const zelos = useZelos();
+const connection = (space: Workspace) => workspaceConnection(space, zelos.executionStatus);
 defineEmits<{ action: [kind: 'rename' | 'archive' | 'trash' | 'restore' | 'use' | 'related'] }>();
 </script>
 <template>
   <article class="space-card">
-    <header><span class="space-icon"><Icon :name="workspace.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="23" /></span><div class="space-name"><h3>{{ workspace.name }}<small v-if="workspace.is_default" class="default-badge">默认</small></h3><p>{{ workspace.execution_target === 'desktop' ? '本机目录' : '云端工作空间' }}<span v-if="workspace.execution_target === 'desktop' && workspace.device_id" class="device-dot" :class="{online:workspace.online}" />{{ workspace.execution_target === 'desktop' && workspace.device_id ? (workspace.online ? '设备在线' : '设备离线') : '' }}</p></div><span class="space-state" :class="{inactive:!canUseWorkspace(workspace)}">{{ workspaceState(workspace) }}</span></header>
+    <header><span class="space-icon"><Icon :name="workspace.execution_target === 'desktop' ? 'Folder' : 'Cloud'" :size="23" /></span><div class="space-name"><h3>{{ workspace.name }}<small v-if="workspace.is_default" class="default-badge">默认</small></h3><p>{{ workspace.execution_target === 'desktop' ? '本地空间' : '云端空间' }}<span v-if="workspace.execution_target === 'desktop' && !connection(workspace).online">{{ connection(workspace).label }}</span></p></div><span class="space-state" :class="{inactive:!canUseWorkspace(workspace)}">{{ workspaceState(workspace) }}</span></header>
     <button class="relations" :disabled="busy" @click="$emit('action','related')"><span><b>{{ workspace.task_count || 0 }}</b> 历史任务</span><span><b>{{ workspace.enabled_schedules || 0 }} / {{ workspace.schedule_count || 0 }}</b> 已启用定时任务</span><Icon name="ChevronRight" :size="14" /></button>
     <p v-if="workspace.active_tasks || workspace.active_jobs" class="space-running"><Icon name="LoaderCircle" :size="13" />{{ workspace.active_tasks || 0 }} 个任务、{{ workspace.active_jobs || 0 }} 个工具作业执行中或排队中</p>
     <p v-else class="space-time">{{ workspace.deleted_at ? '移入回收站' : workspace.archived_at ? '归档于' : '创建于' }} {{ formatDate(workspace.deleted_at || workspace.archived_at || workspace.created) }}</p>

@@ -69,7 +69,7 @@
   font-variant-numeric: tabular-nums;
 }
 .tool-state svg {
-  color: var(--z-success);
+  color: inherit;
 }
 .waiting .tool-state svg {
   color: var(--wb-secondary);
@@ -97,10 +97,18 @@
 }
 .tool-chevron {
   color: var(--wb-tertiary);
-  transition: transform 220ms var(--wb-ease-out);
+  opacity: 0;
+  transition: opacity 140ms ease, transform 220ms var(--wb-ease-out);
+}
+.tool-row:hover .tool-chevron,
+.tool-row:focus-visible .tool-chevron {
+  opacity: 1;
 }
 .expanded .tool-chevron {
   transform: rotate(90deg);
+}
+@media (hover: none) {
+  .tool-chevron { opacity: 1; }
 }
 .tool-detail-collapse {
   display: grid;
@@ -253,4 +261,4 @@
     transition: none !important;
   }
 }
-.tool-device-label { margin-left: 7px; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted-foreground); font-size: 10px; font-weight: 400; }
+.tool-location { margin-left: auto; align-self: center; color: var(--muted-foreground); font-size: 11px; }

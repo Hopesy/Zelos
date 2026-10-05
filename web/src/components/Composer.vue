@@ -1,11 +1,14 @@
 ﻿<script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { useZelos, type PermissionMode, type Workspace } from "@/stores/zelos";
-import { workspaceIssue } from "@/lib/workspaces";
+import { workspaceIssue, needsLocalFolder } from "@/lib/workspaces";
 import ComposerFooter from "./composer/ComposerFooter.vue";
 import ResourceCommands from "./composer/ResourceCommands.vue";
+import TemplateDraftInput from './composer/TemplateDraftInput.vue';
+import { appendTemplate, type TaskScene, type SceneSelection } from '@/lib/task-scenes';
 import VoiceInput from "./VoiceInput.vue";
+import ModelPicker from "./composer/ModelPicker.vue";
 import AttachmentPicker from "./AttachmentPicker.vue";
 import { fileFormat } from "@/lib/files";
 import {
@@ -23,11 +26,18 @@ const props = withDefaults(
     project?: boolean;
     projectId?: string;
     disabled?: boolean;
+    running?: boolean;
+    stopping?: boolean;
     scheduled?: boolean;
     workspaceId?: string | null;
     workspace?: Workspace | null;
     taskId?: string;
+    model?: string;
     permissionMode?: PermissionMode;
+    homeTemplates?: boolean;
+    scene?: TaskScene;
+    sceneSelection?: SceneSelection;
+    templatePreview?: string;
   }>(),
   {
     placeholder: "今天帮你做些什么？ @ 添加上下文，/调用技能与指令",
@@ -35,24 +45,29 @@ const props = withDefaults(
   },
 );
 const emit = defineEmits<{
+  stop: [];
+  clearScene: [];
+  clearPreview: [];
+  busyChange: [value: boolean];
   submit: [
     value: string,
     fileIds: string[],
     done: (success: boolean) => void,
-    options: { permissionMode: PermissionMode },
+    options: { permissionMode: PermissionMode; model?: string },
   ];
 }>();
 const zelos = useZelos(),
   router = useRouter(),
   prompt = ref(props.initial),
   contextOpen = ref(false),
-  modelOpen = ref(false),
   permission = ref<PermissionMode>(props.permissionMode || "default"),
   attachmentIds = ref<string[]>([]),
   pickerOpen = ref(false),
   uploadProgress = ref(""),
   busy = ref(false),
   fileInput = ref<HTMLInputElement | null>(null);
+const templateInput = ref<InstanceType<typeof TemplateDraftInput> | null>(null);
+watch(busy, value => emit('busyChange',value));
 const attachments = computed(() =>
   attachmentIds.value
     .map((id) => zelos.files.find((file) => file.id === id))
@@ -69,11 +84,13 @@ watch(
     }
   },
 );
-const models = computed(() =>
-  zelos.modelConfig.configured
-    ? [[zelos.modelConfig.model, "已配置的模型服务", ""]]
-    : [],
-);
+const models = computed(() => zelos.modelConfig.configured ? zelos.modelConfig.modelIds : []);
+const selectedModel = ref("");
+watch([() => props.taskId, () => props.model, () => models.value.join('\u0000')], () => {
+  selectedModel.value = [props.model, selectedModel.value, zelos.settings.model, zelos.modelConfig.model]
+    .find(id => id && models.value.includes(id)) || "";
+}, { immediate: true });
+watch(() => zelos.user?.id, () => { selectedModel.value = ""; });
 const workspaceId = computed({
   get: () =>
     props.embedded ? props.workspaceId || "" : zelos.composerWorkspaceId,
@@ -82,7 +99,13 @@ const workspaceId = computed({
   },
 });
 const selectedWorkspace = computed(() => zelos.workspaces.find(space => space.id === workspaceId.value) || props.workspace);
-const workspaceError = computed(() => workspaceId.value && !selectedWorkspace.value ? '所选工作空间不可用，请重新选择。' : workspaceIssue(selectedWorkspace.value || undefined));
+const workspaceError = computed(() => workspaceId.value && !selectedWorkspace.value ? '所选工作空间不可用，请重新选择。' : workspaceIssue(selectedWorkspace.value || undefined, zelos.executionStatus));
+const missingLocalFolder = computed(() => needsLocalFolder(selectedWorkspace.value || undefined, zelos.executionStatus));
+const localRetry = computed(() => selectedWorkspace.value?.execution_target === 'desktop' && ['error', 'disconnected', 'revoked'].includes(zelos.executionStatus?.phase || ''));
+async function prepareLocalFolder() {
+  try { await zelos.chooseLocalWorkspace(workspaceId.value); }
+  catch (error) { zelos.fail(error); }
+}
 watch(
   () => props.permissionMode,
   (value) => {
@@ -90,10 +113,11 @@ watch(
   },
 );
 const canSend = computed(
-  () => Boolean(prompt.value.trim()) && !busy.value && !props.disabled && !workspaceError.value,
+  () => Boolean(prompt.value.trim()) && !busy.value && !props.disabled && !props.running && !props.stopping && !workspaceError.value,
 );
 async function send() {
   if (!canSend.value) return;
+  emit('clearPreview');
   if (!zelos.authenticated) {
     zelos.requestLogin();
     return;
@@ -109,6 +133,7 @@ async function send() {
       const success = await new Promise<boolean>((done) =>
         emit("submit", prompt.value, ids, done, {
           permissionMode: permission.value,
+          model: selectedModel.value || undefined,
         }),
       );
       if (!success) return;
@@ -120,6 +145,8 @@ async function send() {
         {
           workspaceId: workspaceId.value || undefined,
           permissionMode: permission.value,
+          model: selectedModel.value || undefined,
+          ...(props.sceneSelection ? { scene: props.sceneSelection } : {}),
         },
       );
       await router.push("/task/" + id);
@@ -189,6 +216,12 @@ defineExpose({
   attach(id: string) { if (!attachmentIds.value.includes(id) && attachmentIds.value.length < 10) attachmentIds.value.push(id); },
   setPrompt: (value: string) => (prompt.value = value),
   getPrompt: () => prompt.value,
+  async applyTemplate(value: string) {
+    if (busy.value || props.disabled) return;
+    emit('clearPreview');
+    if (prompt.value !== value && !prompt.value.endsWith('\n\n'+value)) prompt.value = appendTemplate(prompt.value,value);
+    await nextTick(); templateInput.value?.focus();
+  },
 });
 </script>
 <template>
@@ -200,10 +233,12 @@ defineExpose({
         embedded,
         'project-input': project,
         'scheduled-input': scheduled,
+        'template-composer': homeTemplates,
       },
     ]"
   >
     <div class="composer-card">
+      <div v-if="scene" class="composer-scene"><span><Icon :name="scene.icon" :size="14" />{{ scene.name }}<button type="button" :disabled="busy || disabled" :aria-label="'移除场景 '+scene.name" @click="emit('clearScene')"><Icon name="X" :size="12" /></button></span></div>
       <div v-if="attachments.length" class="composer-attachments">
         <div v-for="file in attachments" :key="file.id" class="attachment-chip">
           <span class="attachment-format">{{ fileFormat(file.name) }}</span
@@ -222,7 +257,8 @@ defineExpose({
       <p v-if="uploadProgress" class="composer-upload-status" role="status">
         {{ uploadProgress }}
       </p>
-      <Textarea
+      <TemplateDraftInput v-if="homeTemplates" ref="templateInput" v-model="prompt" :preview="templatePreview" :placeholder="placeholder" :disabled="busy || disabled" @dismiss-preview="emit('clearPreview')" @keydown="handleKeys" />
+      <Textarea v-else
         v-model="prompt"
         aria-label="任务内容"
         :placeholder="placeholder"
@@ -320,71 +356,7 @@ defineExpose({
         >
         <div class="flex-1" />
         <slot name="before-model" />
-        <Popover v-model:open="modelOpen"
-          ><PopoverTrigger as-child
-            ><button class="model-trigger" aria-label="选择模型">
-              <Icon v-if="scheduled" name="Sparkles" /><BrandMark
-                v-else
-                :size="17"
-              />{{ zelos.settings.model
-              }}<Icon name="ChevronDown" :size="10" /></button></PopoverTrigger
-          ><PopoverContent
-            side="top"
-            align="end"
-            :side-offset="6"
-            class="wb-popover model-menu"
-          >
-            <div class="model-max">
-              <span
-                ><b>模型服务</b
-                ><small>{{
-                  zelos.modelConfig.configured
-                    ? "任务使用以下模型执行"
-                    : "请先配置模型和 API Key"
-                }}</small></span
-              >
-            </div>
-            <button
-              v-for="model in models"
-              :key="model[0]"
-              class="model-item"
-              @click="
-                zelos.settings.model = model[0]!;
-                modelOpen = false;
-              "
-            >
-              <span class="model-logo">{{
-                model[0]?.startsWith("Hy")
-                  ? "H"
-                  : model[0]?.startsWith("Deep")
-                    ? "D"
-                    : "Z"
-              }}</span
-              ><span
-                ><b>{{ model[0] }}</b
-                ><small>{{ model[1] }}</small></span
-              ><span class="model-rate">{{ model[2] }}</span
-              ><Icon
-                v-if="zelos.settings.model === model[0]"
-                name="Check"
-                class="brand"
-              />
-            </button>
-            <div class="menu-line" />
-            <button
-              class="model-config"
-              @click="
-                modelOpen = false;
-                zelos.openSettings('models');
-              "
-            >
-              <Icon name="SlidersHorizontal" />配置模型<Icon
-                name="ChevronRight"
-                :size="12"
-                class="ml-auto"
-              />
-            </button> </PopoverContent
-        ></Popover>
+        <ModelPicker v-model="selectedModel" :disabled="busy || running || stopping || disabled" :scheduled="scheduled" />
         <VoiceInput
           v-if="!scheduled"
           :disabled="busy || disabled"
@@ -392,13 +364,18 @@ defineExpose({
         />
         <button
           v-if="!scheduled"
-          :disabled="!canSend"
+          type="button"
+          :disabled="running ? stopping : !canSend"
           class="send-button"
-          aria-label="发送任务"
-          :title="workspaceError || '发送任务'"
-          @click="send"
+          :aria-label="running ? (stopping ? '正在暂停' : '暂停执行') : '发送任务'"
+          :aria-busy="stopping || busy"
+          :title="running ? (stopping ? '正在暂停…' : '暂停执行') : (workspaceError || '发送任务')"
+          @click="running ? emit('stop') : send()"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <svg v-if="running" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+          </svg>
+          <svg v-else width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M10.55 4.05a1.6 1.6 0 0 1 2.9 0l7.15 14.3a1.15 1.15 0 0 1-1.53 1.55L12 16.5 4.93 19.9a1.15 1.15 0 0 1-1.53-1.55z"
               fill="currentColor"
@@ -412,11 +389,11 @@ defineExpose({
       :key="zelos.user?.id || 'guest'"
       v-model:workspace-id="workspaceId"
       v-model:permission-mode="permission"
-      :disabled="busy || disabled"
+      :disabled="busy || disabled || running"
       :locked="embedded"
       :workspace="selectedWorkspace"
     />
-    <p v-if="workspaceError && !scheduled" class="composer-workspace-notice" role="status">{{ workspaceError }}</p>
+    <p v-if="workspaceError && !scheduled" class="composer-workspace-notice" role="status">{{ workspaceError }} <button v-if="missingLocalFolder && !running" class="underline" type="button" @click="prepareLocalFolder">选择本地文件夹</button><button v-else-if="localRetry && !running" class="underline" type="button" @click="zelos.connectDesktop(true)">重试</button></p>
   </div>
   <AttachmentPicker
     v-model:open="pickerOpen"
@@ -425,5 +402,11 @@ defineExpose({
   />
 </template>
 <style scoped>
+.template-composer .composer-card { height: auto; min-height: 142px; }
+.template-composer .composer-tools,.template-composer .composer-scene { flex-shrink: 0; }
 .composer-workspace-notice { margin: 6px 14px 0; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }
+.composer-scene { display: flex; padding: 12px 16px 0; }
+.composer-scene > span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 7px 4px 9px; border-radius: 7px; background: var(--wb-panel); border: 1px solid var(--wb-line); font-size: 12px; color: var(--wb-secondary); }
+.composer-scene button { display: grid; place-items: center; padding: 3px; border-radius: 4px; }
+.composer-scene button:hover { background: var(--z-hover-soft); }
 </style>

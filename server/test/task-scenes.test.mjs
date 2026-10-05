@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve, relative, isAbsolute } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
+import { taskScenes, resolveScene, sceneExecutionContext, matchingSceneSkills } from '../dist/task-scenes.js';
+
+test('scene catalog has complete usable templates and only matches explicit skill identities',()=>{
+  assert.equal(taskScenes.length,24);assert.equal(taskScenes.reduce((total,scene)=>total+scene.templates.length,0),94);
+  assert.equal(new Set(taskScenes.map(scene=>scene.id)).size,taskScenes.length);
+  for(const scene of taskScenes) {
+    assert.ok(scene.templates.length>=3);
+    assert.equal(new Set(scene.templates.map(item=>item.id)).size,scene.templates.length);
+    for(const item of scene.templates)assert.ok(item.prompt.length>80 && item.prompt.length<=32000);
+  }
+  const scene=resolveScene({id:'documents',templateId:'markdown-pdf'});
+  assert.deepEqual(matchingSceneSkills(scene,['documents:documents','pdf','pdf-pretender','disabled-other']),['documents:documents','pdf']);
+  const context=sceneExecutionContext(scene,['pdf']);
+  assert.match(context,/MD 转 PDF/);assert.match(context,/以用户实际发送的正文/);assert.match(context,/可用技能：pdf/);assert.doesNotMatch(context,/可用技能：.*documents/);
+  assert.match(sceneExecutionContext(scene,[]),/未匹配到已启用/);
+  assert.equal(sceneExecutionContext(null,[]),'');
+  assert.throws(()=>resolveScene({id:'missing'}));assert.throws(()=>resolveScene({id:'documents',templateId:'dcf'}));
+});
+
+test('selected scene reaches actual model requests and survives a follow-up', {timeout:45000}, async()=>{
+  const directory=await mkdtemp(join(tmpdir(),'zelos-scenes-runtime-')),seen=[];
+  const remote=createServer(async(req,res)=>{
+    let raw='';for await(const part of req)raw+=part;
+    seen.push(JSON.parse(raw));res.writeHead(200,{'Content-Type':'text/event-stream'});
+    res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',content:'已收到当前正文。'},finish_reason:'stop'}],usage:{prompt_tokens:20,completion_tokens:10,total_tokens:30}})}\n\ndata: [DONE]\n\n`);
+  });
+  await new Promise(done=>remote.listen(0,'127.0.0.1',done));
+  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_API_KEY:'fixture',AGENT_MODEL:'fixture',AGENT_PROVIDER:'openai-completions',AGENT_BASE_URL:`http://127.0.0.1:${remote.address().port}/v1`,AGENT_HEADERS_JSON:'{}',PI_OFFLINE:'1'});
+  const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js');
+  const app=await createApp(true),server=app.getHttpAdapter().getInstance(),db=app.get(Database);
+  let cookie='';
+  const api=(method,path,payload)=>server.inject({method,url:'/api'+path,payload,headers:cookie?{cookie}:{}});
+  const completed=async id=>{for(let n=0;n<250;n++){const value=(await api('GET','/tasks/'+id)).json();if(!['queued','running'].includes(value.status))return value;await delay(50);}throw Error('Scene task did not finish');};
+  try {
+    const registration=await api('POST','/auth/register',{email:'runtime@scenes.test',password:randomUUID(),name:'Runtime'});cookie=registration.cookies.map(c=>c.name+'='+c.value).join('; ');
+    for(const [name,enabled] of [['documents',true],['pdf',false]])await db.query('INSERT INTO skills(id,owner_id,name,instructions,kind,enabled) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),registration.json().id,name,'Fixture '+name,'skill',enabled]);
+    const created=await api('POST','/tasks',{prompt:'只解释排版，不生成任何文件。',scene:{id:'documents',templateId:'markdown-pdf'}});assert.equal(created.statusCode,201,created.body);
+    let task=await completed(created.json().id);assert.equal(task.status,'completed',task.error);
+    const system=JSON.stringify(seen[0].messages.filter(m=>['system','developer'].includes(m.role)));
+    assert.match(system,/用户选择的工作场景：文档处理/);assert.match(system,/参考模板：MD 转 PDF/);assert.match(system,/可用技能：documents/);assert.doesNotMatch(system,/可用技能：[^。]*pdf/);
+    assert.ok(seen[0].messages.some(m=>m.role==='user'&&JSON.stringify(m.content).includes('只解释排版')));
+    assert.deepEqual(task.events.find(e=>e.type==='scene_ready').data.skills,['documents']);
+    assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'继续解释字体选择。'})).statusCode,201);
+    task=await completed(task.id);assert.equal(task.status,'completed',task.error);
+    assert.match(JSON.stringify(seen.at(-1).messages),/用户选择的工作场景：文档处理/);
+    assert.match(JSON.stringify(seen.at(-1).messages),/继续解释字体选择/);
+  } finally {
+    await app.close();remote.closeAllConnections();await new Promise(done=>remote.close(done));
+    const inside=relative(resolve(tmpdir()),resolve(directory));if(inside.startsWith('zelos-scenes-runtime-')&&!inside.startsWith('..')&&!isAbsolute(inside))await rm(directory,{recursive:true,force:true});
+  }
+});
+
+test('task API preserves selected scene and edited text with account-scoped skills', {timeout:40000}, async()=>{
+  const directory=await mkdtemp(join(tmpdir(),'zelos-scenes-'));
+  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_API_KEY:'',AGENT_MODEL:''});
+  const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{TasksService}=await import('../dist/tasks.js'),{ModelsService}=await import('../dist/models.js');
+  const app=await createApp(true),server=app.getHttpAdapter().getInstance(),db=app.get(Database);
+  await app.get(TasksService).onModuleDestroy(); // Test persistence without scheduling any model work.
+  app.get(ModelsService).require=async()=>({});
+  let cookie='';
+  const api=(method,path,payload,auth=cookie)=>server.inject({method,url:'/api'+path,payload,headers:auth?{cookie:auth}:{}});
+  try {
+    const catalog=await api('GET','/task-scenes');assert.equal(catalog.statusCode,200);assert.equal(catalog.json().length,24);
+    assert.equal((await api('GET','/task-scenes/skills')).statusCode,401);
+    const register=await api('POST','/auth/register',{email:'scenes@zelos.test',password:randomUUID(),name:'Scenes'});cookie=register.cookies.map(c=>c.name+'='+c.value).join('; ');const owner=register.json();
+    const other=await api('POST','/auth/register',{email:'other-scenes@zelos.test',password:randomUUID(),name:'Other'},'');
+    for(const [user,name,enabled] of [[owner.id,'documents',true],[owner.id,'pdf',false],[other.json().id,'pdf',true]])await db.query('INSERT INTO skills(id,owner_id,name,instructions,kind,enabled) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),user,name,'Fixture skill','skill',enabled]);
+    const related=(await api('GET','/task-scenes/skills')).json();assert.deepEqual(related.documents,['documents']);
+    const draft='保留我的原话。请只处理附件第 2 页。',key=randomUUID();
+    const created=await api('POST','/tasks',{prompt:draft,scene:{id:'documents',templateId:'markdown-pdf'},idempotencyKey:key});assert.equal(created.statusCode,201,created.body);
+    const task=created.json();assert.equal(task.prompt,draft);assert.equal(task.scene_context.name,'文档处理');assert.equal(task.scene_context.templateId,'markdown-pdf');assert.equal(task.permission_mode,'default');
+    const detail=(await api('GET','/tasks/'+task.id)).json();assert.equal(detail.messages[0].content,draft);assert.deepEqual(detail.scene_context,task.scene_context);
+    const listed=(await api('GET','/tasks')).json();assert.equal(listed[0].scene_context.id,'documents');
+    const duplicate=(await api('POST','/tasks',{prompt:draft,scene:{id:'finance'},idempotencyKey:key})).json();assert.equal(duplicate.id,task.id);assert.equal(duplicate.scene_context.id,'documents');
+    await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[task.id]);
+    assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'继续调整版式'})).statusCode,201);
+    assert.equal((await api('GET','/tasks/'+task.id)).json().scene_context.id,'documents');
+    for(const scene of [{id:'missing'},{id:'documents',templateId:'dcf'},{id:'documents',guidance:'untrusted'}])assert.equal((await api('POST','/tasks',{prompt:'test',scene})).statusCode,400);
+    const plain=(await api('POST','/tasks',{prompt:'普通任务'})).json();assert.equal(plain.scene_context,null);
+    const unchanged=await db.rows('SELECT name,enabled FROM skills WHERE owner_id=$1 ORDER BY name',[owner.id]);assert.deepEqual(unchanged,[{name:'documents',enabled:true},{name:'pdf',enabled:false}]);
+  } finally {await app.close();const path=relative(resolve(tmpdir()),resolve(directory));if(path.startsWith('zelos-scenes-')&&!path.startsWith('..')&&!isAbsolute(path))await rm(directory,{recursive:true,force:true});}
+});

@@ -347,6 +347,9 @@ export class McpService implements OnModuleDestroy {
                 runId: context.runId,
                 workspaceId: row.workspace_id,
                 tool: "mcp_request",
+                // Agent calls pass the shared permission gate; probing is an
+                // explicit user action from connector settings.
+                authorized: true,
                 deadline: Date.now() + row.timeout_ms + 120000,
                 args: {
                   name: row.name,

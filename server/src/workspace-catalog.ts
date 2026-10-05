@@ -39,7 +39,7 @@ export function taskWorkspaceRoot(dataDir: string, task: WorkspaceScope) {
 }
 const nameSchema = z.string().trim().min(1).max(80);
 const versionSchema = z.object({ version: z.number().int().positive() });
-const fields = "id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version,is_default";
+const fields = "id,name,created,updated,execution_target,device_id,archived_at,deleted_at,pinned_at,version,is_default";
 const manifestSchema = z.array(z.string().min(1).max(220)).min(1).max(100);
 @Injectable()
 export class WorkspaceCatalog {
@@ -91,12 +91,16 @@ export class WorkspaceCatalog {
     ]);
     return { tasks, schedules, jobs };
   }
-  async change(owner: string, id: string, version: number, action: "rename" | "archive" | "trash" | "restore", name?: string) {
+  async change(owner: string, id: string, version: number, action: "rename" | "pin" | "archive" | "trash" | "restore", name?: string, pinned?: boolean) {
     return this.db.transaction(async tx => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       const row = (await tx.query(`SELECT ${fields} FROM workspace_catalog WHERE id=$1 AND owner_id=$2 FOR UPDATE`, [id, owner])).rows[0];
       if (!row) throw new NotFoundException("工作空间不存在");
       if (row.version !== version) throw new ConflictException("工作空间已被修改，请刷新后重试");
+      if (action === "pin") {
+        if (row.deleted_at) throw new ConflictException("请先从回收站恢复工作空间");
+        return (await tx.query(`UPDATE workspace_catalog SET pinned_at=CASE WHEN $3 THEN COALESCE(pinned_at,now()) ELSE NULL END,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner, pinned])).rows[0];
+      }
       if (row.is_default && (action === "archive" || action === "trash"))
         throw new ConflictException("默认工作空间始终保留，不能归档或移入回收站");
       if (action === "rename") {
@@ -173,11 +177,20 @@ export class WorkspaceCatalogController {
   @Get() list(@Req() req: Request) {
     return this.catalog.list(req.user.id);
   }
+  @Get(":id") get(@Req() req: Request, @Param("id") id: string) {
+    if (!z.uuid().safeParse(id).success) throw new BadRequestException("工作空间标识无效");
+    return this.catalog.get(req.user.id, id);
+  }
   @Get(":id/related") related(@Req() req: Request, @Param("id") id: string) { return this.catalog.related(req.user.id, id); }
   @Patch(":id") rename(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
     const value = versionSchema.extend({ name: nameSchema }).safeParse(body);
     if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException("请输入 1–80 个字符的名称与工作空间版本");
     return this.catalog.change(req.user.id, id, value.data.version, "rename", value.data.name);
+  }
+  @Post(":id/pin") pin(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
+    const value = versionSchema.extend({ pinned: z.boolean() }).strict().safeParse(body);
+    if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException("工作空间标识、版本或置顶状态无效");
+    return this.catalog.change(req.user.id, id, value.data.version, "pin", undefined, value.data.pinned);
   }
   @Post(":id/archive") archive(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) { return this.change(req, id, body, "archive"); }
   @Post(":id/restore") restore(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) { return this.change(req, id, body, "restore"); }

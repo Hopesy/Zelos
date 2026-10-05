@@ -122,8 +122,8 @@ onBeforeUnmount(() => {
       </button></PopoverTrigger
     >
     <PopoverContent
-      side="top"
-      align="end"
+      side="bottom"
+      align="start"
       :side-offset="8"
       :collision-padding="12"
       class="wb-popover notification-menu"

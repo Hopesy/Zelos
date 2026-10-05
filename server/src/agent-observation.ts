@@ -5,6 +5,7 @@ export function diagnostic(
   value: unknown,
   secrets: string[] = [],
   limit = 64000,
+  tail = false,
 ) {
   const scrub = (text: string) => {
     for (const secret of secrets.filter(Boolean))
@@ -45,8 +46,9 @@ export function diagnostic(
   const text =
     typeof safe === "string" ? safe : JSON.stringify(safe, null, 2) || "";
   return {
-    text: text.slice(0, limit),
+    text: tail ? text.slice(-limit) : text.slice(0, limit),
     truncated: text.length > limit,
+    tail: tail && text.length > limit,
     totalCharacters: text.length,
   };
 }

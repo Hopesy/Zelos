@@ -4,7 +4,8 @@ import { useRoute } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
 import JobCard from "@/components/JobCard.vue";
-import { canUseWorkspace, workspaceState } from "@/lib/workspaces";
+import OfficeEngineSettings from "@/components/OfficeEngineSettings.vue";
+import { canUseWorkspace, workspaceState, workspaceIssue, needsLocalFolder } from "@/lib/workspaces";
 const zelos = useZelos(),
   route = useRoute(),
   kind = ref(String(route.query.kind || "ocr")),
@@ -43,9 +44,13 @@ const needsFile = computed(() =>
 );
 const supportsLocal = computed(() => ["ocr", "pdf", "convert", "code"].includes(kind.value));
 const local = computed(() => supportsLocal.value && !!workspaceId.value);
+const selectedWorkspace = computed(() => zelos.workspaces.find(space => space.id === workspaceId.value));
+const localIssue = computed(() => workspaceIssue(selectedWorkspace.value, zelos.executionStatus));
+const missingFolder = computed(() => needsLocalFolder(selectedWorkspace.value, zelos.executionStatus));
+async function chooseFolder() { try { if (await zelos.chooseLocalWorkspace(workspaceId.value)) await checkLocal(); } catch (error) { zelos.fail(error); } }
 const availableFiles = computed(() => zelos.files.filter(file => !file.device_id || (local.value && file.execution_workspace_id === workspaceId.value)));
 const ready = computed(() =>
-  local.value ? !!localCapability.value?.online && (kind.value !== "convert" || localCapability.value.office)
+  local.value ? !localIssue.value && !!localCapability.value?.online && (kind.value !== "convert" || localCapability.value.office)
   : !capability.value
     ? false
     : ["code", "browser", "convert"].includes(kind.value)
@@ -61,12 +66,13 @@ async function checkLocal() {
   const token = ++capabilityVersion;
   localCapability.value = null; localError.value = "";
   if (!local.value || !zelos.authenticated) return;
+  if (localIssue.value) { localError.value = localIssue.value; return; }
   try {
     const value = await api(`/workspaces/${workspaceId.value}/capabilities`);
     if (token === capabilityVersion) localCapability.value = value;
   } catch (e) { if (token === capabilityVersion) localError.value = (e as Error).message; }
 }
-watch([workspaceId, supportsLocal, () => zelos.user?.id], () => { void checkLocal(); });
+watch([workspaceId, supportsLocal, () => zelos.user?.id, localIssue], () => { void checkLocal(); });
 watch(workspaceId, () => {
   const selected = zelos.files.find(file => file.id === fileId.value);
   if (selected?.device_id && selected.execution_workspace_id !== workspaceId.value) fileId.value = "";
@@ -165,7 +171,7 @@ async function submit() {
     });
     submissionKey = crypto.randomUUID();
     await load();
-    zelos.notify(local.value ? "作业已提交，请保持桌面端运行；代码命令需要本机确认" : "作业已提交，关闭页面仍会继续执行");
+    zelos.notify(local.value ? "作业已提交，请保持桌面端运行" : "作业已提交，关闭页面仍会继续执行");
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -195,10 +201,10 @@ async function upload(event: Event) {
         <h1>工具工作台</h1>
         <p>从资料到成果，每一步都有记录</p>
       </div>
-      <RouterLink to="/settings/mcp"><Button variant="outline"><Icon name="Blocks" />MCP 工具</Button></RouterLink>
+      <RouterLink to="/settings/mcp"><Button variant="outline"><Icon name="Network" />MCP 工具</Button></RouterLink>
       <RouterLink to="/settings/services"
         ><Button variant="outline"
-          ><Icon name="SlidersHorizontal" />配置服务</Button
+          ><Icon name="Shapes" />配置服务</Button
         ></RouterLink
       >
     </header>
@@ -223,7 +229,7 @@ async function upload(event: Event) {
             <span :class="['capability-badge', { ready }]">{{
               !zelos.authenticated
                 ? "请先登录"
-                : local ? (localError ? "连接异常" : !localCapability ? "检查设备中…" : !localCapability.online ? "设备离线" : ready ? "本机就绪" : "需要文档引擎") : !capability
+                : local ? (localIssue || localError ? "本地环境未就绪" : !localCapability ? "检查环境中…" : !localCapability.online ? "正在准备" : ready ? "本地就绪" : "需要文档引擎") : !capability
                   ? "检查环境中…"
                   : ready
                     ? "服务就绪"
@@ -231,13 +237,30 @@ async function upload(event: Event) {
             }}</span>
           </div>
           <label v-if="supportsLocal">执行位置
-            <select v-model="workspaceId">
-              <option value="">云端工具环境</option>
-              <option v-for="workspace in zelos.workspaces.filter(w => w.execution_target === 'desktop' && (canUseWorkspace(w) || w.id === workspaceId))" :key="workspace.id" :value="workspace.id" :disabled="!canUseWorkspace(workspace)">{{ workspace.name }} · {{ canUseWorkspace(workspace) ? '本机' : workspaceState(workspace) }}</option>
-            </select>
+            <AppSelect
+              v-model="workspaceId"
+              :options="[
+                { value: '', label: '云端工具环境' },
+                ...zelos.workspaces
+                  .filter(
+                    (w) =>
+                      w.execution_target === 'desktop' && (canUseWorkspace(w) || w.id === workspaceId),
+                  )
+                  .map((workspace) => ({
+                    value: workspace.id,
+                    label: (
+                      String(workspace.name) +
+                      ' · ' +
+                      String(canUseWorkspace(workspace) ? '本机' : workspaceState(workspace))
+                    ).trim(),
+                    disabled: !canUseWorkspace(workspace),
+                  })),
+              ]"
+            />
           </label>
-          <p v-if="local" class="settings-hint">在已授权目录中执行，成果保存到 Zelos成果 文件夹。<span v-if="needsFile || kind === 'code'">请选择资料或填写相对路径。</span><button type="button" class="brand" @click="checkLocal">刷新设备状态</button></p>
-          <p v-if="local && !ready" class="settings-hint">{{ localError || (localCapability?.online ? '请在对应桌面端安装本机文档引擎后刷新。' : '请打开对应设备的 Zelos 桌面端。') }}</p>
+          <p v-if="local" class="settings-hint">在本地文件夹中执行，成果保存到 Zelos成果 文件夹。<span v-if="needsFile || kind === 'code'">请选择资料或填写相对路径。</span><button type="button" class="brand" @click="checkLocal">刷新状态</button></p>
+          <p v-if="local && !ready" class="settings-hint">{{ localIssue || localError || (localCapability?.online ? '请安装本地文档引擎后刷新。' : '本地执行环境正在准备，请稍后重试。') }} <button v-if="missingFolder" type="button" class="brand" @click="chooseFolder">选择本地文件夹</button></p>
+          <OfficeEngineSettings v-if="local && !ready && !missingFolder && localCapability?.online" />
           <p v-if="!local && !ready && capability" class="settings-hint">
             {{
               ["code", "browser", "convert"].includes(kind)
@@ -247,16 +270,15 @@ async function upload(event: Event) {
           </p>
           <label v-if="needsFile || kind === 'code'"
             >{{ needsFile ? "选择资料" : "输入资料（可选）"
-            }}<select v-model="fileId" :required="needsFile && !(local && inputPath.trim())" :disabled="local && !!inputPath.trim()">
-              <option value="">从资料库选择</option>
-              <option
-                v-for="file in availableFiles"
-                :key="file.id"
-                :value="file.id"
-              >
-                {{ file.name }}
-              </option></select
-            ><input
+            }}<AppSelect
+              v-model="fileId"
+              :required="needsFile && !(local && inputPath.trim())"
+              :disabled="local && !!inputPath.trim()"
+              :options="[
+                { value: '', label: '从资料库选择' },
+                ...availableFiles.map((file) => ({ value: file.id, label: String(file.name).trim() })),
+              ]"
+            /><input
               type="file"
               aria-label="上传工具资料"
               :disabled="busy || (local && !!inputPath.trim())"
@@ -265,25 +287,34 @@ async function upload(event: Event) {
           <label v-if="local && (needsFile || kind === 'code')">本机相对路径{{ needsFile ? '（可替代资料选择）' : '（可选输入）' }}<Input v-model="inputPath" placeholder="例如：资料/报告.docx" maxlength="240" /></label>
           <p v-if="local && kind === 'code'" class="settings-hint">环境变量 ZELOS_INPUT 是输入文件相对路径；ZELOS_OUTPUT_DIR 是本次成果目录。</p>
           <label v-if="kind === 'ocr'"
-            >识别语言<select v-model="language">
-              <option value="chi_sim">简体中文与英文</option>
-              <option value="eng">英文</option>
-            </select></label
+            >识别语言<AppSelect
+              v-model="language"
+              :options="[
+                { value: 'chi_sim', label: '简体中文与英文' },
+                { value: 'eng', label: '英文' },
+              ]"
+            /></label
           >
           <label v-if="kind === 'code'"
-            >语言<select v-model="language">
-              <option value="python">Python 3</option>
-              <option value="javascript">JavaScript</option>
-              <option value="shell">Shell</option>
-            </select></label
+            >语言<AppSelect
+              v-model="language"
+              :options="[
+                { value: 'python', label: 'Python 3' },
+                { value: 'javascript', label: 'JavaScript' },
+                { value: 'shell', label: 'Shell' },
+              ]"
+            /></label
           >
           <label v-if="kind === 'convert'"
-            >输出格式<select v-model="format">
-              <option value="pdf">PDF</option>
-              <option value="docx">Word DOCX</option>
-              <option value="xlsx">Excel XLSX</option>
-              <option value="pptx">PowerPoint PPTX</option>
-            </select></label
+            >输出格式<AppSelect
+              v-model="format"
+              :options="[
+                { value: 'pdf', label: 'PDF' },
+                { value: 'docx', label: 'Word DOCX' },
+                { value: 'xlsx', label: 'Excel XLSX' },
+                { value: 'pptx', label: 'PowerPoint PPTX' },
+              ]"
+            /></label
           >
           <label v-if="kind === 'pdf'"
             >文档标题<Input v-model="title" required maxlength="150"
@@ -318,18 +349,21 @@ async function upload(event: Event) {
               required
               placeholder="coral" /></label
           ><label v-if="kind === 'video'"
-            >时长<select v-model="seconds">
-              <option value="4">4 秒</option>
-              <option value="8">8 秒</option>
-              <option value="12">12 秒</option>
-            </select></label
+            >时长<AppSelect
+              v-model="seconds"
+              :options="[
+                { value: '4', label: '4 秒' },
+                { value: '8', label: '8 秒' },
+                { value: '12', label: '12 秒' },
+              ]"
+            /></label
           >
           <p class="settings-hint">
             {{
               kind === "ocr"
                 ? "最多 10 页，识别结果需要人工核对。"
                 : kind === "code"
-                  ? local ? "本机权限执行 · 60 秒；每次命令需桌面确认，Python / Node.js 使用本机已安装环境。其他输出文件保留在工作空间，执行日志自动登记。" : "无网络容器 · 60 秒 · 768 MB，成果请保存到 /work。"
+                  ? local ? "本机权限执行 · 60 秒；提交后开始执行，Python / Node.js 使用本机已安装环境。其他输出文件保留在工作空间，执行日志自动登记。" : "无网络容器 · 60 秒 · 768 MB，成果请保存到 /work。"
                   : kind === "browser"
                     ? "仅支持公开网页读取，不支持登录、提交表单或付费操作。"
                     : kind === "convert"

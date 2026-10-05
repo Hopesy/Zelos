@@ -1,11 +1,15 @@
-import { DEFAULT_CONTEXT_WINDOW } from "@/lib/model-options";
+import { DEFAULT_CONTEXT_WINDOW } from "../lib/model-options.ts";
 import { defineStore } from "pinia";
 import { brand } from "../config/brand.ts";
 import { api, post, patch, remove, ApiError } from "../lib/api.ts";
-import { experts, skills } from "../data/market.ts";
 import { workspaceIssue, canUseWorkspace } from "../lib/workspaces.ts";
+import type { ExecutionStatus } from '../desktop';
+import type { SceneSelection, SceneContext } from '../lib/task-scenes';
+const desktopConnections = new WeakMap<object, { epoch: number; promise: Promise<void> }>();
 
 export interface Task {
+  archived_at?: string | null;
+  scene_context?: SceneContext | null;
   workspace?: Workspace | null;
   workspace_id?: string | null;
   permission_mode?: PermissionMode;
@@ -44,7 +48,7 @@ export interface Schedule {
   syncBot?: boolean;
 }
 export type PermissionMode = "default" | "full";
-export interface Workspace { id: string; name: string; is_default?: boolean; created: string; updated?: string; version?: number; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean; archived_at?: string | null; deleted_at?: string | null; task_count?: number; active_tasks?: number; active_jobs?: number; schedule_count?: number; enabled_schedules?: number }
+export interface Workspace { pinned_at?: string | null; id: string; name: string; is_default?: boolean; created: string; updated?: string; version?: number; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean; archived_at?: string | null; deleted_at?: string | null; task_count?: number; active_tasks?: number; active_jobs?: number; schedule_count?: number; enabled_schedules?: number }
 export interface PlanItem {
   id: string;
   title: string;
@@ -53,9 +57,7 @@ export interface PlanItem {
 }
 export interface Project {
   version?: number;
-  team_id?: string | null;
   role?: "owner" | "admin" | "member" | "viewer";
-  teamId?: string | null;
   id: string;
   title: string;
   description: string;
@@ -103,6 +105,10 @@ const defaults = {
   language: "简体中文",
   fontSize: 14,
   customInstructions: "",
+  replyStyle: "default",
+  linkOpenMode: "auto",
+  clientNotifications: true,
+  notificationSound: "none",
   nickname: "用户",
   role: "",
   autoStart: false,
@@ -112,7 +118,7 @@ const defaults = {
   sandbox: true,
   backup: true,
   maxMode: false,
-  agent: { autoCompact: true, retries: 2, maxTurns: 30, maxTools: 60, maxTokens: 200000 },
+  agent: { autoCompact: true, retries: 2 },
 };
 
 export const useZelos = defineStore("zelos", {
@@ -129,37 +135,46 @@ export const useZelos = defineStore("zelos", {
     modelConfig: {
       provider: "openai-completions",
       model: "",
+      modelIds: [] as string[],
       baseUrl: "https://api.openai.com/v1",
       configured: false,
       hasApiKey: false,
       headerNames: [] as string[],
-      options: { contextWindow: DEFAULT_CONTEXT_WINDOW, outputLimit: 'auto', maxOutputTokens: 4096, reasoning: false, vision: false, thinkingLevel: "off" },
+      options: { contextWindow: DEFAULT_CONTEXT_WINDOW, outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: "high" },
     },
     loginOpen: false,
     logoutOpen: false,
-    accountPanel: null as
-      null | "fuel" | "invite" | "growth" | "help" | "updates",
+    accountPanel: null as null | "help" | "updates",
     sidebar: true,
     mobileNavOpen: false,
     visitedProject: false,
     tasks: [] as Task[],
+    taskRevision: 0,
     projects: [] as Project[],
     workspaces: [] as Workspace[],
     composerWorkspaceId: "",
+    accountEpoch: 0,
+    workspaceRequest: 0,
+    executionStatus: null as ExecutionStatus | null,
     composerDraftKey: 0,
     schedules: [] as Schedule[],
     files: [] as StoredFile[],
     userSkills: [] as Skill[],
     installed: [] as string[],
-    connected: [] as string[],
     favorites: [] as string[],
     settingsOpen: false,
     settingsTab: "general",
     searchOpen: false,
+    searchType: "全部" as "全部" | "任务" | "空间" | "产物",
     toast: "",
     toastTimer: 0 as ReturnType<typeof setTimeout> | number,
   }),
   actions: {
+    openSearch(type: "全部" | "任务" | "空间" | "产物" = "全部") {
+      this.searchType = type;
+      this.searchOpen = true;
+      this.mobileNavOpen = false;
+    },
     restore() {
       try {
         const value = JSON.parse(
@@ -213,6 +228,7 @@ export const useZelos = defineStore("zelos", {
       }
     },
     async bootstrap() {
+      this.settings.theme = this.settings.theme === "dark" ? "dark" : "light";
       this.loading = true;
       this.connectionError = "";
       try {
@@ -232,20 +248,28 @@ export const useZelos = defineStore("zelos", {
       }
     },
     acceptUser(user: User) {
+      this.accountEpoch++;
       this.user = user;
       this.authenticated = true;
-      try { this.composerWorkspaceId = localStorage.getItem("zelos-workspace-" + user.id) || ""; } catch { this.composerWorkspaceId = ""; }
+      this.composerWorkspaceId = '';
+      this.executionStatus = null;
       this.settings = {
         ...structuredClone(defaults),
-        theme: this.settings.theme,
         scene: this.settings.scene,
         ...user.settings,
+        agent: {
+          autoCompact: user.settings.agent?.autoCompact ?? defaults.agent.autoCompact,
+          retries: user.settings.agent?.retries ?? defaults.agent.retries,
+        },
+        theme: user.settings.theme === "dark" ? "dark" : "light",
         nickname: user.name,
       };
       this.favorites = user.settings.favorites || [];
-      if (typeof window !== "undefined") void window.zelosDesktop?.execution?.connect().catch(error => this.notify((error as Error).message));
+      void this.connectDesktop();
     },
     clearAccount() {
+      this.accountEpoch++;
+      this.executionStatus = null;
       if (typeof window !== "undefined") void window.zelosDesktop?.execution?.disconnect().catch(() => {});
       this.authenticated = false;
       this.user = null;
@@ -258,7 +282,6 @@ export const useZelos = defineStore("zelos", {
       this.files = [];
       this.userSkills = [];
       this.installed = [];
-      this.connected = [];
       this.favorites = [];
       this.settings = {
         ...structuredClone(defaults),
@@ -268,11 +291,12 @@ export const useZelos = defineStore("zelos", {
       this.modelConfig = {
         provider: "openai-completions",
         model: "",
+        modelIds: [] as string[],
         baseUrl: "https://api.openai.com/v1",
         configured: false,
         hasApiKey: false,
         headerNames: [] as string[],
-        options: { contextWindow: DEFAULT_CONTEXT_WINDOW, outputLimit: 'auto', maxOutputTokens: 4096, reasoning: false, vision: false, thinkingLevel: "off" },
+        options: { contextWindow: DEFAULT_CONTEXT_WINDOW, outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: "high" },
       };
     },
     async signIn(
@@ -280,7 +304,6 @@ export const useZelos = defineStore("zelos", {
         email: string;
         password: string;
         name: string;
-        inviteToken?: string;
       },
       register = false,
     ) {
@@ -310,8 +333,8 @@ export const useZelos = defineStore("zelos", {
     },
     async refresh() {
       if (!this.authenticated) return;
-      const userId = this.user?.id;
-      const [tasks, projects, schedules, files, model, userSkills, workspaces] =
+      const userId = this.user?.id, taskRevision = this.taskRevision;
+      const [tasks, projects, schedules, files, model, userSkills] =
         await Promise.all([
           api<Task[]>("/tasks"),
           api<Project[]>("/projects"),
@@ -319,19 +342,23 @@ export const useZelos = defineStore("zelos", {
           api<StoredFile[]>("/files"),
           api("/models"),
           api<Skill[]>("/skills"),
-          api<Workspace[]>("/workspaces"),
+          this.refreshWorkspaces(),
         ]);
       if (!this.authenticated || this.user?.id !== userId) return;
-      this.tasks = tasks;
+      if (taskRevision === this.taskRevision) this.tasks = tasks;
       this.projects = projects;
-      this.setWorkspaces(workspaces);
       this.schedules = schedules;
       this.files = files;
-      this.modelConfig = model;
-      this.settings.model = model.model || "配置模型";
+      this.acceptModelConfig(model);
       this.userSkills = userSkills;
       this.installed = userSkills.filter((s) => s.enabled).map((s) => s.name);
       this.connectionError = "";
+    },
+    acceptModelConfig(value: any) {
+      const modelIds: string[] = value.modelIds ?? (value.model ? [value.model] : []);
+      this.modelConfig = { ...value, modelIds };
+      if (!modelIds.includes(this.settings.model))
+        this.settings.model = value.model || "配置模型";
     },
     async saveSettings() {
       if (!this.authenticated || !this.ready) return;
@@ -353,9 +380,9 @@ export const useZelos = defineStore("zelos", {
     },
     async refreshTasks() {
       if (!this.authenticated) return;
-      const userId = this.user?.id,
+      const taskRevision = this.taskRevision, userId = this.user?.id,
         tasks = await api<Task[]>("/tasks");
-      if (!this.authenticated || this.user?.id !== userId) return;
+      if (!this.authenticated || this.user?.id !== userId || taskRevision !== this.taskRevision) return;
       const finished = tasks.some(
         (t) =>
           t.status === "completed" &&
@@ -366,6 +393,73 @@ export const useZelos = defineStore("zelos", {
         const files = await api<StoredFile[]>("/files");
         if (this.user?.id === userId) this.files = files;
       }
+    },
+    async refreshWorkspaces() {
+      if (!this.authenticated) return;
+      const epoch = this.accountEpoch, request = ++this.workspaceRequest;
+      const spaces = await api<Workspace[]>('/workspaces');
+      if (this.authenticated && epoch === this.accountEpoch && request === this.workspaceRequest) this.setWorkspaces(spaces);
+    },
+    async changeWorkspace(id: string, action: 'rename' | 'pin' | 'archive' | 'trash' | 'restore', value?: string | boolean) {
+      const epoch = this.accountEpoch, space = this.workspaces.find(item => item.id === id);
+      if (!space) throw new Error('工作目录不存在，请刷新后重试');
+      this.workspaceRequest++;
+      const body = { version: space.version, ...(action === 'rename' ? { name: value } : action === 'pin' ? { pinned: value } : {}) };
+      try {
+        const updated = await api<Workspace>(`/workspaces/${id}${action === 'rename' || action === 'trash' ? '' : '/' + action}`, {
+          method: action === 'rename' ? 'PATCH' : action === 'trash' ? 'DELETE' : 'POST', body: JSON.stringify(body),
+        });
+        if (epoch !== this.accountEpoch || !this.authenticated) throw new Error('账号已切换，请重试');
+        this.workspaceRequest++;
+        this.setWorkspaces(this.workspaces.map(item => item.id === id ? { ...item, ...updated } : item));
+        return updated;
+      } catch (error) {
+        if (epoch === this.accountEpoch && this.authenticated) await this.refreshWorkspaces().catch(() => {});
+        throw error;
+      }
+    },
+    async syncDesktopStatus() {
+      const desktop = typeof window !== 'undefined' && window.zelosDesktop?.execution;
+      if (!desktop || !this.authenticated || desktopConnections.get(this)?.epoch === this.accountEpoch) return;
+      const epoch = this.accountEpoch;
+      try {
+        const status = await desktop.status();
+        if (epoch === this.accountEpoch && this.authenticated && (!status.ownerId || status.ownerId === this.user?.id)) this.executionStatus = status;
+      } catch (error) {
+        if (epoch === this.accountEpoch && this.authenticated) this.executionStatus = { ...this.executionStatus, online: false, phase: 'error', error: (error as Error).message };
+      }
+    },
+    connectDesktop(retry = false): Promise<void> {
+      const desktop = typeof window !== 'undefined' && window.zelosDesktop?.execution;
+      if (!desktop || !this.authenticated) return Promise.resolve();
+      const epoch = this.accountEpoch, previous = desktopConnections.get(this);
+      if (previous?.epoch === epoch) return previous.promise;
+      this.executionStatus = { ...this.executionStatus, online: false, phase: 'connecting', error: '' };
+      const promise = (async () => {
+        try {
+          const status = await (retry && desktop.reconnect ? desktop.reconnect() : desktop.connect());
+          if (epoch !== this.accountEpoch || !this.authenticated || (status.ownerId && status.ownerId !== this.user?.id)) return;
+          this.executionStatus = status;
+          await this.refreshWorkspaces().catch(() => {});
+        } catch (error) {
+          if (epoch === this.accountEpoch && this.authenticated) this.executionStatus = { ...this.executionStatus, online: false, phase: 'error', error: (error as Error).message };
+        } finally { if (desktopConnections.get(this)?.epoch === epoch) desktopConnections.delete(this); }
+      })();
+      desktopConnections.set(this, { epoch, promise });
+      return promise;
+    },
+    async chooseLocalWorkspace(id?: string, name?: string) {
+      const desktop = typeof window !== 'undefined' && window.zelosDesktop?.execution;
+      if (!desktop || !this.requireLogin()) return null;
+      const epoch = this.accountEpoch;
+      const workspace = name !== undefined ? await desktop.createWorkspace!(name) : await desktop.chooseWorkspace(id);
+      if (epoch !== this.accountEpoch || !this.authenticated) return null;
+      if (workspace) {
+        this.workspaceRequest++;
+        this.setWorkspaces([...this.workspaces.filter(space => space.id !== workspace.id), workspace]);
+        await this.syncDesktopStatus();
+      }
+      return epoch === this.accountEpoch && this.authenticated ? workspace : null;
     },
     notify(message: string) {
       clearTimeout(this.toastTimer);
@@ -406,22 +500,40 @@ export const useZelos = defineStore("zelos", {
       if (i < 0) this.tasks.unshift(task);
       else this.tasks[i] = { ...this.tasks[i], ...task };
     },
+    async updateTask(id: string, value: { title?: string; archived?: boolean }) {
+      const epoch = this.accountEpoch;
+      this.taskRevision++;
+      const task = await patch<Task>(`/tasks/${id}`, value);
+      if (!this.authenticated || epoch !== this.accountEpoch) throw new Error('账号已切换，请刷新任务列表');
+      this.taskRevision++;
+      this.upsertTask(task);
+      return task;
+    },
+    async deleteTask(id: string) {
+      const epoch = this.accountEpoch;
+      this.taskRevision++;
+      await remove(`/tasks/${id}`);
+      if (!this.authenticated || epoch !== this.accountEpoch) throw new Error('账号已切换，请刷新任务列表');
+      this.taskRevision++;
+      this.tasks = this.tasks.filter(task => task.id !== id);
+    },
     async createTask(
       prompt: string,
       projectId?: string,
       fileIds: string[] = [],
-      options: { workspaceId?: string; permissionMode?: PermissionMode } = {},
+      options: { workspaceId?: string; permissionMode?: PermissionMode; scene?: SceneSelection; model?: string } = {},
     ) {
       const userId = this.user?.id;
       const workspaceId = options.workspaceId || this.workspaces.find(space => space.is_default)?.id;
       const workspace = this.workspaces.find(space => space.id === workspaceId);
       if (workspaceId && !workspace) throw new Error("所选工作空间不可用，请重新选择");
-      const issue = workspaceIssue(workspace);
+      const issue = workspaceIssue(workspace, this.executionStatus);
       if (issue) throw new Error(issue);
       const task = await post<Task>("/tasks", {
         prompt,
         projectId,
         fileIds,
+        model: this.modelConfig.modelIds.includes(this.settings.model) ? this.settings.model : this.modelConfig.model || undefined,
         ...options,
         workspaceId,
         idempotencyKey: crypto.randomUUID(),
@@ -454,7 +566,6 @@ export const useZelos = defineStore("zelos", {
     },
     setComposerWorkspace(id: string) {
       this.composerWorkspaceId = id;
-      if (this.user) try { localStorage.setItem("zelos-workspace-" + this.user.id, id); } catch {}
     },
     setWorkspaces(workspaces: Workspace[]) {
       this.workspaces = [...workspaces].sort((a,b) => Number(!!b.is_default) - Number(!!a.is_default));
@@ -495,10 +606,9 @@ export const useZelos = defineStore("zelos", {
           await remove(`/skills/${old.id}`);
           this.userSkills = this.userSkills.filter((s) => s.id !== old.id);
         } else {
-          const template = [...experts, ...skills].find((s) => s.name === name);
           const skill = await post<Skill>("/skills", {
             name,
-            instructions: instructions || template?.description || name,
+            instructions: instructions || name,
             kind,
           });
           this.userSkills.push(skill);
