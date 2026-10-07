@@ -8,6 +8,9 @@ import { promisify } from "node:util";
 import { randomUUID, createHash } from "node:crypto";
 import { resolve as absolutePath } from "node:path";
 import { remoteRequest } from "./http.js";
+import { consumeRunnerOutput } from './runner-output.js';
+import type { CommandOutputSink } from './command-logs.js';
+import { executionTimeoutMs } from './execution-timing.js';
 import { createRequire } from 'node:module';
 const runtimeHome = createRequire(import.meta.url)('../runtime-home.cjs');
 const exec = promisify(execFile);
@@ -88,6 +91,7 @@ export class SandboxService {
       pages?: number[];
       language?: string;
       code?: string;
+      timeoutSeconds?: number;
       path?: string;
       format?: string;
       url?: string;
@@ -96,8 +100,10 @@ export class SandboxService {
     },
     signal?: AbortSignal,
     onProgress?: (value: { stdout: string; stderr: string }) => void,
+    onOutput?: CommandOutputSink,
   ): Promise<{ result: any; files: SandboxFile[] }> {
     signal?.throwIfAborted();
+    const timeoutMs = executionTimeoutMs(config.timeoutSeconds);
     if (this.active.size >= 2)
       throw new ServiceUnavailableException("隔离环境正忙，请稍后重试");
     if (
@@ -152,11 +158,10 @@ export class SandboxService {
           stdio: ["pipe", "pipe", "pipe"],
           windowsHide: true,
         });
-        let buffer = "",
-          stderr = "",
-          total = 0,
+        let stderr = "",
           received = 0,
           finished = false;
+        let reading: Promise<void> = Promise.resolve();
         const finish = (error?: Error, result?: any) => {
           if (finished) return;
           finished = true;
@@ -164,20 +169,20 @@ export class SandboxService {
           signal?.removeEventListener("abort", abort);
           child.stdin.destroy();
           child.kill();
-          void exec("docker", ["rm", "-f", name], {
+          child.stdout.destroy();
+          const cleanup = exec("docker", ["rm", "-f", name], {
             timeout: 10000,
             windowsHide: true,
-          })
-            .catch(() => {})
-            .finally(() => {
+          }).catch(() => {});
+          void Promise.allSettled([reading, cleanup]).then(() => {
               error ? reject(error) : resolve(result);
             });
         };
         const abort = () => finish(new BadRequestException("隔离任务已取消"));
-        const timer = setTimeout(
+        const timer = timeoutMs === undefined ? undefined : setTimeout(
           () =>
-            finish(new BadRequestException("隔离执行超过 60 秒，容器已回收")),
-          60000,
+            finish(Object.assign(new BadRequestException(`隔离执行超过指定的 ${config.timeoutSeconds} 秒，容器已回收`), { code: 'COMMAND_TIMEOUT' })),
+          timeoutMs,
         );
         signal?.addEventListener("abort", abort, { once: true });
         child.on("error", () =>
@@ -187,24 +192,8 @@ export class SandboxService {
         child.stderr.on("data", (data) => {
           stderr = (stderr + data).slice(0, 2000);
         });
-        child.stdout.on("data", (data) => {
-          total += data.length;
-          if (total > 32 * 1024 * 1024) {
-            finish(new BadRequestException("隔离输出超过 32 MB"));
-            return;
-          }
-          buffer += data;
-          let index;
-          while ((index = buffer.indexOf("\n")) >= 0) {
-            const line = buffer.slice(0, index);
-            buffer = buffer.slice(index + 1);
-            let message;
-            try {
-              message = JSON.parse(line);
-            } catch {
-              finish(new BadRequestException("隔离环境输出协议无效"));
-              return;
-            }
+        reading = consumeRunnerOutput(child.stdout, message => {
+            if (finished) return false;
             if (message.type === "fetch" && config.kind === "browser") {
               void remoteRequest(message.url, {
                 signal,
@@ -254,16 +243,18 @@ export class SandboxService {
               finish(
                 new BadRequestException(String(message.message).slice(0, 300)),
               );
-          }
-        });
+            return !finished;
+        }, onOutput);
+        void reading.catch(error => finish(new BadRequestException(error.message || '隔离环境输出协议无效')));
         child.on("close", (code) => {
-          if (!finished)
+          void reading.catch(() => {}).then(() => { if (!finished)
             finish(
               new BadRequestException(
                 `隔离环境退出（${code}）：${stderr.slice(0, 300)}`,
               ),
-            );
+            ); });
         });
+        if (signal?.aborted) abort();
         child.stdin.write(JSON.stringify(config) + "\n");
       });
     } finally {

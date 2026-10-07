@@ -1,0 +1,16 @@
+{
+  "reference": "CC Switch desktop usage statistics, observed locally on 2026-10-03",
+  "serverTests": 28,
+  "webTests": 51,
+  "builds": ["server", "web"],
+  "uiChecks": [
+    "Combined model and local date filters",
+    "27 records paginated into 20 and 7",
+    "Reset on page 2 returns to page 1 even with unchanged default filters",
+    "Light and dark layouts",
+    "Automatic refresh updates timestamp and preserves model statistics view",
+    "No browser console errors",
+    "Native Electron restarted; existing history visible"
+  ],
+  "history": "Legacy entries retain unknown model and unsplit cache instead of inferred data. New calls persist model, protocol and cache read/write snapshots."
+}

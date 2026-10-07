@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "The resource panel shows loaded rules, skills and templates; refreshing updates slash completion without reloading the page.",
+    "A refresh requested during a response stays pending after page reload and can be cancelled without stopping the response.",
+    "Pending refresh applies automatically when the response ends and accurately reports unchanged resources.",
+    "Malformed resources show a recoverable error and keep the last successful resource list; retry succeeds through the same button.",
+    "The resource panel stays within a 390 × 760 viewport."
+  ],
+  "errors": [],
+  "bounds": {
+    "left": 61,
+    "right": 361,
+    "top": 261,
+    "bottom": 644.25,
+    "width": 390,
+    "height": 760
+  }
+}

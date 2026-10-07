@@ -1,0 +1,817 @@
+{
+  "checkedAt": "2026-10-03T11:58:42",
+  "installedVersion": "5.6.2",
+  "evidenceKind": "installed-assets-and-local-scene-catalog; official-create-task-documentation",
+  "liveUiVerified": false,
+  "liveUiBlocker": "Computer Use native pipe unavailable after retry and session reset",
+  "sceneCatalog": "C:\\Users\\zhouh\\.workbuddy\\plugins\\marketplaces\\cb_teams_marketplace\\scenes.json",
+  "sceneCatalogSha256": "61f2d245789d6d729931441335cee647fb3279a59ea2b36976b479fc171ae4fa",
+  "officialSource": "https://www.codebuddy.cn/docs/workbuddy/Create-Task",
+  "sceneCounts": {
+    "working": 14,
+    "coding": 7,
+    "design": 9
+  },
+  "workingCraftPlanNames": [
+    "文档处理",
+    "金融服务",
+    "数据分析及可视化",
+    "个人工作台",
+    "幻灯片",
+    "深度研究",
+    "视频生成",
+    "产品管理"
+  ],
+  "scenes": [
+    {
+      "id": 4,
+      "name": "文档处理",
+      "mode": "working",
+      "interactionModes": [
+        "craft",
+        "plan"
+      ],
+      "target": "all",
+      "icon": "documentation",
+      "promptTitles": [
+        "财报分析全流程",
+        "MD转PDF文档",
+        "竞品对比分析",
+        "项目周报转Word"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "tencent-docx",
+          "marketplaceName": "workbuddy-builtin"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 4
+    },
+    {
+      "id": 28,
+      "name": "金融服务",
+      "mode": "working",
+      "interactionModes": [
+        "craft",
+        "plan"
+      ],
+      "target": "all",
+      "icon": "financial-services",
+      "promptTitles": [
+        "可比公司分析",
+        "DCF估值模型",
+        "Meta财报分析",
+        "并购出售材料",
+        "个人理财规划"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "financial-analysis",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 1,
+          "name": "investment-banking",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 2,
+          "name": "equity-research",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 3,
+          "name": "private-equity",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 4,
+          "name": "wealth-management",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 5,
+          "name": "lseg",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 6,
+          "name": "spglobal",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 8,
+      "name": "数据分析及可视化",
+      "mode": "working",
+      "interactionModes": [
+        "craft",
+        "plan"
+      ],
+      "target": "all",
+      "icon": "data-visualization",
+      "promptTitles": [
+        "电商用户价值分析",
+        "就业景气分析",
+        "县级贫困分析",
+        "GDP与HDI分析",
+        "全球人口结构分析"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "data",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 1,
+          "name": "sheetagent",
+          "marketplaceName": "workbuddy-builtin"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 39,
+      "name": "个人工作台",
+      "mode": "working",
+      "interactionModes": [
+        "craft",
+        "plan"
+      ],
+      "target": "all",
+      "icon": "tool-case",
+      "promptTitles": [
+        "生活工作台",
+        "宝宝学习乐园",
+        "打工人小账本",
+        "学习目标管理台",
+        "CyberFit 运动打卡"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 0,
+      "name": "幻灯片",
+      "mode": "working",
+      "interactionModes": [
+        "craft",
+        "plan"
+      ],
+      "target": "all",
+      "icon": "slides-creation",
+      "promptTitles": [
+        "AI发展历程PPT",
+        "AI趋势PPT",
+        "年终总结PPT",
+        "西游记介绍PPT",
+        "泡泡玛特PPT"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "tencent-pptx",
+          "marketplaceName": "workbuddy-builtin"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 2,
+      "name": "深度研究",
+      "mode": "working",
+      "interactionModes": [
+        "craft",
+        "plan"
+      ],
+      "target": "all",
+      "icon": "deep-research",
+      "promptTitles": [
+        "顶尖AI模型对比",
+        "AI编程商业模式",
+        "猎豹保护研究",
+        "国际金价研究"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "deep-research",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 4
+    },
+    {
+      "id": 26,
+      "name": "视频生成",
+      "mode": "working",
+      "interactionModes": [
+        "craft",
+        "plan"
+      ],
+      "target": "all",
+      "icon": "video-generation",
+      "promptTitles": [
+        "大模型榜单视频",
+        "Claw介绍视频",
+        "AI新闻速递视频",
+        "编程语言趋势视频"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "remotion-video-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": false,
+      "promptCount": 4
+    },
+    {
+      "id": 10,
+      "name": "产品管理",
+      "mode": "working",
+      "interactionModes": [
+        "craft",
+        "plan"
+      ],
+      "target": "all",
+      "icon": "product-management",
+      "promptTitles": [
+        "撰写PRD",
+        "路线图优先级",
+        "竞品分析报告",
+        "季度产品OKR"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "product-management",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 1,
+          "name": "tencent-docx",
+          "marketplaceName": "workbuddy-builtin"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 4
+    },
+    {
+      "id": 15,
+      "name": "日常开发",
+      "mode": "coding",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "daily-development",
+      "promptTitles": [
+        "新增功能开发",
+        "代码重构优化",
+        "修复Bug",
+        "性能优化",
+        "补充单元测试",
+        "排查报错修复"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 6
+    },
+    {
+      "id": 16,
+      "name": "网站开发",
+      "mode": "coding",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "website-development",
+      "promptTitles": [
+        "企业官网开发",
+        "后台管理系统",
+        "个人博客网站",
+        "电商首页开发"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "modern-webapp",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 4
+    },
+    {
+      "id": 46,
+      "name": "小程序",
+      "mode": "coding",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "mini-program",
+      "promptTitles": [
+        "活动报名小程序",
+        "社区团购小程序",
+        "门店预约小程序",
+        "餐饮点单小程序"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 4
+    },
+    {
+      "id": 17,
+      "name": "Agent 应用",
+      "mode": "coding",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "agent-apps",
+      "promptTitles": [
+        "知识问答 Agent",
+        "智能客服 Agent",
+        "个人信息管家 Agent",
+        "数据分析 Agent"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "codebuddy-chat-web",
+          "marketplaceName": "cb_teams_marketplace"
+        },
+        {
+          "id": 1,
+          "name": "agent-sdk-dev",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 4
+    },
+    {
+      "id": 18,
+      "name": "Skill 开发",
+      "mode": "coding",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "skill-development",
+      "promptTitles": [
+        "创建Skill",
+        "文件处理Skill",
+        "代码生成Skill",
+        "自动化Skill"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "skill-creator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 4
+    },
+    {
+      "id": 22,
+      "name": "CI/CD",
+      "mode": "coding",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "ci-cd",
+      "promptTitles": [
+        "GitHub流水线",
+        "Docker镜像构建",
+        "K8s部署配置"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 24,
+      "name": "文档",
+      "mode": "coding",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "documentation-tools",
+      "promptTitles": [
+        "API文档生成",
+        "完善README",
+        "架构设计文档"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 30,
+      "name": "网站设计",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "web",
+      "promptTitles": [
+        "赛博朋克作品集",
+        "球鞋文化网站",
+        "粗野主义网站"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 31,
+      "name": "移动端App",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "phone",
+      "promptTitles": [
+        "健身App设计",
+        "内容社区发现页",
+        "Y2K社交App"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 32,
+      "name": "设计系统",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "paint",
+      "promptTitles": [
+        "完整设计系统",
+        "后台组件库规范",
+        "Token体系搭建"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 33,
+      "name": "Web App",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "tools",
+      "promptTitles": [
+        "项目管理WebApp",
+        "简历制作WebApp",
+        "数据分析平台"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 34,
+      "name": "PPT设计",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "slide",
+      "promptTitles": [
+        "武侠游戏发布会",
+        "像素风介绍PPT",
+        "论文答辩PPT",
+        "NFT路演PPT",
+        "日料招商PPT",
+        "AI硬件发布PPT"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 6
+    },
+    {
+      "id": 35,
+      "name": "交互原型",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "mouse",
+      "promptTitles": [
+        "任务管理原型",
+        "健康数据看板",
+        "数据大屏原型"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 36,
+      "name": "品牌设计",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "mouse",
+      "promptTitles": [
+        "科技品牌Logo",
+        "咖啡品牌VI",
+        "SaaS品牌标识"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 37,
+      "name": "图标&插画",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "mouse",
+      "promptTitles": [
+        "后台线性图标",
+        "儿童教育插画",
+        "扁平金融图标"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 38,
+      "name": "视觉海报",
+      "mode": "design",
+      "interactionModes": null,
+      "target": "all",
+      "icon": "mouse",
+      "promptTitles": [
+        "产品发布海报",
+        "双十一Banner",
+        "科技峰会海报"
+      ],
+      "plugins": [
+        {
+          "id": 0,
+          "name": "ardot-design-generator",
+          "marketplaceName": "cb_teams_marketplace"
+        }
+      ],
+      "insertSceneTag": null,
+      "promptCount": 3
+    },
+    {
+      "id": 40,
+      "name": "最新新闻",
+      "mode": "working",
+      "interactionModes": [
+        "quick"
+      ],
+      "target": "all",
+      "icon": "wb-view",
+      "promptTitles": [
+        "今天有什么大新闻",
+        "最近天气有啥变化",
+        "最近有什么民生新规",
+        "最近有什么热门话题",
+        "最近有什么暖心新闻"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 41,
+      "name": "帮我写作",
+      "mode": "working",
+      "interactionModes": [
+        "quick"
+      ],
+      "target": "all",
+      "icon": "wb-ai-edit",
+      "promptTitles": [
+        "帮我写请假消息",
+        "怎么礼貌催进度",
+        "帮我写生日祝福",
+        "帮我写道歉短信",
+        "帮我写朋友圈文案"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 42,
+      "name": "日常翻译",
+      "mode": "working",
+      "interactionModes": [
+        "quick"
+      ],
+      "target": "all",
+      "icon": "wb-translate",
+      "promptTitles": [
+        "这句英文什么意思",
+        "帮我翻译菜单",
+        "快递信息怎么看",
+        "这封邮件说什么",
+        "怎么用英文问路"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 43,
+      "name": "生活小知识",
+      "mode": "working",
+      "interactionModes": [
+        "quick"
+      ],
+      "target": "all",
+      "icon": "search",
+      "promptTitles": [
+        "为什么楼梯多是单数",
+        "鸡蛋怎么保存更久",
+        "衣服缩水怎么办",
+        "手机充电到多少好",
+        "为什么切洋葱流泪"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 44,
+      "name": "工作技巧",
+      "mode": "working",
+      "interactionModes": [
+        "quick"
+      ],
+      "target": "all",
+      "icon": "powerpoint",
+      "promptTitles": [
+        "怎么安排一天工作",
+        "开会紧张怎么办",
+        "如何快速记重点",
+        "怎么拒绝临时加活",
+        "文件太多怎么整理"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 5
+    },
+    {
+      "id": 45,
+      "name": "旅游攻略",
+      "mode": "working",
+      "interactionModes": [
+        "quick"
+      ],
+      "target": "all",
+      "icon": "wb-publish",
+      "promptTitles": [
+        "周末去哪儿放松",
+        "坐高铁注意什么",
+        "三天旅行怎么收拾",
+        "去海边要带什么",
+        "怎么避开旅游高峰"
+      ],
+      "plugins": [],
+      "insertSceneTag": null,
+      "promptCount": 5
+    }
+  ],
+  "references": [
+    {
+      "asset": "/renderer/assets/ui-docs-viewer-Bo02yf1Q.js",
+      "sha256": "939e22c7593509486fd2df799fef2d316b043abf4b398410ae15d527072bf27d",
+      "references": [
+        {
+          "marker": "function getSubItems",
+          "line": 423847
+        },
+        {
+          "marker": "function getSubTitles",
+          "line": 423855
+        },
+        {
+          "marker": "const handleSecondLevelClick",
+          "line": 424065
+        },
+        {
+          "marker": "const handleThirdLevelClick",
+          "line": 424075
+        },
+        {
+          "marker": "onMouseEnter: () => onActionPreview",
+          "line": 424216
+        },
+        {
+          "marker": "const shouldCollapseActions",
+          "line": 424090
+        }
+      ]
+    },
+    {
+      "asset": "/renderer/assets/conversation-CK6fGk2W.js",
+      "sha256": "eaaa0adcef7ef30ba4e5c22d6a302cf24b7f01cbae8fc4cecdecab37930a4bb7",
+      "references": [
+        {
+          "marker": "const handleQuickActionClick",
+          "line": 4231
+        },
+        {
+          "marker": "function opsSceneToTemplateScene",
+          "line": 3682
+        },
+        {
+          "marker": "useBuddySceneSkillKey(sceneMode, selectedScene)",
+          "line": 3998
+        }
+      ]
+    },
+    {
+      "asset": "/renderer/assets/branch-switch-error-zqNku5uL.js",
+      "sha256": "8217260f2718e92d294fe240c7a89fefc1049ab402f0ca061852dee3f269c4ae",
+      "references": [
+        {
+          "marker": "function createHomeSceneBlock",
+          "line": 249
+        },
+        {
+          "marker": "function buildHomeTemplateSelection",
+          "line": 267
+        }
+      ]
+    }
+  ],
+  "zelos": {
+    "source": "web/src/pages/HomePage.vue",
+    "categoryCounts": {
+      "office": 6,
+      "code": 7,
+      "design": 6
+    },
+    "currentBehavior": "Every category click replaces the draft with a generic help-me prefix and the category title. No subtemplates, scene selection, hover preview or associated plugin selection. Next button rotates the array instead of scrolling the list."
+  },
+  "findings": [
+    "A category chooses a scene and renders its prompt cards; a prompt card supplies the complete task prompt.",
+    "Prompt titles and complete prompt text are separate values.",
+    "Hover/focus previews are transient and must not become draft content or sent messages (confirmed in official documentation).",
+    "Scene catalog includes associated plugin metadata; runtime availability and installation effects were not live verified.",
+    "The standard working catalog has 8 craft/plan categories, plus 6 quick-only categories. Displayed categories can be filtered by mode, account features and task target.",
+    "Scene selection is retained separately per work/code/design mode; horizontal controls scroll content instead of changing catalog order."
+  ]
+}

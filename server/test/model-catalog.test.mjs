@@ -123,12 +123,12 @@ test('model catalog discovery, persistence and actual per-turn model selection',
         assert.equal(saved.baseUrl,before.baseUrl);assert.deepEqual(saved.modelIds,before.modelIds);
         assert.deepEqual(saved.headerNames,['x-thinking-fixture']);assert.equal(saved.hasApiKey,true);
         assert.equal((await api('GET','/models')).json().options.thinkingLevel,level);
-        const start=await api('POST',id?`/tasks/${id}/messages`:'/tasks',{prompt:`Reply ${level}`,model:'gpt-5'});
+        const start=await api('POST',id?`/tasks/${id}/messages`:'/tasks',{prompt:`Reply ${level}`,model:'gpt-5',thinkingLevel:level});
         assert.equal(start.statusCode,201,start.body);id ||= start.json().id;
         let task;
         for(let i=0;i<1000;i++){task=(await api('GET',`/tasks/${id}`)).json();if(!['queued','running'].includes(task.status))break;await delay(20);}
         assert.equal(task.status,'completed',task.error);
-        assert.equal(mock.requests.at(-1).input.reasoning_effort,level,`request thinking depth ${level}`);
+        assert.equal(mock.requests.at(-1).input.reasoning_effort,['xhigh','max'].includes(level) ? 'high' : level,`GPT-5 maps ${level} to its highest supported SDK level`);
         assert.equal(mock.requests.at(-1).headers['x-thinking-fixture'],'retained');
       }
     });

@@ -27,14 +27,14 @@ const visible = computed(() =>
 function toggle(id: string) {
   if (ids.value.includes(id))
     ids.value = ids.value.filter((value) => value !== id);
-  else if (ids.value.length < 10) ids.value.push(id);
+  else if (ids.value.length < 100) ids.value.push(id);
 }
 </script>
 <template>
   <Modal
     :open="open"
     title="选择任务资料"
-    description="每次最多附加 10 个文件。支持 PDF、DOCX、XLSX、PPTX 和文本资料。"
+    description="每次最多附加 100 个文件，支持图片、文档与文本资料。"
     class="attachment-picker"
     @update:open="emit('update:open', $event)"
   >
@@ -52,7 +52,7 @@ function toggle(id: string) {
         <input
           type="checkbox"
           :checked="ids.includes(file.id)"
-          :disabled="!ids.includes(file.id) && ids.length >= 10"
+          :disabled="!ids.includes(file.id) && ids.length >= 100"
           :aria-label="'选择 ' + file.name"
           @change="toggle(file.id)"
         />
@@ -74,7 +74,7 @@ function toggle(id: string) {
       </p>
     </div>
     <div class="attachment-picker-footer">
-      <span class="muted">已选择 {{ ids.length }} / 10</span
+      <span class="muted">已选择 {{ ids.length }} / 100</span>
       ><Button variant="outline" @click="emit('update:open', false)"
         >取消</Button
       ><Button

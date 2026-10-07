@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { findPackageJSON } from 'node:module';
-import { open } from 'node:fs/promises';
+import { copyFile, open } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { readSessionJsonl, sessionFileHash } from './session-jsonl.js';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildSessionProjection, CURRENT_SESSION_VERSION, parseSessionEntries, type SessionEntry, type CompactionResult } from '@earendil-works/pi-coding-agent';
@@ -22,35 +24,29 @@ export function projectedContext(projection: ReturnType<typeof buildSessionProje
 export const contextHash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 export const contextSettings = (window: number) => ({ enabled: true, reserveTokens: Math.min(8192, Math.floor(window / 4)), keepRecentTokens: Math.min(12000, Math.floor(window / 3)) });
 export async function readNativeContext(path: string, window: number) {
-  const handle = await open(path, 'r');
-  let bytes: Buffer;
-  try {
-    const before = await handle.stat();
-    if (!before.isFile() || before.size > 64 * 1024 * 1024) throw Error('原生会话超过 64 MiB 或不是普通文件，请先检查会话记录');
-    bytes = Buffer.alloc(before.size + 1);
-    let used = 0;
-    while (used < bytes.length) { const part = await handle.read(bytes, used, bytes.length - used, used); if (!part.bytesRead) break; used += part.bytesRead; }
-    const after = await handle.stat();
-    if (used !== before.size || after.size !== before.size || after.mtimeMs !== before.mtimeMs) throw Error('原生会话正在变化，请稍后刷新');
-    bytes = bytes.subarray(0, used);
-  } finally { await handle.close(); }
-  const text = new TextDecoder('utf-8', { fatal:true }).decode(bytes);
-  try { for (const line of text.split('\n')) if (line.trim()) JSON.parse(line); }
-  catch { throw Error('原生会话包含损坏的 JSONL 记录，请先检查记录'); }
-  const raw = parseSessionEntries(text);
-  if (raw[0]?.type !== 'session' || raw[0].version !== CURRENT_SESSION_VERSION) throw Error('原生会话格式需要更新，请先继续该任务后再压缩');
+  const snapshot = await readSessionJsonl(path), raw = snapshot.entries as ReturnType<typeof parseSessionEntries>;
+  if (raw[0]?.type !== 'session' || raw[0].version !== CURRENT_SESSION_VERSION) throw Error('原生会话格式需要更新，请先继续该任务后再操作');
   const entries = raw.filter((entry): entry is SessionEntry => entry.type !== 'session');
   const byId = new Map(entries.map(entry => [entry.id, entry])), seen = new Set<string>(), branch: SessionEntry[] = [];
   if (byId.size !== entries.length) throw Error('原生会话包含重复条目，请先核对记录');
+  // Validate every branch before handing entries to Pi's tolerant in-memory
+  // loader: it can otherwise normalize a damaged off-branch parent silently.
+  const checked=new Set<string>();
+  for(const entry of entries){const chain=new Set<string>();let node:SessionEntry|undefined=entry;
+    while(node&&!checked.has(node.id)){if(!node.id||chain.has(node.id))throw Error('原生会话条目关系无效');chain.add(node.id);if(node.parentId&&!byId.has(node.parentId))throw Error('原生会话缺少祖先条目');node=node.parentId?byId.get(node.parentId):undefined;}
+    for(const id of chain)checked.add(id);
+  }
   let current = entries.at(-1);
   while (current) {
     if (!current.id || seen.has(current.id)) throw Error('原生会话条目关系无效');
-    seen.add(current.id); branch.unshift(current);
+    seen.add(current.id); branch.push(current);
     if (current.parentId && !byId.has(current.parentId)) throw Error('原生会话缺少祖先条目');
     current = current.parentId ? byId.get(current.parentId) : undefined;
   }
+  branch.reverse();
   const projection = buildSessionProjection(branch), estimate = estimateProjectedContextTokens(projection, branch);
-  return { bytes, version:contextHash(bytes), branch, projection, estimate,
+  return { entries:raw, version:snapshot.version, size:snapshot.size, branch, projection, estimate,
+    copyTo:async(target:string)=>{await copyFile(path,target,constants.COPYFILE_EXCL);const file=await open(target,'r+');try{await file.chmod(0o600);await file.sync();}finally{await file.close();}if(await sessionFileHash(target)!==snapshot.version)throw Error('原生会话正在变化，未提交维护操作');},
     context:projectedContext(projection, branch, window),
     canCompact: !!prepareCompaction(branch, contextSettings(window)),
   };
@@ -60,5 +56,5 @@ export function publicCompaction(result: CompactionResult | undefined, secrets: 
   const summary = redactModelSecrets(result.summary, secrets);
   return { summary:summary.slice(0, 64000), summaryTruncated:summary.length > 64000, firstKeptEntryId:result.firstKeptEntryId,
     tokensBefore:result.tokensBefore, estimatedTokensAfter:result.estimatedTokensAfter,
-    usage:result.usage ? { input:result.usage.input, output:result.usage.output, cacheRead:result.usage.cacheRead, cacheWrite:result.usage.cacheWrite } : undefined };
+    usage:result.usage ? { input:result.usage.input, output:result.usage.output, cacheRead:result.usage.cacheRead, cacheWrite:result.usage.cacheWrite,zelosBillingId:(result.usage as any).zelosBillingId } : undefined };
 }

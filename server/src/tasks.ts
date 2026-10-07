@@ -24,11 +24,20 @@ import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-life
 import type { PermissionMode } from "./tool-permissions.js";
 import { inputStateSql, pendingInputSql } from "./agent-input-state.js";
 import { persistedInputs } from "./agent-inputs.js";
+import { checkAttachmentTarget, inputFile } from './agent-attachments.js';
 import { contextBusySql, requireContextIdle } from './agent-context-state.js';
 import { resolveScene, type SceneSelection } from './task-scenes.js';
+import { defaultModelOptions, type ModelOptions } from './agent-policy.js';
+import { appendConversationView } from './conversation-presentation.js';
+import { ExtensionHost } from './extension-host.js';
+import { userCommand } from './agent-user-command.js';
+import { setTimeout as delay } from 'node:timers/promises';
+import { permissionDigest } from './tool-permissions.js';
+import type { Delegation } from './agent-subtasks.js';
+import type {SessionEntryHost} from './extension-session-replacement.js';
 
 const columns =
-  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,created,updated,file_ids,agent_state,scene_context,archived_at";
+  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,conversation_view_id,parent_task_id,parent_tool_call_id";
 @Injectable()
 export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -49,8 +58,15 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(ActivityService) private activity: ActivityService,
     @Inject(WorkspacesService) private workspaces: WorkspacesService,
     @Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog,
+    @Inject(ExtensionHost) private extensionHost: ExtensionHost,
   ) {}
   async onApplicationBootstrap() {
+    const bootstrap=await this.db.rows("UPDATE tasks SET status=plugin_bootstrap->'previous'->>'status',error=plugin_bootstrap->'previous'->>'error',agent_state=plugin_bootstrap->'previous'->'agentState',plugin_bootstrap=(plugin_bootstrap-'previous')||'{\"status\":\"interrupted\",\"error\":\"插件加载因服务重启中断，请重新加载\"}'::jsonb WHERE plugin_bootstrap->>'status' IN ('queued','running') RETURNING id,status");
+    for(const task of bootstrap)await this.event(task.id,'state',{status:task.status});
+    // Children which were not dispatched belong to the interrupted delegation,
+    // not the ordinary queue. A restart must not launch their side effects.
+    const queuedChildren=await this.db.rows("UPDATE tasks SET status='interrupted',error='父任务中断，子任务尚未执行；请核对后继续',updated=now() WHERE parent_task_id IS NOT NULL AND status='queued' RETURNING id");
+    for(const child of queuedChildren)await this.event(child.id,'state',{status:'interrupted'});
     const interrupted = await this.db.rows(
       "UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' RETURNING id",
     );
@@ -72,7 +88,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           'archived_at',w.archived_at,'deleted_at',w.deleted_at
         ) END AS workspace
         FROM tasks LEFT JOIN workspace_catalog w ON w.id=tasks.workspace_id AND w.owner_id=tasks.owner_id
-        WHERE ${resourceAccess("tasks", "$1")} ORDER BY tasks.created DESC LIMIT 500`,
+        WHERE tasks.parent_task_id IS NULL AND ${resourceAccess("tasks", "$1")} ORDER BY tasks.created DESC LIMIT 500`,
       [owner],
     );
   }
@@ -106,6 +122,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     ]);
     // Task access was checked above, including shared project conversations.
     const workspace = task.workspace_id ? await this.catalog.get(task.owner_id, task.workspace_id) : null;
+    if (task.conversation_view_id) {
+      const view = await this.db.one('SELECT * FROM conversation_views WHERE id=$1 AND task_id=$2', [task.conversation_view_id, id]);
+      if (!view) throw new ConflictException('会话分支展示记录缺失，请先核对记录');
+      const visible = appendConversationView(view, messages, events);
+      return { ...task, ...visible, files, workspace, branchDraft: visible.messages.some(message => message.role === 'user' && !view.messages.some((old: any) => old.id === message.id)) ? null : view.draft };
+    }
     return { ...task, messages, events, files, workspace };
   }
   async create(
@@ -113,6 +135,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     value: {
       prompt: string;
       model?: string;
+      thinkingLevel?: ModelOptions['thinkingLevel'];
       projectId?: string;
       fileIds?: string[];
       idempotencyKey?: string;
@@ -127,13 +150,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     let sceneContext;
     try { sceneContext = resolveScene(value.scene); }
     catch (error) { throw new BadRequestException((error as Error).message); }
-    const model = allowUnconfigured
-      ? (await this.models.resolve(owner)).model
-      : (await this.models.require(owner, value.model)).model;
+    const selected = allowUnconfigured
+      ? await this.models.resolve(owner)
+      : await this.models.require(owner, value.model, value.thinkingLevel);
+    const model = selected.model, thinkingLevel = value.thinkingLevel || selected.options?.thinkingLevel || defaultModelOptions.thinkingLevel;
     const selectedWorkspace = value.workspaceId ? await this.catalog.get(owner, value.workspaceId) : null;
     if (value.projectId)
       await this.projects.get(owner, value.projectId, "write");
-    for (const id of value.fileIds || []) await this.files.get(owner, id);
+    const attachedFiles = await Promise.all((value.fileIds || []).map(async id => inputFile(await this.files.get(owner, id))));
     return this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       const existing = value.idempotencyKey
@@ -162,7 +186,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const task = (
         await tx.query(
-          `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source,workspace_id,permission_mode,scene_context,model) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
+          `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source,workspace_id,permission_mode,scene_context,model,thinking_level) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
           [
             randomUUID(),
             owner,
@@ -177,6 +201,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             value.permissionMode || "default",
             sceneContext ? JSON.stringify(sceneContext) : null,
             model,
+            thinkingLevel,
           ],
         )
       ).rows[0];
@@ -187,10 +212,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             [owner, value.idempotencyKey],
           )
         ).rows[0];
+      const messageId = randomUUID();
       await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,$3,$4)",
-        [randomUUID(), task.id, "user", value.prompt],
+        [messageId, task.id, "user", value.prompt],
       );
+      await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
+        [task.id, JSON.stringify({ messageId, fileIds: attachedFiles.map(file => file.id), files: attachedFiles })]);
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)", [
         task.id,
         "state",
@@ -206,29 +234,39 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     fileIds: string[] = [],
     permissionMode?: PermissionMode,
     model?: string,
+    thinkingLevel?: ModelOptions['thinkingLevel'],
+    extensionCommand?: string,
   ) {
     const previous = await this.get(owner, id, true);
-    const selected = await this.models.require(owner, model || previous.model);
+    const selected = await this.models.require(owner, model || previous.model, thinkingLevel || previous.thinking_level,!model||model===previous.model?previous.model_provider:undefined,id);
     if (previous.project_id)
       await this.projects.get(owner, previous.project_id, "write");
-    for (const fileId of fileIds) await this.files.get(owner, fileId);
+    const attachedFiles = await Promise.all(fileIds.map(async fileId => inputFile(await this.files.get(owner, fileId))));
     return this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       await requireActiveWorkspace(tx, owner, previous.workspace_id);
       await requireContextIdle(tx, id);
+      const commandName = /^\/([^\s/]+)/.exec(prompt)?.[1];
+      if (extensionCommand && extensionCommand !== commandName) throw new BadRequestException('插件指令与输入内容不一致');
+      const catalog = this.extensionHost.catalog(id);
+      const cached = (await tx.query("SELECT data FROM events WHERE task_id=$1 AND type='extension_commands' ORDER BY id DESC LIMIT 1", [id])).rows[0]?.data;
+      const expected = extensionCommand || ((catalog.commands.some(command => command.name === commandName) || cached?.commands?.some((command: { name: string }) => command.name === commandName)) ? commandName : undefined);
       const task = (
         await tx.query(
-          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state='{}',model=$6,updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
-          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model],
+          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state=$8,model=$6,model_provider=$9,thinking_level=COALESCE($7,thinking_level),updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
+          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model, thinkingLevel || null, JSON.stringify(expected ? { extensionCommand: expected } : {}),selected.selectedProvider||selected.accountProvider||'zelos'],
         )
       ).rows[0];
       if (!task)
         throw new ConflictException("任务正在运行，请等待完成或先停止");
       await tx.query("DELETE FROM task_tool_permissions WHERE task_id=$1 AND digest NOT LIKE 'always:%'", [id]);
+      const messageId = randomUUID();
       await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,$3,$4)",
-        [randomUUID(), id, "user", prompt],
+        [messageId, id, "user", prompt],
       );
+      await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
+        [id, JSON.stringify({ messageId, fileIds: attachedFiles.map(file => file.id), files: attachedFiles })]);
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)", [
         id,
         "state",
@@ -237,9 +275,36 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       return task;
     });
   }
+  async setThinking(owner: string, id: string, thinkingLevel: ModelOptions['thinkingLevel']) {
+    await this.get(owner, id, true);
+    return this.db.transaction(async tx => {
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [owner]);
+      await requireContextIdle(tx, id);
+      const task = (await tx.query(`UPDATE tasks SET thinking_level=$3,updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`, [id, owner, thinkingLevel])).rows[0];
+      if (!task) throw new ConflictException('请等待本轮结束或先停止，再调整思考程度');
+      return task;
+    });
+  }
+  async preparePlugins(owner:string,id:string){
+    await this.get(owner,id,true);
+    await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);await requireContextIdle(tx,id);
+      const current=(await tx.query('SELECT * FROM tasks WHERE id=$1 AND owner_id=$2',[id,owner])).rows[0];await requireActiveWorkspace(tx,owner,current.workspace_id);
+      if(['running','queued','waiting'].includes(current.status))throw new ConflictException('请等待当前执行结束后加载插件');
+      const operation={id:randomUUID(),status:'queued',startedAt:new Date().toISOString(),previous:{status:current.status,error:current.error,agentState:current.agent_state}};
+      await tx.query("UPDATE tasks SET status='queued',plugin_bootstrap=$2 WHERE id=$1",[id,JSON.stringify(operation)]);
+      await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state',$2)",[id,JSON.stringify({status:'queued',purpose:'plugin-readiness'})]);
+    });return this.get(owner,id,true);
+  }
+  async prepareWorkspacePlugins(owner:string,workspace:string,key:string){
+    const config=await this.models.resolve(owner);
+    const id=await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);await requireActiveWorkspace(tx,owner,workspace);
+      const existing=(await tx.query('SELECT id,workspace_id FROM tasks WHERE owner_id=$1 AND idempotency_key=$2',[owner,'plugin-ready:'+key])).rows[0];if(existing){if(existing.workspace_id!==workspace)throw new ConflictException('加载请求已用于其他工作空间');return existing.id;}
+      const id=randomUUID();await tx.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,model,model_provider,thinking_level,idempotency_key) VALUES($1,$2,$3,'新会话','','completed',$4,$5,$6,$7)",[id,owner,workspace,config.model,config.accountProvider||'zelos',config.options?.thinkingLevel||'high','plugin-ready:'+key]);return id;});
+    const row=await this.db.one('SELECT plugin_bootstrap FROM tasks WHERE id=$1',[id]);return row.plugin_bootstrap?.id?this.get(owner,id,true):this.preparePlugins(owner,id);
+  }
   async resume(owner: string, id: string, key: string) {
     const current = await this.get(owner, id, true);
-    await this.models.require(owner, current.model);
+    await this.models.require(owner, current.model,current.thinking_level,current.model_provider,id);
     if (current.project_id)
       await this.projects.get(owner, current.project_id, "write");
     return this.db.transaction(async (tx) => {
@@ -277,13 +342,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async answer(owner: string, id: string, questionId: string, answer: string) {
     const current = await this.get(owner, id, true);
-    await this.models.require(owner, current.model);
+    if(!(await this.db.one("SELECT id FROM tasks WHERE id=$1 AND plugin_bootstrap->>'status'='running'",[id])))await this.models.require(owner, current.model,current.thinking_level,current.model_provider,id);
     if (current.project_id)
       await this.projects.get(owner, current.project_id, "write");
-    return this.db.transaction(async (tx) => {
+    const result = await this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       await requireActiveWorkspace(tx, owner, current.workspace_id);
-      await requireContextIdle(tx, id);
+      await requireContextIdle(tx, id, true);
       if (
         (
           await tx.query(
@@ -295,16 +360,25 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         return (
           await tx.query(`SELECT ${columns} FROM tasks WHERE id=$1`, [id])
         ).rows[0];
-      const prompt = `用户对问题「${current.agent_state?.question?.title || ""}」的答复：\n${answer}`;
+      const latest = (await tx.query(`SELECT ${columns} FROM tasks WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+      const question = latest?.agent_state?.question;
+      const live = ["permission", "extension"].includes(question?.kind) && latest.status === "running" && this.agent.hasPendingPermission(id, questionId);
+      if (question?.id !== questionId || (!live && !["waiting", "interrupted"].includes(latest.status)))
+        throw new ConflictException("问题已回答或任务状态已变化，请刷新后重试");
+      const prompt = `用户对问题「${question.title || ""}」的答复：\n${answer}`;
+      if (question.kind === 'extension' && ['select', 'confirm'].includes(question.input) && !question.options.includes(answer))
+        throw new BadRequestException('请选择插件提供的选项');
       const task = (
         await tx.query(
-          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,agent_state=(agent_state-'question') || '{"resume":true}'::jsonb,updated=now() WHERE id=$1 AND status='waiting' AND agent_state->'question'->>'id'=$2 RETURNING ${columns}`,
-          [id, questionId, prompt],
+          `UPDATE tasks SET prompt=CASE WHEN $4 THEN prompt ELSE $3 END,status=CASE WHEN $4 THEN 'running' ELSE 'queued' END,
+           output=CASE WHEN $4 THEN output ELSE '' END,error=NULL,
+           agent_state=(agent_state-'question') || CASE WHEN $4 THEN '{"phase":"running"}'::jsonb ELSE '{"resume":true}'::jsonb END,
+           updated=now() WHERE id=$1 AND agent_state->'question'->>'id'=$2 RETURNING ${columns}`,
+          [id, questionId, prompt, live],
         )
       ).rows[0];
       if (!task)
         throw new ConflictException("问题已回答或任务状态已变化，请刷新后重试");
-      const question = current.agent_state?.question;
       if (question?.kind === "permission") {
         if (!["允许本次操作", "总是允许", "拒绝本次操作"].includes(answer))
           throw new BadRequestException("请选择允许或拒绝本次操作");
@@ -315,7 +389,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           [id, question.tool, answer === "总是允许" ? question.scope : question.digest, answer !== "拒绝本次操作"],
         );
       }
-      if (question?.kind !== "permission") await tx.query(
+      if (!["permission", "extension"].includes(question?.kind)) await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",
         [randomUUID(), id, answer],
       );
@@ -323,12 +397,16 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         "INSERT INTO events(task_id,type,data) VALUES($1,'question_answer',$2),($1,'state',$3)",
         [
           id,
-          JSON.stringify({ questionId, answer }),
-          JSON.stringify({ status: "queued" }),
+          JSON.stringify({ questionId, answer, live }),
+          JSON.stringify({ status: live ? "running" : "queued" }),
         ],
       );
       return task;
     });
+    // Never release a waiting tool before its decision has committed. Repeated
+    // answers also wake a live waiter after a lost HTTP response.
+    this.agent.answerPermission(id, questionId);
+    return result;
   }
   async steer(
     owner: string,
@@ -336,10 +414,16 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     prompt: string,
     mode: "steer" | "followUp",
     key: string,
+    fileIds: string[] = [],
   ) {
     const current = await this.get(owner, id, true);
     if (current.project_id)
       await this.projects.get(owner, current.project_id, "write");
+    const commandName = /^\/([^\s/]+)/.exec(prompt)?.[1];
+    const activeCommand=/^\/([^\s/]+)/.exec(current.prompt)?.[1];
+    if(current.agent_state?.extensionCommand||this.extensionHost.catalog(id).commands.some(command=>command.name===activeCommand))throw new ConflictException('请等待插件指令结束后再发送补充要求');
+    if (userCommand(prompt) || userCommand(current.prompt)) throw new ConflictException('请等待当前执行结束后再发送消息或直接命令');
+    if (this.extensionHost.catalog(id).commands.some(command => command.name === commandName)) throw new ConflictException('请等待当前回答结束后再执行插件指令');
     await this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       const existing = await tx.query(
@@ -347,22 +431,23 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         [id, key],
       );
       if (existing.rows.length) {
-        if (existing.rows[0].data.prompt !== prompt || existing.rows[0].data.mode !== mode) throw new ConflictException("相同提交标识已用于另一条指令，请使用新的提交标识");
+        if (existing.rows[0].data.prompt !== prompt || existing.rows[0].data.mode !== mode || JSON.stringify(existing.rows[0].data.fileIds || []) !== JSON.stringify([...new Set(fileIds)])) throw new ConflictException("相同提交标识已用于另一条指令，请使用新的提交标识");
         return { ok: true };
       }
       const running = (await tx.query("SELECT status FROM tasks WHERE id=$1", [id])).rows[0];
       if (!this.active.has(id) || running?.status !== "running")
         throw new ConflictException("任务未运行，请刷新后发送追问");
-      const queued = (
-        await tx.query(
-          `SELECT count(*) AS n FROM (${pendingInputSql}) pending`,
-          [id],
-        )
-      ).rows[0];
-      if (Number(queued.n) >= 5)
-        throw new ConflictException(
-          "最多等待 5 条补充指令，请等待处理后再发送",
-        );
+      const files = [];
+      if (fileIds.length) {
+        const workspace = await requireActiveWorkspace(tx, owner, current.workspace_id);
+        for (const fileId of new Set(fileIds)) {
+          const file = (await tx.query(`SELECT * FROM files WHERE id=$1 AND ${resourceAccess('files', '$2')}`, [fileId, owner])).rows[0];
+          if (!file) throw new NotFoundException('文件不存在');
+          try { checkAttachmentTarget(file, current.workspace_id, workspace?.execution_target === 'desktop'); }
+          catch (error) { throw new BadRequestException((error as Error).message); }
+          files.push(inputFile(file));
+        }
+      }
       const messageId = randomUUID();
       await tx.query(
         "INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",
@@ -370,7 +455,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       );
       await tx.query(
         "INSERT INTO events(task_id,type,data) VALUES($1,'agent_input',$2)",
-        [id, JSON.stringify({ key, prompt, mode, messageId, version: 1 })],
+        [id, JSON.stringify({ key, prompt, mode, messageId, version: 1, fileIds: files.map(file => file.id), files })],
       );
       return { ok: true };
     });
@@ -381,6 +466,10 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async cancel(owner: string, id: string) {
     await this.get(owner, id, true);
+    const pending=await this.db.one("UPDATE tasks SET status=plugin_bootstrap->'previous'->>'status',error=plugin_bootstrap->'previous'->>'error',agent_state=plugin_bootstrap->'previous'->'agentState',plugin_bootstrap=(plugin_bootstrap-'previous')||'{\"status\":\"cancelled\"}'::jsonb WHERE id=$1 AND owner_id=$2 AND status='queued' AND plugin_bootstrap->>'status'='queued' RETURNING status,plugin_bootstrap",[id,owner]);
+    if(pending){await this.event(id,'extension_ready',pending.plugin_bootstrap);await this.event(id,'state',{status:pending.status});return this.get(owner,id);}
+    for (const child of await this.db.rows('SELECT id FROM tasks WHERE parent_task_id=$1 AND owner_id=$2', [id,owner]))
+      await this.cancel(owner,child.id);
     const cancelled = await this.db.one(
       "UPDATE tasks SET status='cancelled',agent_state=(agent_state-'question') || '{\"phase\":\"cancelled\"}'::jsonb,updated=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','waiting') RETURNING id",
       [id, owner],
@@ -391,10 +480,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async inputs(owner: string, id: string) {
     const task = await this.get(owner, id);
-    const rows = await this.db.rows(`SELECT * FROM (${inputStateSql}) inputs
+    const rows = await this.db.rows(`WITH inputs AS (${inputStateSql}) SELECT * FROM inputs
+      WHERE (NOT delivered AND NOT cancelled) OR id IN (SELECT id FROM inputs WHERE delivered OR cancelled ORDER BY id DESC LIMIT 30)
       ORDER BY (NOT delivered AND NOT cancelled) DESC,
-      CASE WHEN NOT delivered AND NOT cancelled THEN accepted_id END ASC, id DESC LIMIT 30`, [id]);
-    return { readOnly: task.readOnly, items: rows.map(row => ({ ...row.data, version: row.data.version || 1, status: row.cancelled ? "cancelled" : row.delivered ? "delivered" : "pending" })) };
+      CASE WHEN NOT delivered AND NOT cancelled THEN accepted_id END ASC, id DESC`, [id]);
+    const errors = await this.db.rows("SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='input_delivery_error' ORDER BY data->>'key',id DESC", [id]);
+    return { readOnly: task.readOnly, items: rows.map(row => ({ ...row.data, version: row.data.version || 1,
+      error: !row.cancelled && !row.delivered ? errors.find(error => error.data.key === row.data.key && error.data.version === (row.data.version || 1))?.data.message : undefined,
+      status: row.cancelled ? "cancelled" : row.delivered ? "delivered" : "pending" })) };
   }
   async changeInput(owner: string, id: string, key: string, version: number, value?: { prompt: string; mode: "steer" | "followUp" }) {
     const task = await this.get(owner, id, true);
@@ -428,6 +521,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async remove(owner: string, id: string) {
     const task = await this.get(owner, id, true);
+    const children=await this.db.rows('SELECT id FROM tasks WHERE parent_task_id=$1',[id]);
     if (["queued", "running"].includes(task.status))
       throw new BadRequestException("请先停止任务再删除");
     if (
@@ -446,6 +540,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       const removed = await tx.query("DELETE FROM tasks WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING id", [id,owner]);
       if (!removed.rows.length) throw new ConflictException('任务状态已变化，请先停止任务再删除');
     });
+    await this.agent.releaseSession(id);
+    for(const child of children)await this.agent.releaseSession(child.id);
     return { ok: true };
   }
   async event(id: string, type: string, data: any) {
@@ -461,6 +557,92 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       [id, after],
     );
   }
+  async subtasks(owner: string, id: string) {
+    await this.get(owner,id);
+    return this.db.rows(`SELECT id,title,parent_tool_call_id,status,error,permission_mode,created,updated,
+      left(output,1200) AS output,agent_state->'question' AS question,
+      agent_state->>'phase' AS phase,
+      (SELECT COALESCE(sum(input_tokens+output_tokens+cache_tokens),0)::text FROM usage_entries WHERE resource_id=tasks.id AND kind='tokens') AS tokens
+      FROM tasks WHERE parent_task_id=$1 ORDER BY created,subtask_index`, [id]);
+  }
+  private async delegate(parent: any, callId: string, request: Delegation, signal: AbortSignal) {
+    const cancellation=new AbortController();
+    signal=AbortSignal.any([signal,cancellation.signal]);
+    if (parent.parent_task_id || !parent.workspace_id) throw Error('当前会话不能创建子任务');
+    if (request.mode === 'parallel' && parent.permission_mode !== 'plan' && request.tasks.some(task=>!task.readOnly))
+      throw Error('并行子任务必须全部设为 readOnly；修改工作空间请使用 sequential');
+    signal.throwIfAborted();
+    const children = await this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[parent.owner_id]);
+      const current=(await tx.query('SELECT status FROM tasks WHERE id=$1',[parent.id])).rows[0];
+      signal.throwIfAborted();
+      if (current?.status!=='running' || this.closing) throw Error('父任务已停止');
+      const existing=(await tx.query('SELECT * FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2 ORDER BY subtask_index',[parent.id,callId])).rows;
+      if (existing.length) {
+        if (existing.length!==request.tasks.length || existing.some((task,index)=>permissionDigest(task.subtask_spec)!==permissionDigest({mode:request.mode,...request.tasks[index]})))
+          throw Error('子任务调用标识与参数冲突');
+        return existing.map(task=>({...task,existing:true}));
+      }
+      const rows=[];
+      for (const [index,spec] of request.tasks.entries()) {
+        const id=randomUUID(),mode=parent.permission_mode==='plan'||spec.readOnly?'plan':parent.permission_mode;
+        const child=(await tx.query(`INSERT INTO tasks(id,owner_id,project_id,workspace_id,title,prompt,model,thinking_level,permission_mode,
+          file_ids,source,parent_task_id,parent_tool_call_id,subtask_index,subtask_spec,model_provider,model_catalog)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'subtask',$11,$12,$13,$14,$15,(SELECT model_catalog FROM tasks WHERE id=$11)) RETURNING *`,
+          [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,spec.prompt,parent.model,parent.thinking_level,mode,
+            JSON.stringify(parent.file_ids||[]),parent.id,callId,index,JSON.stringify({mode:request.mode,...spec}),parent.model_provider||null])).rows[0];
+        await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,spec.prompt]);
+        await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask',$2),($3,'state',$4)",
+          [parent.id,JSON.stringify({taskId:id,callId,title:spec.title,status:'queued'}),id,JSON.stringify({status:'queued'})]);
+        rows.push(child);
+      }
+      return rows;
+    });
+    let next=0;
+    const run=async(child:any)=>{
+      if (child.existing) return; // Persisted work is never automatically replayed after interruption.
+      const controller=new AbortController(),abort=()=>controller.abort(signal.reason||new Error('父任务已停止'));
+      signal.addEventListener('abort',abort,{once:true}); if(signal.aborted)abort();
+      const done=(async()=>{
+        let current=child;
+        while(!controller.signal.aborted && !this.closing) {
+          if(current.status==='queued') {
+            current=await this.db.transaction(async tx=>{
+              await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[child.owner_id]);
+              if(controller.signal.aborted || this.closing)return null;
+              return (await tx.query("UPDATE tasks SET status='running',updated=now() WHERE id=$1 AND status='queued' RETURNING *",[child.id])).rows[0];
+            });
+            if(!current)break;
+            await this.execute(current,controller);
+          }
+          current=await this.db.one('SELECT * FROM tasks WHERE id=$1',[child.id]);
+          if(!current || !['queued','waiting'].includes(current.status))break;
+          if(current.status==='waiting') await delay(250,undefined,{signal:controller.signal}).catch(()=>{});
+        }
+        if(controller.signal.aborted || this.closing) {
+          await this.db.query("UPDATE tasks SET status='cancelled',error='父任务已停止',agent_state=agent_state-'question',updated=now() WHERE id=$1 AND status IN ('queued','waiting')",[child.id]);
+        }
+      })();
+      this.active.set(child.id,{controller,done});
+      try {await done;} finally {signal.removeEventListener('abort',abort);this.active.delete(child.id);}
+    };
+    try {
+      // Model requests may overlap; each parallel child is strictly read-only.
+      // This is a worker count, not a model-turn/token/task-count budget.
+      const results=await Promise.allSettled(Array.from({length:request.mode==='parallel'?Math.min(3,children.length):1},async()=>{
+        try {while(next<children.length) {signal.throwIfAborted();await run(children[next++]);}}
+        catch(error){cancellation.abort(error);throw error;}
+      }));
+      const failed=results.find(result=>result.status==='rejected');
+      if(failed?.status==='rejected')throw failed.reason;
+      signal.throwIfAborted();
+      return await this.db.rows(`SELECT id,title,status,error,output,agent_state->'checks' AS checks,
+        (SELECT jsonb_agg(jsonb_build_object('id',f.id,'name',f.name)) FROM files f WHERE f.task_id=tasks.id AND f.kind='artifact') AS files
+        FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2 ORDER BY subtask_index`,[parent.id,callId]);
+    } finally {
+      if(signal.aborted || this.closing) for(const child of children)await this.cancel(parent.owner_id,child.id);
+    }
+  }
   tick() {
     if (this.pollTask || this.closing)
       return this.pollTask || Promise.resolve();
@@ -471,10 +653,21 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   private async poll() {
     while (this.active.size < this.config.concurrency && !this.closing) {
-      const task = await this.db.one(
-        `UPDATE tasks SET status='running',updated=now() WHERE id=(SELECT q.id FROM tasks q WHERE q.status='queued' AND NOT (${contextBusySql}) AND (q.workspace_id IS NULL OR NOT EXISTS(SELECT 1 FROM tasks active WHERE active.workspace_id=q.workspace_id AND active.status='running')) ORDER BY q.created LIMIT 1) AND status='queued' RETURNING *`,
-      );
-      if (!task) break;
+      const runnable = `q.status='queued' AND NOT (${contextBusySql})
+        AND (q.parent_task_id IS NULL OR NOT EXISTS(SELECT 1 FROM tasks parent WHERE parent.id=q.parent_task_id AND parent.status='running'))
+        AND COALESCE(q.resource_refresh->>'status','') NOT IN ('pending','running','cancelling')
+        AND COALESCE(q.file_checkpoint_operation->>'status','')<>'running'
+        AND (q.workspace_id IS NULL OR NOT EXISTS(SELECT 1 FROM tasks active WHERE active.workspace_id=q.workspace_id
+          AND (active.status='running' OR active.resource_refresh->>'status' IN ('pending','running','cancelling') OR active.file_checkpoint_operation->>'status'='running')))`;
+      const candidate = await this.db.one(`SELECT q.id,q.owner_id FROM tasks q WHERE ${runnable} ORDER BY q.created LIMIT 1`);
+      if (!candidate) break;
+      const task = await this.db.transaction(async tx => {
+        // Resource maintenance uses the same owner lock, including another
+        // conversation in the same workspace. Recheck eligibility under it.
+        await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [candidate.owner_id]);
+        return (await tx.query(`UPDATE tasks q SET status='running',updated=now() WHERE q.id=$1 AND ${runnable} RETURNING q.*`, [candidate.id])).rows[0];
+      });
+      if (!task) continue;
       const controller = new AbortController();
       const done = this.execute(task, controller)
         .catch((error) => console.error("Task persistence:", error.message))
@@ -482,27 +675,33 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       this.active.set(task.id, { controller, done });
     }
   }
-  private async execute(task: any, controller: AbortController) {
-    const timeout = setTimeout(
-      () =>
-        controller.abort(new Error("任务超过执行时限，请缩小任务范围后重试")),
-      this.config.timeout,
-    );
+  private async enterSession(task:any,entry:SessionEntryHost,parentSignal:AbortSignal){
+    if(this.closing||this.active.has(task.id))throw Error('目标会话仍在执行');
+    await this.agent.releaseSession(task.id);
+    const controller=new AbortController(),abort=()=>controller.abort(parentSignal.reason);
+    parentSignal.addEventListener('abort',abort,{once:true});if(parentSignal.aborted)abort();
+    const done=this.execute(task,controller,entry);this.active.set(task.id,{controller,done});
+    try{await done;if(entry.failure)throw Error(entry.failure);}
+    finally{parentSignal.removeEventListener('abort',abort);this.active.delete(task.id);}
+  }
+  private async execute(task: any, controller: AbortController,entry?:SessionEntryHost) {
+    const bootstrap=task.plugin_bootstrap?.status==='queued'?task.plugin_bootstrap:undefined;
+    let interacted=false;
     let output = "",
       status = "completed",
       failure: string | null = null;
     try {
+      if(bootstrap)await this.db.query("UPDATE tasks SET plugin_bootstrap=plugin_bootstrap||'{\"status\":\"running\"}'::jsonb WHERE id=$1",[task.id]);
       await this.event(task.id, "state", { status: "running" });
       const result = await this.agent.run(
         task,
         controller.signal,
         async (type, data) => {
+          if(['user','assistant','tool_start'].includes(type))interacted=true;
           if (type === "usage")
             await this.usage.record(task.owner_id, task.id, data);
           if (type === "delta") {
             output += data.text;
-            if (output.length > 2 * 1024 * 1024)
-              throw new Error("回答超过长度限制");
             await this.db.query(
               "UPDATE tasks SET output=$2,updated=now() WHERE id=$1",
               [task.id, output],
@@ -512,16 +711,17 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             output = "";
             await this.db.query("UPDATE tasks SET output='',updated=now() WHERE id=$1", [task.id]);
           }
-          if (type === "assistant") {
+          if (type === "assistant"||type==='user') {
             const messageId = data.messageId || randomUUID();
             await this.db.transaction(async tx => {
-              await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,$3,$4)", [messageId, task.id, "assistant", data.text]);
+              await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,$3,$4)", [messageId, task.id, type, data.text]);
               await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)", [task.id, type, JSON.stringify({ ...data, messageId })]);
             });
             return;
           }
           await this.event(task.id, type, data);
         },
+        { entry,delegate: (callId,request,signal)=>this.delegate(task,callId,request,signal),replace:(target,next)=>this.enterSession(target,next,controller.signal) },
       );
       if (result.outcome === "blocked") {
         status = "blocked";
@@ -535,18 +735,27 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           ? controller.signal.reason?.message || "任务已停止"
           : (error as Error).message || "任务执行失败",
       ).slice(0, 1200);
+      if(entry)entry.failure=failure;
     } finally {
-      clearTimeout(timeout);
       await this.db.transaction(async (tx) => {
         // Share the input acceptance lock so a late committed input either gets
         // a new run or is rejected before acceptance. It cannot silently vanish.
         await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [task.owner_id]);
+        if(bootstrap){const operation={id:bootstrap.id,status:status==='completed'?'completed':status==='cancelled'?'cancelled':'failed',error:failure,startedAt:bootstrap.startedAt,finishedAt:new Date().toISOString()};
+          status=bootstrap.previous.status;failure=bootstrap.previous.error;
+          await tx.query('UPDATE tasks SET agent_state=$2,plugin_bootstrap=$3,output=$4 WHERE id=$1',[task.id,JSON.stringify(bootstrap.previous.agentState),JSON.stringify(operation),task.output]);
+          await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'execution',$2),($1,'extension_ready',$3)",[task.id,JSON.stringify(bootstrap.previous.agentState),JSON.stringify(operation)]);
+        }
+        if(entry?.preserve&&!interacted&&status==='completed'){
+          status=entry.preserve.status;failure=entry.preserve.error;
+          await tx.query('UPDATE tasks SET agent_state=$2,output=$3 WHERE id=$1',[task.id,JSON.stringify(entry.preserve.agent_state),entry.preserve.output]);
+        }
         if (["completed", "blocked"].includes(status)) {
           const pending = await tx.query(`SELECT id FROM (${pendingInputSql}) pending LIMIT 1`, [task.id]);
           if (pending.rows.length) {
             status = "queued";
             failure = null;
-            await tx.query("UPDATE tasks SET agent_state=agent_state || '{\"resume\":true}'::jsonb WHERE id=$1", [task.id]);
+            await tx.query("UPDATE tasks SET agent_state=agent_state || '{\"resume\":true,\"backgroundInput\":true}'::jsonb WHERE id=$1", [task.id]);
           }
         }
         await tx.query(
@@ -557,7 +766,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           "INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id",
           [task.id, "state", JSON.stringify({ status, error: failure })],
         );
-        await this.activity.notify(tx, {
+        if(!bootstrap)await this.activity.notify(tx, {
           owner: task.owner_id,
           key: `task:${task.id}:${event.rows[0].id}`,
           title: task.title,

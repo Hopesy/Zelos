@@ -8,6 +8,8 @@ import type { SceneSelection, SceneContext } from '../lib/task-scenes';
 const desktopConnections = new WeakMap<object, { epoch: number; promise: Promise<void> }>();
 
 export interface Task {
+  parent_task_id?: string | null;
+  conversation_view_id?: string | null;
   archived_at?: string | null;
   scene_context?: SceneContext | null;
   workspace?: Workspace | null;
@@ -27,6 +29,8 @@ export interface Task {
   schedule_id?: string;
   source?: string;
   model?: string;
+  model_provider?:string|null;
+  thinking_level?: string | null;
   file_ids?: string[];
 }
 export interface Schedule {
@@ -47,7 +51,7 @@ export interface Schedule {
   syncWechat?: boolean;
   syncBot?: boolean;
 }
-export type PermissionMode = "default" | "full";
+export type PermissionMode = "default" | "full" | "plan";
 export interface Workspace { pinned_at?: string | null; id: string; name: string; is_default?: boolean; created: string; updated?: string; version?: number; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean; archived_at?: string | null; deleted_at?: string | null; task_count?: number; active_tasks?: number; active_jobs?: number; schedule_count?: number; enabled_schedules?: number }
 export interface PlanItem {
   id: string;
@@ -118,7 +122,7 @@ const defaults = {
   sandbox: true,
   backup: true,
   maxMode: false,
-  agent: { autoCompact: true, retries: 2 },
+  agent: { autoCompact: true, retries: 2, steeringMode:'one-at-a-time', followUpMode:'one-at-a-time' },
 };
 
 export const useZelos = defineStore("zelos", {
@@ -133,6 +137,7 @@ export const useZelos = defineStore("zelos", {
     connectionError: "",
     settingsSync: "" as "" | "saving" | "saved" | "error",
     modelConfig: {
+      accountProvider: undefined as string | undefined,
       provider: "openai-completions",
       model: "",
       modelIds: [] as string[],
@@ -140,7 +145,7 @@ export const useZelos = defineStore("zelos", {
       configured: false,
       hasApiKey: false,
       headerNames: [] as string[],
-      options: { contextWindow: DEFAULT_CONTEXT_WINDOW, outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: "high" },
+      options: { contextWindow: DEFAULT_CONTEXT_WINDOW, contextWindowMode: 'auto' as 'auto' | 'custom', outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: "high", modelPrices: {} as Record<string,{input:number;output:number;cacheRead:number;cacheWrite:number}|null>, cacheWarming: 'off', samplingParams: {} as Record<string,number>, samplingParamsByThinkingLevel: {} as Record<string,Record<string,number>>, harness: {} as Record<string,any> },
     },
     loginOpen: false,
     logoutOpen: false,
@@ -259,6 +264,8 @@ export const useZelos = defineStore("zelos", {
         ...user.settings,
         agent: {
           autoCompact: user.settings.agent?.autoCompact ?? defaults.agent.autoCompact,
+          steeringMode: user.settings.agent?.steeringMode || defaults.agent.steeringMode,
+          followUpMode: user.settings.agent?.followUpMode || defaults.agent.followUpMode,
           retries: user.settings.agent?.retries ?? defaults.agent.retries,
         },
         theme: user.settings.theme === "dark" ? "dark" : "light",
@@ -289,6 +296,7 @@ export const useZelos = defineStore("zelos", {
         scene: this.settings.scene,
       };
       this.modelConfig = {
+        accountProvider: undefined,
         provider: "openai-completions",
         model: "",
         modelIds: [] as string[],
@@ -296,7 +304,7 @@ export const useZelos = defineStore("zelos", {
         configured: false,
         hasApiKey: false,
         headerNames: [] as string[],
-        options: { contextWindow: DEFAULT_CONTEXT_WINDOW, outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: "high" },
+        options: { contextWindow: DEFAULT_CONTEXT_WINDOW, contextWindowMode: 'auto' as 'auto' | 'custom', outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: "high", modelPrices: {} as Record<string,{input:number;output:number;cacheRead:number;cacheWrite:number}|null>, cacheWarming: 'off', samplingParams: {} as Record<string,number>, samplingParamsByThinkingLevel: {} as Record<string,Record<string,number>>, harness: {} as Record<string,any> },
       };
     },
     async signIn(
@@ -521,7 +529,7 @@ export const useZelos = defineStore("zelos", {
       prompt: string,
       projectId?: string,
       fileIds: string[] = [],
-      options: { workspaceId?: string; permissionMode?: PermissionMode; scene?: SceneSelection; model?: string } = {},
+      options: { workspaceId?: string; permissionMode?: PermissionMode; scene?: SceneSelection; model?: string; thinkingLevel?: string } = {},
     ) {
       const userId = this.user?.id;
       const workspaceId = options.workspaceId || this.workspaces.find(space => space.is_default)?.id;

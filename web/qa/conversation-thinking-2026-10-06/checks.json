@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "An existing conversation saves its own depth; navigating to another conversation and reopening preserves both choices and leaves the account default unchanged.",
+    "The home composer starts from the default, keeps a draft-specific change, and submits that choice into a durable new conversation.",
+    "A later new conversation still starts at High rather than inheriting the last conversation override."
+  ],
+  "errors": []
+}

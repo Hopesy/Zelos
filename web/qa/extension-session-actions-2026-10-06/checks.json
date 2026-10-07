@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "A native extension command navigates to its new task while callback input and reply render in that task.",
+    "Fork ancestry and callback messages survive a reload; the replacement view fits the narrow dark viewport."
+  ],
+  "errors": []
+}

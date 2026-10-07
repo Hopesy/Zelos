@@ -22,8 +22,6 @@ export class Config {
     1,
     Math.min(8, Number(process.env.AGENT_CONCURRENCY || 2)),
   );
-  readonly timeout =
-    Math.max(10, Number(process.env.AGENT_TIMEOUT_SECONDS || 600)) * 1000;
   readonly secret: Buffer;
   constructor() {
     mkdirSync(this.dataDir, { recursive: true });

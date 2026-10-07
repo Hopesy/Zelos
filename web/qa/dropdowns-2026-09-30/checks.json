@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "keyboard selection skips disabled options, numeric type and empty choice preserved, disabled field and required form validation/serialization",
+    "45-item scrolling, End-key selection, edge collision flip, modal layering and action menu width",
+    "production model protocol update and MCP dependent fields, dark and narrow-window bounds"
+  ],
+  "errors": []
+}

@@ -7,10 +7,13 @@ import { Database } from "./database.js";
 import type { Request } from "./auth.js";
 import { previewReads } from "./local-preview-tools.js";
 import { permissionDigest, permissionScope } from "./tool-permissions.js";
+import { executionDeadlineTimer, validExecutionDeadline } from './execution-timing.js';
+import {sendWireAsync,WireReceiver} from './plugin-wire.mjs';
+import {executionIdentity,type RuntimeShell} from './execution-identity.js';
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-export type DeviceCall = { version: 1; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number; authorized?: boolean };
+export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell };
 type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number };
 export class DeviceExecutionError extends HttpException {
   constructor(message: string, readonly code = "DEVICE_UNAVAILABLE") { super({ message, code }, code === "TOOL_ERROR" ? 400 : 503); }
@@ -19,6 +22,8 @@ export class DeviceExecutionError extends HttpException {
 @Injectable()
 export class DeviceExecution implements OnModuleDestroy {
   private sockets = new Map<string, WebSocket>();
+  private unboundedExecutors = new WeakSet<WebSocket>();
+  private framedExecutors=new WeakSet<WebSocket>();
   private pending = new Map<string, Pending>();
   private wss?: WebSocketServer;
   private heartbeat?: NodeJS.Timeout;
@@ -82,10 +87,11 @@ export class DeviceExecution implements OnModuleDestroy {
       const registered = (await tx.query('SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL', [device, owner])).rows[0];
       const space = (await tx.query('SELECT * FROM workspace_catalog WHERE id=$1 AND owner_id=$2 FOR UPDATE', [workspace, owner])).rows[0];
       if (!registered || !space) throw new NotFoundException('本地空间不存在');
+      if(space.plugin_operation?.status==='running')throw new ConflictException('正在更新工作空间插件，请等待完成后再选择目录');
       if (space.execution_target !== 'desktop' || space.archived_at || space.deleted_at) throw new BadRequestException('请选择使用中的本地空间');
       if (!this.online(device)) throw new ConflictException('本地执行环境正在准备，请稍后再试');
       const busy = (await tx.query(`SELECT
-        (SELECT count(*) FROM tasks WHERE workspace_id=$1 AND (status IN ('queued','running') OR COALESCE(agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))) +
+        (SELECT count(*) FROM tasks WHERE workspace_id=$1 AND (status IN ('queued','running') OR file_checkpoint_operation->>'status'='running' OR COALESCE(agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))) +
         (SELECT count(*) FROM integration_jobs WHERE status IN ('queued','running') AND (request->>'workspaceId'=$1 OR task_id IN (SELECT id FROM tasks WHERE workspace_id=$1))) AS total`, [workspace])).rows[0];
       if (Number(busy.total) || [...this.pending.values()].some(item => item.call.workspaceId === workspace)) throw new ConflictException('此空间仍有任务正在执行，请结束后再选择文件夹');
       previous = space.device_id;
@@ -114,7 +120,7 @@ export class DeviceExecution implements OnModuleDestroy {
       void (async () => {
         const row = token && await this.db.one("SELECT id FROM execution_devices WHERE token_hash=$1 AND revoked IS NULL", [digest(token)]);
         if (!row || req.headers.origin || socket.destroyed) { socket.destroy(); return; }
-        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws));
+        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws, req.headers['x-zelos-execution-protocol'] === '2',req.headers['x-zelos-execution-framing']==='1'));
       })().catch(() => socket.destroy()).finally(() => clearTimeout(timer));
     });
     const alive = new WeakSet<WebSocket>();
@@ -127,15 +133,18 @@ export class DeviceExecution implements OnModuleDestroy {
     this.heartbeat.unref();
     this.wss.on("connection", ws => { alive.add(ws); ws.on("pong", () => alive.add(ws)); });
   }
-  private connected(id: string, ws: WebSocket) {
+  private connected(id: string, ws: WebSocket, unbounded = false,framed=false) {
+    const receiver=new WireReceiver();if(framed)this.framedExecutors.add(ws);
     clearTimeout(this.disconnected.get(id)); this.disconnected.delete(id);
     this.sockets.get(id)?.close(4002, "replaced");
     this.sockets.set(id, ws);
+    if (unbounded) this.unboundedExecutors.add(ws);
     this.wss!.emit("connection", ws);
     void this.db.query("UPDATE execution_devices SET last_seen=now() WHERE id=$1", [id]).catch(() => {});
     ws.on("pong", () => { if (this.sockets.get(id) === ws) void this.db.query("UPDATE execution_devices SET last_seen=now() WHERE id=$1 AND revoked IS NULL", [id]).catch(() => {}); });
     ws.on("error", () => {});
     ws.on("close", () => {
+      receiver.close();
       if (this.sockets.get(id) !== ws) return;
       void this.db.query("UPDATE execution_devices SET last_seen=now() WHERE id=$1", [id]).catch(() => {});
       this.sockets.delete(id);
@@ -149,7 +158,7 @@ export class DeviceExecution implements OnModuleDestroy {
     });
     ws.on("message", bytes => {
       let data: any;
-      try { data = JSON.parse(bytes.toString()); } catch { ws.close(1007); return; }
+      try { const frame=JSON.parse(bytes.toString());data=framed?receiver.receive(frame):frame; } catch { ws.close(1007); return; }
       if (!data || typeof data.id !== "string") return;
       const pending = this.pending.get(data.id);
       if (!pending || pending.device !== id || this.sockets.get(id) !== ws) return;
@@ -159,18 +168,28 @@ export class DeviceExecution implements OnModuleDestroy {
       if (data.type !== "result") return;
       // Persist before resolving to the Agent. Reconnects replay the same call ID;
       // the local durable receipt is authoritative about execution, not the socket.
-      void (previewReads.has(pending.call.tool) || pending.call.tool === "mcp_close" ? Promise.resolve() : this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [data.id, data.error ? "failed" : "completed", JSON.stringify(data)]))
-        .then(() => data.error ? pending.reject(new DeviceExecutionError(String(data.error.message).slice(0, 200000), data.error.code || "TOOL_ERROR")) : pending.resolve(data.result))
+      void (previewReads.has(pending.call.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','plugin_rpc','plugin_reply','plugin_close'].includes(pending.call.tool) ? Promise.resolve() : this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [data.id, data.error ? "failed" : "completed", JSON.stringify(data)]))
+        .then(() => data.error ? pending.reject(Object.assign(new DeviceExecutionError(String(data.error.message).slice(0, 200000), data.error.code || "TOOL_ERROR"), { authChallenge: data.error.authChallenge })) : pending.resolve(data.result))
         .catch(() => pending.reject(new DeviceExecutionError("本机结果保存失败，执行状态未知，请先核对文件", "EXECUTION_UNCERTAIN")));
     });
-    ws.send(JSON.stringify({ type: "ready", version: 1, deviceId: id }));
-    for (const item of this.pending.values()) if (item.device === id) ws.send(JSON.stringify({ type: "call", call: item.call }));
+    ws.send(JSON.stringify({ type: "ready", version: unbounded ? 2 : 1, deviceId: id,...(framed?{framing:1}:{}) }));
+    for (const item of [...this.pending.values()]) if (item.device === id) {
+      if (item.call.version === 2 && !unbounded) item.reject(new DeviceExecutionError('重连的本机执行器版本较旧，执行结果尚未确认；请更新桌面并核对回执', 'EXECUTION_UNCERTAIN'));
+      else this.send(id,{ type: "call", call: item.call });
+    }
   }
-  async call(owner: string, input: Omit<DeviceCall, "version" | "deadline"> & { deadline?: number }, signal?: AbortSignal, update?: (result: any) => void) {
+  async call(owner: string, input: Omit<DeviceCall, "version" | "deadline"> & { deadline?: number | null }, signal?: AbortSignal, update?: (result: any) => void) {
     signal?.throwIfAborted();
     const target = await this.target(owner, input.workspaceId);
     if (!this.online(target.device_id)) throw new DeviceExecutionError("本地执行环境未就绪，请检查本地文件夹后继续");
-    const call: DeviceCall = { ...input, version: 1, deadline: input.deadline ?? Date.now() + 10 * 60_000 };
+    const ephemeral = previewReads.has(input.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','plugin_rpc','plugin_reply','plugin_close'].includes(input.tool);
+    const deadline = input.deadline === undefined ? ephemeral ? Date.now() + 30000 : null : input.deadline;
+    if (!validExecutionDeadline(deadline)) throw new DeviceExecutionError('本机调用截止时间无效', 'TOOL_ERROR');
+    const socket = this.sockets.get(target.device_id)!;
+    const unbounded = this.unboundedExecutors.has(socket);
+    if (!unbounded && (deadline === null || deadline - Date.now() > 10 * 60_000))
+      throw new DeviceExecutionError('本机执行器版本较旧，尚不支持无默认时限的执行，请更新并重启桌面后继续', 'EXECUTOR_UPDATE_REQUIRED');
+    const call: DeviceCall = { ...input, version: unbounded ? 2 : 1, deadline };
     if (["bash", "powershell"].includes(call.tool) && call.authorized !== true) {
       const task = await this.db.one("SELECT permission_mode FROM tasks WHERE id=$1 AND owner_id=$2 AND workspace_id=$3", [call.taskId, owner, call.workspaceId]);
       const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [call.taskId, call.tool, permissionDigest(call.args), permissionScope(call.tool, call.args)]);
@@ -178,14 +197,13 @@ export class DeviceExecution implements OnModuleDestroy {
         throw new DeviceExecutionError("命令尚未在对话中获得授权", "TOOL_ERROR");
       call.authorized = true;
     }
-    const ephemeral = previewReads.has(call.tool) || call.tool === "mcp_close";
     if (ephemeral && [...this.pending.values()].filter(item => item.device === target.device_id && previewReads.has(item.call.tool)).length >= 24) throw new DeviceExecutionError("预览请求过多，请稍后重试", "TOOL_ERROR");
-    const signature = digest(JSON.stringify([call.taskId, call.runId, call.workspaceId, call.tool, call.args]));
+    const signature = executionIdentity(call);
     const previous = !ephemeral && await this.db.one("SELECT * FROM execution_calls WHERE id=$1", [call.id]);
     if (previous) {
       if (previous.owner_id !== owner || previous.digest !== signature || previous.device_id !== target.device_id) throw Error("工具调用标识冲突");
       if (previous.result) {
-        if (previous.result.error) throw new DeviceExecutionError(previous.result.error.message, previous.result.error.code);
+        if (previous.result.error) throw Object.assign(new DeviceExecutionError(previous.result.error.message, previous.result.error.code), { authChallenge: previous.result.error.authChallenge });
         return previous.result.result;
       }
     } else if (!ephemeral) await this.db.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'started')", [call.id, owner, target.device_id, call.workspaceId, call.taskId, signature]);
@@ -196,17 +214,20 @@ export class DeviceExecution implements OnModuleDestroy {
         this.send(target.device_id, { type: "cancel", id: call.id });
         finish(() => reject(new DeviceExecutionError(ephemeral ? "预览读取已取消或超时" : "本机调用已请求取消；写入可能已经完成，请核对结果", ephemeral ? "TOOL_ERROR" : "EXECUTION_UNCERTAIN")));
       };
-      const timer = setTimeout(cancel, Math.max(1, call.deadline - Date.now()));
+      const stopTimer = executionDeadlineTimer(call.deadline, cancel);
       this.pending.set(call.id, { device: target.device_id, call, seq: -1, update,
         resolve: value => finish(() => resolve(value)), reject: error => finish(() => reject(error)),
-        cleanup: () => { clearTimeout(timer); signal?.removeEventListener("abort", cancel); } });
+        cleanup: () => { stopTimer(); signal?.removeEventListener("abort", cancel); } });
       signal?.addEventListener("abort", cancel, { once: true });
       if (signal?.aborted) cancel(); else this.send(target.device_id, { type: "call", call });
     });
   }
   private send(device: string, data: unknown) {
     const ws = this.sockets.get(device);
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+    if (ws?.readyState === WebSocket.OPEN){
+      if(this.framedExecutors.has(ws))void sendWireAsync(data,(line:string)=>new Promise<void>((resolve,reject)=>{if(ws.readyState!==WebSocket.OPEN){reject(Error('设备连接已关闭'));return;}ws.send(line,error=>error?reject(error):resolve());})).catch(()=>ws.terminate());
+      else ws.send(JSON.stringify(data));
+    }
   }
   async onModuleDestroy() {
     this.closing = true;

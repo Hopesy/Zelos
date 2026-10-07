@@ -1,0 +1,28 @@
+const {app,BrowserWindow}=require('electron');
+const {readFileSync,mkdirSync,writeFileSync}=require('node:fs');const {join}=require('node:path');const assert=require('node:assert/strict');
+const output=join(__dirname,'../qa/agent-modes-2026-10-06');mkdirSync(output,{recursive:true});app.setPath('userData',join(__dirname,'../../desktop/.qa/agent-modes-profile'));app.disableHardwareAcceleration();
+app.whenReady().then(async()=>{
+ const runtime=JSON.parse(readFileSync(process.argv[2],'utf8')),win=new BrowserWindow({width:1280,height:900,show:false,frame:false,webPreferences:{offscreen:true,sandbox:true,contextIsolation:true,backgroundThrottling:false}});
+ const evaluate=source=>win.webContents.executeJavaScript(source),checks=[],errors=[];win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ const wait=async source=>{for(let i=0;i<240;i++){if(await evaluate(`Boolean(${source})`))return;await new Promise(done=>setTimeout(done,75));}throw Error('Timed out '+source+'\n'+await evaluate('document.body.innerText'));};
+ const snapshot=async name=>{await new Promise(done=>setTimeout(done,300));writeFileSync(join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const state=async()=>(await fetch(runtime.controlUrl+'/__state')).json();
+ await win.loadURL(runtime.fixtureUrl);await wait("document.body.textContent.includes('插件已就绪')");
+ const before=(await state()).requests.length;
+ await evaluate("document.querySelector('[aria-label=\"执行权限\"]').click(); void 0");await wait("document.querySelector('[aria-label=\"只读计划\"]')");
+ await snapshot('plan-option');
+ await evaluate("document.querySelector('[aria-label=\"只读计划\"]').click(); void 0");await wait("document.querySelector('[aria-label=\"执行权限\"]').textContent.includes('只读计划')");
+ await evaluate("document.querySelector('[aria-label=\"执行权限\"]').click(); const input=document.querySelector('.composer-textarea');input.value='只阅读并分析现状';input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); void 0");
+ await wait("document.body.textContent.includes('方案尚未执行') || (document.querySelector('.send-button')?.getAttribute('aria-label')==='发送任务' && !document.querySelector('.composer-textarea').value)");
+ for(let n=0;n<100&&(await state()).requests.length===before;n++)await new Promise(done=>setTimeout(done,50));
+ const result=await state();assert.equal(result.requests.length,before+1);assert.match(JSON.stringify(result.requests.at(-1).messages),/当前为只读计划模式/);
+ assert.ok(!result.requests.at(-1).tools.some(tool=>['write','edit','bash','write_file','list_files','workspace_exec'].includes(tool.function.name)));checks.push('Composer plan mode persists to the real request and only exposes read and planning tools.');
+ await snapshot('plan-conversation');
+ await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').openSettings('agents'); void 0");await wait("document.querySelector('[aria-label=\"即时补充处理方式\"]')");
+ await evaluate("const t=document.querySelector('[aria-label=\"即时补充处理方式\"]');t.focus();t.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true})); void 0");await wait("document.querySelector('[role=option]')");
+ await evaluate("const o=[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.includes('合并处理'));o.focus();o.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); void 0");
+ await wait("document.querySelector('[aria-label=\"即时补充处理方式\"]').textContent.includes('合并处理')");
+ await snapshot('queue-settings');checks.push('Queue policy has compact keyboard-accessible controls in Agent settings.');
+ win.setSize(390,760);await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').settings.theme='dark'; void 0");await snapshot('queue-mobile-dark');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+ assert.deepEqual(errors,[]);writeFileSync(join(output,'checks.json'),JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({ok:true,checks,output}));win.destroy();app.quit();
+}).catch(error=>{console.error(error.stack);app.exit(1);});

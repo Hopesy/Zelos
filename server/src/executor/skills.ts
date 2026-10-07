@@ -3,6 +3,8 @@ import { mkdir, readFile, rename, writeFile, lstat, rm } from "node:fs/promises"
 import { dirname, join } from "node:path";
 import { skillPackageSchema, validateSkillFiles, skillChecksum } from "../skill-bundle.js";
 import type { DeviceCall } from "../device-execution.js";
+import { z } from 'zod';
+import { discoveredSkillSchema } from '../workspace-skill-snapshot.js';
 
 type Guard = (path: string, write?: boolean) => Promise<string>;
 type PinnedSkill = { name: string; checksum: string; path: string; files: { path: string; hash: string; size: number }[] };
@@ -34,14 +36,14 @@ export class LocalSkills {
   }
   async install(call: DeviceCall, guard: Guard, signal: AbortSignal) {
     if (!/^[a-f0-9-]{36}$/i.test(call.runId)) throw Error("技能运行标识无效");
-    const bundle = skillPackageSchema.parse(call.args);
-    validateSkillFiles(bundle.files);
+    const automatic = typeof call.args?.entryPath === 'string';
+    const bundle = automatic ? discoveredSkillSchema.omit({ path: true }).extend({ name: z.string().min(1).max(32768) }).parse(call.args) : { ...skillPackageSchema.parse(call.args), entryPath: undefined };
+    validateSkillFiles(bundle.files, bundle.entryPath);
     const checksum = skillChecksum(bundle.files);
     if (checksum !== call.args.checksum) throw Error("技能包校验失败");
-    const path = `.zelos-input/skills/${call.runId}/${bundle.name}`;
+    const path = `.zelos-input/skills/${call.runId}/${automatic ? 'discovered-' + hash(bundle.name + '\0' + bundle.entryPath) : bundle.name}`;
     const skills = await this.load(call), previous = skills.find(skill => skill.name === bundle.name);
     if (previous && previous.checksum !== checksum) throw Error("运行中的技能版本已固定，不能覆盖");
-    if (!previous && skills.length >= 30) throw Error("每次运行最多 30 个技能包");
     const pinned: PinnedSkill = { name: bundle.name, checksum, path, files: bundle.files.map(file => { const bytes = Buffer.from(file.data, "base64"); return { path: file.path, hash: hash(bytes), size: bytes.length }; }) };
     const target = await guard(path, true);
     const exists = await lstat(target).then(() => true).catch((error: any) => { if (error.code !== "ENOENT") throw error; return false; });
@@ -73,6 +75,7 @@ export class LocalSkills {
       await rename(temp, manifest);
     }
     const baseDir = await guard(path);
-    return { name: bundle.name, checksum, path: path + "/SKILL.md", baseDir, filePath: await guard(path + "/SKILL.md"), files: bundle.files.length };
+    const entryPath = bundle.entryPath || 'SKILL.md';
+    return { name: bundle.name, checksum, path: path + '/' + entryPath, baseDir, filePath: await guard(path + '/' + entryPath), files: bundle.files.length };
   }
 }

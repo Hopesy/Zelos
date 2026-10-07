@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "Parent message stream displays both children and handles a real tool permission and a child question without navigating or opening a dialog.",
+    "Completed output and token counts persist, child records open with a parent backlink, and returning restores the task group on a narrow dark viewport."
+  ],
+  "errors": []
+}

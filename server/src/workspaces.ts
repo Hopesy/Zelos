@@ -14,6 +14,9 @@ import { workspacePath } from "./workspace.js";
 import { remoteRequest } from "./http.js";
 import { taskWorkspaceRoot, type WorkspaceScope } from "./workspace-catalog.js";
 import { SandboxService } from "./sandbox.js";
+import { consumeRunnerOutput } from './runner-output.js';
+import type { CommandOutputSink } from './command-logs.js';
+import { executionTimeoutMs } from './execution-timing.js';
 const exec = promisify(execFile);
 const docker = (args: string[], timeout = 15000) =>
   exec("docker", args, {
@@ -31,6 +34,7 @@ type Workspace = {
 };
 @Injectable()
 export class WorkspacesService {
+  private fileOperations = new Map<string, Promise<unknown>>();
   private workspaces = new Map<string, Workspace>();
   private creating = new Map<string, Promise<Workspace>>();
   private cleanup?: NodeJS.Timeout;
@@ -70,7 +74,7 @@ export class WorkspacesService {
       throw new BadRequestException("工作空间标识无效");
     return `zelos-work-${this.namespace}-${task.workspace_id || task.id}`;
   }
-  private async mount(root: string) {
+  async mount(root: string, target = '/work', readOnly = false) {
     if (/[\n\r,]/.test(root))
       throw new BadRequestException("工作空间路径包含不支持的字符");
     if (process.env.HOSTNAME) {
@@ -91,9 +95,9 @@ export class WorkspacesService {
         if (mount) {
           const sub = relative(mount.Destination, root).replaceAll("\\", "/");
           if (mount.Type === "volume")
-            return `type=volume,source=${mount.Name},volume-subpath=${sub},target=/work`;
+            return `type=volume,source=${mount.Name},volume-subpath=${sub},target=${target}${readOnly ? ',readonly' : ''}`;
           if (mount.Type === "bind")
-            return `type=bind,source=${posix.join(mount.Source, sub)},target=/work`;
+            return `type=bind,source=${posix.join(mount.Source, sub)},target=${target}${readOnly ? ',readonly' : ''}`;
         }
       } catch {}
     }
@@ -101,7 +105,7 @@ export class WorkspacesService {
       throw new ServiceUnavailableException(
         "无法定位持久工作空间的数据卷，请检查 Docker socket 与应用数据卷",
       );
-    return `type=bind,source=${root},target=/work`;
+    return `type=bind,source=${root},target=${target}${readOnly ? ',readonly' : ''}`;
   }
   private async ensure(task: TaskScope): Promise<Workspace> {
     const name = this.identity(task),
@@ -120,12 +124,13 @@ export class WorkspacesService {
       if (!status.available) throw new ServiceUnavailableException(`${status.message} ${status.setupHint}`);
       const base = taskWorkspaceRoot(this.config.dataDir, task);
       await mkdir(base, { recursive: true });
-      const target = await workspacePath(base, "environment");
-      await mkdir(target, { recursive: true });
-      const root = await realpath(target);
-      if (root !== target)
+      const root = await realpath(base);
+      if (root !== base)
         throw new BadRequestException("工作空间不能是符号链接");
       const mount = await this.mount(root);
+      const input = await workspacePath(root, 'input');
+      await mkdir(input, { recursive: true });
+      const inputMount = await this.mount(input, '/work/input', true);
       try {
         await docker(
           [
@@ -156,6 +161,7 @@ export class WorkspacesService {
             "/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777",
             "--mount",
             mount,
+            '--mount', inputMount,
             "--entrypoint",
             "node",
             process.env.SANDBOX_IMAGE || "zelos-runtime:0.1.0",
@@ -185,17 +191,15 @@ export class WorkspacesService {
     config: any,
     signal?: AbortSignal,
     update?: (value: any) => void,
+    onOutput?: CommandOutputSink,
   ) {
     signal?.throwIfAborted();
+    const timeoutMs = executionTimeoutMs(config.timeoutSeconds);
     const state = await this.ensure(task);
     if (state.busy)
       throw new ServiceUnavailableException("当前工作空间仍有命令运行");
     state.busy = true;
     state.lastUsed = Date.now();
-    const seconds = Math.min(
-      900,
-      Math.max(5, Number(config.timeoutSeconds) || 120),
-    );
     try {
       return await new Promise<any>((done, reject) => {
         const child = spawn(
@@ -203,12 +207,11 @@ export class WorkspacesService {
           ["exec", "-i", state.name, "node", "/opt/zelos/runner.mjs"],
           { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] },
         );
-        let buffer = "",
-          total = 0,
-          finished = false,
+        let finished = false,
           checking = false,
           received = 0,
           requests = 0;
+        let reading: Promise<void> = Promise.resolve();
         const network = new AbortController();
         const finish = (error?: Error, value?: any) => {
           if (finished) return;
@@ -219,19 +222,20 @@ export class WorkspacesService {
           signal?.removeEventListener("abort", abort);
           child.stdin.destroy();
           child.kill();
+          child.stdout.destroy();
           const cleanup = error ? this.stop(state.name) : Promise.resolve();
-          void cleanup.then(() => (error ? reject(error) : done(value)), failure => reject(failure));
+          void Promise.all([reading.catch(() => {}), cleanup]).then(() => (error ? reject(error) : done(value)), failure => reject(failure));
         };
         const abort = () =>
           finish(new BadRequestException("工作空间执行已停止，文件已保留"));
-        const timeout = setTimeout(
+        const timeout = timeoutMs === undefined ? undefined : setTimeout(
           () =>
             finish(
-              new BadRequestException(
-                `命令超过 ${seconds} 秒，进程已停止，文件已保留`,
-              ),
+              Object.assign(new BadRequestException(
+                `命令超过指定的 ${config.timeoutSeconds} 秒，进程已停止，文件已保留`,
+              ), { code: 'COMMAND_TIMEOUT' }),
             ),
-          seconds * 1000,
+          timeoutMs,
         );
         const quota = setInterval(() => {
           if (checking || finished) return;
@@ -251,24 +255,12 @@ export class WorkspacesService {
             });
         }, 2000);
         signal?.addEventListener("abort", abort, { once: true });
-        if (signal?.aborted) abort();
         child.on("error", () =>
           finish(new ServiceUnavailableException("无法连接执行容器")),
         );
         child.stdin.on("error", () => {});
-        child.stdout.on("data", (chunk) => {
-          total += chunk.length;
-          if (total > 32 * 1024 * 1024) {
-            finish(new BadRequestException("命令输出超过限制"));
-            return;
-          }
-          buffer += chunk;
-          let split;
-          while ((split = buffer.indexOf("\n")) >= 0) {
-            const raw = buffer.slice(0, split);
-            buffer = buffer.slice(split + 1);
-            try {
-              const message = JSON.parse(raw);
+        reading = consumeRunnerOutput(child.stdout, message => {
+              if (finished) return false;
               if (message.type === "fetch" && config.kind === "install") {
                 const url = new URL(message.url);
                 if (
@@ -323,15 +315,14 @@ export class WorkspacesService {
                     String(message.message).slice(0, 600),
                   ),
                 );
-            } catch {
-              finish(new BadRequestException("工作空间输出协议无效"));
-            }
-          }
-        });
+              return !finished;
+        }, onOutput);
+        void reading.catch(error => finish(new BadRequestException(error.message || '工作空间输出协议无效')));
         child.stderr.resume();
         child.on("close", () => {
-          if (!finished) finish(new BadRequestException("工作空间进程已退出"));
+          void reading.catch(() => {}).then(() => { if (!finished) finish(new BadRequestException("工作空间进程已退出")); });
         });
+        if (signal?.aborted) abort();
         child.stdin.write(
           JSON.stringify({ ...config, persistent: true }) + "\n",
         );
@@ -347,7 +338,7 @@ export class WorkspacesService {
       running: !!state,
       busy: state?.busy || false,
       previewPort: state?.preview || null,
-      workspace: "environment/",
+      workspace: "/work",
       idleMinutes: 30,
     };
   }
@@ -355,6 +346,12 @@ export class WorkspacesService {
     task: TaskScope,
     operation: () => Promise<T>,
   ): Promise<T> {
+    const key=this.identity(task),preceding=this.fileOperations.get(key);
+    const pending=(preceding||Promise.resolve()).catch(()=>{}).then(()=>this.freezeFiles(task,operation));
+    this.fileOperations.set(key,pending);
+    try {return await pending;} finally {if(this.fileOperations.get(key)===pending)this.fileOperations.delete(key);}
+  }
+  private async freezeFiles<T>(task:TaskScope,operation:()=>Promise<T>):Promise<T> {
     const state = this.workspaces.get(this.identity(task));
     if (!state) return operation();
     if (state.busy)

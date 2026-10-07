@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "Retry shows a deadline and count; reloading restores the active state without extra avatars or credentials.",
+    "Queued input survives recovery; completion clears the active indicator and transient failure notice."
+  ],
+  "errors": []
+}

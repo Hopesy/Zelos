@@ -23,9 +23,9 @@ beforeEach(() => {
 test("retired token budgets are not restored into editable agent settings", () => {
   const store = fresh();
   store.acceptUser({id:'owner',name:'Owner',settings:{agent:{maxTokens:1000,maxTurns:18,maxTools:32,autoCompact:false,retries:0}}});
-  assert.deepEqual(store.settings.agent,{autoCompact:false,retries:0});
+  assert.deepEqual(store.settings.agent,{autoCompact:false,retries:0,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
   store.acceptUser({id:'other',name:'Other',settings:{agent:{maxTokens:200000}}});
-  assert.deepEqual(store.settings.agent,{autoCompact:true,retries:2});
+  assert.deepEqual(store.settings.agent,{autoCompact:true,retries:2,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
 });
 
 test("enabled model IDs survive refresh, selection reaches task requests, and removed models fall back", async () => {

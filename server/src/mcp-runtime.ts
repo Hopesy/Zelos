@@ -1,4 +1,5 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, execFile, type ChildProcess } from "node:child_process";
+import {promisify} from 'node:util';
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +20,8 @@ type RuntimeInput = {
   cloud: boolean;
   timeoutMs: number;
   sessionKey?: string;
+  accessToken?: string;
+  container?:{image:string;mounts:string[];cwd:string;namespace:string};
 };
 type McpSession = {
   key: string;
@@ -30,22 +33,29 @@ type McpSession = {
   exited: Promise<void>;
   closing?: Promise<void>;
   idle?: NodeJS.Timeout;
+  containerName?:string;
 };
 
-/** Each task/run/server owns a process and a private runtime directory. Reuse
- * connections within a run so stateful stdio tools (e.g. browsers) keep state. */
+/** Each conversation/server owns a process and a private runtime directory.
+ * Keep stateful stdio tools across turns until idle eviction or invalidation. */
 export class McpRuntime {
   private sessions = new Map<string, McpSession>();
+  private closingSessions = new Set<McpSession>();
   private busy = new Set<string>();
+  private creation: Promise<unknown> = Promise.resolve();
+  private closing = false;
+  constructor(private maxSessions = 16) {}
   async closeMatching(predicate: (key: string) => boolean) {
     await Promise.all(
-      [...this.sessions.values()]
+      [...new Set([...this.sessions.values(), ...this.closingSessions])]
         .filter((session) => predicate(session.key))
         .map((session) => this.dispose(session)),
     );
   }
-  close() {
-    return this.closeMatching(() => true);
+  async close() {
+    this.closing = true;
+    await this.creation;
+    await this.closeMatching(() => true);
   }
   private stop(child: ChildProcess) {
     if (child.connected) child.send({ type: "close" }, () => {});
@@ -75,9 +85,11 @@ export class McpRuntime {
     clearTimeout(session.idle);
     if (this.sessions.get(session.key) === session)
       this.sessions.delete(session.key);
+    this.closingSessions.add(session);
     this.stop(session.child);
     return (session.closing = (async () => {
       await session.exited;
+      if(session.containerName)await promisify(execFile)('docker',['rm','-f',session.containerName],{windowsHide:true,timeout:10000}).catch(()=>{});
       const rel = relative(session.root, session.directory);
       if (rel.startsWith("session-") && !rel.includes(".."))
         await rm(session.directory, {
@@ -86,15 +98,26 @@ export class McpRuntime {
           maxRetries: 3,
           retryDelay: 100,
         }).catch(() => {});
-    })());
+    })().finally(() => { this.closingSessions.delete(session); }));
   }
-  private async create(
+  private create(key: string, signature: string, input: RuntimeInput) {
+    // Serialize allocation so simultaneous conversations cannot overrun the
+    // process pool while their private directories are being created.
+    const created = this.creation.then(() => this.createSession(key, signature, input));
+    this.creation = created.catch(() => {});
+    return created;
+  }
+  private async createSession(
     key: string,
     signature: string,
     input: RuntimeInput,
   ): Promise<McpSession> {
-    if (this.sessions.size >= 16)
-      throw Error("MCP 会话较多，请结束部分任务后重试");
+    if (this.closing) throw Error("MCP 正在关闭");
+    if (this.sessions.size >= this.maxSessions) {
+      const idle = [...this.sessions.values()].find(session => !this.busy.has(session.key) && !session.closing);
+      if (!idle) throw Error("MCP 正在处理其他调用，请稍后重试");
+      await this.dispose(idle);
+    }
     const root = resolve(input.stateDir, "mcp");
     await mkdir(root, { recursive: true });
     const directory = await mkdtemp(join(root, "session-"));
@@ -143,6 +166,7 @@ export class McpRuntime {
       root,
       ready: false,
       exited,
+      containerName:input.container?'zelos-mcp-'+randomUUID():undefined,
     };
     this.sessions.set(key, session);
     child.once("close", () => {
@@ -157,8 +181,9 @@ export class McpRuntime {
   ) {
     const connection = mcpConnection.parse(input.connection),
       operation = mcpOperation.parse(input.operation);
-    if (input.cloud && connection.transport !== "http")
-      throw Error("云端不允许启动 MCP 命令");
+    if (input.cloud && connection.transport === "stdio"&&!input.container)
+      throw Error("云端 MCP 命令必须在所属工作空间容器内执行");
+    if (this.closing) throw Error("MCP 正在关闭");
     signal?.throwIfAborted();
     const key = input.sessionKey || randomUUID();
     if (this.busy.has(key))
@@ -174,11 +199,13 @@ export class McpRuntime {
             input.cwd,
             input.cloud,
             input.timeoutMs,
+            input.container,
             resolve(input.stateDir),
           ]),
         )
         .digest("hex");
       session = this.sessions.get(key);
+      if (operation.action === 'catalog' && !session) return { connected: false };
       if (session && session.signature !== signature)
         throw Error("MCP 会话配置已变化，请开始新的执行");
       session ||= await this.create(key, signature, input);
@@ -217,7 +244,7 @@ export class McpRuntime {
         const failed = () => finish(error("无法启动或连接 MCP 客户端进程"));
         const send = () => {
           if (!child.connected) return exit();
-          child.send({ type: "request", id, operation }, (err) => {
+          child.send({ type: "request", id, operation, accessToken: input.accessToken }, (err) => {
             if (err) failed();
           });
         };
@@ -228,12 +255,18 @@ export class McpRuntime {
           if (value.type === "ready") {
             active.ready = true;
             send();
-          } else if (value.type === "update" && value.id === id)
-            update?.(redactMcp(value.result, connection));
-          else if (value.type === "result" && value.id === id)
-            finish(undefined, redactMcp(value.result, connection));
+          } else if (value.type === "update" && value.id === id) {
+            timer.refresh();
+            update?.(redactMcp(value.result, connection, [input.accessToken || '']));
+          } else if(value.type==='log'&&value.id===id){
+            const log=redactMcp(value.result,connection,[input.accessToken||'']);
+            update?.({content:[{type:'text',text:String(log.text||log.data||'').slice(-4000)}],details:{mcpLog:log}});
+          } else if (value.type === "result" && value.id === id)
+            finish(undefined, operation.action === 'oauth' ? value.result : redactMcp(value.result, connection, [input.accessToken || '']));
           else if (value.type === "error" && (!value.id || value.id === id))
-            finish(error(redactMcp(String(value.error).slice(0, 4000), connection)));
+            finish(value.code === 'MCP_CATALOG_CHANGED' ? Object.assign(Error('MCP 工具定义已变化，本次尚未执行；请使用更新后的工具重新调用'), { code: value.code })
+              : value.code === 'MCP_AUTH_REQUIRED' ? Object.assign(Error('MCP 服务需要登录，请在 MCP 设置中登录后继续'), { code: value.code, authChallenge: redactMcp(value.authChallenge || {}, connection, [input.accessToken || '']) })
+              : error(operation.action === 'oauth' ? 'MCP 登录未完成，请检查服务的 OAuth 配置后重试' : redactMcp(String(value.error).slice(0, 4000), connection, [input.accessToken || ''])));
         };
         const timer = setTimeout(abort, input.timeoutMs + 15000);
         signal?.addEventListener("abort", abort, { once: true });
@@ -250,6 +283,7 @@ export class McpRuntime {
               directory: active.directory,
               cwd: input.cwd || active.directory,
               cloud: input.cloud,
+              container:input.container?{...input.container,name:active.containerName}:undefined,
               timeoutMs: input.timeoutMs,
             },
             (err) => {
@@ -260,11 +294,19 @@ export class McpRuntime {
       });
       success = true;
       return result;
+    } catch (error: any) {
+      // This rejection proves tools/call was not sent. Keep the live catalog and
+      // stdio state so the next safe boundary can load its replacement schema.
+      if (error.code === 'MCP_CATALOG_CHANGED') success = true;
+      throw error;
     } finally {
       if (session) {
         if (!input.sessionKey || !success || session.closing)
           await this.dispose(session);
         else {
+          // Map order tracks recent use; only idle sessions can be evicted.
+          this.sessions.delete(session.key);
+          this.sessions.set(session.key, session);
           session.idle = setTimeout(() => {
             void this.dispose(session!);
           }, 10 * 60_000);

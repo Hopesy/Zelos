@@ -1,4 +1,6 @@
-import { Controller, Get, Inject, Param, Req } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
+import { z } from 'zod';
+import { AgentResourceRefresh } from './agent-resource-refresh.js';
 import { randomUUID } from "node:crypto";
 import { AgentResources } from "./agent-resources.js";
 import { TasksService } from "./tasks.js";
@@ -7,10 +9,27 @@ import { Database } from "./database.js";
 
 @Controller("api")
 export class AgentResourcesController {
-  constructor(@Inject(AgentResources) private resources: AgentResources, @Inject(TasksService) private tasks: TasksService, @Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog, @Inject(Database) private db: Database) {}
+  constructor(@Inject(AgentResources) private resources: AgentResources, @Inject(TasksService) private tasks: TasksService, @Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog, @Inject(Database) private db: Database,
+    @Inject(AgentResourceRefresh) private refresh: AgentResourceRefresh) {}
+  @Get('tasks/:id/resources/status') async status(@Req() req: any, @Param('id') id: string) {
+    return this.refresh.status(await this.tasks.get(req.user.id, id));
+  }
+  @Post('tasks/:id/resources/refresh') async request(@Req() req: any, @Param('id') id: string, @Body() body: unknown) {
+    const value = z.object({ idempotencyKey: z.uuid() }).strict().safeParse(body);
+    if (!value.success) throw new BadRequestException('刷新请求标识无效');
+    return this.refresh.request(await this.tasks.get(req.user.id, id, true), value.data.idempotencyKey);
+  }
+  @Post('tasks/:id/resources/cancel') async cancel(@Req() req: any, @Param('id') id: string, @Body() body: unknown) {
+    const value = z.object({ id: z.uuid() }).strict().safeParse(body);
+    if (!value.success) throw new BadRequestException('刷新请求标识无效');
+    return this.refresh.cancel(await this.tasks.get(req.user.id, id, true), value.data.id);
+  }
   @Get("workspaces/:id/resources") async workspace(@Req() req: any, @Param("id") id: string) {
     await this.catalog.get(req.user.id, id);
-    return (await this.resources.snapshot({ id: randomUUID(), owner_id: req.user.id, workspace_id: id }, "resource-preview")).metadata;
+    const resources = (await this.resources.snapshot({ id: randomUUID(), owner_id: req.user.id, workspace_id: id }, "resource-preview")).metadata;
+    const skills = await this.db.rows("SELECT name,instructions AS description FROM skills WHERE owner_id=$1 AND enabled=true AND package_files<>'[]'::jsonb ORDER BY name", [req.user.id]);
+    const available = [...resources.skills, ...skills.map(skill => ({ ...skill, native: true }))];
+    return { ...resources, skills: available.filter((skill, index) => available.findIndex(other => other.name === skill.name) === index) };
   }
   @Get("tasks/:id/resources") async task(@Req() req: any, @Param("id") id: string) {
     await this.tasks.get(req.user.id, id);

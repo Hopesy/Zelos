@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS tasks (
  UNIQUE(owner_id, idempotency_key));
 CREATE INDEX IF NOT EXISTS task_owner ON tasks(owner_id, created DESC);
 CREATE INDEX IF NOT EXISTS task_queue ON tasks(status, created);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS conversation_view_id text;
+CREATE TABLE IF NOT EXISTS conversation_views (
+ id text PRIMARY KEY, task_id text NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+ anchor_id text NOT NULL, cutoff bigint NOT NULL, messages jsonb NOT NULL, events jsonb NOT NULL,
+ draft jsonb, created timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS workspace_catalog (
  id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), name text NOT NULL,
  created timestamptz NOT NULL DEFAULT now());
@@ -69,6 +74,8 @@ CREATE INDEX IF NOT EXISTS task_workspace_status ON tasks(workspace_id,status);
 ALTER TABLE schedules ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
 ALTER TABLE schedules ADD COLUMN IF NOT EXISTS waiting_for_device boolean NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS permission_mode text NOT NULL DEFAULT 'default' CHECK(permission_mode IN ('default','full'));
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_permission_mode_check;
+ALTER TABLE tasks ADD CONSTRAINT tasks_permission_mode_check CHECK(permission_mode IN ('default','full','plan'));
 CREATE TABLE IF NOT EXISTS task_tool_permissions (
  task_id text NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, name text NOT NULL, digest text NOT NULL,
  allowed boolean NOT NULL, PRIMARY KEY(task_id,name,digest));

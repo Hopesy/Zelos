@@ -17,8 +17,9 @@ import { WorkspacesService } from "./workspaces.js";
 import { remoteRequest } from "./http.js";
 import { randomUUID, createHash } from "node:crypto";
 import { visionImage } from "./vision.js";
+import { CommandLogs, type CommandOutputSink } from './command-logs.js';
 export const cloudRuntimeTools = new Set([
-  "run_code", "browse_url", "convert_document", "render_artifact",
+  "bash", "run_code", "browse_url", "convert_document", "render_artifact",
   "workspace_exec", "install_dependencies", "import_repository", "start_preview", "inspect_preview",
 ]);
 @Injectable()
@@ -33,6 +34,7 @@ export class ExtensionTools {
     @Inject(JobsService) private jobs: JobsService,
     @Inject(MemorySuggestionsService)
     private suggestions: MemorySuggestionsService,
+    @Inject(CommandLogs) private logs: CommandLogs,
   ) {}
   cloudExecutionStatus() {
     return this.sandbox.status();
@@ -42,8 +44,11 @@ export class ExtensionTools {
     root: string,
     emit: (type: string, value: any) => Promise<void>,
     vision = false,
+    context?: { runId: string; secrets: string[] },
   ) {
-    const result = (value: unknown) => ({
+    const capture = <T>(id: string | undefined, operation: (sink?: CommandOutputSink) => Promise<T>) =>
+      context && id ? this.logs.capture(task.id, context.runId, id, context.secrets, operation) : operation();
+    const result = (value: unknown, isError = false) => ({
       content: [
         {
           type: "text" as const,
@@ -51,6 +56,7 @@ export class ExtensionTools {
         },
       ],
       details: {},
+      ...(isError ? { isError: true } : {}),
     });
     const save = async (
       name: string,
@@ -85,18 +91,19 @@ export class ExtensionTools {
       update?: (value: any) => void,
     ) => {
       let size = 0;
-      const files = [];
+      const files: { name: string; data: string }[] = [];
       for (const path of paths) {
         const bytes = await readFile(await workspacePath(root, path));
         size += bytes.length;
         if (size > 20 * 1024 * 1024) throw new Error("输入文件合计超过 20 MB");
         files.push({ name: path, data: bytes.toString("base64") });
       }
-      const output = await this.sandbox.run(
+      const output = await capture(config.kind === 'browser' ? undefined : toolCallId, sink => this.sandbox.run(
         { ...config, files },
         signal,
         (value) => update?.(result(value)),
-      );
+        sink,
+      ));
       if (!Array.isArray(output.files) || output.files.length > 20)
         throw new Error("返回的文件清单无效");
       const saved = [];
@@ -107,7 +114,7 @@ export class ExtensionTools {
         if (size > 20 * 1024 * 1024) throw new Error("产物合计超过 20 MB");
         saved.push(await save(entry.name, bytes, signal, toolCallId));
       }
-      return result({ result: output.result, files: saved });
+      return result({ result: output.result, files: saved }, output.result?.exitCode !== undefined && output.result.exitCode !== 0);
     };
     return [
       defineTool({
@@ -141,7 +148,7 @@ export class ExtensionTools {
               throw Error("检查输入合计超过 20 MB");
             files.push({ name: path, data: bytes.toString("base64") });
           }
-          const output = await this.sandbox.run(
+          const output = await capture(id, sink => this.sandbox.run(
             {
               kind: "review",
               path: args.path,
@@ -150,7 +157,8 @@ export class ExtensionTools {
               files,
             },
             signal,
-          );
+            undefined, sink,
+          ));
           const saved = [],
             images = [];
           for (const file of output.files) {
@@ -246,19 +254,19 @@ export class ExtensionTools {
         name: "workspace_exec",
         label: "运行工作空间命令",
         description:
-          "在当前任务的持久 Linux 工作空间执行 shell 命令。文件与依赖跨轮次保留，容器无直接网络。最长 900 秒；outputs 指定要发布为成果的文件。宿主 read_file/write_file 使用 environment/ 前缀。",
+          "旧会话兼容工具，在与 read/write 相同的 /work 根目录执行 shell 命令，优先使用 bash。文件与依赖跨轮次保留，容器无直接网络。默认不设超时；cwd 为工作空间相对目录，outputs 指定要登记为成果的文件。旧项目在 environment/ 时显式指定 cwd。",
         parameters: Type.Object({
           command: Type.String({ minLength: 1, maxLength: 32000 }),
           cwd: Type.Optional(Type.String({ maxLength: 180 })),
           timeoutSeconds: Type.Optional(
-            Type.Integer({ minimum: 5, maximum: 900 }),
+            Type.Number({ exclusiveMinimum: 0, maximum: 2147483.647, description: '可选的执行超时秒数；不填写则不设超时' }),
           ),
           outputs: Type.Optional(
             Type.Array(Type.String({ maxLength: 180 }), { maxItems: 20 }),
           ),
         }),
         execute: async (id, args, signal, update) => {
-          const output = await this.workspaces.run(
+          const output = await capture(id, sink => this.workspaces.run(
             task,
             {
               kind: "code",
@@ -270,7 +278,8 @@ export class ExtensionTools {
             },
             signal,
             (v) => update?.(result(v)),
-          );
+            sink,
+          ));
           const files = [];
           for (const entry of output.files || [])
             files.push(
@@ -281,8 +290,8 @@ export class ExtensionTools {
           return result({
             result: output.result,
             files,
-            workspace: "environment/",
-          });
+            workspace: "/work",
+          }, output.result?.exitCode !== undefined && output.result.exitCode !== 0);
         },
       }),
       defineTool({
@@ -297,28 +306,26 @@ export class ExtensionTools {
           }),
           cwd: Type.Optional(Type.String({ maxLength: 180 })),
         }),
-        execute: async (_id, args, signal, update) =>
-          result(
-            (
-              await this.workspaces.run(
+        execute: async (_id, args, signal, update) => {
+          const output = await capture(_id, sink => this.workspaces.run(
                 task,
                 {
                   kind: "install",
                   packages: args.packages,
                   cwd: args.cwd,
-                  timeoutSeconds: 900,
                 },
                 signal,
                 (v) => update?.(result(v)),
-              )
-            ).result,
-          ),
+                sink,
+          ));
+          return result(output.result, output.result?.exitCode !== undefined && output.result.exitCode !== 0);
+        },
       }),
       defineTool({
         name: "import_repository",
         label: "导入公开代码仓库",
         description:
-          "从 GitHub 公开仓库下载指定分支的源码快照，导入新的 repository/ 目录并初始化本地 Git。后续使用 workspace_exec 进行状态、差异、测试和本地提交；不推送远程仓库。",
+          "从 GitHub 公开仓库下载指定分支的源码快照，导入新的 repository/ 目录并初始化本地 Git。后续使用 bash 进行状态、差异、测试和本地提交；不推送远程仓库。",
         parameters: Type.Object({
           owner: Type.String({ pattern: "^[A-Za-z0-9_.-]+$", maxLength: 100 }),
           repository: Type.String({
@@ -334,9 +341,7 @@ export class ExtensionTools {
           );
           if (response.status !== 200)
             throw Error("公开仓库下载失败，请确认仓库与分支");
-          return result(
-            (
-              await this.workspaces.run(
+          const output = await capture(_id, sink => this.workspaces.run(
                 task,
                 {
                   kind: "code",
@@ -348,13 +353,12 @@ export class ExtensionTools {
                     },
                   ],
                   code: "test ! -e repository || { echo 'repository 已存在，请先检查已有工作'; exit 1; }; mkdir repository && tar -xzf .zelos-repository.tar.gz -C repository --strip-components=1 --no-same-owner && rm .zelos-repository.tar.gz && cd repository && git init && git -c core.hooksPath=/dev/null add . && git -c core.hooksPath=/dev/null -c user.name=Zelos -c user.email=agent@zelos.local commit -m 'Import source snapshot'",
-                  timeoutSeconds: 120,
                 },
                 signal,
                 (v) => update?.(result(v)),
-              )
-            ).result,
-          );
+                sink,
+          ));
+          return result(output.result, output.result?.exitCode !== undefined && output.result.exitCode !== 0);
         },
       }),
       defineTool({
@@ -444,7 +448,7 @@ export class ExtensionTools {
         name: "run_code",
         label: "隔离执行代码",
         description:
-          "在无网络的临时容器执行 Python、JavaScript 或 shell，60 秒、768 MB，产物保存到 /work。files 列出需要复制的工作空间相对路径，输入合计 20 MB。",
+          "在无网络的临时容器执行 Python、JavaScript 或 shell，默认不设执行超时，内存 768 MB，产物保存到 /work。files 列出需要复制的工作空间相对路径，输入合计 20 MB。",
         parameters: Type.Object({
           language: Type.Union([
             Type.Literal("python"),

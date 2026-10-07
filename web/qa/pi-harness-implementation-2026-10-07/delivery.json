@@ -1,0 +1,269 @@
+{
+  "date": "2026-10-06T20:59:40.557Z",
+  "baseline": "Pi 1.0.2",
+  "items": 34,
+  "sdk": {
+    "version": "1.0.2",
+    "packages": [
+      "@earendil-works/pi-codemode",
+      "@earendil-works/pi-coding-agent",
+      "@earendil-works/pi-mcp",
+      "@earendil-works/pi-tui"
+    ],
+    "internalAdapters": [
+      "core/extensions/loader.js",
+      "core/http-dispatcher.js",
+      "core/output-guard.js",
+      "core/prompt-templates.js",
+      "core/cache-stats.js",
+      "core/mcp-servers.js",
+      "core/compaction/compaction.js",
+      "core/tools/path-utils.js",
+      "utils/mime.js",
+      "utils/tools-manager.js",
+      "utils/paths.js",
+      "core/models-store.js",
+      "core/provider-composer.js",
+      "core/model-config.js",
+      "extensions/llama/client.js",
+      "extensions/llama/huggingface.js",
+      "extensions/llama/provider.js"
+    ],
+    "workerSources": [
+      "server/src/mcp-command.mjs",
+      "server/src/plugin-capabilities-worker.mjs",
+      "server/src/plugin-event-stream.mjs",
+      "server/src/plugin-fetch-worker.mjs",
+      "server/src/plugin-install-worker.mjs",
+      "server/src/plugin-presentation-worker.mjs",
+      "server/src/plugin-registrations-worker.mjs",
+      "server/src/plugin-session-state.mjs",
+      "server/src/plugin-wire.mjs",
+      "server/src/plugin-worker.mjs"
+    ]
+  },
+  "source": {
+    "server/src/agent.ts": "b531d5e5b02882a679783208eca62e64c1f7277bb6f881c1aa462596ac2d6ca2",
+    "server/src/agent-sessions.ts": "2d601e093f1e429a86e64748f6f7b039980f602d7c9b4bd8cadd07bf52838b49",
+    "server/src/model-accounts.ts": "53ee476b74ca01978c1f19ffa3a5e5d5def3b3376031477208a6c4b032a72a3a",
+    "server/src/model-enterprise.ts": "55dd26210de50d9620c5872ee78455e34c3fb77ecf8d4d0129bcf4d647e5db7b",
+    "server/src/plugin-bridge.ts": "1fba8b4747240486addec8e687c499effc9cda8db7c4791b13004bcf8c15b94d",
+    "server/src/llama-models.ts": "507be4d3b1665a6a81efb27bf58115db833f25df255c8f0c8e2f992a704ff45e",
+    "server/src/extension-host-api.ts": "ddf917205aa2a72c75c1180ce04737c4855a8cdfd20a00834defc19990744564"
+  },
+  "runtimeImage": {
+    "id": "sha256:5670b2597b7c62ab3ab45dec5dc0f9827a628cd09720943ed307bf67b5b83b3a",
+    "sourceHash": "48c460c19440d12e28ed8e1a26fedcfb8633d83f153456cca80e8e9f9e81990a"
+  },
+  "desktop": {
+    "ok": true,
+    "testedAt": "2026-10-06T20:53:49.879Z",
+    "checks": [
+      "Packaged Pi SDK matches the source lockfile and all host adapter entry points",
+      "Bundled Node, native canvas, Pi SDK and PGlite load without system dependencies",
+      "Bundled npm installs a real package with system Node/npm removed from PATH",
+      "Package excludes source .env, credentials and user database",
+      "Packaged executable starts its backend and serves the built frontend",
+      "Account creation, workspace, project, file upload and download work",
+      "Packaged Pi agent calls real write/read tools and completes a persisted task using a local protocol fixture",
+      "Artifact delivery events, exact local file locations and local-only share availability work in the package",
+      "Cloud client mode connects to the configured service without starting another backend",
+      "Packaged document worker generates native DOCX/XLSX/PPTX/PDF, extracts/searches locally and performs offline OCR",
+      "Packaged native skill slash command loads pinned resources in the local directory and reads the actual bundled reference",
+      "Packaged executor renders a real PDF locally with persisted review metadata (Office engine not configured in this test)",
+      "Packaged local executor registers a native directory grant, runs Pi write/read/find over WebSocket, resolves artifacts and revokes the grant",
+      "Exit shuts down the child process and releases the database lock",
+      "Immediate restart preserves account, workspaces, files and completed agent tasks"
+    ],
+    "executable": "release/win-unpacked/Zelos.exe"
+  },
+  "fullServerFirstScan": {
+    "log": "logs/pi-harness-full-server-final.log",
+    "tests": 611,
+    "passed": 603,
+    "failed": 2,
+    "skipped": 6
+  },
+  "firstScanResolution": {
+    "cause": "One obsolete tool-catalog expectation plus its failed parent suite; read_harness_docs added to expected tools",
+    "recheck": "logs/pi-harness-integration-recheck.log",
+    "unresolvedFailures": 0
+  },
+  "suites": [
+    {
+      "log": "logs/pi-harness-full-web.log",
+      "tests": 82,
+      "passed": 82,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-integration-recheck.log",
+      "tests": 16,
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-last-contracts.log",
+      "tests": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-final-corrections.log",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-final-network.log",
+      "tests": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-mcp-auth-final.log",
+      "tests": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-summary-usage.log",
+      "tests": 15,
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-final-docker-valid.log",
+      "tests": 29,
+      "passed": 29,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-lifecycle-network.log",
+      "tests": 15,
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-vertex.log",
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/pi-harness-events.log",
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    }
+  ],
+  "ui": {
+    "checks": [
+      "Advanced model settings persist the actual transport, idle timeout, tool set, Codemode and per-model thinking preferences.",
+      "The UI connects through the real llama router adapter, lists models, shows load progress and cancels the actual operation.",
+      "Connection and cancelled operation survive reload; narrow dark settings have no horizontal overflow.",
+      "Personal package inheritance is visible in the real plugin screen."
+    ],
+    "errors": []
+  },
+  "remainingConditionalSkips": [
+    "Three Windows LibreOffice conversion/layout checks: no native LibreOffice engine installed"
+  ],
+  "externalServices": "Actual Pi libraries against controlled model/Google/AWS/llama/Hugging Face protocol fixtures. No paid provider request or large-model download.",
+  "scopeIds": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "D1",
+    "D2",
+    "D3",
+    "E1",
+    "E2",
+    "E3",
+    "E4",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "G1",
+    "G2",
+    "G3",
+    "G4"
+  ],
+  "workers": {
+    "mcp-command.mjs": {
+      "source": "406ca97952c5593149845e1d7fc70cf9ee7ff691748ea9067168482242a91d4d",
+      "compiled": "7fe7dcecb1a26e1c689bebdf74a60b036cbbef87ede5a219565c5772f11562e2"
+    },
+    "plugin-capabilities-worker.mjs": {
+      "source": "d306a5ed0c3c38a1901e8d1404ff3f540924fac36709fbad53012e4d15337785",
+      "compiled": "48459da05fb55092e6d92b50511e5bcf7cb8a5acc0c88c1f05ec9cbfb04d2542"
+    },
+    "plugin-event-stream.mjs": {
+      "source": "f226f7f8df43dca9356bbc403d5f03cd22f22de46bd1e133f7c1bc5e130c53d0",
+      "compiled": "b10de021d2d4a963c3dd7e91163c5e37f2e28c634a224e33a78007d1b71d2309"
+    },
+    "plugin-fetch-worker.mjs": {
+      "source": "700f9cd3265d94ff46200b409608a96aa5a35eac55d8786b9fe009c11f9a8f71",
+      "compiled": "295d182fa05c615f5152ad5641908ff49d758c354cd27194fddbbf0e73682536"
+    },
+    "plugin-install-worker.mjs": {
+      "source": "e0d0af2e746002f613e225419ddce11245dba27010654e7b95c14212a0ba3458",
+      "compiled": "9ea9e245105bf8b9d6f5a6930cbce87f2e3ff0d36c796ab155400bc72a84b58f"
+    },
+    "plugin-presentation-worker.mjs": {
+      "source": "64a8e48c12758228979da771dbef256748b688241b4e0ac6cb05c71749b7720c",
+      "compiled": "b46432896ed24bd3dbe99a3f78b84f9282c109baea5b64b454395d2446595418"
+    },
+    "plugin-registrations-worker.mjs": {
+      "source": "ea91186cd100f22e9bf015e90d95c4a6e8df6caf3d5b589239b1ee91186dd57d",
+      "compiled": "9a81c1ab5f5693b391806207517c0630c8e184e25f7e78303bf9318e90ddb39e"
+    },
+    "plugin-session-state.mjs": {
+      "source": "fb2daf175f9311b0f450dadf5e85eee8294550558935516da4721cd1a7bda895",
+      "compiled": "da1c19031a6819f2cfc96286ee78d87468ab36cd4715ef81a803a65e3454b69e"
+    },
+    "plugin-wire.mjs": {
+      "source": "eb4d7e1f8bbd44de36f801f173ec1c86a82a64504b31583d00009b2eaeed4432",
+      "compiled": "fd53bed56f97e4bbdfe384b2bd5b8b223b78555ba265deca2025fba57dc2de9d"
+    },
+    "plugin-worker.mjs": {
+      "source": "43a9154fc63975cb1e7beee490ad671fa076b7d5a6d8d1fc7540ec0266d2eb19",
+      "compiled": "4acfb43050858b2a4d32ad3b49c1c73a3db6ca0b5c8baad5d7b0447bbd1379eb"
+    }
+  },
+  "restart": {
+    "healthStatus": 200,
+    "checkedAt": "2026-10-06T21:00:43.755Z",
+    "log": "logs/pi-harness-restart.log",
+    "mode": "current source desktop with existing user data"
+  },
+  "implementationSha256": "67fbc7df0e67b21e76ad2999fa41855995af6b4cdb60e97524f598b49775e03e"
+}

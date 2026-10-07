@@ -16,7 +16,8 @@ import TaskJobs from "@/components/TaskJobs.vue";
 import TaskActions from "@/components/TaskActions.vue";
 import MemorySuggestions from "@/components/MemorySuggestions.vue";
 import AgentRunDetails from "@/components/AgentRunDetails.vue";
-import { agentTools, isInternalTool } from "@/lib/agent-tools";
+import AgentRecoveryNotice from '@/components/AgentRecoveryNotice.vue';
+import { agentTools } from "@/lib/agent-tools";
 import ConversationBranches from "@/components/ConversationBranches.vue";
 import ConversationMessage from "@/components/ConversationMessage.vue";
 import AgentQuestion from "@/components/AgentQuestion.vue";
@@ -25,14 +26,20 @@ import { toolApprovalContext } from '@/lib/tool-approval';
 import { previewRevision } from '@/lib/preview-revision';
 import AgentReceiptReview from "@/components/AgentReceiptReview.vue";
 import AgentInputQueue from "@/components/AgentInputQueue.vue";
+import AgentExtensionNotices from '@/components/AgentExtensionNotices.vue';
+import CodemodeRecovery from '@/components/CodemodeRecovery.vue';
+import ExtensionWidgets from '@/components/ExtensionWidgets.vue';
+import {extensionDisplayKey,extensionDisplay} from '@/lib/extension-presentation';
 import AgentContextPanel from '@/components/AgentContextPanel.vue';
 import { conversationTurns, messageFrames } from '@/lib/message-frames';
 import { responseTimings } from '@/lib/response-timing';
+import { responseExecutions } from '@/lib/response-execution';
 import { responseArtifacts } from '@/lib/response-artifacts';
 import { copyText } from '@/lib/clipboard';
-import type { ExecutionState, DocumentReviewView } from "@/lib/agent-types";
+import { inputAttachments } from '@/lib/input-attachments';
 type TaskEvent = { id: string; type: string; data: any; created?: string };
 type Detail = Task & {
+  branchDraft?: { text: string; files: StoredFile[] } | null;
   messages: { id: string; role: string; content: string; created?: string }[];
   events: TaskEvent[];
   files: StoredFile[];
@@ -45,11 +52,15 @@ const task = ref<Detail | null>(null),
   pending = ref(false),
   liveText = ref(""),
   reconnecting = ref(false);
+provide(extensionDisplayKey,computed(()=>extensionDisplay(task.value?.events||[],task.value?.agent_state?.runId)));
 const replayingMessage = ref("");
 const contextBusy = ref(false);
 const listedTask = computed(() => zelos.tasks.find(item => item.id===task.value?.id));
 watch(listedTask, value => {
-  if (task.value && value) { task.value.title=value.title;task.value.archived_at=value.archived_at; }
+  if (task.value && value) {
+    task.value.title=value.title;task.value.archived_at=value.archived_at;
+    if ((value.conversation_view_id || null) !== (task.value.conversation_view_id || null) && !running.value) void load(true);
+  }
 }, {flush:'sync'});
 const currentWorkspace = computed(() => zelos.workspaces.find(value => value.id === task.value?.workspace_id) || task.value?.workspace);
 const currentConnection = computed(() => workspaceConnection(currentWorkspace.value || undefined, zelos.executionStatus));
@@ -66,6 +77,8 @@ const artifacts = useArtifacts(),
   artifactPanel = ref<InstanceType<typeof ArtifactPanel> | null>(null),
   shareFile = ref<StoredFile | null>(null),
   composer = ref<InstanceType<typeof Composer> | null>(null),
+  contextPanel = ref<InstanceType<typeof AgentContextPanel> | null>(null),
+  branchesPanel = ref<InstanceType<typeof ConversationBranches> | null>(null),
   pendingAttachments = ref<StoredFile[]>([]);
 const artifactState = computed(() =>
   artifacts.session(String(route.params.id)),
@@ -121,8 +134,22 @@ watch(composer, (value) => {
   }
 });
 const pageUrl = () => window.location.href;
+const loadedDrafts = new Set<string>(), draftAvailable = ref(false);
+async function restoreBranchDraft(append = false) {
+  const current = task.value, draft = current?.branchDraft;
+  if (!current?.conversation_view_id || !draft || current.readOnly || !composer.value || append && contextBusy.value) return;
+  const editor = composer.value, attached = editor.getAttachmentIds();
+  if (!append && loadedDrafts.has(current.conversation_view_id)) return;
+  if (!append && (editor.getPrompt().trim() || attached.length)) { draftAvailable.value = true; return; }
+  if (new Set([...attached, ...draft.files.map(file => file.id)]).size > 100) { zelos.notify('合并后超过 100 个附件，请先移除部分附件，再载入节点消息'); return; }
+  if (append) await editor.applyTemplate(draft.text); else editor.setPrompt(draft.text);
+  if (task.value?.id !== current.id || composer.value !== editor) return;
+  for (const file of draft.files) { if (!zelos.files.some(value => value.id === file.id)) zelos.files.unshift(file); editor.attach(file.id); }
+  loadedDrafts.add(current.conversation_view_id); draftAvailable.value = false;
+}
 const cancelling = ref(false), resuming = ref(false);
 let resumeKey = crypto.randomUUID();
+let inputSubmission: { taskId: string; prompt: string; mode: 'steer' | 'followUp'; key: string; fileIds: string[] } | undefined;
 let source: EventSource | undefined,
   generation = 0;
 let lastEventId = 0n;
@@ -130,6 +157,10 @@ const running = computed(
   () => !!task.value && ["queued", "running"].includes(task.value.status),
 );
 const canPause = computed(() => running.value || task.value?.status === 'waiting');
+const canAnswer = computed(() => !!task.value?.agent_state?.question && (
+  ['waiting', 'interrupted'].includes(task.value.status) ||
+  (task.value.status === 'running' && ['permission', 'extension'].includes(task.value.agent_state.question.kind || ''))
+));
 const stopped = computed(() => !!task.value && ['cancelled', 'interrupted'].includes(task.value.status));
 const stoppedTitle = computed(() => task.value?.status === 'interrupted' ? '任务已中断' : '任务已停止');
 const stoppedMessage = computed(() => {
@@ -145,6 +176,7 @@ const inputStatus = computed(() => {
     const key = event.data?.key;
     if (event.type === 'agent_input') entries.set(key, { messageId: event.data.messageId, status: '等待投递确认' });
     if (event.type === 'input_updated' && entries.has(key)) entries.get(key)!.status = '已修改，等待投递确认';
+    if (event.type === 'input_delivery_error' && entries.has(key)) entries.get(key)!.status = '附件准备失败，等待重新投递';
     if (event.type === 'input_delivered' && entries.has(key)) entries.get(key)!.status = '已交付';
     if (event.type === 'input_cancelled' && entries.has(key)) entries.get(key)!.status = '已撤回，不会继续投递';
   }
@@ -152,52 +184,13 @@ const inputStatus = computed(() => {
   for (const [key, value] of entries) { result.set(key, value.status); if (value.messageId) result.set(value.messageId, value.status); }
   return result;
 });
-const selectedRun = ref("");
 const timeline = computed(() => conversationTurns(task.value?.messages || [], task.value?.events || [], tools.value));
+const messageAttachments = computed(() => inputAttachments(task.value?.events || []));
+const userPresentations=computed(()=>new Map((task.value?.events||[]).filter(event=>event.type==='user_presentation').map(event=>[event.data.messageId,event.data.blocks.filter((part:any)=>part.type==='text').map((part:any)=>part.text).join('\n')])));
 const deliveries = computed(() => responseArtifacts(timeline.value, task.value?.events || [], artifactState.value.files));
 const hasCurrentFrames = computed(() => [...messageFrames(task.value?.events || []).values()].some(frame => frame.runId === task.value?.agent_state?.runId));
-const runs = computed(() => {
-  const history = new Map<string, ExecutionState>();
-  for (const event of task.value?.events || [])
-    if (event.type === "execution" && event.data.runId)
-      history.set(event.data.runId, event.data);
-  if (task.value?.agent_state?.runId)
-    history.set(task.value.agent_state.runId, task.value.agent_state);
-  return [...history.values()];
-});
-const displayedState = computed(() =>
-  selectedRun.value
-    ? runs.value.find((r) => r.runId === selectedRun.value) ||
-      task.value?.agent_state
-    : task.value?.agent_state,
-);
-const displayedRunning = computed(
-  () =>
-    running.value &&
-    (!selectedRun.value ||
-      selectedRun.value === task.value?.agent_state?.runId),
-);
 const timings = computed(() => responseTimings(task.value?.events || []));
-const displayedTiming = computed(() => selectedRun.value
-  ? timings.value.runs.get(selectedRun.value)
-  : timings.value.current);
-const skillResources = computed(() =>
-  task.value?.events.find(event => event.type === "skills_ready" && event.data.runId === displayedState.value?.runId)?.data.skills || [],
-);
-const documentReviews = computed(() => {
-  const reviews = new Map<string, DocumentReviewView>();
-  for (const event of task.value?.events || []) {
-    if (event.type !== 'artifact_review' || event.data.runId !== displayedState.value?.runId) continue;
-    const current = event.data as DocumentReviewView, previous = reviews.get(current.source);
-    if (!current.totalPages && !current.viewports?.length && current.passed !== false) continue;
-    if (previous && current.totalPages && previous.sha256 === current.sha256 && current.passed && previous.passed) {
-      const pages = new Map(previous.renderedPages?.map((page, i) => [page, previous.files?.[i]]));
-      current.renderedPages?.forEach((page, i) => pages.set(page, current.files?.[i]));
-      reviews.set(current.source, { ...current, renderedPages: [...pages.keys()], files: [...pages.values()].filter((file): file is { id: string; name: string } => !!file) });
-    } else reviews.set(current.source, { ...current });
-  }
-  return [...reviews.values()];
-});
+const executions = computed(() => responseExecutions(timeline.value, task.value?.events || [], task.value?.agent_state, tools.value, timings.value));
 function openReviewFile(id: string) {
   const file = task.value?.files.find(file => file.id === id);
   if (task.value && file) artifacts.open(task.value.id, file);
@@ -205,7 +198,8 @@ function openReviewFile(id: string) {
 const tools = computed(() => agentTools(task.value?.events || [], task.value?.agent_state ? [task.value.agent_state] : []));
 provide(toolApprovalContext, {
   taskId: computed(() => task.value?.id || ''),
-  readOnly: computed(() => !!task.value?.readOnly || !!inactiveWorkspace.value || contextBusy.value || task.value?.status !== 'waiting'),
+  readOnly: computed(() => !!task.value?.readOnly || !!inactiveWorkspace.value || contextBusy.value || !canAnswer.value),
+  subtaskReadOnly: computed(() => !!task.value?.readOnly || !!inactiveWorkspace.value || contextBusy.value),
   answered: () => { void load(true); },
 });
 const inlineApproval = computed(() => [...tools.value.values()].some(tool => tool.approval?.id === task.value?.agent_state?.question?.id));
@@ -220,7 +214,6 @@ async function load(preserveContent = false) {
   closeStream();
   if (!preserveContent || !zelos.authenticated || task.value?.id !== String(route.params.id)) task.value = null;
   contextBusy.value = false;
-  if (!sameConversation) selectedRun.value = "";
   shareFile.value = null;
   error.value = "";
   liveText.value = "";
@@ -260,6 +253,7 @@ async function load(preserveContent = false) {
       .join("");
     if (running.value) connect(detail.events.at(-1)?.id || "0", current);
     await nextTick();
+    draftAvailable.value = false; await restoreBranchDraft();
     if (!sameConversation) scrolling.jumpToBottom();
     else scrolling.follow();
   } catch (e) {
@@ -275,6 +269,7 @@ async function refreshInputs() {
     const detail = await api<Detail>(`/tasks/${id}`);
     if (current !== generation || task.value?.id !== id || running.value) return;
     if (BigInt(detail.events.at(-1)?.id || '0') < lastEventId) return;
+    if (detail.conversation_view_id !== task.value.conversation_view_id) { await load(true); return; }
     task.value.messages = detail.messages;
     task.value.events = detail.events;
     task.value.agent_state = detail.agent_state;
@@ -299,8 +294,15 @@ function connect(after: string, current = generation) {
     if (BigInt(value.id) <= lastEventId) return;
     lastEventId = BigInt(value.id);
     if (value.type !== "delta") task.value.events.push(value);
+    if(value.type==='extension_session_switch'&&typeof value.data.taskId==='string'){
+      await router.push(`/task/${value.data.taskId}`);return;
+    }
     artifacts.event(task.value.id, value);
     if (value.type === "execution") task.value.agent_state = value.data;
+    if(value.type==='model_selection'){
+      task.value.model=value.data.model;task.value.model_provider=value.data.provider;task.value.thinking_level=value.data.thinkingLevel;
+      zelos.upsertTask(task.value);
+    }
     if (value.type === "response_reset") liveText.value = "";
     if (value.type === "delta" && !hasCurrentFrames.value) liveText.value += value.data.text;
     if (['agent_input','input_updated'].includes(value.type) && value.data.messageId) {
@@ -308,10 +310,10 @@ function connect(after: string, current = generation) {
       if (message) { message.id = value.data.messageId; message.content = value.data.prompt; }
       else task.value.messages.push({ id: value.data.messageId, role: 'user', content: value.data.prompt, created: new Date().toISOString() });
     }
-    if (value.type === "assistant") {
+    if (value.type === "assistant"||value.type==='user') {
       task.value.messages.push({
         id: value.data.messageId || `event-${value.id}`,
-        role: "assistant",
+        role: value.type,
         content: value.data.text,
         created: new Date().toISOString(),
       });
@@ -348,22 +350,29 @@ async function send(
   prompt: string,
   fileIds: string[] = [],
   done: (success: boolean) => void = () => {},
-  options?: { permissionMode: import("@/stores/zelos").PermissionMode; model?: string },
+  options?: { permissionMode: import("@/stores/zelos").PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string },
 ) {
-  if (!task.value || pending.value || canPause.value || cancelling.value) {
+  if (!task.value || pending.value || cancelling.value || (canPause.value && task.value.status !== 'running')) {
     done(false);
     return;
   }
   pending.value = true;
   let accepted = false;
   try {
-    await post(`/tasks/${task.value.id}/messages`, {
-      prompt,
-      fileIds,
-      ...options,
-    });
-    accepted = true;
-    await load(true);
+    if (task.value.status === 'running') {
+      const mode = options?.inputMode || 'steer', taskId = task.value.id;
+      if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || inputSubmission.mode !== mode || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds))
+        inputSubmission = { taskId, prompt, mode, fileIds: [...fileIds], key: crypto.randomUUID() };
+      await post(`/tasks/${taskId}/steer`, { prompt, mode, fileIds, idempotencyKey: inputSubmission.key, extensionCommand: options?.extensionCommand });
+      accepted = true;
+      inputSubmission = undefined;
+    } else {
+      await post(`/tasks/${task.value.id}/messages`, {
+        prompt, fileIds, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel, extensionCommand: options?.extensionCommand,
+      });
+      accepted = true;
+      await load(true);
+    }
   } catch (e) {
     zelos.fail(e);
   } finally {
@@ -480,10 +489,14 @@ onBeforeUnmount(() => {
           <Icon name="PanelRight" :size="18" />
         </button>
         <ConversationBranches
+          ref="branchesPanel"
           v-if="task"
           :task-id="task.id"
           :read-only="task.readOnly"
           :running="running || contextBusy"
+          :operation="task.agent_state?.contextOperation"
+          @changed="load(true)"
+          @navigated="load(true)"
         />
         <button
           class="icon-button"
@@ -506,6 +519,8 @@ onBeforeUnmount(() => {
           </div>
           <p v-else-if="!task" class="muted">正在加载任务…</p>
           <template v-if="task">
+            <div v-if="task.parent_task_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14"/><span>独立子任务</span><RouterLink :to="`/task/${task.parent_task_id}`">返回父任务</RouterLink></div>
+            <div v-if="task.conversation_view_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14" /><span>当前显示所选分支</span><button @click="branchesPanel?.show()">查看会话树</button><button v-if="draftAvailable" @click="restoreBranchDraft(true)">载入节点消息</button></div>
             <template
               v-for="{id,message,frame,persisted,parts,runId} in timeline"
               :key="id"
@@ -519,7 +534,11 @@ onBeforeUnmount(() => {
                 :phase="runId === task.agent_state?.runId ? task.agent_state?.phase : undefined"
                 :running="running && runId === task.agent_state?.runId"
                 :input-status="inputStatus.get(message.id)"
-                :disabled="!persisted || running || contextBusy || pending || task.readOnly || (!!inputStatus.get(message.id) && inputStatus.get(message.id) !== '已交付')"
+                :user-presentation="userPresentations.get(message.id)"
+                :attachments="messageAttachments.get(message.id)"
+                :recovery="executions.responses.get(id)?.state?.recovery"
+                :direct-command="/^\s*!{1,2}(?![!])/.test(executions.responses.get(id)?.state?.request || '')"
+                :disabled="!persisted || message.id.startsWith('native-') || running || contextBusy || pending || task.readOnly || (!!inputStatus.get(message.id) && inputStatus.get(message.id) !== '已交付')"
                 :disabled-reason="
                   task.readOnly
                     ? '共享对话只允许查看和复制'
@@ -529,6 +548,8 @@ onBeforeUnmount(() => {
                       ? '这条补充要求已撤回，可以在输入框中重新提交'
                     : inputStatus.get(message.id)?.includes('等待')
                       ? '请在补充要求队列中编辑或撤回'
+                    : message.id.startsWith('native-')
+                      ? '可以在会话树中选择此节点继续'
                     : !persisted
                       ? '执行过程中的消息不支持重新生成'
                     : running
@@ -539,6 +560,14 @@ onBeforeUnmount(() => {
                 @replay="replayMessage"
               >
                 <ArtifactCards v-if="message.role === 'assistant'" :files="deliveries.get(id)?.files || []" :changes="deliveries.get(id)?.changes || 0" :project-preview="deliveries.get(id)?.projectPreview" @project="artifactPanel?.project()" @open="artifacts.open(task.id, $event)" @share="shareFile = $event" @overview="artifactPanel?.overview('overview')" @changes="artifactPanel?.overview('changes')" />
+                <AgentRunDetails
+                  v-if="executions.responses.has(id)"
+                  :task-id="task.readOnly?undefined:task.id"
+                  :execution="executions.responses.get(id)!"
+                  :running="running && executions.responses.get(id)?.timing === timings.current && executions.responses.get(id)?.state?.runId === task.agent_state?.runId"
+                  :queued="task.status === 'queued'"
+                  @open-file="openReviewFile"
+                />
               </ConversationMessage>
             </template>
             <div
@@ -553,22 +582,20 @@ onBeforeUnmount(() => {
               </div>
               <MarkdownText :text="liveText" :streaming="running" />
             </div>
+            <AgentRecoveryNotice v-if="executions.pending" :recovery="executions.pending.state?.recovery" :running="running" />
             <AgentRunDetails
-              :key="task.id"
-              :state="displayedState"
-              :timing="displayedTiming"
-              :running="displayedRunning"
-              :queued="task.status === 'queued' && displayedRunning"
-              :skill-resources="skillResources"
-              :document-reviews="documentReviews"
-              :internal-tools="[...tools.values()].filter(tool => isInternalTool(tool.name) && tool.runId === displayedState?.runId)"
+              v-if="executions.pending"
+              :task-id="task.readOnly?undefined:task.id"
+              :key="task.id + '-pending'"
+              :execution="executions.pending"
+              :running="running"
+              :queued="task.status === 'queued'"
               @open-file="openReviewFile"
-              :runs="runs"
-              :selected-run="selectedRun"
-              @select-run="selectedRun = $event"
             />
+            <AgentExtensionNotices :events="task.events" :run-id="task.agent_state?.runId" :running="running" :read-only="task.readOnly" @draft="composer?.applyTemplate($event)" />
+            <CodemodeRecovery :task-id="task.id" :running="running" />
             <AgentQuestion
-              v-if="task.status === 'waiting' && task.agent_state?.question && !inlineApproval"
+              v-if="canAnswer && task.agent_state?.question && !inlineApproval"
               :task-id="task.id"
               :question="task.agent_state.question"
               :read-only="task.readOnly || !!inactiveWorkspace || contextBusy"
@@ -582,7 +609,7 @@ onBeforeUnmount(() => {
               :refresh-key="task.events.filter(e => e.type === 'tool_receipt').at(-1)?.id"
               @reviewed="load(true)"
             />
-            <AgentInputQueue :key="'inputs-' + task.id" :task-id="task.id" :read-only="task.readOnly" :refresh-key="task.events.filter(e => ['agent_input','input_updated','input_cancelled','input_delivered','agent_queue','state'].includes(e.type)).at(-1)?.id" @changed="refreshInputs" />
+            <AgentInputQueue :key="'inputs-' + task.id" :task-id="task.id" :read-only="task.readOnly" :refresh-key="task.events.filter(e => ['agent_input','input_updated','input_cancelled','input_delivered','input_delivery_error','agent_queue','state'].includes(e.type)).at(-1)?.id" @changed="refreshInputs" />
             <TaskJobs
               :key="task.id + (zelos.user?.id || '')"
               :task-id="task.id"
@@ -635,11 +662,14 @@ onBeforeUnmount(() => {
         v-if="task && !task.readOnly"
         class="bottom-composer"
       >
+        <ExtensionWidgets :events="task.events" :run-id="task.agent_state?.runId" placement="aboveEditor" />
         <Composer
           :model="task.model"
+          :thinking-level="task.thinking_level"
           :key="task.id"
           :task-id="task.id"
           ref="composer"
+          :extension-revision="task.events.filter(event => event.type === 'extension_commands').at(-1)?.id"
           compact
           embedded
           :project-id="task.project_id"
@@ -647,16 +677,20 @@ onBeforeUnmount(() => {
           :workspace="currentWorkspace"
           :permission-mode="task.permission_mode"
           :running="canPause"
+          :accepts-input="task.status === 'running' && !/^\s*!{1,2}(?![!])/.test(task.prompt)"
           :stopping="cancelling"
           :disabled="contextBusy || pending || cancelling || !!inactiveWorkspace"
-          :placeholder="canPause ? '执行中，可先编辑下一条消息…' : '继续提问或补充要求…'"
+          :placeholder="task.status === 'running' && /^\s*!{1,2}(?![!])/.test(task.prompt) ? '命令执行中，可先编辑下一条消息…' : task.status === 'running' ? '补充要求… Enter 发送，Alt+Enter 排入后续' : canPause ? '等待答复，可先编辑下一条消息…' : '继续提问或补充要求…'"
           @submit="send"
+          @thinking-change="task.thinking_level=$event"
+          @command="async (name, args, done) => { try { if (name === 'tree') branchesPanel?.show(); else await contextPanel?.compact(args); done(); } catch(error) { done((error as Error).message); } }"
           @stop="cancel"
         >
           <template #before-model>
-            <AgentContextPanel :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :refresh-key="task.events.filter(e=>['agent_compaction','context_compaction','state'].includes(e.type)).at(-1)?.id" @busy="contextBusy=$event" @changed="refreshInputs" />
+            <AgentContextPanel ref="contextPanel" :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :refresh-key="task.events.filter(e=>['agent_compaction','context_compaction','state'].includes(e.type)).at(-1)?.id" @busy="contextBusy=$event" @changed="refreshInputs" />
           </template>
         </Composer>
+        <ExtensionWidgets :events="task.events" :run-id="task.agent_state?.runId" placement="belowEditor" />
         <p class="ai-disclaimer">内容由 AI 生成，请仔细甄别</p>
       </div>
       <div v-else-if="task" class="conversation-readonly-meta">
@@ -678,6 +712,8 @@ onBeforeUnmount(() => {
   <ArtifactShareDialog :file="shareFile" @close="shareFile = null" />
 </template>
 <style scoped>
+.conversation-branch-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 18px; color: var(--wb-tertiary); font-size: 11px; }
+.conversation-branch-note button { color: var(--wb-brand); }
 .task-stop-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin: 20px 0 8px; padding: 14px 16px; border: 1px solid var(--z-border-strong, var(--wb-line)); border-radius: 12px; background: var(--wb-panel); }
 .task-stop-caption { display: flex; align-items: center; flex: 1 1 180px; gap: 12px; min-width: 0; }
 .task-stop-icon { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid var(--wb-line); border-radius: 10px; background: var(--wb-surface); color: var(--wb-text); }

@@ -1,0 +1,23 @@
+{
+  "checks": [
+    "Loaded system and append prompt files are visible with compact source labels, without exposing their content.",
+    "Automatically discovered project skills appear in slash completion after resource refresh.",
+    "The resource panel shows loaded rules, skills and templates; refreshing updates slash completion without reloading the page.",
+    "Configured skill paths and recursive prompt directories appear in completion alongside automatically discovered resources.",
+    "Disabling configured resources removes them from both the loaded resource list and slash completion without reloading.",
+    "Invalid settings preserve the last successful resource list; fixing settings and retrying restores configured resources.",
+    "A refresh requested during a response stays pending after page reload and can be cancelled without stopping the response.",
+    "Pending refresh applies automatically when the response ends and accurately reports unchanged resources.",
+    "Malformed resources show a recoverable error and keep the last successful resource list; retry succeeds through the same button.",
+    "The resource panel stays within a 390 × 760 viewport."
+  ],
+  "errors": [],
+  "bounds": {
+    "left": 61,
+    "right": 361,
+    "top": 153,
+    "bottom": 644.21875,
+    "width": 390,
+    "height": 760
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "Inline approval resumes the original tool and reply without adding another avatar.",
+    "Native tool search loads a named tool; plugin selection and notification stay in the message flow.",
+    "Enter sends steering; Alt+Enter queues follow-up; the single send button remains the stop control.",
+    "Nested calls keep inline approval, retain a single parent, and expand after reload.",
+    "Both queued inputs reach the actual SDK, and reload restores delivered records and the completed approval.",
+    "Model settings retain the credential input and expose automatic context sizing without an extra card."
+  ],
+  "errors": [],
+  "runId": "838bc35f-1c85-4e32-b2b3-489370cd5d5a"
+}

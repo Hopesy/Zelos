@@ -16,7 +16,7 @@ createInterface({ input: process.stdin }).on('line', line => {
   if (method === 'initialize') result = { protocolVersion: '2025-11-25', capabilities: { tools: { listChanged: true } }, serverInfo: { name: 'native-fixture', version: '1' } };
   else if (method === 'tools/list') result = params?.cursor === 'page-2'
     ? { tools: [tool('slow'), tool('drop'), ...(extended ? [tool('added')] : [])] }
-    : { tools: [tool('inspect'), tool('content'), tool('extend')], nextCursor: 'page-2' };
+    : { tools: [tool('inspect'), { ...tool('content'), description: extended ? 'updated definition' : 'original definition' }, tool('extend')], nextCursor: 'page-2' };
   else if (method === 'tools/call') {
     const name = params.name, args = params.arguments || {};
     if (name === 'drop') return process.exit(0);
@@ -25,8 +25,12 @@ createInterface({ input: process.stdin }).on('line', line => {
       return;
     }
     if (name === 'extend') {
-      extended = true;
-      send({ method: 'notifications/tools/list_changed' });
+      const change = () => {
+        extended = true;
+        send({ method: 'notifications/tools/list_changed' });
+        appendFileSync(process.env.MCP_TEST_LOG, JSON.stringify({ fixtureNotification: true }) + '\n');
+      };
+      if (args.deferred) setTimeout(change, 40); else change();
     }
     if (name === 'inspect') result = { structuredContent: { pid: process.pid, count: ++count, inheritedProvider: !!process.env.AGENT_API_KEY, configured: !!process.env.MCP_CONFIGURED, cwd: process.cwd() } };
     else if (name === 'content' && args.kind === 'structured') result = { structuredContent: { value: 42 } };

@@ -1,11 +1,18 @@
 import { createHash } from "node:crypto";
-export type PermissionMode = "default" | "full";
+export type PermissionMode = "default" | "full" | "plan";
 export const permissionTools: Record<string, string> = {
+  model_complete: '插件调用模型',
+  model_classify: '调用分类模型',
+  model_generate_images: '调用图像生成模型',
+  run_plugin: "运行已安装的插件（可以访问和修改当前工作空间）",
   bash: "执行 Bash 命令",
   powershell: "执行 PowerShell 命令",
   workspace_exec: "执行工作空间命令",
   run_code: "执行代码",
   mcp_call: "调用 MCP 服务工具（可能修改外部数据）",
+  list_mcp_resources: "查看 MCP 服务中的资源列表",
+  list_mcp_resource_templates: "查看 MCP 服务中的资源模板",
+  read_mcp_resource: "读取 MCP 服务中的资源",
   install_dependencies: "下载并安装项目依赖",
   import_repository: "从网络导入代码仓库",
   create_media: "提交媒体生成作业",
@@ -13,7 +20,9 @@ export const permissionTools: Record<string, string> = {
 // Persistent only within this conversation; MCP grants are specific to one
 // server/tool, never all connected services.
 export function permissionScope(name: string, args: any) {
-  return "always:" + (name === "mcp_call" ? permissionDigest({ serverId: args.serverId, tool: args.tool }) : name);
+  return "always:" + (name==='bash'&&args.shellRuntime?permissionDigest({tool:name,shellRuntime:args.shellRuntime}):['model_complete','model_classify','model_generate_images'].includes(name) ? permissionDigest({tool:name,provider:args.provider,model:args.model}) : name === 'run_plugin' ? permissionDigest({tool:name,packages:args.packages,workspace:args.workspace}) : name === "mcp_call" ? permissionDigest({ serverId: args.serverId, tool: args.tool, ...(args.definitionKey ? { definitionKey: args.definitionKey } : {}) })
+    : ['list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource'].includes(name)
+      ? permissionDigest({ tool: name, server: args.server || '*' }) : name);
 }
 function canonical(value: any): any {
   if (Array.isArray(value)) return value.map(canonical);

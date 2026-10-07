@@ -32,7 +32,7 @@ test('workspace resource snapshots follow Pi precedence without reading parent o
 test('an explicit Zelos home loads user rules before workspace rules and keeps the run snapshot immutable', async t => {
   const f = await fixture(t), home = join(f.base, 'user-home'); await mkdir(home);
   await writeFile(join(home, 'AGENTS.md'), 'User rule'); await writeFile(join(f.root, 'AGENTS.md'), 'Workspace rule');
-  const snapshot = await readWorkspaceResources(path => workspacePath(f.root, path), undefined, home);
+  const snapshot = await readWorkspaceResources(path => workspacePath(f.root, path), undefined, home, undefined, join(f.base, '.agents'));
   const compiled = compileWorkspaceResources(snapshot, 'desktop');
   assert.deepEqual(compiled.agentsFiles.map(file => file.content), ['User rule', 'Workspace rule']);
   await writeFile(join(home, 'AGENTS.md'), 'Updated user rule');

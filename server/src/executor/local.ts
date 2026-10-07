@@ -3,9 +3,10 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Check } from "typebox/value";
-import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createPowerShellToolDefinition, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createPowerShellToolDefinition, createLocalBashOperations, createLocalPowerShellOperations, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { DeviceCall } from "../device-execution.js";
 import { windowsGlob } from "./find.js";
+import { readResultMetadata } from '../tool-summary.js';
 import { LocalDocuments } from "./documents.js";
 import { LocalSkills } from "./skills.js";
 import { LocalOffice, findOffice } from "./office.js";
@@ -20,6 +21,13 @@ import { McpRuntime } from "../mcp-runtime.js";
 import { mcpConnection, mcpOperation, redactMcp } from "../mcp-schema.js";
 import { readWorkspaceResources } from "../workspace-resources.js";
 import { capturePreview, previewPath } from './project-preview.js';
+import { isReadOnlyTool, ToolScheduler } from '../tool-scheduler.js';
+import { LocalCommandLogs } from './command-logs.js';
+import { executionDeadlineTimer, executionTimeoutMs, validExecutionDeadline } from '../execution-timing.js';
+import { contextRequest, searchWorkspaceContext, readWorkspaceContext } from '../workspace-context.js';
+import {FileCheckpoints} from '../file-checkpoints.js';
+import {LocalPlugins} from './plugins.js';
+import {executionIdentity,runtimeShellSchema} from '../execution-identity.js';
 
 // Pin this helper to the same installed SDK as the tools: drive/file URL/@/Unicode
 // path semantics must be resolved on the execution OS, never on the cloud server.
@@ -34,9 +42,11 @@ type Receipt = { digest: string; status: string; result?: any; error?: { message
 
 /** Dedicated desktop process: no model, account session or provider credentials. */
 export class LocalExecutor {
+  private plugins:LocalPlugins;
   private mcp = new McpRuntime();
+  private mcpClosures = new Set<Promise<void>>();
   private active = new Map<string, { digest: string; controller: AbortController; result: Promise<Receipt> }>();
-  private queues = new Map<string, Promise<unknown>>();
+  private scheduler = new ToolScheduler();
   private versions = new Map<string, string>();
   private grants = new Map<string, LocalGrant>();
   private documents: LocalDocuments;
@@ -44,29 +54,58 @@ export class LocalExecutor {
   private office: LocalOffice;
   private previews: LocalPreviews;
   private previewReadCount = 0;
-  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; userHome?: string } = {}) { this.previews = new LocalPreviews(options.render); this.setGrants(grants); this.documents = new LocalDocuments(stateDir); this.skills = new LocalSkills(stateDir); this.office = new LocalOffice(stateDir, this.documents, options.officeRoot); }
+  private commandLogs: LocalCommandLogs;
+  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; userHome?: string; userAgentsHome?: string } = {}) { this.plugins=new LocalPlugins(stateDir);this.commandLogs = new LocalCommandLogs(stateDir); this.previews = new LocalPreviews(options.render); this.setGrants(grants); this.documents = new LocalDocuments(stateDir); this.skills = new LocalSkills(stateDir); this.office = new LocalOffice(stateDir, this.documents, options.officeRoot); }
   setGrants(grants: LocalGrant[]) {
     if ([...this.grants.values()].some(old => !grants.some(grant => grant.id === old.id && grant.root === old.root))) this.cancelAll();
     this.grants = new Map(grants.map(grant => [grant.id, grant]));
   }
   revokeGrant(id: string) { this.setGrants([...this.grants.values()].filter(grant => grant.id !== id)); }
   cancel(id: string) { this.active.get(id)?.controller.abort(); }
-  cancelAll() { for (const item of this.active.values()) item.controller.abort(); this.previews.stopAll(); this.mcp.close(); }
-  close() { this.cancelAll(); this.previews.close(); }
+  cancelAll() {
+    for (const item of this.active.values()) item.controller.abort();
+    this.previews.stopAll();
+    const pluginClose=this.plugins.close();
+    const previous = this.mcp;
+    // A disconnected executor can reconnect with the remaining grants.
+    this.mcp = new McpRuntime();
+    const closing = previous.close().finally(() => this.mcpClosures.delete(closing));
+    this.mcpClosures.add(closing);
+    // Revocation and reconnect can replace the runtime before its old child
+    // processes exit. A final shutdown must also await those prior runtimes.
+    return Promise.all([pluginClose,...this.mcpClosures]).then(() => {});
+  }
+  close() { const closing = this.cancelAll(); this.previews.close(); return closing; }
   async execute(call: DeviceCall, update: (result: any) => void = () => {}): Promise<Receipt> {
-    if (call.version !== 1 || !/^[a-f0-9-]{16,80}$/i.test(call.id) || !/^[a-f0-9-]{16,80}$/i.test(call.taskId) || !Number.isFinite(call.deadline)) throw Error("Invalid execution envelope");
-    const signature = sha(JSON.stringify([call.taskId, call.runId, call.workspaceId, call.tool, call.args]));
+    if (![1, 2].includes(call.version) || !/^[a-f0-9-]{16,80}$/i.test(call.id) || !/^[a-f0-9-]{16,80}$/i.test(call.taskId) || !validExecutionDeadline(call.deadline) || call.version === 1 && call.deadline === null) throw Error("Invalid execution envelope");
+    if(call.runtimeShell){if(call.tool!=='bash')throw Error('Shell 配置仅适用于 Bash 工具');call.runtimeShell=runtimeShellSchema.parse(call.runtimeShell);}
+    const signature = executionIdentity(call);
+    if (call.tool === 'command_log') {
+      if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error('命令日志读取请求过多'); }
+      try {
+        if (call.deadline !== null && Date.now() >= call.deadline) throw Error('命令日志读取已过期');
+        const grant = this.grants.get(call.workspaceId); if (!grant) throw Error('本机目录授权已撤销');
+        const root = await this.path(grant, '.');
+        const result = await this.commandLogs.request(call, root, async () => {
+          if (call.deadline !== null && Date.now() >= call.deadline) throw Error('命令日志读取已过期');
+          if (this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+          await this.path(grant, '.');
+        });
+        return { digest: signature, status: 'completed', result };
+      } catch (error: any) { return { digest: signature, status: 'failed', error: { code: 'TOOL_ERROR', message: error.message } }; }
+      finally { this.previewReadCount--; }
+    }
     if (call.tool === "mcp_close") {
       if (!this.grants.has(call.workspaceId)) throw Error("本机目录授权已撤销");
       const prefix = `${call.workspaceId}:`;
-      await this.mcp.closeMatching(key => key.startsWith(prefix) && (typeof call.args?.serverId === "string" ? key.startsWith(`${prefix}${call.args.serverId}:`) : key.endsWith(`:${call.taskId}:${call.runId}`)));
+      await this.mcp.closeMatching(key => key.startsWith(prefix) && (typeof call.args?.serverId === "string" ? key.startsWith(`${prefix}${call.args.serverId}:`) : key.endsWith(`:${call.taskId}`)));
       return { digest: signature, status: "completed", result: text("MCP 会话已关闭") };
     }
-    const ephemeral = previewReads.has(call.tool);
-    if (ephemeral && call.tool !== "office_preview") {
+    const ephemeral = previewReads.has(call.tool) || ['mcp_auth', 'mcp_catalog', 'workspace_context'].includes(call.tool);
+    if (ephemeral && !['office_preview', 'mcp_auth', 'mcp_catalog', 'workspace_context'].includes(call.tool)) {
       if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error("预览请求过多"); }
       try {
-        if (Date.now() >= call.deadline) throw Error("预览请求已过期");
+        if (call.deadline !== null && Date.now() >= call.deadline) throw Error("预览请求已过期");
         const grant = this.grants.get(call.workspaceId); if (!grant) throw Error("本机目录授权已撤销");
         await this.path(grant, ".");
         if (call.tool === 'preview_snapshot' || call.tool === 'preview_resource') {
@@ -93,13 +132,22 @@ export class LocalExecutor {
       } catch (error: any) { return { digest: signature, status: "failed", error: { code: "TOOL_ERROR", message: error.message } }; }
       finally { this.previewReadCount--; }
     }
+    if(['plugin_reply','plugin_close','plugin_poll'].includes(call.tool)){
+      const grant=this.grants.get(call.workspaceId);if(!grant)throw Error('Workspace authorization revoked');
+      const controller=new AbortController(),result=(async()=>{
+        try{return {digest:signature,status:'completed',result:await this.plugins.execute(call,await this.path(grant,'.'),controller.signal,update)};}
+        catch(error:any){return {digest:signature,status:'failed',error:{code:'EXECUTION_UNCERTAIN',message:error.message}};}
+      })().finally(()=>this.active.delete(call.id));
+      this.active.set(call.id,{digest:signature,controller,result});return result;
+    }
     const running = this.active.get(call.id);
     if (running) {
       if (running.digest !== signature) throw Error("调用标识与参数冲突");
       return running.result;
     }
     const controller = new AbortController();
-    const pending = (this.queues.get("device") || Promise.resolve()).catch(() => {}).then(async (): Promise<Receipt> => {
+    if (call.tool === 'workspace_context' && this.active.size >= 24) throw Error('文件搜索请求过多，请稍后重试');
+    const operation = async (): Promise<Receipt> => {
       const directory = join(this.stateDir, "receipts");
       if (!ephemeral) await mkdir(directory, { recursive: true });
       const file = join(directory, call.id + ".json");
@@ -116,10 +164,10 @@ export class LocalExecutor {
         try { await handle.writeFile(JSON.stringify(value)); await handle.sync(); } finally { await handle.close(); }
         await rename(temp, file);
       };
-      const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(call.deadline - Date.now(), 10 * 60_000)));
+      const stopTimer = executionDeadlineTimer(call.deadline, () => controller.abort());
       let effectStarted = false;
       try {
-        if (Date.now() >= call.deadline) controller.abort();
+        if (call.deadline !== null && Date.now() >= call.deadline) controller.abort();
         controller.signal.throwIfAborted();
         const grant = this.grants.get(call.workspaceId);
         if (!grant) throw Error("此工作空间尚未在本机授权或授权已撤销");
@@ -129,16 +177,17 @@ export class LocalExecutor {
         await persist(completed);
         return completed;
       } catch (error: any) {
-        const failed: Receipt = { digest: signature, status: "failed", error: { code: !ephemeral && (effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN") ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error) } };
+        const failed: Receipt = { digest: signature, status: "failed", error: { code: ['MCP_AUTH_REQUIRED', 'MCP_CATALOG_CHANGED'].includes(error.code) ? error.code : !ephemeral && (effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN") ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error), ...(error.code === 'MCP_AUTH_REQUIRED' ? { authChallenge: error.authChallenge } : {}) } };
         await persist(failed);
         return failed;
-      } finally { clearTimeout(timer); }
-    });
+      } finally { stopTimer(); }
+    };
+    // User context selection remains responsive during a long command. Its
+    // reader checks versions and never mutates workspace files.
+    const pending = ['workspace_context','plugin_rpc'].includes(call.tool) ? operation() : this.scheduler.run(isReadOnlyTool(call.tool), operation);
     this.active.set(call.id, { digest: signature, controller, result: pending });
-    this.queues.set("device", pending);
     try { return await pending; } finally {
       this.active.delete(call.id);
-      if (this.queues.get("device") === pending) this.queues.delete("device");
     }
   }
   async path(grant: LocalGrant, input: string, write = false) {
@@ -159,22 +208,85 @@ export class LocalExecutor {
   }
   private async invoke(call: DeviceCall, grant: LocalGrant, signal: AbortSignal, update: (value: any) => void, markEffect: () => void) {
     const root = await realpath(grant.root), args = { ...call.args };
-    if (call.tool === "mcp_request") {
+    if(['plugin_install','plugin_remove','plugin_rpc'].includes(call.tool)){markEffect();return this.plugins.execute(call,root,signal,update);}
+    if(call.tool==='file_checkpoint'){
+      if(call.authorized!==true)throw Error('文件检查点操作尚未授权');
+      await this.path(grant,'.');
+      const history=new FileCheckpoints(root,join(this.stateDir,'checkpoints',sha(grant.id+'\0'+root)));
+      if(args.action==='list')return history.list();
+      if(args.action==='preview'&&typeof args.checkpointId==='string')return history.preview(args.checkpointId,signal);
+      if(args.action==='capture'&&typeof args.label==='string'){markEffect();return history.capture(args.label,call.id,signal);}
+      if(args.action==='restore'&&typeof args.checkpointId==='string'&&/^[a-f0-9]{64}$/.test(args.version)){markEffect();return history.restore(args.checkpointId,args.version,call.id,signal);}
+      throw Error('文件检查点操作无效');
+    }
+    if (['mcp_request', 'mcp_auth', 'mcp_catalog'].includes(call.tool)) {
       const connection = mcpConnection.parse(args.connection), operation = mcpOperation.parse(args.operation);
       if (typeof args.serverId !== "string" || !/^[a-f0-9-]{36}$/.test(args.serverId) || !Number.isInteger(args.version) || args.version < 1) throw Error("MCP 服务标识无效");
-      if (!Number.isInteger(args.timeoutMs) || args.timeoutMs < 5000 || args.timeoutMs > 120000) throw Error("MCP 超时配置无效");
+      if (!Number.isInteger(args.timeoutMs) || args.timeoutMs < 1000 || args.timeoutMs > 2147468647) throw Error("MCP 超时配置无效");
+      if (call.tool === 'mcp_auth') {
+        if (operation.action !== 'oauth' || call.authorized !== true) throw Error('MCP 登录尚未授权');
+        await this.path(grant, '.');
+        // Private OAuth responses never reach local or cloud execution receipts.
+        return this.mcp.request({ connection, operation, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs }, signal);
+      }
+      if (operation.action === 'oauth') throw Error('MCP 登录必须使用专用通道');
       await this.path(grant, ".");
-      const command = `MCP：${String(args.name).slice(0, 60)}\n${operation.action === "scan" ? "连接并发现工具" : `调用工具：${operation.tool}\n参数：${JSON.stringify(operation.args).slice(0, 6000)}`}\n${connection.transport === "stdio" ? `启动程序：${connection.command}\n参数：${JSON.stringify(connection.args)}` : `地址：${connection.url}`}`;
+      if (call.tool === 'mcp_catalog') {
+        if (operation.action !== 'catalog' || call.authorized !== true) throw Error('无效的 MCP 工具目录请求');
+        return this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs,
+          accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined,
+          sessionKey: `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` }, signal);
+      }
+      if (operation.action === 'catalog') throw Error('MCP 目录刷新必须使用专用通道');
+      const action = operation.action === 'scan' ? '连接并发现工具和资源'
+        : operation.action === 'call' ? `调用工具：${operation.tool}\n参数：${JSON.stringify(operation.args).slice(0, 6000)}`
+          : operation.action === 'read_resource' ? `读取资源：${operation.uri}` : operation.action === 'resources' ? '查看资源列表' : '查看资源模板';
+      const command = `MCP：${String(args.name).slice(0, 60)}\n${action}\n${connection.transport === "stdio" ? `启动程序：${connection.command}\n参数：${JSON.stringify(connection.args)}` : `地址：${connection.url}`}`;
       if (!await this.approve({ ...call, args: { command } }, grant, signal)) throw Error("用户拒绝本次 MCP 操作，不能绕过许可重试");
       signal.throwIfAborted();
       if (this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
       if (operation.action === "call") markEffect();
-      try { return await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, sessionKey: operation.action === "call" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}:${call.runId}` : undefined }, signal, value => update(redactMcp(value, connection))); }
-      catch (error: any) { throw Object.assign(Error(redactMcp(String(error.message), connection)), { code: error.code }); }
+      try { return await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || '']))); }
+      catch (error: any) { throw Object.assign(Error(redactMcp(String(error.message), connection, [args.accessToken || ''])), { code: error.code, authChallenge: error.authChallenge }); }
     }
-    if (call.tool === "workspace_info") return { cwd: root, platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true, htmlRendering: !!this.options.render, staticPreview: true };
+    if (call.tool === "workspace_info") return { cwd: root, platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true, htmlRendering: !!this.options.render, staticPreview: true, commandLogs: true };
     const guard = (path: string, write = false) => this.path(grant, path, write);
-    if (call.tool === "workspace_resources") return readWorkspaceResources(path => guard(path), signal, this.options.userHome);
+    if (call.tool === 'workspace_context') {
+      const input = contextRequest.parse(args);
+      const scoped = async (path: string) => {
+        signal.throwIfAborted();
+        if (this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+        return guard(path);
+      };
+      if (input.action === 'search') return searchWorkspaceContext(scoped, input.query, signal);
+      const { bytes, info } = await readWorkspaceContext(scoped, input.path, signal);
+      await new LocalSnapshots(this.stateDir).put(grant.id, root, input.path, bytes);
+      await scoped(input.path); return info;
+    }
+    if (call.tool === "workspace_resources") {
+      const containing = [...this.grants.values()].filter(candidate => {
+        const path = relative(resolve(candidate.root), resolve(root));
+        return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path);
+      }).sort((a, b) => resolve(a.root).length - resolve(b.root).length);
+      const parent = containing[0] || grant;
+      const ancestry = { cwd: root, boundary: parent.root, resourceGuard: async (path: string) => {
+        signal.throwIfAborted();
+        if (this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+        const authorized = [...this.grants.values()].find(candidate => {
+          const rel = relative(resolve(candidate.root), resolve(path));
+          return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel);
+        });
+        if (!authorized) throw Error('额外资源目录未授权');
+        const checked = await this.path(authorized, path);
+        if (this.grants.get(authorized.id)?.root !== authorized.root) throw Error('本机目录授权已撤销');
+        return checked;
+      }, guard: async (path: string) => {
+        signal.throwIfAborted();
+        if (this.grants.get(parent.id)?.root !== parent.root || this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+        return this.path(parent, path);
+      } };
+      return readWorkspaceResources(path => guard(path), signal, this.options.userHome, ancestry, this.options.userAgentsHome);
+    }
     if (call.tool === "install_skill") return this.skills.install(call, guard, signal);
     await this.skills.verifyRun(call, guard, signal);
     const logRoot = join(this.stateDir, "logs", call.taskId);
@@ -387,7 +499,12 @@ export class LocalExecutor {
       const value = call.tool === "search_file" ? searchDocument(document, args.query, args.limit) : documentSlice(document, args.offset, args.length);
       return { ...text(value), details: { source: args.path, contentHash: hash, extracted: true, format: document.format } };
     }
-    const fsOptions = { readFile: guardedRead, access: async (path: string) => { await access(await readPath(path)); }, detectImageMimeType: async (path: string) => detectSupportedImageMimeTypeFromFile(await readPath(path)) };
+    let readBytes: Buffer | undefined, readImage = false, entries = 0;
+    const fsOptions = {
+      readFile: async (path: string) => { const bytes = await guardedRead(path); if (call.tool === 'read') readBytes = bytes; return bytes; },
+      access: async (path: string) => { await access(await readPath(path)); },
+      detectImageMimeType: async (path: string) => { const mime = await detectSupportedImageMimeTypeFromFile(await readPath(path)); readImage = !!mime; return mime; },
+    };
     const tools: ToolDefinition<any, any>[] = [
       createReadToolDefinition(root, { operations: fsOptions }),
       createWriteToolDefinition(root, { operations: { writeFile: guardedWrite, mkdir: async path => { await mkdir(await this.path(grant, path, true), { recursive: true }); } } }),
@@ -400,9 +517,9 @@ export class LocalExecutor {
         exists: async path => { try { await this.path(grant, path); return true; } catch { return false; } },
         glob: (pattern, path, options) => windowsGlob(pattern, path, options.limit, signal),
       } } : undefined),
-      createLsToolDefinition(root, { operations: { exists: async path => { try { await this.path(grant, path); return true; } catch { return false; } }, stat: async path => lstat(await this.path(grant, path)), readdir: async path => readdir(await this.path(grant, path)) } }),
-      createBashToolDefinition(root, { exposeSessionEnvironment: false }),
-      ...(process.platform === "win32" ? [createPowerShellToolDefinition(root, { exposeSessionEnvironment: false })] : []),
+      createLsToolDefinition(root, { operations: { exists: async path => { try { await this.path(grant, path); return true; } catch { return false; } }, stat: async path => { const stat = await lstat(await this.path(grant, path)); if (path !== prepared.path) entries++; return stat; }, readdir: async path => readdir(await this.path(grant, path)) } }),
+      createBashToolDefinition(root, { exposeSessionEnvironment: false, ...call.runtimeShell, operations: this.commandLogs.operations(createLocalBashOperations({shellPath:call.runtimeShell?.shellPath}), call, root, markEffect) }),
+      ...(process.platform === "win32" ? [createPowerShellToolDefinition(root, { exposeSessionEnvironment: false, operations: this.commandLogs.operations(createLocalPowerShellOperations(), call, root, markEffect) })] : []),
     ];
     const tool = tools.find(tool => tool.name === call.tool);
     if (!tool) throw Error("本机不支持该工具：" + call.tool);
@@ -412,17 +529,17 @@ export class LocalExecutor {
     for (const key of ["offset", "limit", "context"]) if (prepared[key] !== undefined && (!Number.isInteger(prepared[key]) || prepared[key] < (key === "context" ? 0 : 1))) throw Error(key + " 必须为有效整数");
     if (["bash", "powershell"].includes(call.tool)) {
       if (prepared.command.length > 12000) throw Error("单次命令最多 12000 字符，请拆分后逐条核对执行");
+      executionTimeoutMs(prepared.timeout);
       if (!await this.approve({ ...call, args: prepared }, grant, signal)) throw Error("用户拒绝本次本机命令，不能绕过许可重试");
       signal.throwIfAborted();
       await this.skills.verifyRun(call, guard, signal);
-      prepared.timeout = Math.min(prepared.timeout ?? 120, 600);
     } else {
       const path = call.tool === "read" ? await readPath(prepared.path) : await this.path(grant, prepared.path || ".", call.tool === "write");
       prepared.path = path;
       if (["write", "edit"].includes(call.tool) && relative(root, path).split(sep)[0]?.toLowerCase() === ".zelos-input") throw Error("任务输入副本只读");
     }
-    // All device calls are serialized. Pi therefore sees a task-scoped temp
-    // directory without racing another Shell's environment. Logs remain local.
+    // Shell calls exclude other operations, so their task-scoped temporary
+    // environment cannot race another call. Logs remain local.
     const oldTemp = [process.env.TMPDIR, process.env.TEMP, process.env.TMP];
     let result: any;
     try {
@@ -434,6 +551,9 @@ export class LocalExecutor {
     } finally {
       ["TMPDIR", "TEMP", "TMP"].forEach((key, index) => { if (oldTemp[index] === undefined) delete process.env[key]; else process.env[key] = oldTemp[index]; });
     }
+    if (readBytes) result.details = { ...result.details, zelosRead: readResultMetadata(readBytes, readImage, prepared) };
+    if (call.tool === 'ls') result.details = { ...result.details, zelosEntries: entries };
+    if (call.tool === 'write' && !result.isError) result.details = { ...result.details, zelosWriteBytes: Buffer.byteLength(prepared.content, 'utf8') };
     if (["write", "edit"].includes(call.tool) && !result.isError) {
       return { ...result, localFile: await inspect(prepared.path), localChanges };
     }

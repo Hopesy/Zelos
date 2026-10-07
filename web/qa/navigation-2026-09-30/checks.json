@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "plugin label/icon and header/footer layout",
+    "more menu contains only retained entries",
+    "notification opens below trigger, marks read and navigates to task",
+    "chat-body search, current-account filtering, 20+6 pagination and keyboard open",
+    "empty search and global search scope remain correct",
+    "plugin navigation works and retired routes redirect home",
+    "mobile navigation, notification bounds and search overlay"
+  ],
+  "errors": []
+}

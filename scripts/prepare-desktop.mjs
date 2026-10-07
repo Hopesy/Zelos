@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import {verifyPi} from '../server/scripts/verify-pi.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stage = join(root, 'desktop', '.stage');
@@ -37,6 +38,11 @@ await copyFile(join(root, 'desktop', 'server-entry.mjs'), join(service, 'desktop
 await copyFile(join(root, 'server', 'runtime-home.cjs'), join(service, 'runtime-home.cjs'));
 await copyFile(join(root, 'server', 'local-resources.cjs'), join(service, 'local-resources.cjs'));
 await copyFile(process.execPath, join(runtime, 'node.exe'));
+// Package installation must also work on computers without Node/npm installed.
+await clean(join(runtime,'node_modules','npm'));
+await cp(join(dirname(process.execPath),'node_modules','npm'),join(runtime,'node_modules','npm'),{recursive:true});
+await copyFile(join(dirname(process.execPath),'npm.cmd'),join(runtime,'npm.cmd'));
+await writeFile(join(service,'pi-runtime.json'),JSON.stringify(await verifyPi(service),null,2));
 await import('./prepare-executor-tools.mjs');
 await writeFile(join(runtime, 'version.txt'), `${process.version} (${process.platform}-${process.arch})\n`);
 // Ship the exact Node release's third-party license notices beside its binary.

@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
+import { downloadConversation } from '@/lib/conversation-archive';
 import { useRoute, useRouter } from 'vue-router';
 import { useZelos, type Task } from '@/stores/zelos';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import FileCheckpoints from './FileCheckpoints.vue';
 const props = defineProps<{ task: Task; contextBusy?: boolean }>();
 const zelos = useZelos(), route = useRoute(), router = useRouter();
 const menuOpen = ref(false), action = ref<'rename' | 'delete' | null>(null), name = ref(''), busy = ref(false), error = ref('');
 const running = computed(() => ['queued','running'].includes(props.task.status));
 const compacting = computed(() => props.contextBusy || ['running','prepared','cancelling'].includes(props.task.agent_state?.contextOperation?.status || ''));
-const deletionBlocked = computed(() => running.value ? '请先停止任务再删除' : compacting.value ? '请等待上下文压缩完成再删除' : '');
-watch(() => zelos.accountEpoch, () => { menuOpen.value=false;action.value=null;error.value='';busy.value=false; });
+const deletionBlocked = computed(() => running.value ? '请先停止任务再删除' : compacting.value ? '请等待会话维护完成再删除' : '');
+const exportBlocked = computed(() => ['queued','running','waiting'].includes(props.task.status) ? '请等待本轮结束或先停止，再导出会话' : compacting.value ? '请等待会话维护完成再导出' : '');
+let exportRequest: AbortController | undefined;
+watch(() => [zelos.accountEpoch, props.task.id], () => exportRequest?.abort());
+onScopeDispose(() => exportRequest?.abort());
+watch(() => zelos.accountEpoch, () => { menuOpen.value=false;action.value=null;checkpointsOpen.value=false;error.value='';busy.value=false; });
 function show(kind: 'rename' | 'delete') { name.value=props.task.title;error.value='';action.value=kind;menuOpen.value=false; }
 function close(open: boolean) { if (!open && !busy.value) action.value=null; }
 function focusInput(event: Event) {
@@ -19,8 +25,17 @@ function focusInput(event: Event) {
   input.value?.focus();input.value?.select();
 }
 const input = ref<HTMLInputElement>();
+const checkpointsOpen=ref(false);
 const trigger = ref<HTMLButtonElement>();
 function returnFocus(event: Event) { event.preventDefault();trigger.value?.focus({preventScroll:true}); }
+async function exportConversation(format: 'html' | 'jsonl') {
+  if (busy.value || exportBlocked.value) return;
+  const epoch = zelos.accountEpoch, request = new AbortController(); exportRequest = request;
+  busy.value = true; menuOpen.value = false;
+  try { await downloadConversation(props.task.id, format, zelos.settings.theme, request.signal); }
+  catch (error) { if (epoch === zelos.accountEpoch && !request.signal.aborted) zelos.fail(error); }
+  finally { if (exportRequest === request) { exportRequest = undefined; if (epoch === zelos.accountEpoch) busy.value = false; } }
+}
 async function archive() {
   if (busy.value) return;
   const epoch=zelos.accountEpoch, archived=!props.task.archived_at;
@@ -54,6 +69,11 @@ async function confirm() {
         <DropdownMenuItem @select="show('rename')"><Icon name="Pencil" :size="14" />重命名</DropdownMenuItem>
         <DropdownMenuItem @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
         <DropdownMenuSeparator />
+        <DropdownMenuItem @select="checkpointsOpen=true;menuOpen=false"><Icon name="History" :size="14" />文件检查点</DropdownMenuItem>
+        <DropdownMenuItem :disabled="!!exportBlocked" @select="exportConversation('html')"><Icon name="FileText" :size="14" />导出网页（全部分支）</DropdownMenuItem>
+        <DropdownMenuItem :disabled="!!exportBlocked" @select="exportConversation('jsonl')"><Icon name="Download" :size="14" />导出 JSONL（当前分支）</DropdownMenuItem>
+        <p v-if="exportBlocked" class="task-delete-hint">{{ exportBlocked }}</p>
+        <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" :disabled="!!deletionBlocked" @select="show('delete')"><Icon name="Trash2" :size="14" />删除</DropdownMenuItem>
         <p v-if="deletionBlocked" class="task-delete-hint">{{ deletionBlocked }}</p>
       </DropdownMenuContent>
@@ -70,6 +90,7 @@ async function confirm() {
         </form>
       </DialogContent>
     </Dialog>
+    <FileCheckpoints v-if="checkpointsOpen" v-model:open="checkpointsOpen" :task="task"/>
   </span>
 </template>
 <style scoped>

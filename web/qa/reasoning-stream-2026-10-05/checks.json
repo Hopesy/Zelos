@@ -1,0 +1,31 @@
+{
+  "beforeExpand": 0,
+  "afterExpand": 0,
+  "thinking": {
+    "detailsReplaced": 0,
+    "paragraphReplaced": 0,
+    "closedFrames": 0,
+    "removedParagraphs": 0,
+    "maxScrollJump": 0,
+    "frames": 209
+  },
+  "answering": {
+    "detailsReplaced": 0,
+    "paragraphReplaced": 0,
+    "closedFrames": 0,
+    "removedParagraphs": 0,
+    "maxScrollJump": 0,
+    "frames": 320
+  },
+  "inspectedStaysOpenAtCompletion": true,
+  "manualCloseBefore": false,
+  "manualCloseAfter": false,
+  "keyboardClickReopened": true,
+  "manualOpenAtCompletion": true,
+  "untouchedAutoClosed": true,
+  "followingBeforeInspect": true,
+  "pausedTop": 2028,
+  "pausedTopAfter": 2028,
+  "followingRestored": true,
+  "errors": []
+}

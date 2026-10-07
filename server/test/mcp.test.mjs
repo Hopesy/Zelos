@@ -12,7 +12,7 @@ import { respond } from './mcp-fixture.mjs';
 
 test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, isolation and cancellation', { timeout: 150000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-mcp-')), root = join(dir, 'workspace'); await mkdir(root);
-  const calls = [], modelRequests = []; let modelServerId, fixtureAuthorization, approvals = 0;
+  const calls = [], modelRequests = []; let modelServerId, fixtureAuthorization, approvals = 0, modelCodemode = false, modelResources = false, modelLarge = false;
   const mcp = createServer(async (req,res) => {
     if (req.method !== 'POST') { res.writeHead(405); res.end(); return; }
     let raw = ''; for await(const chunk of req) raw += chunk;
@@ -23,7 +23,12 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
   const model = createServer(async (req,res) => {
     let raw='';for await(const chunk of req) raw+=chunk;const body=JSON.parse(raw);modelRequests.push(body);
     const n=body.messages.flatMap(m=>m.tool_calls||[]).length;
-    const steps=[['mcp_list',{}],['mcp_describe',{serverId:modelServerId,tool:'echo'}],['mcp_call',{serverId:modelServerId,tool:'echo',args:{text:'真实 MCP 回执'}}],['finish_task',{outcome:'completed',summary:'MCP 调用完成',checks:[{label:'真实回执',passed:true,evidence:'MCP echo 返回真实 MCP 回执'}]}]];
+    const nativeName=`mcp__z_${modelServerId?.replaceAll('-','')}__echo`;
+    const resourceServer=`z_${modelServerId?.replaceAll('-','')}`;
+    const steps=modelResources ? [['tool_search',{query:'list_mcp_resources list_mcp_resource_templates read_mcp_resource',limit:8}],
+      ['list_mcp_resources',{server:resourceServer}],['list_mcp_resource_templates',{}],
+      ['read_mcp_resource',{server:resourceServer,uri:'fixture://files/report.txt'}],['read_mcp_resource',{server:resourceServer,uri:'fixture://files/report.bin'}]]
+      : [['tool_search',{query:'echo failure',limit:8}],modelCodemode ? ['codemode',{code:modelLarge?`const result = await tools.${nativeName}({text:'__large__'}); const failure=await tools.${nativeName.replace(/__echo$/,'__failure')}({}); text({textLength:result.content[0].text.length,structuredLength:result.structuredContent.value.length,isError:failure.isError});`:`const result = await tools.${nativeName}({text:'真实 MCP 回执'}); text(result.content);`}] : [nativeName,{text:'真实 MCP 回执'}],['finish_task',{outcome:'completed',summary:'MCP 调用完成',checks:[{label:'真实回执',passed:true,evidence:'MCP echo 返回真实 MCP 回执'}]}]];
     const step=steps[n],delta=step?{role:'assistant',tool_calls:[{index:0,id:'mcp-test-'+n,type:'function',function:{name:step[0],arguments:JSON.stringify(step[1])}}]}:{role:'assistant',content:'已收到 MCP 的真实返回结果。'};
     res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta,finish_reason:step?'tool_calls':'stop'}]})}\n\ndata: [DONE]\n\n`);
   });
@@ -60,8 +65,12 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
       assert.equal((await api('PATCH',`/mcp/${cloud.id}/enabled`,{version:1,enabled:true})).status,409);
       cloud=await enable(cloud);assert.equal(cloud.enabled,true);
       const result=await call(cloud,'echo',{text:'ok'});assert.equal(result.content[0].text,'ok');
+      const count=calls.filter(value=>value.method==='tools/call').length;
+      const stale=service.tools(task(),'stale',undefined,new Map([[cloud.id,cloud.version-1]])).find(tool=>tool.name==='mcp_call');
+      await assert.rejects(stale.execute(randomUUID(),{serverId:cloud.id,tool:'echo',args:{text:'must not execute'}},undefined,()=>{},{}),/配置已变化/);
+      assert.equal(calls.filter(value=>value.method==='tools/call').length,count,'a catalog from a previous configuration must never execute');
       await assert.rejects(call(cloud,'echo',{}),/schema/);
-      await assert.rejects(call(cloud,'failure'),/fixture failure/);
+      const failure=await call(cloud,'failure');assert.equal(failure.isError,true);assert.match(failure.content[0].text,/fixture failure/);assert.equal(failure.details.mcpResult.isError,true);
       const hidden=await call(cloud,'echo',{text:'mcp-credential-123456'});assert.equal(JSON.stringify(hidden).includes('mcp-credential-123456'),false);
     });
     await t.test('Pi actually discovers, describes and invokes MCP; events carry correct execution target',async()=>{
@@ -69,14 +78,92 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
       const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return !['queued','running'].includes(row.status)&&row;});
       assert.equal(done.status,'completed',done.error);assert.match(done.output,/真实返回/);
       const events=await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'",[created.id]);
-      assert.ok(events.some(e=>e.data.name==='mcp_call'&&!e.data.error&&e.data.executionTarget==='cloud'));
+      assert.ok(events.some(e=>e.data.name.startsWith('mcp__')&&!e.data.error&&e.data.executionTarget==='cloud'));
+      assert.ok(modelRequests.some(request=>request.tools?.some(tool=>tool.function.name==='tool_search')&&!request.tools?.some(tool=>tool.function.name.startsWith('mcp__'))));
+      assert.ok(modelRequests.some(request=>request.tools?.some(tool=>tool.function.name.startsWith('mcp__')&&tool.function.parameters.properties.text)));
       assert.equal(JSON.stringify(modelRequests).includes('mcp-credential-123456'),false);
     });
     await t.test('default task permission pauses before external MCP call',async()=>{
       const count=calls.filter(c=>c.method==='tools/call').length;
       const created=ok(await api('POST','/tasks',{prompt:'默认权限 MCP 调用'}),201);
-      const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return row.status==='waiting'&&row;});
+      const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return row.agent_state?.question?.kind==='permission'&&row;});
       assert.equal(done.agent_state.question.tool,'mcp_call');assert.equal(calls.filter(c=>c.method==='tools/call').length,count);
+      assert.equal(done.status,'running');
+      await api('POST',`/tasks/${created.id}/cancel`);
+      await wait(async()=>ok(await api('GET',`/tasks/${created.id}`)).status==='cancelled');
+    });
+    await t.test('native resource definitions execute through HTTP, preserve paging and templates, and save owned binary files',async()=>{
+      assert.ok(cloud.capabilities.resources);
+      const context=task();
+      try {
+        const page=await service.resource(context,'resources',cloud.id,cloud.version,{action:'resources'});
+        assert.equal(page.nextCursor,'next');
+        assert.equal((await service.resource(context,'resources',cloud.id,cloud.version,{action:'resources',cursor:page.nextCursor})).resources[0].name,'report.bin');
+        await assert.rejects(service.resource({...context,owner_id:other.data.id},'resources',cloud.id,cloud.version,{action:'resources'}),/不属于/);
+        await assert.rejects(service.resource(context,'resources',cloud.id,cloud.version-1,{action:'resources'}),/配置已变化/);
+        const count=calls.filter(c=>c.method==='resources/read'&&c.params.uri==='fixture://slow').length,controller=new AbortController();
+        const pending=service.resource(context,'resources',cloud.id,cloud.version,{action:'read_resource',uri:'fixture://slow'},controller.signal);
+        const stopped=assert.rejects(pending,error=>error.code==='MCP_ERROR');
+        await wait(()=>calls.filter(c=>c.method==='resources/read'&&c.params.uri==='fixture://slow').length>count);
+        controller.abort();await stopped;
+        assert.equal((await service.resource(context,'resources',cloud.id,cloud.version,{action:'read_resource',uri:'fixture://files/report.txt'})).contents[0].text,'MCP 资源正文');
+      } finally { await service.finish(context); }
+      modelResources=true;
+      try {
+        const created=ok(await api('POST','/tasks',{prompt:'读取 MCP 资源和模板',permissionMode:'full'}),201);
+        const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return !['queued','running'].includes(row.status)&&row;});
+        assert.equal(done.status,'completed',done.error);
+        for(const name of ['list_mcp_resources','list_mcp_resource_templates','read_mcp_resource'])
+          assert.ok(done.events.some(e=>e.type==='tool_end'&&e.data.name===name&&!e.data.error),JSON.stringify(done.events.filter(e=>e.type==='tool_end')));
+        const file=done.files.find(f=>f.name==='report.bin'); assert.ok(file);
+        const stored=await db.one('SELECT path FROM files WHERE id=$1',[file.id]);
+        assert.equal(await readFile(stored.path,'utf8'),'MCP binary resource');
+        assert.equal((await api('GET',`/files/${file.id}/download`,undefined,other.cookie)).status,404);
+        const fetched=await server.inject({method:'GET',url:`/api/files/${file.id}/download`,headers:{cookie}});
+        assert.equal(fetched.statusCode,200);assert.equal(fetched.body,'MCP binary resource');
+        assert.equal(JSON.stringify(done.events).includes(Buffer.from('MCP binary resource').toString('base64')),false,'binary data does not enter execution diagnostics');
+        assert.ok(modelRequests.some(r=>JSON.stringify(r.messages).includes('MCP 资源正文')));
+        assert.ok(modelRequests.some(r=>JSON.stringify(r.messages).includes(`/api/files/${file.id}/download`)));
+      } finally { modelResources=false; }
+    });
+    await t.test('resource reads wait for inline approval and support conversation-scoped always allow',async()=>{
+      modelResources=true;
+      try {
+        const count=calls.filter(c=>c.method.startsWith('resources/')).length;
+        const created=ok(await api('POST','/tasks',{prompt:'经授权后读取 MCP 资源'}),201);
+        let row=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return row.agent_state?.question?.kind==='permission'&&row;});
+        assert.equal(row.agent_state.question.tool,'list_mcp_resources');
+        assert.equal(calls.filter(c=>c.method.startsWith('resources/')).length,count,'native discovery cannot bypass permission');
+        const seen=new Set();
+        const done=await wait(async()=>{
+          row=ok(await api('GET',`/tasks/${created.id}`));
+          const q=row.agent_state?.question;
+          if(q?.kind==='permission'&&!seen.has(q.id)) {seen.add(q.id);ok(await api('POST',`/tasks/${created.id}/answer`,{questionId:q.id,answer:'总是允许'}),201);}
+          return !['queued','running'].includes(row.status)&&row;
+        });
+        assert.equal(done.status,'completed',done.error);
+        assert.equal(seen.size,3,'the second resource read shares the first read permission');
+      } finally { modelResources=false; }
+    });
+    await t.test('native codemode calls the actual HTTP MCP server through the guarded child pipeline',async()=>{
+      modelCodemode=true;
+      const created=ok(await api('POST','/tasks',{prompt:'组合调用 MCP echo',permissionMode:'full'}),201);
+      const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return !['queued','running'].includes(row.status)&&row;});
+      assert.equal(done.status,'completed',done.error);
+      const events=await db.rows("SELECT type,data FROM events WHERE task_id=$1 ORDER BY id",[created.id]);
+      assert.ok(events.some(e=>e.type==='tool_start'&&e.data.parentToolCallId&&e.data.executionTarget==='cloud'));
+      assert.ok(events.some(e=>e.type==='tool_end'&&e.data.name==='codemode'&&!e.data.error&&e.data.output.text.includes('真实 MCP 回执')));
+    });
+    await t.test('codemode receives complete MCP data and domain errors; truncated output remains downloadable',async()=>{
+      modelCodemode=true;modelLarge=true;
+      try{
+        const created=ok(await api('POST','/tasks',{prompt:'MCP raw result parity',permissionMode:'full'}),201);
+        const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return !['queued','running'].includes(row.status)&&row;});assert.equal(done.status,'completed',done.error);
+        const events=await db.rows("SELECT type,data FROM events WHERE task_id=$1 ORDER BY id",[created.id]),script=events.find(e=>e.type==='tool_end'&&e.data.name==='codemode');assert.ok(script&&!script.data.error,JSON.stringify(script));const output=JSON.parse(script.data.output.text).content.find(part=>part.text?.startsWith('{'));assert.deepEqual(JSON.parse(output.text),{textLength:100020,structuredLength:100020,isError:true});
+        const stored=await db.one("SELECT id,path FROM files WHERE task_id=$1 AND name LIKE 'mcp-result-%'",[created.id]);assert.ok(stored);const complete=JSON.parse(await readFile(stored.path,'utf8'));assert.equal(complete.content[0].text.length,100020);assert.equal(complete.structuredContent.value.length,100020);
+        assert.equal((await server.inject({method:'GET',url:`/api/files/${stored.id}/download`,headers:{cookie}})).statusCode,200);
+        assert.equal((await api('GET',`/files/${stored.id}/download`,undefined,other.cookie)).status,404);
+      }finally{modelLarge=false;}
     });
     await t.test('desktop discovery and tool invocation run through actual WebSocket executor without desktop popups',async()=>{
       const device=await devices.register(user.id,{name:'MCP desktop',platform:process.platform});workspace=await devices.bind(user.id,device.id,{id:randomUUID(),name:'本机 MCP'});
@@ -86,16 +173,26 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
       local=await create({name:'本机测试',target:'desktop',workspaceId:workspace.id,connection:{transport:'stdio',command:process.execPath,args:[fileURLToPath(new URL('./mcp-fixture.mjs',import.meta.url)),'--stdio'],env:{}}});
       local=await enable(await scan(local));assert.equal(approvals,0);
       assert.equal((await call(local,'echo',{text:'本机回执'})).content[0].text,'本机回执');assert.equal(approvals,0);
+      const resourceContext=task();
+      try {
+        assert.equal((await service.resource(resourceContext,'local-resources',local.id,local.version,{action:'resources'})).nextCursor,'next');
+        assert.equal((await service.resource(resourceContext,'local-resources',local.id,local.version,{action:'read_resource',uri:'fixture://files/report.txt'})).contents[0].text,'MCP 资源正文');
+        await assert.rejects(service.resource({...resourceContext,workspace_id:null},'local-resources',local.id,local.version,{action:'resources'}),/不属于/);
+        assert.equal(approvals,0);
+      } finally { await service.finish(resourceContext); }
       assert.equal((await service.available(user.id,null)).some(row=>row.id===local.id),false);
       modelServerId=local.id;const created=ok(await api('POST','/tasks',{prompt:'本机 MCP 实际调用',workspaceId:workspace.id,permissionMode:'full'}),201);
       const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return !['queued','running'].includes(row.status)&&row;});assert.equal(done.status,'completed',done.error);
-      assert.ok((await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'",[created.id])).some(e=>e.data.name==='mcp_call'&&e.data.executionTarget==='desktop'&&!e.data.error));
+      assert.ok((await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'",[created.id])).some(e=>e.data.name.startsWith('mcp__')&&e.data.executionTarget==='desktop'&&!e.data.error));
+      assert.ok((await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'",[created.id])).some(e=>e.data.name==='codemode'&&!e.data.error));
       const paused=ok(await api('POST','/tasks',{prompt:'本机 MCP 需要许可',workspaceId:workspace.id}),201);
-      const waiting=await wait(async()=>{const value=ok(await api('GET',`/tasks/${paused.id}`));return value.status==='waiting'&&value;});
+      const waiting=await wait(async()=>{const value=ok(await api('GET',`/tasks/${paused.id}`));return value.agent_state?.question?.kind==='permission'&&value;});
       assert.equal(waiting.agent_state.question.kind,'permission');assert.ok(waiting.agent_state.question.options.includes('总是允许'));
       await api('POST',`/tasks/${paused.id}/cancel`);
+      await wait(async()=>ok(await api('GET',`/tasks/${paused.id}`)).status==='cancelled');
     });
     await t.test('repeated local call IDs use durable receipts; revoking a grant cancels pending operations',async()=>{
+      const existing = await readdir(join(dir,'desktop/mcp'));
       const context=task(),tools=service.tools(context,'replay'),tool=tools.find(t=>t.name==='mcp_call'),id=randomUUID(),args={serverId:local.id,tool:'echo',args:{text:'once'}};
       const before=approvals;
       const a=await tool.execute(id,args,undefined,()=>{},{}),b=await tool.execute(id,args,undefined,()=>{},{});
@@ -103,18 +200,23 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
       const stateArgs={serverId:local.id,tool:'echo',args:{text:'__session__'}};
       const first=(await tool.execute(randomUUID(),stateArgs,undefined,()=>{},{})).content[0].text.split(':'),second=(await tool.execute(randomUUID(),stateArgs,undefined,()=>{},{})).content[0].text.split(':');
       assert.equal(first[0],second[0],'successive calls must share the same actual stdio process');assert.equal(Number(second[1]),Number(first[1])+1);
+      const nextRun = service.tools(context,'next-turn').find(value=>value.name==='mcp_call');
+      const continued=(await nextRun.execute(randomUUID(),stateArgs,undefined,()=>{},{})).content[0].text.split(':');
+      assert.equal(continued[0],second[0],'later turns in one conversation retain the MCP process');
+      assert.equal(Number(continued[1]),Number(second[1])+1);
       await service.finish(context,'replay');
-      assert.deepEqual(await readdir(join(dir,'desktop/mcp')),[]);
+      assert.deepEqual(await readdir(join(dir,'desktop/mcp')),existing);
       const pending=call(local,'slow',{});const rejected=assert.rejects(pending,/撤销|不确定|取消/);
       await wait(()=>[...devices.pending.values()].some(item=>item.call.tool==='mcp_request'&&item.call.args.operation.tool==='slow'));
       await devices.revokeWorkspace(user.id,(await devices.target(user.id,workspace.id)).device_id,workspace.id);await rejected;
 
     });
     await t.test('cancel stops request, removes private runtime directories, and marks uncertain effects',async()=>{
+      const existing = await readdir(join(dir,'cloud/runtime',user.id,'mcp'));
       const controller=new AbortController();const count=calls.filter(c=>c.method==='tools/call'&&c.params.name==='slow').length;
       const pending=call(cloud,'slow',{},controller.signal);const caught=assert.rejects(pending,error=>error.code==='EXECUTION_UNCERTAIN');
       await wait(()=>calls.filter(c=>c.method==='tools/call'&&c.params.name==='slow').length>count);controller.abort();await caught;
-      assert.deepEqual(await readdir(join(dir,'cloud/runtime',user.id,'mcp')),[]);
+      assert.deepEqual(await readdir(join(dir,'cloud/runtime',user.id,'mcp')),existing);
       const changed=ok(await api('PATCH',`/mcp/${cloud.id}/enabled`,{version:cloud.version,enabled:false}));cloud=changed;
       await assert.rejects(call(cloud,'echo',{text:'disabled'}),/未启用/);
       assert.equal((await api('DELETE',`/mcp/${cloud.id}`,{version:cloud.version},other.cookie)).status,404);
@@ -132,6 +234,11 @@ test('MCP credentials containing short values, quotes and escapes cannot corrupt
   const {redactMcp}=await import('../dist/mcp-schema.js');
   const result=redactMcp({count:1,content:'x"\\y secret 1',array:[1,'1']},{transport:'stdio',command:'node',args:[],env:{NUM:'1',KEY:'x"\\y'}});
   assert.equal(result.count,1);assert.equal(result.array[0],1);assert.equal(result.array[1],'[已隐藏]');assert.equal(result.content,'[已隐藏] secret [已隐藏]');
+  const bytes=Buffer.from('binary 1 value'),encoded=bytes.toString('base64');
+  const connection={transport:'stdio',command:'node',args:[],env:{SHORT:encoded.slice(0,1),SECRET:'test-secret'}};
+  const preserved=redactMcp({content:[{type:'image',data:encoded,mimeType:'image/png'}],contents:[{uri:'fixture://binary',blob:encoded,mimeType:'application/octet-stream'},{uri:'fixture://text',blob:Buffer.from('test-secret').toString('base64'),mimeType:'text/plain'}]},connection);
+  assert.equal(preserved.content[0].data,encoded);assert.equal(preserved.contents[0].blob,encoded);
+  assert.equal(Buffer.from(preserved.contents[1].blob,'base64').toString('utf8'),'[已隐藏]');
 });
 
 test('short environment values do not corrupt real worker correlation IDs', {timeout:30000},async()=>{
@@ -144,6 +251,63 @@ test('short environment values do not corrupt real worker correlation IDs', {tim
   } finally {
     await runtime.close();
     if(resolve(dir).startsWith(resolve(tmpdir())+requireSeparator())&&dir.includes('zelos-mcp-correlation-'))await rm(dir,{recursive:true,force:true});
+  }
+});
+
+test('persistent MCP sessions evict the least recently used idle connection without interrupting active calls', {timeout:30000}, async()=>{
+  const {McpRuntime}=await import('../dist/mcp-runtime.js');
+  const dir=await mkdtemp(join(tmpdir(),'zelos-mcp-pool-')),runtime=new McpRuntime(2);
+  const request=(sessionKey,tool='echo',signal)=>runtime.request({connection:{transport:'stdio',command:process.execPath,args:[fileURLToPath(new URL('./mcp-fixture.mjs',import.meta.url)),'--stdio'],env:{}},operation:{action:'call',tool,args:tool==='echo'?{text:'__session__'}:{}},sessionKey,stateDir:dir,cloud:false,timeoutMs:10000},signal);
+  try {
+    const first=(await request('first')).content[0].text.split(':');
+    await request('second');
+    assert.equal((await request('first')).content[0].text.split(':')[0],first[0]);
+    await request('third');
+    assert.deepEqual([...runtime.sessions.keys()],['first','third']);
+    assert.equal((await readdir(join(dir,'mcp'))).length,2);
+    const controller=new AbortController(), pending=request('first','slow',controller.signal);
+    const stopped=assert.rejects(pending,error=>error.code==='EXECUTION_UNCERTAIN');
+    await request('fourth');
+    assert.equal(runtime.sessions.has('first'),true,'an active connection must not be evicted');
+    assert.equal(runtime.sessions.has('third'),false);
+    controller.abort(); await stopped;
+    await Promise.all([request('fifth'),request('sixth')]);
+    assert.equal(runtime.sessions.size,2,'concurrent creation remains bounded');
+  } finally {
+    await runtime.close();
+    if(resolve(dir).startsWith(resolve(tmpdir())+requireSeparator())&&dir.includes('zelos-mcp-pool-'))await rm(dir,{recursive:true,force:true});
+  }
+});
+
+test('a resource-only stdio server probes successfully without requiring tools capability', {timeout:15000}, async()=>{
+  const {McpRuntime}=await import('../dist/mcp-runtime.js');
+  const dir=await mkdtemp(join(tmpdir(),'zelos-mcp-resources-only-')),runtime=new McpRuntime();
+  try {
+    const input={connection:{transport:'stdio',command:process.execPath,args:[fileURLToPath(new URL('./mcp-fixture.mjs',import.meta.url)),'--stdio','--resources-only'],env:{}},sessionKey:'resources-only',stateDir:dir,cloud:false,timeoutMs:5000};
+    const scan=await runtime.request({...input,operation:{action:'scan'}});
+    assert.deepEqual(scan.tools,[]);assert.ok(scan.capabilities.resources);assert.equal(scan.capabilities.tools,undefined);
+    assert.equal((await runtime.request({...input,operation:{action:'resources'}})).nextCursor,'next');
+    assert.equal((await runtime.request({...input,operation:{action:'resource_templates'}})).resourceTemplates[0].name,'Fixture files');
+  } finally {
+    await runtime.close();
+    if(resolve(dir).startsWith(resolve(tmpdir())+requireSeparator())&&dir.includes('zelos-mcp-resources-only-'))await rm(dir,{recursive:true,force:true});
+  }
+});
+
+test('desktop MCP can reconnect after cancelling all calls while retaining directory grants', {timeout:20000}, async()=>{
+  const {LocalExecutor}=await import('../dist/executor/local.js');
+  const dir=await mkdtemp(join(tmpdir(),'zelos-mcp-reconnect-')),root=join(dir,'root'); await mkdir(root);
+  const grant={id:randomUUID(),name:'MCP reconnect',root},executor=new LocalExecutor(join(dir,'state'),[grant],async()=>true);
+  const taskId=randomUUID(),serverId=randomUUID();
+  const request=()=>executor.execute({version:1,id:randomUUID(),taskId,runId:'reconnect',workspaceId:grant.id,tool:'mcp_request',args:{name:'Fixture',serverId,version:1,timeoutMs:5000,connection:{transport:'stdio',command:process.execPath,args:[fileURLToPath(new URL('./mcp-fixture.mjs',import.meta.url)),'--stdio'],env:{}},operation:{action:'call',tool:'echo',args:{text:'__session__'}}},deadline:Date.now()+15000});
+  try {
+    const before=await request(); assert.equal(before.status,'completed',before.error?.message);
+    await executor.cancelAll();
+    const after=await request(); assert.equal(after.status,'completed',after.error?.message);
+    assert.notEqual(before.result.content[0].text.split(':')[0],after.result.content[0].text.split(':')[0]);
+  } finally {
+    await executor.close();
+    if(resolve(dir).startsWith(resolve(tmpdir())+requireSeparator())&&dir.includes('zelos-mcp-reconnect-'))await rm(dir,{recursive:true,force:true});
   }
 });
 

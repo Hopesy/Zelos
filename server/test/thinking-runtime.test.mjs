@@ -28,7 +28,8 @@ test('PI builds native extended reasoning parameters for all configured protocol
           });
           assert.equal(networkCalled,false);
           assert.ok(payload,`${provider} constructed payload`);
-          assert.equal(readEffort(payload),selected.thinkingLevelMap[level] || level,`${provider} ${level} effort`);
+          const expected = provider === 'anthropic-messages' && level === 'xhigh' ? 'high' : level;
+          assert.equal(readEffort(payload),expected,`${provider} ${level} uses the SDK-supported effort`);
           if(provider==='anthropic-messages') assert.equal(payload.thinking.type,'adaptive');
         }
       });

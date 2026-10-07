@@ -1,109 +1,127 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
-import type { ExecutionState, SkillResourceView, DocumentReviewView, AgentToolView } from '@/lib/agent-types';
-import { responseDuration, formatResponseDuration, type ResponseTiming } from '@/lib/response-timing';
+import type { ResponseExecution } from '@/lib/response-execution';
+import { responseDuration, formatResponseDuration } from '@/lib/response-timing';
 import AgentSkillResources from './AgentSkillResources.vue';
 import AgentDocumentReviews from './AgentDocumentReviews.vue';
 import ToolExecutionRow from './ToolExecutionRow.vue';
-const props = defineProps<{
-  state?: ExecutionState; running: boolean; queued?: boolean; runs: ExecutionState[]; selectedRun?: string;
-  skillResources: SkillResourceView[]; documentReviews: DocumentReviewView[];
-  internalTools?: AgentToolView[];
-  timing?: ResponseTiming;
-}>();
-defineEmits<{ selectRun: [id: string]; openFile: [id: string] }>();
+import {api} from '@/lib/api';
+const props = defineProps<{ execution: ResponseExecution; running: boolean; queued?: boolean;taskId?:string }>();
+const exporting=ref(false),exportError=ref('');
+async function diagnostics(){
+ if(!props.taskId||exporting.value)return;const taskId=props.taskId;exporting.value=true;exportError.value='';
+ try{const value=await api(`/tasks/${taskId}/context/diagnostics`);if(taskId!==props.taskId)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download=`zelos-diagnostics-${taskId}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(error){if(taskId===props.taskId)exportError.value=(error as Error).message;}finally{exporting.value=false;}
+}
+defineEmits<{ openFile: [id: string] }>();
+const state = computed(() => props.execution.state);
+const timing = computed(() => props.execution.timing);
 const now = ref(Date.now());
 let clock: ReturnType<typeof setInterval> | undefined;
-const ticking = computed(() => props.timing?.startedAt != null && props.timing.endedAt == null && ['queued', 'running', 'waiting'].includes(props.timing.status));
+const ticking = computed(() => timing.value?.startedAt != null && timing.value.endedAt == null && ['queued', 'running', 'waiting'].includes(timing.value.status));
 watch(ticking, value => {
   clearInterval(clock);
   now.value = Date.now();
   if (value) clock = setInterval(() => { now.value = Date.now(); }, 1000);
 }, { immediate: true });
 onBeforeUnmount(() => clearInterval(clock));
-const duration = computed(() => responseDuration(props.timing, now.value));
-const hasDetails = computed(() => duration.value != null || props.runs.length > 1 || props.state?.steps?.length || props.state?.checks?.length || props.skillResources.length || props.documentReviews.length || props.internalTools?.length || props.state?.tokens || props.state?.tools);
-const completed = computed(() => props.state?.steps?.filter(step => step.status === 'completed').length || 0);
-// Only exceptional waits need their own notice. Normal thinking, answering and
-// tool execution already have a position and a status in the message stream.
-const notice = computed(() => !props.running ? '' : props.queued ? '任务已排队，执行位置就绪后会自动开始。' : props.state?.phase === 'retrying' ? '模型连接中断，正在重试，已有进度已保留。' : props.state?.phase === 'compacting' ? '正在整理对话上下文，完成后继续。' : '');
+const duration = computed(() => responseDuration(timing.value, now.value));
+const hasDetails = computed(() => duration.value != null || props.execution.runs.length || props.execution.documentReviews.length || props.execution.internalTools.length);
+const completed = computed(() => state.value?.steps?.filter(step => step.status === 'completed').length || 0);
+const failedChecks = computed(() => (state.value?.checks?.filter(check => !check.passed).length || 0) + props.execution.documentReviews.filter(review => !review.passed).length);
+const hasRecords = computed(() => props.execution.usage.turns || props.execution.usage.retryCount || props.execution.usage.compactions || props.execution.skillResources.length || props.execution.internalTools.length || props.execution.runs.length > 1 || state.value?.summary);
+// Normal progress already has its place in the message stream.
+const notice = computed(() => !props.running ? '' : props.queued ? '任务已排队，就绪后自动开始。' : state.value?.recovery ? '' : state.value?.phase === 'retrying' ? '连接中断，正在重试…' : state.value?.phase === 'compacting' ? '正在整理上下文…' : '');
 </script>
 <template>
   <p v-if="notice" class="run-notice" role="status">{{ notice }}</p>
   <details v-if="hasDetails" class="agent-run-details">
-    <summary class="run-details-trigger"><Icon name="History" :size="13" /><span>执行详情</span><Icon name="ChevronDown" :size="12" /></summary>
+    <summary class="run-details-trigger">
+      <Icon name="History" :size="13" /><span>执行详情</span>
+      <span v-if="failedChecks" class="check-warning"><Icon name="CircleAlert" :size="12" />{{ failedChecks }} 项检查异常</span>
+      <Icon name="ChevronRight" :size="12" class="disclosure-arrow" />
+    </summary>
     <div class="run-details-body">
-      <div v-if="runs.length > 1" class="run-history">
-        <label for="agent-run-select">执行历史</label>
-        <AppSelect
-          id="agent-run-select"
-          :model-value="selectedRun || runs.at(-1)?.runId"
-          @update:model-value="$emit('selectRun', $event)"
-          :options="[...(runs.filter(run => run.runId)).map((run, index) => ({ value: run.runId!, label: ('第 ' + String(index + 1) + ' 次执行' + String(run.startedAt ? ' · ' + new Date(run.startedAt).toLocaleString('zh-CN', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '') + String(index === runs.length - 1 ? '（最新）' : '')).trim() }))]"
-        />
+      <div class="run-metrics" aria-label="本次回答统计">
+        <span v-if="duration != null" class="response-duration" title="本次回答总用时，包含排队、思考、工具执行和授权等待；继续执行时累计计算。">
+          <Icon name="Clock" :size="13" /><strong>{{ formatResponseDuration(duration) }}</strong>
+          <small v-if="ticking">{{ timing?.status === 'waiting' || state?.phase === 'waiting' ? '等待中' : '计时中' }}</small>
+        </span>
+        <span v-if="execution.runs.length" title="本次回答累计工具调用次数"><Icon name="Code2" :size="13" /><strong>{{ execution.usage.tools.toLocaleString() }}</strong>次工具</span>
+        <span v-if="execution.runs.length" title="本次回答累计 token 用量"><strong>{{ execution.usage.tokens.toLocaleString() }}</strong>token</span>
       </div>
-      <div v-if="duration != null" class="response-duration" title="从提交本次请求到回答结束，包含排队、思考、工具执行和授权等待；继续执行时累计计算。">
-        <Icon name="Clock" :size="13" />
-        <span>本次回答总用时</span><strong>{{ formatResponseDuration(duration) }}</strong>
-        <small v-if="ticking">{{ timing?.status === 'waiting' ? '等待中' : '计时中' }}</small>
-      </div>
-      <AgentSkillResources v-if="skillResources.length" :skills="skillResources" />
-      <details v-if="state?.steps?.length" class="plan-section" :open="running">
-        <summary><span>执行计划</span><small>{{ completed }} / {{ state.steps.length }}</small></summary>
+      <details v-if="state?.steps?.length" class="detail-section plan-section">
+        <summary><Icon name="ListChecks" :size="13" /><span>执行步骤</span><small>{{ completed }}/{{ state.steps.length }}</small><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
         <ol class="execution-steps">
-          <li v-for="step in state.steps" :key="step.id" :class="{complete: step.status === 'completed', current: step.status === 'running' && running}">
+          <li v-for="step in state.steps" :key="step.id" :class="{ complete: step.status === 'completed', current: step.status === 'running' && running }">
             <Icon :name="step.status === 'completed' ? 'Check' : step.status === 'running' && running ? 'LoaderCircle' : 'Circle'" :size="13" />
             <div><b>{{ step.title }}</b><p v-if="step.evidence">{{ step.evidence }}</p></div>
           </li>
         </ol>
       </details>
-      <AgentDocumentReviews v-if="documentReviews.length" :reviews="documentReviews" @open="$emit('openFile', $event)" />
-      <details v-if="state?.checks?.length" class="verification-section">
-        <summary><Icon name="ShieldCheck" :size="14" /><span>交付检查</span><small>{{ state.checks.filter(check => check.passed).length }} / {{ state.checks.length }} 项通过</small></summary>
-        <div v-for="check in state.checks" :key="check.label" class="verification-item" :class="{failed: !check.passed}">
-          <Icon :name="check.passed ? 'Check' : 'CircleAlert'" :size="14" /><div><b>{{ check.label }}</b><p>{{ check.evidence }}</p></div>
+      <details v-if="state?.checks?.length || execution.documentReviews.length" class="detail-section verification-section">
+        <summary><Icon name="ShieldCheck" :size="13" /><span>检查记录</span><small :class="{ 'check-warning': failedChecks }">{{ failedChecks ? failedChecks + ' 项异常' : state?.checks?.length ? state.checks.filter(check => check.passed).length + ' 项通过' : execution.documentReviews.length + ' 项渲染' }}</small><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
+        <div v-for="check in state?.checks" :key="check.label" class="verification-item" :class="{ failed: !check.passed }">
+          <Icon :name="check.passed ? 'Check' : 'CircleAlert'" :size="13" /><div><b>{{ check.label }}</b><p v-if="check.evidence">{{ check.evidence }}</p></div>
         </div>
-        <p v-if="state.verifiedFiles?.length" class="run-notice">已检查 {{ state.verifiedFiles.length }} 份成果文件的存在性与大小，内容检查见上方证据。</p>
+        <AgentDocumentReviews v-if="execution.documentReviews.length" :reviews="execution.documentReviews" @open="$emit('openFile', $event)" />
       </details>
-      <p v-if="state?.summary" class="execution-summary">{{ state.summary }}</p>
-      <details v-if="internalTools?.length" class="internal-tools">
-        <summary><span>任务记录</span><small>{{ internalTools.length }} 项<span v-if="internalTools.some(tool => tool.done?.error)"> · 有未完成操作</span></small></summary>
-        <ToolExecutionRow v-for="tool in internalTools" :key="tool.id" :tool="tool" :running="running" />
+      <details v-if="hasRecords || taskId" class="detail-section diagnostic-records">
+        <summary><Icon name="ClipboardList" :size="13" /><span>更多记录</span><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
+        <div class="run-usage"><span v-if="execution.usage.turns">{{ execution.usage.turns }} 轮模型回复</span><span v-if="execution.usage.retryCount">重试 {{ execution.usage.retryCount }} 次</span><span v-if="execution.usage.compactions">整理 {{ execution.usage.compactions }} 次</span></div>
+        <AgentSkillResources v-if="execution.skillResources.length" :skills="execution.skillResources" />
+        <p v-if="state?.summary" class="execution-summary">{{ state.summary }}</p>
+        <details v-for="(run, index) in execution.runs.slice(0, -1)" :key="run.runId" class="previous-run">
+          <summary><span>第 {{ index + 1 }} 次执行记录</span><small>{{ run.tools || 0 }} 次工具 · {{ (run.tokens || 0).toLocaleString() }} token</small><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
+          <p v-if="run.summary">{{ run.summary }}</p>
+          <ol v-if="run.steps?.length" class="execution-steps">
+            <li v-for="step in run.steps" :key="step.id" :class="{ complete: step.status === 'completed' }"><Icon :name="step.status === 'completed' ? 'Check' : 'Circle'" :size="12" /><div><b>{{ step.title }}</b><p v-if="step.evidence">{{ step.evidence }}</p></div></li>
+          </ol>
+          <p v-for="check in run.checks" :key="check.label" :class="{ 'check-warning': !check.passed }">{{ check.passed ? '通过' : '未通过' }} · {{ check.label }}<span v-if="check.evidence">：{{ check.evidence }}</span></p>
+        </details>
+        <ToolExecutionRow v-for="tool in execution.internalTools" :key="tool.id" :tool="tool" :running="running && tool.runId === state?.runId" />
+        <button v-if="taskId" class="diagnostic-export" :disabled="exporting" @click="diagnostics"><Icon :name="exporting?'LoaderCircle':'Download'" :size="13"/>{{exporting?'正在导出…':'导出运行诊断'}}</button><p v-if="exportError" class="check-warning" role="alert">{{exportError}}</p>
       </details>
-      <div v-if="state?.policy" class="run-usage"><span>{{ state.turns }} 轮</span><span>{{ state.tools }} 次工具</span><span>{{ (state.tokens || 0).toLocaleString() }} token</span><span v-if="state.context?.percent != null">上下文 {{ Math.round(state.context.percent) }}%</span><span v-if="state.retryCount">重试 {{ state.retryCount }} 次</span><span v-if="state.compactions">整理 {{ state.compactions }} 次</span></div>
     </div>
   </details>
 </template>
 <style scoped>
-.agent-run-details { margin: 12px 0 24px; color: var(--wb-secondary); font-size: 12px; }
-summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; padding: 8px 0; }
+.diagnostic-export{display:flex;align-items:center;gap:6px;color:var(--wb-secondary);font-size:11px;margin:8px 0 3px;padding:5px 0}.diagnostic-export:hover{color:var(--wb-text)}.diagnostic-export:disabled{opacity:.5;cursor:wait}
+.agent-run-details { margin: 8px 0 4px; color: var(--wb-secondary); font-size: 12px; line-height: 1.6; }
+summary { display: flex; align-items: center; gap: 7px; list-style: none; cursor: pointer; min-height: 30px; padding: 5px 0; }
 summary::-webkit-details-marker { display: none; }
 summary:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: 3px; border-radius: 4px; }
-summary small { margin-left: auto; color: var(--wb-tertiary); font-size: 11px; }
-.run-details-trigger { width: fit-content; color: var(--wb-tertiary); font-size: 11px; }
-.run-details-trigger:hover { color: var(--wb-text); }
-.run-details-trigger > svg:last-child { transition: transform 180ms; }
-.agent-run-details[open] > .run-details-trigger > svg:last-child { transform: rotate(180deg); }
-.run-details-body { padding: 4px 0 4px 14px; border-left: 1px solid var(--wb-line); }
-.run-history { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 11px; }
-.run-history select { min-width: 0; max-width: 80%; padding: 5px; background: var(--wb-canvas); color: var(--wb-secondary); border: 1px solid var(--wb-line); border-radius: 5px; }
-.response-duration { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0 10px; font-size: 11px; font-variant-numeric: tabular-nums; }
-.response-duration > svg, .response-duration small { color: var(--wb-tertiary); }
-.response-duration strong { color: var(--wb-text); font-weight: 500; }
-.execution-steps { list-style: none; display: grid; gap: 10px; margin: 5px 0 12px; padding: 0; }
+summary small { color: var(--wb-tertiary); font-size: 11px; font-variant-numeric: tabular-nums; }
+summary > svg:first-child { color: var(--wb-tertiary); flex-shrink: 0; }
+.run-details-trigger { width: fit-content; max-width: 100%; color: var(--wb-tertiary); font-size: 11px; }
+summary:hover { color: var(--wb-text); }
+.disclosure-arrow { flex-shrink: 0; opacity: 0; color: var(--wb-tertiary); transition: opacity 150ms, transform 150ms; }
+summary:hover > .disclosure-arrow, summary:focus-visible > .disclosure-arrow { opacity: 1; }
+details[open] > summary > .disclosure-arrow { transform: rotate(90deg); }
+.run-details-body { padding: 2px 0 3px 13px; border-left: 1px solid var(--wb-line); }
+.run-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 4px 0 7px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.run-metrics > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.run-metrics svg, .run-metrics small { color: var(--wb-tertiary); }
+.run-metrics strong { color: var(--wb-text); font-weight: 500; }
+.detail-section > summary { width: fit-content; max-width: 100%; }
+.execution-steps { list-style: none; display: grid; gap: 9px; margin: 5px 0 10px; padding: 0; }
 .execution-steps li, .verification-item { display: flex; align-items: flex-start; gap: 8px; line-height: 1.7; }
 .execution-steps li > svg, .verification-item > svg { flex-shrink: 0; margin-top: 4px; color: var(--wb-tertiary); }
 .execution-steps .complete > svg, .verification-item > svg { color: var(--z-success); }
-.verification-item.failed > svg { color: var(--destructive); }
+.verification-item.failed > svg, .check-warning { color: var(--destructive); }
+.check-warning { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; }
 .execution-steps .current > svg { animation: step-spin 1.5s linear infinite; }
 b { font-weight: 500; }
-p { line-height: 1.8; overflow-wrap: anywhere; }
+p { line-height: 1.7; overflow-wrap: anywhere; }
 .execution-steps p, .verification-item p, .run-notice { color: var(--wb-tertiary); font-size: 11px; }
-.verification-section { margin-top: 8px; }
-.verification-item { padding: 7px 0; }
-.execution-summary { margin: 10px 0; }
-.run-notice { margin: 10px 0; }
-.run-usage { display: flex; flex-wrap: wrap; gap: 5px 14px; color: var(--wb-tertiary); font-size: 10px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.verification-item { padding: 5px 0; }
+.execution-summary, .previous-run p { margin: 5px 0; font-size: 11px; }
+.run-notice { margin: 6px 0; }
+.run-usage { display: flex; flex-wrap: wrap; gap: 5px 12px; color: var(--wb-tertiary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.run-usage:not(:empty) { margin: 3px 0 7px; }
+.previous-run { font-size: 11px; }
 @keyframes step-spin { to { transform: rotate(360deg); } }
+@media (hover: none) { .disclosure-arrow { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>

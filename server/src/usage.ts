@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { Database, type Sql } from "./database.js";
+import { usageCost, usageCount, type ModelPricing } from './model-pricing.js';
 import {
   usageFilter,
   usageWhere,
@@ -14,12 +15,19 @@ export class UsageService {
     owner: string,
     id: string,
     usage: any,
-    options?: { sql?: Sql; id?: string; model?: string; provider?: string },
+    options?: { sql?: Sql; id?: string; model?: string; provider?: string; pricing?: ModelPricing; purpose?: string },
   ) {
-    const count = (value: unknown) =>
-      Math.max(0, Math.min(100000000, Math.floor(Number(value) || 0)));
+    const count = usageCount, pricing = options?.pricing || usage.pricing, cost = usageCost(usage, pricing);
+    // A custom compaction may return the exact usage of a plugin model call
+    // already billed by the host. Validate ownership and counts before treating
+    // its provenance as a reference, never accept a bare client supplied ID.
+    if(typeof usage.zelosBillingId==='string'){
+      const previous=(await (options?.sql||this.db).query(`SELECT id FROM usage_entries WHERE id=$1 AND owner_id=$2 AND resource_id=$3
+        AND input_tokens=$4 AND output_tokens=$5 AND cache_read_tokens=$6 AND cache_write_tokens=$7`,[usage.zelosBillingId,owner,id,count(usage.input),count(usage.output),count(usage.cacheRead),count(usage.cacheWrite)])).rows[0];
+      if(previous)return;
+    }
     await (options?.sql || this.db).query(
-      "INSERT INTO usage_entries(id,owner_id,resource_id,kind,input_tokens,output_tokens,cache_tokens,model,provider,cache_read_tokens,cache_write_tokens) VALUES($1,$2,$3,'tokens',$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(id) DO NOTHING",
+      "INSERT INTO usage_entries(id,owner_id,resource_id,kind,input_tokens,output_tokens,cache_tokens,model,provider,cache_read_tokens,cache_write_tokens,estimated_cost_usd,pricing,purpose) VALUES($1,$2,$3,'tokens',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(id) DO NOTHING",
       [
         options?.id || randomUUID(),
         owner,
@@ -31,6 +39,7 @@ export class UsageService {
         String(options?.provider ?? usage.provider ?? "").slice(0, 100),
         count(usage.cacheRead),
         count(usage.cacheWrite),
+        cost, cost === null ? null : JSON.stringify(pricing), options?.purpose || usage.purpose || 'response',
       ],
     );
   }
@@ -41,6 +50,8 @@ export class UsageService {
         COALESCE(sum(cache_tokens) FILTER(WHERE cache_read_tokens IS NULL),0)::text AS cache_unknown_tokens,
         count(*) FILTER(WHERE kind='tokens' AND cache_read_tokens IS NULL)::int AS legacy_cache_calls,
         COALESCE(sum(input_tokens) FILTER(WHERE cache_read_tokens IS NOT NULL),0)::text AS known_input_tokens,
+        sum(estimated_cost_usd)::text AS estimated_cost_usd, count(*) FILTER(WHERE estimated_cost_usd IS NULL)::int AS unpriced_calls,
+        count(*) FILTER(WHERE purpose='cache_warm')::int AS warming_calls,
         min(created) FILTER(WHERE kind='tokens') AS first_call,max(created) FILTER(WHERE kind='tokens') AS last_call
         FROM usage_entries u WHERE ${usageWhere} AND kind='tokens'`,
       usageParams(owner, filter),
@@ -51,7 +62,7 @@ export class UsageService {
         [owner],
       ),
       this.db.rows(
-        `SELECT model,provider,count(*)::int AS calls,sum(input_tokens)::text AS input_tokens,sum(output_tokens)::text AS output_tokens,sum(cache_tokens)::text AS cache_tokens,COALESCE(sum(input_tokens+output_tokens+cache_tokens),0)::text AS total_tokens FROM usage_entries u WHERE ${usageWhere} AND kind='tokens' GROUP BY model,provider ORDER BY sum(input_tokens+output_tokens+cache_tokens) DESC,model,provider`,
+        `SELECT model,provider,count(*)::int AS calls,sum(input_tokens)::text AS input_tokens,sum(output_tokens)::text AS output_tokens,sum(cache_tokens)::text AS cache_tokens,COALESCE(sum(input_tokens+output_tokens+cache_tokens),0)::text AS total_tokens,sum(estimated_cost_usd)::text AS estimated_cost_usd,count(*) FILTER(WHERE estimated_cost_usd IS NULL)::int AS unpriced_calls FROM usage_entries u WHERE ${usageWhere} AND kind='tokens' GROUP BY model,provider ORDER BY sum(input_tokens+output_tokens+cache_tokens) DESC,model,provider`,
         usageParams(owner, filter),
       ),
     ]);
@@ -94,7 +105,7 @@ export class UsageService {
   }
   async records(owner: string, filter: UsageFilter) {
     const items = await this.db.rows(
-      `SELECT u.id,u.model,u.provider,u.input_tokens::text,u.output_tokens::text,u.cache_tokens::text,u.cache_read_tokens::text,u.cache_write_tokens::text,u.created FROM usage_entries u WHERE ${usageWhere} AND u.kind='tokens' ORDER BY u.created DESC,u.id DESC LIMIT 11 OFFSET $6`,
+      `SELECT u.id,u.model,u.provider,u.input_tokens::text,u.output_tokens::text,u.cache_tokens::text,u.cache_read_tokens::text,u.cache_write_tokens::text,u.estimated_cost_usd::text,u.pricing->>'source' AS price_source,u.purpose,u.created FROM usage_entries u WHERE ${usageWhere} AND u.kind='tokens' ORDER BY u.created DESC,u.id DESC LIMIT 11 OFFSET $6`,
       [...usageParams(owner, filter), filter.offset],
     );
     return { items: items.slice(0, 10), hasMore: items.length > 10 };

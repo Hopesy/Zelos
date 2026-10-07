@@ -6,6 +6,8 @@ const props = defineProps<{
   preview?: string;
   placeholder: string;
   disabled?: boolean;
+  readonly?: boolean;
+  completion?: { open: boolean; listId: string; activeId?: string };
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: string];
@@ -40,6 +42,11 @@ defineExpose({ focus: () => input.value?.focus() });
       aria-label="任务内容"
       :placeholder="placeholder"
       :disabled="disabled"
+      :readonly="readonly"
+      aria-autocomplete="list"
+      :aria-expanded="completion?.open"
+      :aria-controls="completion?.open ? completion.listId : undefined"
+      :aria-activedescendant="completion?.open ? completion.activeId : undefined"
       @input="
         emit('dismissPreview');
         emit('update:modelValue', ($event.target as HTMLTextAreaElement).value);

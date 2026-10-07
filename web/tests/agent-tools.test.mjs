@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agentTools, toolKey } from '../src/lib/agent-tools.ts';
+import { agentTools, toolKey, toolStatus } from '../src/lib/agent-tools.ts';
 import { conversationTimeline, frameTool } from '../src/lib/message-frames.ts';
 
 const event = (type, data) => ({ type, data: {runId:'run', id:'call', name:'read', ...data} });
@@ -16,6 +16,24 @@ test('permission is attached to the exact call, and answered/stopped prompts can
   assert.equal(agentTools(events,[]).get('run:first').approval,undefined);
   events.push({type:'question_answer',data:{questionId:'q',answer:'always'}});
   tools=agentTools(events,[state]); assert.equal(tools.get('run:first').approval,undefined); assert.equal(tools.get('run:first').approvalAnswer,'always');
+});
+
+test('permission answers never mask ongoing, failed, successful or interrupted executions after replay', () => {
+  const state = { runId: 'run', outcome: 'waiting', question: { id: 'q', kind: 'permission', tool: 'bash', callId: 'call' } };
+  const events = [event('tool_start', { name: 'bash' }), { type: 'execution', data: state }];
+  assert.equal(toolStatus(agentTools(events, [state]).get('run:call'), true).text, '等待许可');
+  events.push({ type: 'question_answer', data: { questionId: 'q', answer: '允许本次操作' } });
+  const working = agentTools(events, [state]).get('run:call');
+  assert.equal(working.approvalAnswer, '允许本次操作');
+  assert.equal(toolStatus(working, true).text, '处理中');
+  assert.equal(toolStatus(working, false).text, '已中断');
+  for (const error of [false, true]) {
+    const done = agentTools([...events, event('tool_end', { name: 'bash', error, durationMs: 900, summary: '退出码 ' + (error ? 17 : 0) })]).get('run:call');
+    assert.equal(done.approvalAnswer, '允许本次操作');
+    assert.equal(done.done.summary, '退出码 ' + (error ? 17 : 0));
+    assert.equal(toolStatus(done, false).text, error ? '未完成' : '0.9s');
+    assert.equal(toolStatus(done, false).phase, error ? 'failed' : 'completed');
+  }
 });
 
 test('one inline call retains identity and details through preparation, output and completion', () => {

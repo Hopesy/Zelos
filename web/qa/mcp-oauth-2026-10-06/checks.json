@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Reload restores the pending authorization with a browser link and cancel action.",
+    "Actual OAuth callback refreshes connection state automatically after probing; no credentials appear.",
+    "Signing out removes the browser link and restores the sign-in action."
+  ],
+  "errors": []
+}

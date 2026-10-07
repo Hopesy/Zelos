@@ -1,0 +1,20 @@
+{
+  "checks": [
+    "Keyboard selection, Tab completion, model/thinking arguments and resource refresh use host actions without creating model requests or chat messages.",
+    "Prompt and skill commands complete their invocation without sending early; Escape keeps the draft.",
+    "An @ file selection becomes a real attachment, reaches Pi on send, and remains visible after reload.",
+    "File selection remains available while responding; Alt+Enter preserves the attachment in a queued follow-up.",
+    "The compact command forwards custom preservation instructions to the native compaction request.",
+    "The home-page template editor supports @ selection before creating the conversation.",
+    "Command completion stays within a 390 × 760 viewport in dark mode."
+  ],
+  "errors": [],
+  "bounds": {
+    "left": 23,
+    "right": 367,
+    "top": 279.71875,
+    "bottom": 585,
+    "width": 390,
+    "height": 760
+  }
+}

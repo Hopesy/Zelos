@@ -41,6 +41,10 @@ extraResources:
       - '!**/.encryption-key'
   - from: desktop/.stage/runtime
     to: runtime
+  - from: desktop/.stage/runtime/node_modules
+    to: runtime/node_modules
+    filter:
+      - '**/*'
   - from: web/dist
     to: web
 asar: true

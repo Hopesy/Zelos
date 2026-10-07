@@ -11,6 +11,7 @@ import {
   Query,
   Inject,
   BadRequestException,
+  ConflictException,
 } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 import { createReadStream } from "node:fs";
@@ -77,14 +78,16 @@ const project = z.object({
     .optional(),
 });
 const task = z.object({
-  prompt: str(32000),
+  prompt: str(256000),
   model: str(200).optional(),
+  thinkingLevel: thinkingLevelSchema.optional(),
   projectId: z.uuid().optional(),
   workspaceId: z.uuid().optional(),
-  permissionMode: z.enum(["default", "full"]).optional(),
+  permissionMode: z.enum(["default", "full", "plan"]).optional(),
   scene: z.object({ id: str(80), templateId: str(80).optional() }).strict().optional(),
-  fileIds: z.array(z.uuid()).max(10).default([]),
+  fileIds: z.array(z.uuid()).max(100).default([]),
   idempotencyKey: str(150).optional(),
+  extensionCommand: z.string().regex(/^[^\s/\x00-\x1f]{1,128}$/u).optional(),
 });
 const memory = z.object({
   content: str(500),
@@ -93,7 +96,7 @@ const memory = z.object({
 });
 const schedule = z.object({
   name: str(120),
-  prompt: str(32000),
+  prompt: str(256000),
   frequency: z.enum(["单次", "每天", "工作日", "每周", "每月"]),
   weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
   monthDay: z.number().int().min(1).max(31).optional(),
@@ -170,7 +173,7 @@ export class ApiController {
     return req.user;
   }
   @Post("tasks/:id/answer") answer(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
-    const value = parse(z.object({ questionId: z.uuid(), answer: str(8000) }), body);
+    const value = parse(z.object({ questionId: z.uuid(), answer: z.string().min(1).max(8000).refine(value => !!value.trim(), '答复不能为空') }), body);
     return this.tasks.answer(req.user.id, parse(z.uuid(), id), value.questionId, value.answer);
   }
   @Post("files/:id/index") reindex(@Req() req: Request, @Param("id") id: string) { return this.files.reindex(req.user.id, parse(z.uuid(), id)); }
@@ -314,6 +317,7 @@ export class ApiController {
   @Get("tasks/:id") getTask(@Req() req: Request, @Param("id") id: string) {
     return this.tasks.detail(req.user.id, id);
   }
+  @Get('tasks/:id/subtasks') subtasks(@Req() req: Request, @Param('id') id: string) { return this.tasks.subtasks(req.user.id,id); }
   @Patch("tasks/:id") editTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
     const value = parse(z.object({ title: str(200).optional(), archived: z.boolean().optional() })
       .strict().refine(value => value.title !== undefined || value.archived !== undefined, '请选择要修改的任务信息'), body);
@@ -325,7 +329,10 @@ export class ApiController {
     @Body() body: unknown,
   ) {
     const v = parse(task, body);
-    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode, v.model);
+    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode, v.model, v.thinkingLevel, v.extensionCommand);
+  }
+  @Patch('tasks/:id/thinking') setTaskThinking(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.tasks.setThinking(req.user.id, id, parse(z.object({ thinkingLevel: thinkingLevelSchema }).strict(), body).thinkingLevel);
   }
   @Post("tasks/:id/cancel") cancelTask(
     @Req() req: Request,
@@ -338,12 +345,13 @@ export class ApiController {
     return this.tasks.resume(req.user.id, id, value.idempotencyKey);
   }
   @Post("tasks/:id/steer") steerTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
-    const value = parse(z.object({ prompt: str(8000), mode: z.enum(["steer", "followUp"]), idempotencyKey: z.uuid() }), body);
-    return this.tasks.steer(req.user.id, id, value.prompt, value.mode, value.idempotencyKey);
+    const value = parse(z.object({ prompt: str(256000), mode: z.enum(["steer", "followUp"]), idempotencyKey: z.uuid(), fileIds: z.array(z.uuid()).max(100).default([]), extensionCommand: z.string().optional() }), body);
+    if (value.extensionCommand) throw new ConflictException('请等待当前回答结束后再执行插件指令');
+    return this.tasks.steer(req.user.id, id, value.prompt, value.mode, value.idempotencyKey, value.fileIds);
   }
   @Get("tasks/:id/inputs") inputs(@Req() req: Request, @Param("id") id: string) { return this.tasks.inputs(req.user.id, id); }
   @Patch("tasks/:id/inputs/:key") editInput(@Req() req: Request, @Param("id") id: string, @Param("key") key: string, @Body() body: unknown) {
-    const value = parse(z.object({ version: z.number().int().positive(), prompt: str(8000), mode: z.enum(["steer", "followUp"]) }), body);
+    const value = parse(z.object({ version: z.number().int().positive(), prompt: str(256000), mode: z.enum(["steer", "followUp"]) }), body);
     return this.tasks.changeInput(req.user.id, id, parse(z.uuid(), key), value.version, value);
   }
   @Delete("tasks/:id/inputs/:key") cancelInput(@Req() req: Request, @Param("id") id: string, @Param("key") key: string, @Body() body: unknown) {

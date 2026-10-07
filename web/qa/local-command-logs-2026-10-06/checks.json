@@ -1,0 +1,10 @@
+{
+  "checks": [
+    "The native log presents one combined output channel and pages more than 2 MiB of real Pi command output.",
+    "Previous/next pages and authenticated download preserve the complete command output and redact credentials.",
+    "Reloading the conversation restores the log reference after database backup and restore.",
+    "The command log remains usable at 390 × 760 in dark mode.",
+    "A cancelled task exposes its partial command log and clearly states that execution was interrupted."
+  ],
+  "errors": []
+}

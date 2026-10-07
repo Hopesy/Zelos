@@ -16,8 +16,10 @@ export async function ensureDefaultWorkspace(sql: Sql, owner: string) {
 // Call inside the same owner-locked transaction that queues work or changes state.
 export async function requireActiveWorkspace(sql: Sql, owner: string, id?: string | null) {
   if (!id) return;
-  const row = (await sql.query("SELECT id,execution_target,device_id,archived_at,deleted_at FROM workspace_catalog WHERE id=$1 AND owner_id=$2", [id, owner])).rows[0];
+  const row = (await sql.query("SELECT id,execution_target,device_id,archived_at,deleted_at,plugin_operation FROM workspace_catalog WHERE id=$1 AND owner_id=$2", [id, owner])).rows[0];
   if (!row) throw new NotFoundException("工作空间不存在");
+  if(row.plugin_operation?.status==='running')throw new ConflictException('正在更新工作空间插件，请等待完成后再执行');
+  if((await sql.query("SELECT id FROM workspace_catalog WHERE owner_id=$1 AND plugin_operation->>'status'='running' AND plugin_operation->>'scope'='personal' LIMIT 1",[owner])).rows.length)throw new ConflictException('正在更新个人插件，请等待完成后再执行');
   if (row.deleted_at) throw new ConflictException("工作空间已在回收站，请先恢复后再执行");
   if (row.archived_at) throw new ConflictException("工作空间已归档，请先恢复使用后再执行");
   return row;

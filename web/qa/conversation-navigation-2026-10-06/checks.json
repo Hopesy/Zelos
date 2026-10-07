@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "Switching updates the current chat without creating a task; page reload retains the selected branch and excludes later replies.",
+    "Selecting a user node preserves an existing composer draft; explicit loading appends its message and restores the attachment.",
+    "An empty composer restores the selected message and file on reload; sending the edited draft continues the selected branch without restoring an already-consumed draft.",
+    "Summary controls remain reachable at 390 × 760 in dark mode; cancelling preserves the previous branch and uses navigation-specific status text.",
+    "A completed native branch summary appears in the selected conversation and abandoned branch replies are excluded."
+  ],
+  "errors": [],
+  "hit": true
+}

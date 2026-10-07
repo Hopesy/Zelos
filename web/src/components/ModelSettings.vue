@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import ModelAccounts from './ModelAccounts.vue';
+import LlamaModels from './LlamaModels.vue';
 import { ref, reactive, watch, computed, onBeforeUnmount } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
 import { DEFAULT_CONTEXT_WINDOW } from "@/lib/model-options";
 import SettingsSelect from "./SettingsSelect.vue";
 import ThinkingSlider from "./ThinkingSlider.vue";
+import ModelPricingSettings from './ModelPricingSettings.vue';
+import ModelSamplingSettings from './ModelSamplingSettings.vue';
+import ModelRuntimeSettings from './ModelRuntimeSettings.vue';
 import {
   Popover,
   PopoverAnchor,
@@ -34,7 +39,12 @@ const protocols = [
   { value: "openai-completions", label: "Chat Completions" },
   { value: "openai-responses", label: "Responses" },
   { value: "anthropic-messages", label: "Anthropic Messages" },
+  { value: "google-generative-ai", label: "Google Gemini" },
+  { value: "mistral-conversations", label: "Mistral" },
+  { value: "azure-openai-responses", label: "Azure Responses" },
 ];
+const manualConnection = ref(false);
+const nativeConnection = computed(() => !!zelos.modelConfig.accountProvider && !manualConnection.value);
 const outputOptions = [
   { value: "auto", label: "自动 · 由模型服务决定" },
   { value: "custom", label: "自定义上限" },
@@ -48,11 +58,17 @@ const form = reactive({
   apiKey: "",
   options: {
     contextWindow: DEFAULT_CONTEXT_WINDOW,
+    contextWindowMode: 'auto',
     outputLimit: "auto",
     maxOutputTokens: 4096,
     reasoning: true,
     vision: true,
     thinkingLevel: "high",
+    modelPrices: {} as Record<string, {input:number;output:number;cacheRead:number;cacheWrite:number}|null>,
+    cacheWarming: 'off',
+    samplingParams: {} as Record<string, number>,
+    samplingParamsByThinkingLevel: {} as Record<string, Record<string, number>>,
+    harness:{} as Record<string,any>,
   },
 });
 const endpointChanged = computed(
@@ -98,8 +114,7 @@ const statusLabel = computed(() => {
 });
 const capabilitySummary = computed(() =>
   [
-    `${capacityLabel.value} 上下文`,
-    form.provider === "anthropic-messages" ||
+    form.options.contextWindowMode === 'auto' ? '自动匹配上下文' : `${capacityLabel.value} 上下文`,
     form.options.outputLimit === "custom"
       ? "自定义输出"
       : "自动输出",
@@ -108,6 +123,9 @@ const capabilitySummary = computed(() =>
   ].join(" · "),
 );
 const protocolHint = computed(() =>
+  form.provider === 'google-generative-ai' ? '填写 Gemini 服务地址，包含 /v1beta 或服务要求的版本路径。' :
+  form.provider === 'azure-openai-responses' ? '填写 Azure 部署服务地址；模型 ID 使用部署名称。' :
+  form.provider === 'mistral-conversations' ? '填写 Mistral 服务根地址，无需追加 /v1/chat/completions。' :
   form.provider === "anthropic-messages"
     ? "填写服务根地址，无需追加 /messages。"
     : "填写服务根地址，无需追加 /chat/completions 或 /responses。",
@@ -122,7 +140,7 @@ function resetForm(value = zelos.modelConfig) {
   Object.assign(form, value, {
     apiKey: "",
     modelIds: [...value.modelIds],
-    options: { ...value.options, vision: value.options.vision !== false },
+    options: { ...structuredClone(JSON.parse(JSON.stringify(value.options))), samplingParams: { ...value.options.samplingParams }, samplingParamsByThinkingLevel: JSON.parse(JSON.stringify(value.options.samplingParamsByThinkingLevel || {})), vision: value.options.vision !== false },
   });
   candidates.value = [...new Set([...candidates.value, ...value.modelIds])];
   headers.value = (value.headerNames || []).map((name) => ({
@@ -141,6 +159,7 @@ watch(
   () => zelos.user?.id,
   () => {
     generation++;
+    manualConnection.value = false;
     discoveryController?.abort();
     discovering.value = false;
     candidates.value = [];
@@ -175,15 +194,8 @@ watch(
   },
 );
 function chooseProvider() {
-  if (
-    ["https://api.openai.com/v1", "https://api.anthropic.com"].includes(
-      form.baseUrl,
-    )
-  )
-    form.baseUrl =
-      form.provider === "anthropic-messages"
-        ? "https://api.anthropic.com"
-        : "https://api.openai.com/v1";
+  const urls:Record<string,string>={'openai-completions':'https://api.openai.com/v1','openai-responses':'https://api.openai.com/v1','anthropic-messages':'https://api.anthropic.com','google-generative-ai':'https://generativelanguage.googleapis.com/v1beta','mistral-conversations':'https://api.mistral.ai','azure-openai-responses':'https://your-resource.openai.azure.com/openai/v1'};
+  if(Object.values(urls).includes(form.baseUrl))form.baseUrl=urls[form.provider]||form.baseUrl;
 }
 watch(
   () => zelos.modelConfig,
@@ -209,7 +221,7 @@ async function save(notify = true) {
   error.value = "";
   saved.value = false;
   try {
-    const config = await post("/models", {
+    const config = nativeConnection.value ? await post(`/model-accounts/${encodeURIComponent(zelos.modelConfig.accountProvider!)}/options`,form.options) : await post("/models", {
       ...form,
       headers: requestHeaders(),
     });
@@ -380,6 +392,8 @@ async function testConnection() {
         />{{ statusLabel }}
       </span>
     </header>
+    <ModelAccounts v-if="zelos.authenticated" @custom="manualConnection=true" @selected="manualConnection=false" />
+    <LlamaModels v-if="zelos.authenticated" />
 
     <form
       v-if="zelos.authenticated"
@@ -391,7 +405,7 @@ async function testConnection() {
       <fieldset :disabled="busy || testing || discovering" class="model-fields">
         <section
           class="model-section"
-          aria-labelledby="model-connection-heading"
+          aria-labelledby="model-connection-heading" v-if="!nativeConnection"
         >
           <div class="model-section-heading">
             <span class="model-section-icon"
@@ -490,7 +504,7 @@ async function testConnection() {
 
         <section
           class="model-section model-catalog"
-          aria-labelledby="model-catalog-heading"
+          aria-labelledby="model-catalog-heading" v-if="!nativeConnection"
         >
           <div class="model-section-heading">
             <span class="model-section-icon"
@@ -710,7 +724,14 @@ async function testConnection() {
                 <span class="field-caption"
                   >上下文窗口<small>tokens</small></span
                 >
+                <SettingsSelect
+                  v-model="form.options.contextWindowMode"
+                  :options="[{ value: 'auto', label: '按模型自动匹配' }, { value: 'custom', label: '自定义窗口' }]"
+                  label="上下文窗口"
+                  :disabled="busy || testing || discovering"
+                />
                 <Input
+                  v-if="form.options.contextWindowMode === 'custom'"
                   v-model.number="form.options.contextWindow"
                   type="number"
                   min="8192"
@@ -719,10 +740,7 @@ async function testConnection() {
                   required
                 />
               </label>
-              <div
-                v-if="form.provider !== 'anthropic-messages'"
-                class="field-label"
-              >
+              <div class="field-label">
                 <span>单次输出</span>
                 <SettingsSelect
                   v-model="form.options.outputLimit"
@@ -732,10 +750,7 @@ async function testConnection() {
                 />
               </div>
               <label
-                v-if="
-                  form.options.outputLimit === 'custom' ||
-                  form.provider === 'anthropic-messages'
-                "
+                v-if="form.options.outputLimit === 'custom'"
                 class="field-label"
               >
                 <span class="field-caption">输出上限<small>tokens</small></span>
@@ -750,17 +765,17 @@ async function testConnection() {
               </label>
             </div>
             <p class="field-hint context-hint">
-              <span>按模型实际规格填写，用于估算上下文占用和自动整理。</span>
+              <span>{{ form.options.contextWindowMode === 'auto' ? '自动使用模型规格；无法识别时按 128k 处理，可切换为自定义。' : '按服务实际规格填写，用于上下文占用和自动整理。' }}</span>
               <button
-                v-if="form.options.contextWindow !== DEFAULT_CONTEXT_WINDOW"
+                v-if="form.options.contextWindowMode === 'custom'"
                 type="button"
-                @click="form.options.contextWindow = DEFAULT_CONTEXT_WINDOW"
+                @click="form.options.contextWindowMode = 'auto'"
               >
-                恢复默认
+                自动匹配
               </button>
             </p>
             <p v-if="form.provider === 'anthropic-messages'" class="field-hint">
-              Anthropic 协议需要填写单次输出上限。
+              Anthropic 自动模式使用模型规格中的输出容量；未识别的模型可自定义上限。
             </p>
             <div class="capability-row">
               <span class="capability-icon"
@@ -779,7 +794,11 @@ async function testConnection() {
           </div>
         </details>
 
-        <details class="model-section model-disclosure model-headers">
+        <ModelPricingSettings :models="form.modelIds" v-model:prices="form.options.modelPrices" v-model:warming="form.options.cacheWarming" />
+        <ModelSamplingSettings v-model:base="form.options.samplingParams" v-model:levels="form.options.samplingParamsByThinkingLevel" :protocol="form.provider" />
+        <ModelRuntimeSettings v-model="form.options.harness" :models="form.modelIds" />
+
+        <details v-if="!nativeConnection" class="model-section model-disclosure model-headers">
           <summary>
             <span class="model-section-icon"
               ><Icon name="Code2" :size="16" /></span
@@ -1366,7 +1385,7 @@ async function testConnection() {
   font-size: 10px;
   color: var(--wb-tertiary);
 }
-.model-settings :deep(input) {
+.model-settings :deep(input:not([type="checkbox"]):not([type="radio"])) {
   width: 100%;
   height: 34px;
   min-width: 0;

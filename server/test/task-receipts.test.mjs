@@ -20,9 +20,9 @@ test('receipt reconciliation preserves evidence and restores tasks without repla
     let raw = ''; for await (const chunk of req) raw += chunk;
     requests.push(JSON.parse(raw)); const n = ++calls;
     let delta = { role: 'assistant', content: '已完成核对' };
-    if (mode === 'initial' && n === 1) delta = tool('write_file', args, 'same-write-id');
+    if (mode === 'initial' && n === 1) delta = tool('write', args, 'same-write-id');
     if (mode === 'recovered') {
-      if (n === 1) delta = tool('write_file', args, 'same-write-id');
+      if (n === 1) delta = tool('write', args, 'same-write-id');
       if (n === 2) delta = tool('read_file', { path: args.path });
       if (n === 3) delta = tool('finish_task', { outcome: 'completed', summary: '已回读核对文件', checks: [{ label: '实际内容', passed: true, evidence: 'read_file 返回 actual persistent effect' }] });
     }
@@ -146,7 +146,7 @@ test('receipt reconciliation preserves evidence and restores tasks without repla
     await t.test('actual Pi write, lost completion receipt, manual review, restart and resume apply the effect once', async () => {
       mode = 'initial'; calls = 0; requests = [];
       const tasks = app.get(TasksService), original = tasks.event; let failedOnce = false;
-      tasks.event = async function (id, type, data) { if (!failedOnce && type === 'tool_receipt' && data.name === 'write_file' && data.status === 'completed') { failedOnce = true; throw Error('injected completed receipt loss'); } return original.call(this, id, type, data); };
+      tasks.event = async function (id, type, data) { if (!failedOnce && type === 'tool_receipt' && data.name === 'write' && data.status === 'completed') { failedOnce = true; throw Error('injected completed receipt loss'); } return original.call(this, id, type, data); };
       const created = await api('POST', '/tasks', { prompt: 'Write a proof file', permissionMode: 'full', idempotencyKey: randomUUID() }, owner.cookie);
       const failed = await wait(created.body.id); tasks.event = original;
       assert.equal(failed.status, 'failed'); const id = failed.id;

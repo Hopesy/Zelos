@@ -1,0 +1,111 @@
+{
+  "basis": "1.0.2",
+  "native": {
+    "modelMethods": {
+      "getAvailable": true,
+      "find": true,
+      "getAll": true,
+      "refresh": true,
+      "findOfType": true,
+      "getModelsOfType": true,
+      "getAvailableOfType": true,
+      "complete": true,
+      "stream": true,
+      "streamSimple": true,
+      "classify": true,
+      "generateImages": true
+    },
+    "flag": true,
+    "operations": {
+      "autocomplete": {
+        "ok": true
+      },
+      "provider": {
+        "ok": true
+      },
+      "virtualModel": {
+        "ok": true
+      },
+      "mcpRegistration": {
+        "ok": true
+      }
+    },
+    "hooks": {
+      "before_provider_headers": true,
+      "before_provider_request": true,
+      "after_provider_response": true,
+      "provider_stream_event": true
+    },
+    "markdownTransformers": 1,
+    "parallelToolMode": "parallel",
+    "autocompleteRegistered": 1,
+    "toolContext": {
+      "hasTools": true
+    },
+    "mutableBoundaryEntries": 1
+  },
+  "zelosBridge": {
+    "modelMethods": {
+      "getAvailable": true,
+      "find": true,
+      "getAll": true,
+      "refresh": true,
+      "findOfType": true,
+      "getModelsOfType": true,
+      "getAvailableOfType": true,
+      "complete": true,
+      "stream": true,
+      "streamSimple": true,
+      "classify": true,
+      "generateImages": true
+    },
+    "flag": true,
+    "operations": {
+      "autocomplete": {
+        "ok": true
+      },
+      "provider": {
+        "ok": true
+      },
+      "virtualModel": {
+        "ok": true
+      },
+      "mcpRegistration": {
+        "ok": true
+      }
+    },
+    "hooks": {
+      "before_provider_headers": true,
+      "before_provider_request": true,
+      "after_provider_response": true,
+      "provider_stream_event": true
+    },
+    "markdownTransformers": 0,
+    "parallelToolMode": "parallel",
+    "diagnostics": [],
+    "toolContext": {
+      "hasTools": true
+    },
+    "mutableBoundaryEntries": 1
+  },
+  "failedModelSelection": {
+    "before": "audit-fixture",
+    "after": "audit-fixture",
+    "hostRejected": true
+  },
+  "structuredTermination": {
+    "nativeRequests": 1,
+    "nativeIdle": true,
+    "hostOutcome": "completed"
+  },
+  "idleBackground": {
+    "providerRequestsAfterRelease": 0,
+    "projectedAfterRelease": 0,
+    "nativeAssistantRecorded": false
+  },
+  "codemodeHelp": {
+    "line": "- `models`: classifiers and image generation. Call read_harness_docs with {\"topic\":\"codemode\"} first.",
+    "insideTaskWorkspace": null,
+    "availableThroughHostTool": true
+  }
+}

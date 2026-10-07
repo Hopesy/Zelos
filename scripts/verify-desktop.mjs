@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import executionModule from '../desktop/execution.cjs';
 import { officeInputs } from '../server/test/office-model.mjs';
 import officeRuntimeModule from '../desktop/office-runtime.cjs';
+import {verifyPi} from '../server/scripts/verify-pi.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const exe = resolve(process.argv[2] || join(root, 'release', 'win-unpacked', 'Zelos.exe'));
@@ -24,7 +25,7 @@ function launch(userData, serverUrl = '') {
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.NODE_OPTIONS;
   const child = spawn(exe, [], {
-    cwd: qaRoot, windowsHide: false,
+    cwd: qaRoot, windowsHide: true,
     env,
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
@@ -67,7 +68,7 @@ const model = createServer(async (request, response) => {
     const input = JSON.parse(raw);
     const called = input.messages.flatMap(message => message.tool_calls || []).map(call => call.function.name);
     const call = (name, args) => ({ role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + randomUUID(), type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
-    const local = input.tools.some(tool => tool.function.name === 'write'), write = local ? 'write' : 'write_file', read = local ? 'read' : 'read_file';
+    const local = input.tools.some(tool => tool.function.name === 'powershell'), write = 'write', read = 'read';
     const skillText = input.messages.filter(message => message.role === 'user').map(message => typeof message.content === 'string' ? message.content : (message.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n')).join('\n');
     const skillPath = skillText.match(/location="([^"\n]+SKILL.md)"/)?.[1];
     const delta = !called.includes(write) ? call(write, { path: 'desktop-proof.md', content: '# Desktop verification\n\nPi package tools work.\n' })
@@ -93,6 +94,9 @@ await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
 try {
   assert.ok((await stat(exe)).size > 1_000_000);
   const service = join(resources, 'service');
+  const expected=await verifyPi(join(root,'server')),packaged=await verifyPi(service,{reference:expected.version});
+  assert.equal(JSON.parse(await readFile(join(service,'pi-runtime.json'),'utf8')).version,packaged.version);
+  checked('Packaged Pi SDK matches the source lockfile and all host adapter entry points');
   const names = await readdir(service);
   assert.ok(!names.includes('.env') && !names.includes('data') && !names.includes('.encryption-key'));
   const bundled = spawnSync(join(resources, 'runtime', 'node.exe'), ['--input-type=module', '-e',
@@ -100,6 +104,15 @@ try {
   { cwd: service, encoding: 'utf8', windowsHide: true, env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' } });
   assert.equal(bundled.status, 0, bundled.stderr);
   checked('Bundled Node, native canvas, Pi SDK and PGlite load without system dependencies');
+  const pluginRoot=join(profile,'package-install');await mkdir(pluginRoot,{recursive:true});
+  const pluginEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^(path|node_options|node_path)$/i.test(name)));pluginEnv.PATH=join(process.env.SystemRoot||'C:/Windows','System32');
+  const pluginCheck=spawnSync(join(resources,'runtime','node.exe'),['--input-type=module','-e',`
+    import {PluginProcess} from './dist/plugin-process.js';
+    const root=${JSON.stringify(pluginRoot)},worker=PluginProcess.local(root,true);
+    try{const result=await worker.request({type:'install',cwd:root,directory:root+'/package',source:'npm:is-number@7.0.0'},AbortSignal.timeout(30000));if(result.source!=='npm:is-number@7.0.0')throw Error('package installation failed');console.log('bundled-npm-passed');}finally{await worker.close();}
+  `],{cwd:service,encoding:'utf8',windowsHide:true,env:pluginEnv,timeout:45000});
+  assert.equal(pluginCheck.status,0,pluginCheck.stderr);assert.match(pluginCheck.stdout,/bundled-npm-passed/);
+  checked('Bundled npm installs a real package with system Node/npm removed from PATH');
   checked('Package excludes source .env, credentials and user database');
   instance = launch(profile);
   const first = await ready(instance); base = first.origin;
@@ -123,7 +136,7 @@ try {
     await delay(500);
   }
   assert.equal(result.status, 'completed', JSON.stringify({ status: result.status, error: result.error }));
-  assert.ok(result.events.some(event => event.type === 'tool_end' && event.data.name === 'read_file' && JSON.stringify(event).includes('Pi package tools work.')));
+  assert.ok(result.events.some(event => event.type === 'tool_end' && event.data.name === 'read' && JSON.stringify(event).includes('Pi package tools work.')));
   assert.match(await readFile(join(profile, 'data', 'workspaces', user.id, workspace.id, 'desktop-proof.md'), 'utf8'), /Pi package tools work/);
   checked('Packaged Pi agent calls real write/read tools and completes a persisted task using a local protocol fixture');
   assert.ok(result.events.some(event => event.type === 'artifact_present' && event.data.fileIds.includes(result.files[0].id)));

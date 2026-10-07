@@ -1,0 +1,25 @@
+const {app,BrowserWindow}=require('electron');
+const {readFileSync,mkdirSync,writeFileSync}=require('node:fs');const {join}=require('node:path');const assert=require('node:assert/strict');
+const output=join(__dirname,'../qa/user-command-2026-10-06');mkdirSync(output,{recursive:true});app.setPath('userData',join(__dirname,'../../desktop/.qa/user-command-profile'));app.disableHardwareAcceleration();
+app.whenReady().then(async()=>{
+ const runtime=JSON.parse(readFileSync(process.argv[2],'utf8')),win=new BrowserWindow({width:1280,height:900,show:false,frame:false,webPreferences:{offscreen:true,sandbox:true,contextIsolation:true,backgroundThrottling:false}});
+ const evaluate=source=>win.webContents.executeJavaScript(source),checks=[],errors=[];win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ const wait=async source=>{for(let i=0;i<600;i++){if(await evaluate(`Boolean(${source})`))return;await new Promise(done=>setTimeout(done,75));}throw Error('Timed out '+source+'\n'+await evaluate('document.body.innerText'));};
+ const snapshot=async name=>{await new Promise(done=>setTimeout(done,350));writeFileSync(join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ const draft=text=>evaluate(`{const input=document.querySelector('.composer-textarea');input.value=${JSON.stringify(text)};input.dispatchEvent(new Event('input',{bubbles:true}));} void 0`);
+ const send=()=>evaluate("document.querySelector('.composer-textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); void 0");
+ const state=async()=>(await fetch(runtime.controlUrl+'/__state')).json();
+ await win.loadURL(runtime.fixtureUrl);await wait("document.body.textContent.includes('插件已就绪')");const before=(await state()).requests.length;
+ await draft("! printf 'COMMAND_UI_VISIBLE'; sleep 2");await wait("document.body.textContent.includes('结果用于后续回答')");await snapshot('command-hint');await send();
+ await wait("document.body.textContent.includes('总是允许')");await snapshot('inline-permission');
+ await evaluate("[...document.querySelectorAll('button')].find(e=>e.textContent.trim()==='总是允许').click(); void 0");
+ await wait("document.querySelector('.send-button')?.getAttribute('aria-label')==='发送任务' && !document.body.textContent.includes('总是允许')");
+ assert.equal((await state()).requests.length,before);assert.equal((await state()).task.agent_state.checks[0].evidence,'0');checks.push('Direct command shows inline permission and finishes without a model request.');
+ await snapshot('command-result');
+ await draft("!! printf 'COMMAND_UI_EXCLUDED'");await wait("document.body.textContent.includes('结果不发送给模型')");await snapshot('excluded-hint');await send();
+ await wait("document.querySelector('.send-button')?.getAttribute('aria-label')==='暂停执行'");await wait("document.querySelector('.send-button')?.getAttribute('aria-label')==='发送任务'");assert.equal((await state()).requests.length,before);
+ await draft('解释之前的命令结果');await send();await wait("document.querySelector('.send-button')?.getAttribute('aria-label')==='暂停执行'");await wait("document.querySelector('.send-button')?.getAttribute('aria-label')==='发送任务'");
+ const request=(await state()).requests.at(-1);assert.match(JSON.stringify(request),/COMMAND_UI_VISIBLE/);assert.doesNotMatch(JSON.stringify(request),/COMMAND_UI_EXCLUDED/);checks.push('!! remains visible in conversation while its command and output are excluded from the next model request.');
+ await win.reload();await wait("document.body.textContent.includes('COMMAND_UI_EXCLUDED')");win.setSize(390,760);await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').settings.theme='dark'; void 0");await snapshot('command-mobile-dark');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+ assert.deepEqual(errors,[]);writeFileSync(join(output,'checks.json'),JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({ok:true,checks,output}));win.destroy();app.quit();
+}).catch(error=>{console.error(error.stack);app.exit(1);});

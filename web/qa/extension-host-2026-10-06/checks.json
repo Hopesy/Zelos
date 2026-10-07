@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Keyboard command discovery and argument completion invoke the real Pi command; generated draft survives send completion without a model request.",
+    "An in-flight plugin update preserves newer human input and offers explicit conflict resolution.",
+    "Compact command list fits a 390px dark window with reachable options."
+  ],
+  "errors": []
+}

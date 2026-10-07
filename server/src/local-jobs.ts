@@ -68,7 +68,7 @@ export async function runLocalJob(devices: DeviceExecution, files: FilesService,
     const command = windows
       ? `New-Item -ItemType Directory -Force -Path '${outputDir}' | Out-Null; $env:ZELOS_INPUT = ${quote(input || "")}; $env:ZELOS_OUTPUT_DIR = '${outputDir}'; & ${executable} '${script}'; exit $LASTEXITCODE`
       : `mkdir -p '${outputDir}' && ZELOS_INPUT=${quote(input || "")} ZELOS_OUTPUT_DIR='${outputDir}' ${executable} '${script}'`;
-    const execution = await invoke("code-execute", windows ? "powershell" : "bash", { command, timeout: 60 });
+    const execution = await invoke("code-execute", windows ? "powershell" : "bash", { command });
     if (execution.isError) throw new DeviceExecutionError(outputText(execution), "EXECUTION_UNCERTAIN");
     text = outputText(execution);
     result = await invoke("code-log", "write", { path: `${outputDir}/执行日志.txt`, content: text });

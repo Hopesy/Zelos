@@ -10,6 +10,9 @@ import { api, formatDate } from "@/lib/api";
 import { useZelos } from "@/stores/zelos";
 import { canUseWorkspace } from "@/lib/workspaces";
 import LocalResources from './LocalResources.vue';
+import McpLogin from './McpLogin.vue';
+import SettingsSelect from './SettingsSelect.vue';
+import { copyText } from '@/lib/clipboard';
 const localImport = ref(false), hasLocalResources = !!window.zelosDesktop?.resources;
 const props = defineProps<{ embedded?: boolean; filter?: string }>();
 
@@ -18,15 +21,21 @@ type Server = {
   name: string;
   target: string;
   workspaceId: string | null;
+  extensionTaskId?:string;extensionActive?:boolean;
+  workspaceOverrides?:{workspaceId:string;settings:{enabled?:boolean;exposure?:string;toolExposure?:Record<string,string>}}[];
   transport: string;
   endpoint: string;
   enabled: boolean;
   version: number;
   timeoutMs: number;
   secretKeys: string[];
+  exposure?:string;description?:string;cwd?:string;credentialKeys?:string[];
   tools: { name: string; description?: string; inputSchema?: unknown }[];
+  toolExposure?: Record<string, string>;
+  capabilities?: { resources?: object };
   checkedAt: string | null;
   error: string | null;
+  oauth?: { supported: boolean; status: string; authorizationUrl?: string; clientRegistration?: string; clientMetadataUrl?: string; callbackPath?: string };
 };
 const zelos = useZelos(),
   items = ref<Server[]>([]),
@@ -39,6 +48,7 @@ const editing = ref(false),
   deleting = ref<Server | null>(null),
   expanded = ref(""),
   query = ref("");
+const overrideSpaces=ref<Record<string,string>>({}),overrideRules=ref<Record<string,string>>({});
 const empty = () => ({
   name: "",
   target: "cloud",
@@ -48,6 +58,9 @@ const empty = () => ({
   command: "npx",
   args: '["-y", "package-name@version"]',
   secrets: "{}",
+  exposure:'deferred',description:'',cwd:'',credentialValues:'{}',
+  clientId: '', clientSecret: '', scope: '',
+  clientRegistration: 'dcr', clientMetadataUrl: '',
   timeout: 60,
   replace: true,
 });
@@ -63,7 +76,7 @@ const workspaces = computed(() =>
   zelos.workspaces.filter(
     (space) =>
       canUseWorkspace(space) &&
-      (form.value.target !== "desktop" || space.execution_target === "desktop"),
+      (form.value.transport==='stdio'?space.execution_target===form.value.target:form.value.target !== "desktop" || space.execution_target === "desktop"),
   ),
 );
 let epoch = 0,
@@ -83,6 +96,7 @@ function reset() {
   busy.value = "";
   error.value = "";
   notice.value = "";
+  overrideSpaces.value={};overrideRules.value={};
 }
 onUnmounted(reset);
 watch(
@@ -119,6 +133,9 @@ function open(item?: Server) {
           workspaceId: item.workspaceId || "",
           transport: item.transport,
           timeout: item.timeoutMs / 1000,
+          exposure:item.exposure||'deferred',description:item.description||'',cwd:item.cwd||'',
+          clientRegistration: item.oauth?.clientRegistration || 'dcr',
+          clientMetadataUrl: item.oauth?.clientMetadataUrl || '',
           replace: false,
         }
       : {}),
@@ -137,7 +154,9 @@ function importLocal(value: any) {
   const connection = value.connection;
   Object.assign(form.value, { name: value.name, transport: connection.transport,
     target: connection.transport === 'stdio' ? 'desktop' : 'cloud', url: connection.url || '', command: connection.command || 'npx',
-    args: JSON.stringify(connection.args || [], null, 2), secrets: JSON.stringify(connection.headers || connection.env || {}, null, 2) });
+    args: JSON.stringify(connection.args || [], null, 2), secrets: JSON.stringify(connection.headers || connection.env || {}, null, 2),
+    clientId: connection.oauth?.clientId || '', clientSecret: connection.oauth?.clientSecret || '', scope: connection.oauth?.scope || '',
+    clientRegistration: connection.oauth?.clientRegistration || 'dcr', clientMetadataUrl: connection.oauth?.clientMetadataUrl || '' });
   localImport.value = false;
 }
 defineExpose({ addPreset });
@@ -203,12 +222,21 @@ function save() {
                 transport: "http",
                 url: value.url.trim(),
                 headers: json(value.secrets),
+                exposure:value.exposure,description:value.description,credentialValues:json(value.credentialValues),
+                ...(value.clientId.trim() || value.clientSecret || value.scope.trim() || value.clientRegistration === 'cimd' ? { oauth: {
+                  ...(value.clientRegistration === 'cimd' ? { clientRegistration:'cimd',clientMetadataUrl:value.clientMetadataUrl.trim() } : {
+                    ...(value.clientId.trim() ? { clientId: value.clientId.trim() } : {}),
+                    ...(value.clientSecret ? { clientSecret: value.clientSecret } : {}),
+                  }),
+                  ...(value.scope.trim() ? { scope: value.scope.trim() } : {}),
+                } } : {}),
               }
             : {
                 transport: "stdio",
                 command: value.command.trim(),
                 args: json(value.args, true),
                 env: json(value.secrets),
+                exposure:value.exposure,description:value.description,credentialValues:json(value.credentialValues),...(value.cwd.trim()?{cwd:value.cwd.trim()}:{}),
               }
           : undefined;
       await api(selected.value ? `/mcp/${selected.value.id}` : "/mcp", {
@@ -239,7 +267,7 @@ function probe(item: Server) {
           AbortSignal.timeout(item.timeoutMs + 140000),
         ]),
       }),
-    "连接成功，工具列表已刷新。",
+    "连接成功，工具和资源能力已刷新。",
   );
 }
 function toggle(item: Server) {
@@ -253,7 +281,7 @@ function toggle(item: Server) {
       }),
     item.enabled
       ? "已停用，不再接受新的调用。"
-      : "已启用，Agent 可在匹配的工作空间中发现工具。",
+      : "已启用，Agent 可在匹配的工作空间中使用工具和资源。",
   );
 }
 function remove(item: Server) {
@@ -276,6 +304,31 @@ function tools(item: Server) {
         .includes(query.value.toLowerCase()),
     )
     .slice(0, 50);
+}
+const exposureOptions = [{value:'deferred',label:'按需搜索'},{value:'direct',label:'直接可用'},{value:'codemode',label:'脚本发现'},{value:'hidden',label:'隐藏工具'}];
+const overrideSpaceOptions=computed(()=>zelos.workspaces.filter(canUseWorkspace).map(space=>({value:space.id,label:space.name})));
+const inheritedExposure=[{value:'inherit',label:'继承个人设置'},...exposureOptions];
+const inheritedEnabled=[{value:'inherit',label:'继承个人设置'},{value:'on',label:'在此空间启用'},{value:'off',label:'在此空间停用'}];
+function workspaceSettings(item:Server){return item.workspaceOverrides?.find(value=>value.workspaceId===overrideSpaces.value[item.id])?.settings||{};}
+function selectOverride(item:Server,id:string){overrideSpaces.value[item.id]=id;overrideRules.value[item.id]=JSON.stringify(workspaceSettings(item).toolExposure||{},null,2);}
+function override(item:Server,key:'enabled'|'exposure'|'toolExposure',value:string){
+ const space=overrideSpaces.value[item.id];if(!space)return;
+ void action(item.id,async signal=>{
+  const settings={...workspaceSettings(item)};
+  if(value==='inherit')delete settings[key];
+  else if(key==='enabled')settings.enabled=value==='on';
+  else if(key==='exposure')settings.exposure=value;
+  else settings.toolExposure=json(value);
+  await api(`/mcp/${item.id}/workspaces/${space}`,{method:'PATCH',signal,body:JSON.stringify({version:item.version,settings})});
+ },'已更新工作空间策略');
+}
+function clientDocument(item:Server) {
+  return JSON.stringify({client_id:item.oauth?.clientMetadataUrl,client_name:'Zelos',redirect_uris:[new URL(item.oauth?.callbackPath || '/api/mcp/oauth/callback',location.origin).href],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'},null,2);
+}
+async function copyClientDocument(item:Server) { try { await copyText(clientDocument(item)); zelos.notify('客户端元数据已复制'); } catch { error.value='复制失败，请选择下方 JSON 手动复制'; } }
+function setExposure(item:Server, name:string, value:string) {
+  const policy = { ...item.toolExposure }; if(value === 'deferred') delete policy[name]; else policy[name] = value;
+  void action(item.id, signal=>api(`/mcp/${item.id}/tools`, {method:'PATCH',body:JSON.stringify({version:item.version,toolExposure:policy}),signal}), '工具策略已更新，将在下一轮加载时生效。');
 }
 const workspaceName = (id: string | null) =>
   id
@@ -333,7 +386,7 @@ const workspaceName = (id: string | null) =>
         <div class="mcp-service-name">
           <h3>{{ item.name }}</h3>
           <p>
-            {{ workspaceName(item.workspaceId) }} ·
+            {{ item.extensionTaskId ? '插件注册 · 当前会话' : workspaceName(item.workspaceId) }} ·
             {{ item.target === "desktop" ? "本机执行" : "云端连接" }}
           </p>
         </div>
@@ -344,7 +397,7 @@ const workspaceName = (id: string | null) =>
               ? "处理中"
               : item.error
                 ? "连接异常"
-                : item.enabled
+                : item.extensionTaskId && !item.extensionActive ? '等待会话加载' : item.enabled
                   ? "已启用"
                   : item.checkedAt
                     ? "已连接 · 未启用"
@@ -354,6 +407,7 @@ const workspaceName = (id: string | null) =>
       </div>
       <code class="mcp-endpoint">{{ item.endpoint }}</code>
       <p v-if="item.error" class="form-error">{{ item.error }}</p>
+      <McpLogin :server="item" :disabled="!!busy" @refresh="load" />
       <div v-if="busy === item.id" class="mcp-progress" role="status">
         <Icon name="LoaderCircle" class="mcp-spin" :size="14" /><span>{{
           item.target === "desktop"
@@ -371,7 +425,7 @@ const workspaceName = (id: string | null) =>
             query = '';
           "
         >
-          <Icon name="Blocks" :size="14" />{{ item.tools.length }} 个工具<Icon
+          <Icon name="Blocks" :size="14" />{{ item.tools.length }} 个工具{{ item.capabilities?.resources ? ' · 支持资源读取' : '' }}<Icon
             name="ChevronDown"
             :size="12"
           /></button
@@ -380,12 +434,14 @@ const workspaceName = (id: string | null) =>
         }}</span>
         <div class="mcp-actions">
           <Button
+            v-if="!item.extensionTaskId"
             variant="ghost"
             size="sm"
             :disabled="!!busy"
             @click="open(item)"
             >编辑</Button
           ><Button
+            v-if="!item.extensionTaskId"
             variant="ghost"
             size="sm"
             :disabled="!!busy"
@@ -398,6 +454,7 @@ const workspaceName = (id: string | null) =>
             @click="probe(item)"
             ><Icon name="RefreshCw" :size="13" />测试连接</Button
           ><Button
+            v-if="!item.extensionTaskId"
             :variant="item.enabled ? 'outline' : 'default'"
             size="sm"
             :disabled="
@@ -409,6 +466,16 @@ const workspaceName = (id: string | null) =>
         </div>
       </footer>
       <div v-if="expanded === item.id" class="mcp-tool-list">
+        <details v-if="!item.workspaceId && !item.extensionTaskId && overrideSpaceOptions.length"><summary>工作空间策略</summary>
+          <p class="settings-hint">默认继承个人连接；工作空间的同名连接优先。这里的调整只影响所选空间。</p>
+          <SettingsSelect :model-value="overrideSpaces[item.id] || ''" :options="overrideSpaceOptions" label="选择工作空间" placeholder="选择工作空间" @update:model-value="value=>selectOverride(item,value)" />
+          <template v-if="overrideSpaces[item.id]">
+            <div class="tool-exposure"><span>启用状态</span><SettingsSelect :model-value="workspaceSettings(item).enabled === undefined ? 'inherit' : workspaceSettings(item).enabled ? 'on' : 'off'" :options="inheritedEnabled" label="工作空间启用状态" :disabled="!!busy" @update:model-value="value=>override(item,'enabled',value)" /></div>
+            <div class="tool-exposure"><span>调用方式</span><SettingsSelect :model-value="workspaceSettings(item).exposure || 'inherit'" :options="inheritedExposure" label="工作空间调用方式" :disabled="!!busy" @update:model-value="value=>override(item,'exposure',value)" /></div>
+            <details><summary>按工具设置规则</summary><p class="settings-hint">JSON 对象；支持 * 通配符。精确名称优先，多个通配规则按填写顺序匹配。</p><textarea v-model="overrideRules[item.id]" class="mcp-rules-input" rows="4" aria-label="工作空间工具规则" /><Button size="sm" variant="outline" :disabled="!!busy" @click="override(item,'toolExposure',overrideRules[item.id] || '{}')">保存规则</Button><Button size="sm" variant="ghost" :disabled="!!busy" @click="override(item,'toolExposure','inherit')">恢复继承</Button></details>
+          </template>
+        </details>
+        <details v-if="item.oauth?.clientRegistration === 'cimd'"><summary>客户端元数据文档</summary><p class="settings-hint">请将以下 JSON 发布到 {{ item.oauth.clientMetadataUrl }}，授权服务会从该地址读取客户端信息。回调地址应与当前登录地址一致。</p><Button variant="outline" size="sm" @click="copyClientDocument(item)"><Icon name="Copy" :size="12" />复制 JSON</Button><pre>{{ clientDocument(item) }}</pre></details>
         <Input
           v-if="item.tools.length"
           v-model="query"
@@ -424,6 +491,7 @@ const workspaceName = (id: string | null) =>
             ><span>{{ tool.description || "没有工具说明" }}</span>
           </summary>
           <pre>{{ JSON.stringify(tool.inputSchema, null, 2) }}</pre>
+          <div class="tool-exposure"><span>调用方式</span><SettingsSelect :model-value="item.toolExposure?.[tool.name] || item.exposure || 'deferred'" :options="exposureOptions" :label="tool.name + ' 调用方式'" :disabled="!!busy || !!item.extensionTaskId" @update:model-value="value=>setExposure(item,tool.name,value)" /></div>
         </details>
         <p v-if="query && !tools(item).length" class="settings-hint">
           没有匹配的工具
@@ -438,8 +506,7 @@ const workspaceName = (id: string | null) =>
     </p>
     <p class="mcp-footnote">
       默认权限下，Agent
-      调用前会在消息流中请求确认，本地与云端规则一致。当前支持公开服务和请求头凭据；OAuth
-      登录暂未接入。
+      调用前会在消息流中请求确认，本地与云端规则一致。支持公开服务、请求头凭据，以及远程服务的浏览器登录。
     </p>
     <Dialog
       :open="editing"
@@ -470,21 +537,20 @@ const workspaceName = (id: string | null) =>
                 @update:model-value="
                   form.workspaceId = '';
                   form.replace = true;
-                  if (form.target === 'cloud') form.transport = 'http';
                 "
                 :options="[
-                  { value: 'cloud', label: '云端 · 远程服务' },
+                  { value: 'cloud', label: '云端' },
                   { value: 'desktop', label: '本机 · 桌面执行器' },
                 ]"
               /></label
             ><label
               >工作空间<AppSelect
                 v-model="form.workspaceId"
-                :required="form.target === 'desktop'"
+                :required="form.target === 'desktop'||form.transport==='stdio'"
                 :options="[
                   {
                     value: '',
-                    label: String(form.target === 'desktop' ? '请选择已授权目录' : '全部工作空间').trim(),
+                    label: String(form.target === 'desktop' ? '请选择已授权目录' :form.transport==='stdio'?'请选择云端工作空间': '全部工作空间').trim(),
                   },
                   ...workspaces.map((space) => ({ value: space.id, label: String(space.name).trim() })),
                 ]"
@@ -508,7 +574,7 @@ const workspaceName = (id: string | null) =>
                 v-model="form.transport"
                 :options="[
                   { value: 'http', label: 'HTTP / SSE' },
-                  ...(form.target === 'desktop' ? [{ value: 'stdio', label: 'stdio · 本机程序' }] : []),
+                  { value: 'stdio', label: form.target==='desktop'?'stdio · 本机程序':'stdio · 云端程序' },
                 ]"
               /></label
             ><label v-if="form.transport === 'http'"
@@ -532,7 +598,7 @@ const workspaceName = (id: string | null) =>
                 />
               </label>
               <p class="settings-hint">
-                程序在所选本机目录启动，拥有当前系统账号权限。
+                {{ form.target==='desktop'?'程序在所选本机目录启动，拥有当前系统账号权限。':'程序在所选云端工作空间的隔离容器中启动。依赖需先在工作空间安装；需要联网的服务可使用 HTTP 连接。' }}
               </p></template
             ><label
               >{{ form.transport === "http" ? "请求头" : "环境变量" }}
@@ -548,15 +614,32 @@ const workspaceName = (id: string | null) =>
                     : '{&quot;API_KEY&quot;: &quot;your-token&quot;}'
                 "
               /></label
-          ></template>
+          >
+            <details v-if="form.transport === 'http'" class="mcp-oauth-options">
+              <summary>OAuth 客户端（可选）</summary>
+              <SettingsSelect v-model="form.clientRegistration" :options="[{value:'dcr',label:'动态注册 / 预注册客户端'},{value:'cimd',label:'客户端元数据文档（CIMD）'}]" label="OAuth 客户端注册方式" />
+              <template v-if="form.clientRegistration === 'cimd'"><label>元数据文档地址<Input v-model="form.clientMetadataUrl" type="url" placeholder="https://example.com/zelos-client.json" required /></label><p class="settings-hint">需要服务支持 CIMD。保存后展开工具列表查看 Zelos 的元数据 JSON，并发布到上述公开 HTTPS 地址。</p></template>
+              <template v-else><p class="settings-hint">留空使用动态注册；固定客户端请填写服务商提供的信息。</p><label>Client ID<Input v-model="form.clientId" autocomplete="off" /></label>
+              <label>Client Secret<Input v-model="form.clientSecret" type="password" autocomplete="new-password" /></label></template>
+              <label>授权范围<Input v-model="form.scope" placeholder="由服务提供，多个范围用空格分隔" /></label>
+            </details>
+            <details class="mcp-oauth-options"><summary>高级连接设置</summary>
+              <label>工具默认展示<SettingsSelect v-model="form.exposure" label="工具默认展示" :options="[{value:'deferred',label:'按需发现'},{value:'direct',label:'始终可用'},{value:'codemode',label:'通过脚本调用'},{value:'hidden',label:'隐藏'}]" /></label>
+              <label v-if="form.transport==='stdio'">启动目录<Input v-model="form.cwd" placeholder="留空使用工作空间；可填写相对目录" /></label>
+              <label>服务说明<textarea v-model="form.description" rows="2" placeholder="留空使用 MCP 服务提供的说明" /></label>
+              <label>凭据值（JSON）<textarea v-model="form.credentialValues" rows="2" autocomplete="off" spellcheck="false" placeholder='{"TOKEN":"..."}' /></label>
+              <p class="settings-hint">请求头、参数和环境变量可引用 ${TOKEN}，只使用此连接中保存的值。</p>
+            </details>
+          </template>
           <label
-            >调用超时（秒）<Input
+            >无响应超时（秒）<Input
               v-model.number="form.timeout"
               type="number"
-              min="5"
-              max="120"
+              min="1"
+              max="2147468"
               required
           /></label>
+          <p class="settings-hint">收到工具进度会重新计时，持续执行不会因总时长被中断。</p>
           <p v-if="error" class="form-error" role="alert">{{ error }}</p>
           <div class="mcp-form-actions">
             <Button
@@ -602,6 +685,8 @@ const workspaceName = (id: string | null) =>
 </template>
 
 <style scoped>
+.mcp-rules-input { display:block; width:100%; margin:8px 0; padding:8px 10px; border:1px solid var(--wb-line); border-radius:8px; background:var(--wb-surface); color:inherit; font:12px/1.5 monospace; resize:vertical; }
+.tool-exposure{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;font-size:12px;color:var(--wb-secondary)}.tool-exposure>span{white-space:nowrap;flex-shrink:0}.tool-exposure>:last-child{width:min(220px,75%)}
 .mcp-settings {
   max-width: 850px;
 }
@@ -635,7 +720,7 @@ const workspaceName = (id: string | null) =>
   display: flex;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--wb-line);
   border-radius: 12px;
   background: var(--wb-panel);
   font-size: 13px;
@@ -653,7 +738,7 @@ const workspaceName = (id: string | null) =>
   color: var(--wb-tertiary);
 }
 .mcp-card {
-  border: 1px solid var(--border);
+  border: 1px solid var(--wb-line);
   border-radius: 14px;
   padding: 18px;
   margin-bottom: 14px;
@@ -664,7 +749,7 @@ const workspaceName = (id: string | null) =>
   display: grid;
   place-items: center;
   background: var(--wb-panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--wb-line);
   border-radius: 12px;
   flex-shrink: 0;
   width: 40px;
@@ -740,11 +825,11 @@ const workspaceName = (id: string | null) =>
 .mcp-tool-list {
   margin-top: 16px;
   padding-top: 15px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--wb-line);
 }
 .mcp-tool-list details {
   padding: 12px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--wb-line);
 }
 .mcp-tool-list summary {
   cursor: pointer;
@@ -775,7 +860,7 @@ const workspaceName = (id: string | null) =>
   gap: 14px;
   padding: 50px 20px;
   text-align: center;
-  border: 1px dashed var(--border);
+  border: 1px dashed var(--wb-line);
   border-radius: 14px;
   color: var(--wb-tertiary);
   font-size: 13px;
@@ -820,7 +905,7 @@ const workspaceName = (id: string | null) =>
 }
 .mcp-form select,
 .mcp-form textarea {
-  border: 1px solid var(--border);
+  border: 1px solid var(--wb-line);
   border-radius: 8px;
   padding: 9px 11px;
   background: var(--wb-canvas);

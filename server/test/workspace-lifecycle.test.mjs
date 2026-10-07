@@ -21,7 +21,7 @@ test('workspace lifecycle protects execution, schedules and retained history', {
     const registration = await api('POST','/auth/register',{email:'workspace-owner@example.test',name:'Owner',password:randomUUID()}); const owner=registration.json().id; cookie=registration.headers['set-cookie'].split(';')[0];
     const other = await api('POST','/auth/register',{email:'workspace-other@example.test',name:'Other',password:randomUUID()},''); const otherCookie=other.headers['set-cookie'].split(';')[0];
     let space = await app.get(WorkspaceCatalog).create(owner,'原始名称',[{path:'keep.txt',bytes:Buffer.from('重要原稿，生命周期操作不得删除。')}]);
-    const originalPath = join(taskWorkspaceRoot(dir,{id:space.id,owner_id:owner}),'environment','keep.txt');
+    const originalPath = join(taskWorkspaceRoot(dir,{id:space.id,owner_id:owner}),'keep.txt');
     let task, schedule, fileId=randomUUID();
     await t.test('pins are account-scoped, versioned and retained independently of project history', async () => {
       const pin = (body, auth) => api('POST',`/workspaces/${space.id}/pin`,body,auth);

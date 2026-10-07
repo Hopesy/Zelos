@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "Inline approval changes to execution progress, while the same reply retains one avatar.",
+    "Actual read, search and directory summaries are visible; partial reads and truncation remain explicit.",
+    "Nonzero exit remains visibly failed after approval, with the approval receipt and complete native log still accessible.",
+    "Reload restores all summaries and the nested Codemode read without duplicate calls or stale approval state.",
+    "Compact rows fit a 390 × 760 dark viewport, with full text available on truncated summaries."
+  ],
+  "errors": [],
+  "clipped": []
+}

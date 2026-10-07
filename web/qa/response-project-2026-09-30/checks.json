@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "Inline always-allow resumes the same answer, with one avatar and a visible cumulative phase/timer.",
+    "External CSS and module JavaScript load in the sandbox; ticket renewal leaves the live iframe intact.",
+    "Switching website tabs retains the exact live document, form input and scroll position.",
+    "CSS-only edits refresh the project while preserving form input and reading position.",
+    "Internal page navigation survives a project update and all linked pages use the new resource snapshot.",
+    "HTML revisions refresh automatically and survive reconnect, while a selected historical project remains pinned.",
+    "Completion folds the execution process, freezes the visible duration and keeps the final answer and deliverables prominent."
+  ],
+  "errors": []
+}

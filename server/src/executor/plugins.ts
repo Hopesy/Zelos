@@ -1,0 +1,44 @@
+import {mkdir,rm} from 'node:fs/promises';import {join,resolve,relative,isAbsolute} from 'node:path';import {createHash} from 'node:crypto';
+import {PluginProcess} from '../plugin-process.js';import type {DeviceCall} from '../device-execution.js';
+const uuid=(value:any)=>{if(typeof value!=='string'||!/^[a-f0-9-]{36}$/.test(value))throw Error('插件标识无效');return value;};
+/** RPC replies bypass the workspace scheduler: a plugin command may be waiting
+ * for a host prompt or a newly-created session while the reply arrives. */
+export class LocalPlugins {
+ private sessions=new Map<string,{workspace:string;task:string;process:PluginProcess;background:any[];responses:Map<string,{resolve:(value:any)=>void;reject:(error:Error)=>void}>}>();
+ constructor(private directory:string){}
+ async close(){await Promise.allSettled([...this.sessions.values()].map(item=>item.process.close()));this.sessions.clear();}
+ async execute(call:DeviceCall,root:string,signal:AbortSignal,update:(value:any)=>void){
+  if(call.authorized!==true)throw Error('插件执行尚未授权');
+  const args=call.args||{},workspaceBase=join(this.directory,'plugins',createHash('sha256').update(call.workspaceId+'\0'+root).digest('hex')),personalBase=join(this.directory,'plugins','personal'),base=args.scope==='personal'?personalBase:workspaceBase;
+  if(call.tool==='plugin_install'){
+   const id=uuid(args.id),revision=uuid(args.revision),directory=join(base,id,revision);await mkdir(directory,{recursive:true});
+   const process=PluginProcess.local(root,true);let installed=false;try{const result=await process.request({type:'install',cwd:root,directory,source:args.source,npmCommand:args.npmCommand,installation:args.installation},signal);installed=true;return result;}finally{await process.close();if(!installed){const inside=relative(resolve(base),resolve(directory));if(!inside.startsWith('..')&&!isAbsolute(inside))await rm(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});}}
+  }
+  if(call.tool==='plugin_remove'){
+   const id=uuid(args.id);for(const [key,item]of this.sessions)if(item.workspace===call.workspaceId){this.sessions.delete(key);await item.process.close();}
+   const path=resolve(base,id),inside=relative(base,path);if(inside.startsWith('..')||isAbsolute(inside))throw Error('插件目录无效');await rm(path,{recursive:true,force:true,maxRetries:3,retryDelay:100});return {ok:true};
+  }
+  const key=uuid(args.sessionId);let item=this.sessions.get(key);
+  if(item&&(item.workspace!==call.workspaceId||item.task!==call.taskId))throw Error('插件会话不属于此工作空间或任务');
+  if(call.tool==='plugin_close'){if(item){this.sessions.delete(key);await item.process.close();}return {ok:true};}
+  if(call.tool==='plugin_poll')return item?.background.splice(0)||[];
+  if(call.tool==='plugin_reply'){
+   const pending=item?.responses.get(args.id);if(!pending)throw Error('插件请求已结束');item!.responses.delete(args.id);args.error?pending.reject(Error(args.error)):pending.resolve(args.value);return {ok:true};
+  }
+  if(call.tool!=='plugin_rpc')throw Error('无效的插件操作');
+  const message={...args.message};if(!['load','event','command','complete','tool','callback','autocomplete','history','prepare','lifecycle','provider','presentation','eventbus','shortcut'].includes(message.type))throw Error('无效的插件消息');
+  if(!item){if(message.type!=='load')throw Error('插件进程已中断，请重新发送命令或消息');item={workspace:call.workspaceId,task:call.taskId,process:PluginProcess.local(root),background:[],responses:new Map()};this.sessions.set(key,item);}
+  if(message.type==='load'){
+   message.cwd=root;message.packages=message.packages.map((value:any)=>({directory:join(value.scope==='personal'?personalBase:workspaceBase,uuid(value.id),uuid(value.revision)),filters:value.filters}));
+  }
+  const current=item;let completed=false;
+  try{return await item.process.request(message,signal,request=>new Promise((resolve,reject)=>{
+   current.responses.set(request.id,{resolve,reject});if(completed)current.background.push(request);else update(request);
+  }));}catch(error){
+   // A tool/domain error is a response, not a lost process. Preserve plugin
+   // state so the caller can correct its arguments and continue this session.
+   if(item.process.closed){this.sessions.delete(key);for(const pending of item.responses.values())pending.reject(Error('插件会话中断'));item.responses.clear();await item.process.close();}
+   throw error;
+  }finally{completed=true;}
+ }
+}

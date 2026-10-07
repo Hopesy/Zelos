@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "Task menu creates a checkpoint, previews overwrite/deletion, restores real files and lists its automatic undo checkpoint.",
+    "Undo restores the later file version and its added file; mobile dark layout stays inside the viewport."
+  ],
+  "errors": []
+}

@@ -75,7 +75,7 @@ function allow() {
         :disabled="disabled"
       >
         <Icon name="ShieldCheck" :size="16" /><span>{{
-          modelValue === "full" ? "完全访问权限" : "默认权限"
+          modelValue === "plan" ? "只读计划" : modelValue === "full" ? "完全访问权限" : "默认权限"
         }}</span
         ><Icon name="ChevronDown" :size="11" class="composer-chevron" /></button
     ></PopoverTrigger>
@@ -88,7 +88,7 @@ function allow() {
     >
       <p class="composer-menu-description">
         {{
-          modelValue === "full"
+          modelValue === 'plan' ? '仅阅读资料、检索与制定方案；修改文件、运行命令和外部操作暂停。' : modelValue === "full"
             ? "执行命令、调用 MCP 等操作不再逐次确认。"
             : "执行命令、调用 MCP、下载依赖等操作前，会在消息流中请求允许。"
         }}
@@ -104,6 +104,7 @@ function allow() {
           @update:model-value="toggle"
         />
       </div>
+      <div class="permission-switch-row"><label :for="switchId + '-plan'">只读计划</label><Switch :id="switchId + '-plan'" aria-label="只读计划" size="sm" :model-value="modelValue === 'plan'" @update:model-value="value => emit('update:modelValue', value ? 'plan' : 'default')" /></div>
     </PopoverContent>
   </Popover>
   <DialogRoot v-model:open="confirm">

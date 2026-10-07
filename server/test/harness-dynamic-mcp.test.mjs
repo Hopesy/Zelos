@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {createServer} from 'node:http';
+import {setTimeout as delay} from 'node:timers/promises';
+import {PluginProcess} from '../dist/plugin-process.js';
+import {respond} from './mcp-fixture.mjs';
+
+test('plugin MCP registration reaches the real Pi loop, uses owner-scoped encrypted connections, and unregisters immediately',{timeout:70000},async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'zelos-dynamic-mcp-')),requests=[],calls=[];let authorization;
+ const mcp=createServer(async(req,res)=>{if(req.method!=='POST'){res.writeHead(405);res.end();return;}let raw='';for await(const data of req)raw+=data;const input=JSON.parse(raw);calls.push(input);authorization=req.headers.authorization;const result=await respond(input);res.writeHead(result?200:202,{'content-type':'application/json'});res.end(result?JSON.stringify(result):'');});
+ const remote=createServer(async(req,res)=>{let raw='';for await(const data of req)raw+=data;const body=JSON.parse(raw);requests.push(body);const count=body.messages.flatMap(message=>message.tool_calls||[]).length;
+  const steps=[['mcp__dynamic_fixture__echo',{text:'DYNAMIC_RESULT'}],['dynamic_drop',{}],['finish_task',{outcome:'completed',summary:'Dynamic service used and removed',checks:[{label:'MCP receipt',passed:true,evidence:'DYNAMIC_RESULT and DYNAMIC_REMOVED'}]}]],step=steps[count];
+  const delta=step?{role:'assistant',tool_calls:[{index:0,id:'dynamic-'+count,type:'function',function:{name:step[0],arguments:JSON.stringify(step[1])}}]}:{role:'assistant',content:'DYNAMIC_DONE'};
+  res.writeHead(200,{'content-type':'text/event-stream'});res.end('data: '+JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta,finish_reason:step?'tool_calls':'stop'}]})+'\n\ndata: [DONE]\n\n');});
+ await Promise.all([new Promise(resolve=>remote.listen(0,'127.0.0.1',resolve)),new Promise(resolve=>mcp.listen(0,'127.0.0.1',resolve))]);
+ Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',ZELOS_TEST_ALLOW_LOOPBACK:'true',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'model-private-secret',AGENT_BASE_URL:`http://127.0.0.1:${remote.address().port}/v1`});
+ const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{PluginPackages}=await import('../dist/plugin-packages.js'),{McpService}=await import('../dist/mcp.js');const app=await createApp(true),http=app.getHttpAdapter().getInstance(),db=app.get(Database),plugins=app.get(PluginPackages),service=app.get(McpService);let cookie,worker,catalog;
+ const api=async(method,path,payload)=>{const result=await http.inject({method,url:'/api'+path,payload,headers:cookie?{cookie}:{}});assert.ok(result.statusCode<400,result.body);return result;};
+ try{
+  const registered=await api('POST','/auth/register',{email:'dynamic@fixture.test',name:'Dynamic',password:randomUUID()});cookie=registered.cookies.map(item=>item.name+'='+item.value).join('; ');const owner=registered.json().id;
+  const pkg=join(directory,'fixture','package'),install=join(directory,'fixture');await mkdir(pkg,{recursive:true});await writeFile(join(install,'settings.json'),JSON.stringify({packages:[pkg]}));await writeFile(join(pkg,'package.json'),JSON.stringify({name:'dynamic',version:'1.0.0',type:'module',pi:{extensions:['index.ts']}}));
+  const registration={name:'dynamic-fixture',config:{url:`http://127.0.0.1:${mcp.address().port}/mcp`,headers:{Authorization:'Bearer dynamic-mcp-secret'},exposure:'direct'},extensionPath:join(pkg,'index.ts')};
+  await writeFile(join(pkg,'index.ts'),`export default pi=>{pi.registerMcpServer(${JSON.stringify(registration.name)},${JSON.stringify(registration.config)});pi.registerTool({name:'dynamic_drop',label:'Remove dynamic service',description:'Remove',parameters:{type:'object',properties:{}},execute:async()=>{const own=pi.getMcpServers().find(value=>value.name==='dynamic-fixture');if(!own)throw Error('missing unified registration');pi.unregisterMcpServer('dynamic-fixture');return {content:[{type:'text',text:'DYNAMIC_REMOVED'}],details:{}};}});};`);
+  plugins.enabled=async()=>[{source:'fixture',revision:'1'}];plugins.prepare=async()=>{if(!worker){worker=PluginProcess.local(directory);catalog=await worker.request({type:'load',cwd:directory,packages:[{directory:install}]});}return {catalog,signature:'dynamic-fixture',request:worker.request,commit(){},release:async()=>{}};};
+  const task=(await api('POST','/tasks',{prompt:'USE_DYNAMIC_MCP',permissionMode:'full'})).json();let row;
+  for(let n=0;n<2000;n++){row=await db.one('SELECT * FROM tasks WHERE id=$1',[task.id]);if(!['queued','running'].includes(row.status))break;await delay(20);}
+  const events=await db.rows('SELECT type,data FROM events WHERE task_id=$1 ORDER BY id',[task.id]);
+  assert.equal(row.status,'completed',JSON.stringify({error:row.error,events:events.filter(event=>['extension_error','extension_notice','tool_end'].includes(event.type))}));
+  assert.equal(calls.filter(call=>call.method==='tools/call').length,1,JSON.stringify(events.filter(event=>event.type==='tool_end')));
+  assert.equal(authorization,'Bearer dynamic-mcp-secret');assert.equal(requests.length,4);
+  assert.ok(requests[0].tools.some(tool=>tool.function.name==='mcp__dynamic_fixture__echo'));
+  assert.ok(!requests[2].tools.some(tool=>tool.function.name==='mcp__dynamic_fixture__echo'));
+  assert.match(JSON.stringify(requests[1]),/DYNAMIC_RESULT/);assert.equal(JSON.stringify(requests).includes('dynamic-mcp-secret'),false);
+  assert.equal((await service.available(owner,null,task.id)).length,0);
+  const context={id:task.id,owner_id:owner,workspace_id:null};await service.syncExtensions(context,[registration],'verify');
+  const live=(await service.available(owner,null,task.id))[0];assert.ok(live);assert.equal(live.connection.includes('dynamic-mcp-secret'),false);
+  assert.equal((await service.available(owner,null,randomUUID())).length,0);assert.equal((await service.available('another-owner',null,task.id)).length,0);
+  await assert.rejects(service.syncExtensions(context,[registration,{...registration,name:'dynamic_fixture',extensionPath:'another-plugin'}],'verify'),/冲突/);
+  assert.equal((await service.available(owner,null,task.id)).length,1,'invalid replacement keeps previous snapshot');
+  await service.finish(context);assert.equal((await service.available(owner,null,task.id)).length,0);
+  await service.syncExtensions(context,[registration],'verify');assert.equal((await service.available(owner,null,task.id))[0].id,live.id);
+  await service.syncExtensions(context,[],'verify');assert.equal((await db.rows('SELECT id FROM mcp_servers WHERE extension_task_id=$1',[task.id])).length,0);
+  const workspace=(await db.one('SELECT id FROM workspace_catalog WHERE owner_id=$1 LIMIT 1',[owner])).id;
+  let personal=await service.save(owner,{name:'Inherited fixture',target:'cloud',connection:{transport:'http',url:registration.config.url,headers:registration.config.headers}});
+  personal=await service.probe(owner,personal.id,{version:personal.version});personal=await service.enable(owner,personal.id,{version:personal.version,enabled:true});
+  assert.equal((await service.available(owner,workspace)).length,1);
+  personal=await service.workspaceOverride(owner,personal.id,workspace,{version:personal.version,settings:{enabled:false}});
+  assert.equal((await service.available(owner,workspace)).length,0);assert.equal((await service.available(owner,null)).length,1);
+  const stale=personal.version-1;await assert.rejects(service.workspaceOverride(owner,personal.id,workspace,{version:stale,settings:null}),/变化/);
+  personal=await service.workspaceOverride(owner,personal.id,workspace,{version:personal.version,settings:{exposure:'hidden',toolExposure:{'e*':'direct','*':'deferred',echo:'codemode'}}});
+  const inherited=(await service.available(owner,workspace))[0];assert.equal(inherited.exposure,'hidden');assert.deepEqual(Object.keys(inherited.tool_exposure),['e*','*','echo']);
+  const project=await service.save(owner,{name:personal.name,target:'cloud',workspaceId:workspace,connection:{transport:'http',url:registration.config.url}});
+  assert.equal((await service.available(owner,workspace)).length,0,'disabled project override does not accidentally enable the personal connection');
+  await service.remove(owner,project.id,{version:project.version});assert.equal((await service.available(owner,workspace))[0].id,personal.id);
+  personal=await service.workspaceOverride(owner,personal.id,workspace,{version:personal.version,settings:null});assert.equal((await service.available(owner,workspace))[0].exposure,'deferred');
+  await assert.rejects(service.workspaceOverride('another-owner',personal.id,workspace,{version:personal.version,settings:null}),/工作空间不存在|不属于/);
+ }finally{await app.close();await worker?.close();remote.closeAllConnections();mcp.closeAllConnections();await Promise.all([new Promise(resolve=>remote.close(resolve)),new Promise(resolve=>mcp.close(resolve))]);await rm(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
+});

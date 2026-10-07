@@ -12,6 +12,7 @@ import { openSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
 import { resolve, dirname, extname, basename } from "node:path";
+import { runCommand } from './command.mjs';
 const lines = createInterface({ input: process.stdin });
 const pending = new Map();
 let started = false;
@@ -31,8 +32,7 @@ function safePath(name) {
   return resolve("/work", name);
 }
 async function command(program, args, cwd = "/work") {
-  return new Promise((resolve, reject) => {
-    const child = spawn(program, args, {
+  return runCommand(program, args, {
       cwd,
       env: {
         PATH: "/work/node_modules/.bin:/work/.venv/bin:/usr/local/bin:/usr/bin:/bin",
@@ -46,26 +46,7 @@ async function command(program, args, cwd = "/work") {
         GIT_CONFIG_KEY_2: "core.hooksPath",
         GIT_CONFIG_VALUE_2: "/dev/null",
       },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "",
-      stderr = "";
-    let lastProgress = 0;
-    const progress = () => {
-      if (Date.now() - lastProgress < 150) return;
-      lastProgress = Date.now();
-      send({ type: "progress", stdout, stderr });
-    };
-    child.stdout.on("data", (c) => {
-      stdout = (stdout + c).slice(0, 60000);
-      progress();
-    });
-    child.stderr.on("data", (c) => {
-      stderr = (stderr + c).slice(0, 20000);
-      progress();
-    });
-    child.on("error", reject);
-    child.on("close", (code) => resolve({ exitCode: code, stdout, stderr }));
+      send,
   });
 }
 async function artifacts(selected) {
@@ -205,6 +186,8 @@ async function run(config) {
       );
     else if (config.language === "shell")
       result = await command("/bin/sh", ["-c", config.code], cwd);
+    else if (config.language === "bash")
+      result = await command(config.nativeBash && typeof config.shellPath==='string' && config.shellPath ? config.shellPath : "/bin/bash", ["-c", config.code], cwd);
     else throw Error("Unsupported language");
   } else if (config.kind === "convert") {
     const input = safePath(config.path);
@@ -516,7 +499,7 @@ lines.on("line", (raw) => {
     const data = JSON.parse(raw);
     if (!started) {
       started = true;
-      run(data)
+      send({ type: 'command_output', channel: 'stdout', data: '' }).then(() => run(data))
         .then(() => process.exit(0))
         .catch(async (error) => {
           await send({ type: "error", message: error.message });

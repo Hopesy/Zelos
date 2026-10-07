@@ -1,0 +1,53 @@
+import {mkdir,writeFile,realpath,cp,rm,lstat} from 'node:fs/promises';
+import {resolve,relative,isAbsolute,basename,extname} from 'node:path';
+import {DefaultPackageManager,SettingsManager} from '@earendil-works/pi-coding-agent';
+
+export async function packageLocalRoot(cwd,path){
+ const base=await realpath(cwd),candidate=resolve(base,path),inside=relative(base,candidate);
+ if(!path||inside==='..'||inside.startsWith('..\\')||inside.startsWith('../')||isAbsolute(inside))throw Error('本地插件必须位于所选工作空间内');
+ const actual=await realpath(candidate),resolved=relative(base,actual);
+ if(resolved==='..'||resolved.startsWith('..\\')||resolved.startsWith('../')||isAbsolute(resolved))throw Error('本地插件不能通过链接越过工作空间');
+ const stat=await lstat(actual);if(!stat.isDirectory()&&!(stat.isFile()&&['.ts','.js','.mjs','.cjs'].includes(extname(actual))))throw Error('本地插件来源必须是目录或 JS/TS 文件');
+ return actual;
+}
+
+/** Explicit installer credentials live only for this operation. No workspace
+ * npmrc or command settings are inherited, and secrets never enter argv. */
+export async function installPackage(message){
+ const cwd=resolve(message.cwd),directory=resolve(message.directory),options=message.installation||{},settings=SettingsManager.inMemory(message.npmCommand?{npmCommand:message.npmCommand}:{});
+ await mkdir(directory,{recursive:true});
+ const saved={...process.env},previousCwd=process.cwd();let credentialFile,source=message.source,localSource;
+ const secrets=[options.token,options.token&&Buffer.from(`${options.username||'oauth2'}:${options.token}`).toString('base64')].filter(Boolean);
+ try{
+  Object.assign(process.env,{HOME:directory,USERPROFILE:directory,npm_config_cache:resolve(directory,'cache'),npm_config_ignore_scripts:'true',npm_config_omit:'dev',GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:resolve(directory,'empty-gitconfig')});
+  if(source.startsWith('local:')){
+   localSource=source.slice(6);const local=await packageLocalRoot(cwd,localSource);
+   if(options.development)source=local;
+   else{source=(await lstat(local)).isFile()?resolve(directory,'local',basename(local)):resolve(directory,'local');await mkdir(resolve(directory,'local'),{recursive:true});await cp(local,source,{recursive:true,filter:async path=>{if(path===directory||path.startsWith(directory+'/')||path.startsWith(directory+'\\'))return false;if((await lstat(path)).isSymbolicLink())throw Error('本地快照包含符号链接，请使用普通文件');return !['.git'].includes(path.split(/[/\\]/).at(-1));}});}
+  }
+  if(options.registry){process.env.npm_config_registry=options.registry;}
+  // An explicit empty file prevents a project .npmrc from supplying auth or
+  // lifecycle settings. The selected registry credential is narrowly scoped.
+  credentialFile=resolve(directory,'installer.npmrc');let npmrc='ignore-scripts=true\n';
+  if(options.registry)npmrc+=`registry=${options.registry}\n`;
+  if(options.token&&message.source.startsWith('npm:')){
+   if(!options.registry)throw Error('私有 npm 凭据必须同时指定仓库地址');
+   const registry=new URL(options.registry);npmrc+=`//${registry.host}${registry.pathname.replace(/\/?$/,'/')}:_authToken=${options.token}\n`;
+  }
+  await writeFile(credentialFile,npmrc,{mode:0o600});process.env.npm_config_userconfig=credentialFile;
+  if(options.token&&message.source.startsWith('git:')){
+   const count=Number(process.env.GIT_CONFIG_COUNT||0),url=new URL(message.source.slice(4).replace(/@[^/]+$/,''));
+   process.env.GIT_CONFIG_COUNT=String(count+1);process.env[`GIT_CONFIG_KEY_${count}`]=`http.${url.origin}/.extraheader`;process.env[`GIT_CONFIG_VALUE_${count}`]=`Authorization: Basic ${secrets[1]}`;
+  }
+  // cwd also controls npm's project config discovery. It is the private
+  // installation generation, not the potentially untrusted workspace.
+  const manager=new DefaultPackageManager({cwd:directory,agentDir:directory,settingsManager:settings});
+  process.chdir(directory);
+  await manager.installAndPersist(source);
+  const persisted=settings.getSettings();delete persisted.npmCommand;
+  if(localSource&&options.development)persisted.zelosLocalSource=localSource;
+  await writeFile(resolve(directory,'settings.json'),JSON.stringify(persisted));
+  return {development:!!(localSource&&options.development),...(localSource?{localSource}:{})};
+ }catch(error){let text=String(error.message||error);for(const secret of secrets)text=text.split(secret).join('[已隐藏]');throw Error(text);}
+ finally{process.chdir(previousCwd);if(credentialFile)await rm(credentialFile,{force:true});for(const key of Object.keys(process.env))if(!(key in saved))delete process.env[key];Object.assign(process.env,saved);}
+}

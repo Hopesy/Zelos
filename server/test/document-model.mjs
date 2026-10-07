@@ -28,7 +28,7 @@ export function documentModelTurn(input) {
     ["search_file", { path: path("xlsx"), query: "12800" }],
     ["read_file", { path: path("xlsx"), length: 12000 }],
     [
-      "write_file",
+      "write",
       {
         path: "资料核对报告.md",
         content:

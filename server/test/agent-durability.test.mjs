@@ -35,8 +35,35 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
     get sessionFile() { return manager.getSessionFile(); }, isStreaming: true, isIdle: true,
     steer: async text => offered.push(['steer', text]), followUp: async text => offered.push(['followUp', text]), clearQueue: () => {},
   });
-  const tasksFor = (database, agent) => new TasksService(database, { timeout: 5000 }, agent, {}, {}, {}, { reserve: async () => {}, record: async () => {} }, { notify: async () => {} }, {}, {});
+  const tasksFor = (database, agent) => new TasksService(database, { timeout: 5000 }, agent, {}, {}, {}, { reserve: async () => {}, record: async () => {} }, { notify: async () => {} }, {}, {}, { catalog: () => ({ commands: [] }) });
   try {
+    await t.test('long-running tasks and long answers have no retired task-wide cap; user cancellation still works', async t => {
+      const task = await newTask(), controller = new AbortController();
+      let release, started;
+      const entered = new Promise(resolve => { started = resolve; });
+      const answer = '长'.repeat(2 * 1024 * 1024 + 1);
+      const service = tasksFor(db, { run: async (_task, signal, emit) => {
+        await new Promise(resolve => { release = resolve; started(); });
+        signal.throwIfAborted();
+        await emit('delta', { text: answer });
+        return { outcome: 'completed' };
+      } });
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      try {
+        const running = service.execute(task, controller);
+        await entered;
+        t.mock.timers.tick(24 * 60 * 60 * 1000);
+        assert.equal(controller.signal.aborted, false);
+        release(); await running;
+      } finally { t.mock.timers.reset(); }
+      const saved = await db.one('SELECT status,output,error FROM tasks WHERE id=$1', [task.id]);
+      assert.equal(saved.status, 'completed'); assert.equal(saved.output, answer); assert.equal(saved.error, null);
+      const stopped = await newTask(), stop = new AbortController();
+      stop.abort(new Error('用户停止'));
+      await tasksFor(db, { run: async (_task, signal) => { signal.throwIfAborted(); } }).execute(stopped, stop);
+      const cancelled = await db.one('SELECT status,error FROM tasks WHERE id=$1', [stopped.id]);
+      assert.equal(cancelled.status, 'cancelled'); assert.equal(cancelled.error, '用户停止');
+    });
     await t.test('memory-only input is not acknowledged; a fresh runtime reconstructs its queue', async () => {
       const task = await newTask(), pending = await input(task), manager = SessionManager.inMemory(directory), offered = [];
       const session = sessionFor(manager, offered), queue = new AgentInputs(db, task.id, session);
@@ -66,7 +93,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       let cleared = 0; session.clearQueue = () => { cleared++; };
       const queue = new AgentInputs(db, task.id, session);
       assert.equal(await queue.offer(), false); assert.equal(offered.length, 0);
-      const prompt = await queue.next(); assert.match(prompt, new RegExp(pending.key)); assert.equal(cleared, 1);
+      const { text: prompt } = await queue.next(); assert.match(prompt, new RegExp(pending.key)); assert.equal(cleared, 1);
       manager.appendMessage({ role: 'user', content: prompt, timestamp: 1 }); manager.appendMessage(assistant);
       assert.equal(await queue.next(), undefined);
     });
@@ -83,7 +110,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       assert.deepEqual(await tasks.steer('owner', task.id, 'accepted', 'steer', key), { ok: true, pending: true });
       await tasks.steer('owner', task.id, 'accepted', 'steer', key);
       assert.equal((await db.rows('SELECT * FROM messages WHERE task_id=$1', [task.id])).length, 1);
-      const queue = new AgentInputs(db, task.id, sessionFor(native())); assert.match(await queue.next(), new RegExp(key));
+      const queue = new AgentInputs(db, task.id, sessionFor(native())); assert.match((await queue.next()).text, new RegExp(key));
     });
     await t.test('terminal-state transaction requeues an already accepted late input', async () => {
       const task = await newTask();

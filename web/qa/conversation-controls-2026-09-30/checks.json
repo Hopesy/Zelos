@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Approving the actual tool question resumes a new execution run within one existing reply and composer, preserving the draft.",
+    "Enter during execution does not send or pause; pause disables duplicate clicks, recovers after a request failure, and restores the send button without losing the draft.",
+    "Sending again reuses the same button, creates a new reply only for new user input, and returns to sending after normal completion; reloading keeps the same grouping."
+  ],
+  "errors": []
+}

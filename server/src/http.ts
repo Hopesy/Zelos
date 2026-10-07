@@ -98,24 +98,21 @@ async function distributionAddresses(
   });
   return resolved;
 }
-export async function remoteRequest(
+type RemoteOptions = {
+    method?: string; headers?: Record<string,string>; body?: string | Buffer;
+    signal?: AbortSignal; maxBytes?: number; redirects?: number; timeout?: number;
+};
+/** Pinned public DNS for each connection, with an idle timeout. The caller owns
+ * consumption/cancellation; no whole-response buffer or total stream deadline. */
+export async function remoteStream(
   value: string,
-  options: {
-    method?: string;
-    headers?: Record<string, string>;
-    body?: string | Buffer;
-    signal?: AbortSignal;
-    maxBytes?: number;
-    redirects?: number;
-    timeout?: number;
-  } = {},
-): Promise<RemoteResponse> {
+  options: RemoteOptions = {},
+): Promise<Omit<RemoteResponse,'body'> & {body:http.IncomingMessage}> {
   const url = remoteUrl(value),
     hostname = url.hostname.replace(/^\[|\]$/g, "");
-  const signal = AbortSignal.any([
-    AbortSignal.timeout(options.timeout || 20000),
-    ...(options.signal ? [options.signal] : []),
-  ]);
+  const controller=new AbortController(),signal = AbortSignal.any([controller.signal,...(options.signal ? [options.signal] : [])]);
+  const connectionTimer=setTimeout(()=>controller.abort(Error('远程连接超时')),options.timeout||20000);connectionTimer.unref();
+  try {
   signal.throwIfAborted();
   let addresses = await new Promise<{ address: string; family: number }[]>(
     (resolve, reject) => {
@@ -140,7 +137,7 @@ export async function remoteRequest(
   )
     throw new BadRequestException("禁止访问内部、保留或特殊网络地址");
   signal.throwIfAborted();
-  const result = await new Promise<RemoteResponse>((resolve, reject) => {
+  const result = await new Promise<Omit<RemoteResponse,'body'> & {body:http.IncomingMessage}>((resolve, reject) => {
     const req = (url.protocol === "https:" ? https : http).request(
       url,
       {
@@ -162,25 +159,16 @@ export async function remoteRequest(
         }) as any,
       },
       (res) => {
-        const chunks: Buffer[] = [];
-        let size = 0;
-        res.on("data", (chunk: Buffer) => {
-          size += chunk.length;
-          if (size > (options.maxBytes || 3 * 1024 * 1024))
-            res.destroy(new Error("远程内容超过大小限制"));
-          else chunks.push(chunk);
-        });
-        res.on("error", reject);
-        res.on("end", () =>
-          resolve({
+        res.on('error',()=>{});
+        resolve({
             status: res.statusCode || 0,
             headers: res.headers,
-            body: Buffer.concat(chunks),
+            body: res,
             url: url.toString(),
-          }),
-        );
+          });
       },
     );
+    req.setTimeout(options.timeout||20000,()=>req.destroy(Error('远程连接空闲超时')));
     req.on("error", reject);
     if (options.body) req.write(options.body);
     req.end();
@@ -190,9 +178,10 @@ export async function remoteRequest(
     result.headers.location &&
     (options.redirects || 0) > 0
   ) {
+    result.body.destroy();
     if ((options.method || "GET") !== "GET")
       throw new BadRequestException("带凭据的接口不跟随重定向");
-    return remoteRequest(new URL(result.headers.location, url).toString(), {
+    return remoteStream(new URL(result.headers.location, url).toString(), {
       ...options,
       headers: undefined,
       signal,
@@ -200,6 +189,13 @@ export async function remoteRequest(
     });
   }
   return result;
+  }finally{clearTimeout(connectionTimer);}
+}
+export async function remoteRequest(value:string,options:RemoteOptions={}):Promise<RemoteResponse>{
+ options={...options,signal:AbortSignal.any([AbortSignal.timeout(options.timeout||20000),...(options.signal?[options.signal]:[])])};
+ const result=await remoteStream(value,options),chunks:Buffer[]=[];let size=0;
+ try{for await(const chunk of result.body){size+=chunk.length;if(size>(options.maxBytes||3*1024*1024))throw Error('远程内容超过大小限制');chunks.push(chunk);}return {...result,body:Buffer.concat(chunks)};}
+ finally{result.body.destroy();}
 }
 export async function remoteJson(
   value: string,

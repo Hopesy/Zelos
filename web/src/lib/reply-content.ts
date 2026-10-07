@@ -12,7 +12,7 @@ export function replySegments(parts: TimelineEntry[], tools: Map<string, AgentTo
     if (part.tool) { addTool(part.tool); continue; }
     if (!part.frame) { result.push({ key: part.message.id, text: part.message.content }); continue; }
     const frame = part.frame;
-    if (frame.role === 'custom') { result.push({ key: frame.id, text: frame.blocks.filter(block => block.type === 'text').map(block => block.text || '').join(''), custom: frame.customType || '提示' }); continue; }
+    if (frame.role === 'custom') { result.push({ key: frame.id, frame, custom: frame.customType || '提示' }); continue; }
     for (const block of frame.blocks) {
       if (block.type === 'toolCall') addTool(frameTool(frame, block, tools));
       else result.push({ key: frame.id + ':' + block.index, frame: { ...frame, activeBlockIndex: activeFrameBlock(frame), blocks: [block] } });
@@ -27,7 +27,7 @@ export function replySegments(parts: TimelineEntry[], tools: Map<string, AgentTo
 export function splitReply(parts: TimelineEntry[]) {
   const last = parts.at(-1);
   if (!last || last.tool || last.message.role !== 'assistant' || last.frame?.incomplete || last.frame?.blocks.some(block => block.type === 'toolCall')) return { process: parts, answer: [] as TimelineEntry[] };
-  const text = last.persisted && last.message.content.trim() ? last.message.content : last.frame?.blocks.filter(block => block.type === 'text').map(block => block.text || '').join('') || last.message.content;
+  const text = last.persisted && last.message.content.trim() && !last.frame?.presentation ? last.message.content : last.frame?.blocks.filter(block => block.type === 'text').map(block => block.text || '').join('') || last.message.content;
   if (!text.trim()) return { process: parts, answer: [] as TimelineEntry[] };
   const process = parts.slice(0, -1);
   if (last.frame) {

@@ -1,0 +1,1564 @@
+{
+  "basis": "1.0.2",
+  "meaning": "Every inventoried declaration has an explicit audit disposition. Counts are not functional parity percentages or passing tests.",
+  "coverage": {
+    "ExtensionAPI": {
+      "registerCommand": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "appendEntry": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "setSessionName": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "getSessionName": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "setLabel": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "getActiveTools": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "getAllTools": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "setActiveTools": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "getCommands": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "getThinkingLevel": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "setThinkingLevel": {
+        "status": "mapped",
+        "reference": "plugin-worker/plugin-bridge; existing parity regressions"
+      },
+      "on": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "registerTool": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "registerFlag": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "getFlag": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "registerMessageRenderer": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "registerMarkdownTransformer": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "registerEntryRenderer": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "registerToolRenderer": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "sendMessage": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "sendUserMessage": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "exec": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "getSettings": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "setModel": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "getMcpServers": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "events": {
+        "status": "partial",
+        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+      },
+      "registerProvider": {
+        "status": "missing",
+        "reference": "B2/B3/C3"
+      },
+      "unregisterProvider": {
+        "status": "missing",
+        "reference": "B2/B3/C3"
+      },
+      "registerMcpServer": {
+        "status": "missing",
+        "reference": "B2/B3/C3"
+      },
+      "unregisterMcpServer": {
+        "status": "missing",
+        "reference": "B2/B3/C3"
+      },
+      "registerVirtualModel": {
+        "status": "missing",
+        "reference": "B2/B3/C3"
+      },
+      "unregisterVirtualModel": {
+        "status": "missing",
+        "reference": "B2/B3/C3"
+      },
+      "registerShortcut": {
+        "status": "product-boundary",
+        "reference": "D2: desktop keybinding contract not implemented"
+      }
+    },
+    "ExtensionUIContext": {
+      "select": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "confirm": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "input": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "notify": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "setStatus": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "setWorkingMessage": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "pasteToEditor": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "setEditorText": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "getEditorText": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "editor": {
+        "status": "mapped",
+        "reference": "agent-extension-ui and editor host; existing portable UI tests"
+      },
+      "setWidget": {
+        "status": "partial",
+        "reference": "D2: text-only widgets, no browser renderer protocol"
+      },
+      "addAutocompleteProvider": {
+        "status": "missing",
+        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+      },
+      "setWorkingVisible": {
+        "status": "missing",
+        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+      },
+      "setWorkingIndicator": {
+        "status": "missing",
+        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+      },
+      "setHiddenThinkingLabel": {
+        "status": "missing",
+        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+      },
+      "setTitle": {
+        "status": "missing",
+        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+      },
+      "getToolsExpanded": {
+        "status": "missing",
+        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+      },
+      "setToolsExpanded": {
+        "status": "missing",
+        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+      },
+      "onTerminalInput": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "setFooter": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "setHeader": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "custom": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "setEditorComponent": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "getEditorComponent": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "theme": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "getAllThemes": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "getTheme": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      },
+      "setTheme": {
+        "status": "product-boundary",
+        "reference": "D2: terminal factories and terminal themes need desktop counterparts"
+      }
+    },
+    "ExtensionContext": {
+      "cwd": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "sessionManager": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "model": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "thinkingLevel": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "abort": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "hasPendingMessages": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "getContextUsage": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "compact": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "getSystemPrompt": {
+        "status": "mapped",
+        "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
+      },
+      "ui": {
+        "status": "partial",
+        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+      },
+      "hasUI": {
+        "status": "partial",
+        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+      },
+      "modelRegistry": {
+        "status": "partial",
+        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+      },
+      "scopedModels": {
+        "status": "partial",
+        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+      },
+      "isIdle": {
+        "status": "partial",
+        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+      },
+      "signal": {
+        "status": "partial",
+        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+      },
+      "shutdown": {
+        "status": "partial",
+        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+      },
+      "mode": {
+        "status": "product-boundary",
+        "reference": "host identifies itself as rpc; project trust replaced by Zelos authorization"
+      },
+      "isProjectTrusted": {
+        "status": "product-boundary",
+        "reference": "host identifies itself as rpc; project trust replaced by Zelos authorization"
+      }
+    },
+    "ExtensionToolContext": {
+      "tools": {
+        "status": "missing",
+        "reference": "A3: worker ctx.tools is absent"
+      },
+      "executeTool": {
+        "status": "mapped",
+        "reference": "nested tool pipeline + cancellation regressions"
+      }
+    },
+    "ExtensionCommandContext": {
+      "getSystemPromptOptions": {
+        "status": "mapped",
+        "reference": "extension-session-actions, maintenance and reload regressions"
+      },
+      "waitForIdle": {
+        "status": "mapped",
+        "reference": "extension-session-actions, maintenance and reload regressions"
+      },
+      "newSession": {
+        "status": "mapped",
+        "reference": "extension-session-actions, maintenance and reload regressions"
+      },
+      "fork": {
+        "status": "mapped",
+        "reference": "extension-session-actions, maintenance and reload regressions"
+      },
+      "navigateTree": {
+        "status": "mapped",
+        "reference": "extension-session-actions, maintenance and reload regressions"
+      },
+      "switchSession": {
+        "status": "mapped",
+        "reference": "extension-session-actions, maintenance and reload regressions"
+      },
+      "reload": {
+        "status": "mapped",
+        "reference": "extension-session-actions, maintenance and reload regressions"
+      }
+    },
+    "ReplacedSessionContext": {
+      "sendMessage": {
+        "status": "mapped",
+        "reference": "replacement callback regression; general background caveat A1"
+      },
+      "sendUserMessage": {
+        "status": "mapped",
+        "reference": "replacement callback regression; general background caveat A1"
+      }
+    },
+    "ReadonlySessionManager": {
+      "getCwd": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getSessionDir": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getSessionId": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getSessionFile": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getLeafId": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getLeafEntry": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getEntry": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getLabel": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getBranch": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "buildContextEntries": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "buildSessionProjection": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getHeader": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getEntries": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getTree": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      },
+      "getSessionName": {
+        "status": "mapped",
+        "reference": "native SessionManager mirror; long-session caveat A6"
+      }
+    },
+    "ToolDefinition": {
+      "name": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "label": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "description": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "promptSnippet": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "promptGuidelines": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "parameters": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "constrainedSampling": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "prepareArguments": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "outputSchema": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "exposure": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "namespace": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "annotations": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "defaultActive": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "prepareLoadout": {
+        "status": "mapped",
+        "reference": "bridge manifest and native preparation hooks"
+      },
+      "executionMode": {
+        "status": "partial",
+        "reference": "A2/C1/C2/D2"
+      },
+      "execute": {
+        "status": "partial",
+        "reference": "A2/C1/C2/D2"
+      },
+      "renderShell": {
+        "status": "partial",
+        "reference": "A2/C1/C2/D2"
+      },
+      "renderCall": {
+        "status": "partial",
+        "reference": "A2/C1/C2/D2"
+      },
+      "renderResult": {
+        "status": "partial",
+        "reference": "A2/C1/C2/D2"
+      }
+    },
+    "ModelRegistry": {
+      "getAvailable": {
+        "status": "mapped",
+        "reference": "chat catalog snapshot only; F1 available/configured mismatch"
+      },
+      "find": {
+        "status": "mapped",
+        "reference": "chat catalog snapshot only; F1 available/configured mismatch"
+      },
+      "refresh": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getError": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getAll": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "findOfType": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "hasConfiguredAuth": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getProviderAuthStatus": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getProvider": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "stream": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "streamSimple": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "complete": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getModelsOfType": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getAvailableOfType": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getModelOfType": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "classify": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "generateImages": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getProviderDisplayName": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "isUsingOAuth": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "registerProvider": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "unregisterProvider": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "registerVirtualModel": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "unregisterVirtualModel": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getRegisteredProviderConfig": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getRegisteredNativeProvider": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getRegisteredProviderIds": {
+        "status": "missing",
+        "reference": "B1–B3/F2: host model broker/provider adapter required"
+      },
+      "getApiKeyAndHeaders": {
+        "status": "product-boundary",
+        "reference": "B1/F3: account-owned auth must stay on host; no raw credential export"
+      },
+      "getProviderAuth": {
+        "status": "product-boundary",
+        "reference": "B1/F3: account-owned auth must stay on host; no raw credential export"
+      },
+      "getApiKeyForProvider": {
+        "status": "product-boundary",
+        "reference": "B1/F3: account-owned auth must stay on host; no raw credential export"
+      }
+    },
+    "AgentSession": {
+      "agent": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "sessionManager": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "settingsManager": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "modelRuntime": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "subscribe": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "dispose": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "refreshContext": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "state": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "model": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "thinkingLevel": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "isStreaming": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "isIdle": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "systemPrompt": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "retryAttempt": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getActiveToolNames": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getCallableToolNames": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getAllTools": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getToolDefinition": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "setActiveToolsByName": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "isCompacting": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "messages": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "steeringMode": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "followUpMode": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "sessionFile": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "sessionId": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "sessionName": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "promptTemplates": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "prompt": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "steer": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "followUp": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "clearQueue": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "pendingMessageCount": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getSteeringMessages": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getFollowUpMessages": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "resourceLoader": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "abort": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "waitForIdle": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "setThinkingLevel": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "cycleThinkingLevel": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getAvailableThinkingLevels": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "supportsThinking": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "setSteeringMode": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "setFollowUpMode": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "compact": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "abortCompaction": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "abortBranchSummary": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "setAutoCompactionEnabled": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "autoCompactionEnabled": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "bindExtensions": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "reload": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "abortRetry": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "isRetrying": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "autoRetryEnabled": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "setAutoRetryEnabled": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "executeBash": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "recordBashResult": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "abortBash": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "isBashRunning": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "hasPendingBashMessages": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "setSessionName": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "navigateTree": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getUserMessagesForForking": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getContextUsage": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "exportToHtml": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "exportToJsonl": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "getLastAssistantText": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "createReplacedSessionContext": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "hasExtensionHandlers": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "extensionRunner": {
+        "status": "mapped",
+        "reference": "native engine and existing session/input/navigation/export regressions"
+      },
+      "sendCustomMessage": {
+        "status": "partial",
+        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+      },
+      "sendUserMessage": {
+        "status": "partial",
+        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+      },
+      "setModel": {
+        "status": "partial",
+        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+      },
+      "cycleModel": {
+        "status": "partial",
+        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+      },
+      "getSessionStats": {
+        "status": "partial",
+        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+      },
+      "cacheWarmingStatus": {
+        "status": "partial",
+        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+      },
+      "setCacheWarmingMode": {
+        "status": "mapped",
+        "reference": "cache warming config/ledger implemented; status UI G1 pending"
+      },
+      "routedModel": {
+        "status": "missing",
+        "reference": "B3/F1: host routes and scoped-model configuration absent"
+      },
+      "scopedModels": {
+        "status": "missing",
+        "reference": "B3/F1: host routes and scoped-model configuration absent"
+      },
+      "setScopedModels": {
+        "status": "missing",
+        "reference": "B3/F1: host routes and scoped-model configuration absent"
+      },
+      "summarizeForBugReport": {
+        "status": "product-boundary",
+        "reference": "Pi-specific reporting service outside Zelos scope"
+      }
+    },
+    "Settings": {
+      "defaultProvider": {
+        "status": "mapped",
+        "reference": "desktop settings, conversation state and resource loader"
+      },
+      "defaultModel": {
+        "status": "mapped",
+        "reference": "desktop settings, conversation state and resource loader"
+      },
+      "defaultThinkingLevel": {
+        "status": "mapped",
+        "reference": "desktop settings, conversation state and resource loader"
+      },
+      "steeringMode": {
+        "status": "mapped",
+        "reference": "desktop settings, conversation state and resource loader"
+      },
+      "followUpMode": {
+        "status": "mapped",
+        "reference": "desktop settings, conversation state and resource loader"
+      },
+      "skills": {
+        "status": "mapped",
+        "reference": "desktop settings, conversation state and resource loader"
+      },
+      "prompts": {
+        "status": "mapped",
+        "reference": "desktop settings, conversation state and resource loader"
+      },
+      "cacheWarming": {
+        "status": "mapped",
+        "reference": "desktop settings, conversation state and resource loader"
+      },
+      "compaction": {
+        "status": "partial",
+        "reference": "C2/D3/E2/F4: only a subset mapped"
+      },
+      "branchSummary": {
+        "status": "partial",
+        "reference": "C2/D3/E2/F4: only a subset mapped"
+      },
+      "retry": {
+        "status": "partial",
+        "reference": "C2/D3/E2/F4: only a subset mapped"
+      },
+      "images": {
+        "status": "partial",
+        "reference": "C2/D3/E2/F4: only a subset mapped"
+      },
+      "packages": {
+        "status": "partial",
+        "reference": "C2/D3/E2/F4: only a subset mapped"
+      },
+      "extensions": {
+        "status": "partial",
+        "reference": "C2/D3/E2/F4: only a subset mapped"
+      },
+      "codemode": {
+        "status": "partial",
+        "reference": "C2/D3/E2/F4: only a subset mapped"
+      },
+      "markdown": {
+        "status": "partial",
+        "reference": "C2/D3/E2/F4: only a subset mapped"
+      },
+      "modelThinkingLevels": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "transport": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "showCacheMissNotices": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "shellPath": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "shellCommandPrefix": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "npmCommand": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "enabledModels": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "defaultTools": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "thinkingBudgets": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "httpProxy": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "httpIdleTimeoutMs": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "websocketConnectTimeoutMs": {
+        "status": "missing",
+        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+      },
+      "lastChangelogVersion": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "theme": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "hideThinkingBlock": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "externalEditor": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "quietStartup": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "defaultProjectTrust": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "collapseChangelog": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "enableInstallTelemetry": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "enableAnalytics": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "trackingId": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "deviceId": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "themes": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "enableSkillCommands": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "terminal": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "doubleEscapeAction": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "treeFilterMode": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "editorPaddingX": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "outputPad": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "autocompleteMaxVisible": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "showHardwareCursor": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "warnings": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "sessionDir": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "tuiMode": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "fullscreenExitOutput": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "fullscreenScrollbar": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "fullscreenCopyOnSelect": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      },
+      "fullscreenWheelScrollLines": {
+        "status": "product-boundary",
+        "reference": "desktop UI, account storage, authorization, release and telemetry policy"
+      }
+    },
+    "CompactionSettings": {
+      "enabled": {
+        "status": "mapped",
+        "reference": "native compaction toggle"
+      },
+      "reserveTokens": {
+        "status": "missing",
+        "reference": "F4: hardcoded or not mapped"
+      },
+      "keepRecentTokens": {
+        "status": "missing",
+        "reference": "F4: hardcoded or not mapped"
+      },
+      "modelOverrides": {
+        "status": "missing",
+        "reference": "F4: hardcoded or not mapped"
+      }
+    },
+    "BranchSummarySettings": {
+      "reserveTokens": {
+        "status": "missing",
+        "reference": "F4: use SDK defaults; UI separately chooses summary"
+      },
+      "skipPrompt": {
+        "status": "product-boundary",
+        "reference": "desktop navigation confirmation behavior"
+      }
+    },
+    "RetrySettings": {
+      "enabled": {
+        "status": "mapped",
+        "reference": "agent policy"
+      },
+      "maxRetries": {
+        "status": "mapped",
+        "reference": "agent policy"
+      },
+      "baseDelayMs": {
+        "status": "partial",
+        "reference": "F4: host fixed values"
+      },
+      "maxAgentDelayMs": {
+        "status": "partial",
+        "reference": "F4: host fixed values"
+      },
+      "provider": {
+        "status": "partial",
+        "reference": "F4: host fixed values"
+      }
+    },
+    "ProviderRetrySettings": {
+      "timeoutMs": {
+        "status": "partial",
+        "reference": "F4: fixed timeout/backoff and retries=0"
+      },
+      "maxRetries": {
+        "status": "partial",
+        "reference": "F4: fixed timeout/backoff and retries=0"
+      },
+      "maxRetryDelayMs": {
+        "status": "partial",
+        "reference": "F4: fixed timeout/backoff and retries=0"
+      }
+    },
+    "ImageSettings": {
+      "autoResize": {
+        "status": "product-boundary",
+        "reference": "D3: fixed resize and model vision toggle"
+      },
+      "blockImages": {
+        "status": "product-boundary",
+        "reference": "D3: fixed resize and model vision toggle"
+      }
+    },
+    "ThinkingBudgetsSettings": {
+      "minimal": {
+        "status": "missing",
+        "reference": "F4: thought effort exists; numeric budgets have no config"
+      },
+      "low": {
+        "status": "missing",
+        "reference": "F4: thought effort exists; numeric budgets have no config"
+      },
+      "medium": {
+        "status": "missing",
+        "reference": "F4: thought effort exists; numeric budgets have no config"
+      },
+      "high": {
+        "status": "missing",
+        "reference": "F4: thought effort exists; numeric budgets have no config"
+      }
+    },
+    "CodemodeSettings": {
+      "mode": {
+        "status": "missing",
+        "reference": "C6: always on; inline budget default"
+      },
+      "inlineBudget": {
+        "status": "missing",
+        "reference": "C6: always on; inline budget default"
+      }
+    },
+    "extensionEvents": {
+      "session_start": {
+        "status": "partial",
+        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+      },
+      "session_shutdown": {
+        "status": "partial",
+        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+      },
+      "mcp_servers_change": {
+        "status": "partial",
+        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+      },
+      "agent_before_settle": {
+        "status": "partial",
+        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+      },
+      "turn_end": {
+        "status": "partial",
+        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+      },
+      "project_trust": {
+        "status": "product-boundary",
+        "reference": "host authorization replaces native trust resolver"
+      },
+      "before_provider_request": {
+        "status": "missing",
+        "reference": "B4: filtered from worker bridge"
+      },
+      "before_provider_headers": {
+        "status": "missing",
+        "reference": "B4: filtered from worker bridge"
+      },
+      "resources_discover": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "session_info_changed": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "session_before_switch": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "session_before_fork": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "session_before_compact": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "session_compact": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "session_compact_failed": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "session_before_tree": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "session_tree": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "context": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "context_with_system": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "cache_warming_decision": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "after_provider_response": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "provider_stream_event": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "before_agent_start": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "agent_start": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "agent_end": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "agent_settled": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "ui_prompt_start": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "ui_prompt_end": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "turn_start": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "message_start": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "message_update": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "message_end": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "tool_execution_start": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "tool_execution_update": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "tool_execution_end": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "model_select": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "thinking_level_select": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "tool_call": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "tool_result": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "user_bash": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      },
+      "input": {
+        "status": "mapped",
+        "reference": "native runner plus bridge; source-mapped, not every event newly E2E-tested"
+      }
+    },
+    "builtInCommands": {
+      "settings": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "model": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "tree": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "thinking": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "export": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "import": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "copy": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "name": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "fork": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "clone": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "login": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "logout": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "new": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "compact": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "resume": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "reload": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "quit": {
+        "status": "mapped",
+        "reference": "desktop command or equivalent UI action; exact spelling not required"
+      },
+      "session": {
+        "status": "partial",
+        "reference": "G1: stats exist but cache diagnostics incomplete"
+      },
+      "scoped-models": {
+        "status": "missing",
+        "reference": "F1"
+      },
+      "share": {
+        "status": "product-boundary",
+        "reference": "desktop product boundary; do not reintroduce removed pages"
+      },
+      "bug": {
+        "status": "product-boundary",
+        "reference": "desktop product boundary; do not reintroduce removed pages"
+      },
+      "changelog": {
+        "status": "product-boundary",
+        "reference": "desktop product boundary; do not reintroduce removed pages"
+      },
+      "hotkeys": {
+        "status": "product-boundary",
+        "reference": "desktop product boundary; do not reintroduce removed pages"
+      },
+      "trust": {
+        "status": "product-boundary",
+        "reference": "desktop product boundary; do not reintroduce removed pages"
+      }
+    },
+    "builtInExtensions": {
+      "mcp": {
+        "status": "partial",
+        "reference": "C3–C6: native extensions with custom transport/execution adapter"
+      },
+      "codemode": {
+        "status": "partial",
+        "reference": "C3–C6: native extensions with custom transport/execution adapter"
+      },
+      "tool-search": {
+        "status": "mapped",
+        "reference": "native tool search"
+      },
+      "llama.cpp": {
+        "status": "missing",
+        "reference": "F5"
+      }
+    }
+  }
+}

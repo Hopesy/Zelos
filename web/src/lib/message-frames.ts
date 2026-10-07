@@ -1,7 +1,8 @@
 import type { AgentToolView, Diagnostic } from './agent-types.ts';
 import { isInternalTool, toolKey, toolLabel } from './agent-tools.ts';
-export type MessageBlock = { index: number; type: 'text' | 'thinking' | 'toolCall'; text?: string; id?: string; name?: string; input?: Diagnostic; unavailable?: boolean; truncated?: boolean };
-export type MessageFrame = { id: string; runId: string; startedAt: number; role: string; customType?: string; blocks: MessageBlock[]; final: boolean; stopReason?: string; incomplete?: boolean; truncated?: boolean; version?: number; recovering?: boolean; activeBlockIndex?: number | null };
+export type MessageBlock = { index: number; type: 'text' | 'thinking' | 'toolCall' | 'image'; text?: string; id?: string; name?: string; input?: Diagnostic; unavailable?: boolean; truncated?: boolean; fileId?:string; mimeType?:string; pending?:boolean; error?:string };
+export type MessageFrame = { id: string; runId: string; startedAt: number; role: string; customType?: string; blocks: MessageBlock[]; final: boolean; stopReason?: string; incomplete?: boolean; truncated?: boolean; version?: number; recovering?: boolean; activeBlockIndex?: number | null; retryStatus?: string;
+ presentation?:{version:number;blocks:MessageBlock[];card?:{title:string;text?:string;expanded?:string}};card?:{title:string;text?:string;expanded?:string} };
 // Presentation fragments must keep the original streaming position even when
 // they contain only a reasoning block from an earlier part of the message.
 export function activeFrameBlock(frame: MessageFrame): number | null {
@@ -15,7 +16,14 @@ export function messageFrames(events: { type: string; data: any }[]) {
   for (let index = cache.length; index < events.length; index++) {
     const event = events[index]!, data = event.data;
     if (!data?.id) continue;
+    if (event.type === 'agent_recovery') for (const id of data.messageIds || []) {
+      const frame = cache.frames.get(id);
+      if (frame && frame.runId === data.runId && frame.stopReason === 'error') cache.frames.set(id, { ...frame, retryStatus: data.status });
+    }
     if (event.type === 'message_frame') cache.frames.set(data.id, data);
+    if(event.type==='message_presentation'){
+      const frame=cache.frames.get(data.id);if(frame&&frame.runId===data.runId&&frame.version===data.version)cache.frames.set(data.id,{...frame,presentation:data});
+    }
     if (event.type === 'message_patch') {
       const previous = cache.frames.get(data.id);
       if (!previous || (previous.version || 0) >= data.version) continue;
@@ -30,7 +38,8 @@ export function messageFrames(events: { type: string; data: any }[]) {
     }
   }
   cache.length = events.length; cache.last = events.at(-1); frameCache.set(events, cache);
-  return new Map(cache.frames);
+  return new Map([...cache.frames].map(([id,frame])=>[id,frame.presentation && frame.presentation.version===frame.version?{...frame,card:frame.presentation!.card,
+    blocks:frame.blocks.map(block=>frame.presentation!.blocks.find(item=>item.index===block.index)||block)}:frame]));
 }
 type Message = { id: string; role: string; content: string; created?: string };
 export type TimelineEntry = { message: Message; frame?: MessageFrame; tool?: AgentToolView; persisted: boolean; time: number };
@@ -59,7 +68,7 @@ export function conversationTimeline(messages: Message[], events: { type: string
   for (const frame of frames.values()) if (!saved.has(frame.id) && (!frame.final || frame.blocks.length)) entries.push({ message: { id: frame.id, role: frame.role, content: frame.blocks.filter(block => block.type === 'text').map(block => block.text || '').join('') }, frame, persisted: false, time: frame.startedAt });
   // Older sessions may have tool events without message frames. Retain their
   // details in the chronological stream instead of dropping or grouping them.
-  for (const tool of tools.values()) if (!linked.has(tool.id)) entries.push({ message: { id: `tool-${tool.id}`, role: 'tool', content: '' }, tool, persisted: false, time: tool.startedAt || entries.at(-1)?.time || 0 });
+  for (const tool of tools.values()) if (!linked.has(tool.id) && !(tool.parentToolCallId && tools.has(toolKey(tool.runId, tool.parentToolCallId)))) entries.push({ message: { id: `tool-${tool.id}`, role: 'tool', content: '' }, tool, persisted: false, time: tool.startedAt || entries.at(-1)?.time || 0 });
   return entries.sort((a,b) => a.time - b.time);
 }
 
@@ -99,7 +108,7 @@ export function conversationTurns(messages: Message[], events: { type: string; d
       return [{ ...entry, frame: { ...frame, activeBlockIndex: activeFrameBlock(frame), blocks } }];
     });
     if (turn.message.role === 'assistant') {
-      turn.message.content = turn.parts.map(entry => entry.persisted && entry.message.content.trim() ? entry.message.content : entry.frame
+      turn.message.content = turn.parts.filter(entry => !entry.frame?.retryStatus).map(entry => entry.persisted && entry.message.content.trim() ? entry.message.content : entry.frame
         ? entry.frame.blocks.filter(block => block.type === 'text').map(block => block.text || '').join('')
         : entry.message.content).filter(text => text.trim()).join('\n\n');
     }

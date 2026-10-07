@@ -1,0 +1,102 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {mkdtemp,mkdir,readFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join,relative,resolve,isAbsolute} from 'node:path';import {randomUUID} from 'node:crypto';import {setTimeout as delay} from 'node:timers/promises';import {spawn} from 'node:child_process';import {once} from 'node:events';
+
+test('delegated tasks use real Pi sessions, inline permissions, isolated context and cancellation',{timeout:120000},async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'zelos-subtasks-')),requests=[],parallel=[];let activeParallel=0,maxParallel=0;
+ const model=createServer(async(req,res)=>{
+  let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);requests.push(body);
+  const user=body.messages.find(m=>m.role==='user')?.content,initial=typeof user==='string'?user:JSON.stringify(user),tools=body.messages.filter(m=>m.role==='tool');
+  const respond=(name,args,text)=>{if(res.destroyed)return;const delta=name?{role:'assistant',tool_calls:[{index:0,id:randomUUID(),type:'function',function:{name,arguments:JSON.stringify(args)}}]}:{role:'assistant',content:text};res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta,finish_reason:name?'tool_calls':'stop'}],usage:{prompt_tokens:50,completion_tokens:10,total_tokens:60}})}\n\ndata: [DONE]\n\n`);};
+  const finish=()=>respond('finish_task',{outcome:'completed',summary:'已核验子任务结果',checks:[{label:'实际执行',passed:true,evidence:'工具结果已返回'}]});
+  if(initial.includes('PARENT_SEQUENTIAL')){
+   if(!tools.length)return respond('delegate_tasks',{mode:'sequential',tasks:[{title:'生成文件',prompt:'CHILD_WRITE'},{title:'核对要求',prompt:'CHILD_QUESTION',readOnly:true}]});
+   if(tools.length===1)return finish();return respond(null,null,'父任务已汇总两个子任务结果。');
+  }
+  if(initial.includes('PARENT_PARALLEL')){
+   if(!tools.length)return respond('delegate_tasks',{mode:'parallel',tasks:[{title:'研究甲',prompt:'CHILD_PARALLEL_A',readOnly:true},{title:'研究乙',prompt:'CHILD_PARALLEL_B',readOnly:true}]});
+   if(tools.length===1)return finish();return respond(null,null,'并行研究已完成。');
+  }
+  if(initial.includes('PARENT_CANCEL')){
+   if(!tools.length)return respond('delegate_tasks',{mode:'sequential',tasks:[{title:'等待中的子任务',prompt:'CHILD_SLOW',readOnly:true},{title:'尚未派发',prompt:'NEVER_DISPATCH',readOnly:true}]});
+   return respond(null,null,'停止。');
+  }
+  if(initial.includes('PARENT_FAILURE')){
+   if(!tools.length)return respond('delegate_tasks',{mode:'sequential',tasks:[{title:'缺少条件',prompt:'CHILD_FAILURE'}]});
+   if(tools.length===1)return finish();return respond(null,null,'不能把未完成的子任务宣称为全部完成。');
+  }
+  assert.ok(!body.tools.some(tool=>tool.function.name==='delegate_tasks'),'child must not recursively delegate');
+  assert.doesNotMatch(JSON.stringify(body),/PARENT_PRIVATE/,'child must not inherit the parent conversation');
+  if(initial.includes('CHILD_WRITE')){if(!tools.length)return respond('write',{path:'child.txt',content:'written by child'});if(tools.length===1)return finish();return respond(null,null,'文件已写入并核验。');}
+  if(initial.includes('CHILD_QUESTION')){if(!tools.length)return respond('ask_user',{title:'子任务需要确认的颜色？',options:['蓝色','绿色']});return respond(null,null,'已收到颜色选择。');}
+  if(initial.includes('CHILD_PARALLEL')){
+   assert.ok(body.tools.filter(tool=>['write','bash','powershell','mcp_call'].includes(tool.function.name)).length===0,'parallel workers must have readonly tool catalogs');
+   activeParallel++;maxParallel=Math.max(maxParallel,activeParallel);parallel.push(()=>{activeParallel--;respond(null,null,'独立研究完成。');});if(parallel.length===2){for(const done of parallel.splice(0))done();}return;
+  }
+  if(initial.includes('CHILD_SLOW')){req.on('close',()=>{});return;}
+  if(initial.includes('CHILD_FAILURE')){if(!tools.length)return respond('finish_task',{outcome:'blocked',summary:'测试缺少必要条件',checks:[{label:'必要条件',passed:false,evidence:'暂不具备'}]});return respond(null,null,'缺少必要条件，尚未完成。');}
+  respond(null,null,'完成。');
+ });await new Promise(done=>model.listen(0,'127.0.0.1',done));
+ Object.assign(process.env,{DATA_DIR:join(directory,'data'),DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'subtask-secret',AGENT_BASE_URL:`http://127.0.0.1:${model.address().port}/v1`});
+ const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{TasksService}=await import('../dist/tasks.js'),{taskWorkspaceRoot}=await import('../dist/workspace-catalog.js');
+ // Exercise the real inline permission path with a protected file write,
+ // without requiring Docker/network side effects for the fixture.
+ const {permissionTools}=await import('../dist/tool-permissions.js');permissionTools.write='写入受保护的验收文件';
+ let app=await createApp(true),server=app.getHttpAdapter().getInstance(),db=app.get(Database),tasks=app.get(TasksService),cookie,worker;
+ await app.listen(0,'127.0.0.1');const origin=await app.getUrl();
+ const api=async(method,path,payload,expected=200,auth=cookie)=>{const r=await server.inject({method,url:'/api'+path,payload,headers:auth?{cookie:auth}:{}});assert.equal(r.statusCode,expected,r.body.slice(0,1000));return r;};
+ const wait=async(fn)=>{for(let n=0;n<1200;n++){const result=await fn();if(result)return result;await delay(25);}throw Error('Timed out');};
+ const children=async id=>(await api('GET',`/tasks/${id}/subtasks`)).json();
+ const settled=id=>wait(async()=>{const value=(await api('GET','/tasks/'+id)).json();return !['queued','running'].includes(value.status)&&value;});
+ try{
+  const account=await api('POST','/auth/register',{email:'subtasks@test.example',password:'Subtasks-test-2026',name:'Subtasks'},201);cookie=account.headers['set-cookie'].split(';')[0];const owner=account.json().id;
+  const other=await api('POST','/auth/register',{email:'other-subtasks@test.example',password:'Subtasks-test-2026',name:'Other'},201,''),otherCookie=other.headers['set-cookie'].split(';')[0];
+  const {DeviceExecution}=await import('../dist/device-execution.js'),devices=app.get(DeviceExecution),device=await devices.register(owner,{name:'Subtasks local',platform:process.platform}),workspace=await devices.bind(owner,device.id,{id:randomUUID(),name:'Subtasks local'}),local=join(directory,'workspace');await mkdir(local);
+  worker=spawn(process.execPath,[resolve('dist/executor/worker.js')],{stdio:['ignore','ignore','pipe','ipc'],windowsHide:true,env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}});worker.stderr.resume();worker.send({type:'start',settings:{origin,token:device.token,stateDir:join(directory,'state'),grants:[{id:workspace.id,root:local,name:'Subtasks local'}]}});await wait(()=>devices.online(device.id));
+  for(const target of ['cloud','local'])await t.test(target+' sequential children preserve inline permission and question flow, usage and durable results',async()=>{
+   const parent=(await api('POST','/tasks',{prompt:'PARENT_SEQUENTIAL PARENT_PRIVATE',permissionMode:'default',workspaceId:target==='local'?workspace.id:undefined},201)).json();
+   const pending=await wait(async()=> (await children(parent.id)).find(child=>child.question?.kind==='permission'));
+   assert.equal(pending.question.tool,'write');await api('GET',`/tasks/${parent.id}/subtasks`,undefined,404,otherCookie);await api('GET','/tasks/'+pending.id,undefined,404,otherCookie);
+   await api('POST',`/tasks/${pending.id}/answer`,{questionId:pending.question.id,answer:'允许本次操作'},201);
+   const question=await wait(async()=> (await children(parent.id)).find(child=>child.status==='waiting'&&child.question));
+   await api('POST',`/tasks/${question.id}/messages`,{prompt:'不能解除只读',permissionMode:'full'},409);
+   await api('POST',`/tasks/${question.id}/answer`,{questionId:question.question.id,answer:'蓝色'},201);
+   const done=await settled(parent.id);assert.equal(done.status,'completed',done.error||done.agent_state?.summary);const list=await children(parent.id);assert.equal(list.length,2);assert.ok(list.every(c=>c.status==='completed'));
+   assert.equal(await readFile(join(target==='local'?local:taskWorkspaceRoot(process.env.DATA_DIR,{...parent,owner_id:owner}),'child.txt'),'utf8'),'written by child');
+   const paths=await db.rows('SELECT session_path FROM tasks WHERE id=$1 OR parent_task_id=$1',[parent.id]);assert.equal(new Set(paths.map(r=>r.session_path)).size,3);
+   for(const child of list)assert.ok((await db.rows('SELECT * FROM usage_entries WHERE resource_id=$1',[child.id])).length>0);
+   assert.ok(!(await api('GET','/tasks')).json().some(row=>row.parent_task_id),'nested records do not clutter the main list');
+   const before=requests.length,stored=await db.one('SELECT * FROM tasks WHERE id=$1',[parent.id]),nativeChildren=await db.rows('SELECT * FROM tasks WHERE parent_task_id=$1 ORDER BY subtask_index',[parent.id]);
+   await db.query("UPDATE tasks SET status='running' WHERE id=$1",[parent.id]);
+   try{const replay=await tasks.delegate(stored,nativeChildren[0].parent_tool_call_id,{mode:'sequential',tasks:nativeChildren.map(child=>{const {mode,...spec}=child.subtask_spec;return spec;})},new AbortController().signal);assert.equal(replay.length,2);assert.equal(requests.length,before);}
+   finally{await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[parent.id]);}
+  });
+  await t.test('readonly child model requests actually overlap and stay isolated',async()=>{
+   const parent=(await api('POST','/tasks',{prompt:'PARENT_PARALLEL PARENT_PRIVATE',permissionMode:'full'},201)).json(),done=await settled(parent.id);assert.equal(done.status,'completed',done.error||done.agent_state?.summary);assert.equal(maxParallel,2);assert.ok((await children(parent.id)).every(child=>child.permission_mode==='plan'));
+  });
+  await t.test('cancelling the parent cancels active and undispatched children',async()=>{
+   const parent=(await api('POST','/tasks',{prompt:'PARENT_CANCEL',permissionMode:'full'},201)).json();await wait(()=>requests.some(body=>JSON.stringify(body.messages).includes('CHILD_SLOW')));
+   await api('POST',`/tasks/${parent.id}/cancel`,{},201);assert.equal((await settled(parent.id)).status,'cancelled');const list=await children(parent.id);assert.equal(list.length,2);assert.ok(list.every(child=>child.status==='cancelled'),JSON.stringify(list));assert.ok(!requests.some(body=>body.messages.some(m=>m.role==='user'&&JSON.stringify(m.content).includes('NEVER_DISPATCH'))));
+  });
+  await t.test('parent verification refuses incomplete children even if the model tries to claim success',async()=>{
+   const parent=(await api('POST','/tasks',{prompt:'PARENT_FAILURE',permissionMode:'full'},201)).json(),done=await settled(parent.id);
+   assert.equal(done.status,'blocked');assert.equal((await children(parent.id))[0].status,'blocked');
+   assert.ok(done.events.some(event=>event.type==='tool_end'&&event.data.name==='finish_task'&&event.data.error&&event.data.output.text.includes('子任务尚未全部完成')));
+  });
+  await t.test('restart never dispatches abandoned children and encrypted backup preserves parent links',async()=>{
+   const deviceExit=once(worker,'exit');worker.kill();await deviceExit;
+   await app.close();const parent= randomUUID(),child=randomUUID();
+   // Seed the crash state using an offline DB, after the scheduler has stopped.
+   const {Config}=await import('../dist/config.js'),offline=new Database(new Config());await offline.onModuleInit();
+   await offline.query("INSERT INTO tasks(id,owner_id,title,prompt,status) VALUES($1,$2,'Interrupted parent','PARENT_CRASH','running')",[parent,owner]);
+   await offline.query("INSERT INTO tasks(id,owner_id,parent_task_id,title,prompt,status) VALUES($1,$2,$3,'Undispatched child','NEVER_DISPATCH','queued')",[child,owner,parent]);await offline.onApplicationShutdown();
+   const {createBackup,restoreBackup}=await import('../dist/backup.js'),archive=await createBackup(process.env.DATA_DIR,'','Subtask-backup-2026');
+   app=await createApp(true);db=app.get(Database);await delay(500);assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[child])).status,'interrupted');await app.close();
+   process.env.DATA_DIR=join(directory,'restored');await restoreBackup(archive,'Subtask-backup-2026',process.env.DATA_DIR,'');app=await createApp(true);server=app.getHttpAdapter().getInstance();db=app.get(Database);tasks=app.get(TasksService);
+   assert.equal((await db.one('SELECT parent_task_id,status FROM tasks WHERE id=$1',[child])).parent_task_id,parent);
+   assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[child])).status,'interrupted');
+   assert.ok(!requests.some(body=>body.messages.some(m=>m.role==='user'&&JSON.stringify(m.content).includes('NEVER_DISPATCH'))));
+   const login=await api('POST','/auth/login',{email:'subtasks@test.example',password:'Subtasks-test-2026'},201,'');cookie=login.headers['set-cookie'].split(';')[0];
+   const saved=await db.one("SELECT id FROM tasks WHERE prompt='PARENT_SEQUENTIAL PARENT_PRIVATE' AND parent_task_id IS NULL ORDER BY created LIMIT 1");assert.equal((await children(saved.id)).length,2);
+   await api('DELETE','/tasks/'+saved.id);assert.equal((await db.rows('SELECT id FROM tasks WHERE parent_task_id=$1',[saved.id])).length,0);
+  });
+ }finally{if(worker&&worker.exitCode===null&&!worker.signalCode){const exited=once(worker,'exit');worker.kill();await exited;}await app.close();delete permissionTools.write;model.closeAllConnections();await new Promise(done=>model.close(done));const inside=relative(resolve(tmpdir()),resolve(directory));assert.ok(inside.startsWith('zelos-subtasks-')&&!inside.startsWith('..')&&!isAbsolute(inside));await rm(directory,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
+});

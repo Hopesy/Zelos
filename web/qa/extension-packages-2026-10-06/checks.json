@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "The package list shows source and resource counts, and enabling uses the scoped authenticated API.",
+    "The narrow dark view remains readable, inline removal cleans the package and persists across reload."
+  ],
+  "errors": []
+}

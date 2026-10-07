@@ -23,6 +23,9 @@ type Summary = {
   cache_unknown_tokens: string;
   known_input_tokens: string;
   legacy_cache_calls: number;
+  estimated_cost_usd: string|null;
+  unpriced_calls: number;
+  warming_calls: number;
   trend: TrendPoint[];
   bucket: string;
   models: Model[];
@@ -32,6 +35,8 @@ type Summary = {
     input_tokens: string;
     output_tokens: string;
     cache_tokens: string;
+    estimated_cost_usd: string|null;
+    unpriced_calls: number;
   })[];
 };
 type UsageEntry = Model & {
@@ -41,6 +46,9 @@ type UsageEntry = Model & {
   cache_tokens: string;
   cache_read_tokens: string | null;
   cache_write_tokens: string | null;
+  estimated_cost_usd: string|null;
+  price_source: string|null;
+  purpose: string|null;
   created: string;
 };
 const zelos = useZelos();
@@ -94,6 +102,7 @@ const total = computed(
     Number(usage.value?.cache_tokens || 0),
 );
 const number = (value: unknown) => Number(value || 0).toLocaleString("zh-CN");
+const money = (value:string|null|undefined) => value == null ? '未知' : new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:6}).format(Number(value));
 const totalFor = (entry: UsageEntry) =>
   Number(entry.input_tokens) +
   Number(entry.output_tokens) +
@@ -385,8 +394,9 @@ function changePage(delta: number) {
         <Icon
           name="Info"
           :size="13"
-        />用量以模型实际返回为准，包含对话与上下文整理，不含独立媒体服务费用。
+        />用量包含对话、上下文整理和缓存预热。费用按调用时单价计算，实际扣费以服务商账单为准。
       </p>
+      <div class="usage-cost"><span>参考费用 <b>{{ money(usage?.estimated_cost_usd) }}</b></span><small v-if="usage?.unpriced_calls">{{ usage.unpriced_calls }} 次调用价格未知</small><small v-if="usage?.warming_calls">含 {{ usage.warming_calls }} 次缓存预热</small></div>
       <UsageTrend
         :points="usage?.trend || []"
         :bucket="usage?.bucket || 'day'"
@@ -503,6 +513,7 @@ function changePage(delta: number) {
                 <th>输出</th>
                 <th>缓存</th>
                 <th>总 Token</th>
+                <th>参考费用</th>
               </tr>
             </thead>
             <tbody>
@@ -550,6 +561,7 @@ function changePage(delta: number) {
                 <td>
                   <b>{{ number(totalFor(entry)) }}</b>
                 </td>
+                <td :title="entry.price_source === 'custom' ? '按自定义单价计算' : entry.price_source === 'catalog' ? '按模型目录价格计算' : '缺少调用时单价'"><b>{{ money(entry.estimated_cost_usd) }}</b><small v-if="entry.purpose === 'cache_warm'" class="usage-cache-cell">缓存预热</small></td>
               </tr>
             </tbody>
           </table>
@@ -586,6 +598,7 @@ function changePage(delta: number) {
   </section>
 </template>
 <style scoped>
+.usage-cost { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--wb-secondary); margin:0 0 14px; }.usage-cost b { margin-left:6px; color:var(--wb-text); font-variant-numeric:tabular-nums; }.usage-cost small { color:var(--wb-tertiary); font-size:11px; }
 .usage-page {
   min-width: 0;
   color: var(--wb-text);

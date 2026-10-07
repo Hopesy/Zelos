@@ -1,12 +1,18 @@
-// One isolated official MCP client per task/run/server. The parent supplies
+// One isolated official MCP client per conversation/server. The parent supplies
 // only explicit connection settings and a sanitized environment.
 import { lookup } from "node:dns";
+import {resolve} from 'node:path';
 import { Agent, fetch as httpFetch } from "undici";
 import ipaddr from "ipaddr.js";
-import { McpClient, StdioTransport, StreamableHttpTransport, toLlmContent } from "@earendil-works/pi-mcp";
+import { McpClient, McpAuthRequiredError, StdioTransport, StreamableHttpTransport, toLlmContent } from "@earendil-works/pi-mcp";
+import { oauthFlow } from './mcp-oauth-flow.mjs';
+import { parseWwwAuthenticate } from '@earendil-works/pi-mcp/oauth';
+import { mcpToolDigest } from './mcp-catalog.js';
+import { redactMcp,resolveMcpConnection } from './mcp-schema.js';
 
 let client, clientClosing, controller, configuration, dispatcher, guardedFetch, catalog;
 let catalogRevision = 0, initialized = false, closing = false;
+let accessToken,activeRequest,transportLog='';
 const maxMessageBytes = 8 * 1024 * 1024;
 const send = (value) => {
   if (process.connected) process.send(value, () => {});
@@ -34,17 +40,22 @@ async function connect(signal) {
   if (client?.connectionState === "connected") return;
   await closeClient();
   catalog = undefined;
-  const { connection, cwd, timeoutMs } = configuration;
+  const { connection, cwd, timeoutMs,container } = configuration;
   const transport = connection.transport === "http"
-    ? new StreamableHttpTransport({ url: connection.url, headers: connection.headers, fetch: guardedFetch, maxMessageBytes })
+    ? new StreamableHttpTransport({ url: connection.url, headers: connection.headers, fetch: guardedFetch, maxMessageBytes,
+        authProvider: { token: async () => accessToken, onUnauthorized: async ({ response }) => { throw new McpAuthRequiredError(response); } } })
     : new StdioTransport({
-        command: connection.command, args: connection.args, cwd,
-        env: { ...process.env, ...connection.env }, inheritEnv: false,
-        maxMessageBytes, closeTimeoutMs: 750,
+        command: container?'docker':connection.command,
+        args:container?['run','--rm','-i','--name',container.name,'--label','zelos.mcp='+container.namespace,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','128','--memory','768m','--cpus','1','--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777',...container.mounts.flatMap(mount=>['--mount',mount]),'--workdir',container.cwd,'--entrypoint','node',container.image,'/opt/zelos/mcp-command.mjs']:connection.args,
+        cwd:container?undefined:connection.cwd?resolve(cwd,connection.cwd):cwd,
+        env: container?process.env:{ ...process.env, ...connection.env }, inheritEnv: false,
+        maxMessageBytes, closeTimeoutMs: 750,onStderr:chunk=>{transportLog=(transportLog+chunk).slice(-8000);if(activeRequest)send({type:'log',id:activeRequest,result:{level:'stderr',text:chunk.slice(-4000)}});},
       });
+  if(container){const start=transport.start.bind(transport);transport.start=async()=>{await start();await transport.send({jsonrpc:'2.0',method:'zelos/bootstrap',params:{command:connection.command,args:connection.args,env:connection.env,cwd:container.cwd}});};}
   client = new McpClient({ name: "zelos", version: "0.1.0", requestTimeoutMs: timeoutMs });
   clientClosing = undefined;
   client.onNotification("notifications/tools/list_changed", () => { catalog = undefined; catalogRevision++; });
+  client.onNotification('notifications/message',message=>{if(activeRequest)send({type:'log',id:activeRequest,result:message.params});});
   // Connecting has no signal argument; closing the transport interrupts it.
   const abort = () => { void closeClient()?.catch(() => {}); };
   signal.addEventListener("abort", abort, { once: true });
@@ -70,6 +81,7 @@ process.on("message", async (message) => {
     if (message.type === "init" && !initialized) {
       initialized = true;
       configuration = message;
+      configuration.connection=resolveMcpConnection(message.connection);
       const { cloud } = message;
       if (cloud) {
         dispatcher = new Agent({
@@ -128,15 +140,40 @@ process.on("message", async (message) => {
       send({ type: "ready" });
     } else if (message.type === "request" && initialized && !controller) {
       controller = new AbortController();
+      activeRequest=message.id;
       try {
         const signal = controller.signal;
+        accessToken = message.accessToken;
+        if (message.operation.action === 'oauth') {
+          const result = await oauthFlow(configuration.connection, message.operation, guardedFetch, signal);
+          if (Buffer.byteLength(JSON.stringify(result)) > 1024 * 1024) throw Error('OAuth 元数据过大');
+          send({ type: 'result', id: message.id, result });
+          return;
+        }
+        const operation = message.operation;
+        // A boundary refresh must never launch/reconnect an external program.
+        if (operation.action === 'catalog' && client?.connectionState !== 'connected') {
+          send({ type: 'result', id: message.id, result: { connected: false } });
+          return;
+        }
         await connect(signal);
-        const catalog = await tools(signal, message.operation.action === "scan");
         let result;
-        if (message.operation.action === "scan") result = { tools: catalog };
+        if (operation.action === "scan" || operation.action === 'catalog') result = {
+          connected: true,
+          tools: client.serverCapabilities?.tools ? await tools(signal, operation.action === 'scan') : [],
+          capabilities: { ...(client.serverCapabilities?.tools ? { tools: {} } : {}), ...(client.serverCapabilities?.resources ? { resources: {} } : {}),...(client.instructions?{instructions:client.instructions}:{}) },
+        };
+        else if (operation.action === "resources") result = await client.listResourcesPage(operation.cursor, { signal });
+        else if (operation.action === "resource_templates") {
+          try { result = await client.listResourceTemplatesPage(operation.cursor, { signal }); }
+          catch (error) { if (error.code !== -32601) throw error; result = { resourceTemplates: [] }; }
+        }
+        else if (operation.action === "read_resource") result = await client.readResource(operation.uri, { signal });
         else {
-          if (!catalog.some((tool) => tool.name === message.operation.tool))
-            throw Error("MCP 工具不存在，请刷新工具列表");
+          const catalog = await tools(signal, false);
+          const tool = catalog.find(tool => tool.name === operation.tool);
+          if (!tool || (operation.toolDigest && mcpToolDigest(redactMcp(tool, configuration.connection, [accessToken || ''])) !== operation.toolDigest))
+            throw Object.assign(Error('MCP 工具定义已变化，本次尚未执行；请使用更新后的工具重新调用'), { code: 'MCP_CATALOG_CHANGED' });
           // Never retry a call after transport failure: its effects may already
           // have happened. The parent records an uncertain execution receipt.
           const raw = await client.callTool(message.operation.tool, message.operation.args, {
@@ -158,19 +195,29 @@ process.on("message", async (message) => {
             type: "text",
             text: "[MCP 返回内容超过 100,000 字符，已截断。请用服务提供的查询或分页参数缩小读取范围；不要因此重复执行写入操作。]",
           });
+          const { _meta: ignored, ...scriptResult } = raw;
           result = {
             content, isError: !!raw.isError,
-            details: { server: "zelos", tool: message.operation.tool, truncated,
+            ...(raw.structuredContent !== undefined ? { structuredContent: raw.structuredContent } : {}),
+            details: { server: "zelos", tool: message.operation.tool, truncated, mcpResult:scriptResult,
               ...(raw.isError ? { error: "tool_error" } : {}),
             },
           };
         }
-        if (Buffer.byteLength(JSON.stringify(result)) > maxMessageBytes)
-          throw Error("MCP 结果超过 8 MiB，请缩小请求范围");
+        // Transport already bounds the raw response to 8 MiB. The host envelope
+        // can contain both model-facing blocks and the complete script result.
+        if (Buffer.byteLength(JSON.stringify(result)) > maxMessageBytes*3)
+          throw Error("MCP 结果封装过大，请缩小请求范围");
         send({ type: "result", id: message.id, result });
-      } finally { controller = undefined; }
+      } finally { controller = undefined; activeRequest=undefined; }
     }
   } catch (error) {
-    send({ type: "error", id: message.id, error: error.message || String(error) });
+    const authRequired = error instanceof McpAuthRequiredError;
+    const challenge = authRequired ? parseWwwAuthenticate(error.wwwAuthenticate) : undefined;
+    send({ type: "error", id: message.id, error: authRequired ? 'MCP 服务需要登录，请在 MCP 设置中登录后继续' : (error.message || String(error))+(transportLog?'\n服务日志：'+transportLog:''),
+      ...(error.code === 'MCP_CATALOG_CHANGED' ? { code: error.code } : {}),
+      ...(authRequired ? { code: 'MCP_AUTH_REQUIRED', authChallenge: {
+        resourceMetadataUrl: challenge.resourceMetadataUrl?.href?.slice(0, 3000), scope: challenge.scope?.slice(0, 2000), insufficientScope: challenge.error === 'insufficient_scope',
+      } } : {}) });
   }
 });

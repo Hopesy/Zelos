@@ -68,7 +68,7 @@ export function officeModelTurn(input) {
   const calls = input.messages.flatMap((message) => message.tool_calls || []);
   const steps = boundary
     ? [
-        ["write_file", { path: "fake.docx", content: "not a Word document" }],
+        ["write", { path: "fake.docx", content: "not a Word document" }],
         ["create_document", { ...officeInputs.docx, path: "wrong.txt" }],
         [
           "create_spreadsheet",

@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "testedAt": "2026-10-06T20:53:49.879Z",
+  "exe": "C:\\Users\\zhouh\\Desktop\\Zelos\\release\\win-unpacked\\Zelos.exe",
+  "checks": [
+    "Packaged Pi SDK matches the source lockfile and all host adapter entry points",
+    "Bundled Node, native canvas, Pi SDK and PGlite load without system dependencies",
+    "Bundled npm installs a real package with system Node/npm removed from PATH",
+    "Package excludes source .env, credentials and user database",
+    "Packaged executable starts its backend and serves the built frontend",
+    "Account creation, workspace, project, file upload and download work",
+    "Packaged Pi agent calls real write/read tools and completes a persisted task using a local protocol fixture",
+    "Artifact delivery events, exact local file locations and local-only share availability work in the package",
+    "Cloud client mode connects to the configured service without starting another backend",
+    "Packaged document worker generates native DOCX/XLSX/PPTX/PDF, extracts/searches locally and performs offline OCR",
+    "Packaged native skill slash command loads pinned resources in the local directory and reads the actual bundled reference",
+    "Packaged executor renders a real PDF locally with persisted review metadata (Office engine not configured in this test)",
+    "Packaged local executor registers a native directory grant, runs Pi write/read/find over WebSocket, resolves artifacts and revokes the grant",
+    "Exit shuts down the child process and releases the database lock",
+    "Immediate restart preserves account, workspaces, files and completed agent tasks"
+  ]
+}

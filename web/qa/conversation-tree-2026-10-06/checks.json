@@ -1,0 +1,21 @@
+{
+  "checks": [
+    "Native tools, compaction, metadata and branch relationships render with distinct icons; pagination and keyboard navigation work.",
+    "A delayed detail request cannot overwrite a newer node selection.",
+    "Search matches text beyond the list preview; tool details redact secrets and binary data, and saving a label updates filtered results.",
+    "Labels survive page reload; a changed native session rejects stale edits and refresh restores the authoritative label.",
+    "The detail and label controls remain visible and reachable in a 390 × 760 dark viewport.",
+    "Removing a label persists; editing a user node still creates and runs a separate branch through the existing native fork flow."
+  ],
+  "errors": [],
+  "bounds": {
+    "left": 12,
+    "right": 378,
+    "top": 38,
+    "bottom": 722,
+    "width": 390,
+    "height": 760,
+    "overflow": false
+  },
+  "hit": true
+}

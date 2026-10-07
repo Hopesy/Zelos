@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Startup ignores saved old selection; a granted local folder stays ready despite a stale offline catalog.",
+    "Missing local folder opens the chooser; cancellation retains selection, confirmation uses the same logical space.",
+    "New cloud space is selected immediately after creation.",
+    "Connections page presents cloud/local spaces and ready status without machine connection controls."
+  ]
+}

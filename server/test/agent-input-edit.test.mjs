@@ -24,7 +24,7 @@ test('input queue edits, withdrawal and recovery preserve delivery timing under 
   const model = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk; requests.push(JSON.parse(raw)); const count = requests.length;
     if (count === 1) { first(); await gateFirst; } if (count === 2) { second(); await gateSecond; } if (count === 3) { third(); await gateThird; }
-    const delta = count === 1 ? { role: 'assistant', tool_calls: [{ index: 0, id: 'list', type: 'function', function: { name: 'list_files', arguments: '{}' } }] } : { role: 'assistant', content: '已处理当前输入' };
+    const delta = count === 1 ? { role: 'assistant', tool_calls: [{ index: 0, id: 'list', type: 'function', function: { name: 'ls', arguments: '{}' } }] } : { role: 'assistant', content: '已处理当前输入' };
     res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.end(`data: ${JSON.stringify({ id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 60, completion_tokens: 10, total_tokens: 70 } })}\n\ndata: [DONE]\n\n`);
   });
   await new Promise(done => model.listen(0, '127.0.0.1', done));

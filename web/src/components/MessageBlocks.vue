@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, inject } from "vue";
+import {extensionDisplayKey} from '@/lib/extension-presentation';
 import MarkdownText from "@/components/MarkdownText.vue";
 import ToolExecutionRow from "@/components/ToolExecutionRow.vue";
 import { activeFrameBlock, frameTool, type MessageFrame } from "@/lib/message-frames";
@@ -15,6 +16,7 @@ const activeBlock = computed(() =>
     ? activeFrameBlock(props.frame)
     : undefined,
 );
+const display=inject(extensionDisplayKey,undefined);
 </script>
 <template>
   <div class="message-blocks" :aria-busy="!frame.final && running">
@@ -46,7 +48,7 @@ const activeBlock = computed(() =>
           />
           <span class="reasoning-label">{{
             block.unavailable
-              ? "模型未提供可展示的推理内容"
+              ? display?.hiddenThinkingLabel || "模型未提供可展示的推理内容"
               : activeBlock === block.index
                 ? "思考中"
                 : "模型思考"
@@ -73,11 +75,17 @@ const activeBlock = computed(() =>
         :tool="frameTool(frame, block, tools)"
         :running="!!running"
       />
+      <figure v-else-if="block.type==='image'" class="message-image">
+        <a v-if="block.fileId" :href="`/api/files/${encodeURIComponent(block.fileId)}/download`" target="_blank" rel="noopener"><img :src="`/api/files/${encodeURIComponent(block.fileId)}/download`" alt="消息图片" loading="lazy" /></a>
+        <figcaption v-else>{{block.error || '正在保存图片…'}}</figcaption>
+      </figure>
     </template>
     <p v-if="showNotice !== false && frame.recovering" class="block-notice" role="status">正在同步最新回复，已有内容已保留…</p>
     <p v-if="showNotice !== false && frame.incomplete" class="block-notice">
       {{
-        frame.stopReason === "length"
+        frame.retryStatus
+          ? frame.retryStatus === 'completed' ? '这是重试前收到的部分内容，后续回复已恢复。' : '这是重试前收到的部分内容。'
+          : frame.stopReason === "length"
           ? "模型接口截断了这次答复，已保留收到的内容。"
           : frame.stopReason === "aborted"
             ? "本次回答已停止，保留已收到的内容。"
@@ -93,6 +101,7 @@ const activeBlock = computed(() =>
   </div>
 </template>
 <style scoped>
+.message-image{margin:10px 0}.message-image img{max-width:100%;max-height:480px;object-fit:contain;border-radius:8px}.message-image figcaption{font-size:12px;color:var(--wb-tertiary)}
 .message-tool-call {
   margin: 8px 0;
 }

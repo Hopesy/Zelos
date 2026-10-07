@@ -3,9 +3,13 @@ import { createInterface } from "node:readline";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { Database } from "./database.js";
 import { ConflictException } from "@nestjs/common";
-import { pendingInputSql } from "./agent-input-state.js";
+import { inputStateSql, pendingInputSql } from "./agent-input-state.js";
+import type { InputFile, PreparedInput } from './agent-attachments.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { ExtensionInput } from './extension-inputs.js';
 
-type Input = { key: string; prompt: string; mode: "steer" | "followUp" };
+type Input = { key: string; prompt: string; mode: "steer" | "followUp"; fileIds?: string[]; files?: InputFile[]; version?: number; native?: ExtensionInput };
+type Prepared = PreparedInput & { native?: ExtensionInput };
 const marker = (input: Input) => `[补充指令 ${input.key}]\n${input.prompt}`;
 
 export async function persistedInputs(path: string | undefined, keys: string[]) {
@@ -17,6 +21,8 @@ export async function persistedInputs(path: string | undefined, keys: string[]) 
     for await (const line of lines) {
       let entry;
       try { entry = JSON.parse(line); } catch { continue; }
+      const identity=entry.type==='custom'&&entry.customType==='zelos:input-delivery'?entry.data:entry.message?.zelosInput||entry.details?.zelosInput;
+      if(identity?.key&&wanted.has(identity.key)){persisted.set(identity.key,entry.id);continue;}
       if (entry.type !== "message" || entry.message?.role !== "user") continue;
       const content = typeof entry.message.content === "string" ? entry.message.content
         : (entry.message.content || []).filter((part: { type: string }) => part.type === "text").map((part: { text: string }) => part.text).join("\n");
@@ -34,8 +40,76 @@ export async function persistedInputs(path: string | undefined, keys: string[]) 
  * In-memory queue acceptance is intentionally not a durable acknowledgement. */
 export class AgentInputs {
   private queued = new Set<string>();
+  private materialized = new Set<string>();
   private serial: Promise<unknown> = Promise.resolve();
-  constructor(private db: Database, private taskId: string, private session: AgentSession) {}
+  private delivered=new Set<string>();
+  private texts=new Map<string,string>();
+  private identity=new AsyncLocalStorage<{key:string;version:number}>();
+  private restore:()=>void=()=>{};
+  constructor(private db: Database, private taskId: string, private session: AgentSession,
+    private attachments: (ids: string[]) => Promise<PreparedInput> = async ids => {
+      if (ids.length) throw Error('附件投递尚未准备好');
+      return { text: '', images: [] };
+    }, private signal?: AbortSignal, private materialize?: (ids: string[]) => Promise<unknown>) {
+    const agent=session.agent;if(!agent)return;
+    const original={steer:agent.steer,followUp:agent.followUp,prompt:agent.prompt},wrappers:any={};
+    for(const name of ['steer','followUp','prompt'] as const){const base=original[name];wrappers[name]=(...args:any[])=>{
+      const identity=this.identity.getStore();if(identity){
+        const messages=Array.isArray(args[0])?args[0]:[args[0]];
+        for(const message of messages)if(message?.role==='user'){message.zelosInput={...identity};const content=message.content;this.texts.set(identity.key,typeof content==='string'?content:content.filter((p:any)=>p.type==='text').map((p:any)=>p.text).join('\n'));}
+      }
+      return Reflect.apply(base,agent,args);
+    };(agent as any)[name]=wrappers[name];}
+    this.restore=()=>{for(const name of ['steer','followUp','prompt'] as const)if((agent as any)[name]===wrappers[name])(agent as any)[name]=original[name];};
+  }
+  dispose(){this.restore();}
+  private async acknowledge(input:{key:string},handled=false){
+    if(handled)this.session.sessionManager.appendCustomEntry('zelos:input-delivery',{key:input.key,handled:true});
+    await this.db.query("INSERT INTO events(task_id,type,data) SELECT $1,'input_delivered',$2 WHERE NOT EXISTS(SELECT 1 FROM events WHERE task_id=$1 AND type='input_delivered' AND data->>'key'=$3)",
+      [this.taskId,JSON.stringify({key:input.key,handled,persisted:true}),input.key]);this.delivered.add(input.key);
+  }
+
+  /** Stage files only after Pi consumes their message, before its next provider
+   * request. Queued/withdrawn follow-ups must not leak through list_files. */
+  async materializeConsumed() {
+    if (!this.materialize) return;
+    const keys = new Set(this.session.messages.flatMap(message => {
+      if (message.role !== 'user') return [];
+      const text = typeof message.content === 'string' ? message.content
+        : message.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
+      const key = (message as any).zelosInput?.key || /^\[补充指令 ([0-9a-f-]{36})\]/.exec(text)?.[1];
+      return key && !this.materialized.has(key) ? [key] : [];
+    }));
+    if (!keys.size) return;
+    const rows = await this.db.rows<{ data: Input }>(`SELECT data FROM (${inputStateSql}) inputs WHERE NOT cancelled AND data->>'key'=ANY($2::text[])
+      AND NOT EXISTS(SELECT 1 FROM events ready WHERE ready.task_id=$1 AND ready.type='input_files_ready' AND ready.data->>'key'=inputs.data->>'key')`, [this.taskId, [...keys]]);
+    for (const { data } of rows) {
+      this.signal?.throwIfAborted();
+      await this.materialize(data.fileIds || []);
+      this.signal?.throwIfAborted();
+      // Restored native transcripts already contain these paths/images. Avoid
+      // overwriting an input file the model has subsequently edited on resume.
+      await this.db.query("INSERT INTO events(task_id,type,data) SELECT $1,'input_files_ready',$2 WHERE NOT EXISTS(SELECT 1 FROM events WHERE task_id=$1 AND type='input_files_ready' AND data->>'key'=$3)",
+        [this.taskId, JSON.stringify({ key: data.key }), data.key]);
+      this.materialized.add(data.key);
+    }
+    for (const key of keys) this.materialized.add(key);
+  }
+
+  private async prepare(input: Input): Promise<Prepared> {
+    this.signal?.throwIfAborted();
+    try {
+      const attached = await this.attachments(input.fileIds || []);
+      this.signal?.throwIfAborted();
+      return { text: marker(input) + attached.text, images: attached.images, native: input.native };
+    } catch (error) {
+      // Never silently acknowledge a text-only substitute for missing attachments.
+      if (!this.signal?.aborted) await this.db.query("INSERT INTO events(task_id,type,data) VALUES($1,'input_delivery_error',$2)",
+        [this.taskId, JSON.stringify({ key: input.key, version: input.version || 1,
+          message: '附件准备失败，这条要求尚未交付。请检查附件，或撤回后重新发送。' })]);
+      throw error;
+    }
+  }
 
   private exclusive<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.serial.then(operation);
@@ -48,7 +122,7 @@ export class AgentInputs {
       pendingInputSql,
       [this.taskId],
     );
-    return rows.map(row => row.data);
+    return rows.map(row => row.data).filter(input=>!this.delivered.has(input.key));
   }
 
   private async reconcilePersisted() {
@@ -60,6 +134,7 @@ export class AgentInputs {
         "INSERT INTO events(task_id,type,data) SELECT $1,'input_delivered',$2 WHERE NOT EXISTS(SELECT 1 FROM events WHERE task_id=$1 AND type='input_delivered' AND data->>'key'=$3)",
         [this.taskId, JSON.stringify({ key, entryId, persisted: true }), key],
       );
+      this.delivered.add(key);
     }
   }
 
@@ -71,21 +146,30 @@ export class AgentInputs {
     return this.exclusive(async () => {
       await this.reconcilePersisted();
       const native = [...this.session.getSteeringMessages(), ...this.session.getFollowUpMessages()];
-      const keys = native.map(text => /^\[补充指令 ([a-f0-9-]{36})\]/.exec(text)?.[1]);
+      const candidates=[...this.queued].filter(key=>!this.delivered.has(key)),used=new Set<string>();
+      const keys = native.map(text => {const key=/^\[补充指令 ([a-f0-9-]{36})\]/.exec(text)?.[1]||candidates.find(key=>!used.has(key)&&this.texts.get(key)===text);if(key)used.add(key);return key;});
       if (keys.some(value => !value || !this.queued.has(value))) throw new ConflictException("会话还有其他来源的待处理消息，请等待本轮结束后编辑");
       if (this.queued.has(key) && !keys.includes(key)) throw new ConflictException("该指令已交给模型处理，不能再修改或撤回；可以停止任务或补充新要求");
       this.session.clearQueue();
       for (const value of keys) if (value) this.queued.delete(value);
       try { return await operation(); }
-      finally { await this.offerPending(); }
+      // The edit transaction is authoritative. A different broken attachment
+      // must not make a committed edit look rejected; its error stays in queue.
+      finally { await this.offerPending().catch(() => {}); }
     });
   }
 
   private async offerPending() {
     for (const input of await this.pending()) {
       if (this.queued.has(input.key)) continue;
+      const prepared = await this.prepare(input);
       this.queued.add(input.key);
-      try { await this.session[input.mode](marker(input)); }
+      if (input.native) {
+        // Background inputs start their own run after the current loop settles;
+        // custom messages must retain their native content and display policy.
+        this.queued.delete(input.key); continue;
+      }
+      try { const disposition=await this.identity.run({key:input.key,version:input.version||1},()=>this.session[input.mode](prepared.text, prepared.images));if(disposition==='handled')await this.acknowledge(input,true); }
       catch (error) { this.queued.delete(input.key); throw error; }
     }
   }
@@ -94,7 +178,7 @@ export class AgentInputs {
   offer(force = false) {
     return this.exclusive(async () => {
       await this.reconcilePersisted();
-      if (!force && !this.session.isStreaming) return false;
+      if (!force && !this.session.isStreaming && !this.session.isRetrying && !this.session.isCompacting) return false;
       await this.offerPending();
       return true;
     });
@@ -110,8 +194,20 @@ export class AgentInputs {
       // Any undrained native queues are reconstructed from the durable outbox.
       this.session.clearQueue();
       this.queued.clear();
+      const prepared = await this.prepare(input);
       this.queued.add(input.key);
-      return marker(input);
+      return {...prepared,key:input.key,version:input.version||1};
     });
+  }
+  async deliver(input:Prepared&{key:string;version:number},expandPromptTemplates:boolean){
+    await this.identity.run({key:input.key,version:input.version},async()=>{
+      if (input.native?.kind === 'custom') {
+        const value = input.native.content;
+        await this.session.sendCustomMessage({ ...value, details: { ...value.details, zelosInput: { key: input.key, version: input.version } } }, input.native.options);
+      } else if (input.native) await this.session.sendUserMessage(input.native.content, input.native.options);
+      else await this.session.prompt(input.text,{images:input.images,expandPromptTemplates});
+    });
+    const consumed=this.session.messages.some(message=>(message as any).zelosInput?.key===input.key);
+    await this.acknowledge(input,!consumed);
   }
 }

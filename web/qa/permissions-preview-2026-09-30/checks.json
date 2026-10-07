@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "always allow resumes once through the real answer API and persists conversation permission",
+    "manually opened HTML updates after two command-only edits without another presentation event",
+    "preview follows latest revision after reconnect",
+    "explicit historical version remains fixed during later changes"
+  ],
+  "errors": []
+}

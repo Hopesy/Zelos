@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 const suffix = randomUUID().slice(0, 8),
   network = `zelos-verify-${suffix}`;
+const appImage = process.env.VERIFY_APP_IMAGE || 'zelos-app:0.1.0';
+const runtimeImage = process.env.VERIFY_RUNTIME_IMAGE || 'zelos-runtime:0.1.0';
 const database = `${network}-db`,
   application = `${network}-app`;
 const dataVolume = `${network}-data`,
@@ -49,7 +51,7 @@ async function wait(check, description) {
 }
 const resources = [];
 try {
-  await docker(["image", "inspect", "zelos-app:0.1.0"]);
+  await docker(["image", "inspect", appImage]);
   await docker(["image", "inspect", "postgres:17-bookworm"]);
   await docker(["network", "create", network]);
   resources.push(["network", "rm", network]);
@@ -66,7 +68,7 @@ try {
     `${archiveVolume}:/backup`,
     "-v",
     `${restoredVolume}:/restore`,
-    "zelos-app:0.1.0",
+    appImage,
     "node",
     "-e",
     "const fs=require('node:fs'); for(const p of ['/backup','/restore'])fs.chownSync(p,1000,1000)",
@@ -121,9 +123,10 @@ try {
     `ENCRYPTION_KEY=${key}`,
     "-e",
     "WEB_ORIGINS=https://verify.zelos.test",
+    "-e", `SANDBOX_IMAGE=${runtimeImage}`,
     "-e",
     "ALLOW_REGISTRATION=false",
-    "zelos-app:0.1.0",
+    appImage,
   ]);
   resources.push(["rm", "-fv", application]);
   let base = "http://" + (await docker(["port", application, "3000/tcp"]));
@@ -133,10 +136,10 @@ try {
   );
   assert.match(await fetch(base).then((r) => r.text()), /Zelos/);
   const workspaceEvidence=await docker(['exec',application,'node','--input-type=module','-e',`
-    import {WorkspacesService} from './dist/workspaces.js'; import {Config} from './dist/config.js';
+    import {WorkspacesService} from './dist/workspaces.js'; import {Config} from './dist/config.js'; import {SandboxService} from './dist/sandbox.js';
     import {randomUUID} from 'node:crypto'; import {readFile} from 'node:fs/promises';
-    const config=new Config(), task={id:randomUUID(),owner_id:randomUUID()}, workspaces=new WorkspacesService(config);
-    try {const first=await workspaces.run(task,{kind:'code',language:'shell',code:'echo named-volume-evidence > marker.txt'});if(first.result.exitCode!==0)throw Error('workspace command failed');await workspaces.stopTask(task);const second=await workspaces.run(task,{kind:'code',language:'shell',code:'cat marker.txt'});if(!second.result.stdout.includes('named-volume-evidence'))throw Error('workspace did not persist');const file=await readFile(config.dataDir+'/workspaces/'+task.owner_id+'/'+task.id+'/environment/marker.txt','utf8');if(!file.includes('named-volume-evidence'))throw Error('incorrect scoped volume mount');console.log('scoped-volume-workspace-passed');}finally{await workspaces.onApplicationShutdown();}
+    const config=new Config(), task={id:randomUUID(),owner_id:randomUUID()}, workspaces=new WorkspacesService(config,new SandboxService());
+    try {const first=await workspaces.run(task,{kind:'code',language:'shell',code:'echo named-volume-evidence > marker.txt'});if(first.result.exitCode!==0)throw Error('workspace command failed');await workspaces.stopTask(task);const second=await workspaces.run(task,{kind:'code',language:'shell',code:'cat marker.txt'});if(!second.result.stdout.includes('named-volume-evidence'))throw Error('workspace did not persist');const file=await readFile(config.dataDir+'/workspaces/'+task.owner_id+'/'+task.id+'/marker.txt','utf8');if(!file.includes('named-volume-evidence'))throw Error('incorrect scoped volume mount');console.log('scoped-volume-workspace-passed');}finally{await workspaces.onApplicationShutdown();}
   `]);
   assert.match(workspaceEvidence,/scoped-volume-workspace-passed/);
   console.log('Persistent execution workspace passed using the real production data volume.');
@@ -163,6 +166,11 @@ try {
   assert.match(session, /Secure/i);
   assert.match(session, /HttpOnly/i);
   cookie = session.split(";")[0];
+  const pluginWorkspace=(await api('/workspaces')).content.find(space=>space.is_default);
+  const install=(await api(`/workspaces/${pluginWorkspace.id}/plugins`,'POST',{action:'install',source:'npm:is-number@7.0.0',idempotencyKey:randomUUID()})).content;
+  let installedPlugin;
+  await wait(async()=>{const state=(await api(`/workspaces/${pluginWorkspace.id}/plugins`)).content;if(state.operation.status==='failed')throw Error(state.operation.error);installedPlugin=state.packages.find(item=>item.id===install.packageId);return state.operation.status==='completed'&&installedPlugin;},'Native plugin installation in production volume');
+  assert.equal(installedPlugin.enabled,true);
   const recovery = (await api('/auth/recovery-code', 'POST', { password:'Disposable-test-account-2026' })).content;
   assert.ok(recovery.code.length > 40);
   assert.equal((await api('/auth/recovery-code')).content.configured, true);
@@ -222,7 +230,10 @@ try {
   }, "Linux OCR");
   assert.match(result.result.text, /ZELOS DOCUMENT 2026/i);
   assert.equal((await api("/jobs")).content.length, 2);
-  assert.equal(Number((await api("/usage")).content.jobs.completed), 2);
+  const usage = (await api("/usage")).content;
+  assert.ok(Array.isArray(usage.models));
+  assert.ok(Array.isArray(usage.trend));
+  assert.ok(!('jobs' in usage), 'Usage contains model calls only');
   const notices = (await api("/notifications")).content;
   assert.equal(notices.unread, 2);
   await api(`/notifications/${notices.items[0].id}/read`, "POST");
@@ -257,6 +268,7 @@ try {
     "Persistent production project",
   );
   assert.equal((await api("/jobs/" + job.id)).content.status, "completed");
+  assert.ok((await api(`/workspaces/${pluginWorkspace.id}/plugins`)).content.packages.some(item=>item.id===installedPlugin.id&&item.enabled));
   const pdf = Buffer.from(
     await fetch(base + "/api/files/" + fileId + "/download", {
       headers: { cookie },
@@ -282,7 +294,7 @@ try {
       `ENCRYPTION_KEY=${key}`,
       "-e",
       `ZELOS_BACKUP_PASSPHRASE=${archivePassword}`,
-      "zelos-app:0.1.0",
+      appImage,
       "node",
       "dist/backup-cli.js",
       command,
@@ -317,7 +329,8 @@ try {
     `ENCRYPTION_KEY=${key}`,
     "-e",
     "WEB_ORIGINS=https://verify.zelos.test",
-    "zelos-app:0.1.0",
+    "-e", `SANDBOX_IMAGE=${runtimeImage}`,
+    appImage,
   ]);
   resources.push(["rm", "-fv", restoredApp]);
   base = "http://" + (await docker(["port", restoredApp, "3000/tcp"]));
@@ -334,6 +347,8 @@ try {
     password: "Disposable-test-account-2026",
   });
   cookie = restoredLogin.r.headers.get("set-cookie").split(";")[0];
+  const restoredPlugin=(await api(`/workspaces/${pluginWorkspace.id}/plugins`)).content.packages.find(item=>item.id===installedPlugin.id);
+  assert.equal(restoredPlugin.enabled,false);assert.equal(restoredPlugin.metadata.restoreRequired,true);
   assert.equal((await api('/auth/recovery-code')).content.configured, true);
   assert.ok((await api('/search?q=' + encodeURIComponent('PostgreSQL 与 Linux'))).content.items.some(r => r.id === fileId));
   assert.equal(
@@ -356,7 +371,7 @@ try {
     project.id,
   );
   console.log(
-    "PASS: production image, PostgreSQL, static web, Chinese PDF, Linux OCR, usage, search, notifications, schedule preview, restart and encrypted CLI backup/restore.",
+    "PASS: production image, PostgreSQL, static web, Chinese PDF, Linux OCR, usage, search, notifications, schedule preview, native plugin installation/restart and encrypted CLI backup/restore with explicit plugin reinstall.",
   );
 } catch (error) {
   const logs = await docker(["logs", "--tail", "35", application]).catch(

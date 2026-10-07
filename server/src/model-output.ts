@@ -1,9 +1,12 @@
 import type { AgentSession } from '@earendil-works/pi-coding-agent';
 import type { ModelConfig } from './models.js';
+const applied = new WeakSet<AgentSession>();
 
 /** Pi supplies model.maxTokens even if no request-level limit was configured. */
 export function applyModelOutputPolicy(session: AgentSession, config: ModelConfig) {
+  if (applied.has(session)) return;
   if (config.options?.outputLimit === 'custom' || !['openai-responses', 'openai-completions'].includes(config.provider)) return;
+  applied.add(session);
   const previous = session.agent.onPayload;
   session.agent.onPayload = async (payload, model) => {
     const value = (await previous?.(payload, model)) ?? payload;

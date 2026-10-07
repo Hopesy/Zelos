@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Per-model prices and cache warming save through real settings; default warming was off.",
+    "Historical costs retain the original rates, unknown prices stay unknown, and warming calls are included once.",
+    "Pricing inputs and usage summary remain compact in a 390px dark window."
+  ],
+  "errors": []
+}

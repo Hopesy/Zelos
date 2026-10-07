@@ -1,0 +1,23 @@
+{
+  "beforeExpand": 0,
+  "afterExpand": 753,
+  "thinking": {
+    "detailsReplaced": 0,
+    "paragraphReplaced": 0,
+    "closedFrames": 0,
+    "removedParagraphs": 0,
+    "maxScrollJump": 23,
+    "frames": 149
+  },
+  "answering": {
+    "detailsReplaced": 0,
+    "paragraphReplaced": 0,
+    "closedFrames": 0,
+    "removedParagraphs": 0,
+    "maxScrollJump": 29,
+    "frames": 261
+  },
+  "manualCloseBefore": false,
+  "manualCloseAfter": true,
+  "errors": []
+}

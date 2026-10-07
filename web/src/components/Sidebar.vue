@@ -7,6 +7,8 @@ import { brand } from "@/config/brand";
 import AccountMenu from "./AccountMenu.vue";
 import NotificationMenu from "./NotificationMenu.vue";
 import SidebarTasks from "./SidebarTasks.vue";
+import ConversationImport from './ConversationImport.vue';
+const conversationImport = ref<InstanceType<typeof ConversationImport>>();
 import {
   Popover,
   PopoverContent,
@@ -91,7 +93,7 @@ function newTask() {
             @click="go(path)"
           >
             <Icon :name="icon" />{{ label }}
-          </button></PopoverContent
+          </button><button @click="moreOpen=false; conversationImport?.show()"><Icon name="Upload" />导入会话</button></PopoverContent
         ></Popover
       >
     </nav>
@@ -127,5 +129,6 @@ function newTask() {
         <Icon name="Monitor" />
       </button>
     </div>
+    <ConversationImport ref="conversationImport" />
   </aside>
 </template>

@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "6 flat scenes, search and example prompt",
+    "create native SKILL.md, disable and reload persistence, preserve legacy skill, import 2-file package and uninstall",
+    "8 connector records, GitHub preset, real save/probe/3 tools/enable/disable and search against isolated local MCP",
+    "desktop light/dark and 390px layout without horizontal overflow"
+  ],
+  "errors": []
+}

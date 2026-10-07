@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {WebSocketServer} from 'ws';
+import {enterpriseStream,closeEnterpriseWorkers} from '../dist/model-enterprise.js';
+
+test('isolated native WebSocket transport reuses session continuation and separates conversations and credentials',{timeout:30000},async()=>{
+ const http=createServer(),ws=new WebSocketServer({server:http}),requests=[];let connections=0;
+ ws.on('connection',socket=>{const connection=++connections;socket.on('message',raw=>{const input=JSON.parse(raw.toString());requests.push({connection,input});const id='response-'+requests.length,item={id:'msg-'+requests.length,type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:'CACHED_OK',annotations:[]}]};
+  for(const event of [{type:'response.created',response:{id,status:'in_progress',output:[]}},{type:'response.output_item.added',output_index:0,item:{...item,content:[]}},{type:'response.content_part.added',item_id:item.id,output_index:0,content_index:0,part:{type:'output_text',text:'',annotations:[]}},{type:'response.output_text.delta',item_id:item.id,output_index:0,content_index:0,delta:'CACHED_OK'},{type:'response.output_item.done',output_index:0,item},{type:'response.completed',response:{id,status:'completed',output:[item],usage:{input_tokens:5,output_tokens:2,total_tokens:7,input_tokens_details:{cached_tokens:0},output_tokens_details:{reasoning_tokens:0}}}}])socket.send(JSON.stringify(event));
+ });});await new Promise(done=>http.listen(0,'127.0.0.1',done));
+ const token=account=>'fixture.'+Buffer.from(JSON.stringify({'https://api.openai.com/auth':{chatgpt_account_id:account}})).toString('base64url')+'.fixture';
+ const model={provider:'fixture',id:'gpt-5-codex',name:'Fixture',api:'openai-codex-responses',baseUrl:`http://127.0.0.1:${http.address().port}`,reasoning:false,input:['text'],contextWindow:200000,maxTokens:4096,cost:{input:0,output:0,cacheRead:0,cacheWrite:0}},options={apiKey:token('first'),sessionId:'owned-session',transport:'websocket-cached',zelosHttpIdleTimeoutMs:3000,maxRetries:0},user={role:'user',content:'Hello',timestamp:1};
+ try{
+  const first=await enterpriseStream('streamSimple',model,{messages:[user]},options).result();assert.equal(first.stopReason,'stop',first.errorMessage);assert.equal(first.content[0].text,'CACHED_OK');
+  const next={role:'user',content:'Continue',timestamp:2};const second=await enterpriseStream('streamSimple',model,{messages:[user,first,next]},options).result();assert.equal(second.stopReason,'stop',second.errorMessage);assert.equal(connections,1);assert.equal(requests[1].input.previous_response_id,'response-1');assert.equal(requests[1].input.input.length,1);
+  const separate=await enterpriseStream('streamSimple',model,{messages:[user]},{...options,sessionId:'other-session'}).result();assert.equal(separate.stopReason,'stop');assert.equal(connections,2);assert.equal(requests[2].input.previous_response_id,undefined);
+  const rotated=await enterpriseStream('streamSimple',model,{messages:[user]},{...options,apiKey:token('second')}).result();assert.equal(rotated.stopReason,'stop');assert.equal(connections,3);assert.equal(requests[3].input.previous_response_id,undefined);
+ }finally{await closeEnterpriseWorkers();for(const socket of ws.clients)socket.terminate();await new Promise(done=>ws.close(done));http.closeAllConnections();await new Promise(done=>http.close(done));}
+});

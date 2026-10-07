@@ -1,51 +1,103 @@
 import { defaultContextWindow } from "./agent-policy.js";
-import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { ModelRuntime, type AgentSession, type SessionManager } from "@earendil-works/pi-coding-agent";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { ModelConfig } from "./models.js";
 import { literalModelHeaders } from "./model-headers.js";
+import { nativeModel, resolveModelCapabilities } from './model-capabilities.js';
+import { isolateModelAuth } from './model-accounts.js';
+import { accountProviderBoundary } from './model-provider-boundary.js';
+import { modelCatalogStore, memoryModelCatalogStore } from './model-catalog-store.js';
+import {registerLlamaProvider} from './llama-native.js';
+
+/** Explicit SDK constructor options affect restored runtimes without appending
+ * selection entries. Keep the native branch consistent with the effective,
+ * capability-clamped model settings used by the host. */
+export function recordSessionModelSelection(session: AgentSession, manager: SessionManager) {
+  const previous = manager.buildSessionContext(), model = session.model;
+  if (model && (previous.model?.provider !== model.provider || previous.model?.modelId !== model.id))
+    manager.appendModelChange(model.provider, model.id);
+  if (previous.thinkingLevel !== session.thinkingLevel) manager.appendThinkingLevelChange(session.thinkingLevel);
+}
 
 export async function createModelRuntime(
   config: ModelConfig,
   directory: string,
   maxTokens: number,
   signal?: AbortSignal,
+  restoreCatalog = true,
 ) {
+  if(config.runtimeBase){const base=config.runtimeBase;config={...base,options:base.options?{...base.options,harness:config.options?.harness||base.options.harness}:config.options};}
+  if(!config.accountProvider)config = await resolveModelCapabilities(config);
   await mkdir(directory, { recursive: true });
   const runtime = await ModelRuntime.create({
+    ...(config.credentials ? { credentials: config.credentials } : {}),
     authPath: resolve(directory, "auth.json"),
     modelsPath: null,
     modelsStorePath: resolve(directory, "models-cache.json"),
+    modelsStore:restoreCatalog?modelCatalogStore(config.modelCatalogPath||resolve(directory,'models-cache.json')):memoryModelCatalogStore(),
     allowModelNetwork: false,
     refreshOnCreate: false,
     signal,
   });
-  // Pi's extended levels are opt-in. Without these mappings Pi silently
-  // clamps XHigh/Max to High before assembling the provider request.
-  // Keep provider-specific mappings/compatibility from Pi's own catalog
-  // for native Anthropic models (including adaptive versus budget thinking).
-  const native = config.provider === 'anthropic-messages'
-    ? runtime.getModel('anthropic', config.model)
-    : undefined;
+  registerLlamaProvider(runtime);isolateModelAuth(runtime);
+  if(config.options?.harness&&(config.options.harness.httpProxy||config.options.harness.httpIdleTimeoutMs!==undefined))for(const provider of runtime.getProviders())runtime.registerNativeProvider(accountProviderBoundary(provider,config.options.harness));
+  if(restoreCatalog)await runtime.refresh({allowNetwork:false,signal});
+  // Known models retain Pi's supported reasoning levels and protocol mappings.
+  // Unknown proxy models may explicitly support the extended levels themselves.
+  const native = await nativeModel(config);
+  if (config.accountProvider) {
+    const selected = runtime.getModel(config.accountProvider, config.model);
+    if (!selected) throw Error('供应商模型已经不可用，请重新选择');
+    config=await resolveModelCapabilities(config,selected);
+    const provider = runtime.getProvider(selected.provider)!;
+    const configured: typeof selected = { ...selected,
+      input: config.options?.vision !== false ? selected.input : ['text'],
+      contextWindow: config.options?.contextWindow || selected.contextWindow,
+      maxTokens: config.options?.outputLimit === 'custom' ? maxTokens : selected.maxTokens,
+      cost: config.pricing?.rates || { input:0,output:0,cacheRead:0,cacheWrite:0 },
+      promptCache: config.pricing ? selected.promptCache : undefined,
+      samplingParams: { ...selected.samplingParams, ...config.options?.samplingParams },
+      samplingParamsByThinkingLevel: mergeSamplingLevels(selected.samplingParamsByThinkingLevel, config.options?.samplingParamsByThinkingLevel),
+    };
+    // registerProvider replaces native provider auth with the built-in defaults.
+    // Preserve the account-only resolver when applying per-model preferences.
+    runtime.registerNativeProvider({ ...provider,
+      getModels: () => provider.getModels().map(model => model.id === selected.id ? configured : model),
+      getAllModels: () => (provider.getAllModels?.() || provider.getModels()).map(model => model.id === selected.id && (!model.type || model.type === 'chat') ? configured : model),
+    });
+    return runtime;
+  }
   runtime.registerProvider("zelos", {
     api: config.provider,
     baseUrl: config.baseUrl,
     authHeader: !Object.hasOwn(config.headers || {}, "authorization"),
     headers: literalModelHeaders(config.headers),
-    models: [
-      {
-        id: config.model,
-        name: config.model,
-        reasoning: config.options?.reasoning || false,
-        thinkingLevelMap: { xhigh: 'xhigh', max: 'max', ...native?.thinkingLevelMap },
+    models: await Promise.all([...new Set([config.model,...(config.modelIds||[])])].map(async id=>{
+      const selected=await resolveModelCapabilities({...config,model:id}),native=await nativeModel(selected);
+      return {
+        id,
+        name: id,
+        reasoning: selected.options?.reasoning || false,
+        ...(native ? (native.thinkingLevelMap ? { thinkingLevelMap: native.thinkingLevelMap } : {})
+          : { thinkingLevelMap: { xhigh: 'xhigh', max: 'max' } }),
         ...(native?.compat ? { compat: native.compat } : {}),
+        ...(native?.inputLimits ? {inputLimits:native.inputLimits} : {}),
+        samplingParams: { ...native?.samplingParams, ...config.options?.samplingParams },
+        samplingParamsByThinkingLevel: mergeSamplingLevels(native?.samplingParamsByThinkingLevel, config.options?.samplingParamsByThinkingLevel),
         input: config.options?.vision !== false ? ["text", "image"] : ["text"],
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: config.options?.contextWindow || defaultContextWindow,
-        maxTokens,
-      },
-    ],
+        cost: selected.pricing?.rates || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        ...(native?.promptCache && selected.pricing ? { promptCache: native.promptCache } : {}),
+        contextWindow: selected.options?.contextWindow || defaultContextWindow,
+        maxTokens: config.options?.outputLimit === 'custom' ? maxTokens : native?.maxTokens || maxTokens,
+      };
+    })),
   });
   await runtime.setRuntimeApiKey("zelos", config.apiKey);
+  runtime.registerNativeProvider(accountProviderBoundary(runtime.getProvider('zelos')!,config.options?.harness));
   return runtime;
+}
+
+function mergeSamplingLevels(native: Record<string, Record<string, unknown>> = {}, custom: Record<string, Record<string, unknown>> = {}) {
+  return Object.fromEntries([...new Set([...Object.keys(native), ...Object.keys(custom)])].map(level => [level, { ...native[level], ...custom[level] }]));
 }

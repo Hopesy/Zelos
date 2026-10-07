@@ -1,0 +1,26 @@
+{
+  "date": "2026-10-04",
+  "environment": "Isolated local app, disposable account, local mock provider, real native session and compaction",
+  "builds": { "web": "passed", "server": "passed" },
+  "tests": {
+    "server": ["context-breakdown.test.mjs", "agent-context.test.mjs", "model-catalog.test.mjs"],
+    "web": ["context-usage.test.mjs", "account-session.test.mjs"],
+    "result": "33 passed; model-catalog rerun with live/reopened breakdown consistency assertions also passed"
+  },
+  "browserChecks": [
+    "Compact model list, search, selected state, long-name truncation",
+    "Keyboard search-to-result navigation and Enter selection changes composer model",
+    "Single Escape closes list and model detail, returns focus to trigger",
+    "Model detail identifies connection configuration instead of inferred capabilities",
+    "Light and dark context breakdown, percentages sum to overall usage",
+    "Real compaction updates 43.9% to estimated 23.9% without reload",
+    "Management navigation restores keyboard focus; summary history renders after compaction",
+    "No browser console warnings or errors"
+  ],
+  "limitations": [
+    "Breakdown is estimated from current prompt, tool schemas and projected messages, reconciled to current total; not provider category billing",
+    "Legacy sessions without a prompt/tool snapshot show unavailable breakdown rather than fabricated percentages",
+    "Model capabilities and capacity are shared connection settings, not /v1/models metadata"
+  ],
+  "screenshots": ["models-light.png", "models-dark.png", "context-light.png", "context-dark.png"]
+}

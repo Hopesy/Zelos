@@ -5,9 +5,13 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { resolve } from "node:path";
+import {selectedModelConfig} from './session-model.js';
 import { createModelRuntime } from "./model-runtime.js";
+import { nativeModelCatalog, resolveModelCapabilities } from './model-capabilities.js';
+import type { ModelPricing } from './model-pricing.js';
 import { Config } from "./config.js";
 import { Database } from "./database.js";
+import { ModelAccounts, type ModelCredentialStore } from './model-accounts.js';
 import { defaultModelOptions, resolveModelOptions, type ModelOptions } from "./agent-policy.js";
 import {
   modelHeaders,
@@ -19,9 +23,12 @@ export const modelProviders = [
   "openai-completions",
   "openai-responses",
   "anthropic-messages",
+  "google-generative-ai", "google-vertex", "azure-openai-responses", "bedrock-converse-stream", "mistral-conversations", "openai-codex-responses", "pi-messages",
 ] as const;
 export type ModelProvider = (typeof modelProviders)[number];
 export interface ModelConfig {
+  selectedProvider?:string;
+  runtimeBase?:ModelConfig;
   provider: ModelProvider;
   model: string;
   modelIds?: string[];
@@ -29,20 +36,36 @@ export interface ModelConfig {
   apiKey: string;
   headers?: Record<string, string>;
   options?: ModelOptions;
+  pricing?: ModelPricing;
+  accountProvider?: string;
+  credentials?: ModelCredentialStore;
+  credentialVersion?: number;
+  runtimeSecrets?: string[];
+  modelCatalogPath?: string;
 }
 @Injectable()
 export class ModelsService {
+  private changes = new Set<(owner: string) => void>();
+  onChanged(listener: (owner: string) => void) { this.changes.add(listener); return () => this.changes.delete(listener); }
   private testing = new Set<string>();
   private tested = new Map<string, number>();
+  private unwatchAccounts: () => void;
   constructor(
     @Inject(Database) private db: Database,
     @Inject(Config) private config: Config,
-  ) {}
+    @Inject(ModelAccounts) private accounts: ModelAccounts = new ModelAccounts(db, config),
+  ) { this.unwatchAccounts=accounts.onChanged(owner => { for (const listener of this.changes) listener(owner); }); }
+  onModuleDestroy() { this.unwatchAccounts(); }
+  private async capabilities(user:string,value:ModelConfig){return resolveModelCapabilities(value,value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined);}
   async resolve(user: string): Promise<ModelConfig> {
     const row = await this.db.one("SELECT * FROM models WHERE user_id=$1", [
       user,
     ]);
-    return row
+    const runtimeSecrets: string[] = [];
+    const credentials = this.accounts.credentials(user, runtimeSecrets);
+    const credential = row?.account_provider ? await credentials!.read(row.account_provider) : undefined;
+    const credentialVersion = row?.account_provider ? (await this.db.one('SELECT revision FROM model_credentials WHERE owner_id=$1 AND provider=$2', [user,row.account_provider]))?.revision : undefined;
+    return this.capabilities(user,{...(row
       ? {
           provider: row.provider,
           model: row.model,
@@ -53,6 +76,8 @@ export class ModelsService {
             ? modelHeaders(JSON.parse(this.config.decrypt(row.request_headers)))
             : {},
           options: resolveModelOptions(row.options),
+          credentials, runtimeSecrets,
+          ...(row.account_provider ? { accountProvider:row.account_provider, credentials, runtimeSecrets, credentialVersion:credential ? credentialVersion : 0 } : {}),
         }
       : {
           provider: modelProviders.includes(
@@ -71,37 +96,48 @@ export class ModelsService {
             ...defaultModelOptions,
             vision: process.env.AGENT_VISION !== "false",
           },
-        };
+          credentials, runtimeSecrets,
+        }),modelCatalogPath:resolve(this.config.dataDir,'runtime',user,'model-accounts','catalog.json')});
   }
   async public(user: string) {
-    const { apiKey, headers, ...model } = await this.resolve(user);
+    const { apiKey, headers, credentials, runtimeSecrets, modelCatalogPath, ...model } = await this.resolve(user);
     return {
       ...model,
-      configured: Boolean(apiKey && model.model),
+      configured: Boolean((model.accountProvider ? model.credentialVersion : apiKey) && model.model),
       hasApiKey: Boolean(apiKey),
       headerNames: Object.keys(headers || {}),
     };
   }
-  async require(user: string, selectedModel?: string | null) {
+  async require(user: string, selectedModel?: string | null, thinkingLevel?: ModelOptions['thinkingLevel'] | null,provider?:string|null,taskId?:string) {
     const config = await this.resolve(user);
-    if (!config.apiKey || !config.model)
+    if(provider&&provider!==(config.accountProvider||'zelos')){
+      const task=taskId&&await this.db.one('SELECT model_catalog FROM tasks WHERE id=$1 AND owner_id=$2',[taskId,user]);
+      const candidate=task?.model_catalog?.models?.find((model:any)=>model.id===selectedModel&&model.provider===provider&&model.available);
+      if(!candidate)throw new BadRequestException('所选供应商模型尚未就绪，请先加载会话插件并完成模型认证');
+      return selectedModelConfig(config,candidate,thinkingLevel||undefined);
+    }
+    if (!(config.accountProvider ? config.credentialVersion : config.apiKey) || !config.model)
       throw new BadRequestException(
-        "请先在设置 → 模型服务中配置模型和 API Key",
+        "请先在设置 → 模型服务中配置模型和 API Key，或登录供应商账号并选择模型",
       );
     if (selectedModel && !config.modelIds?.includes(selectedModel))
       throw new BadRequestException("所选模型已停用，请在模型配置中启用，或选择其他模型");
-    return { ...config, model: selectedModel || config.model };
+    const selected=selectedModel||config.model,preferred=config.options?.harness?.modelThinkingLevels?.[(config.accountProvider||'zelos')+'/'+selected]||config.options?.harness?.modelThinkingLevels?.[selected];
+    return this.capabilities(user,{ ...config, model:selected,
+      ...(thinkingLevel||preferred ? { options: { ...defaultModelOptions, ...config.options, thinkingLevel:thinkingLevel||preferred!, reasoning: true } } : {}),
+    });
   }
   async setThinking(user: string, thinkingLevel: ModelOptions['thinkingLevel']) {
     const config = await this.require(user);
     const selection = { thinkingLevel, reasoning: true };
-    // Update only these options. A quick menu change must not overwrite model
-    // IDs, secrets, custom headers or other connection edits with a stale form.
+    // This endpoint updates the account default. Conversation controls use
+    // their own task setting and must never change these provider preferences.
     const row = await this.db.one(
       "UPDATE models SET options=COALESCE(options,'{}'::jsonb) || $2::jsonb,updated=now() WHERE user_id=$1 RETURNING user_id",
       [user, JSON.stringify(selection)],
     );
     if (!row) return this.save(user, { ...config, options: { ...defaultModelOptions, ...config.options, ...selection } });
+    for (const listener of this.changes) listener(user);
     return this.public(user);
   }
   private async connection(user: string, value: Pick<ModelConfig, "provider" | "baseUrl" | "apiKey" | "headers">) {
@@ -155,7 +191,7 @@ export class ModelsService {
     const model = modelIds.includes(value.model) ? value.model : modelIds[0] || "";
     await this.db.query(
       `INSERT INTO models(user_id,provider,model,base_url,api_key,options,request_headers,model_ids) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-      ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key=$5,options=$6,request_headers=$7,model_ids=$8,updated=now()`,
+      ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key=$5,options=$6,request_headers=$7,model_ids=$8,account_provider=NULL,updated=now()`,
       [
         user,
         value.provider,
@@ -171,12 +207,15 @@ export class ModelsService {
         JSON.stringify(modelIds),
       ],
     );
+    for (const listener of this.changes) listener(user);
     return this.public(user);
   }
   async discover(user: string, value: Pick<ModelConfig, "provider" | "baseUrl" | "apiKey" | "headers">) {
     const { key, headers } = await this.connection(user, value);
     const url = new URL(value.baseUrl);
     const path = url.pathname.replace(/\/+$/, "");
+    const google = value.provider === 'google-generative-ai';
+    if (value.provider === 'azure-openai-responses') throw new BadRequestException('Azure 使用部署名称作为模型 ID，请填写部署名称');
     url.pathname = /\/v\d+(?:beta)?$/.test(path) ? `${path}/models` : `${path}/v1/models`;
     const signal = AbortSignal.timeout(20000);
     try {
@@ -184,7 +223,7 @@ export class ModelsService {
         signal, redirect: "error",
         headers: {
           accept: "application/json",
-          ...(value.provider === "anthropic-messages"
+          ...(google ? { 'x-goog-api-key': key } : value.provider === "anthropic-messages"
             ? { "x-api-key": key, "anthropic-version": "2023-06-01" }
             : { authorization: `Bearer ${key}` }),
           ...headers,
@@ -213,9 +252,11 @@ export class ModelsService {
       let body;
       try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
       catch { throw new Error("模型列表格式不正确，可手动输入模型 ID"); }
-      if (!Array.isArray(body?.data)) throw new Error("服务未返回有效的模型列表，可手动输入模型 ID");
-      const modelIds = [...new Set<string>(body.data
-        .map((item: any) => typeof item?.id === "string" ? item.id.trim() : "")
+      const items = google ? body?.models : body?.data;
+      if (!Array.isArray(items)) throw new Error("服务未返回有效的模型列表，可手动输入模型 ID");
+      const modelIds = [...new Set<string>(items
+        .filter((item:any) => !google || !Array.isArray(item.supportedGenerationMethods) || item.supportedGenerationMethods.includes('generateContent'))
+        .map((item: any) => google ? (typeof item?.name === 'string' ? item.name.replace(/^models\//,'').trim() : '') : typeof item?.id === "string" ? item.id.trim() : "")
         .filter((id: string) => id && id.length <= 200 && !/[\r\n]/.test(id)))];
       return { modelIds };
     } catch (error) {
@@ -223,6 +264,21 @@ export class ModelsService {
         : redactModelSecrets(error instanceof Error ? error.message : "服务请求失败", [key, ...Object.values(headers)]).slice(0, 300);
       throw new BadRequestException("获取模型失败：" + detail);
     }
+  }
+  async selectAccount(user:string,provider:string,modelIds:string[]) {
+    if(!await this.accounts.credentials(user).read(provider))throw new BadRequestException('请先连接该供应商账号');
+    const runtime=await this.accounts.runtime(user),ids=[...new Set(modelIds)],models=ids.map(id=>runtime.getModel(provider,id));
+    if(!ids.length||models.some(model=>!model))throw new BadRequestException('请选择供应商提供的模型');
+    const first=models[0]!;
+    await this.db.query(`INSERT INTO models(user_id,provider,model,base_url,api_key,options,model_ids,account_provider)
+      VALUES($1,$2,$3,$4,'',$5,$6,$7) ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key='',request_headers='',model_ids=$6,account_provider=$7,updated=now()`,
+      [user,first.api,first.id,first.baseUrl,JSON.stringify(defaultModelOptions),JSON.stringify(ids),provider]);
+    for(const listener of this.changes)listener(user);return this.public(user);
+  }
+  async accountOptions(user:string,provider:string,options:ModelOptions){
+    const row=await this.db.one('UPDATE models SET options=$3,updated=now() WHERE user_id=$1 AND account_provider=$2 RETURNING user_id',[user,provider,JSON.stringify(resolveModelOptions(options))]);
+    if(!row)throw new BadRequestException('当前模型连接已变化，请刷新后重试');
+    for(const listener of this.changes)listener(user);return this.public(user);
   }
   async test(user: string) {
     const config = await this.require(user);
@@ -245,7 +301,7 @@ export class ModelsService {
         signal,
       );
       const response = await runtime.completeSimple(
-        runtime.getModel("zelos", config.model)!,
+        runtime.getModel(config.accountProvider || "zelos", config.model)!,
         {
           messages: [
             {

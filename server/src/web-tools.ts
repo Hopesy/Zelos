@@ -114,7 +114,7 @@ export class WebToolsService implements OnModuleDestroy {
       if (this.closing) throw new Error("网络服务正在关闭");
       try {
         const result = await this.runtime.request({
-          connection: { transport: "stdio", command: process.execPath, args: [fileURLToPath(new URL("./web-entry.mjs", import.meta.url))], env },
+          connection: { transport: "stdio", command: process.execPath, args: [fileURLToPath(new URL("./web-entry.mjs", import.meta.url))], env,exposure:'deferred',credentialValues:{} },
           operation: { action: "call", tool: name, args },
           stateDir: this.config.dataDir, cloud: false, timeoutMs: 120000,
           sessionKey: `${key}:${version}`,

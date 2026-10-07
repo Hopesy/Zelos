@@ -38,14 +38,14 @@ test(
         args,
         text = "OK";
       if (input.tools?.length) {
-        if (!calls.some((c) => c.name === "write_file")) {
-          name = "write_file";
+        if (!calls.some((c) => c.name === "write")) {
+          name = "write";
           args = {
             path: "responses-proof.txt",
             content: "Responses verified: 590",
           };
-        } else if (!calls.some((c) => c.name === "read_file")) {
-          name = "read_file";
+        } else if (!calls.some((c) => c.name === "read")) {
+          name = "read";
           args = { path: "responses-proof.txt" };
         } else if (!calls.some((c) => c.name === "finish_task")) {
           name = "finish_task";
@@ -243,7 +243,7 @@ test(
           const task = await wait();
           assert.equal(task.status, "completed", task.error);
           assert.match(task.output, /590/);
-          for (const name of ["write_file", "read_file", "finish_task"])
+          for (const name of ["write", "read", "finish_task"])
             assert.ok(
               task.events.some(
                 (e) =>

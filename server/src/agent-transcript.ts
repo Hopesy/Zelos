@@ -6,10 +6,18 @@ import { modelTextRedactor } from "./model-headers.js";
  * Never serializes reasoning signatures, hidden custom content or arbitrary details. */
 export class AgentTranscript {
   private id = "";
+  private failedId?: string;
   private states = new Map<string, { id: string; lastAt: number; snapshotAt: number; previous?: any; version: number; startedAt: number }>();
   private prepares = new Set<string>();
-  constructor(private runId: string, private secrets: string[], private emit: (type: string, data: any) => void) {}
+  constructor(private runId: string, private secrets: string[], private emit: (type: string, data: any) => void,
+    private present?: (message:any,frame:any)=>void) {}
   get messageId() { return this.id; }
+  get failedMessageId() { return this.failedId; }
+  appendEntry(entry:any) {
+    if(entry.type!=='custom_message'||entry.display!==true)return;
+    this.states.set('custom',{id:entry.id,startedAt:Date.parse(entry.timestamp)||Date.now(),lastAt:0,snapshotAt:0,version:0});
+    this.observe({type:'message_end',message:{role:'custom',customType:entry.customType,content:entry.content,display:true,timestamp:Date.parse(entry.timestamp),details:entry.details}});
+  }
   observe(event: any) {
     if (!["message_start", "message_update", "message_end"].includes(event.type)) return;
     const message = event.message;
@@ -18,6 +26,7 @@ export class AgentTranscript {
     const state = this.states.get(message.role)!;
     this.id = state.id;
     const final = event.type === "message_end", now = Date.now();
+    if (message.role === 'assistant') this.failedId = final && message.stopReason === 'error' ? this.id : undefined;
     const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content || [];
     // Show preparation as soon as a call has an identity; no partial argument is executable.
     for (const part of parts) if (part.type === "toolCall" && part.id && part.name && !this.prepares.has(part.id)) {
@@ -32,6 +41,7 @@ export class AgentTranscript {
         return [{ index, type: part.type, text }];
       }
       if (part.type === "toolCall") return [{ index, type: "toolCall", id: String(part.id || ""), name: String(part.name || ""), input: final ? diagnostic(part.arguments, this.secrets, 16000) : undefined }];
+      if (part.type === 'image') return [{index,type:'image',mimeType:part.mimeType,pending:true}];
       return [];
     });
     const frame = { id: this.id, runId: this.runId, startedAt: state.startedAt, role: message.role, customType: message.role === "custom" ? String(message.customType || "扩展消息").slice(0, 100) : undefined,
@@ -39,6 +49,7 @@ export class AgentTranscript {
     // The live transport carries deltas, never a cumulative output budget.
     // Periodic and final snapshots are authoritative recovery points for replay.
     const previous = state.previous;
+    const render=final||!previous||now-state.snapshotAt>=5000;
     if (!previous || final || now - state.snapshotAt >= 5000) {
       this.emit("message_frame", { ...frame, version: ++state.version });
       state.snapshotAt = now;
@@ -59,5 +70,6 @@ export class AgentTranscript {
     }
     state.previous = frame;
     state.lastAt = now;
+    if(render)this.present?.(message,{...frame,version:state.version});
   }
 }

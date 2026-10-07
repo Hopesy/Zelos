@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import ExpertScenes from "@/components/plugins/ExpertScenes.vue";
 import SkillPackages from "@/components/SkillPackages.vue";
 import ConnectorLibrary from "@/components/plugins/ConnectorLibrary.vue";
+import ExtensionPackages from '@/components/plugins/ExtensionPackages.vue';
 import "@/plugins.css";
 const route = useRoute();
 const kind = computed(() => String(route.params.kind));
@@ -11,6 +12,7 @@ const tabs = [
   ["experts", "Sparkles", "专家"],
   ["skills", "WandSparkles", "技能"],
   ["connectors", "Plug", "连接器"],
+  ["extensions", "Package", "扩展包"],
 ] as const;
 </script>
 <template>
@@ -32,6 +34,7 @@ const tabs = [
         <ExpertScenes v-if="kind === 'experts'" />
         <SkillPackages v-else-if="kind === 'skills'" />
         <ConnectorLibrary v-else-if="kind === 'connectors'" />
+        <ExtensionPackages v-else-if="kind === 'extensions'" />
         <EmptyState v-else icon="Blocks" title="未找到这个插件分类" />
       </div>
     </div>

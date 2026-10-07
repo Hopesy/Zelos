@@ -7,7 +7,8 @@ export interface ExecutionState {
   tokens: number;
   retryCount: number;
   compactions: number;
-  contextOperation?: { id: string; status: string; error?: string };
+  recovery?: import('./agent-recovery').RecoveryState;
+  contextOperation?: { id: string; kind?: 'tree'; status: string; error?: string };
   policy: { autoCompact?: boolean; retries?: number };
   steps: { id: string; title: string; status: string; evidence?: string }[];
   outcome?: string;
@@ -16,7 +17,8 @@ export interface ExecutionState {
   request?: string;
   responseStopReason?: string;
   responseIncomplete?: boolean;
-  question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string; scope?: string; callId?: string };
+  question?: { id: string; title: string; options: string[]; kind?: "permission" | "extension"; tool?: string; scope?: string; callId?: string;
+    input?: 'select' | 'confirm' | 'text' | 'editor'; placeholder?: string; prefill?: string; expiresAt?: number };
   checks?: { label: string; passed: boolean; evidence: string }[];
   verifiedFiles?: { id: string; name: string; size: number }[];
   context?: {
@@ -67,10 +69,14 @@ export interface FileChange {
   lines: { kind: string; text: string }[];
 }
 export interface AgentToolView {
+  result?: { url: string; parts: number; images: number; characters: number; hasStructured: boolean };
+  parentToolCallId?: string;
+  children?: AgentToolView[];
   runId?: string;
   messageId?: string;
   startedAt?: number;
   preparing?: boolean;
+  branchBoundary?: boolean;
   executionTarget?: "desktop" | "cloud";
   awaitingApproval?: boolean;
   approval?: ExecutionState["question"];
@@ -78,9 +84,11 @@ export interface AgentToolView {
   id: string;
   name: string;
   label: string;
+  mcp?: { server: string; tool: string };
   args?: Record<string, unknown>;
   input?: Diagnostic;
   progress?: Diagnostic;
+  presentation?:{title?:string;text?:string;expanded?:string;shell?:string};
   changes?: FileChange[];
-  done?: { error?: boolean; durationMs?: number; output?: Diagnostic };
+  done?: { error?: boolean; durationMs?: number; output?: Diagnostic; summary?: string;presentation?:{title?:string;text?:string;expanded?:string;shell?:string} };
 }

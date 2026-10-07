@@ -10,6 +10,10 @@ import ReplyContent from './ReplyContent.vue';
 import ResponseProgress from './ResponseProgress.vue';
 import { splitReply } from '@/lib/reply-content';
 import type { ResponseTiming } from '@/lib/response-timing';
+import MessageAttachments from './MessageAttachments.vue';
+import AgentRecoveryNotice from './AgentRecoveryNotice.vue';
+import type { RecoveryState } from '@/lib/agent-recovery';
+import type { InputAttachment } from '@/lib/input-attachments';
 
 const props = defineProps<{
   message: { id: string; role: string; content: string };
@@ -17,12 +21,16 @@ const props = defineProps<{
   disabledReason?: string;
   busy?: boolean;
   inputStatus?: string;
+  userPresentation?:string;
+  attachments?: InputAttachment[];
+  recovery?: RecoveryState;
   frame?: MessageFrame;
   parts?: TimelineEntry[];
   running?: boolean;
   tools: Map<string, AgentToolView>;
   timing?: ResponseTiming;
   phase?: string;
+  directCommand?: boolean;
 }>();
 const emit = defineEmits<{
   replay: [
@@ -48,6 +56,7 @@ const progressLabel = computed(() => {
   if (props.phase === 'retrying') return '正在恢复模型连接';
   if (props.phase === 'compacting') return '正在整理上下文';
   if (props.phase === 'verifying') return '正在检查结果';
+  if (props.directCommand) return [...props.tools.values()].some(tool => props.parts?.some(part => part.tool?.id === tool.id) && tool.awaitingApproval) ? '等待命令授权' : '正在执行命令';
   const tool = [...props.tools.values()].reverse().find(tool => tool.runId === props.frame?.runId && !tool.done);
   if (tool) return tool.awaitingApproval ? '等待工具授权' : tool.label;
   return props.frame?.blocks.at(-1)?.type === 'thinking' ? '正在思考' : '正在生成回复';
@@ -121,7 +130,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
           v-model="draft"
           aria-label="编辑消息内容"
           rows="4"
-          maxlength="32000"
+          maxlength="256000"
           :disabled="busy"
           @keydown.esc.prevent="!busy && (editing = false)"
           @keydown.ctrl.enter.prevent="replay('edit')"
@@ -153,7 +162,8 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
         </div>
       </form>
       <template v-else>
-        <div class="user-message">{{ message.content }}</div>
+        <div class="user-message"><MarkdownText v-if="userPresentation!==undefined" :text="userPresentation"/><template v-else>{{message.content}}</template></div>
+        <MessageAttachments :files="attachments" />
         <p v-if="inputStatus" class="input-delivery-status">{{ inputStatus }}</p>
         <div
           class="message-actions user-message-actions"
@@ -181,7 +191,9 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
       </template>
     </template>
     <div v-else class="assistant-message">
-      <div class="message-author"><BrandMark :size="23" />Zelos</div>
+      <div v-if="directCommand" class="message-author command-author"><Icon name="Terminal" :size="17" />命令执行</div>
+      <div v-else class="message-author"><BrandMark :size="23" />Zelos</div>
+      <AgentRecoveryNotice :recovery="recovery" :running="running" />
       <template v-if="parts">
         <details v-if="split.process.length" class="reply-process" :open="processOpen" @click.capture="processPreference = processOpen">
           <summary @click.prevent="processPreference = !processOpen"><ResponseProgress :timing="timing" :running="active" :label="progressLabel" /><Icon name="ChevronRight" :size="12" /></summary>
@@ -223,6 +235,8 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 </template>
 
 <style scoped>
+.command-author { color:var(--wb-secondary); font-size:12px; }
+.user-turn > .message-attachments { justify-content: flex-end; }
 .reply-part + .reply-part { margin-top: 12px; }
 .reply-process { margin: 2px 0 14px; }
 .reply-process > summary { display: flex; align-items: center; gap: 7px; width: fit-content; list-style: none; cursor: pointer; color: var(--wb-tertiary); }

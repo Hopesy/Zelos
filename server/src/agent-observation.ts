@@ -1,5 +1,11 @@
 import { readFile, lstat } from "node:fs/promises";
 
+export function redactDiagnosticText(text: string, secrets: string[] = []) {
+  for (const secret of secrets.filter(Boolean)) text = text.replaceAll(secret, '[REDACTED]');
+  return text.replace(/(Bearer\s+)[\w.\-]+/gi, '$1[REDACTED]')
+    .replace(/((?:api[_-]?key|password|authorization|secret|access[_-]?token)["']?\s*[=:]\s*["']?)[^\s,"'}]+/gi, '$1[REDACTED]');
+}
+
 /** Bounded public diagnostics; never replace the native tool result with this view. */
 export function diagnostic(
   value: unknown,
@@ -7,16 +13,7 @@ export function diagnostic(
   limit = 64000,
   tail = false,
 ) {
-  const scrub = (text: string) => {
-    for (const secret of secrets.filter(Boolean))
-      text = text.replaceAll(secret, "[REDACTED]");
-    return text
-      .replace(/(Bearer\s+)[\w.\-]+/gi, "$1[REDACTED]")
-      .replace(
-        /((?:api[_-]?key|password|authorization|secret|access[_-]?token)["']?\s*[=:]\s*["']?)[^\s,"'}]+/gi,
-        "$1[REDACTED]",
-      );
-  };
+  const scrub = (text: string) => redactDiagnosticText(text, secrets);
   const visit = (item: any, depth = 0): any => {
     if (depth > 12) return "[nested content omitted]";
     if (typeof item === "string") return scrub(item);
@@ -27,6 +24,8 @@ export function diagnostic(
         mimeType: item.mimeType,
         notice: "图片数据不写入执行日志",
       };
+    if (typeof item.blob === 'string' && typeof item.uri === 'string')
+      return { uri: scrub(item.uri), mimeType: item.mimeType, notice: '二进制资源不写入执行日志' };
     if (Array.isArray(item))
       return item.slice(0, 500).map((v) => visit(v, depth + 1));
     return Object.fromEntries(

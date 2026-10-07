@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "Thinking uses a smooth text shimmer, no collapsed guide line, an expanded body guide line, stable expansion during streaming, and readable reduced-motion styling.",
+    "Automatic sidebar opening runs CSS, SVG SMIL and requestAnimationFrame animations; interactive controls work while parent/account access and backend fetch remain blocked.",
+    "Automatic HTML revision updates restart working animations; source view preserves the hidden preview; historical versions stay fixed and animated; thinking animation stops on completion."
+  ],
+  "errors": [],
+  "probeRequests": 0
+}

@@ -325,10 +325,12 @@ export class JobsService {
       );
       for (const job of jobs) {
         if (this.stopping) break;
-        const changed = await this.db.one(
-          "UPDATE integration_jobs SET status='running',updated=now() WHERE id=$1 AND status='queued' RETURNING id",
-          [job.id],
-        );
+        const changed = await this.db.transaction(async tx=>{
+          await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[job.owner_id]);
+          return (await tx.query(`UPDATE integration_jobs j SET status='running',updated=now() WHERE j.id=$1 AND j.status='queued'
+            AND NOT EXISTS(SELECT 1 FROM tasks t WHERE t.owner_id=j.owner_id AND t.file_checkpoint_operation->>'status'='running'
+              AND (t.id=j.task_id OR t.workspace_id=j.request->>'workspaceId' OR t.workspace_id=(SELECT workspace_id FROM tasks WHERE id=j.task_id))) RETURNING id`,[job.id])).rows[0];
+        });
         if (!changed) continue;
         const controller = new AbortController();
         this.running.set(job.id, controller);

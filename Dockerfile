@@ -15,7 +15,7 @@ FROM docker:29-cli AS docker-cli
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/app/data WEB_DIST=/app/web
 ARG DEBIAN_MIRROR=deb.debian.org
-RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends ca-certificates fonts-wqy-zenhei && rm -rf /var/lib/apt/lists/*
+RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends ca-certificates fonts-wqy-zenhei ripgrep fd-find && ln -s /usr/bin/fdfind /usr/local/bin/fd && rm -rf /var/lib/apt/lists/*
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 WORKDIR /app/server
 COPY --from=server-build /build/server/package.json ./

@@ -6,6 +6,7 @@ import { join, relative, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpRuntime } from '../dist/mcp-runtime.js';
 import { setTimeout as delay } from 'node:timers/promises';
+import { mcpToolDigest } from '../dist/mcp-catalog.js';
 
 test('official MCP transports preserve discovery, results, isolation and uncertain effects', { timeout: 30000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-mcp-native-'));
@@ -19,18 +20,30 @@ test('official MCP transports preserve discovery, results, isolation and uncerta
   let pid;
   try {
     await t.test('pagination and server notifications refresh the actual catalog on a reused connection', async () => {
-      assert.deepEqual((await request({ action: 'scan' })).tools.map(t => t.name), ['inspect', 'content', 'extend', 'slow', 'drop']);
+      assert.deepEqual(await request({ action: 'catalog' }), { connected: false });
+      assert.deepEqual(await readdir(directory), [], 'catalog refresh never starts an unused stdio process');
+      const originalCatalog = (await request({ action: 'scan' })).tools;
+      assert.deepEqual(originalCatalog.map(t => t.name), ['inspect', 'content', 'extend', 'slow', 'drop']);
       const first = JSON.parse((await call('inspect')).content[0].text);
       const second = JSON.parse((await call('inspect')).content[0].text);
       pid = first.pid;
       assert.equal(second.pid, pid); assert.equal(second.count, first.count + 1);
       assert.equal(first.inheritedProvider, false); assert.equal(first.configured, true); assert.equal(first.cwd, directory);
-      await call('extend');
+      await call('extend', { deferred: true });
+      for (let i = 0; i < 200 && !(await recorded()).some(r => r.fixtureNotification); i++) await delay(10);
+      assert.ok((await recorded()).some(r => r.fixtureNotification), 'server changed the catalog while the runner was idle');
+      await assert.rejects(request({ action: 'call', tool: 'content', args: {}, toolDigest: mcpToolDigest(originalCatalog.find(t => t.name === 'content')) }), error => error.code === 'MCP_CATALOG_CHANGED');
+      const refreshed = await request({ action: 'catalog' });
+      assert.ok(refreshed.tools.some(tool => tool.name === 'added'));
+      assert.equal(refreshed.tools.find(tool => tool.name === 'content').description, 'updated definition');
+      assert.ok(!(await recorded()).some(r => r.method === 'tools/call' && r.params.name === 'content'), 'stale schema never reaches the service');
       assert.equal((await call('added')).content[0].text, 'added');
       assert.equal((await recorded()).filter(r => r.method === 'initialize').length, 1);
     });
     await t.test('structured-only, images, embedded resources, tool errors and truncation remain usable', async () => {
-      assert.deepEqual(JSON.parse((await call('content', { kind: 'structured' })).content[0].text), { value: 42 });
+      const structured = await call('content', { kind: 'structured' });
+      assert.deepEqual(JSON.parse(structured.content[0].text), { value: 42 });
+      assert.deepEqual(structured.structuredContent, { value: 42 });
       const image = await call('content', { kind: 'image' });
       assert.deepEqual(image.content[0], { type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' });
       assert.equal(image.content[1].text, 'embedded text'); assert.match(image.content[2].text, /https:\/\/example.com\/report/);

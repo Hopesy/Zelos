@@ -14,7 +14,10 @@ import {
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { resolve, relative, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { loadSkillsFromDir, type Skill } from "@earendil-works/pi-coding-agent";
+import { loadSkills, loadSkillsFromDir, type Skill } from "@earendil-works/pi-coding-agent";
+import type { DiscoveredSkill } from './workspace-skill-snapshot.js';
+import { validateDiscoveredSkill } from './workspace-skill-snapshot.js';
+import { resourceSource } from './workspace-resources.js';
 import { z } from "zod";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
@@ -125,28 +128,40 @@ export class SkillPackagesService {
     if (!row) throw new NotFoundException("技能不存在");
     return row;
   }
-  async forTask(owner: string, root: string, runId: string) {
+  async forTask(owner: string, root: string, _runId: string, discovered: DiscoveredSkill[] = []) {
     const rows = await this.db.rows(
       "SELECT name,package_files FROM skills WHERE owner_id=$1 AND enabled=true AND package_files <> '[]'::jsonb ORDER BY created LIMIT 30",
       [owner],
     );
     const skills: Skill[] = [];
-    const bundles: { name: string; files: PackageFile[]; checksum: string }[] = [];
+    const bundles: { name: string; files: PackageFile[]; checksum: string; entryPath?: string; sourcePath?: string }[] = [];
+    const diagnostics: { type: 'warning'; path: string; message: string; severity: 'warning' }[] = [];
+    // Pi ranks configured/project/user filesystem resources before packages.
+    for (const source of discovered) {
+      validateDiscoveredSkill(source);
+      const checksum = skillChecksum(source.files), dir = await workspacePath(root, `input/skills/${checksum}/${source.path.split('/').at(-2)!}`);
+      await mkdir(dir, { recursive: true }); await materializeFiles(dir, source.files);
+      const loaded = loadSkills({ cwd: root, agentDir: root, skillPaths: [resolve(dir, source.entryPath)], includeDefaults: false });
+      for (const diagnostic of loaded.diagnostics) diagnostics.push({ type: 'warning', path: source.path, message: diagnostic.message.slice(0, 300), severity: 'warning' });
+      const skill = loaded.skills[0]; if (!skill) continue;
+      if (skills.some(existing => existing.name === skill.name)) { diagnostics.push({ type: 'warning', path: source.path, message: `同名技能 ${skill.name} 已从优先来源加载，当前文件未启用`, severity: 'warning' }); continue; }
+      skill.sourceInfo = { ...skill.sourceInfo, path: source.path, source: 'workspace', scope: resourceSource(source.path) === 'user' ? 'user' : 'project' };
+      skills.push(skill); bundles.push({ name: skill.name, files: source.files, checksum, entryPath: source.entryPath, sourcePath: source.path });
+    }
     for (const row of rows) {
+      if (skills.some(existing => existing.name === row.name)) { diagnostics.push({ type: 'warning', path: `package:${row.name}`, message: `同名技能 ${row.name} 已从优先来源加载，安装包未启用`, severity: 'warning' }); continue; }
       validateFiles(row.package_files);
-      const dir = await workspacePath(
-        root,
-        `input/skills/${runId}/${row.name}`,
-      );
+      const checksum = skillChecksum(row.package_files);
+      const dir = await workspacePath(root, `input/skills/${checksum}/${row.name}`);
       await mkdir(dir, { recursive: true });
       await materializeFiles(dir, row.package_files);
       skills.push(...loadSkillsFromDir({ dir, source: "user" }).skills);
-      bundles.push({ name: row.name, files: row.package_files, checksum: skillChecksum(row.package_files) });
+      bundles.push({ name: row.name, files: row.package_files, checksum });
     }
     return {
       skills,
       bundles,
-      diagnostics: [],
+      diagnostics,
       locations: skills.map((s) => ({
         name: s.name,
         path: relative(root, s.filePath).replaceAll("\\", "/"),

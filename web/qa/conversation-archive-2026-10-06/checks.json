@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "The export command validates its format, clears only after success and produces a real JSONL download containing the selected branch.",
+    "HTML downloads open offline with the full tree, embedded images and each repeated tool-call ID mapped to its own result; source script text stays inert.",
+    "Sidebar import reports invalid JSONL in place, accepts a corrected file and opens an independent conversation with its history and an authenticated original-image download.",
+    "An imported conversation continues through the real SDK and retains original history and the new response after page reload.",
+    "The import command opens the same dialog; at 390 × 760 in dark mode the selected file, workspace and confirmation remain reachable."
+  ],
+  "errors": [],
+  "hit": true
+}

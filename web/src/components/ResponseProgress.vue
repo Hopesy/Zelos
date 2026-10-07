@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, onBeforeUnmount, inject } from 'vue';
+import {extensionDisplayKey} from '@/lib/extension-presentation';
 import { responseDuration, formatResponseDuration, type ResponseTiming } from '@/lib/response-timing';
 const props = defineProps<{ timing?: ResponseTiming; running?: boolean; label?: string }>();
 const now = ref(Date.now()); let timer: ReturnType<typeof setInterval> | undefined;
 const active = computed(() => !!props.running || props.timing?.status === 'waiting');
-watch(active, value => { clearInterval(timer); now.value = Date.now(); if (value) timer = setInterval(() => now.value = Date.now(), 1000); }, { immediate: true });
+const display=inject(extensionDisplayKey,undefined);
+const indicator=computed(()=>display?.value.workingIndicator);
+const customFrame=computed(()=>{const frames=indicator.value?.frames||[];return frames.length?frames[Math.floor(now.value/(indicator.value?.interval||120))%frames.length]:'';});
+watch([active,()=>indicator.value?.interval], ([value]) => { clearInterval(timer); now.value = Date.now(); if (value) timer = setInterval(() => now.value = Date.now(), indicator.value?Math.max(80,indicator.value.interval):1000); }, { immediate: true });
 onBeforeUnmount(() => clearInterval(timer));
 const duration = computed(() => responseDuration(props.timing, now.value));
 </script>
 <template>
-  <span class="response-progress" :class="{ active }" role="status">
-    <span v-if="active" class="progress-dot" aria-hidden="true" />
-    <span class="progress-label">{{ active ? label || '正在处理' : timing?.status === 'completed' ? '用时' : timing?.status === 'cancelled' || timing?.status === 'interrupted' ? '已停止' : timing?.status === 'failed' ? '未完成' : '处理过程' }}</span>
+  <span v-if="!active || display?.workingVisible!==false || timing?.status==='waiting'" class="response-progress" :class="{ active }" role="status">
+    <span v-if="active && indicator" aria-hidden="true">{{customFrame}}</span>
+    <span v-else-if="active" class="progress-dot" aria-hidden="true" />
+    <span class="progress-label">{{ active ? (timing?.status!=='waiting' && display?.workingMessage) || label || '正在处理' : timing?.status === 'completed' ? '用时' : timing?.status === 'cancelled' || timing?.status === 'interrupted' ? '已停止' : timing?.status === 'failed' ? '未完成' : '处理过程' }}</span>
     <span v-if="duration != null" class="progress-time">{{ formatResponseDuration(duration) }}</span>
   </span>
 </template>

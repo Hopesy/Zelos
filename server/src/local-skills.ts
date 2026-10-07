@@ -9,7 +9,7 @@ export function localSkillExpander(skills: Skill[], bodies: Map<string, string>)
   return function expand(text: string): string {
     const queued = /^(\[补充指令 [a-f0-9-]{36}\]\n)([\s\S]*)$/.exec(text);
     if (queued) return queued[1] + expand(queued[2]!);
-    const match = /^\/skill:([a-z0-9-]+)(?:\s+([\s\S]*))?$/.exec(text);
+    const match = /^\/skill:([^\s]+)(?:\s+([\s\S]*))?$/.exec(text);
     if (!match) return text;
     const skill = skills.find(skill => skill.name === match[1]);
     if (!skill) return text;
@@ -43,7 +43,7 @@ export async function syncLocalSkills(packages: Awaited<ReturnType<SkillPackages
     const installed = await devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, workspaceId: task.workspace_id, runId, tool: "install_skill", args: bundle }, signal);
     if (installed.checksum !== bundle.checksum || typeof installed.baseDir !== "string" || typeof installed.filePath !== "string") throw Error("本机技能包确认信息不匹配");
     skills.push({ ...original, baseDir: installed.baseDir, filePath: installed.filePath });
-    bodies.set(bundle.name, Buffer.from(bundle.files.find(file => file.path === "SKILL.md")!.data, "base64").toString("utf8"));
+    bodies.set(bundle.name, Buffer.from(bundle.files.find(file => file.path === (bundle.entryPath || 'SKILL.md'))!.data, "base64").toString("utf8"));
     locations.push({ name: bundle.name, path: installed.path, checksum: bundle.checksum, files: bundle.files.length, manualOnly: original.disableModelInvocation });
   }
   return { skills, diagnostics: [], locations, expand: localSkillExpander(skills, bodies) };

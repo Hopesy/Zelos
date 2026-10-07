@@ -1,0 +1,119 @@
+{
+  "basis": "1.0.2",
+  "native": {
+    "modelMethods": {
+      "getAvailable": true,
+      "find": true,
+      "getAll": true,
+      "refresh": true,
+      "findOfType": true,
+      "getModelsOfType": true,
+      "getAvailableOfType": true,
+      "complete": true,
+      "stream": true,
+      "streamSimple": true,
+      "classify": true,
+      "generateImages": true
+    },
+    "flag": true,
+    "operations": {
+      "autocomplete": {
+        "ok": true
+      },
+      "provider": {
+        "ok": true
+      },
+      "virtualModel": {
+        "ok": true
+      },
+      "mcpRegistration": {
+        "ok": true
+      }
+    },
+    "hooks": {
+      "before_provider_headers": true,
+      "before_provider_request": true,
+      "after_provider_response": true,
+      "provider_stream_event": true
+    },
+    "markdownTransformers": 1,
+    "parallelToolMode": "parallel",
+    "autocompleteRegistered": 1,
+    "toolContext": {
+      "hasTools": true
+    },
+    "mutableBoundaryEntries": 1
+  },
+  "zelosBridge": {
+    "modelMethods": {
+      "getAvailable": true,
+      "find": true,
+      "getAll": false,
+      "refresh": false,
+      "findOfType": false,
+      "getModelsOfType": false,
+      "getAvailableOfType": false,
+      "complete": false,
+      "stream": false,
+      "streamSimple": false,
+      "classify": false,
+      "generateImages": false
+    },
+    "flag": false,
+    "operations": {
+      "autocomplete": {
+        "ok": false,
+        "error": "桌面扩展不支持 ui.addAutocompleteProvider；终端组件及自定义模型提供方请使用对应设置"
+      },
+      "provider": {
+        "ok": false,
+        "error": "桌面扩展不支持 registerProvider；终端组件及自定义模型提供方请使用对应设置"
+      },
+      "virtualModel": {
+        "ok": false,
+        "error": "桌面扩展不支持 registerVirtualModel；终端组件及自定义模型提供方请使用对应设置"
+      },
+      "mcpRegistration": {
+        "ok": false,
+        "error": "桌面扩展不支持 registerMcpServer，请在 MCP 设置中添加服务；终端组件及自定义模型提供方请使用对应设置"
+      }
+    },
+    "hooks": {
+      "before_provider_headers": false,
+      "before_provider_request": false,
+      "after_provider_response": true,
+      "provider_stream_event": true
+    },
+    "markdownTransformers": 0,
+    "parallelToolMode": "sequential",
+    "diagnostics": [
+      {
+        "type": "warning",
+        "message": "C:\\Users\\zhouh\\AppData\\Local\\Temp\\zelos-harness-audit-O9yDuo\\packages\\fixture\\index.ts：模型请求钩子由宿主管理，未启用 before_provider_headers、before_provider_request"
+      }
+    ],
+    "toolContext": {
+      "hasTools": false
+    },
+    "mutableBoundaryEntries": 0
+  },
+  "failedModelSelection": {
+    "before": "audit-fixture",
+    "after": "audit",
+    "hostRejected": true
+  },
+  "structuredTermination": {
+    "nativeRequests": 1,
+    "nativeIdle": true,
+    "hostOutcome": "blocked"
+  },
+  "idleBackground": {
+    "providerRequestsAfterRelease": 1,
+    "projectedAfterRelease": 0,
+    "nativeAssistantRecorded": true
+  },
+  "codemodeHelp": {
+    "line": "- `models`: classifiers and image generation. Read C:\\Users\\zhouh\\Desktop\\Zelos\\server\\node_modules\\@earendil-works\\pi-coding-agent\\docs\\codemode.md first.",
+    "insideTaskWorkspace": false
+  }
+}

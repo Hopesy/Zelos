@@ -118,7 +118,7 @@ test(
               id: "call_write",
               type: "function",
               function: {
-                name: "write_file",
+                name: "write",
                 arguments: JSON.stringify({
                   path: "report.md",
                   content:
@@ -466,7 +466,7 @@ test(
           assert.match(done.output, /任务已完成/);
           assert.ok(
             done.events.some(
-              (e) => e.type === "tool_start" && e.data.name === "write_file",
+              (e) => e.type === "tool_start" && e.data.name === "write",
             ),
           );
           assert.ok(done.events.some((e) => e.type === "delta"));
@@ -504,25 +504,34 @@ test(
             requests[0].tools.map((t) => t.function.name).sort(),
             [
               "ask_user",
+              "bash",
               "browse_url",
+              "codemode",
               "convert_document",
               "create_document",
               "create_media",
               "create_pdf",
               "create_presentation",
               "create_spreadsheet",
+              "delegate_tasks",
+              "edit",
               "fetch_content",
+              "find",
               "finish_task",
               "get_media_job",
               "get_search_content",
               "get_task_state",
+              "grep",
               "import_repository",
               "inspect_preview",
               "install_dependencies",
-              "list_files",
+              "ls",
               "ocr_file",
               "present_files",
+              "publish_file",
+              "read",
               "read_file",
+              "read_harness_docs",
               "render_artifact",
               "run_code",
               "search_file",
@@ -531,8 +540,7 @@ test(
               "update_plan",
               "view_image",
               "web_search",
-              "workspace_exec",
-              "write_file",
+              "write",
             ],
           );
           const controller = new AbortController();

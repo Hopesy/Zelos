@@ -1,0 +1,23 @@
+const {app,BrowserWindow}=require('electron');const {readFileSync,mkdirSync,writeFileSync}=require('node:fs');const {join}=require('node:path');const assert=require('node:assert/strict');
+const output=join(__dirname,'../qa/subtasks-2026-10-06');mkdirSync(output,{recursive:true});app.setPath('userData',join(__dirname,'../../desktop/.qa/subtasks-profile'));app.disableHardwareAcceleration();
+app.whenReady().then(async()=>{
+ const runtime=JSON.parse(readFileSync(process.argv[2],'utf8')),win=new BrowserWindow({width:1280,height:920,show:false,frame:false,webPreferences:{offscreen:true,sandbox:true,contextIsolation:true,backgroundThrottling:false}}),checks=[],errors=[];
+ const evaluate=async source=>{try{return await win.webContents.executeJavaScript(source);}catch(error){throw Error(source+'\n'+error.message+'\n'+errors.join('\n'));}};win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ const wait=async source=>{for(let i=0;i<450;i++){if(await evaluate(`Boolean(${source})`))return;await new Promise(done=>setTimeout(done,80));}throw Error('Timed out '+source+'\n'+await evaluate('document.body.innerText'));};
+ const snapshot=async name=>{await new Promise(done=>setTimeout(done,300));writeFileSync(join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ await win.loadURL(runtime.fixtureUrl);await wait("document.querySelector('.agent-subtasks .tool-permission')");await snapshot('inline-permission');
+ assert.equal(await evaluate("document.querySelectorAll('.agent-subtasks article').length"),2);
+ await evaluate("[...document.querySelectorAll('.agent-subtasks .question-options button')].find(e=>e.textContent.includes('允许本次')).click();void 0");
+ await wait("document.querySelector('.agent-subtasks .agent-question')?.textContent.includes('品牌配色')");
+ win.setSize(390,760);await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').settings.theme='dark';document.querySelector('.agent-subtasks').scrollIntoView({block:'center'});void 0");await snapshot('inline-question-mobile-dark');
+ assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+ await evaluate("[...document.querySelectorAll('.agent-subtasks .question-options button')].find(e=>e.textContent.includes('蓝色强调')).click();void 0");
+ await evaluate("document.querySelector('.agent-subtasks .agent-question form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));void 0");
+ await wait("document.body.textContent.includes('两个子任务的结果均已核验')");checks.push('Parent message stream displays both children and handles a real tool permission and a child question without navigating or opening a dialog.');
+ await evaluate("document.querySelectorAll('.tool-group-summary').forEach(e=>{if(e.getAttribute('aria-expanded')==='false')e.click();});void 0");
+ await evaluate("document.querySelectorAll('.agent-subtasks summary').forEach(e=>e.click());void 0");await snapshot('completed-mobile-dark');
+ const link=await evaluate("document.querySelector('.agent-subtasks .subtask-heading a').getAttribute('href')");assert.ok(link.includes('/task/'));
+ await evaluate("document.querySelector('.agent-subtasks .subtask-heading a').click();void 0");await wait("document.querySelector('.conversation-branch-note')?.textContent.includes('返回父任务')");await evaluate("document.querySelector('.conversation-branch-note a').click();void 0");await wait("document.querySelector('.agent-subtasks article')");
+ assert.equal(await evaluate("document.querySelectorAll('.agent-subtasks article').length"),2);checks.push('Completed output and token counts persist, child records open with a parent backlink, and returning restores the task group on a narrow dark viewport.');
+ assert.deepEqual(errors,[]);writeFileSync(join(output,'checks.json'),JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({ok:true,checks,output}));win.destroy();app.quit();
+}).catch(error=>{console.error(error.stack);app.exit(1);});

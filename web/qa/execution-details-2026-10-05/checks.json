@@ -1,0 +1,13 @@
+{
+  "height": 153.59375,
+  "errors": [],
+  "checks": [
+    "Default collapsed, three compact disclosures",
+    "Approval totals aggregate tools and tokens",
+    "No paths or checksums in UI",
+    "Failed checks visible before expanding",
+    "Review file actions work",
+    "Updates preserve DOM and open disclosures",
+    "No mobile overflow, light and dark screenshots"
+  ]
+}

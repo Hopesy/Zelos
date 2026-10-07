@@ -3,9 +3,9 @@ import { imageSize } from "image-size";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 
 export const isVisionImage = (name: string) =>
-  /\.(png|jpe?g|webp)$/i.test(name);
+  /\.(png|jpe?g|webp|gif)$/i.test(name);
 /** Decode only bounded raster formats; never forward arbitrary SVG or remote image URLs. */
-export async function visionImage(path: string | Buffer, signal?: AbortSignal) {
+export async function visionImage(path: string | Buffer, signal?: AbortSignal,options?:{autoResize?:boolean}) {
   signal?.throwIfAborted();
   if (typeof path === 'string') {
     const stat = await lstat(path);
@@ -21,11 +21,11 @@ export async function visionImage(path: string | Buffer, signal?: AbortSignal) {
     throw Error("无法识别图片格式");
   }
   if (
-    !["png", "jpg", "webp"].includes(dimensions.type || "") ||
+    !["png", "jpg", "webp", "gif"].includes(dimensions.type || "") ||
     !dimensions.width ||
     !dimensions.height
   )
-    throw Error("视觉输入支持 PNG、JPEG、WebP");
+    throw Error("视觉输入支持 PNG、JPEG、WebP、GIF（首帧）");
   if (
     dimensions.width > 16384 ||
     dimensions.height > 16384 ||
@@ -39,7 +39,7 @@ export async function visionImage(path: string | Buffer, signal?: AbortSignal) {
     throw Error("图片解码失败，请检查文件");
   }
   signal?.throwIfAborted();
-  const scale = Math.min(1, 1568 / Math.max(decoded.width, decoded.height));
+  const scale = options?.autoResize===false?1:Math.min(1, 1568 / Math.max(decoded.width, decoded.height));
   const width = Math.max(1, Math.round(decoded.width * scale)),
     height = Math.max(1, Math.round(decoded.height * scale));
   const canvas = createCanvas(width, height),

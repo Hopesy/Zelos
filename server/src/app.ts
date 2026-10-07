@@ -15,6 +15,8 @@ import { Database } from "./database.js";
 import { AuthGuard, AuthService } from "./auth.js";
 import { ApiController } from "./api.js";
 import { ModelsService } from "./models.js";
+import { ModelAccounts } from './model-accounts.js';
+import { ModelAccountsController } from './model-accounts-api.js';
 import { MemoriesService } from "./memories.js";
 import { ProjectsService } from "./projects.js";
 import { FilesService } from "./files.js";
@@ -51,11 +53,39 @@ import { McpService, McpController } from './mcp.js';
 import { TaskReceipts, TaskReceiptsController } from './task-receipts.js';
 import { AgentResources } from './agent-resources.js';
 import { AgentResourcesController } from './agent-resources-api.js';
+import { AgentResourceRefresh } from './agent-resource-refresh.js';
 import { AgentContext } from './agent-context.js';
 import { AgentContextController } from './agent-context-api.js';
+import { ToolResults } from './tool-results.js';
+import { ToolResultsController } from './tool-results-api.js';
+import { CommandLogs } from './command-logs.js';
+import { CommandLogsController } from './command-logs-api.js';
+import { ComposerContextController } from './composer-context-api.js';
+import { ConversationArchive, ConversationArchiveController } from './conversation-archive.js';
+import { ExtensionHost } from './extension-host.js';
+import { ExtensionHostController,PluginReadinessController } from './extension-host-api.js';
+import {FileCheckpointService,FileCheckpointsController} from './file-checkpoints-api.js';
+import {ExtensionSessionActions} from './extension-session-actions.js';
+import {PluginPackages} from './plugin-packages.js';
+import {PluginPackagesController} from './plugin-packages-api.js';
+import {LlamaModels} from './llama-models.js';
+import {LlamaModelsController} from './llama-models-api.js';
+import {CodemodeOutputs} from './codemode-outputs.js';
+import {CodemodeOutputsController} from './codemode-outputs-api.js';
 
 @Module({
   controllers: [
+    CodemodeOutputsController,
+    LlamaModelsController,
+    PluginPackagesController,
+    FileCheckpointsController,
+    ModelAccountsController,
+    ExtensionHostController,
+    PluginReadinessController,
+    ConversationArchiveController,
+    ComposerContextController,
+    CommandLogsController,
+    ToolResultsController,
     AgentContextController,
     AgentResourcesController,
     TaskReceiptsController,
@@ -74,6 +104,17 @@ import { AgentContextController } from './agent-context-api.js';
     MemorySuggestionsController,
   ],
   providers: [
+    CodemodeOutputs,
+    LlamaModels,
+    PluginPackages,
+    ExtensionSessionActions,
+    FileCheckpointService,
+    ModelAccounts,
+    ExtensionHost,
+    ConversationArchive,
+    CommandLogs,
+    ToolResults,
+    AgentResourceRefresh,
     AgentContext,
     AgentResources,
     TaskReceipts,

@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "Inline approval resumes the original tool and reply without adding another avatar.",
+    "Native tool search loads a named tool; plugin selection and notification stay in the message flow.",
+    "Enter sends steering; Alt+Enter queues follow-up; the single send button remains the stop control.",
+    "An image selected while running reaches Pi once, clears from the composer and stays attached in the queue editor.",
+    "Reload restores the image on its original user message and preserves its download link.",
+    "Both queued inputs reach the actual SDK, and reload restores delivered records and the completed approval.",
+    "Model settings retain the credential input and expose automatic context sizing without an extra card."
+  ],
+  "errors": [],
+  "runId": "2d9d4ba0-377b-4f00-99c1-eed4c713c4b6"
+}

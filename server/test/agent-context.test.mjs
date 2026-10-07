@@ -14,10 +14,11 @@ const assistant=text=>({role:'assistant',content:[{type:'text',text}],api:'opena
 
 test('manual compaction uses actual Pi while preserving task authority, cancellation and recovery', {timeout:120000}, async t=>{
   const directory=await mkdtemp(join(tmpdir(),'zelos-context-'));
-  let behavior='success', requests=[], release=()=>{}, reached=()=>{};
+  let behavior='success', requests=[], release=()=>{}, reached=()=>{}, failSummaries=0;
   const remote=createServer(async(req,res)=>{
     let raw='';for await(const chunk of req)raw+=chunk;
     requests.push(JSON.parse(raw));
+    if (failSummaries > 0) { failSummaries--; res.writeHead(503, {'Content-Type':'application/json'}); res.end(JSON.stringify({error:{message:'temporarily overloaded context-fixture-secret'}})); return; }
     if(behavior==='gate'){reached();await new Promise(done=>release=done);}
     if(behavior==='error'){res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message:'Provider refused context-fixture-secret'}}));return;}
     const text=behavior==='agent' ? '已核对保留状态' : '## Goal\n保留约定，继续验证未完成工作。\n\n## Progress\nCOMPRESSED_FIXTURE_SUMMARY\n\ncontext-fixture-secret';
@@ -44,6 +45,36 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
   const start=(task,body,cookie=owner.cookie)=>api('POST',`/tasks/${task.id}/context/compact`,body,cookie);
   const wait=async task=>{for(let n=0;n<1200;n++){const row=await db.one('SELECT agent_state FROM tasks WHERE id=$1',[task.id]);const op=row.agent_state.contextOperation;if(op&&!['running','cancelling','prepared'].includes(op.status)&&!context.active.has(task.id))return op;await delay(20);}throw Error('compaction did not settle');};
   try{
+    await t.test('manual compaction uses the conversation depth and records it in the native branch', async () => {
+      const task = await seeded(), before = requests.length;
+      const staleTask = await db.one('SELECT * FROM tasks WHERE id=$1', [task.id]);
+      assert.equal((await api('PATCH', `/tasks/${task.id}/thinking`, {thinkingLevel:'low'}, owner.cookie)).status, 200);
+      await context.start(staleTask, await request(task));
+      const operation = await wait(task); assert.equal(operation.status, 'completed', JSON.stringify(operation));
+      assert.ok(requests.length > before);
+      assert.ok(requests.slice(before).every(request => request.reasoning_effort === 'low'));
+      const snapshot = await readNativeContext(task.path,64000);
+      assert.equal(snapshot.branch.filter(entry => entry.type === 'thinking_level_change').at(-1).thinkingLevel, 'low');
+    });
+    await t.test('manual summary retries transient failures and records safe recovery progress', async () => {
+      const task = await seeded(), count = requests.length; failSummaries = 1;
+      assert.equal((await start(task, await request(task))).status, 201);
+      const operation = await wait(task); assert.equal(operation.status, 'completed', JSON.stringify(operation));
+      assert.equal(requests.length, count + 2); assert.equal(operation.recovery.status, 'completed'); assert.equal(operation.recovery.attempt, 1);
+      const events = await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='context_compaction' ORDER BY id", [task.id]);
+      assert.ok(events.some(event => event.data.recovery?.status === 'waiting'));
+      assert.ok(events.some(event => event.data.recovery?.status === 'running' && event.data.recovery.attempt === 1));
+      assert.doesNotMatch(JSON.stringify(events), /context-fixture-secret/);
+    });
+    await t.test('cancelling summary retry backoff preserves the original transcript and prevents a late request', async () => {
+      const task = await seeded(), before = await readFile(task.path), req = await request(task), count = requests.length; failSummaries = 1;
+      assert.equal((await start(task, req)).status, 201);
+      for (let n = 0; n < 200; n++) { if ((await detail(task)).operation?.recovery?.status === 'waiting') break; await delay(10); }
+      assert.equal((await detail(task)).operation?.recovery?.status, 'waiting');
+      assert.equal((await api('POST', `/tasks/${task.id}/context/cancel`, {id:req.idempotencyKey}, owner.cookie)).status, 201);
+      const operation = await wait(task); assert.equal(operation.status, 'cancelled'); assert.equal(operation.recovery.status, 'cancelled');
+      assert.deepEqual(await readFile(task.path), before); await delay(1200); assert.equal(requests.length, count + 1);
+    });
     await t.test('successful summary is native, original history and host facts remain, usage is idempotent',async()=>{
       const task=await seeded(),before=await readFile(task.path),initial=await detail(task);
       assert.equal(initial.canCompact,true);assert.equal(initial.context.tokens,28100);
@@ -69,6 +100,7 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
       const space=(await api('POST','/workspaces',{name:'Compaction lock'},owner.cookie)).data,task=await seeded({workspaceId:space.id}),before=await readFile(task.path),req=await request(task);
       behavior='gate';const arrived=new Promise(done=>reached=done);assert.equal((await start(task,req)).status,201);await arrived;
       assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'race'},owner.cookie)).status,409);
+      assert.equal((await api('PATCH',`/tasks/${task.id}/thinking`,{thinkingLevel:'max'},owner.cookie)).status,409);
       assert.equal((await api('POST',`/tasks/${task.id}/resume`,{idempotencyKey:randomUUID()},owner.cookie)).status,409);
       assert.equal((await api('DELETE',`/tasks/${task.id}`,undefined,owner.cookie)).status,409);
       assert.equal((await api('POST',`/tasks/${task.id}/conversation/fork`,{entryId:task.manager.getBranch().find(e=>e.type==='message').id,prompt:'race',idempotencyKey:randomUUID()},owner.cookie)).status,409);
@@ -99,7 +131,7 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
       };
       try{
         assert.equal((await start(task,await request(task))).status,201);
-        const operation=await wait(task);assert.equal(operation.status,'failed');assert.match(operation.error,/保存摘要时被修改/);
+        const operation=await wait(task);assert.equal(operation.status,'failed');assert.match(operation.error,/保存时原会话被修改/);
         assert.deepEqual(await readFile(task.path),changed);
       }finally{context.finish=original;}
     });

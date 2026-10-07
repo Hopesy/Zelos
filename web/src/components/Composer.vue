@@ -1,16 +1,25 @@
-﻿<script setup lang="ts">
-import { ref, computed, watch, nextTick } from "vue";
+<script setup lang="ts">
+import { ref, computed, watch, nextTick, onScopeDispose } from "vue";
+import ConversationImport from './ConversationImport.vue';
+import { downloadConversation } from '@/lib/conversation-archive';
 import { useRouter } from "vue-router";
 import { useZelos, type PermissionMode, type Workspace } from "@/stores/zelos";
 import { workspaceIssue, needsLocalFolder } from "@/lib/workspaces";
 import ComposerFooter from "./composer/ComposerFooter.vue";
 import ResourceCommands from "./composer/ResourceCommands.vue";
+import { useExtensionEditor } from './composer/use-extension-editor';
+import AgentResourcesPanel from './AgentResourcesPanel.vue';
 import TemplateDraftInput from './composer/TemplateDraftInput.vue';
 import { appendTemplate, type TaskScene, type SceneSelection } from '@/lib/task-scenes';
 import VoiceInput from "./VoiceInput.vue";
 import ModelPicker from "./composer/ModelPicker.vue";
 import AttachmentPicker from "./AttachmentPicker.vue";
 import { fileFormat } from "@/lib/files";
+import { patch } from '@/lib/api';
+import { THINKING_OPTIONS } from '@/lib/model-options';
+import {preservePreparedDraft,consumePreparedDraft} from '@/lib/prepared-task-drafts';
+import { commandInvocation, composerCommands, type ComposerCommand } from '@/lib/composer-commands';
+import type { StoredFile, Task } from '@/stores/zelos';
 import {
   Popover,
   PopoverContent,
@@ -27,12 +36,15 @@ const props = withDefaults(
     projectId?: string;
     disabled?: boolean;
     running?: boolean;
+    acceptsInput?: boolean;
     stopping?: boolean;
     scheduled?: boolean;
     workspaceId?: string | null;
     workspace?: Workspace | null;
     taskId?: string;
+    extensionRevision?: string;
     model?: string;
+    thinkingLevel?: string | null;
     permissionMode?: PermissionMode;
     homeTemplates?: boolean;
     scene?: TaskScene;
@@ -49,11 +61,13 @@ const emit = defineEmits<{
   clearScene: [];
   clearPreview: [];
   busyChange: [value: boolean];
+  thinkingChange: [level: string];
+  command: [name: 'compact' | 'tree', args: string, done: (error?: string) => void];
   submit: [
     value: string,
     fileIds: string[],
     done: (success: boolean) => void,
-    options: { permissionMode: PermissionMode; model?: string },
+    options: { permissionMode: PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string },
   ];
 }>();
 const zelos = useZelos(),
@@ -67,7 +81,101 @@ const zelos = useZelos(),
   busy = ref(false),
   fileInput = ref<HTMLInputElement | null>(null);
 const templateInput = ref<InstanceType<typeof TemplateDraftInput> | null>(null);
-watch(busy, value => emit('busyChange',value));
+function prepared(task:string){if(zelos.user?.id)preservePreparedDraft(zelos.user.id,task,prompt.value||'',attachmentIds.value);}
+watch(()=>[props.taskId,zelos.user?.id],()=>{if(props.taskId&&zelos.user?.id){const draft=consumePreparedDraft(zelos.user.id,props.taskId);if(draft){prompt.value=draft.text;attachmentIds.value=draft.files;}}},{immediate:true});
+const pendingPaste=ref<File[]>([]),pasteError=ref('');
+let pasteEpoch=0;
+watch(()=>[zelos.accountEpoch,props.taskId,props.workspaceId],()=>{pasteEpoch++;busy.value=false;uploadProgress.value='';pendingPaste.value=[];pasteError.value='';});
+onScopeDispose(()=>{pasteEpoch++;});
+async function uploadPaste(){
+ const epoch=pasteEpoch,files=[...pendingPaste.value];if(!files.length||busy.value||props.disabled)return;
+ if(files.length+attachmentIds.value.length>100){pasteError.value='附件已满，请先移除部分附件后重试';return;}
+ busy.value=true;pasteError.value='';
+ try{for(const file of files){uploadProgress.value=`正在附加：${file.name}`;const uploaded=await zelos.upload(file,props.projectId||undefined);
+   if(epoch!==pasteEpoch)return;attachmentIds.value.push(uploaded.id);pendingPaste.value=pendingPaste.value.filter(item=>item!==file);
+  }if(!prompt.value.trim())prompt.value='请阅读附加文件并按照其中的要求处理。';
+ }catch(error){if(epoch===pasteEpoch)pasteError.value=(error as Error).message;}
+ finally{if(epoch===pasteEpoch){busy.value=false;uploadProgress.value='';}}
+}
+function paste(event:ClipboardEvent){
+ if(!(event.target instanceof HTMLTextAreaElement)||busy.value||props.disabled||!zelos.authenticated)return;
+ const text=event.clipboardData?.getData('text/plain')||'',files=Array.from(event.clipboardData?.files||[]);
+ if(!files.length&&text.length<12000)return;
+ event.preventDefault();
+ pendingPaste.value.push(...(files.length?files:[new File([text],`粘贴文本-${new Date().toISOString().replace(/[:.]/g,'-')}.txt`,{type:'text/plain;charset=utf-8'})]));
+ void uploadPaste();
+}
+const resourceRevision = ref(0);
+const importPanel = ref<InstanceType<typeof ConversationImport>>();
+let exportRequest: AbortController | undefined;
+watch(() => [zelos.accountEpoch, props.taskId], () => exportRequest?.abort());
+onScopeDispose(() => exportRequest?.abort());
+const completions = ref<InstanceType<typeof ResourceCommands>>(), resourcePanel = ref<InstanceType<typeof AgentResourcesPanel>>(), modelPicker = ref<InstanceType<typeof ModelPicker>>();
+const editor = ref<HTMLElement>(), focused = ref(false), caret = ref(prompt.value.length), completionBusy = ref(false), commandError = ref('');
+const completionAria = ref<{ open: boolean; listId: string; activeId?: string }>({ open: false, listId: '' });
+const directCommand = computed(() => !props.design && !props.scheduled && /^\s*!{1,2}(?![!])/.test(prompt.value));
+const extensionEditor = useExtensionEditor({ taskId: () => props.scheduled || props.design ? undefined : props.taskId, owner: () => zelos.user?.id, text: prompt, element: editor,
+  changed: () => { caret.value = editor.value?.querySelector('textarea')?.selectionStart ?? prompt.value.length; } });
+watch(() => busy.value || completionBusy.value, value => emit('busyChange',value));
+function trackCursor(event: Event) { const target = event.target; if (!(target instanceof HTMLTextAreaElement)) return; caret.value = target.selectionStart; focused.value = document.activeElement === target; extensionEditor.selectionChanged(); }
+async function focusEditor(position = prompt.value.length) {
+  await nextTick(); const input = editor.value?.querySelector<HTMLTextAreaElement>('textarea');
+  input?.focus(); input?.setSelectionRange(position, position); caret.value = position; focused.value = true;
+}
+async function attachContext(file: StoredFile, start: number, end: number) {
+  if (!zelos.files.some(item => item.id === file.id)) zelos.files.unshift(file);
+  if (!attachmentIds.value.includes(file.id)) attachmentIds.value.push(file.id);
+  prompt.value = prompt.value.slice(0, start) + prompt.value.slice(end);
+  await focusEditor(start);
+}
+async function runCommand(name: string, args = '') {
+  const command = composerCommands.find(item => item.name === name); if (!command) return false;
+  commandError.value = '';
+  if (command.idleOnly && props.running) { commandError.value = '请等待当前回答结束后再执行此指令'; return true; }
+  if (command.taskOnly && !props.taskId) { commandError.value = '请先打开一个会话'; return true; }
+  if (args && !command.argumentHint) { commandError.value = `/${name} 不需要参数`; return true; }
+  const original = prompt.value;
+  try {
+    if (name === 'model') {
+      if (!args) { modelPicker.value?.show(); }
+      else {
+        const model = args.replace(/^"(.*)"$/, '$1');
+        if (!models.value.includes(model)) throw Error('该模型尚未配置，请从模型列表选择');
+        selectedModel.value = model; zelos.settings.model = model;
+      }
+    } else if (name === 'thinking') {
+      if (!args) modelPicker.value?.show();
+      else {
+        const level = args.toLowerCase(); if (!THINKING_OPTIONS.some(item => item.value === level)) throw Error('思考程度支持 low、medium、high、xhigh、max');
+        if (props.taskId) {
+          busy.value = true;
+          const task = await patch<Task>(`/tasks/${props.taskId}/thinking`, { thinkingLevel: level });
+          zelos.upsertTask(task); setThinking(task.thinking_level!);
+        } else setThinking(level);
+      }
+    } else if (name === 'reload') await resourcePanel.value?.reload();
+    else if (name === 'compact' || name === 'tree') {
+      await new Promise<void>((resolve, reject) => emit('command', name, args, error => error ? reject(Error(error)) : resolve()));
+    } else if (name === 'import') importPanel.value?.show();
+    else if (name === 'export') {
+      const format = args.toLowerCase() || 'html';
+      if (format !== 'html' && format !== 'jsonl') throw Error('导出格式支持 html（全部分支）或 jsonl（当前分支）');
+      const request = new AbortController(); exportRequest = request; busy.value = true;
+      try { await downloadConversation(props.taskId!, format, zelos.settings.theme, request.signal); }
+      finally { if (exportRequest === request) exportRequest = undefined; }
+    } else if (name === 'settings') zelos.openSettings('general');
+    else if (name === 'mcp') zelos.openSettings('mcp');
+    else if (name === 'skills') await router.push('/market/skills');
+    else if (name === 'new') await router.push('/');
+    if (prompt.value === original) prompt.value = '';
+  } catch (error) { if ((error as Error).name !== 'AbortError') commandError.value = (error as Error).message; }
+  finally { busy.value = false; }
+  return true;
+}
+async function selectCommand(command: ComposerCommand, completeOnly: boolean) {
+  if (command.kind === 'action' && !completeOnly) { await runCommand(command.name); return; }
+  prompt.value = '/' + command.name + ' '; await focusEditor();
+}
 const attachments = computed(() =>
   attachmentIds.value
     .map((id) => zelos.files.find((file) => file.id === id))
@@ -86,6 +194,9 @@ watch(
 );
 const models = computed(() => zelos.modelConfig.configured ? zelos.modelConfig.modelIds : []);
 const selectedModel = ref("");
+const selectedThinking = ref(props.thinkingLevel), thinkingSaving = ref(false);
+watch(() => [props.taskId, props.thinkingLevel, zelos.user?.id], () => { selectedThinking.value = props.thinkingLevel; });
+function setThinking(level: string) { selectedThinking.value = level; emit('thinkingChange', level); }
 watch([() => props.taskId, () => props.model, () => models.value.join('\u0000')], () => {
   selectedModel.value = [props.model, selectedModel.value, zelos.settings.model, zelos.modelConfig.model]
     .find(id => id && models.value.includes(id)) || "";
@@ -113,10 +224,17 @@ watch(
   },
 );
 const canSend = computed(
-  () => Boolean(prompt.value.trim()) && !busy.value && !props.disabled && !props.running && !props.stopping && !workspaceError.value,
+  () => Boolean(prompt.value.trim()) && !busy.value && !completionBusy.value && !thinkingSaving.value && !props.disabled && (!props.running || props.acceptsInput) && !props.stopping && (!workspaceError.value || composerCommands.some(item => item.name === commandInvocation(prompt.value)?.name)),
 );
-async function send() {
+async function send(inputMode: 'steer' | 'followUp' = 'steer') {
   if (!canSend.value) return;
+  if(prompt.value.length>256000){commandError.value='内容较长，请粘贴为文本附件后发送';return;}
+  if (directCommand.value && props.running) { commandError.value = '请等待当前执行结束后再发送直接命令'; return; }
+  if (directCommand.value && permission.value === 'plan') { commandError.value = '只读计划模式不能执行命令，请先切换执行权限'; return; }
+  const command = !props.scheduled && !props.design ? commandInvocation(prompt.value) : null;
+  const extensionCommand = command && completions.value?.isExtension(command.name) ? command.name : undefined;
+  if (command && props.running && completions.value?.isExtension(command.name)) { commandError.value = '请等待当前回答结束后再执行插件指令'; return; }
+  if (command && await runCommand(command.name, command.args)) return;
   emit('clearPreview');
   if (!zelos.authenticated) {
     zelos.requestLogin();
@@ -127,16 +245,21 @@ async function send() {
     return;
   }
   busy.value = true;
+  const submitted = prompt.value;
   try {
     const ids = [...attachmentIds.value];
     if (props.embedded) {
+      prompt.value = ''; await nextTick(); await extensionEditor.flush(!!extensionCommand);
       const success = await new Promise<boolean>((done) =>
-        emit("submit", prompt.value, ids, done, {
+        emit("submit", submitted, ids, done, {
           permissionMode: permission.value,
           model: selectedModel.value || undefined,
+          thinkingLevel: selectedThinking.value || zelos.modelConfig.options.thinkingLevel,
+          extensionCommand,
+          ...(props.acceptsInput ? { inputMode } : {}),
         }),
       );
-      if (!success) return;
+      if (!success) { if (!prompt.value) prompt.value = submitted; return; }
     } else {
       const id = await zelos.createTask(
         prompt.value,
@@ -146,22 +269,27 @@ async function send() {
           workspaceId: workspaceId.value || undefined,
           permissionMode: permission.value,
           model: selectedModel.value || undefined,
+          thinkingLevel: selectedThinking.value || zelos.modelConfig.options.thinkingLevel,
           ...(props.sceneSelection ? { scene: props.sceneSelection } : {}),
         },
       );
       await router.push("/task/" + id);
     }
     if (!props.scheduled) {
-      prompt.value = "";
+      if (!props.embedded && prompt.value === submitted) prompt.value = "";
       attachmentIds.value = [];
     }
   } catch (error) {
+    if (props.embedded && !prompt.value) prompt.value = submitted;
     zelos.fail(error);
   } finally {
     busy.value = false;
   }
 }
-function handleKeys(event: KeyboardEvent) {
+async function handleKeys(event: KeyboardEvent) {
+  const shortcut=completions.value?.shortcut(event);
+   if(shortcut&&!props.running&&!busy.value&&!props.disabled){event.preventDefault();const epoch=pasteEpoch,draft=prompt.value,files=[...attachmentIds.value],command='/'+shortcut;attachmentIds.value=[];prompt.value=command;try{await send();}finally{if(epoch===pasteEpoch){if(!prompt.value||prompt.value===command)prompt.value=draft;attachmentIds.value=[...new Set([...files,...attachmentIds.value])];}}return;}
+  if (completions.value?.handleKey(event)) return;
   if (
     event.key === "Enter" &&
     !event.shiftKey &&
@@ -169,7 +297,8 @@ function handleKeys(event: KeyboardEvent) {
     !event.isComposing
   ) {
     event.preventDefault();
-    send();
+    await nextTick();
+    void send(event.altKey ? 'followUp' : 'steer');
   }
 }
 function addContext(label: string) {
@@ -186,14 +315,15 @@ function addContext(label: string) {
     );
 }
 async function selectFile(event: Event) {
+  const epoch=pasteEpoch;
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files || []);
   if (!files.length || !zelos.requireLogin()) {
     input.value = "";
     return;
   }
-  if (files.length + attachmentIds.value.length > 10) {
-    zelos.notify("每次最多附加 10 个文件，请减少选择或移除已有附件");
+  if (files.length + attachmentIds.value.length > 100) {
+    zelos.notify("每次最多附加 100 个文件，请减少选择或移除已有附件");
     input.value = "";
     return;
   }
@@ -202,20 +332,21 @@ async function selectFile(event: Event) {
     for (const [index, file] of files.entries()) {
       uploadProgress.value = `正在上传 ${index + 1}/${files.length}：${file.name}`;
       const uploaded = await zelos.upload(file, props.projectId || undefined);
+      if(epoch!==pasteEpoch)return;
       attachmentIds.value.push(uploaded.id);
     }
   } catch (error) {
-    zelos.fail(error);
+    if(epoch===pasteEpoch)zelos.fail(error);
   } finally {
-    busy.value = false;
-    uploadProgress.value = "";
+    if(epoch===pasteEpoch){busy.value = false;uploadProgress.value = "";}
     input.value = "";
   }
 }
 defineExpose({
-  attach(id: string) { if (!attachmentIds.value.includes(id) && attachmentIds.value.length < 10) attachmentIds.value.push(id); },
+  attach(id: string) { if (!attachmentIds.value.includes(id) && attachmentIds.value.length < 100) attachmentIds.value.push(id); },
   setPrompt: (value: string) => (prompt.value = value),
   getPrompt: () => prompt.value,
+  getAttachmentIds: () => [...attachmentIds.value],
   async applyTemplate(value: string) {
     if (busy.value || props.disabled) return;
     emit('clearPreview');
@@ -237,7 +368,8 @@ defineExpose({
       },
     ]"
   >
-    <div class="composer-card">
+    <div ref="editor" class="composer-card" @paste.capture="paste" @focusin="trackCursor" @focusout="focused=false" @input="trackCursor" @click="trackCursor" @keyup="trackCursor" @select="trackCursor">
+      <ResourceCommands v-if="!design && !scheduled" ref="completions" :task-id="taskId" :workspace-id="workspaceId" :query="prompt" :caret="caret" :focused="focused" :revision="resourceRevision" :extension-revision="extensionRevision" :disabled="busy || disabled" :running="running" :attachment-count="attachmentIds.length" @prepared="prepared" @select="selectCommand" @complete="(text, position) => { prompt=text; void focusEditor(position); }" @attach="attachContext" @busy="completionBusy=$event" @accessibility="completionAria=$event" />
       <div v-if="scene" class="composer-scene"><span><Icon :name="scene.icon" :size="14" />{{ scene.name }}<button type="button" :disabled="busy || disabled" :aria-label="'移除场景 '+scene.name" @click="emit('clearScene')"><Icon name="X" :size="12" /></button></span></div>
       <div v-if="attachments.length" class="composer-attachments">
         <div v-for="file in attachments" :key="file.id" class="attachment-chip">
@@ -257,13 +389,20 @@ defineExpose({
       <p v-if="uploadProgress" class="composer-upload-status" role="status">
         {{ uploadProgress }}
       </p>
-      <TemplateDraftInput v-if="homeTemplates" ref="templateInput" v-model="prompt" :preview="templatePreview" :placeholder="placeholder" :disabled="busy || disabled" @dismiss-preview="emit('clearPreview')" @keydown="handleKeys" />
+      <p v-if="pasteError" class="composer-upload-status" role="alert">粘贴内容已暂存：{{pasteError}} <button type="button" :disabled="busy" @click="uploadPaste">重试附加</button><button type="button" :disabled="busy" @click="pendingPaste=[];pasteError=''">移除暂存</button></p>
+      <TemplateDraftInput v-if="homeTemplates" ref="templateInput" v-model="prompt" :preview="templatePreview" :placeholder="placeholder" :disabled="busy || disabled" :readonly="completionBusy" :completion="completionAria" @dismiss-preview="emit('clearPreview')" @keydown="handleKeys" />
       <Textarea v-else
         v-model="prompt"
         aria-label="任务内容"
         :placeholder="placeholder"
+        :title="acceptsInput ? 'Enter 补充当前任务，Alt+Enter 排入后续，Shift+Enter 换行' : undefined"
         class="composer-textarea"
         :disabled="busy || disabled"
+        :readonly="completionBusy"
+        aria-autocomplete="list"
+        :aria-expanded="completionAria.open"
+        :aria-controls="completionAria.open ? completionAria.listId : undefined"
+        :aria-activedescendant="completionAria.open ? completionAria.activeId : undefined"
         @keydown="handleKeys"
       />
       <div class="composer-tools">
@@ -317,7 +456,7 @@ defineExpose({
               }}<Icon name="ChevronRight" class="ml-auto" :size="12" />
             </button> </PopoverContent
         ></Popover>
-        <ResourceCommands v-if="!design" :task-id="taskId" :workspace-id="workspaceId" :query="prompt" :disabled="busy || disabled" @select="value => prompt = value" />
+        <AgentResourcesPanel v-if="taskId && !design && !scheduled" ref="resourcePanel" :task-id="taskId" @changed="resourceRevision++" />
         <input
           ref="fileInput"
           type="file"
@@ -356,7 +495,7 @@ defineExpose({
         >
         <div class="flex-1" />
         <slot name="before-model" />
-        <ModelPicker v-model="selectedModel" :disabled="busy || running || stopping || disabled" :scheduled="scheduled" />
+        <ModelPicker ref="modelPicker" v-model="selectedModel" :thinking-level="selectedThinking" :task-id="taskId" :disabled="busy || running || stopping || disabled" :scheduled="scheduled" @update:thinking-level="setThinking" @busy-change="thinkingSaving=$event" />
         <VoiceInput
           v-if="!scheduled"
           :disabled="busy || disabled"
@@ -384,6 +523,9 @@ defineExpose({
         </button>
       </div>
     </div>
+    <p v-if="commandError" class="composer-workspace-notice" role="alert">{{ commandError }}</p>
+    <p v-if="directCommand" class="composer-workspace-notice" role="status"><Icon name="Terminal" :size="13" />直接执行命令 · {{ prompt.trimStart().startsWith('!!') ? '结果不发送给模型' : '结果用于后续回答' }}</p>
+    <p v-if="extensionEditor.conflict.value" class="composer-workspace-notice extension-editor-conflict" role="status">你已更新草稿，插件修改尚未应用。<button type="button" @click="extensionEditor.useConflict">使用插件草稿</button><button type="button" @click="extensionEditor.dismissConflict">保留当前内容</button></p>
     <ComposerFooter
       v-if="!scheduled"
       :key="zelos.user?.id || 'guest'"
@@ -400,11 +542,16 @@ defineExpose({
     :selected="attachmentIds"
     @select="attachmentIds = $event"
   />
+  <ConversationImport ref="importPanel" :workspace-id="workspaceId" />
 </template>
 <style scoped>
+.composer-card { position:relative; overflow:visible; }
 .template-composer .composer-card { height: auto; min-height: 142px; }
 .template-composer .composer-tools,.template-composer .composer-scene { flex-shrink: 0; }
 .composer-workspace-notice { margin: 6px 14px 0; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }
+.extension-editor-conflict { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--wb-secondary); }
+.extension-editor-conflict button { color:var(--wb-text); text-decoration:underline; text-underline-offset:3px; }
+.extension-editor-conflict button:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:3px; border-radius:3px; }
 .composer-scene { display: flex; padding: 12px 16px 0; }
 .composer-scene > span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 7px 4px 9px; border-radius: 7px; background: var(--wb-panel); border: 1px solid var(--wb-line); font-size: 12px; color: var(--wb-secondary); }
 .composer-scene button { display: grid; place-items: center; padding: 3px; border-radius: 4px; }

@@ -14,7 +14,7 @@ const task = { id: 'task', owner_id: 'owner', permission_mode: 'full' };
 
 test('retired token budgets are ignored without resetting other saved execution settings', () => {
   const parsed = agentPolicy({autoCompact:false,retries:0,maxTurns:8,maxTools:12,maxTokens:1});
-  assert.deepEqual(parsed,{autoCompact:false,retries:0});
+  assert.deepEqual(parsed,{autoCompact:false,retries:0,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
   assert.equal('maxTokens' in agentPolicy({}),false);
 });
 
@@ -74,7 +74,21 @@ test('a failed verification attempt cannot leave a previously successful verdict
   assert.equal(run.state.outcome, 'completed');
   await assert.rejects(finish.execute('bad-verdict', { outcome: 'completed', summary: 'not checked', checks: [{ label: 'check', passed: false, evidence: 'failure' }] }), /未通过/);
   assert.equal(run.state.outcome, undefined); assert.equal(run.state.verifiedFiles, undefined);
-  assert.equal((await run.finish(false)).outcome, 'blocked');
+  assert.equal((await run.finish(true)).outcome, 'blocked');
+});
+
+test('verified effects do not force another verification for a later read-only response', async () => {
+  const run = new AgentExecution({ query: async () => ({}), rows: async () => [], one: async () => null }, task, policy, async () => {}, () => {});
+  run.state.steps = [{ id: 'done', title: '检查', status: 'completed', evidence: '检查完成' }];
+  run.state.verificationNeeded = true;
+  const finish = run.controls().find(tool => tool.name === 'finish_task');
+  await finish.execute('verified', { outcome: 'completed', summary: 'checked', checks: [{ label: 'check', passed: true, evidence: 'proof' }] });
+  run.invalidateVerification();
+  assert.equal(run.needsVerification, false);
+  assert.equal((await run.finish(true)).outcome, 'completed');
+  await run.wrap({ name: 'write_file', execute: async () => ({ content: [{ type: 'text', text: 'written' }], details: {} }) }).execute('new-write', { path: 'next.txt' });
+  assert.equal(run.needsVerification, true);
+  assert.equal((await run.finish(true)).outcome, 'blocked');
 });
 
 test('cloud task barriers and truncated answers use actual Pi scheduling', { timeout: 60000 }, async t => {
@@ -82,7 +96,7 @@ test('cloud task barriers and truncated answers use actual Pi scheduling', { tim
   Object.assign(process.env, { DATA_DIR: directory, DATABASE_URL: '', NODE_ENV: 'test', ALLOW_REGISTRATION: 'true', AGENT_PROVIDER: 'openai-completions', AGENT_MODEL: 'fixture', AGENT_API_KEY: 'fixture', AGENT_HEADERS_JSON: '{}', AGENT_CONCURRENCY: '1', ENCRYPTION_KEY: Buffer.alloc(32, 9).toString('base64') });
   let mode, count;
   const tool = (name, args) => ({ id: randomUUID(), type: 'function', function: { name, arguments: JSON.stringify(args) } });
-  const write = () => tool('write_file', { path: 'proof.txt', content: 'verified content' });
+  const write = () => tool('write', { path: `${mode}-proof.txt`, content: 'verified content' });
   const finish = () => tool('finish_task', { outcome: 'completed', summary: 'Verified', checks: [{ label: 'fixture', passed: true, evidence: 'successful write' }] });
   const remote = createServer(async (req, res) => {
     for await (const ignored of req) { /* drain */ }

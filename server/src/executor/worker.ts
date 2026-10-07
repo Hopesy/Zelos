@@ -3,6 +3,7 @@ import { LocalExecutor, type LocalGrant } from "./local.js";
 import type { DeviceCall } from "../device-execution.js";
 import { randomUUID } from "node:crypto";
 import type { PreviewRender } from "./previews.js";
+import {sendWireAsync,WireReceiver} from '../plugin-wire.mjs';
 
 let socket: WebSocket | undefined, executor: LocalExecutor | undefined, closing = false;
 let reconnect: NodeJS.Timeout | undefined, disconnectTimeout: NodeJS.Timeout | undefined;
@@ -15,10 +16,12 @@ const render: PreviewRender = (request, signal) => new Promise((resolve, reject)
   renders.set(id, finish); signal.addEventListener("abort", abort, { once: true });
   if (signal.aborted) abort(); else process.send?.({ type: "preview-render", id, request });
 });
-let settings: { origin: string; token: string; stateDir: string; grants: LocalGrant[]; officeRoot?: string; userHome?: string };
+let settings: { origin: string; token: string; stateDir: string; grants: LocalGrant[]; officeRoot?: string; userHome?: string; userAgentsHome?: string };
 let activeCalls = 0;
+let framing=false;
 const send = (value: any) => {
   if (socket?.readyState !== WebSocket.OPEN) return;
+  if(framing){const current=socket;void sendWireAsync(value,(line:string)=>new Promise<void>((resolve,reject)=>{if(current.readyState!==WebSocket.OPEN){reject(Error('设备连接已关闭'));return;}current.send(line,error=>error?reject(error):resolve());})).catch(()=>current.terminate());return;}
   let data = JSON.stringify(value);
   if (Buffer.byteLength(data) > 32 * 1024 * 1024) {
     if (value.type !== "result") return;
@@ -31,7 +34,8 @@ function connect() {
   if (closing) return;
   const url = new URL("/api/devices/connect", settings.origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  const current = socket = new WebSocket(url, { headers: { Authorization: "Bearer " + settings.token }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
+  framing=false;const receiver=new WireReceiver();
+  const current = socket = new WebSocket(url, { headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
   let connectionError = '';
   current.on("error", (error: Error & {code?: string}) => {
     if (closing) return;
@@ -39,6 +43,7 @@ function connect() {
     process.send?.({ type: "status", online: false, phase: "reconnecting", error: connectionError });
   });
   current.on("close", code => {
+    receiver.close();
     process.send?.({ type: "status", online: false, phase: code === 4003 ? "revoked" : code === 4002 ? "error" : "reconnecting", error: code === 4003 ? "设备凭据已更新或授权已撤销，请重新连接并核对授权" : code === 4002 ? "设备连接被另一连接替代" : connectionError || "设备通道已断开，正在自动重连" });
     if (code === 4003 || code === 4002) { closing = true; executor?.cancelAll(); setTimeout(() => process.exit(), 1500); return; }
     disconnectTimeout ??= setTimeout(() => { executor?.cancelAll(); disconnectTimeout = undefined; }, 30000);
@@ -51,8 +56,8 @@ function connect() {
     response.resume(); current.terminate();
   });
   current.on("message", async data => {
-    let message: any; try { message = JSON.parse(data.toString()); } catch { current.close(1007); return; }
-    if (message.type === "ready") { clearTimeout(disconnectTimeout); disconnectTimeout = undefined; process.send?.({ type: "status", online: true, deviceId: message.deviceId }); return; }
+    let message: any; try { const frame=JSON.parse(data.toString());message=framing?receiver.receive(frame):frame;if(!message)return; } catch { current.close(1007); return; }
+    if (message.type === "ready") { framing=message.framing===1;clearTimeout(disconnectTimeout); disconnectTimeout = undefined; process.send?.({ type: "status", online: true, deviceId: message.deviceId }); return; }
     if (message.type === "cancel") { executor?.cancel(message.id); return; }
     if (message.type === "revoke-workspace" && typeof message.workspaceId === "string") { executor?.revokeGrant(message.workspaceId); process.send?.({ type: "grant-revoked", workspaceId: message.workspaceId }); return; }
     if (message.type !== "call" || !executor) return;
@@ -73,7 +78,7 @@ process.on("message", (message: any) => {
     // local and cloud tools. Never create a second desktop approval dialog.
     executor = new LocalExecutor(settings.stateDir, settings.grants,
       async (call, _grant, signal) => !signal.aborted && call.authorized === true,
-      { officeRoot: settings.officeRoot, render, userHome: settings.userHome });
+      { officeRoot: settings.officeRoot, render, userHome: settings.userHome, userAgentsHome: settings.userAgentsHome });
     connect();
   } else if (message?.type === "grants") executor?.setGrants(message.grants);
   else if (message?.type === "preview-result") renders.get(message.id)?.(message);

@@ -1,0 +1,10 @@
+{
+  "checks": [
+    "A real tool result preserves text/image/text order and renders the authenticated image.",
+    "Original images open inside the app with the current authenticated session and an image download action.",
+    "Reloading the conversation reconstructs the result and its image without Base64 in the event stream.",
+    "Long output has a compact preview, working page navigation and a complete redacted text download.",
+    "Long output and result controls remain usable in a 390 × 760 dark viewport."
+  ],
+  "errors": []
+}

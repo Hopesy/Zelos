@@ -1,17 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, inject } from "vue";
+import { computed, ref, inject, watch } from "vue";
+import {extensionDisplayKey} from '@/lib/extension-presentation';
 import AgentQuestion from './AgentQuestion.vue';
+import ToolResult from './ToolResult.vue';
+import AgentSubtasks from './AgentSubtasks.vue';
 import { toolApprovalContext } from '@/lib/tool-approval';
 import type { AgentToolView, Diagnostic } from "@/lib/agent-types";
-import { toolIcon } from '@/lib/agent-tools';
+import { toolIcon, toolStatus } from '@/lib/agent-tools';
 const props = defineProps<{ tool: AgentToolView; running: boolean }>();
 const approvalContext = inject(toolApprovalContext, undefined);
 const expanded = ref(false),
+  childrenExpanded = ref(false),
   mounted = ref(false),
   tab = ref("output");
+const extensionDisplay=inject(extensionDisplayKey,undefined);
+watch(()=>extensionDisplay?.value.toolsExpanded,value=>{if(value!==undefined){expanded.value=value;if(value)mounted.value=true;}},{immediate:true});
 const detail = computed(() =>
   String(
-    props.tool.args?.path ||
+    props.tool.mcp?.server || props.tool.args?.path ||
       props.tool.args?.tool ||
       props.tool.args?.command || props.tool.args?.pattern ||
       props.tool.args?.query ||
@@ -67,19 +73,8 @@ function navigateTab(event: KeyboardEvent, index: number) {
     ?.querySelectorAll<HTMLButtonElement>("[role=tab]")
     [next]?.focus();
 }
-const status = computed(() =>
-  props.tool.awaitingApproval ? "等待许可" : props.tool.approvalAnswer ? props.tool.approvalAnswer : props.tool.preparing ? (props.running ? '准备调用' : '未执行') : props.tool.done
-    ? props.tool.done.error
-      ? "未完成"
-      : props.tool.done.durationMs != null
-        ? props.tool.done.durationMs < 100
-          ? "<0.1s"
-          : `${(props.tool.done.durationMs / 1000).toFixed(1)}s`
-        : "完成"
-    : props.running
-      ? "处理中"
-      : "已中断",
-);
+const status = computed(() => toolStatus(props.tool, props.running));
+const resultSummary = computed(() => props.tool.awaitingApproval ? '' : props.tool.done?.summary || '');
 function display(value?: Diagnostic) {
   if (!value) return "尚无输出";
   try {
@@ -105,7 +100,7 @@ function display(value?: Diagnostic) {
   <div
     :class="[
       'tool-record',
-      { working: !tool.done && running && !tool.awaitingApproval, waiting: tool.awaitingApproval, failed: tool.done?.error, expanded },
+      status.phase, { expanded },
     ]"
   >
     <button
@@ -120,7 +115,8 @@ function display(value?: Diagnostic) {
       <span class="tool-symbol"><Icon :name="toolIcon(tool.name)" :size="16" /></span>
       <span class="tool-copy"
         ><b>{{ tool.label }}</b
-        ><code v-if="detail">{{ detail }}</code></span
+        ><code v-if="detail" :title="detail">{{ detail }}</code
+        ><span v-if="resultSummary" class="tool-result-summary" :title="resultSummary">{{ resultSummary }}</span></span
       >
       <span
         v-if="changeStats.added || changeStats.removed"
@@ -130,21 +126,13 @@ function display(value?: Diagnostic) {
           >−{{ changeStats.removed }}</span
         ></span
       >
-      <span class="tool-state" :aria-label="tool.done && !tool.done.error && !tool.awaitingApproval ? `已完成 · ${status}` : status"
-        ><Icon
-          v-if="tool.awaitingApproval || tool.done?.error || !tool.done"
-          :name="
-            tool.awaitingApproval ? 'ShieldCheck' : tool.done?.error
-              ? 'CircleAlert'
-              : running
-                ? 'LoaderCircle'
-                : 'Pause'
-          "
-          :size="12"
-        />{{ status }}</span
+      <span class="tool-state" :aria-label="status.label" :title="status.label"
+        ><Icon v-if="status.icon" :name="status.icon" :size="12" />{{ status.text }}</span
       ><Icon name="ChevronRight" :size="12" class="tool-chevron" />
     </button>
+    <pre v-if="(tool.done?.presentation||tool.presentation)?.text && !expanded" class="plugin-tool-card">{{(tool.done?.presentation||tool.presentation)!.text}}</pre>
     <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
+    <AgentSubtasks v-if="tool.name==='delegate_tasks'&&approvalContext" :task-id="approvalContext.taskId.value" :call-id="tool.id.slice((tool.runId||'').length+1)" :running="running&&!tool.done" :read-only="approvalContext.subtaskReadOnly?.value??approvalContext.readOnly.value"/>
     <div
       :id="`tool-detail-${tool.id}`"
       class="tool-detail-collapse"
@@ -153,6 +141,8 @@ function display(value?: Diagnostic) {
     >
       <div class="tool-detail-inner">
         <div v-if="mounted" class="tool-detail">
+          <pre v-if="(tool.done?.presentation||tool.presentation)" class="plugin-tool-card" :class="{'self-framed':(tool.done?.presentation||tool.presentation)!.shell==='self'}">{{[(tool.done?.presentation||tool.presentation)!.title,(tool.done?.presentation||tool.presentation)!.expanded||(tool.done?.presentation||tool.presentation)!.text].filter(Boolean).join('\n')}}</pre>
+          <p v-if="tool.approvalAnswer" class="tool-approval-record">许可记录 · {{ tool.approvalAnswer }}</p>
           <div
             class="tool-tabs"
             role="tablist"
@@ -240,7 +230,8 @@ function display(value?: Diagnostic) {
             :aria-labelledby="`tool-tab-${tool.id}-${tab}`"
             tabindex="0"
           >
-            <pre class="tool-output">{{
+            <ToolResult v-if="tab==='output' && tool.result" :url="tool.result.url" />
+            <pre v-else class="tool-output">{{
               display(
                 tab === "input"
                   ? tool.input || {
@@ -250,7 +241,7 @@ function display(value?: Diagnostic) {
               )
             }}</pre>
             <p
-              v-if="(tab === 'input' ? tool.input : output)?.truncated"
+              v-if="(tab === 'input' || !tool.result) && (tab === 'input' ? tool.input : output)?.truncated"
               class="detail-notice"
             >
               {{ (tab === 'input' ? tool.input : output)?.tail ? '内容较长，当前显示最新的日志片段。' : '内容较长，当前显示截取的日志。' }}
@@ -265,6 +256,22 @@ function display(value?: Diagnostic) {
         </div>
       </div>
     </div>
+    <div v-if="tool.children?.length" class="tool-children">
+      <button type="button" class="tool-children-toggle" :aria-expanded="childrenExpanded" @click="childrenExpanded = !childrenExpanded">
+        <Icon name="ChevronRight" :size="12" :class="{ rotated: childrenExpanded }" />
+        <span>{{ tool.children.filter(child => child.done && !child.done.error).length }} / {{ tool.children.length }} 项已完成</span>
+      </button>
+      <ToolExecutionRow v-for="child in tool.children" :key="child.id"
+        v-show="childrenExpanded || (!child.done && running) || child.done?.error || child.awaitingApproval"
+        :tool="child" :running="running" />
+    </div>
   </div>
 </template>
 <style scoped src="./ToolExecutionRow.css"></style>
+<style scoped>
+.plugin-tool-card{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--font-mono,monospace);padding:8px 12px;margin:0}.self-framed{padding:0}
+.tool-children { margin: 0 10px 8px 22px; padding-left: 12px; border-left: 1px solid var(--wb-line); }
+.tool-children-toggle { display: flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--wb-secondary); font-size: 11px; }
+.tool-children-toggle .rotated { transform: rotate(90deg); }
+.tool-children-toggle:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
+</style>

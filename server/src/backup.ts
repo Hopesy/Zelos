@@ -32,11 +32,22 @@ const tables = [
   "team_invites",
   "projects",
   "models",
+  "model_credentials",
+  "llama_operations",
   "execution_devices",
   "workspace_catalog",
-  "mcp_servers",
+  "pi_packages",
+  "pi_package_overrides",
   "schedules",
   "tasks",
+  "mcp_servers",
+  "mcp_oauth",
+  "mcp_workspace_overrides",
+  "conversation_views",
+  "tool_results",
+  "tool_result_assets",
+  "command_logs",
+  "command_log_chunks",
   "execution_calls",
   "task_tool_permissions",
   "messages",
@@ -113,13 +124,16 @@ export async function createBackup(
           throw Error("备份超过 100,000 条记录，请使用数据库原生备份");
       }
     });
+    // Reinstall executable packages explicitly after restore; cache trees can
+    // contain platform binaries and symlinks, unlike durable conversation data.
+    for(const plugin of rows.pi_packages!){plugin.enabled=false;plugin.metadata={...plugin.metadata,restoreRequired:true};}
     const files: any[] = [];
     let size = 0;
     async function walk(path: string) {
       for (const entry of await readdir(path, { withFileTypes: true })) {
         if (
           path === root &&
-          ["postgres", ".zelos.lock", ".encryption-key"].includes(entry.name)
+          ["postgres", ".zelos.lock", ".encryption-key", "plugins"].includes(entry.name)
         )
           continue;
         const full = resolve(path, entry.name),
@@ -230,7 +244,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers"])
+  for (const table of ["pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
     throw Error("备份数据表无效");
@@ -309,10 +323,13 @@ export async function restoreBackup(
     // physical ALTER order (fresh and upgraded PostgreSQL databases differ).
     const additions: Record<string, Record<string, unknown>> = {
       schedules: { last_error: null, last_attempt: null, workspace_id: null, waiting_for_device: false },
-      tasks: { agent_state: {}, workspace_id: null, permission_mode: "default" }, models: { options: {}, request_headers: "" }, users: { recovery_hash: null },
+      tasks: { agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
       files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null, device_id: null, execution_workspace_id: null },
-      workspace_catalog: { execution_target: 'cloud', device_id: null },
+      workspace_catalog: { execution_target: 'cloud', device_id: null,plugin_operation:{},plugin_runtime:{},runtime_settings:{} },
+      mcp_servers:{capabilities:{},tool_exposure:{},tool_exposure_order:[],extension_task_id:null,extension_path:null,extension_active:false},
       skills: { package_files: [] },
+      pi_packages: {installation:'',filters:{},scope:'workspace',execution_target:'cloud'},
+      command_logs: { source: 'cloud', local_context: null },
     };
     const identity = (c: any) => `${c.table_name}.${c.column_name}`;
     const current = new Map(schema.map(c => [identity(c), c.data_type]));
@@ -322,7 +339,7 @@ export async function restoreBackup(
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {
@@ -359,7 +376,7 @@ export async function restoreBackup(
             row.error = "从备份恢复，请检查后继续执行";
           }
           if (table === "schedules") { row.enabled = false; row.waiting_for_device = false; }
-          if (table === "mcp_servers") { row.enabled = false; row.checked_at = null; row.catalog = []; row.error = null; }
+          if (table === "mcp_servers") { row.enabled = false; row.extension_active=false; row.checked_at = null; row.catalog = []; row.error = null; }
           if (
             Object.keys(row).sort().join() !==
             columns

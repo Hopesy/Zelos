@@ -1,0 +1,19 @@
+{
+  "checks": [
+    "Unchecked confirmation blocked; cancel, close and Escape preserve mode; reopening resets acknowledgement; focus returns to permission trigger.",
+    "Cloud and local share identical content; confirmed full access emits once; switching back restores default without confirmation.",
+    "480 × 424 desktop layout; light/dark, narrow and short windows render without horizontal overflow."
+  ],
+  "errors": [],
+  "box": {
+    "x": 401,
+    "y": 196.5,
+    "width": 480,
+    "height": 424,
+    "right": 881,
+    "bottom": 620.5,
+    "vw": 1282,
+    "vh": 817,
+    "overflow": false
+  }
+}

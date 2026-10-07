@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Reproduced desktop permission denial, then verified real system clipboard writes through the message button with production permission handlers; reads remain denied.",
+    "Rejected async Clipboard API falls back to actual copying and preserves the draft, focus and selected caret range.",
+    "When both copy paths fail, the button reports failure and never claims success."
+  ],
+  "errors": []
+}

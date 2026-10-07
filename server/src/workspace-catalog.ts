@@ -56,7 +56,7 @@ export class WorkspaceCatalog {
     const rows = await this.db.rows(
       `SELECT ${fields},
         (SELECT count(*) FROM tasks t WHERE t.workspace_id=w.id) AS task_count,
-        (SELECT count(*) FROM tasks t WHERE t.workspace_id=w.id AND (t.status IN ('queued','running') OR COALESCE(t.agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))) AS active_tasks,
+        (SELECT count(*) FROM tasks t WHERE t.workspace_id=w.id AND (t.status IN ('queued','running') OR t.file_checkpoint_operation->>'status'='running' OR COALESCE(t.agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))) AS active_tasks,
         (SELECT count(*) FROM schedules s WHERE s.workspace_id=w.id) AS schedule_count,
         (SELECT count(*) FROM schedules s WHERE s.workspace_id=w.id AND s.enabled=true) AS enabled_schedules,
         (SELECT count(*) FROM integration_jobs j WHERE (j.request->>'workspaceId'=w.id OR j.task_id IN (SELECT id FROM tasks WHERE workspace_id=w.id)) AND j.status IN ('queued','running')) AS active_jobs
@@ -116,7 +116,8 @@ export class WorkspaceCatalog {
         return (await tx.query(`UPDATE workspace_catalog SET archived_at=NULL,deleted_at=NULL,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner])).rows[0];
       }
       if (row.deleted_at) throw new ConflictException("工作空间已在回收站");
-      const tasks = (await tx.query("SELECT count(*) AS n FROM tasks WHERE workspace_id=$1 AND (status IN ('queued','running') OR COALESCE(agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))", [id])).rows[0];
+      if((await tx.query("SELECT id FROM workspace_catalog WHERE id=$1 AND plugin_operation->>'status'='running'",[id])).rows.length)throw new ConflictException('正在更新工作空间插件，请等待完成后再操作');
+      const tasks = (await tx.query("SELECT count(*) AS n FROM tasks WHERE workspace_id=$1 AND (status IN ('queued','running') OR file_checkpoint_operation->>'status'='running' OR COALESCE(agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))", [id])).rows[0];
       const jobs = (await tx.query("SELECT count(*) AS n FROM integration_jobs WHERE (request->>'workspaceId'=$1 OR task_id IN (SELECT id FROM tasks WHERE workspace_id=$1)) AND status IN ('queued','running')", [id])).rows[0];
       if (Number(tasks.n) || Number(jobs.n)) throw new ConflictException(`还有 ${tasks.n} 个任务、${jobs.n} 个工具作业正在执行或排队，请先停止或等待完成`);
       const reason = action === "archive" ? "工作空间已归档，恢复后请手动启用定时任务" : "工作空间已移入回收站，恢复后请手动启用定时任务";
@@ -135,7 +136,7 @@ export class WorkspaceCatalog {
       throw new BadRequestException("工作空间名称需要 1–80 个字符");
     const id = randomUUID(),
       root = taskWorkspaceRoot(this.config.dataDir, { id, owner_id: owner });
-    const directory = resolve(root, "environment");
+    const directory = root;
     // A fresh, server-generated directory makes imports atomic to other requests.
     try {
       await mkdir(directory, { recursive: true });

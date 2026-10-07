@@ -48,15 +48,25 @@ export function literalModelHeaders(headers: Record<string, string> = {}) {
 export function modelSecrets(config: {
   apiKey: string;
   headers?: Record<string, string>;
+  runtimeSecrets?: string[];
 }) {
-  return [config.apiKey, ...Object.values(config.headers || {})]
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length);
+  const secrets = config.runtimeSecrets || [];
+  for (const value of [config.apiKey, ...Object.values(config.headers || {})]) if (value && !secrets.includes(value)) secrets.push(value);
+  return secrets.sort((a,b) => b.length-a.length);
 }
 
 export function redactModelSecrets(text: string, secrets: string[]) {
-  for (const secret of secrets) text = text.replaceAll(secret, "[REDACTED]");
+  for (const secret of secrets.filter(Boolean)) text = text.replaceAll(secret, "[REDACTED]");
   return text;
+}
+
+/** JSON transport redaction must not rewrite base64 bytes inside media. */
+export function redactModelValue(value:any,secrets:string[]){
+ return JSON.parse(JSON.stringify(value,function(key,item){
+  if(typeof item!=='string')return item;
+  if(key==='data'&&['image','audio'].includes(this?.type)||key==='blob'&&typeof this?.uri==='string')return item;
+  return redactModelSecrets(item,secrets);
+ }));
 }
 
 export function modelTextRedactor(secrets: string[]) {

@@ -14,7 +14,7 @@ app.whenReady().then(async()=>{
   const evaluate=s=>win.webContents.executeJavaScript(s);
   const wait=async s=>{for(let i=0;i<160;i++){if(await evaluate(`Boolean(${s})`))return;await new Promise(r=>setTimeout(r,75));}throw Error('Timed out: '+s+'\n'+await evaluate('document.body.innerText'));};
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
-  const duration=()=>evaluate("document.querySelector('.response-duration strong').textContent");
+  const duration=(index=0)=>evaluate(`document.querySelectorAll('.response-duration strong')[${index}].textContent`);
   const detail=()=>evaluate("fetch('/api/tasks/'+location.hash.split('/').at(-1)).then(r=>r.json())");
   const expected=data=>{
     const queued=data.events.find(e=>e.type==='state'&&e.data.status==='queued');
@@ -23,6 +23,8 @@ app.whenReady().then(async()=>{
     return seconds<1?'不到 1 秒':seconds<60?`${seconds} 秒`:`${Math.floor(seconds/60)} 分 ${seconds%60} 秒`;
   };
   await win.loadURL(runtime.fixtureUrl);await wait("document.querySelector('.tool-permission')&&document.querySelector('.response-duration')");
+  assert.equal(await evaluate("document.querySelector('.agent-run-details').open"),false);
+  assert.equal(await evaluate("Boolean(document.querySelector('.agent-run-details').closest('.assistant-message'))"),true);
   await evaluate("document.querySelector('.agent-run-details').open=true;void 0");
   assert.match(await evaluate("document.querySelector('.response-duration').textContent"),/等待中/);
   const initial=await duration();await pause(1200);assert.notEqual(await duration(),initial);
@@ -46,14 +48,13 @@ app.whenReady().then(async()=>{
   await wait("document.querySelector('.task-status')?.textContent.includes('执行中')");
   const fresh=await detail();
   assert.ok(fresh.events.filter(e=>e.type==='state'&&e.data.status==='queued').length>=3);
-  assert.notEqual(await duration(),total);
-  await evaluate("{const el=document.querySelector('#agent-run-select');el.focus();el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));}void 0");
-  await wait("document.querySelector('[role=option]')");
-  await evaluate("{const option=document.querySelector('[role=option]');option.focus();option.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));}void 0");
-  await wait("!document.querySelector('[role=option]')");
+  await wait("document.querySelectorAll('.assistant-message .agent-run-details').length===2");
+  assert.notEqual(await duration(1),total);
+  assert.equal(await evaluate("document.querySelectorAll('.agent-run-details')[1].open"),false);
   assert.equal(await duration(),total);
-  await pause(1200);assert.equal(await duration(),total);
-  checks.push('A new request starts its own timer; selecting the older execution keeps the original answer total fixed while the new answer is running.');
+  const freshTotal=await duration(1);
+  await pause(1200);assert.equal(await duration(),total);assert.notEqual(await duration(1),freshTotal);
+  checks.push('Each answer owns a collapsed execution detail: the old total stays fixed while the follow-up timer advances independently.');
   await fetch(runtime.controlUrl+'/__finish',{method:'POST'});
   assert.deepEqual(errors,[]);writeFileSync(join(output,'checks.json'),JSON.stringify({checks,total,errors},null,2));
   console.log(JSON.stringify({ok:true,checks,total,output}));win.destroy();app.quit();

@@ -1,0 +1,2121 @@
+{
+  "note": "Inventory only. Presence in this list does not imply Zelos support or tested parity.",
+  "sdkVersion": "1.0.2",
+  "surfaces": {
+    "ExtensionAPI": [
+      "on",
+      "registerTool",
+      "registerCommand",
+      "registerShortcut",
+      "registerFlag",
+      "getFlag",
+      "registerMessageRenderer",
+      "registerMarkdownTransformer",
+      "registerEntryRenderer",
+      "registerToolRenderer",
+      "sendMessage",
+      "sendUserMessage",
+      "appendEntry",
+      "setSessionName",
+      "getSessionName",
+      "setLabel",
+      "exec",
+      "getActiveTools",
+      "getAllTools",
+      "getSettings",
+      "setActiveTools",
+      "getCommands",
+      "setModel",
+      "getThinkingLevel",
+      "setThinkingLevel",
+      "registerProvider",
+      "unregisterProvider",
+      "registerMcpServer",
+      "unregisterMcpServer",
+      "getMcpServers",
+      "registerVirtualModel",
+      "unregisterVirtualModel",
+      "events"
+    ],
+    "ExtensionUIContext": [
+      "select",
+      "confirm",
+      "input",
+      "notify",
+      "onTerminalInput",
+      "setStatus",
+      "setWorkingMessage",
+      "setWorkingVisible",
+      "setWorkingIndicator",
+      "setHiddenThinkingLabel",
+      "setWidget",
+      "setFooter",
+      "setHeader",
+      "setTitle",
+      "custom",
+      "pasteToEditor",
+      "setEditorText",
+      "getEditorText",
+      "editor",
+      "addAutocompleteProvider",
+      "setEditorComponent",
+      "getEditorComponent",
+      "theme",
+      "getAllThemes",
+      "getTheme",
+      "setTheme",
+      "getToolsExpanded",
+      "setToolsExpanded"
+    ],
+    "ExtensionContext": [
+      "ui",
+      "mode",
+      "hasUI",
+      "cwd",
+      "sessionManager",
+      "modelRegistry",
+      "model",
+      "scopedModels",
+      "thinkingLevel",
+      "isIdle",
+      "isProjectTrusted",
+      "signal",
+      "abort",
+      "hasPendingMessages",
+      "shutdown",
+      "getContextUsage",
+      "compact",
+      "getSystemPrompt"
+    ],
+    "ExtensionToolContext": [
+      "tools",
+      "executeTool"
+    ],
+    "ExtensionCommandContext": [
+      "getSystemPromptOptions",
+      "waitForIdle",
+      "newSession",
+      "fork",
+      "navigateTree",
+      "switchSession",
+      "reload"
+    ],
+    "ReplacedSessionContext": [
+      "sendMessage",
+      "sendUserMessage"
+    ],
+    "ToolDefinition": [
+      "name",
+      "label",
+      "description",
+      "promptSnippet",
+      "promptGuidelines",
+      "parameters",
+      "constrainedSampling",
+      "renderShell",
+      "prepareArguments",
+      "outputSchema",
+      "exposure",
+      "namespace",
+      "annotations",
+      "defaultActive",
+      "prepareLoadout",
+      "executionMode",
+      "execute",
+      "renderCall",
+      "renderResult"
+    ],
+    "ModelRegistry": [
+      "refresh",
+      "getError",
+      "getAll",
+      "getAvailable",
+      "find",
+      "findOfType",
+      "hasConfiguredAuth",
+      "getApiKeyAndHeaders",
+      "getProviderAuthStatus",
+      "getProvider",
+      "stream",
+      "streamSimple",
+      "complete",
+      "getModelsOfType",
+      "getAvailableOfType",
+      "getModelOfType",
+      "classify",
+      "generateImages",
+      "getProviderDisplayName",
+      "getProviderAuth",
+      "getApiKeyForProvider",
+      "isUsingOAuth",
+      "registerProvider",
+      "unregisterProvider",
+      "registerVirtualModel",
+      "unregisterVirtualModel",
+      "getRegisteredProviderConfig",
+      "getRegisteredNativeProvider",
+      "getRegisteredProviderIds"
+    ],
+    "AgentSession": [
+      "agent",
+      "sessionManager",
+      "settingsManager",
+      "modelRuntime",
+      "subscribe",
+      "dispose",
+      "refreshContext",
+      "state",
+      "cacheWarmingStatus",
+      "setCacheWarmingMode",
+      "model",
+      "thinkingLevel",
+      "routedModel",
+      "isStreaming",
+      "isIdle",
+      "systemPrompt",
+      "retryAttempt",
+      "getActiveToolNames",
+      "getCallableToolNames",
+      "getAllTools",
+      "getToolDefinition",
+      "setActiveToolsByName",
+      "isCompacting",
+      "messages",
+      "steeringMode",
+      "followUpMode",
+      "sessionFile",
+      "sessionId",
+      "sessionName",
+      "scopedModels",
+      "setScopedModels",
+      "promptTemplates",
+      "prompt",
+      "steer",
+      "followUp",
+      "sendCustomMessage",
+      "sendUserMessage",
+      "clearQueue",
+      "pendingMessageCount",
+      "getSteeringMessages",
+      "getFollowUpMessages",
+      "resourceLoader",
+      "abort",
+      "waitForIdle",
+      "setModel",
+      "cycleModel",
+      "setThinkingLevel",
+      "cycleThinkingLevel",
+      "getAvailableThinkingLevels",
+      "supportsThinking",
+      "setSteeringMode",
+      "setFollowUpMode",
+      "compact",
+      "abortCompaction",
+      "abortBranchSummary",
+      "setAutoCompactionEnabled",
+      "autoCompactionEnabled",
+      "bindExtensions",
+      "reload",
+      "abortRetry",
+      "isRetrying",
+      "autoRetryEnabled",
+      "setAutoRetryEnabled",
+      "executeBash",
+      "recordBashResult",
+      "abortBash",
+      "isBashRunning",
+      "hasPendingBashMessages",
+      "setSessionName",
+      "navigateTree",
+      "getUserMessagesForForking",
+      "getSessionStats",
+      "getContextUsage",
+      "exportToHtml",
+      "exportToJsonl",
+      "summarizeForBugReport",
+      "getLastAssistantText",
+      "createReplacedSessionContext",
+      "hasExtensionHandlers",
+      "extensionRunner"
+    ],
+    "Settings": [
+      "lastChangelogVersion",
+      "defaultProvider",
+      "defaultModel",
+      "defaultThinkingLevel",
+      "modelThinkingLevels",
+      "transport",
+      "steeringMode",
+      "followUpMode",
+      "theme",
+      "compaction",
+      "branchSummary",
+      "retry",
+      "hideThinkingBlock",
+      "showCacheMissNotices",
+      "externalEditor",
+      "shellPath",
+      "quietStartup",
+      "defaultProjectTrust",
+      "shellCommandPrefix",
+      "npmCommand",
+      "collapseChangelog",
+      "enableInstallTelemetry",
+      "enableAnalytics",
+      "trackingId",
+      "deviceId",
+      "packages",
+      "extensions",
+      "skills",
+      "prompts",
+      "themes",
+      "enableSkillCommands",
+      "terminal",
+      "images",
+      "enabledModels",
+      "defaultTools",
+      "doubleEscapeAction",
+      "treeFilterMode",
+      "thinkingBudgets",
+      "editorPaddingX",
+      "outputPad",
+      "autocompleteMaxVisible",
+      "showHardwareCursor",
+      "markdown",
+      "warnings",
+      "codemode",
+      "sessionDir",
+      "httpProxy",
+      "httpIdleTimeoutMs",
+      "cacheWarming",
+      "websocketConnectTimeoutMs",
+      "tuiMode",
+      "fullscreenExitOutput",
+      "fullscreenScrollbar",
+      "fullscreenCopyOnSelect",
+      "fullscreenWheelScrollLines"
+    ],
+    "CompactionSettings": [
+      "enabled",
+      "reserveTokens",
+      "keepRecentTokens",
+      "modelOverrides"
+    ],
+    "BranchSummarySettings": [
+      "reserveTokens",
+      "skipPrompt"
+    ],
+    "RetrySettings": [
+      "enabled",
+      "maxRetries",
+      "baseDelayMs",
+      "maxAgentDelayMs",
+      "provider"
+    ],
+    "ProviderRetrySettings": [
+      "timeoutMs",
+      "maxRetries",
+      "maxRetryDelayMs"
+    ],
+    "ImageSettings": [
+      "autoResize",
+      "blockImages"
+    ],
+    "ThinkingBudgetsSettings": [
+      "minimal",
+      "low",
+      "medium",
+      "high"
+    ],
+    "CodemodeSettings": [
+      "mode",
+      "inlineBudget"
+    ],
+    "ReadonlySessionManager": [
+      "getCwd",
+      "getSessionDir",
+      "getSessionId",
+      "getSessionFile",
+      "getLeafId",
+      "getLeafEntry",
+      "getEntry",
+      "getLabel",
+      "getBranch",
+      "buildContextEntries",
+      "buildSessionProjection",
+      "getHeader",
+      "getEntries",
+      "getTree",
+      "getSessionName"
+    ]
+  },
+  "extensionEvents": [
+    "project_trust",
+    "resources_discover",
+    "session_start",
+    "session_info_changed",
+    "session_before_switch",
+    "session_before_fork",
+    "session_before_compact",
+    "session_compact",
+    "session_compact_failed",
+    "session_shutdown",
+    "mcp_servers_change",
+    "session_before_tree",
+    "session_tree",
+    "context",
+    "context_with_system",
+    "cache_warming_decision",
+    "before_provider_request",
+    "before_provider_headers",
+    "after_provider_response",
+    "provider_stream_event",
+    "before_agent_start",
+    "agent_start",
+    "agent_end",
+    "agent_before_settle",
+    "agent_settled",
+    "ui_prompt_start",
+    "ui_prompt_end",
+    "turn_start",
+    "turn_end",
+    "message_start",
+    "message_update",
+    "message_end",
+    "tool_execution_start",
+    "tool_execution_update",
+    "tool_execution_end",
+    "model_select",
+    "thinking_level_select",
+    "tool_call",
+    "tool_result",
+    "user_bash",
+    "input"
+  ],
+  "builtInCommands": [
+    "settings",
+    "model",
+    "tree",
+    "thinking",
+    "scoped-models",
+    "export",
+    "import",
+    "share",
+    "bug",
+    "copy",
+    "name",
+    "session",
+    "changelog",
+    "hotkeys",
+    "fork",
+    "clone",
+    "trust",
+    "login",
+    "logout",
+    "new",
+    "compact",
+    "resume",
+    "reload",
+    "quit"
+  ],
+  "builtInExtensions": [
+    "llama.cpp",
+    "codemode",
+    "tool-search",
+    "mcp"
+  ],
+  "sources": {
+    "core/extensions/types.d.ts": "abd9e9be0bf21b4c35621fe90b79af75c85b774e8b254b515d699785fda5962a",
+    "core/session-manager.d.ts": "2288b69c82272311dc877da61ff2057bb04df49038ddef7eef6c8753c09f5313",
+    "core/model-registry.d.ts": "ef3a3fb74b9b15bd7ca58c187367382116db6f24ea7fbda2b56898c849ef9aad",
+    "core/agent-session.d.ts": "2e50b35a37f9c7149c6297ae554b2d965bd74dbfcb8ccd7be44f13226ce497e7",
+    "core/settings-manager.d.ts": "c836f841b87e2d9e23427859410fbc41cd1c99f291085837fa8c72f33bbe8024",
+    "core/slash-commands.js": "3c4b7576c59d81e39e7dff4a847fdb51021fbea544a7880746018866a599f1e6",
+    "extensions/index.js": "ed7f805d46160c30db9be874b2350d0bd01f8b390f94a55ec1d8d4ed9474bf9b"
+  },
+  "zelosSourceHashes": {
+    "agent.ts": "158cbfced682cfcfbe539fc0946555dba026411a1b9a4927f21f2088cd166bea",
+    "agent-execution.ts": "7f91b5c988ce84a5d98a41a5cbf47233eb1c4f1ff3f8ad0c5ea5343038086223",
+    "agent-sessions.ts": "bfaf2bee83917c36653dcfab6dcabc1d23d580e04855076e99376f94c8335209",
+    "plugin-worker.mjs": "25ac214eb5d0d393c06b32492e5667a72774976dccf812ff1f3f107a13adae6a",
+    "plugin-bridge.ts": "37a3af9fc3bff66f6e3d38993133e7b62b3b07f0023dc9126c4f01f7d10210a6",
+    "model-runtime.ts": "d4077de3c026e590f1b8352f641bff9747370cd317b14b0bfe2e24b1fdfdbe48",
+    "model-accounts.ts": "f72dd37f13479f6589b3d5af69f4a58f012d68fdc9302258f264ae09c682c070",
+    "models.ts": "a9d28897bbf25d114865bd3fd0f8fe60038a098744dffd91e1c194adad525ec9",
+    "agent-native-extensions.ts": "2fb34bd3f3c0ed5fe0645d9d3146ad188dd1b238cc72af1d486e687dba25ab5a",
+    "agent-codemode.ts": "e160d09107a22130856227075d885a87a8e93a04d49fc9b11cf43305504c6a8e",
+    "agent-context-native.ts": "aacff0a8ce95b09c3121bbe91bce07dfddd32d48b3d1aa0e547d0d3cb4979676",
+    "agent-attachments.ts": "66a4b08a859ba5d65d8023e10e6f99e2691e5b787ef825da3b0158709dc6dbd4",
+    "mcp-schema.ts": "22985001f9d95777253bc1a64d78655d57550d5151a44f0b1b8bb908d321eaa0",
+    "mcp-runtime.ts": "7405a5892226e1576e89d76a865372b3c051a5c4ae7f56dcbd610b48f94f30a5",
+    "mcp-runner.mjs": "4bfae56ad2495c586aecb52674941aa265c96bd1b669d973c5b02adde0073c17",
+    "plugin-packages.ts": "63aecefe9215f5e042f6af9880dd004d6ac597fc633ed8c1712865783b012673",
+    "workspace-resource-settings.ts": "9f97f54245f6e85c5827bc11607b5fab358a50693fb4e2a4ed3d8fb027d2b01b"
+  },
+  "officialDocuments": [
+    "cli-integration.md",
+    "cli.md",
+    "codemode.md",
+    "compaction.md",
+    "configuration.md",
+    "containerization.md",
+    "custom-provider.md",
+    "docs.json",
+    "environment-variables.md",
+    "extensions.md",
+    "how-pi-works.md",
+    "images",
+    "index.md",
+    "json.md",
+    "keybindings.md",
+    "llama-cpp.md",
+    "mcp.md",
+    "message-types.md",
+    "models.md",
+    "packages.md",
+    "prompt-templates.md",
+    "providers.md",
+    "quickstart.md",
+    "rpc-commands.md",
+    "rpc-extension-ui.md",
+    "rpc.md",
+    "sdk.md",
+    "security.md",
+    "session-format.md",
+    "sessions.md",
+    "settings.md",
+    "shell-aliases.md",
+    "skills.md",
+    "slash-commands.md",
+    "terminal-setup.md",
+    "termux.md",
+    "themes.md",
+    "tmux.md",
+    "tui.md",
+    "usage.md",
+    "virtual-models.md",
+    "windows.md"
+  ],
+  "officialExamples": [
+    "README.md",
+    "auto-commit-on-exit.ts",
+    "bash-spawn-hook.ts",
+    "bookmark.ts",
+    "border-status-editor.ts",
+    "built-in-tool-renderer.ts",
+    "claude-rules.ts",
+    "commands.ts",
+    "confirm-destructive.ts",
+    "custom-compaction.ts",
+    "custom-footer.ts",
+    "custom-header.ts",
+    "custom-provider-anthropic",
+    "custom-provider-gitlab-duo",
+    "debug-provider.ts",
+    "dirty-repo-guard.ts",
+    "doom-overlay",
+    "dynamic-resources",
+    "dynamic-tools.ts",
+    "entry-renderer.ts",
+    "event-bus.ts",
+    "file-trigger.ts",
+    "git-checkpoint.ts",
+    "git-merge-and-resolve.ts",
+    "github-issue-autocomplete.ts",
+    "gondolin",
+    "handoff.ts",
+    "hello.ts",
+    "hidden-thinking-label.ts",
+    "inline-bash.ts",
+    "input-transform-streaming.ts",
+    "input-transform.ts",
+    "interactive-shell.ts",
+    "jev-router.ts",
+    "mac-system-theme.ts",
+    "message-renderer.ts",
+    "minimal-mode.ts",
+    "modal-editor.ts",
+    "model-status.ts",
+    "notify.ts",
+    "overlay-qa-tests.ts",
+    "overlay-test.ts",
+    "permission-gate.ts",
+    "pirate.ts",
+    "plan-mode",
+    "preset.ts",
+    "project-trust.ts",
+    "prompt-customizer.ts",
+    "protected-paths.ts",
+    "provider-payload.ts",
+    "qna.ts",
+    "question.ts",
+    "questionnaire.ts",
+    "rainbow-editor.ts",
+    "reload-runtime.ts",
+    "rpc-demo.ts",
+    "sandbox",
+    "send-user-message.ts",
+    "session-name.ts",
+    "shutdown-command.ts",
+    "snake.ts",
+    "space-invaders.ts",
+    "ssh.ts",
+    "status-line.ts",
+    "structured-output.ts",
+    "subagent",
+    "summarize.ts",
+    "system-prompt-header.ts",
+    "tic-tac-toe.ts",
+    "timed-confirm.ts",
+    "titlebar-spinner.ts",
+    "todo.ts",
+    "tool-override.ts",
+    "tools.ts",
+    "trigger-compact.ts",
+    "truncated-tool.ts",
+    "widget-placement.ts",
+    "with-deps",
+    "working-indicator.ts",
+    "working-message-test.ts"
+  ],
+  "exampleSourceIndex": {
+    "auto-commit-on-exit.ts": {
+      "files": [
+        "auto-commit-on-exit.ts"
+      ],
+      "hash": "b89b5cb4c6f1f07b0b4291ab85a3c5f025d7d31ebb285821716502452b46af62",
+      "apiReferences": [
+        "exec",
+        "on"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_shutdown"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "bash-spawn-hook.ts": {
+      "files": [
+        "bash-spawn-hook.ts"
+      ],
+      "hash": "c79c87653e20ac6bd9f4813aa4bb01a483b3637700fa2edda220703958532662",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "bookmark.ts": {
+      "files": [
+        "bookmark.ts"
+      ],
+      "hash": "a71d9449d415ad75c9f3d0d13afde129b9bea2d695b889566db17ecfca256d79",
+      "apiReferences": [
+        "registerCommand",
+        "setLabel"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "border-status-editor.ts": {
+      "files": [
+        "border-status-editor.ts"
+      ],
+      "hash": "ccbbfddd4ff402432293b7adb21f58e869f37a5d12d4da81cea10cc5fc2311cd",
+      "apiReferences": [
+        "exec",
+        "getThinkingLevel",
+        "on"
+      ],
+      "uiReferences": [
+        "setEditorComponent",
+        "setFooter",
+        "setWorkingVisible"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "agent_settled",
+        "agent_start",
+        "session_shutdown",
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "built-in-tool-renderer.ts": {
+      "files": [
+        "built-in-tool-renderer.ts"
+      ],
+      "hash": "4bfd0953e3dbf96ee0cdb26989a60ec91d4850323852ef09eafe5c2efdf23c00",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "claude-rules.ts": {
+      "files": [
+        "claude-rules.ts"
+      ],
+      "hash": "8a935f14f62c1c1a3e937f5c912c2215e25aa5fa591716e23c86224ce1dc34cd",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "before_agent_start",
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "commands.ts": {
+      "files": [
+        "commands.ts"
+      ],
+      "hash": "36716b53da169936c7e1360a4fde1e2fc0c3356a6505f177235f09c5538c6e4f",
+      "apiReferences": [
+        "getCommands",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "confirm",
+        "notify",
+        "select"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "confirm-destructive.ts": {
+      "files": [
+        "confirm-destructive.ts"
+      ],
+      "hash": "55502f82109df07e922ef3ec41af1b1a5ed33d4d6d56076654ab2bc88e2e0888",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "confirm",
+        "notify",
+        "select"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_before_fork",
+        "session_before_switch"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "custom-compaction.ts": {
+      "files": [
+        "custom-compaction.ts"
+      ],
+      "hash": "ea797b3508fd8600526f381466e8b08bb84f3d234932a9d6ce512698527d0aa9",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [
+        "complete",
+        "find"
+      ],
+      "eventReferences": [
+        "session_before_compact"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "custom-footer.ts": {
+      "files": [
+        "custom-footer.ts"
+      ],
+      "hash": "1e5f17bec95a48d407fbcc092faf7e1f6021c30cee4a66ec09bc120412292cb2",
+      "apiReferences": [
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "notify",
+        "setFooter",
+        "setStatus"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "custom-header.ts": {
+      "files": [
+        "custom-header.ts"
+      ],
+      "hash": "5de09cf861d3965201991d6e837d6b68e8a2e80cb89279ee9177cc05d31f723d",
+      "apiReferences": [
+        "on",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "notify",
+        "setHeader"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "custom-provider-anthropic": {
+      "files": [
+        "custom-provider-anthropic/index.ts"
+      ],
+      "hash": "52bb733e1a25d9e175a644e6a6e17bbf61071beecf0f2903869baa9579a05ab3",
+      "apiReferences": [
+        "registerProvider"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "custom-provider-gitlab-duo": {
+      "files": [
+        "custom-provider-gitlab-duo/index.ts",
+        "custom-provider-gitlab-duo/test.ts"
+      ],
+      "hash": "716b580bbf1ceb1b97d6b19314c7586748d4f9f62d562d2e4cdc42a5a0416d1b",
+      "apiReferences": [
+        "registerProvider"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "debug-provider.ts": {
+      "files": [
+        "debug-provider.ts"
+      ],
+      "hash": "a915f86a26a0257537939701797b1f613072275e76bdd8a27dd941bbf519643a",
+      "apiReferences": [
+        "appendEntry",
+        "on",
+        "registerCommand",
+        "registerEntryRenderer"
+      ],
+      "uiReferences": [
+        "notify",
+        "setStatus"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "message_end",
+        "provider_stream_event",
+        "turn_end",
+        "turn_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "dirty-repo-guard.ts": {
+      "files": [
+        "dirty-repo-guard.ts"
+      ],
+      "hash": "0037a69abdf4cf98181db799bef5bdee8981861315eb82ddab78126c2b0f13c4",
+      "apiReferences": [
+        "exec",
+        "on"
+      ],
+      "uiReferences": [
+        "notify",
+        "select"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_before_fork",
+        "session_before_switch"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "doom-overlay": {
+      "files": [
+        "doom-overlay/doom/build/doom.js",
+        "doom-overlay/doom-component.ts",
+        "doom-overlay/doom-engine.ts",
+        "doom-overlay/doom-keys.ts",
+        "doom-overlay/index.ts",
+        "doom-overlay/wad-finder.ts"
+      ],
+      "hash": "3ff2a6a56ee1bbf83860cfb5861a375d6dd79c9f99e52f0cfceb32dab6f4b43c",
+      "apiReferences": [
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "dynamic-resources": {
+      "files": [
+        "dynamic-resources/index.ts"
+      ],
+      "hash": "dfbc49418fe46ebc9696fa335709df2ed0d4c4703da8c1ad0eb317d11fce8433",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "resources_discover"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "dynamic-tools.ts": {
+      "files": [
+        "dynamic-tools.ts"
+      ],
+      "hash": "4394098c11f98ffc26e2487acda2e09b9467ef9ff5867def7273cb0c82a2b6c0",
+      "apiReferences": [
+        "on",
+        "registerCommand",
+        "registerTool"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "entry-renderer.ts": {
+      "files": [
+        "entry-renderer.ts"
+      ],
+      "hash": "e4c01fcf382972d570ebf37d044e32065eae062fe70987b1b885d75d46aa0b11",
+      "apiReferences": [
+        "appendEntry",
+        "registerCommand",
+        "registerEntryRenderer"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "event-bus.ts": {
+      "files": [
+        "event-bus.ts"
+      ],
+      "hash": "1185942b7afd83692d9e8da029e8594d702157398c693ec8b3ddb02b0780828a",
+      "apiReferences": [
+        "on",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "my:notification",
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "file-trigger.ts": {
+      "files": [
+        "file-trigger.ts"
+      ],
+      "hash": "6f5fc3dc8fa387d8ca6973786c521feb94da58838b0e171a881fb6b3a5243ac0",
+      "apiReferences": [
+        "on",
+        "sendMessage"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "git-checkpoint.ts": {
+      "files": [
+        "git-checkpoint.ts"
+      ],
+      "hash": "b60c85f797091a1f21ccb2a998027c6229fe995bdd62dbb1cdcc22946768f40b",
+      "apiReferences": [
+        "exec",
+        "on"
+      ],
+      "uiReferences": [
+        "notify",
+        "select"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "agent_settled",
+        "session_before_fork",
+        "tool_result",
+        "turn_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "git-merge-and-resolve.ts": {
+      "files": [
+        "git-merge-and-resolve.ts"
+      ],
+      "hash": "a3c077c87544122abe83b275f3d527f60c80c87f460ea2499d66bde9b4880133",
+      "apiReferences": [
+        "exec",
+        "on",
+        "sendUserMessage"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "agent_end"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "github-issue-autocomplete.ts": {
+      "files": [
+        "github-issue-autocomplete.ts"
+      ],
+      "hash": "4646ef360e57aa98c787ba21ca2f2e8acb3db30c4db0503e64cdbea4a4c2ac65",
+      "apiReferences": [
+        "exec",
+        "on"
+      ],
+      "uiReferences": [
+        "addAutocompleteProvider",
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "gondolin": {
+      "files": [
+        "gondolin/index.ts"
+      ],
+      "hash": "9a9897639de8127a2abe6bb0d00f0005cd9e9cf9d51fd15893a827e67326bf62",
+      "apiReferences": [
+        "on",
+        "registerCommand",
+        "registerTool"
+      ],
+      "uiReferences": [
+        "notify",
+        "setStatus"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "before_agent_start",
+        "session_shutdown",
+        "session_start",
+        "user_bash"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "handoff.ts": {
+      "files": [
+        "handoff.ts"
+      ],
+      "hash": "ea07b6f680357b677d0f43f0016961ee8cb1331d37ae113e9466a3acffb2e381",
+      "apiReferences": [
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "custom",
+        "editor",
+        "notify",
+        "setEditorText"
+      ],
+      "modelRegistryReferences": [
+        "complete"
+      ],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "hello.ts": {
+      "files": [
+        "hello.ts"
+      ],
+      "hash": "0aa4e9800c2526914d4c1edb00b2cfa9bd9dd6da5218289994cccd5f5bfa4934",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "hidden-thinking-label.ts": {
+      "files": [
+        "hidden-thinking-label.ts"
+      ],
+      "hash": "179dc3704b5c563b49a7f4577222bf9bbaa5becf98b85c75e56ab26c001c5b22",
+      "apiReferences": [
+        "on",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "notify",
+        "setHiddenThinkingLabel"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "inline-bash.ts": {
+      "files": [
+        "inline-bash.ts"
+      ],
+      "hash": "69b9dfc34e7b1ada9afe10cda3384b0b1a6f3c3a47da5fb7d16f914399b023d4",
+      "apiReferences": [
+        "exec",
+        "on"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "input"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "input-transform-streaming.ts": {
+      "files": [
+        "input-transform-streaming.ts"
+      ],
+      "hash": "5c251ebda6163c8279e3c6d5f0aee56421ed150255dbb954f08ca7d2280b3ad2",
+      "apiReferences": [
+        "exec",
+        "on"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "input"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "input-transform.ts": {
+      "files": [
+        "input-transform.ts"
+      ],
+      "hash": "cf0f65d610631ca75d18aae1c8f1408139702f674cb2835f8c009b943776474b",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "input"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "interactive-shell.ts": {
+      "files": [
+        "interactive-shell.ts"
+      ],
+      "hash": "36a7efb5b132e666c643129ce09c3f83f56aed9924563e6b7269e0e126611ecc",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "custom"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "user_bash"
+      ],
+      "usesChildProcess": true,
+      "usesTerminatingResult": false
+    },
+    "jev-router.ts": {
+      "files": [
+        "jev-router.ts"
+      ],
+      "hash": "cf2c9ef4baf9233faa133e99255786b00518cb4977d068c811a11b3c96f0a2d6",
+      "apiReferences": [
+        "registerVirtualModel"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [
+        "classify",
+        "find",
+        "findOfType"
+      ],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "mac-system-theme.ts": {
+      "files": [
+        "mac-system-theme.ts"
+      ],
+      "hash": "d7349bae999a798c71b283165e06d0142d41b0264bfdad11ddcb1ec8b62f8710",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "setTheme"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_shutdown",
+        "session_start"
+      ],
+      "usesChildProcess": true,
+      "usesTerminatingResult": false
+    },
+    "message-renderer.ts": {
+      "files": [
+        "message-renderer.ts"
+      ],
+      "hash": "bedc198df5215c0a758e0743224599003630741a4ff72d4327837ce309e5ec8c",
+      "apiReferences": [
+        "registerCommand",
+        "registerMessageRenderer",
+        "sendMessage"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "minimal-mode.ts": {
+      "files": [
+        "minimal-mode.ts"
+      ],
+      "hash": "b6d353324dba334822399611219ac18b6f62b4b5865b3879badc15f25e50af49",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "modal-editor.ts": {
+      "files": [
+        "modal-editor.ts"
+      ],
+      "hash": "4742283930949fad1920359540aa9d42c833d2d24eaa49564bfc08f90e328b0d",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "setEditorComponent"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "model-status.ts": {
+      "files": [
+        "model-status.ts"
+      ],
+      "hash": "b6c073c0bdf26ac17e2fed01d02b6447fd4e2763b7b6ca2f2b493574ced25247",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "notify",
+        "setStatus"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "model_select"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "notify.ts": {
+      "files": [
+        "notify.ts"
+      ],
+      "hash": "70e4333e09ce00d546c116fd2e918abf7616c70b5da6e88ba8ee21a326afd483",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "agent_settled"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "overlay-qa-tests.ts": {
+      "files": [
+        "overlay-qa-tests.ts"
+      ],
+      "hash": "4b1778e9e247c9eb24fe48e13fff0272f6f78b8102b4ed085d03598c3b98773f",
+      "apiReferences": [
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify",
+        "setEditorText"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "close",
+        "data"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "overlay-test.ts": {
+      "files": [
+        "overlay-test.ts"
+      ],
+      "hash": "c930001ec09fee9a94f1229697e1cce223176e7e44c0b8b40dac544f46e446d0",
+      "apiReferences": [
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "permission-gate.ts": {
+      "files": [
+        "permission-gate.ts"
+      ],
+      "hash": "e32086ba9dd9b4ba0fd308b65241d9affa0b5ecd3f90ef7ea1b9f2b30cab8cc1",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "select"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "tool_call"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "pirate.ts": {
+      "files": [
+        "pirate.ts"
+      ],
+      "hash": "dd6ce684bbe7630e4a749fe133ef8b8b875adbc7e31284b17fe0b8157d51e013",
+      "apiReferences": [
+        "on",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "before_agent_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "plan-mode": {
+      "files": [
+        "plan-mode/index.ts",
+        "plan-mode/utils.ts"
+      ],
+      "hash": "97c39e8460223252804e61df46039241c841094d1e6ab87c20e4a3a05c0bfa46",
+      "apiReferences": [
+        "appendEntry",
+        "getActiveTools",
+        "getFlag",
+        "on",
+        "registerCommand",
+        "registerFlag",
+        "registerShortcut",
+        "sendMessage",
+        "sendUserMessage",
+        "setActiveTools"
+      ],
+      "uiReferences": [
+        "editor",
+        "notify",
+        "select",
+        "setStatus",
+        "setWidget"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "agent_end",
+        "before_agent_start",
+        "context",
+        "session_start",
+        "tool_call",
+        "turn_end"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "preset.ts": {
+      "files": [
+        "preset.ts"
+      ],
+      "hash": "7942b7f933f97bcc29024a87f8526969413ba6f87b0bec537648a2926a0a4e29",
+      "apiReferences": [
+        "appendEntry",
+        "getActiveTools",
+        "getAllTools",
+        "getFlag",
+        "getThinkingLevel",
+        "on",
+        "registerCommand",
+        "registerFlag",
+        "registerShortcut",
+        "setActiveTools",
+        "setModel",
+        "setThinkingLevel"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify",
+        "setStatus"
+      ],
+      "modelRegistryReferences": [
+        "find"
+      ],
+      "eventReferences": [
+        "before_agent_start",
+        "session_start",
+        "turn_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "project-trust.ts": {
+      "files": [
+        "project-trust.ts"
+      ],
+      "hash": "78781c1f2a1613cf31c02a29ff6a6abd86b60bdf34343465e46cd85c01491578",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "input",
+        "notify",
+        "select"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "project_trust",
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "prompt-customizer.ts": {
+      "files": [
+        "prompt-customizer.ts"
+      ],
+      "hash": "429546f46795bccda4078deace5729b8230f6103807d424eaf71817c6e07da0a",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "before_agent_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "protected-paths.ts": {
+      "files": [
+        "protected-paths.ts"
+      ],
+      "hash": "9ca66b1f3b1b9a61cc5ddc660f92cca2ea66c4264a1bdb6b00e0da5844399fe2",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "tool_call"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "provider-payload.ts": {
+      "files": [
+        "provider-payload.ts"
+      ],
+      "hash": "e0016077798098f528b1129954c30a28809a1513924d9c2e0efda9328d503a49",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "after_provider_response",
+        "before_provider_request"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "qna.ts": {
+      "files": [
+        "qna.ts"
+      ],
+      "hash": "a639a65a486fd05a42afcf14aa59dc32e505e41ada43869167ddfd789a3c7da6",
+      "apiReferences": [
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify",
+        "setEditorText"
+      ],
+      "modelRegistryReferences": [
+        "complete"
+      ],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "question.ts": {
+      "files": [
+        "question.ts"
+      ],
+      "hash": "a1625d2c72a65d859154a7e66bef222d48ca9e3654a8bb910829ad350378a4c4",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [
+        "custom"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "questionnaire.ts": {
+      "files": [
+        "questionnaire.ts"
+      ],
+      "hash": "3f1f719d81152ff013f5d36a97cc3976388d43f2d89bff0f19827d3443d903e6",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [
+        "custom"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "rainbow-editor.ts": {
+      "files": [
+        "rainbow-editor.ts"
+      ],
+      "hash": "f95f17ba8a0376180bd23510c20151e83aadc74142e989f14227bf5c4196883f",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "setEditorComponent"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "reload-runtime.ts": {
+      "files": [
+        "reload-runtime.ts"
+      ],
+      "hash": "911f26b872860a551572fa1d94d251ddd476d4ea9483b6052e9658d2784b38fc",
+      "apiReferences": [
+        "registerCommand",
+        "registerTool",
+        "sendUserMessage"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "rpc-demo.ts": {
+      "files": [
+        "rpc-demo.ts"
+      ],
+      "hash": "3d54a396eee12eb04ea12d0ea03716a6edd3e8743502b6a529e3b8d429ae640d",
+      "apiReferences": [
+        "on",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "confirm",
+        "editor",
+        "input",
+        "notify",
+        "select",
+        "setEditorText",
+        "setStatus",
+        "setTitle",
+        "setWidget"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_before_switch",
+        "session_start",
+        "tool_call",
+        "turn_end",
+        "turn_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "sandbox": {
+      "files": [
+        "sandbox/index.ts"
+      ],
+      "hash": "b5e527aac27254002f27b8bb9de7bc62e242e39eeb7c963683096039e0aa173e",
+      "apiReferences": [
+        "getFlag",
+        "on",
+        "registerCommand",
+        "registerFlag",
+        "registerTool"
+      ],
+      "uiReferences": [
+        "notify",
+        "setStatus"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "close",
+        "data",
+        "error",
+        "session_shutdown",
+        "session_start",
+        "user_bash"
+      ],
+      "usesChildProcess": true,
+      "usesTerminatingResult": false
+    },
+    "send-user-message.ts": {
+      "files": [
+        "send-user-message.ts"
+      ],
+      "hash": "9261e433c782f354530105e1c9723a19798868f72fd1f5d68af3a4624ad7e446",
+      "apiReferences": [
+        "registerCommand",
+        "sendMessage",
+        "sendUserMessage"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "session-name.ts": {
+      "files": [
+        "session-name.ts"
+      ],
+      "hash": "a0b9fd94e2cc827931150cc409238b473da635ab1a1cddce633cae5937a3ae24",
+      "apiReferences": [
+        "getSessionName",
+        "registerCommand",
+        "setSessionName"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "shutdown-command.ts": {
+      "files": [
+        "shutdown-command.ts"
+      ],
+      "hash": "68dc7f9561aa9b1c0f39cae19c0f41d56171a99875972e5998de3caa75f96e09",
+      "apiReferences": [
+        "exec",
+        "registerCommand",
+        "registerTool"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "snake.ts": {
+      "files": [
+        "snake.ts"
+      ],
+      "hash": "3ef506ab52927e866fad096f83b7cbfd0eb50e1504dcabf1b1eb28a06745c937",
+      "apiReferences": [
+        "appendEntry",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "space-invaders.ts": {
+      "files": [
+        "space-invaders.ts"
+      ],
+      "hash": "43281ae25bea645d44db01234f24df80e2f866771d02de0b416ab32fb3883a1f",
+      "apiReferences": [
+        "appendEntry",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "ssh.ts": {
+      "files": [
+        "ssh.ts"
+      ],
+      "hash": "c03bdef919457013e3798d10250f34255742fd3dc79885ac3d321b34f6a1149d",
+      "apiReferences": [
+        "getFlag",
+        "on",
+        "registerFlag",
+        "registerTool"
+      ],
+      "uiReferences": [
+        "notify",
+        "setStatus"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "before_agent_start",
+        "close",
+        "data",
+        "error",
+        "session_start",
+        "user_bash"
+      ],
+      "usesChildProcess": true,
+      "usesTerminatingResult": false
+    },
+    "status-line.ts": {
+      "files": [
+        "status-line.ts"
+      ],
+      "hash": "26e27b1158e980551f63f46e55dad055ac613779c2b8c39df4cddc11be26103d",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "setStatus"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start",
+        "turn_end",
+        "turn_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "structured-output.ts": {
+      "files": [
+        "structured-output.ts"
+      ],
+      "hash": "72a3a665ce3de1419c837db6eb8a0e7a890310c6e02e4d59c454e5c9514c15ec",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": true
+    },
+    "subagent": {
+      "files": [
+        "subagent/agents.ts",
+        "subagent/index.ts"
+      ],
+      "hash": "3ea46bb327bcf8212e03820aae6d561134e31dfba4bf92f2d272f479565d83ff",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [
+        "confirm"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "close",
+        "data",
+        "error"
+      ],
+      "usesChildProcess": true,
+      "usesTerminatingResult": false
+    },
+    "summarize.ts": {
+      "files": [
+        "summarize.ts"
+      ],
+      "hash": "9c75e838071773d5bacce27ac8c5305160c56958018884f960c3db96b3d09368",
+      "apiReferences": [
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify"
+      ],
+      "modelRegistryReferences": [
+        "complete",
+        "find",
+        "hasConfiguredAuth"
+      ],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "system-prompt-header.ts": {
+      "files": [
+        "system-prompt-header.ts"
+      ],
+      "hash": "aa97f1add4fe347b3fc37cd3709950a105b0db5d6cdaf19325b58a9fbfd05223",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "setStatus"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "agent_start",
+        "session_shutdown"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "tic-tac-toe.ts": {
+      "files": [
+        "tic-tac-toe.ts"
+      ],
+      "hash": "479597f4e76ef1eae3dae71ec9d5c26978c5b9221f950e3e134078c5b532314b",
+      "apiReferences": [
+        "appendEntry",
+        "on",
+        "registerCommand",
+        "registerMessageRenderer",
+        "registerTool",
+        "sendMessage",
+        "setSessionName"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "before_agent_start",
+        "session_start",
+        "session_tree"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "timed-confirm.ts": {
+      "files": [
+        "timed-confirm.ts"
+      ],
+      "hash": "c35304599e6f07238ef5472efe9c3f2fef2a022f801750ed792ef9061c7de10f",
+      "apiReferences": [
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "confirm",
+        "notify",
+        "select"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "titlebar-spinner.ts": {
+      "files": [
+        "titlebar-spinner.ts"
+      ],
+      "hash": "ec56e7edf954966b5991bcad63141be1a09d17753cdd0c59efca1b9e649dadf2",
+      "apiReferences": [
+        "getSessionName",
+        "on"
+      ],
+      "uiReferences": [
+        "setTitle"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "agent_settled",
+        "agent_start",
+        "session_shutdown"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "todo.ts": {
+      "files": [
+        "todo.ts"
+      ],
+      "hash": "e46824d00217e25242c186d41837cc84ca81b23f978500323448502a9a424ee2",
+      "apiReferences": [
+        "on",
+        "registerCommand",
+        "registerTool"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start",
+        "session_tree"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "tool-override.ts": {
+      "files": [
+        "tool-override.ts"
+      ],
+      "hash": "5d3cc796311a16132db810fcd9e437c16abd46978b723b9120734e57cc545726",
+      "apiReferences": [
+        "registerCommand",
+        "registerTool"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "tools.ts": {
+      "files": [
+        "tools.ts"
+      ],
+      "hash": "5eaebc40cffe885fee25c95e3d8aec79cfbd595b6eac8ac5a6de6c4afec3d5d8",
+      "apiReferences": [
+        "appendEntry",
+        "getActiveTools",
+        "getAllTools",
+        "on",
+        "registerCommand",
+        "setActiveTools"
+      ],
+      "uiReferences": [
+        "custom",
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start",
+        "session_tree"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "trigger-compact.ts": {
+      "files": [
+        "trigger-compact.ts"
+      ],
+      "hash": "92c3b831f9f7bf01a3e0a2df11f4e404f5ac5843000b94e8340a5d78f3cb3add",
+      "apiReferences": [
+        "on",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "notify"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "turn_end"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "truncated-tool.ts": {
+      "files": [
+        "truncated-tool.ts"
+      ],
+      "hash": "4ed5fbeb6da53eab8d1e04721d77961b8d1b3bf5e11d1512a17fc5a3f58f9955",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "widget-placement.ts": {
+      "files": [
+        "widget-placement.ts"
+      ],
+      "hash": "ffabd33cf58efb908de2025aac4cb41daf13dbeee24b5ad8dcd0361b43eff6d7",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "setWidget"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "with-deps": {
+      "files": [
+        "with-deps/index.ts"
+      ],
+      "hash": "8d4dbc7028c891eac7f0386d25eecea3e9ac0de7fd841b5bb08137e2ec5ab443",
+      "apiReferences": [
+        "registerTool"
+      ],
+      "uiReferences": [],
+      "modelRegistryReferences": [],
+      "eventReferences": [],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "working-indicator.ts": {
+      "files": [
+        "working-indicator.ts"
+      ],
+      "hash": "e88295d765b78fd6aac0e93db92b183ee9b7103dc21577e3c5a42665dfad032c",
+      "apiReferences": [
+        "on",
+        "registerCommand"
+      ],
+      "uiReferences": [
+        "notify",
+        "setStatus",
+        "setWorkingIndicator"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    },
+    "working-message-test.ts": {
+      "files": [
+        "working-message-test.ts"
+      ],
+      "hash": "91ee09378f13cce142a4314bec1bfe9784e10484c33463c4fe3139c391c117a0",
+      "apiReferences": [
+        "on"
+      ],
+      "uiReferences": [
+        "setWorkingIndicator",
+        "setWorkingMessage"
+      ],
+      "modelRegistryReferences": [],
+      "eventReferences": [
+        "session_start"
+      ],
+      "usesChildProcess": false,
+      "usesTerminatingResult": false
+    }
+  }
+}

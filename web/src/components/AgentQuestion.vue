@@ -1,21 +1,27 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch, onBeforeUnmount } from "vue";
 import { post } from "@/lib/api";
+import type { ExecutionState } from '@/lib/agent-types';
 const props = defineProps<{
   taskId: string;
-  question: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string };
+  question: NonNullable<ExecutionState['question']>;
   readOnly?: boolean;
 }>();
 const emit = defineEmits<{ answered: [] }>();
 const answer = ref(""),
   busy = ref(false),
   error = ref("");
+const choiceOnly = computed(() => props.question.kind === 'permission' || ['select', 'confirm'].includes(props.question.input || ''));
+const now = ref(Date.now());
+const timer = setInterval(() => { if (props.question.expiresAt) now.value = Date.now(); }, 1000);
+onBeforeUnmount(() => clearInterval(timer));
+const remaining = computed(() => props.question.expiresAt ? Math.max(0, Math.ceil((props.question.expiresAt - now.value) / 1000)) : undefined);
 watch(
   () => props.question.id,
   () => {
-    answer.value = "";
+    answer.value = props.question.prefill || "";
     error.value = "";
-  },
+  }, { immediate: true },
 );
 async function submit() {
   if (!answer.value.trim() || busy.value || props.readOnly) return;
@@ -24,7 +30,7 @@ async function submit() {
   try {
     await post(`/tasks/${props.taskId}/answer`, {
       questionId: props.question.id,
-      answer: answer.value.trim(),
+      answer: props.question.kind === 'extension' ? answer.value : answer.value.trim(),
     });
     emit("answered");
   } catch (e) {
@@ -38,8 +44,8 @@ async function submit() {
   <section class="agent-question" :class="{ 'tool-permission': question.kind === 'permission' }">
     <div class="question-heading">
       <Icon name="MessageCircleQuestion" :size="20" /><span
-        >{{ question.kind === 'permission' ? '需要你的操作许可' : '需要你补充一点信息' }}</span
-      ><small>进度已保存</small>
+        >{{ question.kind === 'permission' ? '需要你的操作许可' : question.kind === 'extension' ? '插件需要你的答复' : '需要你补充一点信息' }}</span
+      ><small>{{ remaining === undefined ? '进度已保存' : `${remaining} 秒后关闭` }}</small>
     </div>
     <p>{{ question.title }}</p>
     <small v-if="question.kind === 'permission'" class="muted">{{ question.tool === 'mcp_call' ? '总是允许仅限本对话中当前 MCP 服务的当前工具。' : '总是允许：本对话内后续同类工具不再询问。' }}</small>
@@ -52,21 +58,21 @@ async function submit() {
           :class="{ selected: answer === option }"
           :aria-pressed="answer === option"
           :disabled="busy"
-          @click="answer = option; if (question.kind === 'permission') submit()"
+          @click="answer = option; if (choiceOnly) submit()"
         >
           {{ question.kind === 'permission' ? option.replace('本次操作', option.startsWith('拒绝') ? '' : '本次') : option }}<Icon v-if="answer === option" name="Check" :size="14" />
         </button>
       </div>
       <textarea
-        v-if="question.kind !== 'permission'"
+        v-if="!choiceOnly"
         v-model="answer"
         aria-label="答复 Agent"
-        placeholder="选择上面的选项，或直接写下你的答复…"
+        :placeholder="question.placeholder || '选择上面的选项，或直接写下你的答复…'"
         rows="3"
         maxlength="8000"
         :disabled="busy"
       />
-      <div v-if="question.kind !== 'permission'" class="question-footer">
+      <div v-if="!choiceOnly" class="question-footer">
         <span>答复后将继续当前任务</span
         ><Button size="sm" :disabled="busy || !answer.trim()" type="submit"
           >{{ busy ? "正在继续…" : "答复并继续"

@@ -8,7 +8,9 @@ import {
 import type { Database } from "./database.js";
 import type { AgentPolicy } from "./agent-policy.js";
 import type { ContextBreakdown } from './context-breakdown.js';
+import type { RecoveryState } from './agent-recovery.js';
 import { permissionTools, permissionDigest, permissionScope, type PermissionMode } from "./tool-permissions.js";
+import { isReadOnlyTool, ToolScheduler } from './tool-scheduler.js';
 
 type Step = {
   id: string;
@@ -26,9 +28,11 @@ export type ExecutionState = {
   tokens: number;
   retryCount: number;
   compactions: number;
+  recovery?: RecoveryState;
   steps: Step[];
   outcome?: "completed" | "blocked" | "waiting";
-  question?: { id: string; title: string; options: string[]; kind?: "permission"; tool?: string; digest?: string; scope?: string; callId?: string };
+  question?: { id: string; title: string; options: string[]; kind?: "permission" | "extension"; tool?: string; digest?: string; scope?: string; callId?: string;
+    input?: 'select' | 'confirm' | 'text' | 'editor'; placeholder?: string; prefill?: string; expiresAt?: number };
   summary?: string;
   checks?: { label: string; passed: boolean; evidence: string }[];
   verifiedFiles?: { id: string; name: string; size: number }[];
@@ -41,10 +45,15 @@ export type ExecutionState = {
     breakdown?: ContextBreakdown;
   };
   resume?: boolean;
+  extensionCommand?: string;
   goal?: string;
   request?: string;
   responseStopReason?: string;
   responseIncomplete?: boolean;
+  termination?: { kind: 'tool'; name: string; callId: string };
+  inputHandled?: boolean;
+  verificationNeeded?: boolean;
+  delegationRuns?: string[];
 };
 
 export class ToolExecutionUncertainError extends Error {
@@ -60,9 +69,10 @@ const text = (value: unknown) => ({
   details: {},
 });
 const mutations = new Set([
+  "delegate_tasks",
   "mcp_call",
   "write_file",
-  "write", "edit", "bash", "powershell",
+  "write", "edit", "bash", "powershell", "publish_file",
   "create_document",
   "create_spreadsheet",
   "create_presentation",
@@ -83,8 +93,10 @@ const mutations = new Set([
 /** Host-side persistence and checks. Pi retains ownership of its agent loop and transcript. */
 export class AgentExecution {
   readonly state: ExecutionState;
+  permissionContext?: (name:string,args:any)=>{args:any;description?:string};
   private saving = Promise.resolve();
   private halted = "";
+  private scheduler = new ToolScheduler();
   constructor(
     private db: Database,
     private task: {
@@ -98,6 +110,7 @@ export class AgentExecution {
     private emit: (type: string, data: unknown) => Promise<void>,
     private abort: () => void,
     private verifyFile?: (file: any) => Promise<number>,
+    private waitForPermission?: (questionId: string, signal: AbortSignal | undefined, publish: () => Promise<void>) => Promise<void>,
   ) {
     const previous = task.agent_state;
     this.state = {
@@ -113,6 +126,9 @@ export class AgentExecution {
       steps: previous?.resume ? previous.steps || [] : [],
       goal: previous?.resume && previous.goal ? previous.goal : task.prompt,
       request: task.prompt,
+      extensionCommand: previous?.extensionCommand,
+      verificationNeeded: previous?.resume ? previous.verificationNeeded ?? Boolean(previous.tools) : false,
+      delegationRuns: previous?.resume ? previous.delegationRuns : undefined,
     };
   }
   save() {
@@ -141,6 +157,8 @@ export class AgentExecution {
     this.abort();
   }
   invalidateVerification() {
+    this.state.inputHandled = undefined;
+    this.state.termination = undefined;
     this.state.outcome = undefined;
     this.state.summary = undefined;
     this.state.checks = undefined;
@@ -152,6 +170,27 @@ export class AgentExecution {
   }
   get failure() {
     return this.halted;
+  }
+  get needsVerification() { return Boolean(this.state.verificationNeeded || this.state.steps.some(step => step.status !== "completed")); }
+  async requestExtensionInput(question: Omit<NonNullable<ExecutionState['question']>, 'id' | 'kind'>, signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (!this.waitForPermission) throw Error('当前运行环境不支持插件交互');
+    if (this.state.question) throw Error('请先处理当前待回答的问题');
+    const pending = { ...question, id: randomUUID(), kind: 'extension' as const };
+    this.state.question = pending;
+    this.state.outcome = 'waiting'; this.state.phase = 'waiting'; this.state.summary = '等待插件交互';
+    await this.waitForPermission(pending.id, signal, async () => { await this.save(); await this.emit('question', pending); });
+    signal.throwIfAborted();
+    const decision = await this.db.one("SELECT data FROM events WHERE task_id=$1 AND type='question_answer' AND data->>'questionId'=$2 ORDER BY id DESC LIMIT 1", [this.task.id, pending.id]);
+    if (typeof decision?.data.answer !== 'string') return this.stop('插件答复尚未保存，请稍后继续');
+    this.state.question = undefined; this.invalidateVerification(); this.state.phase = 'running'; await this.save();
+    return decision.data.answer as string;
+  }
+  async dismissExtensionInput() {
+    if (this.state.question?.kind !== 'extension') return;
+    const questionId = this.state.question.id;
+    this.state.question = undefined; this.invalidateVerification(); this.state.phase = 'running';
+    await this.save(); await this.emit('question_dismissed', { questionId });
   }
   turn() {
     this.state.turns++;
@@ -235,7 +274,7 @@ export class AgentExecution {
         name: "finish_task",
         label: "核验任务结果",
         description:
-          "使用工具处理任务后必须调用。报告实际检查及证据；文件会由服务端检查存在性和大小，未完成计划、失败检查或未结束媒体作业不能标记完成。无法继续时使用 blocked 并说明缺少的信息。",
+          "修改文件、执行命令或完成多步计划后调用；普通问答和只读查询无需调用。报告实际检查及证据；文件会由服务端检查存在性和大小，未完成计划、失败检查或未结束媒体作业不能标记完成。无法继续时使用 blocked 并说明缺少的信息。",
         parameters: Type.Object({
           outcome: Type.Union([
             Type.Literal("completed"),
@@ -254,8 +293,11 @@ export class AgentExecution {
         execute: async (_id, args) => {
           // A new verification attempt supersedes the old verdict even when
           // validation fails before a replacement verdict can be saved.
+          this.state.verificationNeeded = true;
           this.invalidateVerification();
           if (args.outcome === "completed") {
+            const unfinishedChildren=await this.unfinishedSubtasks();
+            if(unfinishedChildren.length)throw Error('本次委派的子任务尚未全部完成，请核对子任务结果；不能将失败、中断或停止的子任务标记为完成');
             const uncertain = await this.db.rows(
               "SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1",
               [this.task.id],
@@ -312,6 +354,7 @@ export class AgentExecution {
             }
           }
           this.state.outcome = args.outcome;
+          if (args.outcome === "completed") this.state.verificationNeeded = false;
           this.state.summary = args.summary;
           this.state.checks = args.checks;
           this.state.verifiedFiles = verified;
@@ -324,14 +367,18 @@ export class AgentExecution {
       }),
     ];
   }
-  wrap(tool: ToolDefinition): ToolDefinition {
+  wrap(tool: ToolDefinition, parallelReads = true, effectful = mutations.has(tool.name), fileLock = true): ToolDefinition {
+    // SDK-sequential plugin tools may orchestrate executeTool() calls. Keep
+    // their approvals/receipts here, but let each nested host tool take the file
+    // lock; holding it in the parent would deadlock the child read/write.
+    const readOnly = parallelReads && isReadOnlyTool(tool.name);
     return {
       ...tool,
-      // All host tools share task state, receipts and completion checks. Pi
-      // serializes the entire batch when a member has this mode.
-      executionMode: "sequential",
-      execute: async (id, args, signal, update, ctx) => {
+      executionMode: !fileLock ? (tool.executionMode || 'sequential') : readOnly ? "parallel" : "sequential",
+      execute: (id, args, signal, update, ctx) => (fileLock ? (run:()=>Promise<any>)=>this.scheduler.run(readOnly,run) : (run:()=>Promise<any>)=>run())(async () => {
         signal?.throwIfAborted();
+        if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks'].includes(tool.name))
+          throw Error('当前为只读计划模式，仅允许读取、检索和分析。请先向用户说明方案，由用户切换执行权限后再修改文件、运行命令或调用外部服务。');
         if (this.state.outcome === "waiting")
           return text("已保存待回答的问题，暂停执行直到用户答复。");
         if (this.halted) throw Error(this.halted);
@@ -340,21 +387,38 @@ export class AgentExecution {
           .update(JSON.stringify(args))
           .digest("hex");
         const key = `${tool.name}:${id}`;
-        const intentDigest = permissionDigest(args);
+        const permissionContext=this.permissionContext?.(tool.name,args);
+        const permissionArgs=permissionContext?.args||args;
+        const intentDigest = permissionDigest(permissionArgs);
         const permissionLabel = permissionTools[tool.name];
         if (permissionLabel) {
-          const digest = permissionDigest(args);
-          const scope = permissionScope(tool.name, args);
+          const digest = permissionDigest(permissionArgs);
+          const scope = permissionScope(tool.name, permissionArgs);
           const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [this.task.id, tool.name, digest, scope]);
           if (decision?.allowed === false) throw Error("用户拒绝了这次操作，请调整方案，不要重试或绕过许可。");
           if (!decision && this.task.permission_mode !== "full") {
-            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, scope, callId: id, title: "需要你的允许：" + permissionLabel, options: ["允许本次操作", "总是允许", "拒绝本次操作"] };
+            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, scope, callId: id, title: "需要你的允许：" + permissionLabel+(permissionContext?.description?'\n'+permissionContext.description:''), options: ["允许本次操作", "总是允许", "拒绝本次操作"] };
             this.state.outcome = "waiting";
             this.state.phase = "waiting";
             this.state.summary = "等待操作许可";
+            const publish = async () => {
+              await this.save();
+              await this.emit("question", this.state.question);
+            };
+            if (!this.waitForPermission) {
+              await publish();
+              return text({ waiting: true, notice: "尚未执行，已请求用户确认。收到明确答复前暂停。" });
+            }
+            await this.waitForPermission(this.state.question.id, signal, publish);
+            signal?.throwIfAborted();
+            const accepted = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [this.task.id, tool.name, digest, scope]);
+            if (!accepted) return this.stop("授权决定尚未保存，操作未执行，请稍后继续");
+            this.state.question = undefined;
+            this.invalidateVerification();
+            this.state.phase = "running";
             await this.save();
-            await this.emit("question", this.state.question);
-            return text({ waiting: true, notice: "尚未执行，已请求用户确认。收到明确答复前暂停。" });
+            signal?.throwIfAborted();
+            if (!accepted.allowed) throw Error("用户拒绝了这次操作，请调整方案，不要重试或绕过许可。");
           }
         }
         if (tool.name === "create_media") {
@@ -368,7 +432,7 @@ export class AgentExecution {
               "相同媒体请求已有执行记录，请查询现有作业或通过作业卡片处理，不能自动重新提交",
             );
         }
-        const previous = mutations.has(tool.name)
+        const previous = effectful
           ? await this.db.one(
               "SELECT data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'key'=$2 ORDER BY id DESC LIMIT 1",
               [this.task.id, key],
@@ -390,8 +454,9 @@ export class AgentExecution {
           return this.stop(
             "该工具上次执行结果不确定，请先检查已有成果，不能自动重复提交",
           );
-        if (mutations.has(tool.name)) {
-          const unresolved = await this.db.one("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name'=$2 ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' AND (data->>'intentDigest'=$3 OR data->>'digest'=$4) LIMIT 1", [this.task.id, tool.name, intentDigest, digest]);
+        if (effectful) {
+          const alias = tool.name === 'write' ? 'write_file' : tool.name === 'write_file' ? 'write' : tool.name;
+          const unresolved = await this.db.one("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name' IN ($2,$5) ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' AND (data->>'intentDigest'=$3 OR data->>'digest'=$4) LIMIT 1", [this.task.id, tool.name, intentDigest, digest, alias]);
           if (unresolved?.data.status === "started") return this.stop("相同操作仍有未确认回执，不能更换调用 ID 重复执行；请在操作核对中处理已有记录");
         }
         const receipt = {
@@ -401,12 +466,14 @@ export class AgentExecution {
           intentDigest,
           runId: this.state.runId,
         };
+        if (effectful) this.state.verificationNeeded = true;
+        if(tool.name==='delegate_tasks')this.state.delegationRuns=[...new Set([...(this.state.delegationRuns||[]),this.state.runId])];
         if (
           !["finish_task", "get_media_job", "get_task_state", "update_plan", "present_files"].includes(tool.name)
         )
           this.invalidateVerification();
         await this.save();
-        if (mutations.has(tool.name)) {
+        if (effectful) {
           try { await this.emit("tool_receipt", { ...receipt, status: "started" }); }
           catch { return this.stop("工具调用登记失败，尚未执行该操作；请稍后继续"); }
         }
@@ -424,7 +491,7 @@ export class AgentExecution {
               passed: false,
               error: "渲染检查未成功，请修复后重新检查",
             });
-          if (mutations.has(tool.name)) {
+          if (effectful) {
             const uncertain = (e as { code?: string })?.code === "EXECUTION_UNCERTAIN";
             try {
               await this.emit("tool_receipt", { ...receipt, status: uncertain ? "started" : "failed" });
@@ -433,11 +500,11 @@ export class AgentExecution {
               this.halt(reason);
               throw new ToolExecutionUncertainError(reason);
             }
-            if (uncertain) this.halt("工具执行结果尚未确认，请先核对本机回执和已有成果");
+            if (uncertain) this.halt("工具执行结果尚未确认，请先核对执行记录和已有成果");
           }
           throw e;
         }
-        if (mutations.has(tool.name)) {
+        if (effectful) {
           try {
             await this.emit("tool_receipt", { ...receipt, status: result.isError ? "failed" : "completed", result });
           } catch {
@@ -448,13 +515,58 @@ export class AgentExecution {
             throw new ToolExecutionUncertainError(reason);
           }
         }
+        if (result.terminate && !result.isError) {
+          this.state.termination = { kind: 'tool', name: tool.name, callId: id };
+          await this.save();
+        }
         return result;
-      },
+      }),
     };
   }
+  /** Only the trusted native orchestrator skips the outer file-operation lock.
+   * Every child still runs through wrap(), with its own approval and receipt. */
+  orchestrate(tool: ToolDefinition): ToolDefinition {
+    return { ...tool, executionMode: 'sequential', execute: async (id, args, signal, update, ctx) => {
+      signal?.throwIfAborted();
+      if (this.halted) throw Error(this.halted);
+      if (this.state.outcome === 'waiting') return text('请先处理当前待回答的问题。');
+      this.state.tools++; this.invalidateVerification(); await this.save();
+      const controller = new AbortController(), pending = new Set<Promise<unknown>>();
+      const combined = AbortSignal.any([controller.signal, ...(signal ? [signal] : [])]);
+      const context = new Proxy({} as typeof ctx, { get(_target, key) {
+        if (key !== 'executeTool') return Reflect.get(ctx, key);
+        return (name: string, input: unknown, options?: Parameters<typeof ctx.executeTool>[2]) => {
+          const operation = ctx.executeTool(name, input, { ...options,
+            signal: AbortSignal.any([combined, ...(options?.signal ? [options.signal] : [])]),
+          });
+          pending.add(operation);
+          void operation.then(() => pending.delete(operation), () => pending.delete(operation));
+          return operation;
+        };
+      } });
+      try { return await tool.execute(id, args, combined, update, context); }
+      finally {
+        // The sandbox cancels unawaited calls when it ends, but does not await
+        // their host cleanup. Never release a session or settle before receipts.
+        controller.abort(); await Promise.allSettled([...pending]);
+        const question = this.state.question;
+        if (!signal?.aborted && question?.kind === 'permission' && question.callId?.startsWith(id + '/')) {
+          this.state.question = undefined; this.invalidateVerification(); this.state.phase = 'running';
+          await this.save(); await this.emit('question_dismissed', { questionId: question.id });
+        }
+      }
+    } };
+  }
+  private unfinishedSubtasks() {
+    return this.state.delegationRuns?.length ? this.db.rows(`SELECT child.id FROM tasks child WHERE child.parent_task_id=$1 AND child.status<>'completed'
+      AND EXISTS(SELECT 1 FROM events e WHERE e.task_id=$1 AND e.type='tool_receipt' AND e.data->>'runId'=ANY($2::text[])
+        AND e.data->>'key'='delegate_tasks:'||child.parent_tool_call_id) LIMIT 1`,[this.task.id,this.state.delegationRuns]) : Promise.resolve([]);
+  }
   async finish(hasAnswer: boolean) {
+    hasAnswer ||= !!this.state.inputHandled;
     if (this.halted) throw Error(this.halted);
     if (this.state.outcome !== "waiting") {
+      if((await this.unfinishedSubtasks()).length){this.invalidateVerification();this.state.outcome='blocked';this.state.summary='仍有子任务未完成，请核对子任务结果后继续';}
       const unresolved = await this.db.rows("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1", [this.task.id]);
       if (unresolved.length) {
         this.invalidateVerification();
@@ -468,13 +580,15 @@ export class AgentExecution {
       this.state.summary = "模型接口因输出长度限制截断了答复，内容已保留，可继续任务。自动模式不额外限制输出，实际容量仍由模型服务决定。";
     }
     if (!this.state.outcome) {
-      if (this.state.tools || this.state.steps.length || !hasAnswer) {
+      if (this.task.permission_mode === 'plan' && hasAnswer) {
+        this.state.outcome = 'completed'; this.state.summary = '已完成只读分析，方案尚未执行';
+      } else if ((this.needsVerification || !hasAnswer) && !this.state.termination || this.state.steps.some(step => step.status !== 'completed')) {
         this.state.outcome = "blocked";
         this.state.summary =
           "执行已结束，但尚未通过成果核验；请补充要求或继续检查。";
       } else {
         this.state.outcome = "completed";
-        this.state.summary = "已完成文字答复";
+        this.state.summary = "已完成答复";
       }
     }
     this.state.phase = this.state.outcome;

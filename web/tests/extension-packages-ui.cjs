@@ -1,0 +1,15 @@
+const {app,BrowserWindow}=require('electron');const {readFileSync,mkdirSync,writeFileSync}=require('node:fs');const {join}=require('node:path');const assert=require('node:assert/strict');
+const output=join(__dirname,'../qa/extension-packages-2026-10-06');mkdirSync(output,{recursive:true});app.setPath('userData',join(__dirname,'../../desktop/.qa/extension-packages-profile'));app.disableHardwareAcceleration();
+app.whenReady().then(async()=>{
+ const runtime=JSON.parse(readFileSync(process.argv[2],'utf8')),win=new BrowserWindow({width:1180,height:860,show:false,frame:false,webPreferences:{offscreen:true,sandbox:true,contextIsolation:true,backgroundThrottling:false}}),checks=[],errors=[];
+ const evaluate=source=>win.webContents.executeJavaScript(source);win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message);});
+ const wait=async source=>{for(let i=0;i<450;i++){if(await evaluate(`Boolean(${source})`))return;await new Promise(done=>setTimeout(done,80));}throw Error('Timed out '+source+'\n'+await evaluate('document.body.innerText'));};
+ const snapshot=async name=>{await new Promise(done=>setTimeout(done,300));writeFileSync(join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ await win.loadURL(runtime.fixtureUrl);await wait("document.body.textContent.includes('插件已就绪')");await evaluate("location.hash='#/market/extensions'");await wait("document.querySelector('.package-list article')");
+ assert.equal(await evaluate("document.querySelector('.package-toggle').getAttribute('aria-checked')"),'false');await evaluate("document.querySelector('.package-toggle').click();void 0");await wait("document.querySelector('.package-toggle')?.getAttribute('aria-checked')==='true'&&!document.querySelector('.package-progress')");await snapshot('packages-desktop');
+ checks.push('The package list shows source and resource counts, and enabling uses the scoped authenticated API.');
+ win.setSize(390,760);await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').settings.theme='dark';void 0");await snapshot('packages-mobile-dark');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+ await evaluate("document.querySelector('.package-list button[aria-label^=移除]').click();void 0");await wait("document.querySelector('.package-remove')");await snapshot('remove-mobile-dark');await evaluate("document.querySelector('.package-remove .danger').click();void 0");await wait("document.querySelector('.package-empty')&&!document.querySelector('.package-progress')");
+ await win.reload();await wait("document.querySelector('.package-empty')");assert.equal(await evaluate("document.querySelectorAll('.package-list article').length"),0);checks.push('The narrow dark view remains readable, inline removal cleans the package and persists across reload.');
+ assert.deepEqual(errors,[]);writeFileSync(join(output,'checks.json'),JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({ok:true,checks,output}));win.destroy();app.quit();
+}).catch(error=>{console.error(error.stack);app.exit(1);});

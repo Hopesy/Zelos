@@ -7,11 +7,12 @@ import {
   Body,
   Param,
   Req,
+  Query,
   Inject,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { mkdir, readdir, lstat, copyFile, rm } from "node:fs/promises";
+import { mkdir, readdir, lstat, copyFile, rm, open, rename, unlink } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { requireActiveWorkspace } from "./workspace-lifecycle.js";
@@ -32,6 +33,8 @@ import { diagnostic } from "./agent-observation.js";
 import type { Request } from "./auth.js";
 import { WorkspacesService } from "./workspaces.js";
 import { taskWorkspaceRoot } from "./workspace-catalog.js";
+import { conversationSnapshot, conversationTree, treeEntryContent } from './conversation-tree.js';
+import { contextHash } from './agent-context-native.js';
 
 function message(entry: SessionEntry) {
   if (
@@ -57,6 +60,7 @@ function message(entry: SessionEntry) {
       .replace(/^用户对问题「[^]*?」的答复：\s*/, "")
       .replace(/^\[补充指令 [0-9a-f-]{36}\]\s*/, "")
       .split("\n\n已附加文件，可用 read_file 读取：")[0]!
+      .split("\n\n本机附加文件：")[0]!
       .split("\n\n本次消息实际附带以下视觉图片")[0]!;
   }
   if (
@@ -83,6 +87,82 @@ export class ConversationBranchesService {
     @Inject(ProjectsService) private projects: ProjectsService,
     @Inject(WorkspacesService) private workspaces: WorkspacesService,
   ) {}
+  private async snapshot(task: any) {
+    const row = await this.db.one('SELECT session_path FROM tasks WHERE id=$1', [task.id]);
+    return conversationSnapshot(this.config.dataDir, { ...task, ...row });
+  }
+  async nativeTree(owner: string, id: string, query: { offset?: number; version?: string; q?: string; scope?: 'all' | 'current' | 'labels' }) {
+    const task = await this.tasks.get(owner, id), snapshot = await this.snapshot(task);
+    if (query.version && query.version !== snapshot?.version) throw new ConflictException('会话历史已变化，请刷新后继续浏览');
+    const secrets = modelSecrets(await this.models.resolve(task.owner_id));
+    const all = snapshot ? conversationTree(snapshot.manager, secrets).map(node => ({ ...node, canFork: !!message(snapshot.manager.getEntry(node.id)!) })) : [];
+    const needle = (query.q || '').toLocaleLowerCase();
+    const filtered = all.filter(node => (query.scope !== 'current' || node.active) && (query.scope !== 'labels' || node.label)
+      && (!needle || [node.title, node.content, node.label || ''].some(value => value.toLocaleLowerCase().includes(needle))
+        || treeEntryContent(snapshot!.manager.getEntry(node.id)!, secrets, Number.MAX_SAFE_INTEGER).text.toLocaleLowerCase().includes(needle)));
+    const offset = query.offset || 0, nodes = filtered.slice(offset, offset + 120);
+    const branches = await this.db.rows("SELECT t.id,t.title,t.status,e.data->>'sourceId' AS source_id FROM events e JOIN tasks t ON t.id=e.task_id WHERE e.type='branch_created' AND (e.data->>'sourceId'=$1 OR e.task_id=$1) AND t.owner_id=$2 ORDER BY t.created", [id, task.owner_id]);
+    return { nodes, branches, version: snapshot?.version || null, leafId: snapshot?.manager.getLeafId() || null, total: filtered.length, totalEntries: all.length,
+      nextOffset: offset + nodes.length < filtered.length ? offset + nodes.length : null, readOnly: task.readOnly };
+  }
+  async nativeEntry(owner: string, id: string, entryId: string) {
+    const task = await this.tasks.get(owner, id), snapshot = await this.snapshot(task), entry = snapshot?.manager.getEntry(entryId);
+    if (!snapshot || !entry) throw new NotFoundException('会话节点不存在');
+    const secrets = modelSecrets(await this.models.resolve(task.owner_id)), fork = message(entry);
+    return { id: entry.id, version: snapshot.version, content: treeEntryContent(entry, secrets),
+      label: snapshot.manager.getLabel(entry.id) ? diagnostic(snapshot.manager.getLabel(entry.id), secrets, 240).text : '',
+      fork: fork ? { role: fork.role, content: redactModelSecrets(fork.content, secrets) } : null };
+  }
+  async label(owner: string, id: string, value: { entryId: string; label: string; version: string; idempotencyKey: string }) {
+    const task = await this.tasks.get(owner, id, true), secrets = modelSecrets(await this.models.resolve(owner));
+    if (task.project_id) await this.projects.get(owner, task.project_id, 'write');
+    const requestHash = contextHash(JSON.stringify([id, value.entryId, value.label, value.version]));
+    return this.db.transaction(async tx => {
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [owner]);
+      const duplicate = (await tx.query("SELECT data FROM events WHERE task_id=$1 AND type='conversation_label' AND data->>'key'=$2 ORDER BY id DESC LIMIT 1", [id, value.idempotencyKey])).rows[0];
+      if (duplicate) {
+        if (duplicate.data.requestHash !== requestHash) throw new ConflictException('请求标识已用于其他标签修改，请刷新');
+        return { ...duplicate.data, duplicate: true };
+      }
+      await requireContextIdle(tx, id);
+      const row = (await tx.query('SELECT * FROM tasks WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      if (!row || ['queued', 'running', 'waiting'].includes(row.status)) throw new ConflictException('请等待本轮结束或先停止，再修改节点标签');
+      await requireActiveWorkspace(tx, owner, row.workspace_id);
+      const snapshot = await conversationSnapshot(this.config.dataDir, row);
+      // The native file is authoritative. A process can stop after atomic file
+      // installation and before the audit transaction commits. Reconcile that
+      // receipt on retry instead of appending another label or losing success.
+      const receipt = snapshot?.manager.getEntries().find(entry => entry.type === 'custom' && entry.customType === 'zelos:conversation-label' && (entry.data as any)?.taskId === id && (entry.data as any)?.key === value.idempotencyKey);
+      if (receipt?.type === 'custom') {
+        const data = receipt.data as { requestHash: string; result: Record<string, unknown> };
+        if (data.requestHash !== requestHash) throw new ConflictException('请求标识已用于其他标签修改，请刷新');
+        const result = { ...data.result, requestHash };
+        await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'conversation_label',$2)", [id, JSON.stringify(result)]);
+        await tx.query('UPDATE tasks SET updated=now() WHERE id=$1', [id]);
+        return { ...result, duplicate: true };
+      }
+      if (!snapshot || snapshot.version !== value.version) throw new ConflictException('会话历史已变化，请刷新后再修改标签');
+      if (!snapshot.manager.getEntry(value.entryId)) throw new NotFoundException('会话节点不存在');
+      const label = redactModelSecrets(value.label, secrets), labelId = snapshot.manager.appendLabelChange(value.entryId, label || undefined);
+      const appended = snapshot.manager.getEntry(labelId)!;
+      const result = { entryId: value.entryId, label, key: value.idempotencyKey, sourceVersion: value.version, requestHash };
+      const receiptId = snapshot.manager.appendCustomEntry('zelos:conversation-label', { taskId: id, key: value.idempotencyKey, requestHash, result });
+      const stage = await workspacePath(snapshot.directory, `label-${value.idempotencyKey}.jsonl.tmp`);
+      try {
+        // The owner lock excludes another installer. An uninstalled stage from
+        // a previous process is safe to replace; never load it as a session.
+        await unlink(stage).catch(error => { if (error.code !== 'ENOENT') throw error; });
+        await snapshot.copyTo(stage);
+        const handle = await open(stage, 'a', 0o600);
+        try { await handle.writeFile('\n' + [appended, snapshot.manager.getEntry(receiptId)].map(entry => JSON.stringify(entry)).join('\n') + '\n'); await handle.sync(); } finally { await handle.close(); }
+        if ((await conversationSnapshot(this.config.dataDir, row))?.version !== value.version) throw new ConflictException('会话在保存标签时发生变化，请刷新');
+        await rename(stage, snapshot.path);
+        await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'conversation_label',$2)", [id, JSON.stringify(result)]);
+        await tx.query('UPDATE tasks SET updated=now() WHERE id=$1', [id]);
+        return result;
+      } finally { await unlink(stage).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
+    });
+  }
   private async manager(
     task: any,
     destinationId = task.id,
@@ -247,7 +327,7 @@ export class ConversationBranchesService {
     value: { entryId: string; prompt: string; idempotencyKey: string },
   ) {
     const source = await this.tasks.get(owner, id, true);
-    const selectedModel = await this.models.require(owner, source.model);
+    const selectedModel = await this.models.require(owner, source.model, source.thinking_level,source.model_provider,id);
     const branchSecrets = modelSecrets(selectedModel);
     const sharedWorkspace = Boolean(source.workspace_id);
     if (source.project_id)
@@ -273,7 +353,7 @@ export class ConversationBranchesService {
         await requireContextIdle(tx,id);
         const current = (
           await tx.query(
-            "SELECT status,session_path FROM tasks WHERE id=$1 FOR UPDATE",
+            "SELECT status,session_path,thinking_level FROM tasks WHERE id=$1 FOR UPDATE",
             [id],
           )
         ).rows[0];
@@ -292,6 +372,19 @@ export class ConversationBranchesService {
         if (!entry || !node)
           throw new BadRequestException("请选择一条完整的用户消息或已完成回复");
         const leaf = node.role === "user" ? entry.parentId : entry.id;
+        // Replaying a user input must use that input's files, not the task's
+        // latest follow-up. Native entry IDs also identify queued image messages.
+        const attachmentRows = (await tx.query(`SELECT data FROM events WHERE task_id=$1
+          AND type IN ('message_attachments','agent_input','input_updated') ORDER BY id`, [id])).rows;
+        const links = (await tx.query("SELECT type,data FROM events WHERE task_id=$1 AND type IN ('message_link','input_delivered') ORDER BY id", [id])).rows;
+        const attachmentsByEntry = new Map<string, any>();
+        for (const row of attachmentRows) {
+          const link = [...links].reverse().find(link => link.type === 'message_link'
+            ? link.data.messageId === row.data.messageId : row.data.key && link.data.key === row.data.key);
+          if (link) attachmentsByEntry.set(link.data.entryId, row.data);
+        }
+        const selectedAttachments = node.role === 'user' ? attachmentsByEntry.get(entry.id) : undefined;
+        const selectedFileIds = node.role === 'user' ? selectedAttachments?.fileIds ?? source.file_ids ?? [] : [];
         const history = leaf ? manager.getBranch(leaf) : [];
         let sessionPath: string | null = null;
         if (
@@ -347,37 +440,51 @@ export class ConversationBranchesService {
         }
         const task = (
           await tx.query(
-            "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path,permission_mode,workspace_id,model) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids,permission_mode,workspace_id,model",
+            "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path,permission_mode,workspace_id,model,thinking_level,model_provider,model_catalog) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,(SELECT model_catalog FROM tasks WHERE id=$13)) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids,permission_mode,workspace_id,model,model_provider,thinking_level",
             [
               childId,
               owner,
               source.project_id,
               ("分支 · " + value.prompt).slice(0, 48),
               value.prompt,
-              JSON.stringify(source.file_ids || []),
+              JSON.stringify(selectedFileIds),
               sessionPath,
               source.permission_mode,
               source.workspace_id || null,
               selectedModel.model,
+              current.thinking_level,
+              source.model_provider||null,id,
             ],
           )
         ).rows[0];
         let order = 0;
-        for (const item of history.map(message).filter(Boolean))
+        for (const historical of history) {
+          const item = message(historical);
+          if (!item) continue;
+          const messageId = randomUUID();
           await tx.query(
             "INSERT INTO messages(id,task_id,role,content,created) VALUES($1,$2,$3,$4,now()+$5*interval '1 millisecond')",
             [
-              randomUUID(),
+              messageId,
               childId,
-              item!.role,
-              redactModelSecrets(item!.content, branchSecrets),
+              item.role,
+              redactModelSecrets(item.content, branchSecrets),
               order++,
             ],
           );
+          await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_link',$2)",
+            [childId, JSON.stringify({ messageId, entryId: historical.id, role: item.role })]);
+          const attachments = attachmentsByEntry.get(historical.id);
+          if (attachments) await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
+            [childId, JSON.stringify({ messageId, fileIds: attachments.fileIds || [], files: attachments.files || [] })]);
+        }
+        const messageId = randomUUID();
         await tx.query(
           "INSERT INTO messages(id,task_id,role,content,created) VALUES($1,$2,'user',$3,now()+$4*interval '1 millisecond')",
-          [randomUUID(), childId, value.prompt, order],
+          [messageId, childId, value.prompt, order],
         );
+        await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
+          [childId, JSON.stringify({ messageId, fileIds: selectedFileIds, files: selectedAttachments?.files || [] })]);
         await tx.query(
           "INSERT INTO events(task_id,type,data) VALUES($1,'branch_created',$2),($1,'state',$3)",
           [
@@ -410,6 +517,20 @@ export class ConversationBranchesController {
     @Inject(ConversationBranchesService)
     private service: ConversationBranchesService,
   ) {}
+  @Get('tree') nativeTree(@Req() req: Request, @Param('id') id: string, @Query() query: unknown) {
+    const value = z.object({ offset: z.coerce.number().int().min(0).optional(), version: z.string().regex(/^[a-f0-9]{64}$/).optional(), q: z.string().max(200).optional(), scope: z.enum(['all', 'current', 'labels']).optional() }).safeParse(query);
+    if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException('会话树查询参数无效');
+    return this.service.nativeTree(req.user.id, id, value.data);
+  }
+  @Get('entries/:entryId') nativeEntry(@Req() req: Request, @Param('id') id: string, @Param('entryId') entryId: string) {
+    if (!z.uuid().safeParse(id).success || !z.string().min(1).max(80).safeParse(entryId).success) throw new BadRequestException('会话节点标识无效');
+    return this.service.nativeEntry(req.user.id, id, entryId);
+  }
+  @Post('label') label(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    const value = z.object({ entryId: z.string().min(1).max(80), label: z.string().trim().max(80).refine(text => !/[\u0000-\u001f\u007f\ud800-\udfff]/u.test(text), '标签不能包含控制字符或无效文字'), version: z.string().regex(/^[a-f0-9]{64}$/), idempotencyKey: z.uuid() }).safeParse(body);
+    if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException('节点标签参数无效');
+    return this.service.label(req.user.id, id, value.data);
+  }
   @Get() tree(@Req() req: Request, @Param("id") id: string) {
     if (!z.uuid().safeParse(id).success)
       throw new BadRequestException("任务标识无效");
@@ -423,7 +544,7 @@ export class ConversationBranchesController {
     const value = z
       .object({
         entryId: z.string().min(1).max(80),
-        prompt: z.string().trim().min(1).max(32000),
+        prompt: z.string().trim().min(1).max(256000),
         idempotencyKey: z.uuid(),
       })
       .safeParse(body);
@@ -441,7 +562,7 @@ export class ConversationBranchesController {
       .discriminatedUnion("action", [
         z.object({
           action: z.literal("edit"),
-          prompt: z.string().trim().min(1).max(32000),
+          prompt: z.string().trim().min(1).max(256000),
           idempotencyKey: z.uuid(),
         }),
         z.object({ action: z.literal("regenerate"), idempotencyKey: z.uuid() }),

@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "Sampling per thinking level persists through the real model form without mutating saved state while editing.",
+    "Classifier-only suppliers appear with model capability labels and no chat-selection checkbox.",
+    "Per-tool exposure changes save independently of connection credentials.",
+    "CIMD publishes a ready-to-host metadata template with this server’s unique callback."
+  ],
+  "errors": []
+}

@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "Direct command shows inline permission and finishes without a model request.",
+    "!! remains visible in conversation while its command and output are excluded from the next model request."
+  ],
+  "errors": []
+}

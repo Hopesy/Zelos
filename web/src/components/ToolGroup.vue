@@ -5,7 +5,8 @@ import type { AgentToolView } from '@/lib/agent-types';
 import { toolIcon } from '@/lib/agent-tools';
 const props = defineProps<{ tools: AgentToolView[]; running: boolean }>();
 const expanded = ref(false), inspected = ref(new Set<string>());
-const completed = computed(() => props.tools.filter(tool => tool.done && !tool.done.error && !tool.awaitingApproval));
+const needsAttention = (tool: AgentToolView) => tool.awaitingApproval || tool.done?.error || tool.children?.some(child => child.done?.error || child.awaitingApproval || !child.done && props.running);
+const completed = computed(() => props.tools.filter(tool => tool.done && !needsAttention(tool)));
 const summary = computed(() => {
   const types = new Map<string, { name: string; label: string; count: number }>();
   for (const tool of completed.value) {
@@ -33,7 +34,7 @@ function inspect(event: MouseEvent, id: string) {
       </span>
       <small v-if="summary.length > 1">{{ completed.length }} 项</small><Icon name="ChevronRight" :size="12" :class="{ rotated: expanded }" />
     </button>
-    <div v-for="tool in tools" :key="tool.id" v-show="expanded || !tool.done || tool.done.error || tool.awaitingApproval || inspected.has(tool.id)" @click="inspect($event, tool.id)">
+    <div v-for="tool in tools" :key="tool.id" v-show="expanded || !tool.done || needsAttention(tool) || inspected.has(tool.id)" @click="inspect($event, tool.id)">
       <ToolExecutionRow :tool="tool" :running="running" />
     </div>
   </div>

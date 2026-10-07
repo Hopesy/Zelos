@@ -180,7 +180,7 @@ test(
             workspace_id: response.json().id,
           });
           assert.equal(
-            await readFile(join(root, "environment/src/hello.txt"), "utf8"),
+            await readFile(join(root, "src/hello.txt"), "utf8"),
             "hello workspace",
           );
           const before = (await api("GET", "/workspaces")).json().length;
@@ -382,8 +382,8 @@ test(
       const delta =
         mode === "permission" && !installed
           ? call("install_dependencies", { packages: ["example@1.0.0"] })
-          : mode === "write" && !called.includes("write_file")
-            ? call("write_file", {
+          : mode === "write" && !called.includes("write")
+            ? call("write", {
                 path: "environment/shared.txt",
                 content: "cross-task workspace evidence",
               })
@@ -444,10 +444,10 @@ test(
         payload,
         headers: cookie ? { cookie } : {},
       });
-    const wait = async (id) => {
+    const wait = async (id, waitingForPermission = false) => {
       for (let i = 0; i < 500; i++) {
         const task = (await api("GET", "/tasks/" + id)).json();
-        if (!["queued", "running"].includes(task.status)) return task;
+        if (waitingForPermission ? task.agent_state?.question?.kind === 'permission' : !["queued", "running"].includes(task.status)) return task;
         await delay(30);
       }
       throw Error("Pi task timeout");
@@ -471,13 +471,13 @@ test(
         return r.json().id;
       };
       const id = await start(),
-        pending = await wait(id);
-      assert.equal(pending.status, "waiting", pending.error);
+        pending = await wait(id, true);
+      assert.equal(pending.status, "running", pending.error);
       assert.equal(protectedCalls, 0);
       assert.equal(
         requests,
         1,
-        "Pi should stop immediately after requesting permission",
+        "Pi should wait inside the original tool call while requesting permission",
       );
       await api("POST", "/tasks/" + id + "/answer", {
         questionId: pending.agent_state.question.id,

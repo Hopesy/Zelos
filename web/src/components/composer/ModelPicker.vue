@@ -1,37 +1,47 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useZelos } from '@/stores/zelos';
-import { patch } from '@/lib/api';
+import { useZelos, type Task } from '@/stores/zelos';
+import {api,post,patch} from '@/lib/api';
 import ThinkingSlider from '../ThinkingSlider.vue';
 import ModelMark from '../ModelMark.vue';
-const props = defineProps<{ modelValue: string; disabled?: boolean; scheduled?: boolean }>();
-const emit = defineEmits<{ 'update:modelValue': [model: string] }>();
+import PluginModelAuth from './PluginModelAuth.vue';
+const props = defineProps<{ modelValue: string; thinkingLevel?: string | null; taskId?: string; disabled?: boolean; scheduled?: boolean }>();
+const emit = defineEmits<{ 'update:modelValue': [model: string]; 'update:thinkingLevel': [level: string]; busyChange: [busy: boolean] }>();
 const zelos = useZelos(), open = ref(false), search = ref(''), list = ref<HTMLElement>();
-const models = computed(() => zelos.modelConfig.configured ? zelos.modelConfig.modelIds : []);
-const filtered = computed(() => models.value.filter(model => model.toLowerCase().includes(search.value.trim().toLowerCase())));
+const catalog=ref<any[]>([]),providers=ref<any[]>([]),showAll=ref(false),refreshing=ref(false);
+const baseProvider=computed(()=> (zelos.modelConfig as any).accountProvider||'zelos');
+const selectedProvider=computed(()=>zelos.tasks.find(task=>task.id===props.taskId)?.model_provider||baseProvider.value);
+const models = computed(() => {const base=zelos.modelConfig.configured?zelos.modelConfig.modelIds.map(id=>({id,provider:baseProvider.value,name:id,available:true,preferred:true})):[];return [...new Map([...base,...catalog.value.filter(model=>model.available)].map(model=>[model.provider+'\0'+model.id,model])).values()];});
+const filtered = computed(() => models.value.filter(model => (showAll.value||model.preferred!==false)&&(model.id+' '+model.provider+' '+model.name).toLowerCase().includes(search.value.trim().toLowerCase())));
+const isSelected=(model:any)=>model.id===props.modelValue&&model.provider===selectedProvider.value;
 const options = computed(() => zelos.modelConfig.options);
-const depth = computed(() => options.value.thinkingLevel);
+const depth = computed(() => props.thinkingLevel || options.value.thinkingLevel);
 const savingDepth = ref(false), depthError = ref('');
 const depthRow = ref<HTMLElement>();
+defineExpose({ show: () => { if (!props.disabled) open.value = true; } });
 let generation = 0;
 onBeforeUnmount(() => { generation++; });
-watch(open, value => { if (value) search.value=''; });
-watch(() => zelos.user?.id, () => { generation++;open.value=false;search.value='';savingDepth.value=false;depthError.value=''; });
+async function loadCatalog(refresh=false){if(!props.taskId||refreshing.value)return;const current=generation;refreshing.value=true;try{const result=await (refresh?post<any>(`/tasks/${props.taskId}/model-catalog/refresh`,{}):api<any>(`/tasks/${props.taskId}/model-catalog`));if(current===generation){catalog.value=result.models||[];providers.value=result.providers||[];depthError.value=result.warning||'';}}catch(e){if(current===generation)depthError.value=(e as Error).message;}finally{if(current===generation)refreshing.value=false;}}
+watch(open,value=>{if(value){search.value='';void loadCatalog();}});
+watch(() => [zelos.user?.id, props.taskId], () => { generation++;catalog.value=[];providers.value=[];refreshing.value=false;open.value=false;search.value='';savingDepth.value=false;depthError.value='';emit('busyChange',false); });
 watch(() => props.disabled, value => { if (value) open.value=false; });
-function select(model: string) { emit('update:modelValue', model);zelos.settings.model=model;open.value=false; }
+async function select(model:any) {if(savingDepth.value)return;const current=generation;try{if(props.taskId){savingDepth.value=true;emit('busyChange',true);const task=await post<Task>(`/tasks/${props.taskId}/model-selection`,{model:model.id,provider:model.provider});if(current!==generation)return;zelos.upsertTask(task);emit('update:thinkingLevel',task.thinking_level||'high');}emit('update:modelValue', model.id);if(model.provider===baseProvider.value)zelos.settings.model=model.id;open.value=false;}catch(e){if(current===generation)depthError.value=(e as Error).message;}finally{if(current===generation){savingDepth.value=false;emit('busyChange',false);}} }
 function configure() { open.value=false;zelos.openSettings('models'); }
 async function saveDepth(thinkingLevel: string) {
   if (savingDepth.value || props.disabled || !models.value.length || thinkingLevel === depth.value) return;
+  if (!props.taskId) { emit('update:thinkingLevel', thinkingLevel); return; }
   const current = generation;
   savingDepth.value=true;depthError.value='';
+  emit('busyChange', true);
   try {
-    const config = await patch('/models/thinking', {thinkingLevel});
-    if (current === generation) zelos.acceptModelConfig(config);
+    const task = await patch<Task>(`/tasks/${props.taskId}/thinking`, {thinkingLevel});
+    if (current === generation) { zelos.upsertTask(task); emit('update:thinkingLevel', task.thinking_level!); }
   } catch (e) { if (current === generation) depthError.value=(e as Error).message; }
   finally {
     if (current === generation) {
       savingDepth.value=false;
+      emit('busyChange', false);
       await nextTick();
       if (current === generation && open.value && document.activeElement === document.body) {
         depthRow.value?.querySelector<HTMLElement>('input[type="range"]')?.focus({preventScroll:true});
@@ -69,13 +79,16 @@ function navigate(event: KeyboardEvent) {
     <PopoverContent side="top" align="end" :side-offset="6" class="compact-model-menu" aria-label="选择模型" @open-auto-focus="focusSelected" @keydown="navigate">
       <div v-if="models.length > 6" class="compact-model-search"><Icon name="Search" :size="14" /><input v-model="search" aria-label="搜索已启用模型" placeholder="搜索模型 ID" /><button v-if="search" type="button" aria-label="清除模型搜索" @click="search=''"><Icon name="X" :size="13" /></button></div>
       <div ref="list" class="compact-model-list" role="menu" aria-label="已启用的模型" tabindex="-1">
-            <button v-for="model in filtered" :key="model" type="button" class="compact-model-row" role="menuitemradio" :aria-checked="model === modelValue" @click="select(model)">
-              <span class="compact-model-name">{{ model }}</span><small v-if="model === zelos.modelConfig.model">默认</small><span class="compact-model-check"><Icon v-if="model === modelValue" name="Check" :size="14" /></span>
+            <button v-for="model in filtered" :key="model.provider+'\0'+model.id" type="button" class="compact-model-row" role="menuitemradio" :aria-checked="isSelected(model)" :disabled="savingDepth" @click="select(model)">
+              <span class="compact-model-name">{{ model.id }}<small v-if="model.provider!==baseProvider"> · {{model.provider}}</small></span><small v-if="model.id === zelos.modelConfig.model&&model.provider===baseProvider">默认</small><span class="compact-model-check"><Icon v-if="isSelected(model)" name="Check" :size="14" /></span>
             </button>
         <p v-if="!filtered.length" class="compact-model-empty">{{ search ? '没有匹配的模型' : '配置模型服务后，即可在这里切换模型' }}</p>
       </div>
+      <button v-if="models.some(model=>model.preferred===false)" class="compact-model-row" @click="showAll=!showAll">{{showAll?'仅显示常用模型':'显示全部已连接模型'}}</button>
+      <button v-if="taskId" class="compact-model-row" :disabled="refreshing" @click="loadCatalog(true)">{{refreshing?'正在刷新…':'刷新模型列表'}}</button>
+      <PluginModelAuth v-if="taskId" :task-id="taskId" :providers="providers" @updated="loadCatalog()"/>
       <div class="compact-model-footer">
-        <div v-if="models.length" ref="depthRow" class="model-depth-row">
+        <div v-if="models.length" ref="depthRow" class="model-depth-row" title="思考程度仅用于当前对话">
           <ThinkingSlider :model-value="depth" :disabled="savingDepth || disabled" :saving="savingDepth" @update:model-value="saveDepth" />
         </div>
         <p v-if="depthError" class="model-depth-error" role="alert">{{ depthError }}</p>

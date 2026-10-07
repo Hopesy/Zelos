@@ -363,7 +363,7 @@ async function upload(event: Event) {
               kind === "ocr"
                 ? "最多 10 页，识别结果需要人工核对。"
                 : kind === "code"
-                  ? local ? "本机权限执行 · 60 秒；提交后开始执行，Python / Node.js 使用本机已安装环境。其他输出文件保留在工作空间，执行日志自动登记。" : "无网络容器 · 60 秒 · 768 MB，成果请保存到 /work。"
+                  ? local ? "本机权限执行；提交后开始执行，Python / Node.js 使用本机已安装环境。其他输出文件保留在工作空间，执行日志自动登记。" : "无网络容器 · 768 MB，成果请保存到 /work。"
                   : kind === "browser"
                     ? "仅支持公开网页读取，不支持登录、提交表单或付费操作。"
                     : kind === "convert"
