@@ -20,5 +20,5 @@ export async function sessionModelCatalog(runtime:any,settings:any){
  return {models:all.map((model:any)=>({id:model.id,provider:model.provider,name:model.name,api:model.api,
   contextWindow:model.contextWindow,maxTokens:model.maxTokens,input:model.input,reasoning:model.reasoning,cost:model.cost,thinkingLevelMap:model.thinkingLevelMap,
   available:available.has(model.provider+'\0'+model.id),preferred:!scope||scope.has(model.provider+'\0'+model.id)})),
-  providers:runtime.getRegisteredProviderIds().map((id:string)=>{const provider=runtime.getProvider(id);return {id,name:provider?.name||id,oauth:!!provider?.auth?.oauth,apiKey:!!provider?.auth?.apiKey?.login};}),updatedAt:new Date().toISOString()};
+  providers:runtime.getProviders().filter((provider:any)=>provider.id!=='zelos'&&provider.id!=='azure-openai-responses'&&(provider.auth?.oauth||provider.auth?.apiKey?.login)).map((provider:any)=>({id:provider.id,name:provider.name||provider.id,oauth:!!provider.auth?.oauth,oauthLabel:provider.auth?.oauth?.loginLabel,apiKey:!!provider.auth?.apiKey?.login})),updatedAt:new Date().toISOString()};
 }

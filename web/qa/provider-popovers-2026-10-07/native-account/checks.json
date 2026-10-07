@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "Native login prompts, completion, model selection and account settings use real application APIs.",
+    "Logout clears the active connection; 390px dark layout has no horizontal overflow."
+  ],
+  "errors": []
+}

@@ -26,9 +26,9 @@ const key = (value: string | number) => `${typeof value}:${value}`;
 const value = computed(() =>
   props.modelValue == null ? "" : key(props.modelValue),
 );
-const selectedLabel = computed(
+const selectedOption = computed(
   () =>
-    props.options.find((option) => option.value === props.modelValue)?.label,
+    props.options.find((option) => option.value === props.modelValue),
 );
 function update(value: unknown) {
   const option = props.options.find((option) => key(option.value) === value);
@@ -53,9 +53,7 @@ function focusInvalid() {
       :aria-required="required || undefined"
       :aria-invalid="invalid || undefined"
     >
-      <SelectValue :placeholder="placeholder">{{
-        selectedLabel || placeholder
-      }}</SelectValue>
+      <SelectValue :placeholder="placeholder"><slot name="value" :option="selectedOption">{{ selectedOption?.label || placeholder }}</slot></SelectValue>
     </SelectTrigger>
     <SelectContent>
       <SelectItem
@@ -64,7 +62,7 @@ function focusInvalid() {
         :value="key(option.value)"
         :disabled="option.disabled"
         :text-value="option.label"
-        >{{ option.label }}</SelectItem
+        ><slot name="option" :option="option">{{ option.label }}</slot></SelectItem
       >
       <p v-if="!options.length" class="select-empty">暂无可选项</p>
     </SelectContent>

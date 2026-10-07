@@ -40,7 +40,7 @@ function inspect(event: MouseEvent, id: string) {
   </div>
 </template>
 <style scoped>
-.tool-group { margin: 8px 0 14px; }
+.tool-group { margin: 6px 0 8px; }
 .tool-group-summary { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 28px; padding: 4px 0; border-radius: 5px; color: var(--wb-secondary); font-size: 12px; text-align: left; }
 .tool-group-items { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; min-width: 0; }
 .tool-group-item { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }

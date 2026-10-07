@@ -13,6 +13,7 @@ app.whenReady().then(async()=>{
  const settings=key=>evaluate(`document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').openSettings(${JSON.stringify(key)}); void 0`);
  await win.loadURL(runtime.fixtureUrl);await wait("document.body.textContent.includes('插件已就绪')");
  await settings('models');await wait("document.querySelector('.model-pricing')");
+ await evaluate("document.querySelector('#model-tab-advanced').click();void 0");
  await evaluate("document.querySelector('.model-pricing').open=true;document.querySelector('.model-pricing').scrollIntoView({block:'center'}); void 0");
  await wait("document.querySelector('.pricing-rates input')");
  assert.equal(await evaluate("document.querySelector('[aria-label=\"输入单价（美元每百万 Token）\"]').value"),'2');

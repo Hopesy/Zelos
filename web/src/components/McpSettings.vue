@@ -739,11 +739,15 @@ const workspaceName = (id: string | null) =>
 }
 .mcp-card {
   border: 1px solid var(--wb-line);
-  border-radius: 14px;
-  padding: 18px;
-  margin-bottom: 14px;
+  border-radius: 11px;
+  padding: 13px 15px;
+  margin-bottom: 10px;
   background: var(--wb-canvas);
 }
+.mcp-card .mcp-service-icon { width:34px; height:34px; border-radius:8px; border:0; }
+.mcp-card .mcp-service-name h3 { font-size:13px; }
+.mcp-card .mcp-service-name p { margin-top:3px; font-size:11px; }
+.mcp-card .mcp-actions button { height:27px; padding:0 9px; font-size:11px; }
 .mcp-service-icon,
 .mcp-empty-icon {
   display: grid;
@@ -788,7 +792,7 @@ const workspaceName = (id: string | null) =>
   display: block;
   font-size: 11px;
   color: var(--wb-tertiary);
-  margin: 15px 0;
+  margin: 10px 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

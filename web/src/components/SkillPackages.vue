@@ -207,7 +207,7 @@ const existing = computed(() =>
 <template>
   <div class="plugin-section-heading">
     <div>
-      <h2>让工作流程成为技能</h2>
+      <h2>技能</h2>
       <p>发现常用技能，或把自己的方法保存下来反复使用。</p>
     </div>
     <div class="skill-heading-actions">
@@ -260,23 +260,19 @@ const existing = computed(() =>
         {{ item }}
       </button>
     </div>
-    <div class="plugin-card-grid">
+    <div class="plugin-card-grid compact-plugin-grid">
       <button
         v-for="item in catalog"
         :key="item.id"
         class="plugin-card"
         @click="selected = item"
       >
-        <div class="plugin-card-top">
-          <span class="plugin-icon" :style="{ color: item.color }"
-            ><Icon :name="item.icon" :size="24" /></span
-          ><span class="plugin-card-status">{{ item.category }}</span>
+        <span class="plugin-icon" :style="{ color: item.color }"><Icon :name="item.icon" :size="20" /></span>
+        <div class="plugin-card-copy">
+          <div class="plugin-card-heading"><h3>{{ item.name }}</h3><span class="plugin-card-status">{{ item.category }}</span></div>
+          <p>{{ item.description }}</p>
         </div>
-        <h3>{{ item.name }}</h3>
-        <p>{{ item.description }}</p>
-        <footer>
-          <small>OpenAI</small><Icon name="ChevronRight" :size="15" />
-        </footer>
+        <Icon name="ChevronRight" :size="14" class="plugin-card-arrow" />
       </button>
     </div>
     <EmptyState
@@ -291,31 +287,17 @@ const existing = computed(() =>
     </p>
   </template>
   <template v-else>
-    <div class="plugin-card-grid">
+    <div class="plugin-card-grid compact-plugin-grid">
       <article
         v-for="skill in packages"
         :key="skill.id"
         class="plugin-card installed-skill"
       >
-        <div class="plugin-card-top">
-          <span class="plugin-icon"
-            ><Icon
-              :name="skill.native ? 'Package' : 'FileText'"
-              :size="23" /></span
-          ><span
-            class="plugin-card-status"
-            :class="{ enabled: skill.enabled }"
-            >{{ skill.enabled ? "已启用" : "已停用" }}</span
-          >
+        <span class="plugin-icon"><Icon :name="skill.native ? 'Package' : 'FileText'" :size="20" /></span>
+        <div class="plugin-card-copy">
+          <div class="plugin-card-heading"><button class="plugin-card-title" :disabled="busy" @click="inspect(skill)"><h3>{{ skill.name }}</h3></button><span class="plugin-card-status" :class="{ enabled: skill.enabled }">{{ skill.enabled ? '已启用' : '已停用' }}</span></div>
+          <p>{{ skill.instructions }}</p>
         </div>
-        <button
-          class="plugin-card-title"
-          :disabled="busy"
-          @click="inspect(skill)"
-        >
-          <h3>{{ skill.name }}</h3>
-        </button>
-        <p>{{ skill.instructions }}</p>
         <footer>
           <Button variant="ghost" :disabled="busy" @click="inspect(skill)">{{
             skill.native ? "查看文件" : "查看指令"
@@ -510,12 +492,6 @@ const existing = computed(() =>
 .skill-create-form {
   display: grid;
   gap: 16px;
-}
-.installed-skill > p {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .package-file-list {
   max-height: 150px;

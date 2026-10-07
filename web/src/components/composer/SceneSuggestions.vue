@@ -79,9 +79,14 @@ watch(
     measure();
   },
 );
-useResizeObserver(track, measure);
+let measureFrame: number | undefined;
+useResizeObserver(track, () => {
+  if (measureFrame !== undefined) cancelAnimationFrame(measureFrame);
+  // Arrow visibility updates layout; measure after this ResizeObserver delivery.
+  measureFrame = requestAnimationFrame(() => { measureFrame = undefined; measure(); });
+});
 onMounted(measure);
-onBeforeUnmount(() => emit("preview", ""));
+onBeforeUnmount(() => { if (measureFrame !== undefined) cancelAnimationFrame(measureFrame); emit("preview", ""); });
 </script>
 <template>
   <div class="scene-suggestions">

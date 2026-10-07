@@ -177,7 +177,7 @@ export class AgentService implements OnModuleDestroy {
     const bootstrap=!!task.plugin_bootstrap&&['queued','running'].includes(task.plugin_bootstrap.status);
     const directCommand = host?.entry||bootstrap?undefined:userCommand(task.prompt);
     if (directCommand && task.agent_state?.resume) throw Error('直接命令不会自动重放，请核对上次结果后重新发送命令');
-    if (directCommand && task.permission_mode === 'plan') throw Error('只读计划模式不能执行命令，请先切换执行权限');
+    if (directCommand && task.permission_mode === 'plan') throw Error('计划模式不能执行命令，请先退出计划模式');
     const selectedWorkspace = await requireActiveWorkspace(this.db, task.owner_id, task.workspace_id);
     const desktop = selectedWorkspace?.execution_target === "desktop" ? await this.devices.target(task.owner_id, task.workspace_id) : null;
     if (desktop && !this.devices.online(desktop.device_id)) throw Error("本地执行环境未就绪，请在桌面版中检查本地文件夹后继续任务");
@@ -250,7 +250,7 @@ export class AgentService implements OnModuleDestroy {
       }catch(error){await emit('tool_end',{id,name:'run_plugin',runId:execution.state.runId,error:true,output:diagnostic((error as Error).message,secrets)});throw error;}
     }else if(enabledPlugins.length){
       pluginConnection=await this.pluginPackages.prepare(task,enabledPlugins,signal,true);
-      await emit('extension_notice',{message:'只读计划模式加载插件技能和模板；代码扩展在切换执行权限后生效。',level:'info',runId:execution.state.runId});
+      await emit('extension_notice',{message:'计划模式加载插件技能和模板；代码扩展在退出计划模式后生效。',level:'info',runId:execution.state.runId});
     }
     let preparedResources = await this.resources.prepare(task, execution.state.runId, signal,false,pluginConnection?.catalog,resourceSnapshot);
     let { resources, localSkills, nativeSkills, skills } = preparedResources;
@@ -599,7 +599,7 @@ export class AgentService implements OnModuleDestroy {
       await emit('scene_ready', { id: task.scene_context.id, name: task.scene_context.name,
         templateTitle: task.scene_context.templateTitle, skills: matchingSceneSkills(task.scene_context, enabledNames) });
     }
-    if (task.permission_mode === 'plan') systemPrompt += '\n\n当前为只读计划模式：读取、检索和分析已有资料，给出方案或提出澄清问题。不能修改工作空间文件、运行命令、安装依赖或调用外部 MCP 服务。需要实施时请用户先切换到默认权限或完全访问；已有的允许记录不能覆盖只读模式。';
+    if (task.permission_mode === 'plan') systemPrompt += '\n\n当前为只读计划模式：读取、检索和分析已有资料，给出方案或提出澄清问题。不能修改工作空间文件、运行命令、安装依赖或调用外部 MCP 服务。需要实施时请用户先退出计划模式，之后按已选择的执行权限操作；已有的允许记录不能覆盖计划模式的只读限制。';
     const legacyTools = new Set(['write_file', 'list_files', 'workspace_exec']);
     customTools = customTools.map(tool => legacyTools.has(tool.name) || task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user','update_plan','present_files','delegate_tasks'].includes(tool.name) ? { ...tool, exposure:'hidden' as const } : tool);
     customTools.push(checkpoint.tool());
@@ -1244,7 +1244,7 @@ export class AgentService implements OnModuleDestroy {
       const invocation = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/.exec(resumeContext);
       const nativeCommand = invocation && session.extensionRunner.getRegisteredCommands().some(command => command.invocationName === invocation[1]);
       extensionInvocation=!!nativeCommand;
-      if (nativeCommand && task.permission_mode === 'plan' && invocation[1] !== 'mcp') throw Error('只读计划模式下不能执行插件指令，请先切换执行权限');
+      if (nativeCommand && task.permission_mode === 'plan' && invocation[1] !== 'mcp') throw Error('计划模式下不能执行插件指令，请先退出计划模式');
       if (backgroundInput) { await inputs.deliver(backgroundInput, !localSkills); hasAnswer = true; }
       else await session
         .prompt(

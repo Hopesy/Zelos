@@ -8,6 +8,7 @@ import { workspaceIssue, needsLocalFolder } from "@/lib/workspaces";
 import ComposerFooter from "./composer/ComposerFooter.vue";
 import ResourceCommands from "./composer/ResourceCommands.vue";
 import { useExtensionEditor } from './composer/use-extension-editor';
+import { usePlanMode } from './composer/use-plan-mode';
 import AgentResourcesPanel from './AgentResourcesPanel.vue';
 import TemplateDraftInput from './composer/TemplateDraftInput.vue';
 import { appendTemplate, type TaskScene, type SceneSelection } from '@/lib/task-scenes';
@@ -74,12 +75,20 @@ const zelos = useZelos(),
   router = useRouter(),
   prompt = ref(props.initial),
   contextOpen = ref(false),
-  permission = ref<PermissionMode>(props.permissionMode || "default"),
   attachmentIds = ref<string[]>([]),
   pickerOpen = ref(false),
   uploadProgress = ref(""),
   busy = ref(false),
   fileInput = ref<HTMLInputElement | null>(null);
+const modeScope = (taskId = props.taskId) => `${zelos.user?.id || 'guest'}:${taskId || 'new'}`;
+const { permission, executionPermission, planning, toggle: togglePlan, remember: rememberPlanPermission } = usePlanMode(() => modeScope(), () => props.permissionMode);
+const inputPlaceholder = computed(() => planning.value ? '描述需求，先分析并制定方案' : props.placeholder);
+function togglePlanning() {
+  if (busy.value || completionBusy.value || props.running || props.stopping || props.disabled) return;
+  togglePlan();
+  commandError.value = '';
+  void focusEditor();
+}
 const templateInput = ref<InstanceType<typeof TemplateDraftInput> | null>(null);
 function prepared(task:string){if(zelos.user?.id)preservePreparedDraft(zelos.user.id,task,prompt.value||'',attachmentIds.value);}
 watch(()=>[props.taskId,zelos.user?.id],()=>{if(props.taskId&&zelos.user?.id){const draft=consumePreparedDraft(zelos.user.id,props.taskId);if(draft){prompt.value=draft.text;attachmentIds.value=draft.files;}}},{immediate:true});
@@ -136,7 +145,9 @@ async function runCommand(name: string, args = '') {
   if (args && !command.argumentHint) { commandError.value = `/${name} 不需要参数`; return true; }
   const original = prompt.value;
   try {
-    if (name === 'model') {
+    if (name === 'plan') {
+      togglePlanning();
+    } else if (name === 'model') {
       if (!args) { modelPicker.value?.show(); }
       else {
         const model = args.replace(/^"(.*)"$/, '$1');
@@ -217,12 +228,6 @@ async function prepareLocalFolder() {
   try { await zelos.chooseLocalWorkspace(workspaceId.value); }
   catch (error) { zelos.fail(error); }
 }
-watch(
-  () => props.permissionMode,
-  (value) => {
-    permission.value = value || "default";
-  },
-);
 const canSend = computed(
   () => Boolean(prompt.value.trim()) && !busy.value && !completionBusy.value && !thinkingSaving.value && !props.disabled && (!props.running || props.acceptsInput) && !props.stopping && (!workspaceError.value || composerCommands.some(item => item.name === commandInvocation(prompt.value)?.name)),
 );
@@ -230,7 +235,7 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
   if (!canSend.value) return;
   if(prompt.value.length>256000){commandError.value='内容较长，请粘贴为文本附件后发送';return;}
   if (directCommand.value && props.running) { commandError.value = '请等待当前执行结束后再发送直接命令'; return; }
-  if (directCommand.value && permission.value === 'plan') { commandError.value = '只读计划模式不能执行命令，请先切换执行权限'; return; }
+  if (directCommand.value && planning.value) { commandError.value = '计划模式不能执行命令，请先退出计划模式'; return; }
   const command = !props.scheduled && !props.design ? commandInvocation(prompt.value) : null;
   const extensionCommand = command && completions.value?.isExtension(command.name) ? command.name : undefined;
   if (command && props.running && completions.value?.isExtension(command.name)) { commandError.value = '请等待当前回答结束后再执行插件指令'; return; }
@@ -273,6 +278,7 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
           ...(props.sceneSelection ? { scene: props.sceneSelection } : {}),
         },
       );
+      rememberPlanPermission(modeScope(id));
       await router.push("/task/" + id);
     }
     if (!props.scheduled) {
@@ -390,11 +396,11 @@ defineExpose({
         {{ uploadProgress }}
       </p>
       <p v-if="pasteError" class="composer-upload-status" role="alert">粘贴内容已暂存：{{pasteError}} <button type="button" :disabled="busy" @click="uploadPaste">重试附加</button><button type="button" :disabled="busy" @click="pendingPaste=[];pasteError=''">移除暂存</button></p>
-      <TemplateDraftInput v-if="homeTemplates" ref="templateInput" v-model="prompt" :preview="templatePreview" :placeholder="placeholder" :disabled="busy || disabled" :readonly="completionBusy" :completion="completionAria" @dismiss-preview="emit('clearPreview')" @keydown="handleKeys" />
+      <TemplateDraftInput v-if="homeTemplates" ref="templateInput" v-model="prompt" :preview="templatePreview" :placeholder="inputPlaceholder" :disabled="busy || disabled" :readonly="completionBusy" :completion="completionAria" @dismiss-preview="emit('clearPreview')" @keydown="handleKeys" />
       <Textarea v-else
         v-model="prompt"
         aria-label="任务内容"
-        :placeholder="placeholder"
+        :placeholder="inputPlaceholder"
         :title="acceptsInput ? 'Enter 补充当前任务，Alt+Enter 排入后续，Shift+Enter 换行' : undefined"
         class="composer-textarea"
         :disabled="busy || disabled"
@@ -456,6 +462,9 @@ defineExpose({
               }}<Icon name="ChevronRight" class="ml-auto" :size="12" />
             </button> </PopoverContent
         ></Popover>
+        <button v-if="!design && !scheduled" type="button" class="composer-plan-button" :class="{ active: planning }" aria-label="计划模式" :aria-pressed="planning" :title="planning ? '退出计划模式 · /plan' : '先分析并制定方案 · /plan'" :disabled="busy || completionBusy || running || stopping || disabled" @click="togglePlanning">
+          <Icon name="ListChecks" :size="16" /><span>{{ planning ? '计划模式' : '计划' }}</span>
+        </button>
         <AgentResourcesPanel v-if="taskId && !design && !scheduled" ref="resourcePanel" :task-id="taskId" @changed="resourceRevision++" />
         <input
           ref="fileInput"
@@ -530,7 +539,7 @@ defineExpose({
       v-if="!scheduled"
       :key="zelos.user?.id || 'guest'"
       v-model:workspace-id="workspaceId"
-      v-model:permission-mode="permission"
+      v-model:permission-mode="executionPermission"
       :disabled="busy || disabled || running"
       :locked="embedded"
       :workspace="selectedWorkspace"
@@ -546,6 +555,11 @@ defineExpose({
 </template>
 <style scoped>
 .composer-card { position:relative; overflow:visible; }
+.composer-plan-button { display:inline-flex; align-items:center; flex-shrink:0; gap:5px; height:30px; padding:0 9px; border:1px solid transparent; border-radius:7px; font-size:12px; color:var(--wb-secondary); transition:background .15s,color .15s; }
+.composer-plan-button:hover:not(:disabled) { background:var(--wb-hover); color:var(--wb-text); }
+.composer-plan-button.active { background:var(--wb-panel); border-color:var(--wb-line); color:var(--wb-text); font-weight:550; }
+.composer-plan-button:disabled { opacity:.45; cursor:default; }
+.composer-plan-button:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:2px; }
 .template-composer .composer-card { height: auto; min-height: 142px; }
 .template-composer .composer-tools,.template-composer .composer-scene { flex-shrink: 0; }
 .composer-workspace-notice { margin: 6px 14px 0; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }

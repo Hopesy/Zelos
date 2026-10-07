@@ -73,13 +73,24 @@ export class ModelAccounts implements OnModuleDestroy {
     const runtime=await ModelRuntime.create({credentials:this.credentials(owner,secrets),modelsPath:null,modelsStore:modelCatalogStore(resolve(this.config.dataDir,'runtime',owner,'model-accounts','catalog.json')),allowModelNetwork:false,refreshOnCreate:false});
     registerLlamaProvider(runtime);isolateModelAuth(runtime);await runtime.refresh({allowNetwork:false});return runtime;
   }
-  async list(owner:string){
+  async list(owner:string,sessionProviders:{id:string;name:string;oauth?:boolean;apiKey?:boolean;oauthLabel?:string}[]=[],ready=false){
     const runtime=await nativeModelCatalog(),saved=await this.credentials(owner).list();
-    return runtime.getProviders().filter(provider=>provider.id!=='azure-openai-responses'&&(provider.id==='llama.cpp'||['chat','image','classifier'].some(type=>runtime.getModelsOfType(type as 'chat',provider.id).length))&& (provider.auth?.oauth||provider.auth?.apiKey?.login)).map(provider=>({id:provider.id,name:provider.name,
+    const providers=runtime.getProviders().filter(provider=>provider.id!=='azure-openai-responses'&&(provider.id==='llama.cpp'||['chat','image','classifier'].some(type=>runtime.getModelsOfType(type as 'chat',provider.id).length))&& (provider.auth?.oauth||provider.auth?.apiKey?.login)).map(provider=>({id:provider.id,name:provider.name,
       capabilities: ['chat','image','classifier'].filter(type=>runtime.getModelsOfType(type as 'chat',provider.id).length),
       methods:[...(provider.auth?.oauth?[{type:'oauth',label:provider.auth.oauth.loginLabel||'浏览器登录'}]:[]),...(provider.auth?.apiKey?.login?[{type:'api_key',label:'使用 API Key'}]:[])],
       connected:saved.some(item=>item.providerId===provider.id),authType:saved.find(item=>item.providerId===provider.id)?.type,
     }));
+    // Runtime registrations also include built-in auth wrappers and our custom
+    // endpoint. Only new supplier IDs belong to the current session's extensions.
+    const known=new Set([...runtime.getProviders().map(provider=>provider.id),'zelos']);
+    const additional=sessionProviders.filter(provider=>{
+      if(known.has(provider.id)||!provider.oauth&&!provider.apiKey)return false;
+      known.add(provider.id);return true;
+    }).map(provider=>({id:provider.id,name:provider.name,session:true,ready,
+      methods:[...(provider.oauth?[{type:'oauth',label:provider.oauthLabel||'浏览器登录'}]:[]),...(provider.apiKey?[{type:'api_key',label:'使用 API Key'}]:[])],
+      connected:saved.some(item=>item.providerId===provider.id),authType:saved.find(item=>item.providerId===provider.id)?.type,
+    }));
+    return [...providers,...additional];
   }
   async models(owner:string,provider:string){const runtime=await this.runtime(owner);if(!runtime.getProvider(provider))throw new NotFoundException('模型供应商不存在');return ['chat','image','classifier'].flatMap(type=>runtime.getModelsOfType(type as 'chat',provider).map(model=>({id:model.id,name:model.name,api:model.api,type})));}
   async refreshModels(owner:string,provider:string){

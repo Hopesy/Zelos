@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "Model tabs retain drafts, reveal hidden invalid fields, and save advanced preferences through the real API.",
+    "Skill and connector cards are compact; details, search and installed MCP controls remain accessible.",
+    "Packages expose scope, search, inline resource configuration, inherited overrides and removal confirmation without overflowing a narrow dark view.",
+    "Plan mode has a dedicated toolbar button and slash command; permission changes do not disable planning, and exiting restores the selected execution permission."
+  ],
+  "errors": []
+}

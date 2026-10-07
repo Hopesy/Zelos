@@ -1,12 +1,12 @@
-import { Inject, Injectable, BadRequestException, type OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, BadRequestException, Logger, type OnModuleDestroy } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { Config } from "./config.js";
 import { ServicesService } from "./services.js";
 import { McpRuntime } from "./mcp-runtime.js";
 import { remoteUrl } from "./http.js";
+import { nodeWorkerArgs } from './node-worker.js';
 
 export const webToolNames = ["web_search", "fetch_content", "get_search_content"] as const;
 type WebToolName = typeof webToolNames[number];
@@ -17,6 +17,7 @@ const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(va
 @Injectable()
 export class WebToolsService implements OnModuleDestroy {
   private runtime = new McpRuntime();
+  private logger = new Logger(WebToolsService.name);
   private pending = new Map<string, Promise<unknown>>();
   private closing = false;
   constructor(
@@ -114,7 +115,7 @@ export class WebToolsService implements OnModuleDestroy {
       if (this.closing) throw new Error("网络服务正在关闭");
       try {
         const result = await this.runtime.request({
-          connection: { transport: "stdio", command: process.execPath, args: [fileURLToPath(new URL("./web-entry.mjs", import.meta.url))], env,exposure:'deferred',credentialValues:{} },
+          connection: { transport: "stdio", command: process.execPath, args: nodeWorkerArgs(new URL("./web-entry.mjs", import.meta.url)), env,exposure:'deferred',credentialValues:{} },
           operation: { action: "call", tool: name, args },
           stateDir: this.config.dataDir, cloud: false, timeoutMs: 120000,
           sessionKey: `${key}:${version}`,
@@ -122,6 +123,8 @@ export class WebToolsService implements OnModuleDestroy {
         return this.present(result);
       } catch (error) {
         signal?.throwIfAborted();
+        this.logger.warn(`${name}: ${error instanceof Error ? error.message : '网络工具调用失败'}`);
+        if ((error as {code?: string})?.code === 'MCP_START_FAILED') throw new Error('网络工具服务启动失败，请重启应用后重试。', { cause: error });
         // These tools only read. A disconnected search is not an uncertain write.
         throw new Error("网络工具连接中断或请求超时，请重试。", { cause: error });
       }

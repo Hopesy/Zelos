@@ -2,7 +2,7 @@ const {app,BrowserWindow}=require('electron');
 const {join}=require('node:path');
 const {mkdirSync,writeFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
-const output=join(__dirname,'../qa/reasoning-stream-2026-10-05');mkdirSync(output,{recursive:true});
+const output=join(__dirname,'../qa/reply-layout-2026-10-07');mkdirSync(output,{recursive:true});
 app.setPath('userData',join(__dirname,'../../desktop/.qa/reasoning-stream-profile'));app.disableHardwareAcceleration();
 app.whenReady().then(async()=>{
   const win=new BrowserWindow({width:1000,height:800,show:false,webPreferences:{offscreen:true,sandbox:true,contextIsolation:true,backgroundThrottling:false}});
@@ -51,6 +51,23 @@ app.whenReady().then(async()=>{
   await load();await evaluate(`audit.thinking('Uninspected reasoning.');audit.answer('Complete response.');void 0`);await delay(100);await evaluate('audit.finish();void 0');await delay(100);
   const untouchedAutoClosed=await evaluate('!document.querySelector(".reply-process").open');
 
+  await load();
+  await evaluate(`audit.thinking('先检查字号与段落间距，再核对思考和工具块的衔接。');audit.answer(${JSON.stringify('## 更紧凑的回复排版\n\n正文调整为 14px，段落与块之间保持清晰、自然的间距。\n\n第二段文字与上一段连续衔接，流式输出时也保持一致的节奏。\n\n- 保留标题层次与列表结构\n- 思考箭头在悬停或键盘聚焦时显示\n\n```js\nconst message = "Hello, Zelos";\nconsole.log(message);\n```\n\n| 项目 | 调整 |\n| --- | --- |\n| 正文 | 14px |\n| 段落间距 | 10px |\n\n> 引用仍然保持清楚的层级。')});void 0`);await delay(200);
+  const layout=await evaluate(`(()=>{const root=document.querySelector('.assistant-message > .reply-content'),body=root.querySelector('.markdown-body');return {font:getComputedStyle(body).fontSize,lineHeight:getComputedStyle(body).lineHeight,paragraphGap:getComputedStyle(body.querySelector('p')).marginBottom,headingFont:getComputedStyle(body.querySelector('h2')).fontSize,codeGap:getComputedStyle(body.querySelector('.code-block')).marginTop,arrow:getComputedStyle(document.querySelector('.reasoning-chevron')).opacity,processArrow:getComputedStyle(document.querySelector('.reply-process > summary > svg')).opacity};})()`);
+  assert.equal(layout.font,'14px');assert.equal(layout.lineHeight,'24.5px');assert.equal(layout.paragraphGap,'10px');assert.equal(layout.headingFont,'18px');assert.equal(layout.codeGap,'12px');assert.equal(layout.arrow,'0');assert.equal(layout.processArrow,'0');
+  writeFileSync(join(output,'compact-reply.png'),(await win.webContents.capturePage()).toPNG());
+  const summaryPoint=await evaluate(`(()=>{const r=document.querySelector('.reasoning-block summary').getBoundingClientRect();return {x:Math.round(r.x+8),y:Math.round(r.y+r.height/2)}})()`);
+  win.webContents.sendInputEvent({type:'mouseMove',...summaryPoint});await delay(220);
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('.reasoning-chevron')).opacity`),'1');
+  win.webContents.sendInputEvent({type:'mouseMove',x:950,y:750});await delay(220);
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('.reasoning-chevron')).opacity`),'0');
+  win.webContents.debugger.attach('1.3');await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
+  win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'});win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
+  await evaluate(`document.querySelector('.reasoning-block summary').focus({focusVisible:true});void 0`);await delay(220);
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('.reasoning-chevron')).opacity`),'1');
+  await evaluate(`document.querySelector('.reasoning-block summary').click();document.activeElement.blur();document.documentElement.classList.add('dark');void 0`);await delay(220);
+  writeFileSync(join(output,'compact-reply-dark-expanded.png'),(await win.webContents.capturePage()).toPNG());
+
   await load();await evaluate(`audit.thinking('Scroll verification.');audit.answer(${JSON.stringify('A response paragraph.\n\n'.repeat(60))});void 0`);await delay(150);
   const followingBeforeInspect=await evaluate(`(()=>{const e=document.querySelector('.conversation-scroll');return e.scrollHeight-e.clientHeight-e.scrollTop<2&&e.scrollTop>0})()`);
   await evaluate(`document.querySelector('.reasoning-block summary').click();void 0`);await delay(80);
@@ -60,7 +77,7 @@ app.whenReady().then(async()=>{
   await evaluate('audit.scroll.jumpToBottom();void 0');await delay(100);
   await evaluate(`audit.answer(${JSON.stringify('A response paragraph.\n\n'.repeat(90))});void 0`);await delay(150);
   const followingRestored=await evaluate(`(()=>{const e=document.querySelector('.conversation-scroll');return e.scrollHeight-e.clientHeight-e.scrollTop<2})()`);
-  const result={beforeExpand,afterExpand,thinking,answering,inspectedStaysOpenAtCompletion,manualCloseBefore,manualCloseAfter,keyboardClickReopened,manualOpenAtCompletion,untouchedAutoClosed,followingBeforeInspect,pausedTop,pausedTopAfter,followingRestored,errors};
+  const result={layout,beforeExpand,afterExpand,thinking,answering,inspectedStaysOpenAtCompletion,manualCloseBefore,manualCloseAfter,keyboardClickReopened,manualOpenAtCompletion,untouchedAutoClosed,followingBeforeInspect,pausedTop,pausedTopAfter,followingRestored,errors};
   writeFileSync(join(output,'checks.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
   assert.equal(afterExpand,beforeExpand);
   for(const metrics of [thinking,answering]){assert(metrics.frames>20);for(const key of ['detailsReplaced','paragraphReplaced','closedFrames','removedParagraphs','maxScrollJump'])assert.equal(metrics[key],0,key);}

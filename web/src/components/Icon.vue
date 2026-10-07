@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import {
-  Archive, ArchiveRestore, Cpu,
+  Archive, ArchiveRestore, Cpu, RotateCcw,
   Pin, PanelLeftClose, PanelRight, PanelRightClose, Minimize2, Table,
   GitBranch, GitCommitHorizontal, Bookmark, Layers, Wrench,
   MessageCircleQuestion,
@@ -105,7 +105,7 @@ import {
   Send,
 } from "lucide-vue-next";
 const icons = {
-  Archive, ArchiveRestore, Cpu,
+  Archive, ArchiveRestore, Cpu, RotateCcw,
   Pin, PanelLeftClose, PanelRight, PanelRightClose, Minimize2, Table,
   GitBranch, GitCommitHorizontal, Bookmark, Layers, Wrench,
   MessageCircleQuestion,

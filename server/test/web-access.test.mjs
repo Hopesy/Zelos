@@ -4,7 +4,11 @@ import { createServer } from "node:http";
 import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WebToolsService } from "../dist/web-tools.js";
+// Exercise the launcher path as well as the packaged path: their child processes
+// start from private directories, where a relative --import tsx cannot resolve.
+const sourceMode = process.env.ZELOS_TEST_SOURCE_WEB === 'true';
+if (sourceMode) (await import('tsx/esm/api')).register();
+const { WebToolsService } = await import(sourceMode ? '../src/web-tools.ts' : '../dist/web-tools.js');
 
 const text = result => result.content.filter(c => c.type === "text").map(c => c.text).join("\n");
 const responseId = result => {
@@ -13,7 +17,7 @@ const responseId = result => {
   return match[1];
 };
 
-test("packaged pi-web-access: real MCP, sources, paging, isolation and cancellation", { timeout: 60000 }, async t => {
+test(`${sourceMode ? 'source' : 'packaged'} pi-web-access: real MCP, sources, paging, isolation and cancellation`, { timeout: 60000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), "zelos-web-access-"));
   Object.assign(process.env, { NODE_ENV: "test", ZELOS_TEST_ALLOW_LOOPBACK: "true" });
   // Ambient keys must never select a provider or replace account credentials.

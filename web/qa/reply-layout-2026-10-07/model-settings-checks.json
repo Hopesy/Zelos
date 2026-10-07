@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "The picker omits plugin accounts; configuration opens in model settings, resumes an interrupted login, and exposes the authenticated model when reopened.",
+    "Connection controls respect an active task and the pending login can be cancelled.",
+    "Switching to a conversation without a plugin provider, or opening global settings, does not retain the previous conversation’s account controls."
+  ],
+  "errors": []
+}

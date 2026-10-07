@@ -1,0 +1,40 @@
+{
+  "layout": {
+    "font": "14px",
+    "lineHeight": "24.5px",
+    "paragraphGap": "10px",
+    "headingFont": "18px",
+    "codeGap": "12px",
+    "arrow": "0",
+    "processArrow": "0"
+  },
+  "beforeExpand": 0,
+  "afterExpand": 0,
+  "thinking": {
+    "detailsReplaced": 0,
+    "paragraphReplaced": 0,
+    "closedFrames": 0,
+    "removedParagraphs": 0,
+    "maxScrollJump": 0,
+    "frames": 204
+  },
+  "answering": {
+    "detailsReplaced": 0,
+    "paragraphReplaced": 0,
+    "closedFrames": 0,
+    "removedParagraphs": 0,
+    "maxScrollJump": 0,
+    "frames": 315
+  },
+  "inspectedStaysOpenAtCompletion": true,
+  "manualCloseBefore": false,
+  "manualCloseAfter": false,
+  "keyboardClickReopened": true,
+  "manualOpenAtCompletion": true,
+  "untouchedAutoClosed": true,
+  "followingBeforeInspect": true,
+  "pausedTop": 1540,
+  "pausedTopAfter": 1540,
+  "followingRestored": true,
+  "errors": []
+}

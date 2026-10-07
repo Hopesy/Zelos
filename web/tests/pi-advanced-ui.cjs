@@ -17,6 +17,7 @@ app.whenReady().then(async()=>{
    await evaluate(`{const e=[...document.querySelectorAll('[role=option]')].find(e=>e.textContent.toLowerCase().includes(${JSON.stringify(text.toLowerCase())}));e.focus();e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));}void 0`);
  };
  await win.loadURL(runtime.fixtureUrl);await settings('models');await wait("document.querySelector('.sampling-settings')");
+ await evaluate("document.querySelector('#model-tab-generation').click();void 0");
  const before=(await evaluate("fetch('/api/models').then(r=>r.json())")).options.samplingParamsByThinkingLevel;
  const temperature=before.high?.temperature===0.3?0.4:0.3;
  await evaluate("document.querySelector('.sampling-settings').open=true;document.querySelector('.sampling-settings').scrollIntoView({block:'center'});void 0");
@@ -27,8 +28,8 @@ app.whenReady().then(async()=>{
  await snapshot('sampling-settings');
  await evaluate("document.querySelector('.model-actions button[type=submit]').click();void 0");await wait("document.querySelector('.model-actions button[type=submit]').disabled");
  assert.equal((await evaluate("fetch('/api/models').then(r=>r.json())")).options.samplingParamsByThinkingLevel.high.temperature,temperature);checks.push('Sampling per thinking level persists through the real model form without mutating saved state while editing.');
- await evaluate("document.querySelector('.account-heading').click();document.querySelector('.model-accounts').scrollIntoView({block:'start'});void 0");
- await select('模型供应商','Typesafe');await wait("document.querySelector('.account-model-list')?.textContent.includes('脚本可用')");
+ await evaluate("document.querySelector('#model-tab-connection').click();document.querySelector('.account-heading').click();document.querySelector('.model-accounts').scrollIntoView({block:'start'});void 0");
+ await wait("document.querySelector('.provider-row[data-provider=typesafe] button')");await evaluate("document.querySelector('.provider-row[data-provider=typesafe] button').click();void 0");await wait("document.querySelector('.account-model-list')?.textContent.includes('脚本可用')");
  assert.ok(!await evaluate("document.querySelector('.account-model-list input[type=checkbox]')"));await snapshot('classifier-account');checks.push('Classifier-only suppliers appear with model capability labels and no chat-selection checkbox.');
  await settings('mcp');await wait("document.body.textContent.includes('工具策略验收')");
  await evaluate("{const card=[...document.querySelectorAll('.mcp-card')].find(e=>e.textContent.includes('工具策略验收'));card.querySelector('.mcp-tools-toggle').click();}void 0");

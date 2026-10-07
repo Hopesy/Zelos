@@ -1,0 +1,26 @@
+{
+  "verifiedAt": "2026-10-07T02:06:07.362232+00:00",
+  "frontendTests": 83,
+  "planBoundaryTests": 1,
+  "localCommandTests": 3,
+  "uiChecks": 14,
+  "desktopChecks": 15,
+  "builds": [
+    "web",
+    "server",
+    "desktop"
+  ],
+  "packageParity": {
+    "web/dist/index.html": true,
+    "server/dist/agent.js": true,
+    "server/dist/agent-execution.js": true
+  },
+  "electron": "44.4.5",
+  "packaging": "Reused installed Electron distribution after the download timed out.",
+  "scope": [
+    "plan toolbar and /plan",
+    "model settings tabs",
+    "compact skill and connector cards",
+    "extension package layout"
+  ]
+}

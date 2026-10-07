@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "Composer plan mode persists to the real request and only exposes read and planning tools.",
+    "Queue policy has compact keyboard-accessible controls in Agent settings."
+  ],
+  "errors": []
+}

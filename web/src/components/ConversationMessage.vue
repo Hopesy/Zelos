@@ -237,13 +237,13 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 <style scoped>
 .command-author { color:var(--wb-secondary); font-size:12px; }
 .user-turn > .message-attachments { justify-content: flex-end; }
-.reply-part + .reply-part { margin-top: 12px; }
-.reply-process { margin: 2px 0 14px; }
+.reply-process { margin: 2px 0 8px; }
 .reply-process > summary { display: flex; align-items: center; gap: 7px; width: fit-content; list-style: none; cursor: pointer; color: var(--wb-tertiary); }
 .reply-process > summary::-webkit-details-marker { display: none; }
-.reply-process > summary > svg { transition: transform 160ms; }
+.reply-process > summary > svg { opacity: 0; transition: opacity 140ms ease, transform 160ms; }
+.reply-process > summary:hover > svg, .reply-process > summary:focus-visible > svg { opacity: 1; }
 .reply-process[open] > summary > svg { transform: rotate(90deg); }
-.reply-process > .reply-content { margin-top: 10px; }
+.reply-process > .reply-content { margin-top: 6px; }
 .input-delivery-status { margin-top: 6px; text-align: right; font-size: 10px; color: var(--wb-tertiary); }
 .user-turn {
   margin-bottom: 22px;

@@ -23,6 +23,10 @@ import SettingRow from "./SettingRow.vue";
 const props = defineProps<{ standalone?: boolean }>(),
   zelos = useZelos(),
   router = useRouter();
+const taskId = computed(() => {
+  const route = router.currentRoute.value;
+  return route.path.startsWith('/task/') && typeof route.params.id === 'string' ? route.params.id : undefined;
+});
 const groups = [
   {
     title: "设置",
@@ -173,7 +177,7 @@ function close() {
         <AgentSettings v-else-if="zelos.settingsTab === 'agents'" />
         <ServiceSettings v-else-if="zelos.settingsTab === 'services'" />
         <McpSettings v-else-if="zelos.settingsTab === 'mcp'" />
-        <ModelSettings v-else-if="zelos.settingsTab === 'models'" />
+        <ModelSettings v-else-if="zelos.settingsTab === 'models'" :task-id="taskId" />
         <SecuritySettings v-else-if="zelos.settingsTab === 'security'" />
         <ProfileSettings v-else-if="zelos.settingsTab === 'profile'" @navigate="selectTab" />
         <UsageSettings v-else-if="zelos.settingsTab === 'plan'" />

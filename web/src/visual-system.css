@@ -138,8 +138,8 @@ select:focus-visible {
   overflow-wrap: anywhere;
 }
 .conversation-page .assistant-message {
-  font-size: 15px;
-  line-height: 1.9;
+  font-size: 14px;
+  line-height: 1.75;
   letter-spacing: 0.01em;
   margin: 22px 0 0;
 }

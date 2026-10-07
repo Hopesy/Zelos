@@ -378,7 +378,7 @@ export class AgentExecution {
       execute: (id, args, signal, update, ctx) => (fileLock ? (run:()=>Promise<any>)=>this.scheduler.run(readOnly,run) : (run:()=>Promise<any>)=>run())(async () => {
         signal?.throwIfAborted();
         if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks'].includes(tool.name))
-          throw Error('当前为只读计划模式，仅允许读取、检索和分析。请先向用户说明方案，由用户切换执行权限后再修改文件、运行命令或调用外部服务。');
+          throw Error('当前为只读计划模式，仅允许读取、检索和分析。请先向用户说明方案，由用户退出计划模式后再修改文件、运行命令或调用外部服务。');
         if (this.state.outcome === "waiting")
           return text("已保存待回答的问题，暂停执行直到用户答复。");
         if (this.halted) throw Error(this.halted);

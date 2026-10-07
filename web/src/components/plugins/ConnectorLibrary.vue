@@ -36,7 +36,7 @@ function configure(item?: ConnectorCatalogItem) {
 <template>
   <div class="plugin-section-heading">
     <div>
-      <h2>把常用工具连接起来</h2>
+      <h2>连接器</h2>
       <p>通过 MCP，让 Zelos 在任务中使用你的工具和资料。</p>
     </div>
     <Button @click="configure()"
@@ -76,23 +76,19 @@ function configure(item?: ConnectorCatalogItem) {
         {{ name }}
       </button>
     </div>
-    <div class="plugin-card-grid">
+    <div class="plugin-card-grid compact-plugin-grid">
       <button
         v-for="item in items"
         :key="item.id"
         class="plugin-card"
         @click="selected = item"
       >
-        <div class="plugin-card-top">
-          <span class="plugin-icon" :style="{ color: item.color }"
-            ><Icon :name="item.icon" :size="24" /></span
-          ><span class="plugin-card-status">{{ item.category }}</span>
+        <span class="plugin-icon" :style="{ color: item.color }"><Icon :name="item.icon" :size="20" /></span>
+        <div class="plugin-card-copy">
+          <div class="plugin-card-heading"><h3>{{ item.name }}</h3><span class="plugin-card-status">{{ item.category }}</span></div>
+          <p>{{ item.description }}</p>
         </div>
-        <h3>{{ item.name }}</h3>
-        <p>{{ item.description }}</p>
-        <footer>
-          <small>ChatGPT 目录</small><Icon name="ChevronRight" :size="15" />
-        </footer>
+        <Icon name="ChevronRight" :size="14" class="plugin-card-arrow" />
       </button>
     </div>
     <EmptyState

@@ -2,8 +2,8 @@ import { spawn, execFile, type ChildProcess } from "node:child_process";
 import {promisify} from 'node:util';
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { randomUUID, createHash } from "node:crypto";
+import { nodeWorkerArgs } from './node-worker.js';
 import {
   mcpConnection,
   mcpOperation,
@@ -34,6 +34,7 @@ type McpSession = {
   closing?: Promise<void>;
   idle?: NodeJS.Timeout;
   containerName?:string;
+  stderr: string;
 };
 
 /** Each conversation/server owns a process and a private runtime directory.
@@ -143,15 +144,13 @@ export class McpRuntime {
     }
     const child = spawn(
       process.execPath,
-      [
-        fileURLToPath(new URL("./mcp-runner.mjs", import.meta.url)),
-      ],
+      nodeWorkerArgs(new URL("./mcp-runner.mjs", import.meta.url)),
       {
         cwd: directory,
         env,
         windowsHide: true,
         detached: process.platform !== "win32",
-        stdio: ["ignore", "ignore", "ignore", "ipc"],
+        stdio: ["ignore", "ignore", "pipe", "ipc"],
       },
     );
     child.on("error", () => {});
@@ -167,7 +166,10 @@ export class McpRuntime {
       ready: false,
       exited,
       containerName:input.container?'zelos-mcp-'+randomUUID():undefined,
+      stderr: '',
     };
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', chunk => { session.stderr = (session.stderr + chunk).slice(-4000); });
     this.sessions.set(key, session);
     child.once("close", () => {
       void this.dispose(session);
@@ -240,8 +242,9 @@ export class McpRuntime {
             ),
           );
         };
-        const exit = () => finish(error("MCP 进程已退出，调用结果未确认"));
-        const failed = () => finish(error("无法启动或连接 MCP 客户端进程"));
+        const startupError = () => Object.assign(Error('MCP 客户端启动失败' + (active.stderr ? '\n' + redactMcp(active.stderr, connection, [input.accessToken || '']) : '')), { code: 'MCP_START_FAILED' });
+        const exit = () => finish(active.ready ? error("MCP 进程已退出，调用结果未确认") : startupError());
+        const failed = () => finish(active.ready ? error("无法连接 MCP 客户端进程") : startupError());
         const send = () => {
           if (!child.connected) return exit();
           child.send({ type: "request", id, operation, accessToken: input.accessToken }, (err) => {

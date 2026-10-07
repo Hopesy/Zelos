@@ -1,5 +1,6 @@
 export type ComposerCommand = { name: string; description: string; argumentHint?: string; kind: 'action' | 'prompt' | 'skill' | 'extension'; taskOnly?: boolean; idleOnly?: boolean };
 export const composerCommands: ComposerCommand[] = [
+  { name: 'plan', description: '开启或退出计划模式，先分析再执行', kind: 'action', idleOnly: true },
   { name: 'model', description: '选择本次使用的模型', argumentHint: '[模型 ID]', kind: 'action', idleOnly: true },
   { name: 'thinking', description: '调整思考程度', argumentHint: '[low / medium / high / xhigh / max]', kind: 'action', idleOnly: true },
   { name: 'compact', description: '主动压缩当前对话上下文', argumentHint: '[需要保留的内容]', kind: 'action', taskOnly: true, idleOnly: true },

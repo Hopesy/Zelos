@@ -68,7 +68,7 @@ test('direct commands use real local/cloud execution, inline permission and nati
       const receipts=cancelled.events.filter(e=>e.type==='tool_receipt').length;
       await api('POST',`/tasks/${stopped.id}/resume`,{idempotencyKey:randomUUID()},201);const resumed=await settled(stopped.id);assert.match(resumed.error,/不会自动重放/);
       assert.equal(resumed.events.filter(e=>e.type==='tool_receipt').length,receipts);
-      const planned=await settled((await create('! '+echo('PLAN_DENIED'),'plan')).id);assert.equal(planned.status,'failed');assert.match(planned.error,/只读计划/);
+      const planned=await settled((await create('! '+echo('PLAN_DENIED'),'plan')).id);assert.equal(planned.status,'failed');assert.match(planned.error,/退出计划模式/);
       assert.ok(!planned.events.some(e=>e.type==='tool_start'));assert.equal(requests.length,before+1);
       for(const id of [command.id,failed.id,stopped.id,planned.id])await api('DELETE','/tasks/'+id);
     });

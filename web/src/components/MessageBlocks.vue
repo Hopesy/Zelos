@@ -103,10 +103,10 @@ const display=inject(extensionDisplayKey,undefined);
 <style scoped>
 .message-image{margin:10px 0}.message-image img{max-width:100%;max-height:480px;object-fit:contain;border-radius:8px}.message-image figcaption{font-size:12px;color:var(--wb-tertiary)}
 .message-tool-call {
-  margin: 8px 0;
+  margin: 6px 0;
 }
 .reasoning-block {
-  margin: 8px 0 16px;
+  margin: 4px 0 8px;
   color: var(--wb-secondary);
 }
 .reasoning-block summary {
@@ -136,19 +136,23 @@ const display=inject(extensionDisplayKey,undefined);
 }
 .reasoning-chevron {
   flex-shrink: 0;
+  opacity: 0;
   color: var(--wb-tertiary);
   transition:
+    opacity 140ms ease,
     transform 180ms ease,
     color 180ms ease;
 }
-.reasoning-block summary:hover .reasoning-chevron {
+.reasoning-block summary:hover .reasoning-chevron,
+.reasoning-block summary:focus-visible .reasoning-chevron {
+  opacity: 1;
   color: var(--wb-text);
 }
 .reasoning-block[open] .reasoning-chevron {
   transform: rotate(90deg);
 }
 .reasoning-content {
-  margin-top: 8px;
+  margin-top: 6px;
   border-left: 2px solid var(--wb-line);
   padding: 0 0 2px 13px;
 }

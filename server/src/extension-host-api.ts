@@ -17,11 +17,12 @@ export class ExtensionHostController {
   private async requireModelIdle(owner:string,id:string){const task=await this.tasks.get(owner,id,true);if(['running','queued','waiting'].includes(task.status))throw new ConflictException('请等待当前执行结束后调整模型账号或刷新目录');await requireContextIdle(this.db,id);}
   @Post('model-login')async loginModel(@Req()req:any,@Param('id')id:string,@Body()body:unknown){
     await this.requireModelIdle(req.user.id,id);const input=z.object({provider:z.string().min(1).max(200),type:z.enum(['oauth','api_key'])}).strict().safeParse(body);if(!input.success)throw new BadRequestException('供应商登录参数无效');
-    const runtime=this.agent.modelRuntime(id);if(!runtime.getRegisteredProviderIds().includes(input.data.provider))throw new BadRequestException('该供应商不属于当前已加载插件');
+    const runtime=this.agent.modelRuntime(id);if(input.data.provider==='zelos'||!runtime.getProvider(input.data.provider))throw new BadRequestException('该供应商在当前会话中不可用');
     return this.accounts.start(req.user.id,input.data.provider,input.data.type,runtime,async()=>{await this.publishModels(req.user.id,id,runtime);});
   }
   @Post('model-catalog/refresh')async refreshModels(@Req()req:any,@Param('id')id:string){await this.requireModelIdle(req.user.id,id);const runtime=this.agent.modelRuntime(id),result=await runtime.refresh({allowNetwork:true,signal:AbortSignal.timeout(30000)});return {...await this.publishModels(req.user.id,id,runtime),warning:result.errors.size?'部分供应商未能更新，已保留上次模型列表':undefined};}
   @Get('model-catalog')async modelCatalog(@Req()req:any,@Param('id')id:string){await this.tasks.get(req.user.id,id,true);const row=await this.db.one('SELECT model_catalog FROM tasks WHERE id=$1',[id]);return {...row.model_catalog,available:this.host.catalog(id).available};}
+  @Get('model-accounts')async modelAccounts(@Req()req:any,@Param('id')id:string){await this.tasks.get(req.user.id,id,true);const row=await this.db.one('SELECT model_catalog FROM tasks WHERE id=$1',[id]);return this.accounts.list(req.user.id,row.model_catalog?.providers||[],this.host.catalog(id).available);}
   @Post('model-selection')async selectModel(@Req()req:any,@Param('id')id:string,@Body()body:unknown){
     await this.tasks.get(req.user.id,id,true);const input=z.object({provider:z.string().min(1).max(200),model:z.string().min(1).max(200),thinkingLevel:thinkingLevelSchema.optional()}).strict().safeParse(body);
     if(!input.success)throw new BadRequestException('模型选择无效');

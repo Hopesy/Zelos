@@ -3,13 +3,14 @@ import {computed,onBeforeUnmount,ref,watch} from 'vue';
 import {useZelos} from '@/stores/zelos';
 import {api,post,remove} from '@/lib/api';
 import AppSelect from './AppSelect.vue';
+import {Popover,PopoverContent,PopoverTrigger} from './ui/popover';
 const zelos=useZelos(),expanded=ref(false),state=ref<any>({}),url=ref('http://127.0.0.1:8080'),key=ref(''),hfToken=ref(''),editing=ref(false),busy=ref(false),error=ref(''),query=ref(''),results=ref<any[]>([]),repository=ref<any>(null),quantization=ref(''),gatedAccepted=ref(false),replace=ref(false);
 const operation=computed(()=>state.value.operation),running=computed(()=>operation.value?.status==='running'),disabled=computed(()=>busy.value||running.value);
 let epoch=0,polling=false;
 const statusName:Record<string,string>={unloaded:'未加载',loading:'加载中',loaded:'已加载',downloading:'下载中',sleeping:'休眠',running:'进行中',completed:'已完成',failed:'失败',cancelled:'已取消',interrupted:'已中断'};
 const bytes=(n?:number)=>n?`${(n/1024**3).toFixed(2)} GB`:'大小未知';
 async function refresh(full=true){const token=epoch,beforeUrl=url.value;try{const value=await api(`/llama${full?'?refresh=true':''}`);if(token!==epoch)return;state.value={...state.value,...value};if(!editing.value&&url.value===beforeUrl)url.value=value.url||'http://127.0.0.1:8080';}catch(e){if(token===epoch)error.value=(e as Error).message;}}
-watch(()=>zelos.user?.id,()=>{epoch++;state.value={};key.value='';hfToken.value='';busy.value=false;error.value='';repository.value=null;results.value=[];if(zelos.authenticated)void refresh(false);},{immediate:true});
+watch(()=>zelos.user?.id,()=>{epoch++;expanded.value=false;editing.value=false;url.value='http://127.0.0.1:8080';state.value={};key.value='';hfToken.value='';busy.value=false;error.value='';repository.value=null;results.value=[];if(zelos.authenticated)void refresh(false);},{immediate:true});
 watch(expanded,value=>{if(value)void refresh();});
 async function action(fn:(token:number)=>Promise<void>){if(busy.value)return;const token=epoch;busy.value=true;error.value='';try{await fn(token);}catch(e){if(token===epoch)error.value=(e as Error).message;}finally{if(token===epoch)busy.value=false;}}
 function connect(){void action(async token=>{const value=await post('/llama/connection',{url:url.value,apiKey:key.value,...(hfToken.value?{hfToken:hfToken.value}:{})});if(token!==epoch)return;state.value=value;key.value='';hfToken.value='';editing.value=false;});}
@@ -24,8 +25,11 @@ const timer=setInterval(()=>void poll(),1000);onBeforeUnmount(()=>{epoch++;clear
 </script>
 <template>
  <section class="llama-models" aria-label="llama.cpp 模型管理">
-  <button class="heading" type="button" :aria-expanded="expanded" @click="expanded=!expanded"><Icon name="Cpu" :size="18"/><span><b>llama.cpp</b><small>{{state.connected?'已连接 · 加载、切换和下载模型':'连接自有模型服务'}}</small></span><Icon name="ChevronDown" :size="14"/></button>
-  <div v-if="expanded" class="body">
+  <Popover v-model:open="expanded">
+  <PopoverTrigger as-child><button class="heading" type="button"><Icon name="Cpu" :size="18"/><b>llama.cpp</b><Icon v-if="state.connected" name="Check" :size="13"/><Icon name="ChevronDown" :size="14"/></button></PopoverTrigger>
+  <PopoverContent class="llama-popover" align="start" aria-label="llama.cpp 配置" :collision-padding="12">
+   <header class="llama-popover-heading"><Icon name="Cpu" :size="17"/><span><b>llama.cpp</b><small>{{state.connected?'管理模型与连接':'连接自有模型服务'}}</small></span><button type="button" aria-label="关闭 llama.cpp 配置" @click="expanded=false"><Icon name="X" :size="15"/></button></header>
+  <div class="body" @input="editing=editing||!state.connected">
    <form v-if="!state.connected||editing" class="connection" @submit.prevent="connect"><label>服务地址<Input v-model="url" aria-label="llama.cpp 服务地址" placeholder="http://127.0.0.1:8080" :disabled="disabled"/></label><label>API Key<Input v-model="key" type="password" autocomplete="off" :placeholder="state.hasKey?'留空保留已保存密钥':'可选'" :disabled="disabled"/></label><label>Hugging Face Token<Input v-model="hfToken" type="password" autocomplete="off" :placeholder="state.hasHfToken?'已保存，留空保留':'可选，用于搜索受限仓库'" :disabled="disabled"/></label><small>地址由当前运行 Zelos 的服务访问。下载受限模型时，llama.cpp 服务本身也需要具备仓库访问权限。</small><div class="actions"><button type="submit" :disabled="disabled">连接并刷新</button><button v-if="state.connected" type="button" :disabled="disabled" @click="editing=false">取消</button></div></form>
    <template v-if="state.connected&&!editing">
     <div class="actions"><span class="address">{{state.url}}</span><button type="button" :disabled="disabled" @click="refresh()">刷新</button><button type="button" :disabled="disabled" @click="editing=true">编辑连接</button><button type="button" :disabled="disabled" @click="disconnect">断开</button></div>
@@ -38,8 +42,17 @@ const timer=setInterval(()=>void poll(),1000);onBeforeUnmount(()=>{epoch++;clear
    <div v-if="operation" class="operation" role="status"><div class="actions"><b>{{{load:'加载模型',unload:'卸载模型',download:'下载模型'}[operation.action as 'load']}} · {{statusName[operation.status]}}</b><button v-if="running" type="button" :disabled="busy" @click="cancel">取消</button></div><small>{{operation.model}}</small><progress v-if="running" :value="operation.progress?.ratio" max="1"/><small v-if="running">{{operation.progress?.message}}{{operation.progress?.detail?' · '+operation.progress.detail:''}}</small><p v-if="operation.error" class="error">{{operation.error}}</p><p v-if="operation.warning" class="error">{{operation.warning}}</p><button v-if="['failed','cancelled','interrupted'].includes(operation.status)" type="button" :disabled="disabled" @click="start(operation.action,operation.model)">重试此操作</button></div>
    <p v-if="error||state.error||state.warning" class="error" role="alert">{{error||state.error||state.warning}}</p>
   </div>
+  </PopoverContent>
+  </Popover>
  </section>
 </template>
 <style scoped>
 .llama-models{border:1px solid var(--wb-line);border-radius:12px;background:var(--wb-canvas);margin-bottom:12px;overflow:hidden;font-size:12px}.heading{width:100%;display:flex;align-items:center;gap:10px;padding:16px;text-align:left}.heading>span{display:grid;gap:4px;flex:1}.heading b{font-size:13px;font-weight:550}small{color:var(--wb-tertiary);font-size:11px;line-height:1.5}b{font-weight:550}.body,.connection,.download{display:grid;gap:10px}.body{padding:0 16px 16px}.connection label{display:grid;gap:5px}.actions,.inline,.search{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.address{flex:1;min-width:120px;overflow-wrap:anywhere}.body button{border:1px solid var(--wb-line);padding:6px 10px;border-radius:7px;font-size:12px;flex:none}.body button:disabled{opacity:.4;cursor:not-allowed}.body button:not(:disabled):hover{background:var(--wb-hover)}.inline input{width:14px;height:14px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--wb-text)}.model-list,.results{max-height:260px;overflow:auto;border:1px solid var(--wb-line);border-radius:8px;padding:6px}.model-row{display:flex;gap:8px;align-items:center;padding:6px}.model-row>span{flex:1;min-width:0;display:grid;gap:4px}.model-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.search>:first-child{flex:1;min-width:100px}.results{display:grid;gap:4px}.results button{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere;text-align:left}.operation{display:grid;gap:6px;border:1px solid var(--wb-line);padding:10px;border-radius:8px;overflow-wrap:anywhere}.operation .actions>b{flex:1}.operation progress{width:100%;height:6px;accent-color:var(--wb-text)}.error{color:var(--wb-danger,#b33);margin:0;line-height:1.6;overflow-wrap:anywhere}a{text-decoration:underline}.body button:focus-visible,.heading:focus-visible{outline:2px solid var(--wb-secondary);outline-offset:-2px}
+</style>
+<style scoped>
+.heading>b{flex:1;min-width:0}
+:global([data-slot=popover-content].llama-popover){width:440px;max-height:min(600px,var(--reka-popover-content-available-height));padding:0;gap:0;overflow:hidden;display:flex;flex-direction:column;font-size:12px}
+.llama-popover-heading{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--wb-line);flex:none}.llama-popover-heading>span{display:grid;gap:2px;flex:1;min-width:0}.llama-popover-heading b{font-size:13px}.llama-popover-heading button{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;color:var(--wb-secondary)}.llama-popover-heading button:hover{background:var(--wb-hover)}.llama-popover-heading button:focus-visible{outline:2px solid var(--wb-secondary);outline-offset:2px}
+.llama-popover .body{padding:12px 14px;min-height:0;overflow-y:auto}.connection input{font-size:12px}.connection small{margin:1px 0 4px}.model-row{flex-wrap:wrap}.model-row>span{flex-basis:160px}.model-row b{font-size:12px}.body .actions button{padding:5px 8px}
+@media(max-width:440px){:global([data-slot=popover-content].llama-popover){width:calc(100vw - 24px)}.model-row>span{flex-basis:130px}}
 </style>

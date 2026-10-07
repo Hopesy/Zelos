@@ -9,10 +9,10 @@ app.whenReady().then(async()=>{
  const state=async()=>(await fetch(runtime.controlUrl+'/__state')).json();
  await win.loadURL(runtime.fixtureUrl);await wait("document.body.textContent.includes('插件已就绪')");
  const before=(await state()).requests.length;
- await evaluate("document.querySelector('[aria-label=\"执行权限\"]').click(); void 0");await wait("document.querySelector('[aria-label=\"只读计划\"]')");
+ await wait("document.querySelector('.composer-plan-button')");
  await snapshot('plan-option');
- await evaluate("document.querySelector('[aria-label=\"只读计划\"]').click(); void 0");await wait("document.querySelector('[aria-label=\"执行权限\"]').textContent.includes('只读计划')");
- await evaluate("document.querySelector('[aria-label=\"执行权限\"]').click(); const input=document.querySelector('.composer-textarea');input.value='只阅读并分析现状';input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); void 0");
+ await evaluate("document.querySelector('.composer-plan-button').click(); void 0");await wait("document.querySelector('.composer-plan-button').getAttribute('aria-pressed')==='true'");
+ await evaluate("const input=document.querySelector('.composer-textarea');input.value='只阅读并分析现状';input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); void 0");
  await wait("document.body.textContent.includes('方案尚未执行') || (document.querySelector('.send-button')?.getAttribute('aria-label')==='发送任务' && !document.querySelector('.composer-textarea').value)");
  for(let n=0;n<100&&(await state()).requests.length===before;n++)await new Promise(done=>setTimeout(done,50));
  const result=await state();assert.equal(result.requests.length,before+1);assert.match(JSON.stringify(result.requests.at(-1).messages),/当前为只读计划模式/);

@@ -13,8 +13,8 @@ try {
     server.stderr.on('data', chunk => { output += chunk; });
     server.once('error', reject); server.once('exit', code => { clearTimeout(timer); reject(Error(`Fixture exited ${code}: ${output}`)); });
   });
-  const file = join(root, 'logs/harness-ui-runtime.json'); await writeFile(file, JSON.stringify(runtime));
+  const file = join(root, `logs/harness-ui-runtime-${process.pid}.json`); await writeFile(file, JSON.stringify(runtime));
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
-  const child = spawn(createRequire(import.meta.url)('electron'), [join(tests, 'harness-ui.cjs'), file], { env, windowsHide: true, stdio: 'inherit' });
+  const child = spawn(createRequire(import.meta.url)('electron'), [join(tests, env.LAYOUT_UI === '1' ? 'settings-layout-ui.cjs' : env.ADVANCED_UI === '1' ? 'pi-advanced-ui.cjs' : 'harness-ui.cjs'), file], { env, windowsHide: true, stdio: 'inherit' });
   process.exitCode = await new Promise((resolve, reject) => { child.once('exit', resolve); child.once('error', reject); });
 } finally { if (runtime) await fetch(runtime.controlUrl + '/__stop', { method: 'POST' }); else server.kill(); }

@@ -5,11 +5,10 @@ import { useZelos, type Task } from '@/stores/zelos';
 import {api,post,patch} from '@/lib/api';
 import ThinkingSlider from '../ThinkingSlider.vue';
 import ModelMark from '../ModelMark.vue';
-import PluginModelAuth from './PluginModelAuth.vue';
 const props = defineProps<{ modelValue: string; thinkingLevel?: string | null; taskId?: string; disabled?: boolean; scheduled?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [model: string]; 'update:thinkingLevel': [level: string]; busyChange: [busy: boolean] }>();
 const zelos = useZelos(), open = ref(false), search = ref(''), list = ref<HTMLElement>();
-const catalog=ref<any[]>([]),providers=ref<any[]>([]),showAll=ref(false),refreshing=ref(false);
+const catalog=ref<any[]>([]),showAll=ref(false),refreshing=ref(false);
 const baseProvider=computed(()=> (zelos.modelConfig as any).accountProvider||'zelos');
 const selectedProvider=computed(()=>zelos.tasks.find(task=>task.id===props.taskId)?.model_provider||baseProvider.value);
 const models = computed(() => {const base=zelos.modelConfig.configured?zelos.modelConfig.modelIds.map(id=>({id,provider:baseProvider.value,name:id,available:true,preferred:true})):[];return [...new Map([...base,...catalog.value.filter(model=>model.available)].map(model=>[model.provider+'\0'+model.id,model])).values()];});
@@ -22,9 +21,9 @@ const depthRow = ref<HTMLElement>();
 defineExpose({ show: () => { if (!props.disabled) open.value = true; } });
 let generation = 0;
 onBeforeUnmount(() => { generation++; });
-async function loadCatalog(refresh=false){if(!props.taskId||refreshing.value)return;const current=generation;refreshing.value=true;try{const result=await (refresh?post<any>(`/tasks/${props.taskId}/model-catalog/refresh`,{}):api<any>(`/tasks/${props.taskId}/model-catalog`));if(current===generation){catalog.value=result.models||[];providers.value=result.providers||[];depthError.value=result.warning||'';}}catch(e){if(current===generation)depthError.value=(e as Error).message;}finally{if(current===generation)refreshing.value=false;}}
+async function loadCatalog(refresh=false){if(!props.taskId||refreshing.value)return;const current=generation;refreshing.value=true;try{const result=await (refresh?post<any>(`/tasks/${props.taskId}/model-catalog/refresh`,{}):api<any>(`/tasks/${props.taskId}/model-catalog`));if(current===generation){catalog.value=result.models||[];depthError.value=result.warning||'';}}catch(e){if(current===generation)depthError.value=(e as Error).message;}finally{if(current===generation)refreshing.value=false;}}
 watch(open,value=>{if(value){search.value='';void loadCatalog();}});
-watch(() => [zelos.user?.id, props.taskId], () => { generation++;catalog.value=[];providers.value=[];refreshing.value=false;open.value=false;search.value='';savingDepth.value=false;depthError.value='';emit('busyChange',false); });
+watch(() => [zelos.user?.id, props.taskId], () => { generation++;catalog.value=[];refreshing.value=false;open.value=false;search.value='';savingDepth.value=false;depthError.value='';emit('busyChange',false); });
 watch(() => props.disabled, value => { if (value) open.value=false; });
 async function select(model:any) {if(savingDepth.value)return;const current=generation;try{if(props.taskId){savingDepth.value=true;emit('busyChange',true);const task=await post<Task>(`/tasks/${props.taskId}/model-selection`,{model:model.id,provider:model.provider});if(current!==generation)return;zelos.upsertTask(task);emit('update:thinkingLevel',task.thinking_level||'high');}emit('update:modelValue', model.id);if(model.provider===baseProvider.value)zelos.settings.model=model.id;open.value=false;}catch(e){if(current===generation)depthError.value=(e as Error).message;}finally{if(current===generation){savingDepth.value=false;emit('busyChange',false);}} }
 function configure() { open.value=false;zelos.openSettings('models'); }
@@ -85,14 +84,15 @@ function navigate(event: KeyboardEvent) {
         <p v-if="!filtered.length" class="compact-model-empty">{{ search ? '没有匹配的模型' : '配置模型服务后，即可在这里切换模型' }}</p>
       </div>
       <button v-if="models.some(model=>model.preferred===false)" class="compact-model-row" @click="showAll=!showAll">{{showAll?'仅显示常用模型':'显示全部已连接模型'}}</button>
-      <button v-if="taskId" class="compact-model-row" :disabled="refreshing" @click="loadCatalog(true)">{{refreshing?'正在刷新…':'刷新模型列表'}}</button>
-      <PluginModelAuth v-if="taskId" :task-id="taskId" :providers="providers" @updated="loadCatalog()"/>
       <div class="compact-model-footer">
         <div v-if="models.length" ref="depthRow" class="model-depth-row" title="思考程度仅用于当前对话">
           <ThinkingSlider :model-value="depth" :disabled="savingDepth || disabled" :saving="savingDepth" @update:model-value="saveDepth" />
         </div>
         <p v-if="depthError" class="model-depth-error" role="alert">{{ depthError }}</p>
-        <button type="button" class="compact-model-config" @click="configure"><span>配置模型</span><Icon name="ArrowUpRight" :size="13" /></button>
+        <div class="compact-model-actions" :class="{ 'has-refresh': taskId }">
+          <button type="button" class="compact-model-config" @click="configure"><span>配置模型</span><Icon name="ArrowUpRight" :size="13" /></button>
+          <button v-if="taskId" type="button" class="compact-model-refresh" :disabled="refreshing || savingDepth" :aria-busy="refreshing" :aria-label="refreshing ? '正在更新模型列表' : '更新模型列表'" :title="refreshing ? '正在更新模型列表…' : '更新模型列表'" @click="loadCatalog(true)"><Icon name="RefreshCw" :size="13" :class="{ 'is-refreshing': refreshing }" aria-hidden="true" /></button>
+        </div>
       </div>
     </PopoverContent>
   </Popover>
@@ -106,7 +106,15 @@ function navigate(event: KeyboardEvent) {
 .compact-model-footer { margin-top:7px; padding-top:8px; border-top:1px solid var(--wb-line); }
 .model-depth-row { padding:0 5px 10px; }
 .model-depth-error { font-size:11px; color:var(--destructive); line-height:1.6; padding:0 4px 8px; overflow-wrap:anywhere; }
+.compact-model-actions { display:flex; align-items:center; justify-content:center; gap:8px; padding:0 2px; }
+.compact-model-actions.has-refresh { justify-content:space-between; }
+.compact-model-actions .compact-model-config { margin:0; }
+.compact-model-refresh { display:grid; place-items:center; flex:none; width:27px; height:27px; border-radius:6px; color:var(--wb-tertiary); transition:background .15s,color .15s; }
+.compact-model-refresh:hover:not(:disabled) { background:var(--wb-panel); color:var(--wb-text); }
+.compact-model-refresh:disabled { cursor:default; opacity:.55; }
+.compact-model-refresh .is-refreshing { animation:model-refresh-spin 1s linear infinite; }
+@keyframes model-refresh-spin { to { transform:rotate(360deg); } }
 .compact-model-config { display:flex; align-items:center; justify-content:center; gap:5px; width:max-content; height:27px; margin:2px auto 0; padding:0 9px; border:0; border-radius:6px; background:transparent; font-size:11px; color:var(--wb-secondary); transition:background .15s,color .15s; }.compact-model-config:hover { background:var(--wb-panel); color:var(--wb-text); }.compact-model-config:active { background:var(--wb-selected); }.compact-model-config svg { color:var(--wb-tertiary); }
 .compact-model-empty { padding:20px 12px; text-align:center; color:var(--wb-tertiary); font-size:12px; line-height:1.8; }
-button:focus-visible,.compact-model-search:focus-within { outline:2px solid var(--wb-brand); outline-offset:1px; }@media(prefers-reduced-motion:reduce) { .model-chevron,.compact-model-row { transition:none; } }
+button:focus-visible,.compact-model-search:focus-within { outline:2px solid var(--wb-brand); outline-offset:1px; }@media(prefers-reduced-motion:reduce) { .model-chevron,.compact-model-row,.compact-model-refresh { transition:none; } .compact-model-refresh .is-refreshing { animation:none; } }
 </style>
