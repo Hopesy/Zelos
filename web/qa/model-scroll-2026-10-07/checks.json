@@ -1,112 +1,113 @@
 {
   "checks": [
     "Model tabs retain drafts, reveal hidden invalid fields, and save advanced preferences through the real API.",
+    "Advanced cards share the same collapsed height; header reset actions keep cards open, return focus and save default values, including recovery from invalid JSON.",
     "Only configuration content scrolls; the heading, tabs and footer stay fixed, the final fields remain reachable, and the external save button retains native form validation in desktop and narrow dark layouts."
   ],
   "errors": [],
   "geometry": {
     "start": {
       "heading": {
-        "top": 85,
-        "bottom": 136.6875,
-        "left": 375,
-        "right": 1060
+        "top": 117.5,
+        "bottom": 169.1875,
+        "left": 376.5,
+        "right": 1061.5
       },
       "tabs": {
-        "top": 150.6875,
-        "bottom": 192.53125,
-        "left": 391,
-        "right": 1040
+        "top": 183.1875,
+        "bottom": 225.03125,
+        "left": 392.5,
+        "right": 1041.5
       },
       "body": {
-        "top": 192.53125,
-        "bottom": 656,
-        "left": 375,
-        "right": 1060
+        "top": 225.03125,
+        "bottom": 688.5,
+        "left": 376.5,
+        "right": 1061.5
       },
       "footer": {
-        "top": 656,
-        "bottom": 715,
-        "left": 375,
-        "right": 1060
+        "top": 688.5,
+        "bottom": 747.5,
+        "left": 376.5,
+        "right": 1061.5
       },
       "viewport": {
-        "top": 85,
-        "bottom": 715,
-        "left": 375,
-        "right": 1060
+        "top": 117.5,
+        "bottom": 747.5,
+        "left": 376.5,
+        "right": 1061.5
       },
       "outerOverflow": 0,
       "scrollTop": 0,
-      "hasScroll": true,
+      "hasScroll": false,
       "validForm": true
     },
     "scrolled": {
       "heading": {
-        "top": 85,
-        "bottom": 136.6875,
-        "left": 375,
-        "right": 1060
+        "top": 117.5,
+        "bottom": 169.1875,
+        "left": 376.5,
+        "right": 1061.5
       },
       "tabs": {
-        "top": 150.6875,
-        "bottom": 192.53125,
-        "left": 391,
-        "right": 1040
+        "top": 183.1875,
+        "bottom": 225.03125,
+        "left": 392.5,
+        "right": 1041.5
       },
       "body": {
-        "top": 192.53125,
-        "bottom": 656,
-        "left": 375,
-        "right": 1060
+        "top": 225.03125,
+        "bottom": 688.5,
+        "left": 376.5,
+        "right": 1061.5
       },
       "footer": {
-        "top": 656,
-        "bottom": 715,
-        "left": 375,
-        "right": 1060
+        "top": 688.5,
+        "bottom": 747.5,
+        "left": 376.5,
+        "right": 1061.5
       },
       "viewport": {
-        "top": 85,
-        "bottom": 715,
-        "left": 375,
-        "right": 1060
+        "top": 117.5,
+        "bottom": 747.5,
+        "left": 376.5,
+        "right": 1061.5
       },
       "outerOverflow": 0,
-      "scrollTop": 25,
-      "hasScroll": true,
+      "scrollTop": 0,
+      "hasScroll": false,
       "validForm": true
     },
     "mobile": {
       "heading": {
-        "top": 159,
-        "bottom": 229.875,
+        "top": 159.5,
+        "bottom": 230.375,
         "left": 131,
-        "right": 429
+        "right": 431
       },
       "tabs": {
-        "top": 243.875,
-        "bottom": 285.71875,
+        "top": 244.375,
+        "bottom": 286.21875,
         "left": 141,
-        "right": 419
+        "right": 421
       },
       "body": {
-        "top": 285.71875,
-        "bottom": 701.5,
+        "top": 286.21875,
+        "bottom": 702,
         "left": 131,
-        "right": 429
+        "right": 431
       },
       "footer": {
-        "top": 701.5,
-        "bottom": 789,
+        "top": 702,
+        "bottom": 789.5,
         "left": 131,
-        "right": 429
+        "right": 431
       },
       "viewport": {
-        "top": 159,
-        "bottom": 789,
+        "top": 159.5,
+        "bottom": 789.5,
         "left": 131,
-        "right": 429
+        "right": 431
       },
       "outerOverflow": 0,
       "scrollTop": 0,

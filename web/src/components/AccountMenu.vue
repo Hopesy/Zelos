@@ -73,28 +73,12 @@ async function copyId() {
           </button>
         </div>
         <div class="account-menu-separator" />
-        <div class="account-plan-row">
-          <Icon name="Users" :size="16" /><span>个人工作空间</span>
-          <Button size="sm" class="account-upgrade" @click="settings('models')"
-            >模型服务</Button
-          >
-        </div>
-        <div class="account-credit-row">
-          <button class="account-credit-label" @click="settings('plan')">
-            <Icon name="Sparkles" :size="16" />用量记录
-          </button>
-          <button
-            class="account-credit-refresh"
-            aria-label="查看用量记录"
-            title="查看用量记录"
-            @click="settings('plan')"
-          >
-            <Icon name="RefreshCw" :size="13" />
-          </button>
-          <button class="account-credit-value" @click="settings('plan')">
-            查看<Icon name="ChevronRight" :size="12" />
-          </button>
-        </div>
+        <button class="account-menu-item" @click="settings('models')">
+          <Icon name="Package" :size="16" />模型配置
+        </button>
+        <button class="account-menu-item" @click="settings('plan')">
+          <Icon name="ChartNoAxesCombined" :size="16" />用量与记录
+        </button>
         <div class="account-menu-separator" />
         <button class="account-menu-item" @click="settings('general')">
           <Icon name="Settings" :size="16" />设置<span class="account-menu-hint"
@@ -102,7 +86,7 @@ async function copyId() {
           >
         </button>
         <button class="account-menu-item" @click="settings('memory')">
-          <Icon name="Lightbulb" :size="16" />记忆与进化
+          <Icon name="Lightbulb" :size="16" />记忆
         </button>
         <button class="account-menu-item" @click="showPanel('help')">
           <Icon name="HelpCircle" :size="16" />帮助与反馈

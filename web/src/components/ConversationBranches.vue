@@ -118,7 +118,6 @@ function icon(node: Node) {
 </script>
 
 <template>
-  <button class="icon-button" aria-label="会话历史与分支" @click="open = true"><Icon name="GitBranch" /></button>
   <Dialog v-model:open="open">
     <DialogContent class="branch-dialog" :class="{ 'has-selection': !!selected }">
       <DialogHeader>

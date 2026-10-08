@@ -106,5 +106,5 @@ export function parseArchive(bytes: Buffer | FileEntry[]): FileEntry[] {
       ids.add(entry.id);
     }
     return entries;
-  } catch (error) { throw new BadRequestException(`无法导入 Pi 会话：${(error as Error).message.slice(0, 180)}`); }
+  } catch (error) { throw new BadRequestException(`无法导入会话：${(error as Error).message.slice(0, 180)}`); }
 }

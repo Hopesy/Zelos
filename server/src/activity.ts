@@ -63,7 +63,7 @@ export class ActivityService {
     // Only literal substring matching; SQL identifiers and result types are fixed.
     const tasks = `SELECT t.id,t.title,'任务' AS type,'/task/'||t.id AS path,t.updated AS created,CASE WHEN t.title ILIKE $2 THEN t.title WHEN t.prompt ILIKE $2 THEN t.prompt ELSE m.content END AS content FROM tasks t LEFT JOIN LATERAL (SELECT content FROM messages WHERE task_id=t.id AND content ILIKE $2 ORDER BY created DESC,id DESC LIMIT 1) m ON true WHERE ${resourceAccess("t", "$1")} AND (t.title ILIKE $2 OR t.prompt ILIKE $2 OR m.content IS NOT NULL)`;
     const projects = `SELECT p.id,p.title,'空间' AS type,'/projects/'||p.id AS path,p.created,CASE WHEN p.title ILIKE $2 THEN p.title WHEN p.description ILIKE $2 THEN p.description ELSE p.instructions END AS content FROM projects p WHERE ${projectAccess("p", "$1")} AND (p.title ILIKE $2 OR p.description ILIKE $2 OR p.instructions ILIKE $2)`;
-    const files = `SELECT f.id,f.name AS title,'产物' AS type,'/library?file='||f.id AS path,f.created,CASE WHEN f.name ILIKE $2 THEN f.name ELSE f.search_text END AS content FROM files f WHERE ${resourceAccess("f", "$1")} AND (f.name ILIKE $2 OR f.search_text ILIKE $2)`;
+    const files = `SELECT f.id,f.name AS title,'产物' AS type,CASE WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.id=f.task_id AND ${resourceAccess("t", "$1")}) THEN '/task/'||f.task_id||'?file='||f.id ELSE '/api/files/'||f.id||'/download' END AS path,f.created,CASE WHEN f.name ILIKE $2 THEN f.name ELSE f.search_text END AS content FROM files f WHERE ${resourceAccess("f", "$1")} AND (f.name ILIKE $2 OR f.search_text ILIKE $2)`;
     const source =
       type === "任务"
         ? tasks

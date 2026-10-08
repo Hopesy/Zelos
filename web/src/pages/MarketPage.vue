@@ -9,7 +9,7 @@ import "@/plugins.css";
 const route = useRoute();
 const kind = computed(() => String(route.params.kind));
 const tabs = [
-  ["experts", "Sparkles", "专家"],
+  ["experts", "Sparkles", "场景"],
   ["skills", "WandSparkles", "技能"],
   ["connectors", "Plug", "连接器"],
   ["extensions", "Package", "扩展包"],

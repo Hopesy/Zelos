@@ -37,6 +37,8 @@ const tables = [
   "execution_devices",
   "workspace_catalog",
   "pi_packages",
+  "pi_package_state",
+  "pi_package_deployments",
   "pi_package_overrides",
   "schedules",
   "tasks",
@@ -127,6 +129,8 @@ export async function createBackup(
     // Reinstall executable packages explicitly after restore; cache trees can
     // contain platform binaries and symlinks, unlike durable conversation data.
     for(const plugin of rows.pi_packages!){plugin.enabled=false;plugin.metadata={...plugin.metadata,restoreRequired:true};}
+    rows.pi_package_deployments=[];
+    for(const state of rows.pi_package_state!){state.operation={};state.runtimes={};}
     const files: any[] = [];
     let size = 0;
     async function walk(path: string) {
@@ -244,7 +248,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
+  for (const table of ["pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
     throw Error("备份数据表无效");
@@ -325,10 +329,11 @@ export async function restoreBackup(
       schedules: { last_error: null, last_attempt: null, workspace_id: null, waiting_for_device: false },
       tasks: { agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
       files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null, device_id: null, execution_workspace_id: null },
-      workspace_catalog: { execution_target: 'cloud', device_id: null,plugin_operation:{},plugin_runtime:{},runtime_settings:{} },
-      mcp_servers:{capabilities:{},tool_exposure:{},tool_exposure_order:[],extension_task_id:null,extension_path:null,extension_active:false},
+      workspace_catalog: { execution_target: 'cloud', device_id: null,plugin_operation:{},plugin_runtime:{},runtime_settings:{},instructions:'' },
+      projects:{legacy_document_id:null},
+      mcp_servers:{capabilities:{},tool_exposure:{},tool_exposure_order:[],extension_task_id:null,extension_path:null,extension_active:false,account_migrated:false,legacy_scope:null},
       skills: { package_files: [] },
-      pi_packages: {installation:'',filters:{},scope:'workspace',execution_target:'cloud'},
+      pi_packages: {installation:'',filters:{},scope:'workspace',execution_target:'cloud',bundle:null},
       command_logs: { source: 'cloud', local_context: null },
     };
     const identity = (c: any) => `${c.table_name}.${c.column_name}`;
@@ -339,7 +344,7 @@ export async function restoreBackup(
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {

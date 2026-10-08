@@ -65,10 +65,13 @@ ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS version integer NOT NULL 
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS updated timestamptz NOT NULL DEFAULT now();
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS is_default boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS workspace_owner_default ON workspace_catalog(owner_id) WHERE is_default=true;
+ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS instructions text NOT NULL DEFAULT '';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS legacy_document_id text;
 CREATE TABLE IF NOT EXISTS execution_calls (
  id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), device_id text NOT NULL REFERENCES execution_devices(id),
  workspace_id text NOT NULL REFERENCES workspace_catalog(id), task_id text NOT NULL,
  digest text NOT NULL, status text NOT NULL, result jsonb, updated timestamptz NOT NULL DEFAULT now());
+ALTER TABLE execution_calls ALTER COLUMN workspace_id DROP NOT NULL;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
 CREATE INDEX IF NOT EXISTS task_workspace_status ON tasks(workspace_id,status);
 ALTER TABLE schedules ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
@@ -95,7 +98,7 @@ CREATE TABLE IF NOT EXISTS files (
  id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), project_id text REFERENCES projects(id) ON DELETE SET NULL,
  task_id text REFERENCES tasks(id) ON DELETE SET NULL, name text NOT NULL, path text NOT NULL, size integer NOT NULL,
  mime text NOT NULL DEFAULT 'application/octet-stream', kind text NOT NULL DEFAULT 'upload',
- starred boolean NOT NULL DEFAULT false, created timestamptz NOT NULL DEFAULT now());
+ created timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS skills (
  id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), name text NOT NULL,
  instructions text NOT NULL, kind text NOT NULL DEFAULT 'skill', enabled boolean NOT NULL DEFAULT true,

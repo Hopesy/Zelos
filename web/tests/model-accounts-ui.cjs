@@ -13,8 +13,9 @@ app.whenReady().then(async()=>{
  const click=label=>evaluate(`{const button=[...document.querySelectorAll('.account-popover button')].find(b=>b.textContent.trim()===${JSON.stringify(label)});if(!button)throw Error('Missing button');button.click();} void 0`);
  await win.loadURL(runtime.fixtureUrl);await wait("document.body.textContent.includes('插件已就绪')");
  await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').openSettings('models');void 0");await wait("document.querySelector('.model-accounts')");
- await evaluate("document.querySelector('.account-heading').click();void 0");await wait("document.querySelector('.provider-row[data-provider=anthropic]')");
- await evaluate("document.querySelector('.provider-row[data-provider=anthropic] [data-auth-method=oauth]').click();void 0");await wait("document.querySelector('.account-login form input')");
+ await evaluate("document.querySelector('.account-heading').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));void 0");await wait("document.querySelector('.provider-row[data-provider=anthropic]')");
+ await evaluate("document.querySelector('.provider-row[data-provider=anthropic]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));void 0");await wait("document.querySelector('.provider-control [data-auth-method=oauth]')");
+ await evaluate("document.querySelector('.provider-control [data-auth-method=oauth]').click();void 0");await wait("document.querySelector('.account-login form input')");
  assert.match(await evaluate("document.querySelector('.account-login a').href"),/127\.0\.0\.1.*authorize/);await snapshot('login');
  await evaluate("{const input=document.querySelector('.account-login form input');input.value='fixture-code';input.dispatchEvent(new Event('input',{bubbles:true}));}void 0");
  await evaluate("document.querySelector('.account-login form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));void 0");
@@ -23,7 +24,7 @@ app.whenReady().then(async()=>{
  await wait("!document.querySelector('.account-popover')");
  let saved=await evaluate("fetch('/api/models').then(r=>r.json())");assert.equal(saved.accountProvider,'anthropic');assert.equal(saved.configured,true);assert.equal(saved.apiKey,undefined);
  assert.equal(await evaluate("document.querySelectorAll('.model-connection').length"),0);checks.push('Native login prompts, completion, model selection and account settings use real application APIs.');
- win.setSize(390,760);await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').settings.theme='dark';void 0");await new Promise(done=>setTimeout(done,250));await evaluate("document.querySelector('.account-heading').click();void 0");
+ win.setSize(390,760);await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').settings.theme='dark';void 0");await new Promise(done=>setTimeout(done,250));
  await wait("document.querySelector('[aria-label=\"管理 Anthropic\"]')");await evaluate("document.querySelector('[aria-label=\"管理 Anthropic\"]').click();void 0");await wait("document.querySelector('.account-model-list input')");await snapshot('models-mobile-dark');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
  await click('退出账号');await wait("!document.querySelector('.account-model-list')");saved=await evaluate("fetch('/api/models').then(r=>r.json())");assert.equal(saved.configured,false);checks.push('Logout clears the active connection; 390px dark layout has no horizontal overflow.');
  assert.deepEqual(errors,[]);writeFileSync(join(output,'checks.json'),JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({ok:true,checks,output}));win.destroy();app.quit();

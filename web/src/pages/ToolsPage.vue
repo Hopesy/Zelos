@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onUnmounted, watch } from "vue";
+import { ref, computed, onUnmounted, watch, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
@@ -78,6 +78,13 @@ watch(workspaceId, () => {
   if (selected?.device_id && selected.execution_workspace_id !== workspaceId.value) fileId.value = "";
   inputPath.value = "";
 });
+let handledJob = "";
+watch([() => route.query.job, jobs], async ([id]) => {
+  if (typeof id !== 'string' || !jobs.value.some(job => job.id === id) || handledJob === id) return;
+  await nextTick();
+  document.getElementById('job-' + id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  handledJob = id;
+}, { flush: 'post' });
 let handledRouteFile = "";
 watch(() => zelos.files.find(file => file.id === route.query.fileId), file => {
   if (!file || file.id === handledRouteFile) return;
@@ -198,7 +205,7 @@ async function upload(event: Event) {
   <section class="tools-page">
     <header class="extension-heading">
       <div>
-        <h1>工具工作台</h1>
+        <h1>手动工具调试</h1>
         <p>从资料到成果，每一步都有记录</p>
       </div>
       <RouterLink to="/settings/mcp"><Button variant="outline"><Icon name="Network" />MCP 工具</Button></RouterLink>
@@ -265,7 +272,7 @@ async function upload(event: Event) {
             {{
               ["code", "browser", "convert"].includes(kind)
                 ? capability?.sandbox.message
-                : "请先在扩展服务中配置并启用对应供应商。"
+                : "请先在服务中配置并启用对应供应商。"
             }}
           </p>
           <label v-if="needsFile || kind === 'code'"
@@ -387,7 +394,7 @@ async function upload(event: Event) {
           <Button variant="ghost" @click="load">刷新</Button>
         </div>
         <p v-if="!jobs.length" class="extension-empty">还没有执行记录</p>
-        <JobCard v-for="job in jobs" :key="job.id" :job="job" @changed="load" />
+        <div v-for="job in jobs" :id="'job-' + job.id" :key="job.id"><JobCard :job="job" :expanded="route.query.job === job.id" @changed="load" /></div>
       </div>
     </div>
   </section>

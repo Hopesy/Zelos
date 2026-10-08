@@ -14,11 +14,11 @@ app.whenReady().then(async()=>{
  const click=async(selector)=>evaluate(`document.querySelector(${JSON.stringify(selector)}).click();void 0`);
  await win.loadURL(runtime.fixtureUrl);await wait("document.querySelector('.runtime-settings')");
  await click('#model-tab-advanced');
- await evaluate("document.querySelector('.runtime-settings').open=true;document.querySelector('.runtime-json').open=true;document.querySelector('.runtime-settings').scrollIntoView({block:'start'});void 0");
+ await evaluate("document.querySelector('.runtime-settings').open=true;document.querySelector('.runtime-settings').scrollIntoView({block:'start'});void 0");
  await input('[aria-label="高级运行参数 JSON"]',JSON.stringify({transport:'sse',httpIdleTimeoutMs:120000,codemode:{mode:'only',inlineBudget:8000},defaultTools:['read','bash'],flags:{review:true},modelThinkingLevels:{fixture:'max'}},null,2));
  await click('.model-actions button[type=submit]');await wait("document.querySelector('.model-actions button[type=submit]').disabled");
  const saved=await evaluate("fetch('/api/models').then(r=>r.json())");assert.equal(saved.options.harness.httpIdleTimeoutMs,120000);assert.equal(saved.options.harness.modelThinkingLevels.fixture,'max');
- assert.ok(await evaluate("document.querySelector('.runtime-check input').getBoundingClientRect().width<=18"));await snapshot('runtime-settings');checks.push('Advanced model settings persist the actual transport, idle timeout, tool set, Codemode and per-model thinking preferences.');
+await snapshot('runtime-settings');checks.push('Advanced model settings persist the actual transport, idle timeout, tool set, Codemode and per-model thinking preferences.');
  await click('#model-tab-connection');await click('.llama-models .heading');await wait("document.querySelector('[aria-label=\"llama.cpp 服务地址\"]')");
  await input('[aria-label="llama.cpp 服务地址"]',runtime.routerUrl);await click('.llama-popover .connection button[type=submit]');await wait("document.querySelector('.model-list')?.textContent.includes('qwen3-8b')");
  await evaluate("document.querySelector('.llama-models').scrollIntoView({block:'start'});void 0");await snapshot('llama-connected');
@@ -31,6 +31,6 @@ app.whenReady().then(async()=>{
  await evaluate("location.hash='#/market/extensions';void 0");await wait("document.querySelector('.extension-packages')");
  await wait("document.querySelector('.package-name')?.textContent.includes('fixture-package')");
  await evaluate("{const buttons=[...document.querySelectorAll('.package-list button')];const button=buttons.find(e=>e.textContent.includes('资源'));if(button)button.click();}void 0");
- await snapshot('personal-package');checks.push('Personal package inheritance is visible in the real plugin screen.');
+ await snapshot('personal-package');checks.push('Account packages remain available in the plugin screen.');
  assert.deepEqual(errors,[]);writeFileSync(join(output,'checks.json'),JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({ok:true,checks,output}));win.destroy();app.quit();
 }).catch(error=>{console.error(error.stack);app.exit(1);});

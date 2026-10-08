@@ -170,13 +170,6 @@ button.plugin-card:hover {
 .plugin-card-status.enabled {
   color: var(--wb-brand);
 }
-.plugin-source {
-  color: var(--wb-tertiary);
-  font-size: 11px;
-  margin-top: 24px;
-  line-height: 1.8;
-}
-.plugin-source a,
 .plugin-detail-description a {
   text-decoration: underline;
   text-underline-offset: 3px;

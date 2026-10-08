@@ -21,7 +21,7 @@ function changeRate(key:keyof Rates,value:string|number) {
 </script>
 <template>
   <details class="model-section model-disclosure model-pricing">
-    <summary><span class="pricing-icon"><Icon name="Database" :size="16" /></span><span class="pricing-heading"><strong>费用与缓存</strong><small>参考价格 · 可选缓存预热</small></span><Icon name="ChevronDown" :size="15" class="pricing-arrow" /></summary>
+    <summary><span class="model-section-icon"><Icon name="Database" :size="16" /></span><span class="disclosure-copy"><strong>费用与缓存</strong><small>参考价格 · 可选缓存预热</small></span><Icon name="ChevronDown" :size="15" class="disclosure-arrow" /></summary>
     <div class="pricing-body">
       <div v-if="models.length" class="pricing-selects">
         <SettingsSelect v-model="selected" :options="models.map(value=>({ value,label:value }))" label="费用对应模型" />
@@ -37,14 +37,11 @@ function changeRate(key:keyof Rates,value:string|number) {
   </details>
 </template>
 <style scoped>
-.model-pricing { padding:0; }
-summary { display:flex; align-items:center; gap:10px; padding:14px 18px; cursor:pointer; list-style:none; } summary::-webkit-details-marker { display:none; }
-.pricing-icon { width:30px; height:30px; display:grid; place-items:center; background:var(--wb-panel); border-radius:8px; color:var(--wb-secondary); }
-.pricing-heading { flex:1; display:grid; gap:3px; }.pricing-heading strong { font-size:13px; font-weight:600; }.pricing-heading small,p { font-size:11px; color:var(--wb-tertiary); line-height:1.65; }.pricing-arrow { color:var(--wb-tertiary); transition:transform .15s; } details[open] .pricing-arrow { transform:rotate(180deg); }
-.pricing-body { padding:0 18px 18px; display:grid; gap:12px; }
+p { margin:0; font-size:11px; color:var(--wb-tertiary); line-height:1.65; }
+.pricing-body { padding:0 14px 14px; display:grid; gap:12px; }
 .pricing-selects { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
 .pricing-rates { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .pricing-rates label { min-width:0; display:grid; gap:5px; font-size:11px; color:var(--wb-secondary); }
 .pricing-warming { display:grid; grid-template-columns:auto minmax(0,180px); align-items:center; justify-content:space-between; gap:8px 12px; font-size:12px; }.pricing-warming > span { white-space:nowrap; }
-@media(max-width:520px) { summary { padding:12px; }.pricing-body { padding:0 12px 12px; }.pricing-rates { grid-template-columns:repeat(2,minmax(0,1fr)); }.pricing-selects,.pricing-warming { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:520px) { .pricing-rates { grid-template-columns:repeat(2,minmax(0,1fr)); }.pricing-selects,.pricing-warming { grid-template-columns:minmax(0,1fr); } }
 </style>

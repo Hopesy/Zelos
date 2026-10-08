@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { api, post } from '@/lib/api';
 import { useZelos } from '@/stores/zelos';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 type Operation = { id: string; status: string; error?: string; changed?: boolean };
 type Source = 'user' | 'project' | 'ancestor';
@@ -18,7 +18,7 @@ const operation = computed(() => value.value?.operation);
 const busy = computed(() => ['pending', 'running', 'cancelling'].includes(operation.value?.status || ''));
 const failed = computed(() => ['failed', 'interrupted'].includes(operation.value?.status || ''));
 const resources = computed(() => value.value?.resources);
-defineExpose({ reload: async () => { open.value = true; await refresh(); if (error.value) throw Error(error.value); } });
+defineExpose({ show: () => { open.value=true; }, reload: async () => { open.value = true; await refresh(); if (error.value) throw Error(error.value); } });
 const rules = computed(() => [...(resources.value?.agents || []), ...(resources.value?.systemFiles || [])]);
 const sourceLabel = (source?: Source) => ({ user: '个人', project: '项目', ancestor: '继承' }[source || 'project']);
 const ruleLabel = (item: Rule) => item.path.startsWith('$ZELOS_HOME/') ? item.path.slice('$ZELOS_HOME/'.length) : item.path;
@@ -57,22 +57,16 @@ async function cancel() {
   finally { if (current === scope) sending.value = false; }
 }
 watch(() => [props.taskId, zelos.user?.id], () => {
-  ++scope; ++read; value.value = null; error.value = ''; sending.value = false; fingerprint = ''; requestId = ''; open.value = false; void load();
+  ++scope; ++read; value.value = null; error.value = ''; sending.value = false; fingerprint = ''; requestId = ''; open.value = false;
 }, { immediate: true });
 watch(open, opened => { if (opened) void load(); });
 const timer = setInterval(() => { if ((open.value || busy.value) && !loading.value && !sending.value) void load(); }, 1200);
 onBeforeUnmount(() => { ++scope; ++read; clearInterval(timer); });
 </script>
 <template>
-  <Popover v-model:open="open">
-    <PopoverTrigger as-child>
-      <button type="button" class="resources-trigger" :class="{ 'resources-pending': busy }" aria-label="会话资源" :title="busy ? status : '会话资源'">
-        <Icon :name="busy ? 'LoaderCircle' : 'Files'" :size="16" :class="{ 'resources-spin': busy }" />
-        <i v-if="failed" class="resources-dot" />
-      </button>
-    </PopoverTrigger>
-    <PopoverContent side="top" align="start" :side-offset="8" class="resources-popover" aria-label="会话资源详情">
-      <header><div><h3>会话资源</h3><p>项目规范、技能与提示词</p></div><button type="button" aria-label="关闭会话资源" @click="open=false"><Icon name="X" :size="15" /></button></header>
+  <Dialog v-model:open="open">
+    <DialogContent class="resources-popover" aria-label="会话加载详情">
+      <DialogTitle>会话加载详情</DialogTitle><DialogDescription>工作指令、技能和模板在每次新回答时自动更新。以下信息用于排查加载问题。</DialogDescription>
       <div v-if="resources" class="resources-list">
         <section><h4><Icon name="FileText" :size="14" />规范与系统提示词<span>{{ rules.length }}</span></h4>
           <div v-for="item in rules" :key="item.path" class="resource-item resource-source"><span>{{ ruleLabel(item) }}</span><small>{{ sourceLabel(item.source || (item.path.startsWith('$ZELOS_HOME/') ? 'user' : 'project')) }}</small></div>
@@ -93,18 +87,18 @@ onBeforeUnmount(() => { ++scope; ++read; clearInterval(timer); });
       <p v-if="operation?.error" class="resources-error">{{ operation.error }}</p>
       <p v-if="error" class="resources-error" role="alert">{{ error }} <button type="button" @click="load">重试读取</button></p>
       <footer v-if="!value?.readOnly">
-        <p>回答期间保持当前资源，刷新将在回答结束后生效。</p>
+        <p>每次新回答自动读取最新配置。手动刷新将在当前回答结束后生效。</p>
         <button v-if="busy" type="button" class="resources-action" :disabled="sending || operation?.status==='cancelling'" @click="cancel">取消刷新</button>
         <button v-else type="button" class="resources-action" :disabled="sending" @click="refresh"><Icon name="RefreshCw" :size="13" :class="{ 'resources-spin': sending }" />{{ sending ? '提交中…' : failed ? '重试刷新' : '刷新资源' }}</button>
       </footer>
-    </PopoverContent>
-  </Popover>
+    </DialogContent>
+  </Dialog>
 </template>
 <style scoped>
 .resources-trigger { position:relative; display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; flex:none; border-radius:7px; color:var(--wb-secondary); transition:background .15s,color .15s; }
 .resources-trigger:hover,.resources-trigger[data-state="open"] { background:var(--wb-panel); color:var(--wb-text); }
 .resources-dot { position:absolute; right:3px; top:3px; width:5px; height:5px; border-radius:50%; background:#d97706; }
-:global(.resources-popover[data-slot="popover-content"]) { width:300px; max-width:calc(100vw - 24px); max-height:min(540px,var(--reka-popover-content-available-height,75vh)); overflow:auto; padding:14px; gap:0; border:1px solid var(--wb-line); border-radius:12px; background:var(--wb-surface); color:var(--wb-text); box-shadow:0 12px 40px #00000018; }
+:global(.resources-popover[data-slot="dialog-content"]) { width:300px; max-width:calc(100vw - 24px); max-height:min(540px,var(--reka-popover-content-available-height,75vh)); overflow:auto; padding:14px; gap:0; border:1px solid var(--wb-line); border-radius:12px; background:var(--wb-surface); color:var(--wb-text); box-shadow:0 12px 40px #00000018; }
 header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; }
 h3 { font-size:14px; font-weight:600; margin:0; } header p,footer p { font-size:11px; line-height:1.6; color:var(--wb-tertiary); margin:3px 0 0; }
 header button { display:grid; place-items:center; width:24px; height:24px; border-radius:6px; color:var(--wb-tertiary); } header button:hover { background:var(--wb-panel); color:var(--wb-text); }

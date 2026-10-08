@@ -1,6 +1,6 @@
 {
   "checks": [
-    "Supplier rows contain icons and right-aligned login actions; authorization and model selection remain in an anchored popup without changing page geometry.",
+    "Supplier options contain icons without actions; the selected control contains login actions, and authorization/model selection stay in an anchored popup.",
     "Closing and reopening a popup or settings restores pending login; task locks and cancellation still work.",
     "llama.cpp fields open beside the trigger, retain unsaved input when reopened, fit a narrow dark window, and return keyboard focus on Escape."
   ],

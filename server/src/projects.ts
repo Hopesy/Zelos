@@ -4,7 +4,10 @@ import {
   NotFoundException,
   ConflictException,
 } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Config } from './config.js';
 import { projectAccess } from "./access.js";
 import { Database } from "./database.js";
 
@@ -12,7 +15,23 @@ import { Database } from "./database.js";
 export class ProjectsService {
   constructor(
     @Inject(Database) private db: Database,
+    @Inject(Config) private config:Config,
   ) {}
+  async onApplicationBootstrap(){
+    const projects=await this.db.rows("SELECT id FROM projects WHERE legacy_document_id IS NULL AND (plan<>'[]'::jsonb OR notes<>'[]'::jsonb)");
+    for(const {id} of projects)await this.db.transaction(async tx=>{
+      const row=(await tx.query('SELECT * FROM projects WHERE id=$1 FOR UPDATE',[id])).rows[0];
+      if(!row||row.legacy_document_id)return;
+      const hash=createHash('sha256').update('project-notes:'+id).digest('hex');
+      const fileId=`${hash.slice(0,8)}-${hash.slice(8,12)}-${hash.slice(12,16)}-${hash.slice(16,20)}-${hash.slice(20,32)}`;
+      const content=[`# ${row.title} · 工作记录`,...(row.plan.length?['\n## 原计划',...row.plan.map((item:any)=>`- [${item.status==='已完成'?'x':' '}] ${item.title}（${item.status}）${item.owner?' · '+item.owner:''}`)]:[]),...(row.notes.length?['\n## 原笔记',...row.notes.map((item:any)=>`\n${item.created||''}${item.author?' · '+item.author:''}\n\n${item.text}`)]:[])].join('\n');
+      const bytes=Buffer.from(content),path=join(this.config.dataDir,'uploads',row.owner_id,fileId);
+      await mkdir(join(path,'..'),{recursive:true});
+      try{await writeFile(path,bytes,{flag:'wx',mode:0o600});}catch(error:any){if(error.code!=='EEXIST'||!bytes.equals(await readFile(path)))throw error;}
+      await tx.query("INSERT INTO files(id,owner_id,project_id,name,path,size,kind,content_hash) VALUES($1,$2,$3,$4,$5,$6,'document',$7) ON CONFLICT(id) DO NOTHING",[fileId,row.owner_id,row.id,'工作记录.md',path,bytes.length,createHash('sha256').update(bytes).digest('hex')]);
+      await tx.query('UPDATE projects SET legacy_document_id=$2 WHERE id=$1',[id,fileId]);
+    });
+  }
   list(owner: string) {
     return this.db.rows(
       `SELECT p.*,'owner' AS role FROM projects p WHERE ${projectAccess("p", "$1")} ORDER BY created DESC`,
@@ -49,17 +68,6 @@ export class ProjectsService {
     const old = await this.get(owner, id, "write");
     if (value.version !== undefined && value.version !== old.version)
       throw new ConflictException("项目已有更新，请刷新后重新编辑");
-    const author = value.notes
-      ? await this.db.one("SELECT name FROM users WHERE id=$1", [owner])
-      : null;
-    const notes =
-      value.notes?.map((note: any) => ({
-        ...note,
-        author:
-          old.notes.find((previous: any) => previous.id === note.id)?.author ||
-          author?.name ||
-          "我",
-      })) || old.notes;
     const updated = await this.db.one(
       "UPDATE projects SET title=$3,description=$4,instructions=$5,plan=$6,notes=$7,version=version+1 WHERE id=$1 AND owner_id=$2 AND version=$8 RETURNING *",
       [
@@ -68,8 +76,8 @@ export class ProjectsService {
         value.title ?? old.title,
         value.description ?? old.description,
         value.instructions ?? old.instructions,
-        JSON.stringify(value.plan ?? old.plan),
-        JSON.stringify(notes),
+        JSON.stringify(old.plan),
+        JSON.stringify(old.notes),
         old.version,
       ],
     );

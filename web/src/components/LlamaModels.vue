@@ -51,8 +51,8 @@ const timer=setInterval(()=>void poll(),1000);onBeforeUnmount(()=>{epoch++;clear
 </style>
 <style scoped>
 .heading>b{flex:1;min-width:0}
-:global([data-slot=popover-content].llama-popover){width:440px;max-height:min(600px,var(--reka-popover-content-available-height));padding:0;gap:0;overflow:hidden;display:flex;flex-direction:column;font-size:12px}
+:global([data-slot=popover-content].llama-popover){width:340px;max-width:min(340px,calc(100vw - 24px));max-height:min(600px,var(--reka-popover-content-available-height));padding:0;gap:0;overflow:hidden;display:flex;flex-direction:column;font-size:12px}
 .llama-popover-heading{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--wb-line);flex:none}.llama-popover-heading>span{display:grid;gap:2px;flex:1;min-width:0}.llama-popover-heading b{font-size:13px}.llama-popover-heading button{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;color:var(--wb-secondary)}.llama-popover-heading button:hover{background:var(--wb-hover)}.llama-popover-heading button:focus-visible{outline:2px solid var(--wb-secondary);outline-offset:2px}
 .llama-popover .body{padding:12px 14px;min-height:0;overflow-y:auto}.connection input{font-size:12px}.connection small{margin:1px 0 4px}.model-row{flex-wrap:wrap}.model-row>span{flex-basis:160px}.model-row b{font-size:12px}.body .actions button{padding:5px 8px}
-@media(max-width:440px){:global([data-slot=popover-content].llama-popover){width:calc(100vw - 24px)}.model-row>span{flex-basis:130px}}
+@media(max-width:440px){:global([data-slot=popover-content].llama-popover){width:min(340px,calc(100vw - 24px))}.model-row>span{flex-basis:130px}}
 </style>

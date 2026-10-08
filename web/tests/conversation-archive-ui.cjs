@@ -8,7 +8,7 @@ app.whenReady().then(async () => {
   const runtime = JSON.parse(readFileSync(process.argv[2], 'utf8'));
   const win = new BrowserWindow({ width: 1280, height: 900, show: false, frame: false, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, backgroundThrottling: false } });
   const errors = [], checks = []; win.webContents.on('console-message', event => { if (event.level === 'error' && !/400 \(Bad Request\)/.test(event.message)) errors.push(event.message); });
-  const evaluate = source => win.webContents.executeJavaScript(source);
+  const evaluate = async source => { try { return await win.webContents.executeJavaScript(source); } catch (error) { throw Error(source + '\n' + error.message); } };
   const wait = async source => { for (let n = 0; n < 500; n++) { if (await evaluate(`Boolean(${source})`)) return; await new Promise(done => setTimeout(done, 60)); } throw Error('Timed out: ' + source + '\n' + (await evaluate('document.body.innerText')).slice(0, 8000)); };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click(); void 0`);
   const textClick = (selector, text) => evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(el=>el.textContent.trim()===${JSON.stringify(text)}).click(); void 0`);
@@ -30,8 +30,14 @@ app.whenReady().then(async () => {
   const entries = readFileSync(jsonlPath, 'utf8').trim().split('\n').map(line => JSON.parse(line));
   assert.ok(JSON.stringify(entries).includes('ORIGINAL_USER_A')); assert.ok(!JSON.stringify(entries).includes('ORIGINAL_USER_B'));
   checks.push('The export command validates its format, clears only after success and produces a real JSONL download containing the selected branch.');
-  await click('[title="任务管理"]'); await wait("document.querySelector('.task-actions-menu')"); await snapshot('export-menu');
-  const htmlPath = await downloaded(() => textClick('.task-actions-menu [role=menuitem]', '导出网页（全部分支）'));
+  await click('.page-topbar [title="任务管理"]'); await wait("document.querySelector('.task-actions-menu')"); await snapshot('export-menu');
+  await textClick('.task-actions-menu [role=menuitem]', '导出会话'); await wait("document.querySelector('.conversation-export-dialog')");
+  const htmlPath = await downloaded(() => click('.conversation-export-options button:first-child'));
+  await wait("!document.querySelector('.conversation-export-dialog')");
+  await click('.page-topbar [aria-label="导出会话"]'); await wait("document.querySelector('.conversation-export-dialog')");
+  const menuJsonl = await downloaded(() => click('.conversation-export-options button:last-child'));
+  assert.ok(readFileSync(menuJsonl, 'utf8').includes('ORIGINAL_USER_A'));
+  await wait("!document.querySelector('.conversation-export-dialog')");
   const html = readFileSync(htmlPath, 'utf8'), payload = JSON.parse(Buffer.from(/<script id="session-data" type="application\/json">([A-Za-z0-9+/=]+)<\/script>/.exec(html)[1], 'base64').toString('utf8'));
   const answerB = payload.entries.find(entry => entry.message?.content?.some?.(part => part.text === 'ORIGINAL_ANSWER_B'));
   assert.ok(answerB); assert.ok(!JSON.stringify(payload).includes('native-signature'));

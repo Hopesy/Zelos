@@ -13,7 +13,7 @@ import {executionIdentity,type RuntimeShell} from './execution-identity.js';
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell };
+export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;accountScope?:string };
 type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number };
 export class DeviceExecutionError extends HttpException {
   constructor(message: string, readonly code = "DEVICE_UNAVAILABLE") { super({ message, code }, code === "TOOL_ERROR" ? 400 : 503); }
@@ -180,7 +180,14 @@ export class DeviceExecution implements OnModuleDestroy {
   }
   async call(owner: string, input: Omit<DeviceCall, "version" | "deadline"> & { deadline?: number | null }, signal?: AbortSignal, update?: (result: any) => void) {
     signal?.throwIfAborted();
-    const target = await this.target(owner, input.workspaceId);
+    let target;
+    if(input.accountScope){
+      if(input.accountScope!==owner || input.workspaceId!==`mcp-account:${digest(owner)}` || !['mcp_request','mcp_auth','mcp_catalog','mcp_close'].includes(input.tool) || input.authorized!==true)
+        throw new DeviceExecutionError('账号连接器请求无效','TOOL_ERROR');
+      const candidates=await this.db.rows('SELECT id AS device_id FROM execution_devices WHERE owner_id=$1 AND revoked IS NULL ORDER BY last_seen DESC',[owner]);
+      target=candidates.find(device=>this.online(device.device_id));
+      if(!target)throw new DeviceExecutionError('请打开桌面版以使用本地连接器');
+    }else target = await this.target(owner, input.workspaceId);
     if (!this.online(target.device_id)) throw new DeviceExecutionError("本地执行环境未就绪，请检查本地文件夹后继续");
     const ephemeral = previewReads.has(input.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','plugin_rpc','plugin_reply','plugin_close'].includes(input.tool);
     const deadline = input.deadline === undefined ? ephemeral ? Date.now() + 30000 : null : input.deadline;
@@ -206,7 +213,7 @@ export class DeviceExecution implements OnModuleDestroy {
         if (previous.result.error) throw Object.assign(new DeviceExecutionError(previous.result.error.message, previous.result.error.code), { authChallenge: previous.result.error.authChallenge });
         return previous.result.result;
       }
-    } else if (!ephemeral) await this.db.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'started')", [call.id, owner, target.device_id, call.workspaceId, call.taskId, signature]);
+    } else if (!ephemeral) await this.db.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'started')", [call.id, owner, target.device_id, call.accountScope ? null : call.workspaceId, call.taskId, signature]);
     if (this.pending.has(call.id)) throw Error("工具调用已在进行中");
     return new Promise<any>((resolve, reject) => {
       const finish = (action: () => void) => { this.pending.get(call.id)?.cleanup(); this.pending.delete(call.id); action(); };

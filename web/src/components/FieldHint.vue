@@ -1,0 +1,6 @@
+<script setup lang="ts">
+import {TooltipProvider,TooltipRoot,TooltipTrigger,TooltipPortal,TooltipContent} from 'reka-ui';
+defineProps<{text:string;label:string}>();
+</script>
+<template><TooltipProvider :delay-duration="250"><TooltipRoot><TooltipTrigger as-child><button type="button" class="field-help" :aria-label="label"><Icon name="Info" :size="13"/></button></TooltipTrigger><TooltipPortal><TooltipContent class="field-help-tooltip" side="top" :side-offset="6" :collision-padding="12">{{text}}</TooltipContent></TooltipPortal></TooltipRoot></TooltipProvider></template>
+<style scoped>.field-help{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;border-radius:5px;color:var(--wb-tertiary);vertical-align:middle}.field-help:hover,.field-help:focus-visible{background:var(--wb-hover);color:var(--wb-text)}.field-help:focus-visible{outline:2px solid var(--wb-secondary);outline-offset:1px}:global(.field-help-tooltip){z-index:100;max-width:min(300px,calc(100vw - 32px));padding:8px 10px;border:1px solid var(--wb-line);border-radius:7px;background:var(--wb-surface);color:var(--wb-secondary);box-shadow:0 4px 16px #0002;font-size:11px;line-height:1.7;overflow-wrap:anywhere}</style>

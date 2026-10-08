@@ -28,7 +28,7 @@ const visible = computed(() =>
   ),
 );
 const projectName = (id: string | null) =>
-  id ? zelos.projects.find((p) => p.id === id)?.title || "项目" : "所有任务";
+  id ? zelos.projects.find((p) => p.id === id)?.title || "分组" : "所有任务";
 async function load() {
   const version = ++generation;
   memories.value = [];
@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <div class="memory-settings-page">
-    <header class="memory-heading"><h3>记忆与进化</h3><p>保存工作背景和偏好，让后续对话更贴合你。</p></header>
+    <header class="memory-heading"><h3>记忆</h3><p>保存工作背景和偏好，让后续对话更贴合你。</p></header>
     <div class="memory-preferences">
       <div class="memory-preference-row">
         <span class="memory-preference-icon"><Icon name="Lightbulb" :size="19" /></span>
@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
         <div class="memory-preference-copy"><b>生成记忆建议</b><p>从对话中整理建议，附带原话，由你确认后保存。</p></div>
         <Switch v-model="zelos.settings.memorySuggestions" :disabled="!zelos.authenticated" aria-label="生成记忆建议" />
       </div>
-      <p class="memory-scope-note"><Icon name="Info" :size="13" />每条记忆可用于所有任务，也可限定在指定项目。</p>
+      <p class="memory-scope-note"><Icon name="Info" :size="13" />每条记忆可用于所有任务，也可限定在指定任务分组。</p>
     </div>
     <template v-if="zelos.authenticated">
     <MemorySuggestions @saved="load" />

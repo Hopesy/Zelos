@@ -96,7 +96,7 @@ async function disconnect(item: any) {
   <div class="extension-settings">
     <div class="extension-heading">
       <div>
-        <h3>扩展服务</h3>
+        <h3>服务</h3>
         <p class="settings-hint">联网搜索已内置，可选配 Tavily；图片、语音和视频生成需配置服务。</p>
       </div>
       <Button :disabled="!zelos.authenticated || busy" @click="edit()"
@@ -119,17 +119,14 @@ async function disconnect(item: any) {
     </div>
     <div v-if="!items.length && !editing" class="extension-empty">
       <Icon name="Shapes" :size="28" />
-      <p>还没有扩展服务</p>
+      <p>还没有服务</p>
       <small>默认联网搜索、网页阅读、OCR 和 PDF 无需填写供应商密钥。</small>
     </div>
     <p class="settings-hint">
       密钥加密存储，不返回浏览器。媒体调用按供应商规则计费；填写该供应商支持的模型
       ID。
     </p>
-    <RouterLink to="/tools" class="brand" @click="zelos.settingsOpen = false"
-      >打开工具工作台 →</RouterLink
-    >
-    <Modal v-model:open="editing" :title="id ? '编辑扩展服务' : '添加扩展服务'"
+    <Modal v-model:open="editing" :title="id ? '编辑服务' : '添加服务'"
       ><form class="extension-form" @submit.prevent="save">
         <label
           >名称<Input

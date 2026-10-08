@@ -65,7 +65,7 @@ export class ConversationArchive {
     const root=await workspacePath(this.config.dataDir,`runtime/${owner}/imports`);await mkdir(root,{recursive:true});
     const directory=await mkdtemp(join(root,'upload-')),path=join(directory,'source.jsonl');
     try{const file=await open(path,'wx',0o600);try{for await(const chunk of stream)await file.writeFile(chunk);await file.sync();}finally{await file.close();}
-      const snapshot=await readSessionJsonl(path).catch(error=>{throw new BadRequestException(`无法导入 Pi 会话：${error.message}`);});
+      const snapshot=await readSessionJsonl(path).catch(error=>{throw new BadRequestException(`无法导入会话：${error.message}`);});
       return await this.import(owner,{entries:snapshot.entries,hash:snapshot.version},value);
     }finally{await rm(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
   }
@@ -184,7 +184,7 @@ export class ConversationArchiveController {
     const parsed = z.object({ idempotencyKey: z.uuid(), workspaceId: z.uuid().optional(), title: z.string().trim().min(1).max(200).optional() }).strict().safeParse(query);
     if (!parsed.success) throw new BadRequestException('导入请求无效');
     const file = await req.file({ limits: { fileSize: Infinity, files: 1, fields: 0 } });
-    if (!file) throw new BadRequestException('请选择 Pi JSONL 会话文件');
+    if (!file) throw new BadRequestException('请选择已导出的 JSONL 会话文件');
     return this.archive.importStream(req.user.id, file.file, parsed.data);
   }
 }

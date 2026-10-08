@@ -2,7 +2,11 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useZelos } from "@/stores/zelos";
-import { workScenes, type WorkScene } from "@/catalog/scenes";
+import {api} from '@/lib/api';
+import type {TaskScene} from '@/lib/task-scenes';
+type WorkScene={id:string;name:string;icon:string;color:string;description:string;deliverables:string[];examples:string[];artwork:string};
+const catalog=ref<WorkScene[]>([]);
+async function loadScenes(){const current=epoch;try{const values=await api<TaskScene[]>('/task-scenes');if(current!==epoch)return;catalog.value=values.map(s=>({id:s.id,name:s.name,icon:s.icon,color:({office:'#4a8a78',code:'#497cab',design:'#9a70a4'})[s.mode],description:s.guidance,deliverables:s.templates.slice(0,3).map(t=>t.title),examples:s.templates.slice(0,2).map(t=>t.prompt),artwork:({data:'analysis',finance:'analysis',research:'research',slides:'presentation'} as Record<string,string>)[s.id]||(s.mode==='code'?'development':s.mode==='design'?'product':'writing')}));}catch(e){if(current===epoch)error.value=(e as Error).message;}}
 import SceneArtwork from "./SceneArtwork.vue";
 const zelos = useZelos(),
   router = useRouter();
@@ -12,8 +16,8 @@ const search = ref(""),
   busy = ref(false),
   error = ref("");
 const scenes = computed(() =>
-  workScenes.filter((scene) =>
-    (scene.name + scene.description + scene.deliverables.join(" "))
+  catalog.value.filter((scene) =>
+    (search.value.trim()||['documents','finance','data','slides','research','development','web-development','web-design','branding'].includes(scene.id)) && (scene.name + scene.description + scene.deliverables.join(" "))
       .toLowerCase()
       .includes(search.value.trim().toLowerCase()),
   ),
@@ -26,8 +30,9 @@ watch(
     busy.value = false;
     selected.value = null;
     prompt.value = "";
-    error.value = "";
+    error.value = "";void loadScenes();
   },
+  {immediate:true},
 );
 onBeforeUnmount(() => epoch++);
 function open(scene: WorkScene) {
@@ -52,10 +57,10 @@ async function start() {
   error.value = "";
   try {
     const id = await zelos.createTask(
-      `${selected.value.instructions}\n\n${prompt.value.trim()}`,
+      prompt.value.trim(),
       undefined,
       [],
-      { workspaceId: zelos.composerWorkspaceId || undefined },
+      { workspaceId: zelos.composerWorkspaceId || undefined, scene:{id:selected.value.id} },
     );
     if (version !== epoch) return;
     selected.value = null;
@@ -75,6 +80,7 @@ async function start() {
     </div>
     <SearchBox v-model="search" placeholder="搜索场景或成果" />
   </div>
+  <p v-if="error&&!selected" class="form-error" role="alert">{{error}}</p>
   <div class="plugin-card-grid scene-grid">
     <button
       v-for="scene in scenes"
@@ -86,7 +92,7 @@ async function start() {
       :aria-describedby="'scene-description-' + scene.id"
       @click="open(scene)"
     >
-      <SceneArtwork :scene="scene.id" />
+      <SceneArtwork :scene="scene.artwork" />
       <span class="expert-scene-body">
         <span class="expert-scene-title"
           ><span class="expert-scene-symbol"
@@ -213,6 +219,10 @@ async function start() {
   font-size: 12px;
   line-height: 1.8;
   min-height: 44px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .expert-scene-deliverables {
   display: flex;

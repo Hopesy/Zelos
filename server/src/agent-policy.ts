@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { harnessSettingsSchema } from './harness-settings.js';
+import { harnessSettingsSchema, type HarnessSettings } from './harness-settings.js';
 
 export const agentPolicySchema = z.object({
   autoCompact: z.boolean().default(true),
@@ -14,6 +14,27 @@ export function agentPolicy(value: unknown): AgentPolicy {
 }
 
 export const defaultContextWindow = 128_000;
+/** Conversation preferences are authoritative, including when old model or
+ * workspace settings still contain overrides. Advanced settings only tune
+ * transport/backoff and retention; they cannot turn a user preference on. */
+export function conversationRuntimeSettings(policy: AgentPolicy, harness: HarnessSettings = {}, window = defaultContextWindow) {
+  return {
+    compaction: {
+      reserveTokens: Math.min(8192, Math.floor(window / 4)),
+      keepRecentTokens: Math.min(12000, Math.floor(window / 3)),
+      ...harness.compaction,
+      enabled: policy.autoCompact,
+    },
+    retry: {
+      baseDelayMs: 1000, maxAgentDelayMs: 8000, ...harness.retry,
+      enabled: policy.retries > 0, maxRetries: policy.retries,
+      provider: { timeoutMs: 120000, maxRetryDelayMs: 10000, ...harness.retry?.provider,
+        // The visible retry count owns retrying; nested provider retries would
+        // silently multiply it (and would still retry with the switch off).
+        maxRetries: 0 },
+    },
+  };
+}
 export const thinkingLevelSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
 const price = z.number().finite().min(0).max(100000);
 export const modelPriceSchema = z.object({ input: price, output: price, cacheRead: price, cacheWrite: price });

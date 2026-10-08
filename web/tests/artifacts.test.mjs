@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useArtifacts } from '../src/stores/artifacts.ts';
 import { previewRevision } from '../src/lib/preview-revision.ts';
 import { responseArtifacts } from '../src/lib/response-artifacts.ts';
-const file = (id, key = id, version = 1) => ({ id, name: 'index.ts', artifact_key: key, version, kind: 'artifact', size: 12, created: '2026-09-27', starred: false });
+const file = (id, key = id, version = 1) => ({ id, name: 'index.ts', artifact_key: key, version, kind: 'artifact', size: 12, created: '2026-09-27' });
 
 test('website preview belongs to its answer and remains available with no HTML artifact', () => {
   const turns = [{id:'first',message:{role:'assistant'},runIds:['r1']},{id:'second',message:{role:'assistant'},runIds:['r2']}];

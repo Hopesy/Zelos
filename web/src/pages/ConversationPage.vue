@@ -76,6 +76,7 @@ const showJump = scrolling.showJump;
 const artifacts = useArtifacts(),
   artifactPanel = ref<InstanceType<typeof ArtifactPanel> | null>(null),
   shareFile = ref<StoredFile | null>(null),
+  recordsOpen = ref(false),
   composer = ref<InstanceType<typeof Composer> | null>(null),
   contextPanel = ref<InstanceType<typeof AgentContextPanel> | null>(null),
   branchesPanel = ref<InstanceType<typeof ConversationBranches> | null>(null),
@@ -83,6 +84,11 @@ const artifacts = useArtifacts(),
 const artifactState = computed(() =>
   artifacts.session(String(route.params.id)),
 );
+watch(()=>[route.params.id,zelos.accountEpoch],()=>{recordsOpen.value=false;shareFile.value=null;});
+const resourceErrors=computed(()=>{
+  const latest=task.value?.events.filter(event=>event.type==='resources_ready').at(-1);
+  return latest?.data?.diagnostics?.filter((item:any)=>item.severity!=='warning')||[];
+});
 const narrowArtifactLayout = useMediaQuery("(max-width: 900px)");
 const artifactOverlay = computed(
   () =>
@@ -195,6 +201,14 @@ function openReviewFile(id: string) {
   const file = task.value?.files.find(file => file.id === id);
   if (task.value && file) artifacts.open(task.value.id, file);
 }
+let requestedArtifact = '';
+watch(() => [route.query.file, task.value?.id, task.value?.files, zelos.accountEpoch], () => {
+  const id = typeof route.query.file === 'string' ? route.query.file : '';
+  if (!id) { requestedArtifact = ''; return; }
+  const current = task.value, file = current?.files.find(file => file.id === id);
+  const key = `${zelos.accountEpoch}:${current?.id}:${id}`;
+  if (current?.id === route.params.id && file && key !== requestedArtifact) { requestedArtifact = key; artifacts.open(current.id, file); }
+}, { flush: 'post' });
 const tools = computed(() => agentTools(task.value?.events || [], task.value?.agent_state ? [task.value.agent_state] : []));
 provide(toolApprovalContext, {
   taskId: computed(() => task.value?.id || ''),
@@ -505,7 +519,7 @@ onBeforeUnmount(() => {
         >
           <Icon name="Share2" />
         </button>
-        <TaskActions v-if="task" :task="task" :context-busy="contextBusy" />
+        <TaskActions v-if="task" details :task="task" :context-busy="contextBusy" @history="branchesPanel?.show()" @resources="composer?.showResources()" @records="recordsOpen=true" />
       </header>
       <div ref="scroll" class="conversation-scroll" tabindex="0" aria-label="对话内容" @scroll.passive="scrolling.onScroll" @wheel.passive="scrolling.onWheel" @click.capture="scrolling.onClick" @keydown="scrolling.onKeydown">
         <div ref="scrollContent" class="conversation-content">
@@ -663,6 +677,7 @@ onBeforeUnmount(() => {
         class="bottom-composer"
       >
         <ExtensionWidgets :events="task.events" :run-id="task.agent_state?.runId" placement="aboveEditor" />
+        <p v-if="resourceErrors.length" class="resource-load-warning" role="status"><Icon name="CircleAlert" :size="14"/>部分工作指令或技能未能加载<button @click="composer?.showResources()">查看原因</button></p>
         <Composer
           :model="task.model"
           :thinking-level="task.thinking_level"
@@ -710,8 +725,17 @@ onBeforeUnmount(() => {
     />
   </div>
   <ArtifactShareDialog :file="shareFile" @close="shareFile = null" />
+  <Modal v-if="task&&recordsOpen" v-model:open="recordsOpen" title="执行记录">
+    <div class="conversation-records">
+      <AgentInputQueue :task-id="task.id" show-history :read-only="task.readOnly" @changed="refreshInputs"/>
+      <AgentReceiptReview :task-id="task.id" :running="running" show-history :read-only="task.readOnly" @reviewed="load(true)"/>
+      <AgentRunDetails v-for="(execution,index) in [...executions.responses.values()]" :key="index" :execution="execution" :task-id="task.readOnly?undefined:task.id" :running="false" @open-file="openReviewFile"/>
+      <p v-if="!executions.responses.size" class="muted">暂无已完成的执行记录。</p>
+    </div>
+  </Modal>
 </template>
 <style scoped>
+.resource-load-warning{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--wb-secondary);padding:6px 4px 10px}.resource-load-warning button{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
 .conversation-branch-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 18px; color: var(--wb-tertiary); font-size: 11px; }
 .conversation-branch-note button { color: var(--wb-brand); }
 .task-stop-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin: 20px 0 8px; padding: 14px 16px; border: 1px solid var(--z-border-strong, var(--wb-line)); border-radius: 12px; background: var(--wb-panel); }
@@ -790,3 +814,5 @@ onBeforeUnmount(() => {
   }
 }
 </style>
+
+<style scoped>.conversation-records{max-height:65dvh;overflow:auto}</style>

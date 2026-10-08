@@ -32,7 +32,7 @@ function title(group: Group) {
   return group.id === 'legacy' ? '早期任务各自保存文件，尚未归入工作空间' : [group.name, group.workspace?.execution_target === 'desktop' ? '本地文件夹' : '云端工作空间', paths.value[group.id]].filter(Boolean).join('\n');
 }
 function create(group: Group) {
-  if (zelos.startNewChat(group.id)) router.push('/');
+  if (zelos.startNewChat(group.id)) router.push(group.workspace?.execution_target === 'desktop' ? '/' : '/cloud');
 }
 const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(space => space.id === group.id) && canUseWorkspace(group.workspace);
 </script>

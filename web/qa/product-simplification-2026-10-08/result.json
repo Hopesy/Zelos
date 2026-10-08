@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "Model defaults remain concise and developer parameters still save.",
+    "One connector management entry and a compact optional advanced form.",
+    "Install and developer resource rules are available without occupying the extension list.",
+    "Workspace details save instructions through the versioned API.",
+    "A shortcut adds to the current draft without leaving the conversation.",
+    "The file page, sidebar entries and workspace/project file tabs are removed; old links return to the home page.",
+    "Completed queues and receipts move to history while resource errors retain an actionable notice.",
+    "Skills and MCP selections append to the current conversation draft.",
+    "Searching an artifact opens its real preview inside the owning conversation, without a standalone file page."
+  ],
+  "errors": []
+}

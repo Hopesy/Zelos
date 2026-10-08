@@ -1,4 +1,9 @@
 import type { ExecutionStatus } from '../desktop';
+import type { Task, Workspace } from '../stores/zelos';
+export function taskExecutionTarget(task: Task, workspaces: Workspace[]) {
+  const workspace = task.workspace || workspaces.find(space => space.id === task.workspace_id);
+  return workspace ? workspace.execution_target === 'desktop' ? 'desktop' : 'cloud' : task.workspace_id ? undefined : 'cloud';
+}
 type WorkspaceState = { id?: string; archived_at?: string | null; deleted_at?: string | null; execution_target?: string; device_id?: string | null; online?: boolean };
 export function workspaceState(space: WorkspaceState) {
   return space.deleted_at ? '回收站' : space.archived_at ? '已归档' : '使用中';

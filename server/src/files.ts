@@ -18,7 +18,7 @@ import { DeviceExecution } from "./device-execution.js";
 import { z } from "zod";
 
 export const fileColumns =
-  "id,project_id,task_id,name,size,mime,kind,starred,created,search_status,search_error,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id";
+  "id,project_id,task_id,name,size,mime,kind,created,search_status,search_error,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id";
 @Injectable()
 export class FilesService {
   constructor(
@@ -30,7 +30,7 @@ export class FilesService {
   ) {}
   list(owner: string) {
     return this.db.rows(
-      `SELECT ${fileColumns} FROM files WHERE ${resourceAccess("files", "$1")} ORDER BY created DESC`,
+      `SELECT ${fileColumns},COALESCE(execution_workspace_id,(SELECT workspace_id FROM tasks WHERE tasks.id=files.task_id AND tasks.owner_id=$1)) AS workspace_id FROM files WHERE ${resourceAccess("files", "$1")} ORDER BY created DESC`,
       [owner],
     );
   }
@@ -157,35 +157,6 @@ export class FilesService {
     } catch { /* Historical versions and removed workspace files use the saved snapshot. */ }
     return result;
   }
-  async update(
-    owner: string,
-    id: string,
-    value: { content?: string; starred?: boolean; name?: string },
-  ) {
-    const file = await this.get(owner, id, true);
-    if (value.content !== undefined) {
-      if (file.kind !== "document")
-        throw new BadRequestException("只有知识库文档可以编辑");
-      const buffer = Buffer.from(value.content);
-      if (buffer.length > 2 * 1024 * 1024)
-        throw new BadRequestException("文档不能超过 2 MB");
-      await writeFile(file.path, buffer);
-      file.size = buffer.length;
-      file.content_hash = createHash("sha256").update(buffer).digest("hex");
-    }
-    return this.db.one(
-      `UPDATE files SET starred=$3,name=$4,size=$5,content_hash=$7,search_revision=search_revision+CASE WHEN $6 THEN 1 ELSE 0 END,search_text=CASE WHEN $6 THEN '' ELSE search_text END,search_status=CASE WHEN $6 THEN 'pending' ELSE search_status END,search_error=CASE WHEN $6 THEN NULL ELSE search_error END WHERE id=$1 AND owner_id=$2 RETURNING ${fileColumns}`,
-      [
-        id,
-        file.owner_id,
-        value.starred ?? file.starred,
-        value.name ?? file.name,
-        file.size,
-        !file.device_id && (value.content !== undefined || value.name !== undefined),
-        file.content_hash,
-      ],
-    );
-  }
   async remove(owner: string, id: string) {
     const file = await this.get(owner, id, true);
     await this.db.query("DELETE FROM files WHERE id=$1 AND owner_id=$2", [
@@ -195,10 +166,5 @@ export class FilesService {
     if (!file.device_id) await rm(file.path, { force: true });
     else await rm(resolve(this.config.dataDir, "local-previews", file.id), { force: true });
     return { ok: true };
-  }
-  async reindex(owner: string, id: string) {
-    const file = await this.get(owner, id, true);
-    if (file.device_id) throw new BadRequestException("本机成果不自动上传建立云端索引");
-    return this.db.one(`UPDATE files SET search_revision=search_revision+1,search_text='',search_status='pending',search_error=NULL WHERE id=$1 RETURNING ${fileColumns}`, [id]);
   }
 }

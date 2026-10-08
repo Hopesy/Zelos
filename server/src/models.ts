@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  ConflictException,
+  NotFoundException,
   HttpException,
   Inject,
   Injectable,
@@ -107,6 +109,14 @@ export class ModelsService {
       hasApiKey: Boolean(apiKey),
       headerNames: Object.keys(headers || {}),
     };
+  }
+  async revealKey(user:string,value:{provider:string;baseUrl:string}) {
+    const row=await this.db.one('SELECT provider,base_url,api_key,account_provider FROM models WHERE user_id=$1',[user]);
+    // Only the account's saved custom key can be revealed. Instance defaults
+    // and OAuth credentials are never returned by this endpoint.
+    if(!row?.api_key||row.account_provider)throw new NotFoundException('当前账号没有保存自定义 API Key');
+    if(row.provider!==value.provider||row.base_url.replace(/\/+$/,'')!==value.baseUrl.replace(/\/+$/,''))throw new ConflictException('连接配置已变化，请刷新后查看密钥');
+    return {apiKey:this.config.decrypt(row.api_key)};
   }
   async require(user: string, selectedModel?: string | null, thinkingLevel?: ModelOptions['thinkingLevel'] | null,provider?:string|null,taskId?:string) {
     const config = await this.resolve(user);

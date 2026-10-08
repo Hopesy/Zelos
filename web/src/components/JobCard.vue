@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { post, statusLabel, formatDate, downloadUrl } from "@/lib/api";
-import DocumentDialog from "./DocumentDialog.vue";
+import ArtifactPreview from "./artifacts/ArtifactPreview.vue";
 const props = defineProps<{ job: any; expanded?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const busy = ref(false),
@@ -131,11 +131,12 @@ async function act(command: string, allowResubmit = false) {
       </div>
     </div>
   </details>
-  <DocumentDialog
+  <Modal
     :open="!!preview"
-    :file="preview"
+    :title="preview?.name || '成果预览'"
+    class="job-preview-dialog"
     @update:open="!$event && (preview = null)"
-  />
+  ><ArtifactPreview v-if="preview" :file="preview" /></Modal>
   <Modal
     v-model:open="confirm"
     title="重新请求生成"
@@ -149,6 +150,7 @@ async function act(command: string, allowResubmit = false) {
   >
 </template>
 <style scoped>
+:global(.job-preview-dialog) { width: min(900px, calc(100vw - 24px)); max-width: min(900px, calc(100vw - 24px)) !important; max-height: calc(100dvh - 24px); overflow: auto; }
 .job-output img,
 .job-output video {
   display: block;

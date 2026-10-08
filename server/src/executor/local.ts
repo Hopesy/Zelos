@@ -80,6 +80,14 @@ export class LocalExecutor {
     if (![1, 2].includes(call.version) || !/^[a-f0-9-]{16,80}$/i.test(call.id) || !/^[a-f0-9-]{16,80}$/i.test(call.taskId) || !validExecutionDeadline(call.deadline) || call.version === 1 && call.deadline === null) throw Error("Invalid execution envelope");
     if(call.runtimeShell){if(call.tool!=='bash')throw Error('Shell 配置仅适用于 Bash 工具');call.runtimeShell=runtimeShellSchema.parse(call.runtimeShell);}
     const signature = executionIdentity(call);
+    let accountGrant: LocalGrant | undefined;
+    if(call.accountScope){
+      if(!/^[a-f0-9-]{36}$/i.test(call.accountScope) || call.workspaceId!==`mcp-account:${sha(call.accountScope)}` || !['mcp_request','mcp_auth','mcp_catalog','mcp_close'].includes(call.tool) || call.authorized!==true)
+        throw Error('账号连接器请求无效');
+      const root=join(this.stateDir,'connectors',sha(call.accountScope));
+      await mkdir(root,{recursive:true});
+      accountGrant={id:call.workspaceId,root,name:'连接器'};
+    }
     if (call.tool === 'command_log') {
       if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error('命令日志读取请求过多'); }
       try {
@@ -96,9 +104,11 @@ export class LocalExecutor {
       finally { this.previewReadCount--; }
     }
     if (call.tool === "mcp_close") {
-      if (!this.grants.has(call.workspaceId)) throw Error("本机目录授权已撤销");
+      if (!accountGrant && !this.grants.has(call.workspaceId)) throw Error("本机目录授权已撤销");
       const prefix = `${call.workspaceId}:`;
-      await this.mcp.closeMatching(key => key.startsWith(prefix) && (typeof call.args?.serverId === "string" ? key.startsWith(`${prefix}${call.args.serverId}:`) : key.endsWith(`:${call.taskId}`)));
+      await this.mcp.closeMatching(key => key.startsWith(prefix)
+        && (typeof call.args?.serverId !== "string" || key.startsWith(`${prefix}${call.args.serverId}:`))
+        && (typeof call.args?.serverId === "string" && call.args?.taskOnly !== true || key.endsWith(`:${call.taskId}`)));
       return { digest: signature, status: "completed", result: text("MCP 会话已关闭") };
     }
     const ephemeral = previewReads.has(call.tool) || ['mcp_auth', 'mcp_catalog', 'workspace_context'].includes(call.tool);
@@ -169,7 +179,7 @@ export class LocalExecutor {
       try {
         if (call.deadline !== null && Date.now() >= call.deadline) controller.abort();
         controller.signal.throwIfAborted();
-        const grant = this.grants.get(call.workspaceId);
+        const grant = accountGrant || this.grants.get(call.workspaceId);
         if (!grant) throw Error("此工作空间尚未在本机授权或授权已撤销");
         await persist({ digest: signature, status: "started" });
         const result = await this.invoke(call, grant, controller.signal, update, () => { effectStarted = true; });
@@ -208,7 +218,7 @@ export class LocalExecutor {
   }
   private async invoke(call: DeviceCall, grant: LocalGrant, signal: AbortSignal, update: (value: any) => void, markEffect: () => void) {
     const root = await realpath(grant.root), args = { ...call.args };
-    if(['plugin_install','plugin_remove','plugin_rpc'].includes(call.tool)){markEffect();return this.plugins.execute(call,root,signal,update);}
+    if(['plugin_install','plugin_remove','plugin_rpc','plugin_export'].includes(call.tool)){markEffect();return this.plugins.execute(call,root,signal,update);}
     if(call.tool==='file_checkpoint'){
       if(call.authorized!==true)throw Error('文件检查点操作尚未授权');
       await this.path(grant,'.');
@@ -244,7 +254,7 @@ export class LocalExecutor {
       const command = `MCP：${String(args.name).slice(0, 60)}\n${action}\n${connection.transport === "stdio" ? `启动程序：${connection.command}\n参数：${JSON.stringify(connection.args)}` : `地址：${connection.url}`}`;
       if (!await this.approve({ ...call, args: { command } }, grant, signal)) throw Error("用户拒绝本次 MCP 操作，不能绕过许可重试");
       signal.throwIfAborted();
-      if (this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
+      if (!call.accountScope && this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
       if (operation.action === "call") markEffect();
       try { return await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || '']))); }
       catch (error: any) { throw Object.assign(Error(redactMcp(String(error.message), connection, [args.accessToken || ''])), { code: error.code, authChallenge: error.authChallenge }); }

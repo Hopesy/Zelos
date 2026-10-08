@@ -52,7 +52,7 @@ export interface Schedule {
   syncBot?: boolean;
 }
 export type PermissionMode = "default" | "full" | "plan";
-export interface Workspace { pinned_at?: string | null; id: string; name: string; is_default?: boolean; created: string; updated?: string; version?: number; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean; archived_at?: string | null; deleted_at?: string | null; task_count?: number; active_tasks?: number; active_jobs?: number; schedule_count?: number; enabled_schedules?: number }
+export interface Workspace { instructions?: string; pinned_at?: string | null; id: string; name: string; is_default?: boolean; created: string; updated?: string; version?: number; execution_target?: "cloud" | "desktop"; device_id?: string | null; online?: boolean; archived_at?: string | null; deleted_at?: string | null; task_count?: number; active_tasks?: number; active_jobs?: number; schedule_count?: number; enabled_schedules?: number }
 export interface PlanItem {
   id: string;
   title: string;
@@ -71,6 +71,7 @@ export interface Project {
   created: string;
 }
 export interface StoredFile {
+  workspace_id?: string | null;
   device_id?: string | null;
   execution_workspace_id?: string | null;
   relative_path?: string | null;
@@ -83,7 +84,6 @@ export interface StoredFile {
   name: string;
   size: number;
   kind: string;
-  starred: boolean;
   created: string;
   project_id?: string;
   task_id?: string;
@@ -158,10 +158,13 @@ export const useZelos = defineStore("zelos", {
     projects: [] as Project[],
     workspaces: [] as Workspace[],
     composerWorkspaceId: "",
+    cloudWorkspaceId: "",
+    cloudDraftKey: 0,
     accountEpoch: 0,
     workspaceRequest: 0,
     executionStatus: null as ExecutionStatus | null,
     composerDraftKey: 0,
+    composerRequest: null as { owner:string; taskId:string|null; text:string; files:string[] } | null,
     schedules: [] as Schedule[],
     files: [] as StoredFile[],
     userSkills: [] as Skill[],
@@ -254,9 +257,11 @@ export const useZelos = defineStore("zelos", {
     },
     acceptUser(user: User) {
       this.accountEpoch++;
+      this.composerRequest = null;
       this.user = user;
       this.authenticated = true;
       this.composerWorkspaceId = '';
+      this.cloudWorkspaceId = '';
       this.executionStatus = null;
       this.settings = {
         ...structuredClone(defaults),
@@ -271,11 +276,13 @@ export const useZelos = defineStore("zelos", {
         theme: user.settings.theme === "dark" ? "dark" : "light",
         nickname: user.name,
       };
+      if (!['office', 'code', 'design'].includes(this.settings.scene)) this.settings.scene = 'office';
       this.favorites = user.settings.favorites || [];
       void this.connectDesktop();
     },
     clearAccount() {
       this.accountEpoch++;
+      this.composerRequest = null;
       this.executionStatus = null;
       if (typeof window !== "undefined") void window.zelosDesktop?.execution?.disconnect().catch(() => {});
       this.authenticated = false;
@@ -284,6 +291,8 @@ export const useZelos = defineStore("zelos", {
       this.projects = [];
       this.workspaces = [];
       this.composerWorkspaceId = "";
+      this.cloudWorkspaceId = "";
+      this.cloudDraftKey++;
       this.composerDraftKey++;
       this.schedules = [];
       this.files = [];
@@ -529,7 +538,7 @@ export const useZelos = defineStore("zelos", {
       prompt: string,
       projectId?: string,
       fileIds: string[] = [],
-      options: { workspaceId?: string; permissionMode?: PermissionMode; scene?: SceneSelection; model?: string; thinkingLevel?: string } = {},
+      options: { workspaceId?: string; executionTarget?: 'cloud'; permissionMode?: PermissionMode; scene?: SceneSelection; model?: string; thinkingLevel?: string } = {},
     ) {
       const userId = this.user?.id;
       const workspaceId = options.workspaceId || this.workspaces.find(space => space.is_default)?.id;
@@ -560,6 +569,14 @@ export const useZelos = defineStore("zelos", {
       this.mobileNavOpen = false;
       return true;
     },
+    requestNewCloudTask() {
+      if (!this.requireLogin()) return false;
+      this.settingsOpen = false;
+      this.searchOpen = false;
+      this.cloudDraftKey++;
+      this.mobileNavOpen = false;
+      return true;
+    },
     startNewChat(workspaceId: string) {
       if (!this.requireLogin()) return false;
       const workspace = this.workspaces.find(space => space.id === workspaceId);
@@ -567,8 +584,13 @@ export const useZelos = defineStore("zelos", {
         this.notify("该工作空间不可用，请重新选择");
         return false;
       }
-      this.setComposerWorkspace(workspaceId);
-      this.composerDraftKey++;
+      if (workspace.execution_target === 'desktop') {
+        this.setComposerWorkspace(workspaceId);
+        this.composerDraftKey++;
+      } else {
+        this.cloudWorkspaceId = workspaceId;
+        this.cloudDraftKey++;
+      }
       this.mobileNavOpen = false;
       return true;
     },

@@ -2,7 +2,6 @@
 import { computed, ref } from "vue";
 import McpSettings from "@/components/McpSettings.vue";
 import {
-  catalogDate,
   connectorCatalog,
   matchesCatalog,
   type ConnectorCatalogItem,
@@ -97,15 +96,6 @@ function configure(item?: ConnectorCatalogItem) {
       title="没有找到相关连接器"
       description="换个关键词，或添加自定义 MCP 服务"
     />
-    <p class="plugin-source">
-      目录来源：<a
-        href="https://chatgpt.com/plugins"
-        target="_blank"
-        rel="noopener noreferrer"
-        >ChatGPT</a
-      >
-      · {{ catalogDate }}。连接器需在 Zelos 单独配置。
-    </p>
   </template>
   <McpSettings
     v-show="view === 'mine'"
@@ -123,18 +113,12 @@ function configure(item?: ConnectorCatalogItem) {
       ><div class="plugin-detail-meta">
         <span class="plugin-icon" :style="{ color: selected.color }"
           ><Icon :name="selected.icon" :size="26" /></span
-        ><span>{{ selected.category }} · ChatGPT 目录</span>
+        ><span>{{ selected.category }}</span>
       </div>
       <p class="plugin-detail-description">{{ selected.description }}</p>
       <p class="plugin-detail-description">{{ selected.setup }}</p>
       <div class="modal-actions">
-        <a
-          :href="selected.docs"
-          class="text-link"
-          target="_blank"
-          rel="noopener noreferrer"
-          >查看来源<Icon name="ExternalLink" :size="13" /></a
-        ><Button @click="configure(selected)">配置 MCP 连接</Button>
+        <Button @click="configure(selected)">配置 MCP 连接</Button>
       </div></template
     >
   </Modal>

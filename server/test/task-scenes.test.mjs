@@ -42,8 +42,9 @@ test('selected scene reaches actual model requests and survives a follow-up', {t
   try {
     const registration=await api('POST','/auth/register',{email:'runtime@scenes.test',password:randomUUID(),name:'Runtime'});cookie=registration.cookies.map(c=>c.name+'='+c.value).join('; ');
     for(const [name,enabled] of [['documents',true],['pdf',false]])await db.query('INSERT INTO skills(id,owner_id,name,instructions,kind,enabled) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),registration.json().id,name,'Fixture '+name,'skill',enabled]);
-    const created=await api('POST','/tasks',{prompt:'只解释排版，不生成任何文件。',scene:{id:'documents',templateId:'markdown-pdf'}});assert.equal(created.statusCode,201,created.body);
+    const created=await api('POST','/tasks',{prompt:'只解释排版，不生成任何文件。',executionTarget:'cloud',scene:{id:'documents',templateId:'markdown-pdf'}});assert.equal(created.statusCode,201,created.body);
     let task=await completed(created.json().id);assert.equal(task.status,'completed',task.error);
+    assert.equal(task.workspace.execution_target,'cloud');
     const system=JSON.stringify(seen[0].messages.filter(m=>['system','developer'].includes(m.role)));
     assert.match(system,/用户选择的工作场景：文档处理/);assert.match(system,/参考模板：MD 转 PDF/);assert.match(system,/可用技能：documents/);assert.doesNotMatch(system,/可用技能：[^。]*pdf/);
     assert.ok(seen[0].messages.some(m=>m.role==='user'&&JSON.stringify(m.content).includes('只解释排版')));
@@ -85,6 +86,19 @@ test('task API preserves selected scene and edited text with account-scoped skil
     assert.equal((await api('GET','/tasks/'+task.id)).json().scene_context.id,'documents');
     for(const scene of [{id:'missing'},{id:'documents',templateId:'dcf'},{id:'documents',guidance:'untrusted'}])assert.equal((await api('POST','/tasks',{prompt:'test',scene})).statusCode,400);
     const plain=(await api('POST','/tasks',{prompt:'普通任务'})).json();assert.equal(plain.scene_context,null);
+    const cloud=await api('POST','/tasks',{prompt:'完整云端任务',executionTarget:'cloud'});
+    assert.equal(cloud.statusCode,201,cloud.body);
+    const workspace=(await api('GET','/workspaces/'+cloud.json().workspace_id)).json();
+    assert.equal(workspace.execution_target,'cloud');
+    const localId=randomUUID();
+    await db.query("INSERT INTO workspace_catalog(id,owner_id,name,execution_target) VALUES($1,$2,'本地项目','desktop')",[localId,owner.id]);
+    const rejected=await api('POST','/tasks',{prompt:'不能回退到本地',workspaceId:localId,executionTarget:'cloud'});
+    assert.equal(rejected.statusCode,400);
+    assert.match(rejected.json().message,/云端助手只能在云端工作空间/);
+    const explicit=await api('POST','/tasks',{prompt:'指定云端空间',workspaceId:workspace.id,executionTarget:'cloud'});
+    assert.equal(explicit.statusCode,201,explicit.body);assert.equal(explicit.json().workspace_id,workspace.id);
+    const foreignSpace=(await api('GET','/workspaces',undefined,other.cookies.map(c=>c.name+'='+c.value).join('; '))).json()[0];
+    assert.equal((await api('POST','/tasks',{prompt:'无权使用的空间',workspaceId:foreignSpace.id,executionTarget:'cloud'})).statusCode,404);
     const unchanged=await db.rows('SELECT name,enabled FROM skills WHERE owner_id=$1 ORDER BY name',[owner.id]);assert.deepEqual(unchanged,[{name:'documents',enabled:true},{name:'pdf',enabled:false}]);
   } finally {await app.close();const path=relative(resolve(tmpdir()),resolve(directory));if(path.startsWith('zelos-scenes-')&&!path.startsWith('..')&&!isAbsolute(path))await rm(directory,{recursive:true,force:true});}
 });

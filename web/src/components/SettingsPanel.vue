@@ -8,18 +8,16 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useZelos } from "@/stores/zelos";
-import { asset } from "@/lib/assets";
 import UsageSettings from "./UsageSettings.vue";
 import ServiceSettings from "./ServiceSettings.vue";
-import McpSettings from "./McpSettings.vue";
 import ModelSettings from "./ModelSettings.vue";
 import AgentSettings from "./AgentSettings.vue";
 import MemorySettings from "./MemorySettings.vue";
+import AboutSettings from "./AboutSettings.vue";
 import GeneralSettings from "./GeneralSettings.vue";
 import SecuritySettings from "./SecuritySettings.vue";
 import PersonalizationSettings from "./PersonalizationSettings.vue";
 import ProfileSettings from "./ProfileSettings.vue";
-import SettingRow from "./SettingRow.vue";
 const props = defineProps<{ standalone?: boolean }>(),
   zelos = useZelos(),
   router = useRouter();
@@ -41,11 +39,10 @@ const groups = [
     title: "功能",
     items: [
       ["personalization", "User", "个性化"],
-      ["memory", "Lightbulb", "记忆与进化"],
-      ["agents", "Bot", "智能体"],
+      ["memory", "Lightbulb", "记忆"],
+      ["agents", "MessagesSquare", "对话"],
       ["models", "Package", "模型"],
-      ["services", "Shapes", "扩展服务"],
-      ["mcp", "Network", "MCP 工具"],
+      ["services", "Shapes", "服务"],
     ],
   },
   {
@@ -176,35 +173,12 @@ function close() {
         <MemorySettings v-else-if="zelos.settingsTab === 'memory'" />
         <AgentSettings v-else-if="zelos.settingsTab === 'agents'" />
         <ServiceSettings v-else-if="zelos.settingsTab === 'services'" />
-        <McpSettings v-else-if="zelos.settingsTab === 'mcp'" />
+        <div v-else-if="zelos.settingsTab === 'mcp'" class="settings-card"><p>连接器统一在插件中管理。</p><Button @click="zelos.settingsOpen=false;router.push('/market/connectors')">管理连接器</Button></div>
         <ModelSettings v-else-if="zelos.settingsTab === 'models'" :task-id="taskId" />
         <SecuritySettings v-else-if="zelos.settingsTab === 'security'" />
         <ProfileSettings v-else-if="zelos.settingsTab === 'profile'" @navigate="selectTab" />
         <UsageSettings v-else-if="zelos.settingsTab === 'plan'" />
-        <template v-else-if="zelos.settingsTab === 'about'"
-          ><div class="about-app">
-            <img :src="asset('zelos-logo')" alt="Zelos" />
-            <h1>Zelos</h1>
-            <p>0.1.0</p>
-            <p>你的 AI 工作伙伴</p>
-          </div>
-          <div class="settings-card">
-            <SettingRow title="任务引擎" description="Pi SDK · MIT License"
-              ><a
-                href="https://github.com/earendil-works/pi"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-link"
-                >查看开源项目</a
-              ></SettingRow
-            ><SettingRow title="服务状态"
-              ><span :class="zelos.connectionError ? 'form-error' : 'brand'">{{
-                zelos.connectionError ? "连接异常" : "服务已连接"
-              }}</span></SettingRow
-            >
-          </div>
-          <p class="copyright">Zelos · Your AI workspace</p></template
-        >
+        <AboutSettings v-else-if="zelos.settingsTab === 'about'" />
         <button
           v-if="
             zelos.authenticated &&

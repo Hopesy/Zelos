@@ -11,6 +11,7 @@ COPY sandbox/command.mjs ./command.mjs
 COPY sandbox/preview-fetch.mjs ./preview-fetch.mjs
 COPY server/src/plugin-worker.mjs ./plugin-worker.mjs
 COPY server/src/plugin-install-worker.mjs ./plugin-install-worker.mjs
+COPY server/src/plugin-bundle.mjs ./plugin-bundle.mjs
 COPY server/src/plugin-session-state.mjs ./plugin-session-state.mjs
 COPY server/src/plugin-event-stream.mjs ./plugin-event-stream.mjs
 COPY server/src/plugin-fetch-worker.mjs ./plugin-fetch-worker.mjs

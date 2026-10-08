@@ -16,6 +16,7 @@ const props = defineProps<{
   disabled?: boolean;
   locked?: boolean;
   workspace?: Workspace | null;
+  cloudOnly?: boolean;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [value: string];
@@ -47,7 +48,7 @@ async function localFolder() {
 const selected = computed(() =>
   zelos.workspaces.find((space) => space.id === props.modelValue) || props.workspace,
 );
-const label = computed(() => selected.value?.name || (props.modelValue ? '工作空间不可用' : props.locked ? '历史任务空间' : '选择工作空间'));
+const label = computed(() => selected.value?.name || (props.modelValue ? '工作空间不可用' : props.locked ? '历史任务空间' : props.cloudOnly ? '选择云端空间' : '选择工作空间'));
 watch(() => [props.open, selected.value?.execution_target, zelos.user?.id], async () => {
   const version = ++capabilityVersion;
   cloudUnavailable.value = "";
@@ -62,7 +63,7 @@ const unavailable = computed(() => selected.value && !canUseWorkspace(selected.v
 const spaceTitle = (space?: Workspace | null) => space ? [space.name, space.execution_target === 'desktop' ? '本机目录' : '云端工作空间', localPaths.value[space.id]].filter(Boolean).join('\n') : label.value;
 const filtered = computed(() =>
   zelos.workspaces.filter((space) =>
-    canUseWorkspace(space) && space.name
+    canUseWorkspace(space) && (!props.cloudOnly || space.execution_target !== 'desktop') && space.name
       .toLocaleLowerCase()
       .includes(query.value.trim().toLocaleLowerCase()),
   ).sort((a,b) => Number(!!b.is_default) - Number(!!a.is_default)),
@@ -94,6 +95,7 @@ watch(
 async function select(value: string) {
   if (busy.value) return;
   const space = zelos.workspaces.find(space => space.id === value);
+  if (!space || !canUseWorkspace(space) || props.cloudOnly && space.execution_target === 'desktop') return;
   if (desktop && needsLocalFolder(space, zelos.executionStatus)) {
     emit('update:open', false); busy.value = true;
     try { if (!await zelos.chooseLocalWorkspace(value)) return; }
@@ -107,7 +109,7 @@ function create() {
   emit("update:open", false);
   if (props.disabled || props.locked || busy.value || !zelos.requireLogin()) return;
   name.value = "";
-  creationTarget.value = desktop?.createWorkspace && selected.value?.execution_target === 'desktop' ? 'desktop' : 'cloud';
+  creationTarget.value = !props.cloudOnly && desktop?.createWorkspace && selected.value?.execution_target === 'desktop' ? 'desktop' : 'cloud';
   error.value = "";
   dialog.value = true;
 }
@@ -117,7 +119,7 @@ async function save() {
   busy.value = true;
   error.value = "";
   try {
-    const workspace = creationTarget.value === 'desktop'
+    const workspace = !props.cloudOnly && creationTarget.value === 'desktop'
       ? await zelos.chooseLocalWorkspace(undefined, name.value.trim())
       : await post<Workspace>("/workspaces", { name: name.value.trim() });
     if (owner !== zelos.user?.id) return;
@@ -210,9 +212,9 @@ async function save() {
         </div>
         <div class="composer-menu-divider" />
         <button type="button" class="composer-menu-item" :disabled="busy" @click="create">
-          <Icon name="Plus" :size="16" />新建工作空间
+          <Icon name="Plus" :size="16" />{{ cloudOnly ? '新建云端空间' : '新建工作空间' }}
         </button>
-        <button v-if="desktop" type="button" class="composer-menu-item" :disabled="busy" @click="localFolder">
+        <button v-if="desktop && !cloudOnly" type="button" class="composer-menu-item" :disabled="busy" @click="localFolder">
           <Icon name="Folder" :size="16" />打开本地文件夹
         </button>
       </template>
@@ -223,12 +225,12 @@ async function save() {
   </Popover>
   <Modal
     :open="dialog"
-    title="新建工作空间"
-    description="选择云端或本地空间，在不同任务间复用文件。"
+    :title="cloudOnly ? '新建云端空间' : '新建工作空间'"
+    :description="cloudOnly ? '在不同云端任务之间复用文件。' : '选择云端或本地空间，在不同任务间复用文件。'"
     @update:open="!busy && (dialog = $event)"
   >
     <form class="workspace-create-form" @submit.prevent="save">
-      <label v-if="desktop?.createWorkspace" class="field-label">保存位置<AppSelect v-model="creationTarget" aria-label="保存位置" :disabled="busy" :options="[{value:'cloud',label:'云端空间'},{value:'desktop',label:'本地空间 · 使用默认存储位置'}]" /></label>
+      <label v-if="desktop?.createWorkspace && !cloudOnly" class="field-label">保存位置<AppSelect v-model="creationTarget" aria-label="保存位置" :disabled="busy" :options="[{value:'cloud',label:'云端空间'},{value:'desktop',label:'本地空间 · 使用默认存储位置'}]" /></label>
       <label class="field-label"
         >工作空间名称<Input
           v-model="name"

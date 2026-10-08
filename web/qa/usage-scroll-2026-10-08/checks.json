@@ -1,0 +1,243 @@
+{
+  "checks": [
+    "Usage content has one vertical scroller; heading, filters and pagination remain fixed in desktop/narrow modal and standalone layouts. Wide tables scroll horizontally within their own bounds, pagination reaches the seven-record final page, and model statistics hide pagination."
+  ],
+  "errors": [],
+  "start": {
+    "content": {
+      "top": 117.5,
+      "bottom": 747.5,
+      "left": 376.5,
+      "right": 1061.5,
+      "width": 685,
+      "height": 630,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "hidden",
+      "overflowY": "hidden"
+    },
+    "heading": {
+      "top": 117.5,
+      "bottom": 159.484375,
+      "left": 376.5,
+      "right": 1061.5,
+      "width": 685,
+      "height": 41.984375,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "filters": {
+      "top": 169.484375,
+      "bottom": 199.484375,
+      "left": 376.5,
+      "right": 1061.5,
+      "width": 685,
+      "height": 30,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "pagination": {
+      "top": 698.5,
+      "bottom": 747.5,
+      "left": 376.5,
+      "right": 1061.5,
+      "width": 685,
+      "height": 49,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "tables": [
+      {
+        "top": 717.46875,
+        "bottom": 1356.203125,
+        "left": 392.5,
+        "right": 1041.5,
+        "width": 649,
+        "height": 638.734375,
+        "scrollX": 0,
+        "scrollY": 0,
+        "overflowX": "auto",
+        "overflowY": "hidden"
+      }
+    ],
+    "scrollables": [
+      {
+        "class": "usage-scroll",
+        "top": 209.484375,
+        "bottom": 698.5,
+        "left": 376.5,
+        "right": 1061.5,
+        "width": 685,
+        "height": 489.015625,
+        "scrollX": 0,
+        "scrollY": 676,
+        "overflowX": "hidden",
+        "overflowY": "auto"
+      }
+    ]
+  },
+  "bottom": {
+    "content": {
+      "top": 117.5,
+      "bottom": 747.5,
+      "left": 376.5,
+      "right": 1061.5,
+      "width": 685,
+      "height": 630,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "hidden",
+      "overflowY": "hidden"
+    },
+    "heading": {
+      "top": 117.5,
+      "bottom": 159.484375,
+      "left": 376.5,
+      "right": 1061.5,
+      "width": 685,
+      "height": 41.984375,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "filters": {
+      "top": 169.484375,
+      "bottom": 199.484375,
+      "left": 376.5,
+      "right": 1061.5,
+      "width": 685,
+      "height": 30,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "pagination": {
+      "top": 698.5,
+      "bottom": 747.5,
+      "left": 376.5,
+      "right": 1061.5,
+      "width": 685,
+      "height": 49,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "tables": [
+      {
+        "top": 41.46875,
+        "bottom": 680.203125,
+        "left": 392.5,
+        "right": 1041.5,
+        "width": 649,
+        "height": 638.734375,
+        "scrollX": 0,
+        "scrollY": 0,
+        "overflowX": "auto",
+        "overflowY": "hidden"
+      }
+    ],
+    "scrollables": [
+      {
+        "class": "usage-scroll",
+        "top": 209.484375,
+        "bottom": 698.5,
+        "left": 376.5,
+        "right": 1061.5,
+        "width": 685,
+        "height": 489.015625,
+        "scrollX": 0,
+        "scrollY": 676,
+        "overflowX": "hidden",
+        "overflowY": "auto"
+      }
+    ]
+  },
+  "narrow": {
+    "content": {
+      "top": 159.5,
+      "bottom": 789.5,
+      "left": 143,
+      "right": 419,
+      "width": 276,
+      "height": 630,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "hidden",
+      "overflowY": "hidden"
+    },
+    "heading": {
+      "top": 159.5,
+      "bottom": 243.484375,
+      "left": 143,
+      "right": 419,
+      "width": 276,
+      "height": 83.984375,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "filters": {
+      "top": 253.484375,
+      "bottom": 319.484375,
+      "left": 143,
+      "right": 419,
+      "width": 276,
+      "height": 66,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "pagination": {
+      "top": 740.5,
+      "bottom": 789.5,
+      "left": 143,
+      "right": 419,
+      "width": 276,
+      "height": 49,
+      "scrollX": 0,
+      "scrollY": 0,
+      "overflowX": "visible",
+      "overflowY": "visible"
+    },
+    "tables": [
+      {
+        "top": 414.234375,
+        "bottom": 1060.96875,
+        "left": 153,
+        "right": 409,
+        "width": 256,
+        "height": 646.734375,
+        "scrollX": 336,
+        "scrollY": 0,
+        "overflowX": "auto",
+        "overflowY": "hidden"
+      }
+    ],
+    "scrollables": [
+      {
+        "class": "usage-scroll",
+        "top": 329.484375,
+        "bottom": 740.5,
+        "left": 143,
+        "right": 419,
+        "width": 276,
+        "height": 411.015625,
+        "scrollX": 0,
+        "scrollY": 822,
+        "overflowX": "hidden",
+        "overflowY": "auto"
+      }
+    ]
+  }
+}

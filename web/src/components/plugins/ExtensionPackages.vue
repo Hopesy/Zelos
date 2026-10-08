@@ -1,101 +1,117 @@
 <script setup lang="ts">
-import {ref,computed,watch,onBeforeUnmount} from 'vue';import {useZelos} from '@/stores/zelos';import {api,post} from '@/lib/api';import SettingsSelect from '../SettingsSelect.vue';
-const zelos=useZelos(),workspace=ref(''),source=ref(''),packages=ref<any[]>([]),operation=ref<any>({}),runtime=ref<any>({}),error=ref(''),busy=ref(false),removeId=ref('');
-const scope=ref('workspace'),registry=ref(''),token=ref(''),username=ref(''),development=ref(false),filterId=ref(''),filterText=ref('');
-const query=ref('');
+import {ref,computed,watch,onBeforeUnmount} from 'vue';import {useZelos} from '@/stores/zelos';import {api,post} from '@/lib/api';
+const zelos=useZelos(),source=ref(''),packages=ref<any[]>([]),operation=ref<any>({}),runtimes=ref<any[]>([]),error=ref(''),busy=ref(false),removeId=ref('');
+const registry=ref(''),token=ref(''),username=ref(''),filterId=ref(''),filterText=ref('');
+const importOpen=ref(false),importing=ref(false),importError=ref(''),importName=ref(''),importBundle=ref<{entry:string;files:{path:string;data:string}[]}|null>(null),fileInput=ref<HTMLInputElement>(),folderInput=ref<HTMLInputElement>();
+const query=ref(''),installOpen=ref(false),developerOpen=ref(false);
 const visiblePackages=computed(()=>packages.value.filter(item=>item.source.toLowerCase().includes(query.value.trim().toLowerCase())));
 const packageTitle=(source:string)=>source.replace(/^(npm:|git:|local:)/,'');
 const packageKind=(source:string)=>source.startsWith('npm:')?'npm':source.startsWith('git:')?'Git':'本地';
-function install(){void change({action:'install',scope:scope.value,source:source.value.trim(),installation:{...(registry.value.trim()?{registry:registry.value.trim()}:{}),...(token.value?{token:token.value}:{}),...(username.value.trim()?{username:username.value.trim()}:{}),...(source.value.startsWith('local:')?{development:scope.value==='workspace'&&development.value}:{})}});}
-function editFilters(item:any){filterId.value=item.id;filterText.value=JSON.stringify(item.effective_filters||item.filters||{},null,2);}
-async function saveFilters(){try{const filters=JSON.parse(filterText.value);const item=packages.value.find(item=>item.id===filterId.value);if(item?.inherited)await override(item,{filters});else await change({action:'configure',id:filterId.value,filters});if(!error.value)filterId.value='';}catch{error.value='资源筛选需要使用有效的 JSON 对象';}}
-async function override(item:any,value:any){const version=epoch;busy.value=true;error.value='';try{await post(`/workspaces/${workspace.value}/plugins/override`,{id:item.id,...value});if(version===epoch)await load();}catch(e){if(version===epoch)error.value=(e as Error).message;}finally{if(version===epoch)busy.value=false;}}
-const spaces=computed(()=>zelos.workspaces.filter(space=>!space.archived_at&&!space.deleted_at));const working=computed(()=>busy.value||operation.value.status==='running');let epoch=0;
-watch(spaces,values=>{if(!values.some(space=>space.id===workspace.value))workspace.value=values[0]?.id||'';},{immediate:true});
-async function load(){const id=workspace.value,version=epoch;if(!id)return;try{const result=await api<any>(`/workspaces/${id}/plugins`);if(version===epoch){packages.value=result.packages;operation.value=result.operation;runtime.value=result.runtime||{};}}catch(e){if(version===epoch)error.value=(e as Error).message;}}
-watch([workspace,()=>zelos.user?.id],()=>{epoch++;busy.value=false;packages.value=[];operation.value={};runtime.value={};error.value='';removeId.value='';token.value='';filterId.value='';void load();},{immediate:true});
+const installation=()=>({...registry.value.trim()?{registry:registry.value.trim()}:{},...token.value?{token:token.value}:{},...username.value.trim()?{username:username.value.trim()}:{}});
+async function install(){if(await change({action:'install',source:source.value.trim(),installation:installation()}))installOpen.value=false;}
+function editFilters(item:any){filterId.value=item.id;filterText.value=JSON.stringify(item.filters||{},null,2);}
+async function saveFilters(){try{const filters=JSON.parse(filterText.value);if(await change({action:'configure',id:filterId.value,filters}))filterId.value='';}catch{error.value='资源筛选需要使用有效的 JSON 对象';}}
+const working=computed(()=>busy.value||operation.value.status==='running');let epoch=0,loadVersion=0;
+async function load(){const version=epoch,request=++loadVersion;if(!zelos.user)return;try{const result=await api<any>('/plugins');if(version===epoch&&request===loadVersion){packages.value=result.packages;operation.value=result.operation;runtimes.value=result.runtimes||[];}}catch(e){if(version===epoch&&request===loadVersion)error.value=(e as Error).message;}}
+watch(()=>zelos.user?.id,()=>{epoch++;busy.value=false;packages.value=[];operation.value={};runtimes.value=[];error.value='';removeId.value='';source.value='';registry.value='';username.value='';token.value='';filterId.value='';filterText.value='';installOpen.value=false;developerOpen.value=false;importOpen.value=false;importBundle.value=null;void load();},{immediate:true});
 const timer=setInterval(()=>{if(operation.value.status==='running')void load();},1000);onBeforeUnmount(()=>{epoch++;clearInterval(timer);});
-async function change(value:any){if(!workspace.value)return;const version=epoch;busy.value=true;error.value='';try{await post(`/workspaces/${workspace.value}/plugins`,{...value,idempotencyKey:crypto.randomUUID()});if(version!==epoch)return;source.value='';token.value='';removeId.value='';await load();}catch(e){if(version===epoch)error.value=(e as Error).message;}finally{if(version===epoch)busy.value=false;}}
-async function cancel(){try{await post(`/workspaces/${workspace.value}/plugins/cancel`,{id:operation.value.id});await load();}catch(e){error.value=(e as Error).message;}}
-const resourceCount=(item:any)=>Object.entries(item.metadata?.resources||{}).filter(([,value])=>Array.isArray(value)&&value.length).map(([key,value])=>`${(value as any[]).length} ${{extensions:'扩展',skills:'技能',prompts:'模板',themes:'终端主题'}[key]||key}`).join(' · ');
+async function change(value:any){if(working.value||!zelos.requireLogin())return false;const version=epoch;busy.value=true;error.value='';try{await post('/plugins',{...value,idempotencyKey:crypto.randomUUID()});if(version!==epoch)return false;source.value='';token.value='';removeId.value='';await load();return true;}catch(e){if(version===epoch)error.value=(e as Error).message;return false;}finally{if(version===epoch)busy.value=false;}}
+async function cancel(){try{await post('/plugins/cancel',{id:operation.value.id});await load();}catch(e){error.value=(e as Error).message;}}
+async function selectLocal(event:Event){
+ const input=event.target as HTMLInputElement,list=[...input.files||[]],version=epoch;input.value='';if(!list.length)return;
+ importing.value=true;importError.value='';importBundle.value=null;
+ try{
+  const folder=!!list[0]!.webkitRelativePath,files=list.filter(file=>!(file.webkitRelativePath||file.name).split('/').some(part=>['node_modules','.git','.npmrc','.env'].includes(part)));
+  if(!files.length||files.length>4096||files.reduce((sum,file)=>sum+file.size,0)>32*1024*1024)throw Error('请选择不含依赖和缓存的扩展源文件，合计不超过 32 MB');
+  const encoded=[];
+  for(const file of files){const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));encoded.push({path:folder?file.webkitRelativePath.split('/').slice(1).join('/'):file.name,data:btoa(binary)});}
+  if(version!==epoch)return;importName.value=folder?list[0]!.webkitRelativePath.split('/')[0]!:list[0]!.name;importBundle.value={entry:folder?'.':files[0]!.name,files:encoded};
+ }catch(e){if(version===epoch)importError.value=(e as Error).message;}finally{if(version===epoch)importing.value=false;}
+}
+async function importLocal(){if(!importBundle.value||importing.value)return;if(await change({action:'install',source:'local:'+importName.value,bundle:importBundle.value,installation:installation()})){importOpen.value=false;importBundle.value=null;}else importError.value=error.value;}
+const resourceCount=(item:any)=>Object.entries(item.metadata?.resources||{}).filter(([,value])=>Array.isArray(value)&&value.length).map(([key,value])=>`${(value as any[]).length} ${{extensions:'扩展',skills:'技能',prompts:'模板',themes:'主题资源'}[key]||key}`).join(' · ');
 </script>
 <template>
   <section class="extension-packages">
     <div class="extension-heading plugin-section-heading">
-      <div><h2>扩展包</h2><p>安装扩展、技能和提示模板，在工作空间中使用。</p></div>
-      <div class="package-workspace"><Icon name="Folder" :size="15"/><SettingsSelect v-model="workspace" label="插件工作空间" :options="spaces.map(space=>({value:space.id,label:space.name}))" :disabled="working"/></div>
+      <div><h2>扩展包</h2><p>安装额外能力，所有工作空间均可使用。</p></div><Button :disabled="working" @click="installOpen=true"><Icon name="Plus" :size="15"/>添加扩展包</Button>
     </div>
 
-    <section class="package-install-panel" aria-label="安装扩展包">
-      <div class="package-install-heading"><h3><Icon name="Package" :size="16"/>安装扩展包</h3><SettingsSelect v-model="scope" label="安装范围" :options="[{value:'workspace',label:'当前工作空间'},{value:'personal',label:'个人 · 同类空间通用'}]" :disabled="working"/></div>
+    <Modal v-model:open="installOpen" title="添加扩展包"><section class="package-install-panel" aria-label="安装扩展包">
+      <div class="package-install-heading"><h3><Icon name="Package" :size="16"/>安装扩展包</h3><button :disabled="working" @click="importError='';installOpen=false;importOpen=true"><Icon name="FolderOpen" :size="14"/>导入本地包</button></div>
       <form class="package-install" @submit.prevent="install">
-        <input v-model="source" aria-label="插件包来源" placeholder="npm:包名、git:仓库地址 或 local:相对路径" :disabled="working" spellcheck="false"/>
-        <button class="primary" :disabled="working||!workspace||!source.trim()"><Icon name="Plus" :size="14"/>安装</button>
+        <input v-model="source" aria-label="插件包来源" placeholder="npm:包名 或 git:仓库地址" :disabled="working" spellcheck="false"/>
+        <button class="primary" :disabled="working||!source.trim()"><Icon name="Plus" :size="14"/>安装</button>
       </form>
       <details class="package-options install-options">
-        <summary><Icon name="ChevronRight" :size="13"/>安装选项<span>私有仓库与开发模式</span></summary>
+        <summary><Icon name="ChevronRight" :size="13"/>安装选项<span>私有仓库认证</span></summary>
         <div class="package-options-body">
           <div class="package-options-grid">
             <label>npm 仓库<input v-model="registry" placeholder="https://registry.npmjs.org" :disabled="working"/></label>
             <label>访问令牌<input v-model="token" type="password" autocomplete="new-password" placeholder="私有 npm / Git 仓库" :disabled="working"/></label>
             <label v-if="source.startsWith('git:')">Git 用户名<input v-model="username" placeholder="oauth2" :disabled="working"/></label>
           </div>
-          <label v-if="source.startsWith('local:')&&scope==='workspace'" class="package-development"><input v-model="development" type="checkbox" :disabled="working"/>开发模式：运行或重新加载时读取源文件</label>
-          <p>本地路径相对于当前空间，默认保存独立快照。令牌加密保存，仅用于安装和更新。</p>
-          <p>个人包在同类空间间继承，项目同来源包优先。更新或移除个人包作用于全部同类空间；开关和资源规则仅影响当前空间。</p>
+          <p>令牌加密保存，仅用于安装和更新。导入的本地包保存源文件副本。</p>
           <p>默认权限下，代码插件首次运行会在消息流中请求允许；更新版本后重新授权。</p>
         </div>
       </details>
-    </section>
+    </section></Modal>
 
     <div v-if="operation.status==='running'" class="package-progress" role="status"><Icon name="LoaderCircle" :size="16"/><span>正在{{operation.request?.action==='remove'?'移除':operation.request?.action==='install'?'安装':'更新'}}扩展包…</span><button @click="cancel">取消</button></div>
     <p v-if="error||['failed','interrupted'].includes(operation.status)" class="package-error" role="alert">{{error||operation.error}}</p>
 
     <div class="package-list-heading"><h3>已安装<span>{{packages.length}}</span></h3><div v-if="packages.length" class="package-search"><Icon name="Search" :size="14"/><input v-model="query" aria-label="搜索扩展包" placeholder="搜索扩展包"/></div></div>
     <div v-if="visiblePackages.length" class="package-list">
-      <article v-for="item in visiblePackages" :key="item.id" :class="{inactive:!item.effective_enabled||item.shadowed}">
+      <article v-for="item in visiblePackages" :key="item.id" :class="{inactive:!item.enabled}">
         <span class="package-icon"><Icon name="Package" :size="18"/></span>
-        <div class="package-name"><strong :title="item.source">{{packageTitle(item.source)}}</strong><small><span class="package-kind">{{packageKind(item.source)}}</span><span>{{item.inherited?'个人继承':'当前空间'}}</span><span>{{item.metadata?.restoreRequired?'需要重新安装':resourceCount(item)||'已安装'}}</span><span v-if="item.shadowed">项目包已覆盖</span><span v-else-if="!item.effective_enabled">已停用</span><span v-if="item.metadata?.development">开发模式</span></small></div>
+        <div class="package-name"><strong :title="item.source">{{packageTitle(item.source)}}</strong><small><span class="package-kind">{{packageKind(item.source)}}</span><span>{{item.metadata?.restoreRequired?'需要重新安装':resourceCount(item)||'已安装'}}</span><span v-if="!item.enabled">已停用</span></small></div>
         <div class="package-row-actions">
-          <button class="package-toggle" role="switch" :aria-checked="!!(item.effective_enabled&&!item.shadowed)" :aria-label="(item.effective_enabled?'停用':'启用')+item.source" :disabled="working||item.metadata?.restoreRequired||item.shadowed" @click="item.inherited?override(item,{enabled:!item.effective_enabled}):change({action:'enable',id:item.id,enabled:!item.enabled})"><span/></button>
+          <button class="package-toggle" role="switch" :aria-checked="!!item.enabled" :aria-label="(item.enabled?'停用':'启用')+item.source" :disabled="working||item.metadata?.restoreRequired" @click="change({action:'enable',id:item.id,enabled:!item.enabled})"><span/></button>
           <span class="package-action-divider"/>
-          <button class="package-action" :class="{selected:filterId===item.id}" :aria-label="'配置资源 '+item.source" :aria-expanded="filterId===item.id" title="配置资源" :disabled="working" @click="filterId===item.id?filterId='':editFilters(item)"><Icon name="SlidersHorizontal" :size="15"/></button>
-          <button v-if="item.inherited&&(item.override_enabled!==null||item.override_filters!==null)" class="package-action" title="恢复继承" :aria-label="'恢复继承 '+item.source" :disabled="working" @click="override(item,{enabled:null,filters:null})"><Icon name="RotateCcw" :size="15"/></button>
           <button class="package-action" :title="item.metadata?.restoreRequired?'重新安装':'更新扩展包'" :aria-label="(item.metadata?.restoreRequired?'重新安装 ':'更新 ')+item.source" :disabled="working" @click="change({action:'update',id:item.id})"><Icon name="RefreshCw" :size="15"/></button>
           <button class="package-action package-delete" :disabled="working" :aria-label="'移除'+item.source" title="移除扩展包" @click="removeId=removeId===item.id?'':item.id"><Icon name="Trash2" :size="15"/></button>
         </div>
-        <div v-if="removeId===item.id" class="package-remove"><span>{{item.inherited?'从所有同类空间移除此个人插件及安装文件？':'移除此扩展包及其安装文件？'}}</span><button :disabled="working" @click="removeId=''">取消</button><button class="danger" :disabled="working" @click="change({action:'remove',id:item.id})">移除</button></div>
-        <div v-if="filterId===item.id" class="package-resource-editor">
+        <div v-if="removeId===item.id" class="package-remove"><span>移除此扩展包？所有工作空间将停止使用。</span><button :disabled="working" @click="removeId=''">取消</button><button class="danger" :disabled="working" @click="change({action:'remove',id:item.id})">移除</button></div>
+      </article>
+    </div>
+    <div v-else-if="!working" class="package-empty"><span class="package-empty-icon"><Icon :name="query?'Search':'Package'" :size="23"/></span><p>{{query?'没有匹配的扩展包':'还没有安装扩展包'}}</p><small>{{query?'换个关键词试试':'安装一次，即可在所有工作空间使用。'}}</small></div>
+
+    <button class="package-developer-link" @click="developerOpen=true"><Icon name="Code2" :size="14"/>开发者工具</button><Modal v-model:open="developerOpen" title="扩展包开发者工具"><section class="package-developer-resources"><h3>包内资源设置</h3><div v-for="item in packages" :key="item.id"><button @click="filterId===item.id?filterId='':editFilters(item)">{{packageTitle(item.source)}}<Icon name="SlidersHorizontal" :size="14"/></button>        <div v-if="filterId===item.id" class="package-resource-editor">
           <div class="package-editor-heading"><h4>包内资源</h4><button aria-label="关闭资源规则" @click="filterId=''" :disabled="working"><Icon name="X" :size="14"/></button></div>
-          <label>资源规则 JSON<textarea v-model="filterText" rows="5" spellcheck="false" aria-label="包内资源规则" :disabled="working"/></label>
+          <label>高级资源规则 JSON<textarea v-model="filterText" rows="5" spellcheck="false" aria-label="包内资源规则" :disabled="working"/></label>
           <p>用 extensions、skills、prompts、themes 路径列表筛选，支持通配符及 !、+、-。空对象恢复全部资源；autoload: false 仅加载选中资源。</p>
           <div class="package-editor-actions"><button :disabled="working" @click="filterId=''">取消</button><button class="primary" :disabled="working" @click="saveFilters">保存资源选择</button></div>
         </div>
-      </article>
-    </div>
-    <div v-else-if="!working" class="package-empty"><span class="package-empty-icon"><Icon :name="query?'Search':'Package'" :size="23"/></span><p>{{query?'没有匹配的扩展包':'这个空间还没有扩展包'}}</p><small>{{query?'换个关键词试试':'在上方输入包来源，安装后即可使用。'}}</small></div>
-
-    <details class="package-compatibility">
-      <summary><Icon name="ListChecks" :size="15"/><strong>运行与兼容报告</strong><span>{{runtime.checkedAt?new Date(runtime.checkedAt).toLocaleString():'尚未加载'}}</span><Icon name="ChevronRight" :size="13" class="report-arrow"/></summary>
+</div></section><details open class="package-compatibility">
+      <summary><Icon name="ListChecks" :size="15"/><strong>运行与兼容报告</strong><span>{{runtimes.length?'查看运行环境':'尚未加载'}}</span><Icon name="ChevronRight" :size="13" class="report-arrow"/></summary>
       <div class="package-report-body">
-        <template v-if="runtime.version">
+        <div v-for="runtime in runtimes" :key="runtime.target">
           <p>Pi {{runtime.sdkVersion}} · {{runtime.target==='cloud'?'云端空间':'本地空间'}} · {{runtime.platform}} / {{runtime.architecture}} · Node {{runtime.node}}</p>
           <p>{{runtime.network}}。{{runtime.filesystem}}。</p>
           <article v-for="item in runtime.extensions" :key="item.path" class="capability-entry"><strong>{{item.name}}</strong><p>{{item.tools.length}} 个工具 · {{item.commands.length}} 个命令<template v-if="item.flags.length"> · {{item.flags.length}} 个参数</template></p><p v-for="(line,index) in [...item.adaptations,...item.conditions]" :key="index">{{line}}</p><p v-if="item.terminal.length" class="package-error">需适配的终端接口：{{item.terminal.join('、')}}</p><p v-if="item.flags.length">参数：{{item.flags.map((flag:any)=>`${flag.name} (${flag.type}，${flag.configured?'已配置':'默认值'})`).join(' · ')}}</p></article>
           <p v-for="(item,index) in runtime.errors" :key="index" class="package-error">{{item.message}}</p>
           <ul><li v-for="line in runtime.contracts" :key="line">{{line}}</li></ul>
           <p>显示上次加载时的环境和接口状态；外部依赖以实际运行结果为准。</p>
-        </template>
-        <p v-else>在会话首次加载插件后，这里会显示运行环境、能力适配、参数及加载错误。</p>
+        </div>
+        <p v-if="!runtimes.length">在会话首次加载插件后，这里会显示运行环境、能力适配、参数及加载错误。</p>
       </div>
-    </details>
+    </details></Modal>
+    <Modal :open="importOpen" title="导入本地扩展包" @update:open="importOpen=$event">
+      <div class="package-import">
+        <p>选择扩展包文件夹，或单个 JavaScript / TypeScript 扩展文件。</p>
+        <div class="package-import-actions"><button :disabled="importing||working" @click="folderInput?.click()"><Icon name="FolderOpen" :size="15"/>选择文件夹</button><button :disabled="importing||working" @click="fileInput?.click()"><Icon name="FileCode" :size="15"/>选择文件</button></div>
+        <input ref="folderInput" type="file" webkitdirectory multiple hidden @change="selectLocal"/>
+        <input ref="fileInput" type="file" accept=".ts,.js,.mjs,.cjs" hidden @change="selectLocal"/>
+        <p v-if="importing">正在读取源文件…</p><p v-else-if="importBundle" class="package-import-selection"><Icon name="Package" :size="16"/><strong>{{importName}}</strong><span>{{importBundle.files.length}} 个文件</span></p>
+        <p v-if="importError" class="package-error" role="alert">{{importError}}</p>
+        <div class="modal-actions"><button @click="importOpen=false">取消</button><button class="primary" :disabled="!importBundle||importing||working" @click="importLocal">导入并安装</button></div>
+      </div>
+    </Modal>
   </section>
 </template>
 <style scoped>
 .extension-packages { max-width:960px; margin:0 auto; color:var(--wb-text); }
 .extension-heading { margin-bottom:20px; }
-.package-workspace { display:flex; align-items:center; gap:8px; min-width:0; flex:0 1 230px; color:var(--wb-secondary); }
-.package-workspace :deep(.settings-select) { min-width:0; flex:1; }
 h3,h4 { margin:0; font-size:13px; font-weight:600; }
 button { display:inline-flex; align-items:center; justify-content:center; gap:5px; border:1px solid transparent; border-radius:7px; padding:6px 10px; color:inherit; cursor:pointer; font-size:12px; white-space:nowrap; }
 button:hover:not(:disabled) { background:var(--wb-hover); }
@@ -107,7 +123,6 @@ input,textarea { color:var(--wb-text); }
 .package-install-panel { border:1px solid var(--wb-line); border-radius:12px; padding:16px 18px 0; background:var(--wb-canvas); }
 .package-install-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .package-install-heading h3 { display:flex; align-items:center; gap:8px; flex-shrink:0; }
-.package-install-heading :deep(.settings-select) { width:190px; height:30px; min-height:30px; font-size:11px; }
 .package-install { display:flex; gap:8px; align-items:center; padding:5px; border:1px solid var(--wb-line); border-radius:8px; background:var(--wb-surface); }
 .package-install:focus-within { outline:2px solid var(--ring); border-color:var(--wb-secondary); }
 .package-install input { flex:1; min-width:0; padding:6px 7px; border:0; outline:0; background:transparent; font-size:12px; }
@@ -122,8 +137,12 @@ summary::-webkit-details-marker { display:none; }
 .package-options input:not([type=checkbox]),.package-resource-editor textarea { width:100%; min-width:0; padding:8px 10px; border:1px solid var(--wb-line); border-radius:7px; background:var(--wb-surface); }
 .package-options input:focus-visible,.package-resource-editor textarea:focus-visible { outline:2px solid var(--ring); border-color:var(--wb-secondary); }
 .package-options p,.package-resource-editor p { margin:0; font-size:11px; line-height:1.7; color:var(--wb-tertiary); }
-.package-options .package-development { display:flex; align-items:center; gap:7px; }
-.package-development input { accent-color:var(--wb-text); width:14px; height:14px; }
+.package-import { display:grid; gap:14px; font-size:12px; color:var(--wb-secondary); }
+.package-import p { margin:0; line-height:1.7; }
+.package-import-actions,.package-import-selection { display:flex; align-items:center; gap:10px; }
+.package-import-actions button { border-color:var(--wb-line); }
+.package-import-selection { padding:12px; border-radius:8px; background:var(--wb-panel); }
+.package-import-selection strong { flex:1; min-width:0; overflow-wrap:anywhere; color:var(--wb-text); }
 .package-progress { display:flex; align-items:center; gap:8px; padding:12px 0; font-size:12px; }
 .package-progress>svg { animation:package-spin 1s linear infinite; }
 .package-progress button { margin-left:auto; }
@@ -174,7 +193,11 @@ button.danger { background:var(--z-danger-soft); color:var(--z-danger); }
 .capability-entry { padding:10px 0; border-top:1px solid var(--wb-line); }
 .capability-entry strong { color:var(--wb-text); }
 @keyframes package-spin { to { transform:rotate(360deg); } }
-@media(max-width:740px) { .extension-heading { align-items:flex-start; flex-wrap:wrap; } .package-workspace { flex:0 1 210px; } .package-list>article { grid-template-columns:32px minmax(0,1fr); gap:10px; padding:12px; } .package-row-actions { grid-column:2; justify-content:flex-end; } }
-@media(max-width:480px) { .package-workspace { flex-basis:100%; } .package-install-panel { padding:12px 12px 0; } .package-install-heading { flex-wrap:wrap; gap:10px; } .package-install-heading :deep(.settings-select) { width:100%; } .package-options-grid { grid-template-columns:1fr; } .package-options summary span { display:none; } .package-remove { flex-wrap:wrap; justify-content:flex-end; } .package-remove span { flex-basis:100%; } .package-compatibility summary { flex-wrap:wrap; } .package-compatibility summary span { width:100%; order:1; margin-left:23px; } .package-compatibility summary .report-arrow { margin-left:auto; } }
+@media(max-width:740px) { .extension-heading { align-items:flex-start; flex-wrap:wrap; } .package-list>article { grid-template-columns:32px minmax(0,1fr); gap:10px; padding:12px; } .package-row-actions { grid-column:2; justify-content:flex-end; } }
+@media(max-width:480px) { .package-install-panel { padding:12px 12px 0; } .package-install-heading { flex-wrap:wrap; gap:10px; } .package-options-grid { grid-template-columns:1fr; } .package-options summary span { display:none; } .package-remove { flex-wrap:wrap; justify-content:flex-end; } .package-remove span { flex-basis:100%; } .package-compatibility summary { flex-wrap:wrap; } .package-compatibility summary span { width:100%; order:1; margin-left:23px; } .package-compatibility summary .report-arrow { margin-left:auto; } }
 @media(prefers-reduced-motion:reduce) { .package-progress>svg { animation:none; } .package-toggle span { transition:none; } }
 </style>
+
+<style scoped>.package-developer-link{display:flex;align-items:center;gap:6px;margin:24px 0 0 auto;font-size:11px;color:var(--wb-tertiary)}.package-compatibility{max-height:60dvh;overflow:auto}.package-install-panel{margin:0;border:0;padding:0}</style>
+
+<style scoped>.package-developer-resources h3{font-size:13px;margin-bottom:10px}.package-developer-resources>div>button{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;padding:10px 0;font-size:12px}.package-developer-resources{max-height:40dvh;overflow:auto}.package-name small .package-kind{display:none}</style>

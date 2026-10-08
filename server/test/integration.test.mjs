@@ -143,6 +143,7 @@ test(
     await new Promise((resolve) => modelServer.listen(0, "127.0.0.1", resolve));
     const { createApp } = await import("../dist/app.js");
     const { Database } = await import("../dist/database.js");
+    const { FilesService } = await import("../dist/files.js");
     const { SchedulesService } = await import("../dist/schedules.js");
     const { workspacePath } = await import("../dist/agent.js");
     let app = await createApp(true),
@@ -237,7 +238,7 @@ test(
         },
       );
       await t.test(
-        "projects, plans, documents and settings persist with ownership checks",
+        "project instructions, attachments and settings persist with ownership checks",
         async () => {
           project = (
             await call(
@@ -271,7 +272,8 @@ test(
             owner.cookie,
           );
           assert.equal(edited.status, 200);
-          assert.equal(edited.data.plan.length, 1);
+          assert.equal(edited.data.instructions, 'Use concise Chinese.');
+          assert.equal(edited.data.plan.length, 0);
           assert.equal(
             (
               await call(
@@ -283,18 +285,7 @@ test(
             ).status,
             404,
           );
-          file = (
-            await call(
-              "POST",
-              "/documents",
-              {
-                name: "brief.md",
-                content: "# Confidential brief",
-                projectId: project.id,
-              },
-              owner.cookie,
-            )
-          ).data;
+          file = await app.get(FilesService).put(owner.data.id, "brief.md", Buffer.from("# Confidential brief"), { projectId: project.id });
           assert.equal(
             (
               await call(
@@ -418,17 +409,12 @@ test(
             ).status,
             404,
           );
-          assert.equal(
-            (
-              await call(
-                "PATCH",
-                `/files/${uploaded.id}`,
-                { starred: true },
-                owner.cookie,
-              )
-            ).data.starred,
-            true,
-          );
+          for (const [method, path, payload] of [
+            ['POST', '/documents', {name:'removed.md',content:'removed'}],
+            ['PATCH', '/files/'+uploaded.id, {name:'renamed.md'}],
+            ['DELETE', '/files/'+uploaded.id, undefined],
+            ['POST', '/files/'+uploaded.id+'/index', {}],
+          ]) assert.equal((await call(method,path,payload,owner.cookie)).status,404,method+' '+path);
           assert.equal(
             (
               await call(
@@ -1163,8 +1149,8 @@ test(
                 undefined,
                 owner.cookie,
               )
-            ).data.plan[0].status,
-            "进行中",
+            ).data.instructions,
+            "Use concise Chinese.",
           );
           assert.equal(
             (

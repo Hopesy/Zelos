@@ -1,4 +1,4 @@
-/* Account navigation: aligned to reference 30-account-menu (320 px wide). */
+/* Compact account navigation. */
 .zelos-sidebar-brand strong {
   display: flex;
   align-items: center;
@@ -62,7 +62,7 @@
   color: var(--wb-secondary);
 }
 .account-menu {
-  width: 320px;
+  width: 256px;
   max-width: calc(100vw - 24px);
   max-height: min(570px, calc(100dvh - 92px));
   overflow-y: auto;
@@ -95,67 +95,12 @@
   background: var(--wb-line);
   margin: 8px 0;
 }
-.account-plan-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  height: 44px;
-}
-.account-menu .account-upgrade {
-  display: inline-flex;
-  min-height: 24px;
-  height: 24px;
-  width: auto;
-  padding: 0 9px;
-  margin-left: auto;
-  border-radius: 6px;
-  background: var(--wb-primary);
-  color: var(--wb-on-primary);
-  font-size: 12px;
-}
-.account-menu .account-upgrade:hover {
-  background: var(--wb-primary);
-  opacity: 0.85;
-}
-.account-credit-row {
-  display: flex;
-  align-items: center;
-  height: 44px;
-  padding: 0 8px;
-}
-.account-menu .account-credit-label {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-  height: 40px;
-  padding: 0;
-}
-.account-menu .account-credit-refresh {
-  width: 26px;
-  min-height: 28px;
-  height: 28px;
-  padding: 0;
-  justify-content: center;
-  color: var(--wb-tertiary);
-}
-.account-menu .account-credit-value {
-  width: auto;
-  height: 36px;
-  gap: 8px;
-  padding: 0 0 0 4px;
-  color: var(--wb-tertiary);
-  font-size: 12px;
-}
 .account-menu .account-menu-item {
   min-height: 40px;
   height: 40px;
   padding: 0 8px;
   gap: 8px;
   white-space: nowrap;
-}
-.account-menu .account-benefit {
-  height: 44px;
 }
 .account-menu-hint {
   margin-left: auto;

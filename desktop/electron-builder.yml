@@ -14,6 +14,7 @@ files:
   - desktop/preview-renderer.cjs
   - desktop/connection.cjs
   - desktop/general-preferences.cjs
+  - desktop/window-appearance.cjs
   - desktop/login-startup.cjs
   - desktop/storage.cjs
   - desktop/notifications.cjs

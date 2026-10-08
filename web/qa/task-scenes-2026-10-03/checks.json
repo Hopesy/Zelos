@@ -5,6 +5,7 @@
     "Mode changes restore each draft and category, removing a category keeps text, and plugin status reflects enabled skills instead of claiming missing plugins are installed.",
     "Keyboard preview/apply and real horizontal scrolling work without reordering cards; the narrow dark layout stays inside the viewport.",
     "Failed submission preserves the draft; retry sends only edited text (never a hovered preview) and persists the scene/template for the conversation.",
+    "Cloud assistant is a first-class sidebar page with complete Composer controls, cloud-only submission, filtered task history and management. Cloud tasks retain sidebar selection and survive reload; narrow layout fits.",
     "Logout clears all mode drafts and scene selections; guests can still browse and preview templates."
   ]
 }

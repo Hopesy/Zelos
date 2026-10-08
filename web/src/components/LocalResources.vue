@@ -36,7 +36,7 @@ onMounted(load);
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     <div v-for="item in items.filter(item => `${item.name} ${item.source}`.toLowerCase().includes(query.toLowerCase()))" :key="item.id" class="resource-row">
       <span class="resource-icon"><Icon :name="kind === 'skill' ? 'WandSparkles' : 'Blocks'" :size="20" /></span>
-      <div class="resource-copy"><b>{{ item.name }}</b><small>{{ item.source }}</small><p>{{ item.description }}</p><small v-if="item.requiredSecretKeys?.length">需重新填写：{{ item.requiredSecretKeys.join('、') }}</small></div>
+      <div class="resource-copy"><b>{{ item.name }}</b><p>{{ item.description }}</p><small v-if="item.requiredSecretKeys?.length">需重新填写：{{ item.requiredSecretKeys.join('、') }}</small></div>
       <Button variant="outline" :disabled="!!busy" @click="importItem(item)">{{ busy === item.id ? '导入中…' : kind === 'skill' && zelos.userSkills.some(skill => skill.name === item.name) ? '更新此技能' : kind === 'skill' ? '导入并启用' : '填写连接' }}</Button>
     </div>
     <p v-if="bridge && !items.length && !busy" class="settings-hint">没有发现可导入的{{ kind === 'skill' ? '技能' : '连接' }}。</p>

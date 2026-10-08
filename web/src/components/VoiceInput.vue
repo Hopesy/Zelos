@@ -105,7 +105,7 @@ async function toggle() {
             throw new Error(result.error || "转写失败");
           await new Promise((resolve) => setTimeout(resolve, 2000));
         }
-        throw new Error("转写仍在执行，可在工具工作台查看");
+        throw new Error("转写仍在执行，请稍后重试");
       } catch (e) {
         if (token === version) zelos.fail(e);
       } finally {

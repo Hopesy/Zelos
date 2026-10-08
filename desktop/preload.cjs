@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('zelosDesktop', Object.freeze({
   general: Object.freeze({ status: () => ipcRenderer.invoke('general:status'), save: input => ipcRenderer.invoke('general:save', input) }),
   openLink: (url, mode) => ipcRenderer.invoke('links:open', url, mode),
   setTheme: theme => ipcRenderer.invoke('appearance:theme', theme),
+  setModalOpen: open => ipcRenderer.invoke('appearance:modal', open),
   resources: Object.freeze({ list: () => ipcRenderer.invoke('resources:list'), prepare: id => ipcRenderer.invoke('resources:prepare', id), installSkill: id => ipcRenderer.invoke('resources:install-skill', id) }),
   fileAction: (id, action) => ipcRenderer.invoke('artifact:file-action', id, action),
   office: Object.freeze({ status: () => ipcRenderer.invoke('office:status'), install: () => ipcRenderer.invoke('office:install'), cancel: () => ipcRenderer.invoke('office:cancel') }),

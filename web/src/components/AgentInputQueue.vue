@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import MessageAttachments from './MessageAttachments.vue';
 import type { InputAttachment } from '@/lib/input-attachments';
 type Input = { key: string; prompt: string; mode: 'steer' | 'followUp'; version: number; status: 'pending' | 'delivered' | 'cancelled'; files?: InputAttachment[]; error?: string };
-const props = defineProps<{ taskId: string; refreshKey?: string | number; readOnly?: boolean }>(), emit = defineEmits<{ changed: [] }>();
+const props = defineProps<{ taskId: string; refreshKey?: string | number; readOnly?: boolean; showHistory?:boolean }>(), emit = defineEmits<{ changed: [] }>();
 const items = ref<Input[]>([]), error = ref(''), loading = ref(false), busy = ref(false), open = ref(false), selected = ref<Input>(), prompt = ref(''), mode = ref<'steer' | 'followUp'>('steer'), editingError = ref('');
 let generation = 0, scope = 0;
 const pending = computed(() => items.value.filter(item => item.status === 'pending'));
@@ -29,10 +29,10 @@ async function save(item: Input, cancel = false) {
 }
 </script>
 <template>
-  <section v-if="items.length || error" class="input-queue" aria-label="补充指令队列">
-    <details :open="pending.length > 0"><summary><Icon name="ListFilter" :size="14" /><b>补充要求</b><span>{{ pending.length ? `${pending.length} 条等待投递` : '查看投递记录' }}</span></summary>
+  <section v-if="(showHistory ? items.length : pending.length) || error" class="input-queue" aria-label="补充指令队列">
+    <details :open="pending.length > 0"><summary><Icon name="ListFilter" :size="14" /><b>补充要求</b><span>{{ pending.length ? `${pending.length} 条待处理` : '查看投递记录' }}</span></summary>
       <p class="queue-hint">仅尚未交给模型的要求可以修改或撤回；补充要求不会中断正在执行的工具。</p>
-      <article v-for="item in items" :key="item.key" :class="{cancelled:item.status === 'cancelled'}"><div class="queue-meta"><span>{{ item.mode === 'steer' ? '当前任务' : '后续任务' }}</span><span>{{ item.status === 'pending' ? '等待投递确认' : item.status === 'delivered' ? '已交付' : '已撤回' }}</span></div><p>{{ item.prompt }}</p><MessageAttachments :files="item.files" /><p v-if="item.error" class="form-error" role="alert">{{ item.error }}</p><div v-if="item.status === 'pending' && !readOnly" class="queue-actions"><button type="button" :disabled="busy" @click="edit(item)"><Icon name="Pencil" :size="12" />编辑</button><button type="button" :disabled="busy" @click="save(item,true)"><Icon name="X" :size="12" />撤回</button></div></article>
+      <article v-for="item in (showHistory ? items : pending)" :key="item.key" :class="{cancelled:item.status === 'cancelled'}"><div class="queue-meta"><span>{{ item.mode === 'steer' ? '当前任务' : '后续任务' }}</span><span>{{ item.status === 'pending' ? '待处理' : item.status === 'delivered' ? '已处理' : '已撤回' }}</span></div><p>{{ item.prompt }}</p><MessageAttachments :files="item.files" /><p v-if="item.error" class="form-error" role="alert">{{ item.error }}</p><div v-if="item.status === 'pending' && !readOnly" class="queue-actions"><button type="button" :disabled="busy" @click="edit(item)"><Icon name="Pencil" :size="12" />编辑</button><button type="button" :disabled="busy" @click="save(item,true)"><Icon name="X" :size="12" />撤回</button></div></article>
     </details><p v-if="error" class="form-error" role="alert">{{ error }} <button :disabled="loading" @click="error = ''; load()">刷新队列</button></p>
     <Modal v-model:open="open" title="编辑待处理要求" description="如果模型已经取走这条指令，修改会被拒绝。此处修改不会撤销已经执行的操作。"><form class="queue-form" @submit.prevent="selected && save(selected)"><label>补充要求<textarea v-model="prompt" rows="5" maxlength="256000" :disabled="busy" required /></label><MessageAttachments :files="selected?.files" /><p v-if="editingError" class="form-error" role="alert">{{ editingError }}</p><div class="modal-actions"><Button type="button" variant="outline" :disabled="busy" @click="open = false">取消</Button><Button type="submit" :disabled="busy || !prompt.trim()">{{ busy ? '正在保存…' : '保存修改' }}</Button></div></form></Modal>
   </section>

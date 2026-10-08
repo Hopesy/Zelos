@@ -22,7 +22,7 @@ const description = computed(() => {
   if (action.value?.kind === 'create') return '在多个任务之间复用文件，文件保存在当前 Zelos 服务中。';
   if (action.value?.kind === 'rename') return '仅修改显示名称；目录路径、任务记录和成果保持不变。';
   if (action.value?.kind === 'restore') return `${label}会从归档或回收站恢复。定时任务仍保持暂停，已撤销的本机目录授权不会自动恢复。`;
-  return `${label}${action.value?.kind === 'trash' ? '将移入回收站，可随时恢复，不会清理磁盘文件。' : '将从可选工作空间中收起，恢复后可继续工作。'} ${space?.enabled_schedules || 0} 个已启用定时任务会暂停。历史对话、成果及目录授权保留；需要撤销本机授权时，请到“空间与连接”操作。`;
+  return `${label}${action.value?.kind === 'trash' ? '将移入回收站，可随时恢复，不会清理磁盘文件。' : '将从可选工作空间中收起，恢复后可继续工作。'} ${space?.enabled_schedules || 0} 个已启用定时任务会暂停。历史对话、成果及目录授权保留；需要撤销本机授权时，请在空间详情中操作。`;
 });
 async function refresh(show = false) {
   if (!zelos.authenticated || disposed) return;
@@ -45,7 +45,7 @@ onBeforeUnmount(() => { disposed = true; epoch++; clearInterval(timer); });
 function ask(kind:Kind, workspace?:Workspace) { if (!zelos.requireLogin() || busy.value) return; action.value = {kind,workspace}; name.value = workspace?.name || ''; error.value = ''; notice.value = ''; }
 function cardAction(kind:Kind|'use'|'related',workspace:Workspace) {
   if (kind === 'related') { related.value = workspace; return; }
-  if (kind === 'use') { if (canUseWorkspace(workspace)) { zelos.setComposerWorkspace(workspace.id); void router.push('/'); } return; }
+  if (kind === 'use') { if (canUseWorkspace(workspace) && zelos.startNewChat(workspace.id)) void router.push(workspace.execution_target === 'desktop' ? '/' : '/cloud'); return; }
   ask(kind,workspace);
 }
 async function confirm() {
@@ -73,7 +73,7 @@ async function addLocal() {
 }
 </script>
 <template>
-  <div class="spaces-page"><main class="spaces-wrap"><header class="spaces-header"><div><div class="eyebrow">WORKSPACE / LIBRARY</div><h1>工作空间</h1><p>把文件和任务留在一起，让每项工作有自己的位置。</p></div><div class="header-actions"><Button v-if="desktop" variant="outline" :disabled="busy" @click="addLocal"><Icon name="Folder" :size="15" />打开本地文件夹</Button><Button :disabled="busy" @click="ask('create')"><Icon name="Plus" :size="15" />新建工作空间</Button></div></header>
+  <div class="spaces-page"><main class="spaces-wrap"><header class="spaces-header"><div><div class="eyebrow">WORKSPACE / LIBRARY</div><h1>工作空间</h1><p>把文件和任务留在一起，让每项工作有自己的位置。</p></div><div class="header-actions"><Button variant="ghost" @click="router.push('/projects')">任务分组</Button><Button v-if="desktop" variant="outline" :disabled="busy" @click="addLocal"><Icon name="Folder" :size="15" />打开本地文件夹</Button><Button :disabled="busy" @click="ask('create')"><Icon name="Plus" :size="15" />新建工作空间</Button></div></header>
     <div v-if="!zelos.authenticated" class="spaces-empty"><Icon name="Folder" :size="32" /><h2>登录后整理你的工作空间</h2><p>工作空间和目录授权按账号分别保存。</p><Button @click="zelos.requireLogin()">登录 Zelos</Button></div>
     <template v-else><div class="spaces-toolbar"><div class="space-tabs" role="group" aria-label="工作空间状态"><button v-for="item in tabs" :key="item.id" :aria-pressed="tab === item.id" :class="{selected:tab === item.id}" @click="tab = item.id">{{ item.label }}<span>{{ zelos.workspaces.filter(space => inTab(space,item.id)).length }}</span></button></div><button class="refresh-button" :disabled="loading || busy" @click="error = ''; refresh(true)"><Icon name="RefreshCw" :size="14" />刷新</button></div>
     <div class="space-filters"><label class="space-search"><Icon name="Search" :size="15" /><input v-model="query" aria-label="搜索工作空间" placeholder="搜索工作空间" maxlength="80" /></label><AppSelect
@@ -87,7 +87,7 @@ async function addLocal() {
     /><span class="space-quota">{{ total }} / 100 个自建空间</span></div>
     <p v-if="error && !action" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="space-notice" role="status">{{ notice }}</p><p v-if="tab === 'trash'" class="space-explanation">回收站保留文件、历史记录和目录授权，不会自动清理磁盘。恢复后可继续使用，定时任务需要手动启用。</p><p v-else-if="tab === 'archived'" class="space-explanation">归档空间保留历史与成果，暂不接受新任务。恢复使用后可继续原来的对话。</p>
     <div v-if="loading && !zelos.workspaces.length" class="spaces-empty" role="status">正在读取工作空间…</div><div v-else-if="!visible.length" class="spaces-empty"><Icon :name="tab === 'trash' ? 'Trash2' : 'Folder'" :size="32" /><h2>{{ query || location !== 'all' ? '没有匹配的工作空间' : tab === 'trash' ? '回收站是空的' : tab === 'archived' ? '还没有归档的工作空间' : '创建第一个工作空间' }}</h2><p>{{ tab === 'active' ? '新建云端空间，或在桌面端选择本机目录。' : '使用中的工作空间可通过卡片上的操作整理。' }}</p></div><div v-else class="space-grid"><WorkspaceCard v-for="space in visible" :key="space.id" :workspace="space" :busy="busy" @action="kind => cardAction(kind,space)" /></div>
-    <div class="spaces-footnote"><Icon name="ShieldCheck" :size="14" /><span>文件仍保存在原位置。管理本机目录的访问权限，请前往 <RouterLink to="/devices">空间与连接</RouterLink>。</span></div></template>
+    <div class="spaces-footnote"><Icon name="ShieldCheck" :size="14" /><span>文件仍保存在原位置。管理本机目录的访问权限，请前往 空间详情。</span></div></template>
   </main></div>
   <WorkspaceRelations :workspace="related" @close="related = null" />
   <Dialog :open="!!action" @update:open="value => { if (!value && !busy) action = null; }"><DialogContent><DialogHeader><DialogTitle>{{ title }}</DialogTitle><DialogDescription>{{ description }}</DialogDescription></DialogHeader><form @submit.prevent="confirm"><label v-if="action?.kind === 'create' || action?.kind === 'rename'" class="space-name-input">工作空间名称<Input v-model="name" maxlength="80" autofocus :disabled="busy" placeholder="例如：产品网站" /></label><p v-if="error" class="form-error" role="alert">{{ error }}</p><DialogFooter class="space-dialog-footer"><Button type="button" variant="outline" :disabled="busy" @click="action = null">取消</Button><Button type="submit" :disabled="busy || ((action?.kind === 'create' || action?.kind === 'rename') && !name.trim())">{{ busy ? '正在保存…' : action?.kind === 'trash' ? '移入回收站' : action?.kind === 'restore' ? '恢复使用' : action?.kind === 'archive' ? '确认归档' : '保存' }}</Button></DialogFooter></form></DialogContent></Dialog>

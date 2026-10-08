@@ -387,7 +387,7 @@ watch(
       v-model:month-day="monthDay"
     />
     <label class="field-label"
-      >所属项目<AppSelect
+      >任务分组（可选）<AppSelect
         v-model="projectId"
         class="form-select"
         :options="[

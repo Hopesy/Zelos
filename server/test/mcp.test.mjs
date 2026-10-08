@@ -51,7 +51,7 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
     other=await api('POST','/auth/register',{email:'other-mcp@zelos.test',password:randomUUID(),name:'Other'},'');
     await t.test('authenticated owner-only configuration, strict schemas and encrypted credentials',async()=>{
       assert.equal((await api('GET','/mcp',undefined,'')).status,401);
-      assert.equal((await api('POST','/mcp',{...config,connection:{transport:'stdio',command:'node'}})).status,400);
+      assert.equal((await api('POST','/mcp',{...config,connection:{transport:'stdio',command:''}})).status,400);
       assert.equal((await api('POST','/mcp',{...config,connection:{...config.connection,headers:{Authorization:'!run-command'}}})).status,400);
       assert.equal((await api('POST','/mcp',{...config,connection:{...config.connection,url:'https://example.com/mcp?token=secret'}})).status,400);
       cloud=await create(config);assert.equal(cloud.enabled,false);assert.equal(JSON.stringify(cloud).includes('mcp-credential'),false);
@@ -177,10 +177,10 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
       try {
         assert.equal((await service.resource(resourceContext,'local-resources',local.id,local.version,{action:'resources'})).nextCursor,'next');
         assert.equal((await service.resource(resourceContext,'local-resources',local.id,local.version,{action:'read_resource',uri:'fixture://files/report.txt'})).contents[0].text,'MCP 资源正文');
-        await assert.rejects(service.resource({...resourceContext,workspace_id:null},'local-resources',local.id,local.version,{action:'resources'}),/不属于/);
+        assert.equal((await service.resource({...resourceContext,workspace_id:null},'local-resources',local.id,local.version,{action:'resources'})).nextCursor,'next');
         assert.equal(approvals,0);
       } finally { await service.finish(resourceContext); }
-      assert.equal((await service.available(user.id,null)).some(row=>row.id===local.id),false);
+      assert.equal((await service.available(user.id,null)).some(row=>row.id===local.id),true);
       modelServerId=local.id;const created=ok(await api('POST','/tasks',{prompt:'本机 MCP 实际调用',workspaceId:workspace.id,permissionMode:'full'}),201);
       const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return !['queued','running'].includes(row.status)&&row;});assert.equal(done.status,'completed',done.error);
       assert.ok((await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'",[created.id])).some(e=>e.data.name.startsWith('mcp__')&&e.data.executionTarget==='desktop'&&!e.data.error));

@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain, session, 
 const { createStorage } = require('./storage.cjs');
 const { createNotifications } = require('./notifications.cjs');
 const { createGeneralPreferences } = require('./general-preferences.cjs');
+const { createWindowAppearance } = require('./window-appearance.cjs');
 const { loginItemOptions } = require('./login-startup.cjs');
 const { createPreviewRenderer } = require('./preview-renderer.cjs');
 const { installWindowPermissions } = require('./permissions.cjs');
@@ -33,6 +34,7 @@ function log(message) {
   try { appendFileSync(logPath, `[${new Date().toISOString()}] ${String(message)}\n`); } catch {}
 }
 let win, backend, origin, stopping = false, stopped = false;
+const windowAppearance = createWindowAppearance(() => win, nativeTheme);
 const settings = runtimeHome.readSettings(dataRoot).desktop || {};
 const localMode = !(process.env.ZELOS_SERVER_URL || settings.serverUrl);
 let startupError = '';
@@ -59,10 +61,11 @@ ipcMain.handle('general:status', event => { requireMainFrame(event); return gene
 ipcMain.handle('general:save', (event, input) => { requireMainFrame(event); return generalPreferences.save(input); });
 ipcMain.handle('appearance:theme', (event, theme) => {
   requireMainFrame(event);
-  if (!['light', 'dark'].includes(theme)) throw Error('无效的选项');
-  nativeTheme.themeSource = theme;
-  win.setBackgroundColor(theme === 'dark' ? '#141414' : '#ffffff');
-  win.setTitleBarOverlay({ color: theme === 'dark' ? '#1f1f1f' : '#f3f3f3', symbolColor: theme === 'dark' ? '#eeeeee' : '#555555', height: 30 });
+  windowAppearance.setTheme(theme);
+});
+ipcMain.handle('appearance:modal', (event, open) => {
+  requireMainFrame(event);
+  windowAppearance.setModalOpen(open);
 });
 ipcMain.handle('links:open', async (event, url, mode) => {
   requireMainFrame(event);
@@ -267,12 +270,16 @@ function createWindow() {
   win.webContents.on('will-redirect', guardNavigation);
   win.webContents.on('will-attach-webview', event => event.preventDefault());
   installWindowPermissions(win, () => origin, dialog);
+  win.webContents.on('did-start-navigation', details => {
+    if (details.isMainFrame && !details.isSameDocument) windowAppearance.setModalOpen(false);
+  });
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r'))) {
       event.preventDefault(); if (origin) win.webContents.reload();
     }
   });
   win.webContents.on('render-process-gone', (_event, detail) => {
+    windowAppearance.setModalOpen(false);
     if (!stopping) void showFailure(new Error(`页面进程退出（${detail.reason}），请重新启动应用。`));
   });
   return win.loadFile(join(__dirname, 'loading.html'));
@@ -286,6 +293,7 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', event => {
+    windowAppearance.setModalOpen(false);
     if (stopped) return;
     event.preventDefault();
     if (stopping) return;

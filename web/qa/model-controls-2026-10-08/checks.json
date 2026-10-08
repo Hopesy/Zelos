@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Saved custom key is masked, reveal/hide works through authenticated API without dirtying the form, and endpoint changes clear revealed values.",
+    "Keyboard selection chooses provider; Login/Key appear only inside the selected control; key prompt, cancellation, OAuth and account model selection succeed.",
+    "Provider dropdown, account detail and llama.cpp connection/model list remain compact and usable in desktop and 430px dark layouts."
+  ],
+  "errors": []
+}

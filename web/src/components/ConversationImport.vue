@@ -38,9 +38,9 @@ defineExpose({ show });
 <template>
   <Dialog :open="open" @update:open="value => { if (!busy) open = value; }">
     <DialogContent class="conversation-import-dialog" :show-close-button="!busy">
-      <DialogHeader><DialogTitle>导入会话</DialogTitle><DialogDescription>选择 Pi JSONL 文件，将历史记录保存为新会话。</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>导入会话</DialogTitle><DialogDescription>导入已保存的会话文件，恢复历史记录并继续对话。</DialogDescription></DialogHeader>
       <form class="conversation-import-form" @submit.prevent="submit">
-        <label class="archive-file"><Icon name="Upload" :size="22" /><span>{{ file?.name || '选择 JSONL 会话文件' }}</span><small>{{ file ? `${(file.size / 1024).toFixed(1)} KiB` : '支持 Pi 原生会话及 Zelos 导出的 JSONL' }}</small><input type="file" accept=".jsonl,application/x-ndjson" aria-label="选择会话文件" :disabled="busy" @change="select" /></label>
+        <label class="archive-file"><Icon name="Upload" :size="22" /><span>{{ file?.name || '选择会话文件' }}</span><small>{{ file ? `${(file.size / 1024).toFixed(1)} KiB` : '支持 Zelos 导出的 .jsonl 会话文件' }}</small><input type="file" accept=".jsonl,application/x-ndjson" aria-label="选择会话文件" :disabled="busy" @change="select" /></label>
         <label>会话名称<input v-model="title" placeholder="保留原会话名称" maxlength="200" :disabled="busy" /></label>
         <label>继续使用的工作空间<AppSelect v-model="workspace" :options="choices" placeholder="默认工作空间" :disabled="busy" aria-label="导入工作空间" /></label>
         <p class="archive-note">导入后由你发送下一条消息继续。历史中的文件路径不会自动恢复，普通文件需另外添加；内嵌图片会随会话保留。</p>

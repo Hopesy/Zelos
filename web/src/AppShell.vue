@@ -21,6 +21,8 @@ const artifactOverlay = computed(() => {
   const state = artifactStore.sessions[String(route.params.id)];
   return route.path.startsWith("/task/") && state?.open && (state.fullscreen || narrowArtifactLayout.value);
 });
+const settingsModalOpen = computed(() => zelos.settingsOpen && !standalone.value);
+watch(settingsModalOpen, open => { void window.zelosDesktop?.setModalOpen?.(open).catch(() => {}); }, { immediate: true });
 watchEffect(() => {
   document.documentElement.classList.toggle(
     "dark",
@@ -55,13 +57,19 @@ function toggleSidebar() {
   else zelos.sidebar = !zelos.sidebar;
 }
 function keys(event: KeyboardEvent) {
+  if (settingsModalOpen.value) {
+    if ((event.ctrlKey || event.metaKey) && ['b','n','k'].includes(event.key.toLowerCase())) event.preventDefault();
+    if (event.key === 'Escape') zelos.toast = '';
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "b") {
     event.preventDefault();
     toggleSidebar();
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "n") {
     event.preventDefault();
-    if (zelos.requestNewTask()) router.push('/');
+    if (route.path === '/cloud') { if (zelos.requestNewCloudTask()) router.push('/cloud'); }
+    else if (zelos.requestNewTask()) router.push('/');
   }
   if ((event.ctrlKey || event.metaKey) && event.key === "k") {
     event.preventDefault();
@@ -92,6 +100,7 @@ onMounted(() => {
   }, 8000);
 });
 onUnmounted(() => {
+  void window.zelosDesktop?.setModalOpen?.(false).catch(() => {});
   document.removeEventListener("keydown", keys);
   document.removeEventListener("click", openLink);
   window.removeEventListener('focus', refreshConnections);
@@ -107,9 +116,10 @@ onUnmounted(() => {
       'mobile-nav-open': zelos.mobileNavOpen,
       standalone,
       desktop,
+      'settings-modal-open': settingsModalOpen,
     }"
   >
-    <header v-if="!standalone || desktop" class="titlebar">
+    <header v-if="!standalone || desktop" class="titlebar" :inert="settingsModalOpen">
       <button aria-label="切换侧边栏" @click="toggleSidebar">
         <Icon name="PanelLeft" :size="15" />
       </button>
@@ -125,7 +135,7 @@ onUnmounted(() => {
         ><span><Icon name="X" :size="11" /></span>
       </div>
     </header>
-    <div class="app-body">
+    <div class="app-body" :inert="settingsModalOpen">
       <Sidebar v-if="(zelos.sidebar || zelos.mobileNavOpen) && !standalone && !artifactOverlay" />
       <button
         v-if="zelos.mobileNavOpen"

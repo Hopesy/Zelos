@@ -141,6 +141,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       idempotencyKey?: string;
       scheduleId?: string;
       workspaceId?: string;
+      executionTarget?: 'cloud';
       permissionMode?: PermissionMode;
       scene?: SceneSelection;
     },
@@ -155,6 +156,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       : await this.models.require(owner, value.model, value.thinkingLevel);
     const model = selected.model, thinkingLevel = value.thinkingLevel || selected.options?.thinkingLevel || defaultModelOptions.thinkingLevel;
     const selectedWorkspace = value.workspaceId ? await this.catalog.get(owner, value.workspaceId) : null;
+    if (value.executionTarget === 'cloud' && selectedWorkspace?.execution_target === 'desktop')
+      throw new BadRequestException('云端助手只能在云端工作空间执行任务');
     if (value.projectId)
       await this.projects.get(owner, value.projectId, "write");
     const attachedFiles = await Promise.all((value.fileIds || []).map(async id => inputFile(await this.files.get(owner, id))));
@@ -174,7 +177,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       if (selectedWorkspace?.execution_target === "desktop" && !selectedWorkspace.online)
         throw new BadRequestException("本地执行环境未就绪，请在桌面版中检查本地文件夹后再开始任务");
       const workspaceId = value.workspaceId || (await ensureDefaultWorkspace(tx, owner)).id;
-      await requireActiveWorkspace(tx, owner, workspaceId);
+      const activeWorkspace = await requireActiveWorkspace(tx, owner, workspaceId);
+      if (value.executionTarget === 'cloud' && activeWorkspace?.execution_target === 'desktop')
+        throw new BadRequestException('云端助手只能在云端工作空间执行任务');
       if (coalesceScheduled && value.scheduleId) {
         const active = (
           await tx.query(

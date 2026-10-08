@@ -6,7 +6,8 @@ import { useZelos, type Task } from '@/stores/zelos';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import FileCheckpoints from './FileCheckpoints.vue';
-const props = defineProps<{ task: Task; contextBusy?: boolean }>();
+const emit = defineEmits<{history: []; resources: []; records: []}>();
+const props = defineProps<{ task: Task; details?: boolean; contextBusy?: boolean }>();
 const zelos = useZelos(), route = useRoute(), router = useRouter();
 const menuOpen = ref(false), action = ref<'rename' | 'delete' | null>(null), name = ref(''), busy = ref(false), error = ref('');
 const running = computed(() => ['queued','running'].includes(props.task.status));
@@ -26,14 +27,20 @@ function focusInput(event: Event) {
 }
 const input = ref<HTMLInputElement>();
 const checkpointsOpen=ref(false);
+const exportOpen = ref(false);
+const exportTrigger = ref<HTMLButtonElement>();
+const exportError = ref('');
+watch(() => [zelos.accountEpoch, props.task.id], () => { exportOpen.value = false; exportError.value = ''; busy.value = false; });
+function showExport() { if (busy.value) return; menuOpen.value = false; exportError.value = ''; exportOpen.value = true; }
+function exportFocus(event: Event) { event.preventDefault(); (props.details ? exportTrigger.value : trigger.value)?.focus({ preventScroll: true }); }
 const trigger = ref<HTMLButtonElement>();
 function returnFocus(event: Event) { event.preventDefault();trigger.value?.focus({preventScroll:true}); }
 async function exportConversation(format: 'html' | 'jsonl') {
   if (busy.value || exportBlocked.value) return;
   const epoch = zelos.accountEpoch, request = new AbortController(); exportRequest = request;
-  busy.value = true; menuOpen.value = false;
-  try { await downloadConversation(props.task.id, format, zelos.settings.theme, request.signal); }
-  catch (error) { if (epoch === zelos.accountEpoch && !request.signal.aborted) zelos.fail(error); }
+  busy.value = true; menuOpen.value = false; exportError.value = '';
+  try { await downloadConversation(props.task.id, format, zelos.settings.theme, request.signal); if (epoch === zelos.accountEpoch && !request.signal.aborted) exportOpen.value = false; }
+  catch (error) { if (epoch === zelos.accountEpoch && !request.signal.aborted) exportError.value = (error as Error).message; }
   finally { if (exportRequest === request) { exportRequest = undefined; if (epoch === zelos.accountEpoch) busy.value = false; } }
 }
 async function archive() {
@@ -63,16 +70,18 @@ async function confirm() {
 </script>
 <template>
   <span v-if="!task.readOnly" class="task-actions">
+    <button v-if="details" ref="exportTrigger" type="button" class="task-export-trigger" aria-label="导出会话" title="导出会话" :disabled="busy" @click="showExport"><Icon name="Download" :size="16" /><span>导出</span></button>
     <DropdownMenu v-model:open="menuOpen">
       <DropdownMenuTrigger as-child><button ref="trigger" type="button" class="task-actions-trigger" :aria-label="`任务管理：${task.title}`" title="任务管理" :disabled="busy"><Icon :name="busy ? 'LoaderCircle' : 'Ellipsis'" :size="16" /></button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" class="task-actions-menu" @close-auto-focus="event => { if (action) event.preventDefault(); }">
+      <DropdownMenuContent align="end" class="task-actions-menu" @close-auto-focus="event => { if (action || exportOpen) event.preventDefault(); }">
         <DropdownMenuItem @select="show('rename')"><Icon name="Pencil" :size="14" />重命名</DropdownMenuItem>
         <DropdownMenuItem @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
         <DropdownMenuSeparator />
+        <DropdownMenuItem v-if="details" @select="emit('history')"><Icon name="GitBranch" :size="14" />会话历史</DropdownMenuItem>
+        <DropdownMenuItem v-if="details" @select="emit('records')"><Icon name="ListChecks" :size="14" />执行记录</DropdownMenuItem>
+        <DropdownMenuItem v-if="details" @select="emit('resources')"><Icon name="Files" :size="14" />加载详情</DropdownMenuItem>
         <DropdownMenuItem @select="checkpointsOpen=true;menuOpen=false"><Icon name="History" :size="14" />文件检查点</DropdownMenuItem>
-        <DropdownMenuItem :disabled="!!exportBlocked" @select="exportConversation('html')"><Icon name="FileText" :size="14" />导出网页（全部分支）</DropdownMenuItem>
-        <DropdownMenuItem :disabled="!!exportBlocked" @select="exportConversation('jsonl')"><Icon name="Download" :size="14" />导出 JSONL（当前分支）</DropdownMenuItem>
-        <p v-if="exportBlocked" class="task-delete-hint">{{ exportBlocked }}</p>
+        <DropdownMenuItem @select="showExport"><Icon name="Download" :size="14" />导出会话</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" :disabled="!!deletionBlocked" @select="show('delete')"><Icon name="Trash2" :size="14" />删除</DropdownMenuItem>
         <p v-if="deletionBlocked" class="task-delete-hint">{{ deletionBlocked }}</p>
@@ -81,7 +90,7 @@ async function confirm() {
     <Dialog :open="!!action" @update:open="close">
       <DialogContent v-if="action" class="task-management-dialog" :show-close-button="!busy" @open-auto-focus="focusInput" @close-auto-focus="returnFocus">
         <DialogTitle>{{ action==='rename' ? '重命名任务' : '删除任务' }}</DialogTitle>
-        <DialogDescription>{{ action==='rename' ? '给任务起一个便于查找的名字。' : '这条对话和执行记录将永久删除，已生成的文件会保留在成果中。' }}</DialogDescription>
+        <DialogDescription>{{ action==='rename' ? '给任务起一个便于查找的名字。' : '这条对话和执行记录将永久删除，工作空间中的文件会保留。' }}</DialogDescription>
         <form @submit.prevent="confirm">
           <label v-if="action==='rename'" class="task-rename-label">任务名称<input ref="input" v-model="name" maxlength="200" :disabled="busy" autocomplete="off" /></label>
           <p v-else class="task-delete-name">{{ task.title }}</p>
@@ -90,11 +99,26 @@ async function confirm() {
         </form>
       </DialogContent>
     </Dialog>
+    <Dialog :open="exportOpen" @update:open="value => { if (!busy) exportOpen = value; }">
+      <DialogContent class="conversation-export-dialog" :show-close-button="!busy" @close-auto-focus="exportFocus">
+        <DialogTitle>导出会话</DialogTitle>
+        <DialogDescription>选择文件用途，保存「{{ task.title }}」。</DialogDescription>
+        <div class="conversation-export-options">
+          <button type="button" :disabled="busy || !!exportBlocked" @click="exportConversation('html')"><Icon name="Globe" :size="22" /><span><strong>网页文件 <small>HTML</small></strong><span>浏览器直接打开，包含全部会话分支。</span></span><Icon :name="busy ? 'LoaderCircle' : 'Download'" :size="16" /></button>
+          <button type="button" :disabled="busy || !!exportBlocked" @click="exportConversation('jsonl')"><Icon name="MessagesSquare" :size="22" /><span><strong>会话文件 <small>JSONL</small></strong><span>保存当前分支，可重新导入并继续对话。</span></span><Icon :name="busy ? 'LoaderCircle' : 'Download'" :size="16" /></button>
+        </div>
+        <p v-if="exportBlocked || busy" class="conversation-export-note" role="status">{{ exportBlocked || '正在导出…' }}</p>
+        <p v-if="exportError" class="form-error" role="alert">{{ exportError }}</p>
+      </DialogContent>
+    </Dialog>
     <FileCheckpoints v-if="checkpointsOpen" v-model:open="checkpointsOpen" :task="task"/>
   </span>
 </template>
 <style scoped>
 .task-actions { display:inline-flex; flex:none; }.task-actions-trigger { display:grid; place-items:center; width:25px; height:25px; border-radius:6px; color:var(--wb-tertiary); }.task-actions-trigger:hover,.task-actions-trigger[data-state="open"] { background:var(--wb-hover); color:var(--wb-text); }.task-actions-trigger:focus-visible { outline:2px solid var(--wb-brand); outline-offset:1px; }
+.task-export-trigger { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; margin-right: 4px; border-radius: 6px; font-size: 12px; color: var(--wb-secondary); }.task-export-trigger:hover { background: var(--wb-hover); color: var(--wb-text); }.task-export-trigger:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: 1px; }
+:global(.conversation-export-dialog) { max-width: min(440px, calc(100vw - 24px)) !important; }.conversation-export-options { display: grid; gap: 10px; }.conversation-export-options button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 16px; border: 1px solid var(--wb-line); border-radius: 10px; background: var(--wb-canvas); }.conversation-export-options button > span { flex: 1; min-width: 0; }.conversation-export-options svg { flex-shrink: 0; color: var(--wb-secondary); }.conversation-export-options strong { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 550; }.conversation-export-options strong small { color: var(--wb-tertiary); font-size: 10px; font-weight: 400; }.conversation-export-options span > span, .conversation-export-note { display: block; color: var(--wb-tertiary); font-size: 11px; line-height: 1.7; margin-top: 5px; }.conversation-export-options button:hover:not(:disabled) { background: var(--wb-hover); border-color: var(--wb-secondary); }.conversation-export-options button:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: 2px; }.conversation-export-options button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 600px) { .task-export-trigger > span { display: none; }.task-export-trigger { padding: 5px; } }
 :global(.task-actions-menu[data-slot="dropdown-menu-content"]) { min-width:152px; }.task-delete-hint { max-width:190px; padding:5px 8px; font-size:10px; color:var(--wb-tertiary); line-height:1.6; }
 .task-rename-label { display:grid; gap:8px; font-size:12px; color:var(--wb-secondary); }.task-rename-label input { width:100%; padding:9px 11px; border:1px solid var(--wb-line); border-radius:8px; background:var(--wb-panel); color:var(--wb-text); font-size:13px; outline:none; }.task-rename-label input:focus { border-color:var(--wb-secondary); }.task-delete-name { padding:10px 12px; border-radius:8px; background:var(--wb-panel); font-size:13px; overflow-wrap:anywhere; }.task-management-buttons { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }.form-error { margin-top:10px; }
 </style>

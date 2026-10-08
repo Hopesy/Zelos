@@ -11,6 +11,7 @@ defineProps<{
   disabled?: boolean;
   locked?: boolean;
   workspace?: Workspace | null;
+  cloudOnly?: boolean;
 }>();
 defineEmits<{
   "update:workspaceId": [value: string];
@@ -26,6 +27,7 @@ const active = ref<"workspace" | "permission" | null>(null);
       :disabled="disabled"
       :locked="locked"
       :workspace="workspace"
+      :cloud-only="cloudOnly"
       @update:model-value="$emit('update:workspaceId', $event)"
       @update:open="
         active = $event ? 'workspace' : active === 'workspace' ? null : active

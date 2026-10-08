@@ -135,6 +135,29 @@ test(
               assert.equal(request.headers[name], value, name);
         },
       );
+      await t.test("saved key reveal is owner-only, endpoint-scoped and never cached", async () => {
+        const endpoint = { provider: config.provider, baseUrl };
+        const response = await api("POST", "/models/key/reveal", endpoint);
+        assert.equal(response.statusCode, 201, response.body);
+        assert.deepEqual(response.json(), { apiKey: key });
+        assert.equal(response.headers["cache-control"], "no-store");
+        assert.ok(!(await api("GET", "/models")).body.includes(key));
+        const row = await app.get(Database).one("SELECT api_key FROM models WHERE user_id=$1", [user.id]);
+        assert.ok(!row.api_key.includes(key));
+        for (const changed of [{ ...endpoint, baseUrl: baseUrl + "/other" }, { ...endpoint, provider: "openai-responses" }]) {
+          const result = await api("POST", "/models/key/reveal", changed);
+          assert.equal(result.statusCode, 409);
+          assert.ok(!result.body.includes(key));
+        }
+        assert.equal((await api("POST", "/models/key/reveal", { ...endpoint, userId: user.id })).statusCode, 400);
+        const ownerCookie = cookie;
+        try {
+          cookie = "";
+          assert.equal((await api("POST", "/models/key/reveal", endpoint)).statusCode, 401);
+          await register("no-model-key@test.example");
+          assert.equal((await api("POST", "/models/key/reveal", endpoint)).statusCode, 404);
+        } finally { cookie = ownerCookie; }
+      });
       await t.test(
         "blank values preserve only existing same-endpoint headers; explicit removal and endpoint changes clear them",
         async () => {

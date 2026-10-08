@@ -52,6 +52,7 @@ type UsageEntry = Model & {
   created: string;
 };
 const zelos = useZelos();
+const scrollElement = ref<HTMLElement>(), recordsElement = ref<HTMLElement>();
 const pageSize = 10;
 const period = ref<UsagePeriod>("month"),
   selectedModel = ref("all");
@@ -175,6 +176,7 @@ async function load(quiet = false) {
   controller?.abort();
   controller = new AbortController();
   if (!quiet) {
+    if (scrollElement.value) scrollElement.value.scrollTop = 0;
     usage.value = undefined;
     records.value = [];
     hasMore.value = false;
@@ -243,9 +245,14 @@ async function reset() {
   await nextTick();
   if (before === generation) void load();
 }
-function changePage(delta: number) {
+async function changePage(delta: number) {
   page.value += delta;
-  void load(true);
+  const selectedPage = page.value;
+  await load(true);
+  await nextTick();
+  if (page.value !== selectedPage || view.value !== 'records') return;
+  const scroll = scrollElement.value, records = recordsElement.value;
+  if (scroll && records) scroll.scrollTop += records.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
 }
 </script>
 <template>
@@ -328,6 +335,7 @@ function changePage(delta: number) {
         /></label>
       </div>
     </div>
+    <div ref="scrollElement" class="usage-scroll">
     <p v-if="error" class="usage-error" role="alert">
       <Icon name="CircleAlert" :size="16" />{{ error
       }}<button @click="load()">重试</button>
@@ -486,7 +494,7 @@ function changePage(delta: number) {
           </table>
         </div>
       </section>
-      <section v-else class="usage-records">
+      <section v-else ref="recordsElement" class="usage-records">
         <h4 class="sr-only">模型调用明细</h4>
         <div v-if="busy && !records.length" class="usage-loading" role="status">
           <Icon
@@ -566,27 +574,6 @@ function changePage(delta: number) {
             </tbody>
           </table>
         </div>
-        <div v-if="page || hasMore" class="usage-pagination">
-          <span
-            >共 {{ number(usage?.calls) }} 条 · 第 {{ page + 1 }} /
-            {{
-              Math.max(1, Math.ceil((usage?.calls || 0) / pageSize))
-            }}
-            页</span
-          ><button
-            aria-label="上一页用量"
-            :disabled="busy || !page"
-            @click="changePage(-1)"
-          >
-            <Icon name="ChevronLeft" :size="15" /></button
-          ><button
-            aria-label="下一页用量"
-            :disabled="busy || !hasMore"
-            @click="changePage(1)"
-          >
-            <Icon name="ChevronRight" :size="15" />
-          </button>
-        </div>
         <p
           v-if="usage?.models.some((model) => !model.model)"
           class="usage-history-note"
@@ -595,14 +582,31 @@ function changePage(delta: number) {
         </p>
       </section>
     </template>
+    </div>
+    <footer v-if="zelos.authenticated && view === 'records' && (page || hasMore)" class="usage-pagination">
+      <span>共 {{ number(usage?.calls) }} 条 · 第 {{ page + 1 }} / {{ Math.max(1, Math.ceil((usage?.calls || 0) / pageSize)) }} 页</span>
+      <button type="button" aria-label="上一页用量" :disabled="busy || !page" @click="changePage(-1)"><Icon name="ChevronLeft" :size="15"/></button>
+      <button type="button" aria-label="下一页用量" :disabled="busy || !hasMore" @click="changePage(1)"><Icon name="ChevronRight" :size="15"/></button>
+    </footer>
   </section>
 </template>
 <style scoped>
 .usage-cost { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--wb-secondary); margin:0 0 14px; }.usage-cost b { margin-left:6px; color:var(--wb-text); font-variant-numeric:tabular-nums; }.usage-cost small { color:var(--wb-tertiary); font-size:11px; }
 .usage-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
   min-width: 0;
   color: var(--wb-text);
+  --usage-inset-left: 16px;
+  --usage-inset-right: 20px;
+  --usage-scrollbar: 10px;
 }
+:global(.settings-content[data-settings-section="plan"]) { padding:0; overflow:hidden; scrollbar-gutter:auto; }
+.usage-scroll { flex:1; min-width:0; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain; scrollbar-gutter:stable; padding:0 calc(var(--usage-inset-right) - var(--usage-scrollbar)) 18px var(--usage-inset-left); }
+.usage-scroll::-webkit-scrollbar { width:var(--usage-scrollbar); }
+.usage-heading,.usage-filters { flex-shrink:0; padding:0 var(--usage-inset-right) 0 var(--usage-inset-left); }
 .usage-heading,
 .usage-title,
 .usage-section-title {
@@ -1014,7 +1018,11 @@ function changePage(delta: number) {
   color: var(--wb-tertiary);
 }
 .usage-table-wrap {
-  overflow: auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   border: 1px solid var(--wb-line);
   border-radius: 11px;
   background: var(--wb-canvas);
@@ -1106,10 +1114,13 @@ function changePage(delta: number) {
 }
 .usage-pagination {
   display: flex;
+  flex-shrink: 0;
   justify-content: flex-end;
   align-items: center;
   gap: 7px;
-  margin-top: 9px;
+  padding: 10px var(--usage-inset-right) 10px var(--usage-inset-left);
+  border-top: 1px solid var(--wb-line);
+  background: var(--wb-panel);
 }
 .usage-pagination > span {
   margin-right: 6px;
@@ -1118,6 +1129,7 @@ function changePage(delta: number) {
 }
 .usage-pagination button {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: 28px;
   height: 28px;
@@ -1179,6 +1191,7 @@ function changePage(delta: number) {
   }
 }
 @media (max-width: 600px) {
+  .usage-page { --usage-inset-left:10px; --usage-inset-right:10px; }
   .usage-heading {
     align-items: flex-start;
     flex-wrap: wrap;

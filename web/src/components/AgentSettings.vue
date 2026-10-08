@@ -3,11 +3,10 @@ import { useZelos } from '@/stores/zelos';
 import AppSelect from './AppSelect.vue';
 const zelos = useZelos();
 const retryOptions = Array.from({ length: 6 }, (_, value) => ({ value, label: `${value} 次` }));
-const queueOptions = [{value:'one-at-a-time',label:'逐条处理'},{value:'all',label:'合并处理'}];
 </script>
 <template>
   <div class="agent-settings-page">
-    <header class="agent-heading"><h3>智能体</h3><p>管理上下文整理与请求重试，让任务连续推进。</p></header>
+    <header class="agent-heading"><h3>对话</h3><p>设置后续对话的默认行为。</p></header>
     <section class="agent-preferences" aria-label="执行偏好">
       <div class="agent-setting-row">
         <span class="agent-setting-icon"><Icon name="FileText" :size="19" /></span>
@@ -20,18 +19,7 @@ const queueOptions = [{value:'one-at-a-time',label:'逐条处理'},{value:'all',
         <AppSelect id="agent-retries" v-model="zelos.settings.agent.retries" class="agent-retry-select" aria-label="请求重试" :disabled="!zelos.authenticated" :options="retryOptions" />
       </div>
     </section>
-    <section class="agent-preferences agent-queues" aria-label="消息队列">
-      <div class="agent-setting-row"><span class="agent-setting-icon"><Icon name="List" :size="19" /></span><div class="agent-setting-copy"><b>即时补充</b><p>在模型下一次可接收输入时，交付一条或全部等待的要求。</p></div><AppSelect v-model="zelos.settings.agent.steeringMode" class="agent-retry-select" aria-label="即时补充处理方式" :options="queueOptions" :disabled="!zelos.authenticated" /></div>
-      <div class="agent-setting-row"><span class="agent-setting-icon"><Icon name="MessagesSquare" :size="19" /></span><div class="agent-setting-copy"><b>随后处理</b><p>当前回答结束后，交付一条或全部等待的要求；下次任务执行生效。</p></div><AppSelect v-model="zelos.settings.agent.followUpMode" class="agent-retry-select" aria-label="随后处理方式" :options="queueOptions" :disabled="!zelos.authenticated" /></div>
-    </section>
-    <section class="agent-execution" aria-labelledby="agent-execution-title">
-      <h4 id="agent-execution-title">任务执行</h4>
-      <div class="agent-execution-card">
-        <div class="agent-execution-row"><Icon name="Clock" :size="17" /><div><b>持续执行</b><p>模型轮次、工具调用和 Token 持续统计，不设累计上限。</p></div></div>
-        <div class="agent-execution-row"><Icon name="ShieldCheck" :size="17" /><div><b>过程与成果</b><p>计划、工具记录与产物保留在会话中，方便核对结果和继续任务。</p></div></div>
-        <RouterLink class="agent-workbench" to="/tools" @click="zelos.settingsOpen = false"><span class="agent-setting-icon"><Icon name="Blocks" :size="18" /></span><span><b>工具工作台</b><small>查看工具与执行环境，任务按所选云端或本地空间运行。</small></span><Icon name="ChevronRight" :size="16" /></RouterLink>
-      </div>
-    </section>
+    <p class="settings-hint">自动压缩和请求重试以这里的设置为准，模型及工作目录中的高级参数不会覆盖它们。</p>
     <Button v-if="!zelos.authenticated" class="agent-login" @click="zelos.requestLogin()">登录后设置</Button>
   </div>
 </template>

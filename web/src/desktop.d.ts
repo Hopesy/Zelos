@@ -10,6 +10,7 @@ declare global {
       general?: Readonly<{ status: () => Promise<GeneralPreferences>; save: (value: Partial<GeneralPreferences>) => Promise<GeneralPreferences> }>;
       openLink?: (url: string, mode: string) => Promise<void>;
       setTheme?: (theme: string) => Promise<void>;
+      setModalOpen?: (open: boolean) => Promise<void>;
       storage?: Readonly<{ status:() => Promise<{appBytes:number;approximate:boolean;diskTotal:number|null;diskAvailable:number|null;configurationDirectory:string;workspaceDirectory:string}>; open:() => Promise<void>; chooseDirectory:() => Promise<{cancelled:boolean;workspaceDirectory?:string}> }>;
       notifications?: Readonly<{ show:(input:{ownerId:string;notice:import('./lib/notification-delivery').Notice}) => Promise<{shown:boolean}>; reset:() => Promise<void>; onOpen:(callback:(value:{ownerId:string;notice:import('./lib/notification-delivery').Notice}) => void) => () => void }>;
       resources?: Readonly<{ list: () => Promise<{ items: any[]; errors: { path: string; message: string }[]; skillsDir: string; pluginsDir: string }>; prepare: (id: string) => Promise<any>; installSkill: (id: string) => Promise<{ name: string; id: string; warning?: string }> }>;

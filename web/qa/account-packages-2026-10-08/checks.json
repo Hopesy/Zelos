@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Package management has no workspace selector, scope or inherited override labels.",
+    "Local source import and account resource settings work through the real API.",
+    "Account-wide toggle and removal are clear, with no overflow in the narrow dark layout."
+  ],
+  "errors": []
+}

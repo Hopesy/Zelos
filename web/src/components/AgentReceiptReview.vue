@@ -8,7 +8,7 @@ type Receipt = {
   resolution?: { outcome: "applied" | "not_applied"; note: string; at: string };
 };
 type Page = { items: Receipt[]; pending: number; total: number; nextOffset: number | null; readOnly: boolean };
-const props = defineProps<{ taskId: string; running: boolean; refreshKey?: string | number; readOnly?: boolean }>();
+const props = defineProps<{ taskId: string; running: boolean; refreshKey?: string | number; readOnly?: boolean; showHistory?:boolean }>();
 const emit = defineEmits<{ reviewed: [] }>();
 const page = ref<Page>(), error = ref(""), loading = ref(false), busy = ref(false);
 const selected = ref<Receipt>(), open = ref(false), outcome = ref<"" | "applied" | "not_applied">(""), note = ref(""), saveError = ref("");
@@ -53,11 +53,11 @@ const label = (item: Receipt) => ({ write: "写入文件", write_file: "生成�
 </script>
 
 <template>
-  <section v-if="!running && (page?.total || error)" class="receipt-review" aria-label="操作结果核对">
+  <section v-if="!running && ((showHistory ? page?.total : page?.pending) || error)" class="receipt-review" aria-label="操作结果核对">
     <header><span class="receipt-icon"><Icon name="CheckSquare" :size="17" /></span><div><b>{{ page?.pending ? "有操作需要核对" : "操作核对记录" }}</b><p>{{ page?.pending ? "结果尚未确认，先检查已有文件或服务记录。" : "已保存核对依据，继续任务时会提供给 Agent。" }}</p></div><span v-if="page?.pending" class="receipt-count">{{ page.pending }} 项待处理</span></header>
     <p v-if="error" class="form-error" role="alert">{{ error }} <button type="button" class="retry" @click="load()">重新加载</button></p>
     <details v-if="page?.items.length" :open="!!page.pending" class="receipt-list"><summary>{{ page.pending ? "查看待核对操作" : "查看核对记录" }}</summary>
-      <article v-for="item in page.items" :key="item.eventId" class="receipt-item">
+      <article v-for="item in (showHistory ? page.items : page.items.filter(item=>item.status==='started'))" :key="item.eventId" class="receipt-item">
         <div class="receipt-title"><b>{{ label(item) }}</b><span>{{ item.target === 'desktop' ? '本机' : '云端' }}</span><small>{{ item.status === 'started' ? '结果待确认' : item.resolution?.outcome === 'applied' ? '人工确认已完成' : '人工确认未生效' }}</small></div>
         <details v-if="item.input?.text" class="receipt-input"><summary>调用参数</summary><pre>{{ item.input.text }}</pre><small v-if="item.input.truncated">参数显示已截断，可结合执行记录核对。</small></details>
         <p v-if="item.resolution" class="receipt-note">{{ item.resolution.note }}</p>

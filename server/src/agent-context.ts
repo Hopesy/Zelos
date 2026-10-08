@@ -1,5 +1,5 @@
 import { defaultContextWindow } from "./agent-policy.js";
-import { agentPolicy } from './agent-policy.js';
+import { agentPolicy, conversationRuntimeSettings } from './agent-policy.js';
 import { AgentRecovery, type RecoveryState } from './agent-recovery.js';
 import { BadRequestException, ConflictException, Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -16,7 +16,7 @@ import { modelSecrets, redactModelSecrets } from './model-headers.js';
 import { workspacePath } from './workspace.js';
 import { requireActiveWorkspace } from './workspace-lifecycle.js';
 import { contextBusy, contextBusySql, requireContextIdle } from './agent-context-state.js';
-import { contextHash, contextSettings, publicCompaction, readNativeContext } from './agent-context-native.js';
+import { contextHash, publicCompaction, readNativeContext } from './agent-context-native.js';
 import { pendingInputSql } from './agent-input-state.js';
 import { navigationPresentation } from './conversation-presentation.js';
 import { conversationTree } from './conversation-tree.js';
@@ -111,11 +111,8 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async diagnostics(task:any){
     const [versions,space,plugins,mcp,events,usage,operations]=await Promise.all([
-      harnessVersions(),this.db.one('SELECT execution_target,plugin_operation,plugin_runtime FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[task.workspace_id,task.owner_id]),
-      this.db.rows(`SELECT p.id,p.revision,p.scope,p.metadata,COALESCE(o.enabled,p.enabled) AS enabled,
-        EXISTS(SELECT 1 FROM pi_packages project WHERE project.owner_id=p.owner_id AND project.workspace_id=$1 AND project.scope='workspace' AND project.source=p.source) AS shadowed
-        FROM pi_packages p LEFT JOIN pi_package_overrides o ON o.package_id=p.id AND o.workspace_id=$1 AND o.owner_id=p.owner_id
-        WHERE p.owner_id=$2 AND (p.workspace_id=$1 OR (p.scope='personal' AND p.execution_target=(SELECT execution_target FROM workspace_catalog WHERE id=$1 AND owner_id=$2)))`,[task.workspace_id,task.owner_id]),
+      harnessVersions(),this.db.one('SELECT w.execution_target,s.operation AS plugin_operation,w.plugin_runtime FROM workspace_catalog w LEFT JOIN pi_package_state s ON s.owner_id=w.owner_id WHERE w.id=$1 AND w.owner_id=$2',[task.workspace_id,task.owner_id]),
+      this.db.rows("SELECT id,revision,scope,metadata,enabled FROM pi_packages WHERE owner_id=$1 AND scope='account'",[task.owner_id]),
       this.db.rows('SELECT id,name,target,version,enabled,checked_at,catalog,error FROM mcp_servers WHERE owner_id=$1 AND (workspace_id=$2 OR workspace_id IS NULL)',[task.owner_id,task.workspace_id]),
       this.db.rows('SELECT type,count(*)::int AS count FROM events WHERE task_id=$1 GROUP BY type ORDER BY type',[task.id]),
       this.db.rows("SELECT provider,model,purpose,count(*)::int AS calls,sum(input_tokens)::text AS input,sum(output_tokens)::text AS output,sum(cache_tokens)::text AS cache FROM usage_entries WHERE resource_id=$1 AND owner_id=$2 GROUP BY provider,model,purpose ORDER BY provider,model,purpose",[task.id,task.owner_id]),
@@ -126,7 +123,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     return {format:'zelos-harness-diagnostics',version:1,createdAt:new Date().toISOString(),versions,
       task:{id:task.id,status:operations?.status,permission:operations?.permission_mode,target:space?.execution_target||'cloud'},runtime:this.agent.runtimeDiagnostics(task.id),
       operations:{context:operation(operations?.agent_state?.contextOperation),extension:operation(operations?.extension_operation),resources:operation(operations?.resource_refresh),checkpoint:operation(operations?.file_checkpoint_operation),packages:operation(space?.plugin_operation)},
-      plugins:{installed:plugins.map(row=>({id:row.id,revision:row.revision,scope:row.scope,enabled:row.enabled&&!(row.scope==='personal'&&row.shadowed),restoreRequired:!!row.metadata?.restoreRequired})),
+      plugins:{installed:plugins.map(row=>({id:row.id,revision:row.revision,scope:row.scope,enabled:row.enabled,restoreRequired:!!row.metadata?.restoreRequired})),
         lastLoad:runtime?.version?{sdkVersion:runtime.sdkVersion,target:runtime.target,platform:runtime.platform,node:runtime.node,checkedAt:runtime.checkedAt,
           extensions:runtime.extensions.map((entry:any)=>({name:entry.name,tools:entry.tools,commands:entry.commands,flags:entry.flags.map((flag:any)=>({name:flag.name,type:flag.type,configured:flag.configured})),adaptations:entry.adaptations,terminal:entry.terminal,conditions:entry.conditions})),errors:runtime.errors.length}:undefined},
       mcp:mcp.map(row=>({id:row.id,name:row.name,target:row.target,version:row.version,enabled:row.enabled,checkedAt:row.checked_at,tools:row.catalog.length,failed:!!row.error})),events,usage,
@@ -231,12 +228,11 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       extensions=await this.agent.maintenanceExtensions(task,signal,()=>session!,secrets,model,operation.id,runtime);
       if(!runtime.getModel(sessionModelProvider(model),model.model))throw Error('所选模型已移除，请重新选择模型');
       const user = await this.db.one('SELECT settings FROM users WHERE id=$1', [task.owner_id]);
-      const retries = agentPolicy(user?.settings?.agent).retries;
       signal.throwIfAborted();
       ({session} = await createAgentSession({cwd:paths.directory, agentDir:paths.directory, sessionManager:manager, modelRuntime:runtime,
         model:runtime.getModel(sessionModelProvider(model),model.model)!, thinkingLevel:model.options?.reasoning ? model.options.thinkingLevel : 'off',
         noTools:'all', tools:[], resourceLoader:{...emptyResources,getExtensions:()=>({extensions:extensions?.extensions||[],errors:[],runtime:createExtensionRuntime()})},
-        settingsManager:SettingsManager.inMemory({...nativeHarnessSettings(extensions?.harness||{}),cacheWarming:'off', compaction:{...contextSettings(operation.contextWindow),...extensions?.harness.compaction}, retry:{enabled:retries > 0, maxRetries:retries, baseDelayMs:1000, maxAgentDelayMs:8000,...extensions?.harness.retry, provider:{maxRetries:0,timeoutMs:120000,maxRetryDelayMs:0,...extensions?.harness.retry?.provider}}}),
+        settingsManager:SettingsManager.inMemory({...nativeHarnessSettings(extensions?.harness||{}),cacheWarming:'off', ...conversationRuntimeSettings(agentPolicy(user?.settings?.agent), extensions?.harness, operation.contextWindow)}),
       }));
       const summaryStream=session.agent.streamFunction;
       session.agent.streamFunction=async(selected,context,options)=>{

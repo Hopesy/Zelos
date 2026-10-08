@@ -4,7 +4,6 @@ import { useZelos, type Skill } from "@/stores/zelos";
 import { api, post, patch, remove } from "@/lib/api";
 import LocalResources from './LocalResources.vue';
 import {
-  catalogDate,
   skillCatalog,
   matchesCatalog,
   type SkillCatalogItem,
@@ -281,10 +280,6 @@ const existing = computed(() =>
       title="没有找到相关技能"
       description="换个关键词，或导入自己的技能包"
     />
-    <p class="plugin-source">
-      目录来源：ChatGPT 可用技能 ·
-      {{ catalogDate }}。导入对应技能包后，可在“我的技能”中启用。
-    </p>
   </template>
   <template v-else>
     <div class="plugin-card-grid compact-plugin-grid">
@@ -329,7 +324,7 @@ const existing = computed(() =>
       ><div class="plugin-detail-meta">
         <span class="plugin-icon" :style="{ color: selected.color }"
           ><Icon :name="selected.icon" :size="26" /></span
-        ><span>{{ selected.sourceName }}</span>
+        ><span>{{ selected.category }}</span>
       </div>
       <p class="plugin-detail-description">{{ selected.description }}</p>
       <p class="plugin-detail-description">

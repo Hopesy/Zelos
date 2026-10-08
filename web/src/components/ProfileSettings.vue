@@ -41,71 +41,77 @@ async function copyEmail() {
       <p>你的资料与偏好，一目了然。</p>
     </header>
 
-    <template v-if="zelos.authenticated">
-      <section class="profile-identity" aria-label="个人资料">
-        <div class="profile-cover" aria-hidden="true">
-          <span class="profile-wordmark">ZELOS<span>你的 AI 工作伙伴</span></span>
-          <span class="profile-orbit orbit-one"></span><span class="profile-orbit orbit-two"></span><span class="profile-orbit orbit-three"></span>
-        </div>
-        <div class="profile-identity-body">
-          <div class="profile-avatar-row">
-            <span class="profile-avatar" aria-hidden="true">{{ initial }}</span>
-            <button type="button" class="profile-edit" @click="emit('navigate', 'personalization', 'personalization-nickname')"><Icon name="Pencil" :size="14" />编辑资料</button>
+    <div class="profile-scroll">
+      <template v-if="zelos.authenticated">
+        <section class="profile-identity" aria-label="个人资料">
+          <div class="profile-cover" aria-hidden="true">
+            <span class="profile-wordmark">ZELOS<span>你的 AI 工作伙伴</span></span>
+            <span class="profile-orbit orbit-one"></span><span class="profile-orbit orbit-two"></span><span class="profile-orbit orbit-three"></span>
           </div>
-          <div class="profile-name-row"><h2>{{ name }}</h2><span class="profile-signed-in"><Icon name="Check" :size="12" />已登录</span></div>
-          <p v-if="role" class="profile-role">{{ role }}</p>
-          <button v-else type="button" class="profile-role-prompt" @click="emit('navigate', 'personalization', 'personalization-role')"><Icon name="Plus" :size="13" />添加职业，让 Zelos 更了解你</button>
-          <div class="profile-email-row">
-            <span class="profile-email-icon"><Icon name="Mail" :size="17" /></span>
-            <div class="profile-email"><span>登录邮箱</span><p>{{ zelos.user?.email || '未设置邮箱' }}</p></div>
-            <button v-if="zelos.user?.email" type="button" class="profile-copy" :aria-label="emailCopied ? '邮箱已复制' : '复制邮箱'" :title="emailCopied ? '已复制' : '复制邮箱'" @click="copyEmail"><Icon :name="emailCopied ? 'Check' : 'Copy'" :size="15" /></button>
-            <span class="sr-only" role="status">{{ emailCopied ? '邮箱已复制' : '' }}</span>
+          <div class="profile-identity-body">
+            <div class="profile-avatar-row">
+              <span class="profile-avatar" aria-hidden="true">{{ initial }}</span>
+              <button type="button" class="profile-edit" @click="emit('navigate', 'personalization', 'personalization-nickname')"><Icon name="Pencil" :size="14" />编辑资料</button>
+            </div>
+            <div class="profile-name-row"><h2>{{ name }}</h2><span class="profile-signed-in"><Icon name="Check" :size="12" />已登录</span></div>
+            <p v-if="role" class="profile-role">{{ role }}</p>
+            <button v-else type="button" class="profile-role-prompt" @click="emit('navigate', 'personalization', 'personalization-role')"><Icon name="Plus" :size="13" />添加职业，让 Zelos 更了解你</button>
+            <div class="profile-email-row">
+              <span class="profile-email-icon"><Icon name="Mail" :size="17" /></span>
+              <div class="profile-email"><span>登录邮箱</span><p>{{ zelos.user?.email || '未设置邮箱' }}</p></div>
+              <button v-if="zelos.user?.email" type="button" class="profile-copy" :aria-label="emailCopied ? '邮箱已复制' : '复制邮箱'" :title="emailCopied ? '已复制' : '复制邮箱'" @click="copyEmail"><Icon :name="emailCopied ? 'Check' : 'Copy'" :size="15" /></button>
+              <span class="sr-only" role="status">{{ emailCopied ? '邮箱已复制' : '' }}</span>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section class="profile-section" aria-labelledby="profile-preferences-title">
-        <h4 id="profile-preferences-title">偏好与账号</h4>
-        <div class="profile-menu">
-          <div class="profile-menu-row">
-            <span class="profile-menu-icon"><Icon :name="style.icon" :size="19" /></span>
-            <div class="profile-menu-copy"><label for="profile-reply-style">回复风格</label><p id="profile-style-description">{{ style.description }}</p></div>
-            <AppSelect id="profile-reply-style" v-model="zelos.settings.replyStyle" class="profile-style-select" :options="replyStyleOptions" aria-label="回复风格" aria-describedby="profile-style-description" />
+        <section class="profile-section" aria-labelledby="profile-preferences-title">
+          <h4 id="profile-preferences-title">偏好与账号</h4>
+          <div class="profile-menu">
+            <div class="profile-menu-row">
+              <span class="profile-menu-icon"><Icon :name="style.icon" :size="19" /></span>
+              <div class="profile-menu-copy"><label for="profile-reply-style">回复风格</label><p id="profile-style-description">{{ style.description }}</p></div>
+              <AppSelect id="profile-reply-style" v-model="zelos.settings.replyStyle" class="profile-style-select" :options="replyStyleOptions" aria-label="回复风格" aria-describedby="profile-style-description" />
+            </div>
+            <button type="button" class="profile-menu-row profile-menu-link" @click="emit('navigate', 'memory')">
+              <span class="profile-menu-icon"><Icon name="Lightbulb" :size="19" /></span>
+              <span class="profile-menu-copy"><strong>记忆</strong><span>管理记忆与对话中的个人偏好</span></span>
+              <span class="profile-menu-status">{{ zelos.settings.memory ? '已开启' : '已关闭' }}</span><Icon name="ChevronRight" :size="15" class="profile-menu-arrow" />
+            </button>
+            <button type="button" class="profile-menu-row profile-menu-link" @click="emit('navigate', 'security')">
+              <span class="profile-menu-icon"><Icon name="ShieldCheck" :size="19" /></span>
+              <span class="profile-menu-copy"><strong>账号与安全</strong><span>管理密码与账号恢复</span></span><Icon name="ChevronRight" :size="15" class="profile-menu-arrow" />
+            </button>
+            <button type="button" class="profile-menu-row profile-menu-link" @click="emit('navigate', 'plan')">
+              <span class="profile-menu-icon"><Icon name="ChartNoAxesCombined" :size="19" /></span>
+              <span class="profile-menu-copy"><strong>用量与记录</strong><span>查看模型用量与调用明细</span></span><Icon name="ChevronRight" :size="15" class="profile-menu-arrow" />
+            </button>
           </div>
-          <button type="button" class="profile-menu-row profile-menu-link" @click="emit('navigate', 'memory')">
-            <span class="profile-menu-icon"><Icon name="Lightbulb" :size="19" /></span>
-            <span class="profile-menu-copy"><strong>记忆与进化</strong><span>管理记忆与对话中的个人偏好</span></span>
-            <span class="profile-menu-status">{{ zelos.settings.memory ? '已开启' : '已关闭' }}</span><Icon name="ChevronRight" :size="15" class="profile-menu-arrow" />
-          </button>
-          <button type="button" class="profile-menu-row profile-menu-link" @click="emit('navigate', 'security')">
-            <span class="profile-menu-icon"><Icon name="ShieldCheck" :size="19" /></span>
-            <span class="profile-menu-copy"><strong>账号与安全</strong><span>管理密码与账号恢复</span></span><Icon name="ChevronRight" :size="15" class="profile-menu-arrow" />
-          </button>
-          <button type="button" class="profile-menu-row profile-menu-link" @click="emit('navigate', 'plan')">
-            <span class="profile-menu-icon"><Icon name="ChartNoAxesCombined" :size="19" /></span>
-            <span class="profile-menu-copy"><strong>用量与记录</strong><span>查看模型用量与调用明细</span></span><Icon name="ChevronRight" :size="15" class="profile-menu-arrow" />
-          </button>
-        </div>
-      </section>
-      <footer class="profile-footer">
-        <div class="profile-save-state" role="status"><button v-if="zelos.settingsSync === 'error'" type="button" class="form-error" @click="zelos.saveSettings()"><Icon name="RefreshCw" :size="12" />{{ syncText }}</button><span v-else>{{ syncText }}</span></div>
-        <button type="button" @click="zelos.requestLogout()"><Icon name="LogOut" :size="15" />退出登录</button>
-      </footer>
-    </template>
+        </section>
+      </template>
 
-    <section v-else class="profile-welcome">
-      <span class="profile-welcome-avatar"><Icon name="User" :size="30" /></span>
-      <h2>在这里，认识更懂你的 Zelos</h2>
-      <p>登录后管理个人资料，设置喜欢的回复风格，让每一次对话更贴合你的习惯。</p>
-      <Button @click="zelos.requestLogin()">登录账号<Icon name="ArrowRight" :size="15" /></Button>
-      <div class="profile-welcome-features"><span><Icon name="User" :size="16" />个人资料</span><span><Icon name="SlidersHorizontal" :size="16" />回复偏好</span><span><Icon name="ShieldCheck" :size="16" />账号安全</span></div>
-    </section>
+      <section v-else class="profile-welcome">
+        <span class="profile-welcome-avatar"><Icon name="User" :size="30" /></span>
+        <h2>在这里，认识更懂你的 Zelos</h2>
+        <p>登录后管理个人资料，设置喜欢的回复风格，让每一次对话更贴合你的习惯。</p>
+        <Button @click="zelos.requestLogin()">登录账号<Icon name="ArrowRight" :size="15" /></Button>
+        <div class="profile-welcome-features"><span><Icon name="User" :size="16" />个人资料</span><span><Icon name="SlidersHorizontal" :size="16" />回复偏好</span><span><Icon name="ShieldCheck" :size="16" />账号安全</span></div>
+      </section>
+    </div>
+
+    <footer v-if="zelos.authenticated" class="profile-footer">
+      <div class="profile-save-state" role="status"><button v-if="zelos.settingsSync === 'error'" type="button" class="form-error" @click="zelos.saveSettings()"><Icon name="RefreshCw" :size="12" />{{ syncText }}</button><span v-else>{{ syncText }}</span></div>
+      <button type="button" @click="zelos.requestLogout()"><Icon name="LogOut" :size="15" />退出登录</button>
+    </footer>
   </div>
 </template>
 
 <style scoped>
-.profile-page { container-type: inline-size; }
-.profile-heading { margin-bottom: 16px; }
+.profile-page { container-type: inline-size; display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; --profile-inset-left: 16px; --profile-inset-right: 20px; --profile-scrollbar: 10px; }
+:global(.settings-content[data-settings-section="profile"]) { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
+.profile-heading { flex-shrink: 0; padding: 0 var(--profile-inset-right) 16px var(--profile-inset-left); }
+.profile-scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 0 calc(var(--profile-inset-right) - var(--profile-scrollbar)) 16px var(--profile-inset-left); }
+.profile-scroll::-webkit-scrollbar { width: var(--profile-scrollbar); }
 .profile-heading h3 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.4px; }
 .profile-heading p { margin: 7px 0 0; color: var(--wb-tertiary); font-size: 12px; }
 .profile-identity { overflow: hidden; border: 1px solid var(--wb-line); border-radius: 16px; background: var(--wb-canvas); }
@@ -146,10 +152,11 @@ async function copyEmail() {
 .profile-menu-link:hover { background: var(--wb-hover); }
 .profile-menu-link:hover .profile-menu-arrow { color: var(--wb-text); }
 .profile-copy:hover, .profile-edit:hover { background: var(--wb-hover); color: var(--wb-text); }
-.profile-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; }
+.profile-footer { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 12px; padding: 10px var(--profile-inset-right) 10px var(--profile-inset-left); border-top: 1px solid var(--wb-line); background: var(--wb-panel); }
 .profile-save-state { min-width: 0; color: var(--wb-tertiary); font-size: 11px; }
 .profile-save-state button { padding-left: 0; text-align: left; color: var(--z-danger); }
 .profile-footer button { display: flex; align-items: center; gap: 7px; padding: 7px 9px; border-radius: 7px; font-size: 12px; color: var(--wb-tertiary); }
+.profile-footer > button { flex-shrink: 0; }
 .profile-footer button:hover { background: var(--wb-hover); color: var(--wb-text); }
 .profile-page button:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: 3px; }
 .profile-welcome { display: grid; justify-items: center; text-align: center; padding: 48px 28px 28px; border: 1px solid var(--wb-line); border-radius: 16px; background: var(--wb-canvas); }
@@ -169,5 +176,6 @@ async function copyEmail() {
   .profile-name-row h2 { font-size: 21px; }
   .profile-welcome { padding: 32px 16px 24px; }
 }
+@media (max-width: 600px) { .profile-page { --profile-inset-left: 10px; --profile-inset-right: 10px; } }
 @media (prefers-reduced-motion: reduce) { .profile-menu-link { transition: none; } }
 </style>

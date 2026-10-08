@@ -39,7 +39,7 @@ export function taskWorkspaceRoot(dataDir: string, task: WorkspaceScope) {
 }
 const nameSchema = z.string().trim().min(1).max(80);
 const versionSchema = z.object({ version: z.number().int().positive() });
-const fields = "id,name,created,updated,execution_target,device_id,archived_at,deleted_at,pinned_at,version,is_default";
+const fields = "id,name,created,updated,execution_target,device_id,archived_at,deleted_at,pinned_at,version,is_default,instructions";
 const manifestSchema = z.array(z.string().min(1).max(220)).min(1).max(100);
 @Injectable()
 export class WorkspaceCatalog {
@@ -81,6 +81,12 @@ export class WorkspaceCatalog {
     if (!this.devices.online(target.device_id)) return { executionTarget: "desktop", online: false };
     const info = await this.devices.call(owner, { id: randomUUID(), taskId: randomUUID(), runId: "workbench-capabilities", workspaceId: id, tool: "workspace_info", args: {}, deadline: Date.now() + 15000 });
     return { executionTarget: "desktop", online: true, platform: info.platform, office: info.office, pdfRendering: info.pdfRendering };
+  }
+  async instructions(owner:string,id:string,value:{version:number;instructions:string}){
+    await requireActiveWorkspace(this.db,owner,id);
+    const row=await this.db.one(`UPDATE workspace_catalog SET instructions=$3,version=version+1,updated=now() WHERE id=$1 AND owner_id=$2 AND version=$4 RETURNING ${fields}`,[id,owner,value.instructions,value.version]);
+    if(!row)throw new ConflictException('空间设置已变化，请刷新后再保存');
+    return row;
   }
   async related(owner: string, id: string) {
     await this.get(owner, id);
@@ -183,6 +189,11 @@ export class WorkspaceCatalogController {
     return this.catalog.get(req.user.id, id);
   }
   @Get(":id/related") related(@Req() req: Request, @Param("id") id: string) { return this.catalog.related(req.user.id, id); }
+  @Patch(':id/instructions') instructions(@Req() req:Request,@Param('id') id:string,@Body() body:unknown){
+    const value=versionSchema.extend({instructions:z.string().max(12000)}).strict().safeParse(body);
+    if(!z.uuid().safeParse(id).success||!value.success)throw new BadRequestException('空间指令参数无效');
+    return this.catalog.instructions(req.user.id,id,value.data);
+  }
   @Patch(":id") rename(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
     const value = versionSchema.extend({ name: nameSchema }).safeParse(body);
     if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException("请输入 1–80 个字符的名称与工作空间版本");

@@ -93,6 +93,24 @@ app.whenReady().then(async()=>{
   checks.push('Failed submission preserves the draft; retry sends only edited text (never a hovered preview) and persists the scene/template for the conversation.');
 
   await evaluate("location.hash='/';void 0");await wait("document.querySelector('.template-textarea')");
+  assert.equal(await evaluate("document.querySelector('#scene-tab-cloud')"),null);
+  const cloudId=await evaluate("(()=>{const s=document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos');const id=s.workspaces.find(w=>w.is_default).id;s.workspaces.push({id:'offline-local-fixture',name:'离线本地项目',execution_target:'desktop',online:false,created:new Date().toISOString()});s.setComposerWorkspace('offline-local-fixture');return id;})()");
+  await click('a[href="#/cloud"]');await wait("document.querySelector('.cloud-assistant-page .composer textarea')");
+  assert.equal(await evaluate("document.querySelector('.workspace-current-name').textContent"),'默认工作空间');
+  assert.equal(await evaluate("document.querySelector('a[href=\"#/cloud\"]').classList.contains('selected')"),true);
+  await evaluate("{const e=document.querySelector('.composer textarea');e.value='云端任务验收';e.dispatchEvent(new Event('input',{bubbles:true}));}void 0");
+  await click('[aria-label="选择工作空间"]');await wait("document.querySelector('.workspace-options')");assert.doesNotMatch(await evaluate("document.querySelector('.workspace-popover').textContent"),/离线本地项目|打开本地文件夹/);
+  win.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});win.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});await wait("!document.querySelector('.workspace-popover')");
+  await capture('cloud-assistant');win.setContentSize(390,844);await delay(150);assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth+1'),false);await capture('cloud-assistant-narrow');win.setContentSize(1320,900);
+  await click('.send-button');await wait("location.hash.startsWith('#/task/')");const cloudTasks=await state();assert.equal(cloudTasks.at(-1).prompt,'云端任务验收');assert.equal(cloudTasks.at(-1).workspace_id,cloudId);assert.equal(cloudTasks.at(-1).scene_context,null);
+  await wait("document.querySelector('a[href=\"#/cloud\"]').classList.contains('selected')");
+  await click('a[href="#/cloud"]');await wait("document.querySelector('.cloud-history')?.textContent.includes('云端任务验收')");
+  await textClick('.cloud-filters button','已结束');await wait("!document.querySelector('.cloud-task-row')");
+  await textClick('.cloud-filters button','进行中');await wait("document.querySelector('.cloud-task-row')");
+  const reload=new Promise(done=>win.webContents.once('did-finish-load',done));win.reload();await reload;await wait("document.querySelector('.cloud-history')?.textContent.includes('云端任务验收')");
+  assert.equal(await evaluate("document.querySelectorAll('.cloud-task-row .task-actions-trigger').length>0"),true);
+  checks.push('Cloud assistant is a first-class sidebar page with complete Composer controls, cloud-only submission, filtered task history and management. Cloud tasks retain sidebar selection and survive reload; narrow layout fits.');
+  await evaluate("location.hash='/';void 0");await wait("document.querySelector('.template-textarea')");
   await click('#scene-tab-office');await textClick('.suggestion-chip','文档处理');await fill('账号内的未发送草稿');
   // Use the same store action as the real account menu, exercising watchers and the remount.
   await evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos').signOut();void 0");

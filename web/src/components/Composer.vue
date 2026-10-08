@@ -4,11 +4,12 @@ import ConversationImport from './ConversationImport.vue';
 import { downloadConversation } from '@/lib/conversation-archive';
 import { useRouter } from "vue-router";
 import { useZelos, type PermissionMode, type Workspace } from "@/stores/zelos";
-import { workspaceIssue, needsLocalFolder } from "@/lib/workspaces";
+import { workspaceIssue, needsLocalFolder, canUseWorkspace } from "@/lib/workspaces";
 import ComposerFooter from "./composer/ComposerFooter.vue";
 import ResourceCommands from "./composer/ResourceCommands.vue";
 import { useExtensionEditor } from './composer/use-extension-editor';
 import { usePlanMode } from './composer/use-plan-mode';
+import ContextPicker from './composer/ContextPicker.vue';
 import AgentResourcesPanel from './AgentResourcesPanel.vue';
 import TemplateDraftInput from './composer/TemplateDraftInput.vue';
 import { appendTemplate, type TaskScene, type SceneSelection } from '@/lib/task-scenes';
@@ -30,6 +31,7 @@ const props = withDefaults(
   defineProps<{
     compact?: boolean;
     design?: boolean;
+    cloudOnly?: boolean;
     placeholder?: string;
     initial?: string;
     embedded?: boolean;
@@ -75,12 +77,13 @@ const zelos = useZelos(),
   router = useRouter(),
   prompt = ref(props.initial),
   contextOpen = ref(false),
+  contextKind = ref(""),
   attachmentIds = ref<string[]>([]),
   pickerOpen = ref(false),
   uploadProgress = ref(""),
   busy = ref(false),
   fileInput = ref<HTMLInputElement | null>(null);
-const modeScope = (taskId = props.taskId) => `${zelos.user?.id || 'guest'}:${taskId || 'new'}`;
+const modeScope = (taskId = props.taskId) => `${zelos.user?.id || 'guest'}:${taskId || (props.cloudOnly ? 'cloud-new' : 'new')}`;
 const { permission, executionPermission, planning, toggle: togglePlan, remember: rememberPlanPermission } = usePlanMode(() => modeScope(), () => props.permissionMode);
 const inputPlaceholder = computed(() => planning.value ? '描述需求，先分析并制定方案' : props.placeholder);
 function togglePlanning() {
@@ -94,7 +97,7 @@ function prepared(task:string){if(zelos.user?.id)preservePreparedDraft(zelos.use
 watch(()=>[props.taskId,zelos.user?.id],()=>{if(props.taskId&&zelos.user?.id){const draft=consumePreparedDraft(zelos.user.id,props.taskId);if(draft){prompt.value=draft.text;attachmentIds.value=draft.files;}}},{immediate:true});
 const pendingPaste=ref<File[]>([]),pasteError=ref('');
 let pasteEpoch=0;
-watch(()=>[zelos.accountEpoch,props.taskId,props.workspaceId],()=>{pasteEpoch++;busy.value=false;uploadProgress.value='';pendingPaste.value=[];pasteError.value='';});
+watch(()=>[zelos.accountEpoch,props.taskId,props.workspaceId],()=>{pasteEpoch++;busy.value=false;uploadProgress.value='';pendingPaste.value=[];pasteError.value='';contextOpen.value=false;contextKind.value='';pickerOpen.value=false;});
 onScopeDispose(()=>{pasteEpoch++;});
 async function uploadPaste(){
  const epoch=pasteEpoch,files=[...pendingPaste.value];if(!files.length||busy.value||props.disabled)return;
@@ -175,9 +178,12 @@ async function runCommand(name: string, args = '') {
       try { await downloadConversation(props.taskId!, format, zelos.settings.theme, request.signal); }
       finally { if (exportRequest === request) exportRequest = undefined; }
     } else if (name === 'settings') zelos.openSettings('general');
-    else if (name === 'mcp') zelos.openSettings('mcp');
+    else if (name === 'mcp') await router.push('/market/connectors');
     else if (name === 'skills') await router.push('/market/skills');
-    else if (name === 'new') await router.push('/');
+    else if (name === 'new') {
+      const cloud = props.cloudOnly || !!props.taskId && selectedWorkspace.value?.execution_target !== 'desktop';
+      if (cloud ? zelos.requestNewCloudTask() : zelos.requestNewTask()) await router.push(cloud ? '/cloud' : '/');
+    }
     if (prompt.value === original) prompt.value = '';
   } catch (error) { if ((error as Error).name !== 'AbortError') commandError.value = (error as Error).message; }
   finally { busy.value = false; }
@@ -214,14 +220,21 @@ watch([() => props.taskId, () => props.model, () => models.value.join('\u0000')]
 }, { immediate: true });
 watch(() => zelos.user?.id, () => { selectedModel.value = ""; });
 const workspaceId = computed({
-  get: () =>
-    props.embedded ? props.workspaceId || "" : zelos.composerWorkspaceId,
+  get: () => {
+    if (props.embedded) return props.workspaceId || '';
+    if (!props.cloudOnly) return zelos.composerWorkspaceId;
+    const spaces = zelos.workspaces.filter(space => space.execution_target !== 'desktop' && canUseWorkspace(space));
+    return spaces.find(space => space.id === zelos.cloudWorkspaceId)?.id || spaces.find(space => space.is_default)?.id || spaces[0]?.id || '';
+  },
   set: (id: string) => {
-    if (!props.embedded) zelos.setComposerWorkspace(id);
+    if (!props.embedded) {
+      if (props.cloudOnly) zelos.cloudWorkspaceId = id;
+      else zelos.setComposerWorkspace(id);
+    }
   },
 });
 const selectedWorkspace = computed(() => zelos.workspaces.find(space => space.id === workspaceId.value) || props.workspace);
-const workspaceError = computed(() => workspaceId.value && !selectedWorkspace.value ? '所选工作空间不可用，请重新选择。' : workspaceIssue(selectedWorkspace.value || undefined, zelos.executionStatus));
+const workspaceError = computed(() => props.cloudOnly && zelos.authenticated && (!selectedWorkspace.value || selectedWorkspace.value.execution_target === 'desktop') ? '请选择或新建一个云端工作空间。' : workspaceId.value && !selectedWorkspace.value ? '所选工作空间不可用，请重新选择。' : workspaceIssue(selectedWorkspace.value || undefined, zelos.executionStatus));
 const missingLocalFolder = computed(() => needsLocalFolder(selectedWorkspace.value || undefined, zelos.executionStatus));
 const localRetry = computed(() => selectedWorkspace.value?.execution_target === 'desktop' && ['error', 'disconnected', 'revoked'].includes(zelos.executionStatus?.phase || ''));
 async function prepareLocalFolder() {
@@ -272,6 +285,7 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
         ids,
         {
           workspaceId: workspaceId.value || undefined,
+          ...(props.cloudOnly ? { executionTarget: 'cloud' as const } : {}),
           permissionMode: permission.value,
           model: selectedModel.value || undefined,
           thinkingLevel: selectedThinking.value || zelos.modelConfig.options.thinkingLevel,
@@ -307,19 +321,14 @@ async function handleKeys(event: KeyboardEvent) {
     void send(event.altKey ? 'followUp' : 'steer');
   }
 }
-function addContext(label: string) {
-  contextOpen.value = false;
-  if (label === "模式") router.push("/tools");
-  else
-    router.push(
-      "/market/" +
-        (label === "技能"
-          ? "skills"
-          : label === "专家"
-            ? "experts"
-            : "connectors"),
-    );
-}
+function addContext(label: string) {contextOpen.value=false;if(zelos.requireLogin())contextKind.value=label;}
+function addChoice(value:string){prompt.value=appendTemplate(prompt.value,value);void nextTick(()=>templateInput.value?.focus());}
+watch(()=>[zelos.composerRequest,props.taskId,router.currentRoute.value.path],()=>{
+  const request=zelos.composerRequest;if(!request||request.owner!==zelos.user?.id)return;
+  if(request.taskId?request.taskId!==props.taskId:!['/','/cloud'].includes(router.currentRoute.value.path)||!!props.taskId||props.scheduled)return;
+  if(new Set([...attachmentIds.value,...request.files]).size>100){zelos.fail(Error('附件已满，请先移除部分附件后重试'));zelos.composerRequest=null;return;}
+  zelos.composerRequest=null;attachmentIds.value=[...new Set([...attachmentIds.value,...request.files])];addChoice(request.text);
+},{immediate:true,flush:'post'});
 async function selectFile(event: Event) {
   const epoch=pasteEpoch;
   const input = event.target as HTMLInputElement;
@@ -349,6 +358,7 @@ async function selectFile(event: Event) {
   }
 }
 defineExpose({
+  showResources: () => resourcePanel.value?.show(),
   attach(id: string) { if (!attachmentIds.value.includes(id) && attachmentIds.value.length < 100) attachmentIds.value.push(id); },
   setPrompt: (value: string) => (prompt.value = value),
   getPrompt: () => prompt.value,
@@ -442,16 +452,16 @@ defineExpose({
                 contextOpen = false;
               "
             >
-              <Icon name="BookOpen" />从资料库选择
+              <Icon name="BookOpen" />选择已有文件
             </button>
             <p v-if="!scheduled" class="menu-caption">
-              PDF / Word / Excel / 文本 · 最多 10 个
+              PDF / Word / Excel / 文本 · 最多 100 个
             </p>
             <div class="menu-line" />
             <button
               v-for="item in [
-                ['Bot', '模式'],
-                ['User', '专家'],
+                ['WandSparkles', '工具'],
+                ['Sparkles', '场景'],
                 ['WandSparkles', '技能'],
                 ['Blocks', '连接器'],
               ]"
@@ -465,6 +475,7 @@ defineExpose({
         <button v-if="!design && !scheduled" type="button" class="composer-plan-button" :class="{ active: planning }" aria-label="计划模式" :aria-pressed="planning" :title="planning ? '退出计划模式 · /plan' : '先分析并制定方案 · /plan'" :disabled="busy || completionBusy || running || stopping || disabled" @click="togglePlanning">
           <Icon name="ListChecks" :size="16" /><span>{{ planning ? '计划模式' : '计划' }}</span>
         </button>
+        <ContextPicker :kind="contextKind" :task-id="taskId" :workspace-id="workspaceId" @close="contextKind=''" @select="addChoice" />
         <AgentResourcesPanel v-if="taskId && !design && !scheduled" ref="resourcePanel" :task-id="taskId" @changed="resourceRevision++" />
         <input
           ref="fileInput"
@@ -474,7 +485,7 @@ defineExpose({
           @change="selectFile"
         />
         <template v-if="design"
-          ><button class="tool-text" @click="router.push('/tools?kind=image')">
+          ><button class="tool-text" @click="addChoice('为我生成一张图片：')">
             <Icon name="Image" />AI 生图<Icon
               name="ChevronDown"
               :size="11"
@@ -543,6 +554,7 @@ defineExpose({
       :disabled="busy || disabled || running"
       :locked="embedded"
       :workspace="selectedWorkspace"
+      :cloud-only="cloudOnly"
     />
     <p v-if="workspaceError && !scheduled" class="composer-workspace-notice" role="status">{{ workspaceError }} <button v-if="missingLocalFolder && !running" class="underline" type="button" @click="prepareLocalFolder">选择本地文件夹</button><button v-else-if="localRetry && !running" class="underline" type="button" @click="zelos.connectDesktop(true)">重试</button></p>
   </div>

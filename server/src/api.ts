@@ -8,6 +8,7 @@ import {
   Res,
   Param,
   Body,
+  Header,
   Query,
   Inject,
   BadRequestException,
@@ -53,29 +54,12 @@ const account = credentials.extend({
   password: z.string().min(10).max(128),
   name: str(60).default("Zelos 用户"),
 });
-const planItem = z.object({
-  id: str(100),
-  title: str(300),
-  status: z.enum(["待开始", "进行中", "已完成"]).default("待开始"),
-  owner: z.string().max(80).default(""),
-});
 const project = z.object({
   version: z.number().int().min(0).optional(),
   title: str(120),
   description: z.string().max(2000).default(""),
   instructions: z.string().max(12000).optional(),
-  plan: z.array(planItem).max(500).optional(),
-  notes: z
-    .array(
-      z.object({
-        id: str(100),
-        text: str(10000),
-        created: str(50),
-        author: z.string().max(60).optional(),
-      }),
-    )
-    .max(200)
-    .optional(),
+
 });
 const task = z.object({
   prompt: str(256000),
@@ -83,6 +67,7 @@ const task = z.object({
   thinkingLevel: thinkingLevelSchema.optional(),
   projectId: z.uuid().optional(),
   workspaceId: z.uuid().optional(),
+  executionTarget: z.literal('cloud').optional(),
   permissionMode: z.enum(["default", "full", "plan"]).optional(),
   scene: z.object({ id: str(80), templateId: str(80).optional() }).strict().optional(),
   fileIds: z.array(z.uuid()).max(100).default([]),
@@ -176,7 +161,6 @@ export class ApiController {
     const value = parse(z.object({ questionId: z.uuid(), answer: z.string().min(1).max(8000).refine(value => !!value.trim(), '答复不能为空') }), body);
     return this.tasks.answer(req.user.id, parse(z.uuid(), id), value.questionId, value.answer);
   }
-  @Post("files/:id/index") reindex(@Req() req: Request, @Param("id") id: string) { return this.files.reindex(req.user.id, parse(z.uuid(), id)); }
   @Get("auth/recovery-code") recoveryStatus(@Req() req: Request) { return this.auth.recoveryStatus(req.user); }
   @Post("auth/recovery-code") recoveryCode(@Req() req: Request, @Body() body: unknown) {
     const value = parse(z.object({ password: currentPassword }), body);
@@ -223,6 +207,11 @@ export class ApiController {
   }
   @Get("models") model(@Req() req: Request) {
     return this.models.public(req.user.id);
+  }
+  @Post('models/key/reveal')
+  @Header('Cache-Control','no-store')
+  revealModelKey(@Req() req:Request,@Body() body:unknown){
+    return this.models.revealKey(req.user.id,parse(z.object({provider:z.enum(modelProviders),baseUrl:z.url().max(1000)}).strict(),body));
   }
   @Patch("models/thinking") setModelThinking(@Req() req: Request, @Body() body: unknown) {
     return this.models.setThinking(req.user.id, parse(z.object({ thinkingLevel: thinkingLevelSchema }).strict(), body).thinkingLevel);
@@ -440,25 +429,6 @@ export class ApiController {
       projectId,
     });
   }
-  @Post("documents") createDocument(
-    @Req() req: Request,
-    @Body() body: unknown,
-  ) {
-    const v = parse(
-      z.object({
-        name: str(180),
-        content: z.string().max(1000000).default(""),
-        projectId: z.uuid().optional(),
-      }),
-      body,
-    );
-    return this.files.put(
-      req.user.id,
-      v.name.endsWith(".md") ? v.name : `${v.name}.md`,
-      Buffer.from(v.content),
-      { projectId: v.projectId, kind: "document" },
-    );
-  }
   @Get("files/:id/content") content(
     @Req() req: Request,
     @Param("id") id: string,
@@ -479,30 +449,6 @@ export class ApiController {
       )
       .header("X-Content-Type-Options", "nosniff")
       .send(file.device_id ? await this.files.bytes(req.user.id, id) : createReadStream(file.path));
-  }
-  @Patch("files/:id") editFile(
-    @Req() req: Request,
-    @Param("id") id: string,
-    @Body() body: unknown,
-  ) {
-    return this.files.update(
-      req.user.id,
-      id,
-      parse(
-        z.object({
-          name: str(180).optional(),
-          content: z.string().max(1000000).optional(),
-          starred: z.boolean().optional(),
-        }),
-        body,
-      ),
-    );
-  }
-  @Delete("files/:id") removeFile(
-    @Req() req: Request,
-    @Param("id") id: string,
-  ) {
-    return this.files.remove(req.user.id, id);
   }
   @Get("schedules") listSchedules(@Req() req: Request) {
     return this.schedules.list(req.user.id);

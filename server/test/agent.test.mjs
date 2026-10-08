@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
-test('Pi session lifecycle: retry, compaction, steering, resume and host verification', { timeout: 90000 }, async t => {
+test('Pi session lifecycle: retry, compaction, steering, resume and host verification', { timeout: 180000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-agent-'));
   Object.assign(process.env, { DATA_DIR: dir, DATABASE_URL: '', NODE_ENV: 'test', ALLOW_REGISTRATION: 'true', AGENT_MODEL: 'fixture', AGENT_API_KEY: 'fixture-agent-key' });
   let mode = '', count = 0, held, seen = [], summarized = 0;

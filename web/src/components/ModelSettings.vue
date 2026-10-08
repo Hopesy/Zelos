@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ModelAccounts from './ModelAccounts.vue';
 import LlamaModels from './LlamaModels.vue';
+import FieldHint from './FieldHint.vue';
 import { ref, reactive, watch, computed, onBeforeUnmount, nextTick, useId } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
@@ -25,6 +26,19 @@ const testing = ref(false),
   testResult = ref(""),
   testFailed = ref(false),
   showKey = ref(false);
+const revealedKey=ref(''),keyLoading=ref(false);
+let revealController:AbortController|undefined,revealVersion=0;
+function hideKey(){revealController?.abort();revealVersion++;keyLoading.value=false;revealedKey.value='';showKey.value=false;}
+function editKey(value:string|number){revealController?.abort();revealVersion++;keyLoading.value=false;revealedKey.value='';form.apiKey=String(value).trim();}
+async function toggleKey(){
+  if(showKey.value){hideKey();return;}
+  if(form.apiKey){showKey.value=true;return;}
+  if(!zelos.modelConfig.hasApiKey||endpointChanged.value||keyLoading.value)return;
+  const version=++revealVersion,current=generation,controller=new AbortController();revealController=controller;keyLoading.value=true;error.value='';
+  try{const value=await api<{apiKey:string}>('/models/key/reveal',{method:'POST',body:JSON.stringify({provider:form.provider,baseUrl:form.baseUrl}),signal:controller.signal});if(version!==revealVersion||current!==generation)return;revealedKey.value=value.apiKey;showKey.value=true;}
+  catch(e){if(version===revealVersion&&current===generation&&!controller.signal.aborted)error.value=(e as Error).message;}
+  finally{if(version===revealVersion)keyLoading.value=false;}
+}
 const headers = ref<{ name: string; value: string }[]>([]);
 const formElement = ref<HTMLFormElement | null>(null);
 const formId = useId();
@@ -47,9 +61,9 @@ const protocols = [
   { value: "azure-openai-responses", label: "Azure Responses" },
 ];
 const manualConnection = ref(false);
-const tabs = [{ id: 'connection', label: '连接与模型' }, { id: 'generation', label: '生成偏好' }, { id: 'advanced', label: '高级设置' }] as const;
+const tabs = [{ id: 'connection', label: '连接与模型' }, { id: 'generation', label: '回复偏好' }, { id: 'advanced', label: '高级设置' }] as const;
 const activeTab = ref<string>('connection');
-watch(activeTab, () => { if (scrollElement.value) scrollElement.value.scrollTop = 0; }, { flush: 'sync' });
+watch(activeTab, () => { if (scrollElement.value) scrollElement.value.scrollTop = 0;if(activeTab.value!=='connection')hideKey(); }, { flush: 'sync' });
 function tabKeys(event: KeyboardEvent, index: number) {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
@@ -150,6 +164,7 @@ function clearFeedback() {
   saved.value = false;
 }
 function resetForm(value = zelos.modelConfig) {
+  hideKey();
   Object.assign(form, value, {
     apiKey: "",
     modelIds: [...value.modelIds],
@@ -177,6 +192,7 @@ watch(
   () => zelos.user?.id,
   () => {
     generation++;
+    hideKey();
     manualConnection.value = false;
     discoveryController?.abort();
     discovering.value = false;
@@ -200,11 +216,13 @@ watch(form, clearFeedback, { flush: "sync" });
 watch(headers, clearFeedback, { deep: true, flush: "sync" });
 onBeforeUnmount(() => {
   generation++;
+  hideKey();
   discoveryController?.abort();
 });
 watch(
   () => [form.provider, form.baseUrl.replace(/\/+$/, "")],
   () => {
+    hideKey();
     discoveryController?.abort();
     candidates.value = [...form.modelIds];
     discoveryError.value = "";
@@ -453,7 +471,7 @@ async function testConnection() {
               />
             </div>
             <div class="field-label url-field">
-              <label for="model-api-url">API 地址</label>
+              <div class="field-caption"><label for="model-api-url">API 地址</label><FieldHint :text="protocolHint" label="API 地址填写说明"/></div>
               <Input
                 id="model-api-url"
                 v-model.trim="form.baseUrl"
@@ -462,18 +480,11 @@ async function testConnection() {
                 placeholder="https://api.example.com/v1"
                 autocomplete="off"
                 spellcheck="false"
-                aria-describedby="model-url-hint"
               />
-              <small id="model-url-hint" class="input-hint">{{
-                protocolHint
-              }}</small>
             </div>
             <div class="field-label full-width">
               <div class="field-caption">
-                <label for="model-api-key">API Key</label
-                ><small v-if="zelos.modelConfig.hasApiKey && !endpointChanged"
-                  ><Icon name="Lock" :size="11" />已保存密钥</small
-                >
+                <label for="model-api-key">API Key</label>
               </div>
               <div class="model-key-input">
                 <Icon
@@ -484,7 +495,8 @@ async function testConnection() {
                 />
                 <Input
                   id="model-api-key"
-                  v-model.trim="form.apiKey"
+                  :model-value="form.apiKey || (showKey ? revealedKey : '')"
+                  @update:model-value="editKey"
                   :type="showKey ? 'text' : 'password'"
                   autocomplete="new-password"
                   spellcheck="false"
@@ -492,7 +504,7 @@ async function testConnection() {
                   :aria-describedby="endpointChanged ? 'model-key-hint' : undefined"
                   :placeholder="
                     zelos.modelConfig.hasApiKey && !endpointChanged
-                      ? '留空保留已保存的密钥'
+                      ? '********'
                       : '输入 API Key'
                   "
                 />
@@ -500,13 +512,13 @@ async function testConnection() {
                   type="button"
                   class="model-key-toggle"
                   :aria-label="
-                    showKey ? '隐藏新输入的密钥' : '显示新输入的密钥'
+                    showKey ? '隐藏密钥' : '显示密钥'
                   "
                   :aria-pressed="showKey"
-                  :disabled="!form.apiKey || busy || testing || discovering"
-                  @click="showKey = !showKey"
+                  :disabled="(!form.apiKey && (!zelos.modelConfig.hasApiKey || endpointChanged)) || busy || testing || discovering || keyLoading"
+                  @click="toggleKey"
                 >
-                  <Icon :name="showKey ? 'EyeOff' : 'Eye'" :size="15" />
+                  <Icon :name="keyLoading ? 'LoaderCircle' : showKey ? 'EyeOff' : 'Eye'" :class="{'animate-spin':keyLoading}" :size="15" />
                 </button>
               </div>
             </div>
@@ -520,11 +532,7 @@ async function testConnection() {
             <Icon
               :name="endpointChanged ? 'Info' : 'ShieldCheck'"
               :size="13"
-            />{{
-              endpointChanged
-                ? "地址或协议已更改，请重新填写密钥和请求头值。"
-                : "密钥加密保存，已保存的密钥不会显示在页面中。"
-            }}
+            />地址或协议已更改，请重新填写密钥和请求头值。
           </p>
         </section>
 
@@ -532,29 +540,24 @@ async function testConnection() {
           class="model-section model-catalog"
           aria-labelledby="model-catalog-heading" v-if="!nativeConnection"
         >
-          <div class="model-section-heading">
-            <span class="model-section-icon"
-              ><Icon name="Blocks" :size="16"
-            /></span>
-            <div class="model-catalog-copy">
-              <h3 id="model-catalog-heading">
-                模型 ID
-                <span class="model-count"
-                  >{{ form.modelIds.length }} 个已启用</span
-                >
-              </h3>
-            </div>
-          </div>
           <Popover
             :open="modelListOpen"
             @update:open="
               (value) => (value ? openModels() : (modelListOpen = false))
             "
           >
+            <div class="model-section-heading">
+              <span class="model-section-icon"><Icon name="Blocks" :size="16"/></span>
+              <div class="model-catalog-copy">
+                <h3 id="model-catalog-heading">
+                  <span class="model-catalog-label">模型 ID <FieldHint text="输入后按 Enter 添加，支持逗号或换行分隔多个 ID，也可从右侧拉取模型列表。" label="模型 ID 填写说明"/></span>
+                  <span class="model-count">{{ form.modelIds.length }} 个已启用</span>
+                </h3>
+              </div>
+            </div>
             <PopoverAnchor as-child>
               <div class="model-id-field">
                 <div
-                  v-if="form.modelIds.length"
                   class="model-id-tags"
                   aria-label="已启用的模型"
                 >
@@ -577,16 +580,10 @@ async function testConnection() {
                       <Icon name="X" :size="11" />
                     </button>
                   </span>
-                </div>
                 <div class="model-id-entry">
                   <textarea
                     v-model="manualIds"
                     aria-label="手动添加模型 ID"
-                    :placeholder="
-                      form.modelIds.length
-                        ? '继续输入模型 ID…'
-                        : '输入模型 ID，多个用逗号分隔'
-                    "
                     rows="1"
                     spellcheck="false"
                     @keydown.enter.exact.prevent="
@@ -602,26 +599,20 @@ async function testConnection() {
                   >
                     <Icon name="Plus" :size="14" />
                   </button>
-                  <PopoverTrigger as-child
-                    ><button
-                      ref="modelPullButton"
-                      type="button"
-                      class="discover-models"
-                    >
-                      <Icon
-                        :name="discovering ? 'LoaderCircle' : 'RefreshCw'"
-                        :size="13"
-                        :class="{ 'model-spinner': discovering }"
-                      />{{ discovering ? "拉取中…" : "拉取模型" }}
-                    </button></PopoverTrigger
-                  >
                 </div>
+                </div>
+                <PopoverTrigger as-child>
+                  <button ref="modelPullButton" type="button" class="discover-models">
+                    <Icon :name="discovering ? 'LoaderCircle' : 'RefreshCw'" :size="13" :class="{ 'model-spinner': discovering }"/>
+                    {{ discovering ? "拉取中…" : "拉取模型" }}
+                  </button>
+                </PopoverTrigger>
               </div>
             </PopoverAnchor>
             <PopoverContent
               class="model-catalog-popover"
               align="start"
-              side="bottom"
+              side="top"
               :side-offset="6"
               aria-label="选择模型"
               @open-auto-focus.prevent="modelSearchInput?.focus()"
@@ -725,9 +716,6 @@ async function testConnection() {
               </p>
             </PopoverContent>
           </Popover>
-          <p class="model-entry-hint">
-            输入后按 Enter 添加，支持逗号或换行分隔多个 ID
-          </p>
         </section>
 
         </div>
@@ -737,7 +725,12 @@ async function testConnection() {
           <ThinkingSlider v-model="thinkingDepth" :disabled="busy || testing || discovering" />
         </section>
 
-        <details open class="model-section model-disclosure model-capabilities">
+
+        </div>
+        <div id="model-panel-advanced" v-show="activeTab==='advanced'" class="model-panel" role="tabpanel" aria-labelledby="model-tab-advanced" data-model-tab="advanced">
+        <p class="model-panel-description">按需调整费用、连接与运行策略，未设置的项目沿用默认值。</p>
+        <ModelPricingSettings :models="form.modelIds" v-model:prices="form.options.modelPrices" v-model:warming="form.options.cacheWarming" />
+        <details class="model-section model-disclosure model-capabilities">
           <summary>
             <span class="model-section-icon"
               ><Icon name="SlidersHorizontal" :size="16" /></span
@@ -823,10 +816,6 @@ async function testConnection() {
         </details>
 
         <ModelSamplingSettings v-model:base="form.options.samplingParams" v-model:levels="form.options.samplingParamsByThinkingLevel" :protocol="form.provider" />
-        </div>
-        <div id="model-panel-advanced" v-show="activeTab==='advanced'" class="model-panel" role="tabpanel" aria-labelledby="model-tab-advanced" data-model-tab="advanced">
-        <p class="model-panel-description">按需调整费用、连接与运行策略，未设置的项目沿用默认值。</p>
-        <ModelPricingSettings :models="form.modelIds" v-model:prices="form.options.modelPrices" v-model:warming="form.options.cacheWarming" />
         <ModelRuntimeSettings v-model="form.options.harness" :models="form.modelIds" />
 
         <details v-if="!nativeConnection" class="model-section model-disclosure model-headers">
@@ -1010,9 +999,9 @@ async function testConnection() {
 .model-tabs button[aria-selected=true]::after { content:''; position:absolute; height:2px; bottom:-1px; left:0; right:0; background:var(--wb-text); border-radius:2px; }
 .model-tabs button:hover { color:var(--wb-text); }
 .model-tabs button:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:3px; border-radius:3px; }
-.model-connections { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+.model-connections { display:grid; grid-template-columns:minmax(0,320px) minmax(0,160px); gap:10px; margin-bottom:16px; }
 .model-connections :deep(.model-accounts),.model-connections :deep(.llama-models) { margin:0; border-radius:10px; }
-.model-connections :deep(.account-heading),.model-connections :deep(.heading) { padding:10px 12px; gap:8px; align-items:center; }
+.model-connections :deep(.heading) { padding:10px 12px; gap:8px; align-items:center; }
 .model-connections :deep(button[aria-expanded=false] > span > small) { display:none; }
 .model-connections :deep(.account-heading b),.model-connections :deep(.heading b) { font-size:12px; }
 .model-connections :deep(.account-heading small),.model-connections :deep(.heading small) { font-size:10px; line-height:1.5; }
@@ -1025,22 +1014,24 @@ async function testConnection() {
 .native-model-summary strong { display:block; margin-top:5px; font-weight:500; overflow-wrap:anywhere; color:var(--wb-text); }
 .model-panel :deep(details.model-section) { border-radius:10px; }
 .model-panel :deep(details.model-section > summary) { min-height:58px; padding:12px 14px; gap:10px; }
-.model-panel :deep(.pricing-icon),.model-panel .model-section-icon { width:28px; height:28px; border-radius:7px; }
-.model-panel :deep(.pricing-heading strong) { font-size:12px; font-weight:550; }
-@container (max-width:420px) { .model-tabs { gap:20px; } .model-connections { grid-template-columns:1fr; gap:8px; } .connection-panel > .model-section { padding:12px; } }
+@container (max-width:420px) { .model-tabs { gap:20px; } .model-connections { grid-template-columns:minmax(0,320px); gap:8px; } .connection-panel > .model-section { padding:12px; } }
 /* The picker is portalled; keep its styles independent of .model-settings. */
 .model-catalog-copy {
   flex: 1;
   min-width: 0;
 }
+.model-catalog-copy h3 { display:flex; flex-wrap:wrap; align-items:center; column-gap:6px; }
+.model-catalog-label { display:inline-flex; align-items:center; white-space:nowrap; }
 .model-count {
-  margin-left: 6px;
   color: var(--wb-tertiary);
   font-size: 10px;
   font-weight: 400;
   white-space: nowrap;
 }
 .model-id-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   border: 1px solid var(--wb-line);
   border-radius: 9px;
   background: var(--wb-canvas);
@@ -1053,11 +1044,14 @@ async function testConnection() {
 }
 .model-id-tags {
   display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
   flex-wrap: wrap;
   gap: 5px;
   max-height: 105px;
   overflow-y: auto;
-  padding: 2px 2px 5px;
+  padding: 0;
 }
 .model-id-tag {
   display: inline-flex;
@@ -1096,6 +1090,8 @@ async function testConnection() {
 }
 .model-id-entry {
   display: flex;
+  flex: 1 1 60px;
+  min-width: 0;
   align-items: center;
   gap: 5px;
 }
@@ -1122,6 +1118,7 @@ async function testConnection() {
   gap: 5px;
   flex-shrink: 0;
   height: 28px;
+  margin-top: 1px;
   padding: 0 9px;
   border-radius: 5px;
   background: var(--wb-panel);
@@ -1146,21 +1143,17 @@ async function testConnection() {
   background: var(--wb-hover);
   color: var(--wb-text);
 }
-.model-entry-hint {
-  margin: 7px 0 0;
-  color: var(--wb-tertiary);
-  font-size: 10px;
-  line-height: 1.6;
-}
 :global(.model-catalog-popover[data-slot="popover-content"]) {
   width: var(--reka-popover-trigger-width);
   min-width: min(300px, calc(100vw - 24px));
+  max-height: min(400px, var(--reka-popover-content-available-height, 400px));
   padding: 0;
   gap: 0;
   overflow: hidden;
 }
 .model-popup-heading {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   padding: 10px 12px 8px;
@@ -1188,6 +1181,7 @@ async function testConnection() {
 }
 .model-search {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   padding: 0 9px;
   margin: 0 10px 6px;
@@ -1298,6 +1292,7 @@ async function testConnection() {
 }
 .model-popup-footer {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
@@ -1402,13 +1397,13 @@ async function testConnection() {
   gap: 9px;
   margin-bottom: 13px;
 }
-.model-section-icon {
+.model-panel :deep(.model-section-icon) {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   background: var(--wb-panel);
   color: var(--wb-secondary);
 }
@@ -1591,10 +1586,10 @@ async function testConnection() {
   line-height: 1.6;
 }
 .model-thinking-section { padding:16px; }
-.model-disclosure {
+.model-panel :deep(.model-disclosure) {
   padding: 0;
 }
-.model-disclosure summary {
+.model-panel :deep(.model-disclosure > summary) {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1605,41 +1600,45 @@ async function testConnection() {
   list-style: none;
   transition: background 140ms ease;
 }
-.model-disclosure summary:hover {
+.model-panel :deep(.model-disclosure > summary:hover) {
   background: var(--wb-hover);
 }
-.model-disclosure summary:focus-visible {
+.model-panel :deep(.model-disclosure > summary:focus-visible) {
   outline: 2px solid var(--wb-primary);
   outline-offset: -3px;
 }
-.model-disclosure summary::-webkit-details-marker {
+.model-panel :deep(.model-disclosure > summary::-webkit-details-marker) {
   display: none;
 }
-.disclosure-copy {
+.model-panel :deep(.disclosure-copy) {
   display: grid;
   gap: 3px;
   flex: 1;
   min-width: 0;
 }
-.disclosure-copy strong {
+.model-panel :deep(.disclosure-copy strong) {
   font-size: 12px;
   line-height: 1.5;
   font-weight: 550;
   color: var(--wb-text);
 }
-.disclosure-copy small {
+.model-panel :deep(.disclosure-copy small) {
   font-size: 11px;
   line-height: 1.6;
   color: var(--wb-tertiary);
   overflow-wrap: anywhere;
 }
-.disclosure-arrow {
+.model-panel :deep(.disclosure-arrow) {
   flex-shrink: 0;
   transition: transform 160ms ease;
 }
-.model-disclosure[open] .disclosure-arrow {
+.model-panel :deep(.model-disclosure[open] > summary .disclosure-arrow) {
   transform: rotate(180deg);
 }
+.model-panel :deep(.disclosure-reset) { display:grid; place-items:center; flex:none; width:26px; height:26px; border-radius:6px; color:var(--wb-tertiary); }
+.model-panel :deep(.disclosure-reset:hover) { background:var(--wb-panel); color:var(--wb-text); }
+.model-panel :deep(.disclosure-reset:focus-visible) { outline:2px solid var(--wb-primary); outline-offset:1px; }
+.model-panel :deep(.model-disclosure:not([open]) > summary > .disclosure-reset) { display:none; }
 .capabilities-body,
 .headers-body {
   padding: 0 14px 14px;
@@ -1796,8 +1795,8 @@ async function testConnection() {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .disclosure-arrow,
-  .model-disclosure summary {
+  .model-panel :deep(.disclosure-arrow),
+  .model-panel :deep(.model-disclosure > summary) {
     transition: none;
   }
   .model-spinner {

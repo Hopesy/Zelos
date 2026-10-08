@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { wordFixture, spreadsheetFixture, pdfFixture } from './document-fixtures.mjs';
@@ -49,24 +50,30 @@ test('one-use account recovery and permission-scoped document indexing', { timeo
       const search = await api(current,'GET','/search?q=12800');
       assert.equal(search.status,200); assert.equal(search.data.items.filter(i=>i.type==='产物').length,3);
       const own=await api(current,'GET','/search?q=SecretIndexMarker'); assert.equal(own.data.items.length,1); assert.match(own.data.items[0].snippet,/中文正文/);
+      assert.equal(own.data.items[0].path,'/api/files/'+own.data.items[0].id+'/download');
       const theirs=await api(other,'GET','/search?q=SecretIndexMarker'); assert.equal(theirs.data.items.length,1); assert.notEqual(own.data.items[0].id,theirs.data.items[0].id);
-      assert.equal((await api(other,'POST',`/files/${own.data.items[0].id}/index`)).status,404);
+      assert.equal((await api(other,'GET',`/files/${own.data.items[0].id}/content`)).status,404);
       const big=await files.put(owner.data.id,'long.md',Buffer.from('a'.repeat(250005)));
       const binary=await files.put(owner.data.id,'image.png',Buffer.from([137,80,78,71])); await index.tick();
       assert.equal((await files.get(owner.data.id,big.id)).search_status,'partial');
       assert.equal((await files.get(owner.data.id,binary.id)).search_status,'unsupported');
     });
-    await t.test('editing invalidates old matches, stale extraction cannot overwrite a newer revision, and restart retains search', async () => {
+    await t.test('a new file revision invalidates old matches, stale extraction cannot overwrite it, and restart retains search', async () => {
       const files=app.get(FilesService), index=app.get(DocumentIndexService), docs=app.get(DocumentsService);
       const file=await files.put(owner.data.id,'editable.md',Buffer.from('PreviousKeyword'),{kind:'document'}); await index.tick();
       assert.equal((await api(current,'GET','/search?q=PreviousKeyword')).data.items.length,1);
-      await files.update(owner.data.id,file.id,{content:'NewKeyword'});
+      const reviseFixture=async content=>{
+        const row=await files.get(owner.data.id,file.id);
+        await writeFile(row.path,content);
+        await app.get(Database).query("UPDATE files SET size=$2,content_hash=$3,search_revision=search_revision+1,search_text='',search_status='pending',search_error=NULL WHERE id=$1",[file.id,Buffer.byteLength(content),createHash('sha256').update(content).digest('hex')]);
+      };
+      await reviseFixture('NewKeyword');
       assert.equal((await api(current,'GET','/search?q=PreviousKeyword')).data.items.length,0);
       const original=docs.read.bind(docs); let release, started;
       const began=new Promise(done=>started=done);
       docs.read=async (...args)=> { const value=await original(...args); if(args[1]==='editable.md') { started(); await new Promise(done=>release=done); } return value; };
       const indexing=index.tick(); await began;
-      await files.update(owner.data.id,file.id,{content:'LatestKeyword'}); release(); await indexing; docs.read=original;
+      await reviseFixture('LatestKeyword'); release(); await indexing; docs.read=original;
       assert.equal((await files.get(owner.data.id,file.id)).search_status,'pending'); await index.tick();
       assert.equal((await api(current,'GET','/search?q=NewKeyword')).data.items.length,0);
       await app.close(); app=await createApp(true); server=app.getHttpAdapter().getInstance();

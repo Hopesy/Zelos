@@ -68,7 +68,7 @@ async function read(item?: Notice) {
           ? `/task/${item.task_id}`
           : item.schedule_id
             ? `/schedules?highlight=${item.schedule_id}`
-            : "/tools",
+            : item.job_id ? `/tools?job=${item.job_id}` : "/cloud",
       );
     }
     await load();

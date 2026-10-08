@@ -87,7 +87,10 @@ onBeforeUnmount(() => {
 });
 function open(path: string) {
   zelos.searchOpen = false;
-  router.push(path);
+  if (/^\/api\/files\/[a-f0-9-]+\/download$/.test(path)) {
+    const link = document.createElement('a'); link.href = path; link.download = '';
+    document.body.append(link); link.click(); link.remove();
+  } else router.push(path);
 }
 function handleSearchKeys(event: KeyboardEvent) {
   if (event.key === "Escape" && props.standalone) {

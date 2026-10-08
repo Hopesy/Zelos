@@ -324,83 +324,12 @@
   gap: 8px;
   margin: 12px 0;
 }
-.real-file-table {
-  width: 100%;
-  min-width: 0;
-}
-.real-file-row {
-  display: grid;
-  grid-template-columns: minmax(150px, 1fr) 85px 175px 95px;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  border-bottom: 1px solid var(--wb-line);
-  padding: 8px 14px;
-  font-size: 12px;
-}
-.file-head {
-  min-height: 40px;
-  color: var(--wb-tertiary);
-  font-size: 11px;
-}
-.file-name {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-align: left;
-  min-width: 0;
-  font-size: 13px;
-}
-.file-name svg {
-  color: var(--wb-brand);
-  flex-shrink: 0;
-}
-.file-name span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.file-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--wb-tertiary);
-}
-.file-actions button:hover,
-.file-actions a:hover {
-  color: var(--wb-brand);
-}
-.document-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 16px;
-}
 .download-link {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 8px;
   font-size: 13px;
-}
-.document-editor {
-  width: 100%;
-  min-height: 300px;
-  max-height: 50vh;
-  resize: vertical;
-  font-family: Consolas, monospace;
-  font-size: 13px;
-}
-.document-modal .markdown-body {
-  max-height: 55vh;
-  overflow-y: auto;
-}
-.document-processing {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--wb-tertiary);
-  padding: 24px 0;
 }
 .document-meta {
   display: flex;
@@ -568,19 +497,6 @@
   margin-right: auto;
   font-size: 12px;
 }
-.library-toolbar {
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.library-doc span:last-child {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.artifacts-page > .real-file-table {
-  padding: 0 32px;
-  overflow-y: auto;
-}
 .schedule-body {
   padding: 24px 32px;
   overflow-y: auto;
@@ -634,12 +550,6 @@
   color: #70ceb1;
 }
 @media (max-width: 900px) {
-  .real-file-row {
-    grid-template-columns: minmax(130px, 1fr) 70px 85px;
-  }
-  .real-file-row > :nth-child(3) {
-    display: none;
-  }
   .schedule-row > span:nth-of-type(1) {
     display: none;
   }
@@ -649,18 +559,8 @@
   .schedule-toolbar {
     flex-wrap: wrap;
   }
-  .library-toolbar .search-box {
-    width: 160px;
-  }
 }
 @media (max-width: 600px) {
-  .real-file-row {
-    grid-template-columns: minmax(100px, 1fr) 85px;
-    padding: 10px 6px;
-  }
-  .real-file-row > :nth-child(2) {
-    display: none;
-  }
   .schedule-body,
   .schedule-history {
     padding: 16px;

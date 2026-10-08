@@ -6,10 +6,10 @@ export const composerCommands: ComposerCommand[] = [
   { name: 'compact', description: '主动压缩当前对话上下文', argumentHint: '[需要保留的内容]', kind: 'action', taskOnly: true, idleOnly: true },
   { name: 'reload', description: '刷新规范、技能与提示词', kind: 'action', taskOnly: true },
   { name: 'tree', description: '查看会话历史与分支', kind: 'action', taskOnly: true },
-  { name: 'import', description: '导入 Pi JSONL 会话并继续对话', kind: 'action' },
+  { name: 'import', description: '导入会话文件并继续对话', kind: 'action' },
   { name: 'export', description: '导出网页（全部分支）或 JSONL（当前分支）', argumentHint: '[html / jsonl]', kind: 'action', taskOnly: true, idleOnly: true },
   { name: 'skills', description: '管理技能', kind: 'action' },
-  { name: 'mcp', description: '管理 MCP 服务', kind: 'action' },
+  { name: 'mcp', description: '管理连接器', kind: 'action' },
   { name: 'settings', description: '打开设置', kind: 'action' },
   { name: 'new', description: '开始新对话', kind: 'action' },
 ];

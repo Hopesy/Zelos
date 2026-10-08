@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "Account menu is 256px and routes model configuration/usage correctly; native caption actions and background shortcuts are disabled only during the modal and restored on close, including theme changes.",
+    "Model discovery uses the real API and opens above its input in desktop and narrow layouts; native capability restoration preserves preexisting constraints."
+  ],
+  "errors": [],
+  "popup": {
+    "side": "top",
+    "top": 195,
+    "bottom": 549.5,
+    "inputTop": 555.46875,
+    "scroll": true
+  }
+}

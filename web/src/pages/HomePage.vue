@@ -284,6 +284,7 @@ onBeforeUnmount(() => {
   </section>
 </template>
 <style scoped>
+.scene-track { max-width: 100%; height: auto; min-height: 36px; justify-content: center; }
 .scene-loading {
   display: flex;
   gap: 8px;

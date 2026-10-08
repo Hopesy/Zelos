@@ -48,16 +48,15 @@ const editing = ref(false),
   deleting = ref<Server | null>(null),
   expanded = ref(""),
   query = ref("");
-const overrideSpaces=ref<Record<string,string>>({}),overrideRules=ref<Record<string,string>>({});
 const empty = () => ({
   name: "",
-  target: "cloud",
+  target: "auto",
   workspaceId: "",
   transport: "http",
   url: "",
   command: "npx",
   args: '["-y", "package-name@version"]',
-  secrets: "{}",
+  secrets: "{}", apiKey: "",
   exposure:'deferred',description:'',cwd:'',credentialValues:'{}',
   clientId: '', clientSecret: '', scope: '',
   clientRegistration: 'dcr', clientMetadataUrl: '',
@@ -76,7 +75,7 @@ const workspaces = computed(() =>
   zelos.workspaces.filter(
     (space) =>
       canUseWorkspace(space) &&
-      (form.value.transport==='stdio'?space.execution_target===form.value.target:form.value.target !== "desktop" || space.execution_target === "desktop"),
+      (form.value.target==='auto'||space.execution_target===form.value.target),
   ),
 );
 let epoch = 0,
@@ -96,7 +95,6 @@ function reset() {
   busy.value = "";
   error.value = "";
   notice.value = "";
-  overrideSpaces.value={};overrideRules.value={};
 }
 onUnmounted(reset);
 watch(
@@ -132,6 +130,7 @@ function open(item?: Server) {
           target: item.target,
           workspaceId: item.workspaceId || "",
           transport: item.transport,
+          url:item.transport==='http'?item.endpoint:'', command:item.transport==='stdio'?item.endpoint:'npx',
           timeout: item.timeoutMs / 1000,
           exposure:item.exposure||'deferred',description:item.description||'',cwd:item.cwd||'',
           clientRegistration: item.oauth?.clientRegistration || 'dcr',
@@ -221,7 +220,7 @@ function save() {
             ? {
                 transport: "http",
                 url: value.url.trim(),
-                headers: json(value.secrets),
+                headers: {...json(value.secrets),...(value.apiKey.trim()?{Authorization:`Bearer ${value.apiKey.trim()}`}:{})},
                 exposure:value.exposure,description:value.description,credentialValues:json(value.credentialValues),
                 ...(value.clientId.trim() || value.clientSecret || value.scope.trim() || value.clientRegistration === 'cimd' ? { oauth: {
                   ...(value.clientRegistration === 'cimd' ? { clientRegistration:'cimd',clientMetadataUrl:value.clientMetadataUrl.trim() } : {
@@ -234,12 +233,12 @@ function save() {
             : {
                 transport: "stdio",
                 command: value.command.trim(),
-                args: json(value.args, true),
+                args: value.args.trim().startsWith('[')?json(value.args,true):value.args.split('\n').map(v=>v.trim()).filter(Boolean),
                 env: json(value.secrets),
                 exposure:value.exposure,description:value.description,credentialValues:json(value.credentialValues),...(value.cwd.trim()?{cwd:value.cwd.trim()}:{}),
               }
           : undefined;
-      await api(selected.value ? `/mcp/${selected.value.id}` : "/mcp", {
+      const saved = await api<Server>(selected.value ? `/mcp/${selected.value.id}` : "/mcp", {
         method: selected.value ? "PATCH" : "POST",
         signal,
         body: JSON.stringify({
@@ -251,15 +250,17 @@ function save() {
           ...(selected.value ? { version: selected.value.version } : {}),
         }),
       });
+      editing.value=false;selected.value=null;
+      await api(`/mcp/${saved.id}/connect`,{method:'POST',signal,body:JSON.stringify({version:saved.version})});
     },
-    "已保存。测试连接后即可启用。",
+    "已连接，后续对话可直接使用。",
   );
 }
 function probe(item: Server) {
   void action(
     item.id,
     (signal) =>
-      api(`/mcp/${item.id}/probe`, {
+      api(`/mcp/${item.id}/connect`, {
         method: "POST",
         body: JSON.stringify({ version: item.version }),
         signal: AbortSignal.any([
@@ -267,10 +268,11 @@ function probe(item: Server) {
           AbortSignal.timeout(item.timeoutMs + 140000),
         ]),
       }),
-    "连接成功，工具和资源能力已刷新。",
+    "已连接，工具和资源已就绪。",
   );
 }
 function toggle(item: Server) {
+  if(!item.enabled){probe(item);return;}
   void action(
     item.id,
     (signal) =>
@@ -281,7 +283,7 @@ function toggle(item: Server) {
       }),
     item.enabled
       ? "已停用，不再接受新的调用。"
-      : "已启用，Agent 可在匹配的工作空间中使用工具和资源。",
+      : "已启用，可在所有工作空间使用。",
   );
 }
 function remove(item: Server) {
@@ -306,22 +308,6 @@ function tools(item: Server) {
     .slice(0, 50);
 }
 const exposureOptions = [{value:'deferred',label:'按需搜索'},{value:'direct',label:'直接可用'},{value:'codemode',label:'脚本发现'},{value:'hidden',label:'隐藏工具'}];
-const overrideSpaceOptions=computed(()=>zelos.workspaces.filter(canUseWorkspace).map(space=>({value:space.id,label:space.name})));
-const inheritedExposure=[{value:'inherit',label:'继承个人设置'},...exposureOptions];
-const inheritedEnabled=[{value:'inherit',label:'继承个人设置'},{value:'on',label:'在此空间启用'},{value:'off',label:'在此空间停用'}];
-function workspaceSettings(item:Server){return item.workspaceOverrides?.find(value=>value.workspaceId===overrideSpaces.value[item.id])?.settings||{};}
-function selectOverride(item:Server,id:string){overrideSpaces.value[item.id]=id;overrideRules.value[item.id]=JSON.stringify(workspaceSettings(item).toolExposure||{},null,2);}
-function override(item:Server,key:'enabled'|'exposure'|'toolExposure',value:string){
- const space=overrideSpaces.value[item.id];if(!space)return;
- void action(item.id,async signal=>{
-  const settings={...workspaceSettings(item)};
-  if(value==='inherit')delete settings[key];
-  else if(key==='enabled')settings.enabled=value==='on';
-  else if(key==='exposure')settings.exposure=value;
-  else settings.toolExposure=json(value);
-  await api(`/mcp/${item.id}/workspaces/${space}`,{method:'PATCH',signal,body:JSON.stringify({version:item.version,settings})});
- },'已更新工作空间策略');
-}
 function clientDocument(item:Server) {
   return JSON.stringify({client_id:item.oauth?.clientMetadataUrl,client_name:'Zelos',redirect_uris:[new URL(item.oauth?.callbackPath || '/api/mcp/oauth/callback',location.origin).href],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'},null,2);
 }
@@ -330,360 +316,39 @@ function setExposure(item:Server, name:string, value:string) {
   const policy = { ...item.toolExposure }; if(value === 'deferred') delete policy[name]; else policy[name] = value;
   void action(item.id, signal=>api(`/mcp/${item.id}/tools`, {method:'PATCH',body:JSON.stringify({version:item.version,toolExposure:policy}),signal}), '工具策略已更新，将在下一轮加载时生效。');
 }
-const workspaceName = (id: string | null) =>
-  id
-    ? zelos.workspaces.find((space) => space.id === id)?.name ||
-      "工作空间不可用"
-    : "全部工作空间";
+watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.value)form.value.target=transport==='stdio'&&window.zelosDesktop?'desktop':'auto';});
 </script>
 
 <template>
-  <div class="mcp-settings" :class="{ 'mcp-embedded': embedded }">
-    <div v-if="hasLocalResources" style="display:flex;justify-content:flex-end;margin-bottom:12px"><Button variant="outline" :disabled="!!busy" @click="localImport = !localImport">{{ localImport ? '收起本机资源' : '从本机导入 MCP' }}</Button></div>
-    <LocalResources v-if="localImport" kind="mcp" @select="importLocal" />
-    <header v-if="!embedded" class="mcp-heading">
-      <div>
-        <h2>MCP 工具</h2>
-        <p>连接你的工具，让 Agent 在工作中直接使用</p>
-      </div>
-      <Button :disabled="!!busy" @click="open()"
-        ><Icon name="Plus" :size="15" />添加服务</Button
-      >
-    </header>
-    <div v-if="!embedded" class="mcp-guide">
-      <Icon name="Network" :size="18" />
-      <p>
-        远程服务由云端连接，本机服务在所选工作空间的设备上执行。<br /><span
-          >连接信息加密保存，密钥不会放入模型上下文。</span
-        >
-      </p>
-    </div>
-    <p v-if="error && !editing" class="form-error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="mcp-notice" role="status">
-      <Icon name="Check" :size="14" />{{ notice }}
-    </p>
-    <div v-if="loading && !items.length" class="mcp-empty" aria-busy="true">
-      <Icon name="LoaderCircle" class="mcp-spin" />正在读取服务…
-    </div>
-    <div v-else-if="!items.length" class="mcp-empty">
-      <span class="mcp-empty-icon"><Icon name="Network" :size="26" /></span>
-      <h3>把常用工具连接到 Zelos</h3>
-      <p>支持 HTTP / SSE 远程服务与本机 stdio 程序</p>
-      <Button variant="outline" @click="open()">添加第一个 MCP 服务</Button>
-    </div>
-    <article
-      v-for="item in visibleItems"
-      :key="item.id"
-      class="mcp-card"
-      :aria-busy="busy === item.id"
-    >
-      <div class="mcp-card-top">
-        <span class="mcp-service-icon"
-          ><Icon
-            :name="item.target === 'desktop' ? 'Monitor' : 'Globe'"
-            :size="19"
-        /></span>
-        <div class="mcp-service-name">
-          <h3>{{ item.name }}</h3>
-          <p>
-            {{ item.extensionTaskId ? '插件注册 · 当前会话' : workspaceName(item.workspaceId) }} ·
-            {{ item.target === "desktop" ? "本机执行" : "云端连接" }}
-          </p>
-        </div>
-        <span
-          :class="['mcp-state', { enabled: item.enabled, failed: item.error }]"
-          ><i />{{
-            busy === item.id
-              ? "处理中"
-              : item.error
-                ? "连接异常"
-                : item.extensionTaskId && !item.extensionActive ? '等待会话加载' : item.enabled
-                  ? "已启用"
-                  : item.checkedAt
-                    ? "已连接 · 未启用"
-                    : "待测试"
-          }}</span
-        >
-      </div>
-      <code class="mcp-endpoint">{{ item.endpoint }}</code>
-      <p v-if="item.error" class="form-error">{{ item.error }}</p>
-      <McpLogin :server="item" :disabled="!!busy" @refresh="load" />
-      <div v-if="busy === item.id" class="mcp-progress" role="status">
-        <Icon name="LoaderCircle" class="mcp-spin" :size="14" /><span>{{
-          item.target === "desktop"
-            ? "等待本机处理…"
-            : "正在连接服务…"
-        }}</span
-        ><button @click="cancel">取消</button>
-      </div>
-      <footer class="mcp-card-actions">
-        <button
-          class="mcp-tools-toggle"
-          :aria-expanded="expanded === item.id"
-          @click="
-            expanded = expanded === item.id ? '' : item.id;
-            query = '';
-          "
-        >
-          <Icon name="Blocks" :size="14" />{{ item.tools.length }} 个工具{{ item.capabilities?.resources ? ' · 支持资源读取' : '' }}<Icon
-            name="ChevronDown"
-            :size="12"
-          /></button
-        ><span class="mcp-last-check" :title="formatDate(item.checkedAt)">{{
-          item.checkedAt ? "已验证" : "尚未验证"
-        }}</span>
-        <div class="mcp-actions">
-          <Button
-            v-if="!item.extensionTaskId"
-            variant="ghost"
-            size="sm"
-            :disabled="!!busy"
-            @click="open(item)"
-            >编辑</Button
-          ><Button
-            v-if="!item.extensionTaskId"
-            variant="ghost"
-            size="sm"
-            :disabled="!!busy"
-            @click="deleting = item"
-            >删除</Button
-          ><Button
-            variant="outline"
-            size="sm"
-            :disabled="!!busy"
-            @click="probe(item)"
-            ><Icon name="RefreshCw" :size="13" />测试连接</Button
-          ><Button
-            v-if="!item.extensionTaskId"
-            :variant="item.enabled ? 'outline' : 'default'"
-            size="sm"
-            :disabled="
-              !!busy || (!item.enabled && (!item.checkedAt || !!item.error))
-            "
-            @click="toggle(item)"
-            >{{ item.enabled ? "停用" : "启用" }}</Button
-          >
-        </div>
-      </footer>
-      <div v-if="expanded === item.id" class="mcp-tool-list">
-        <details v-if="!item.workspaceId && !item.extensionTaskId && overrideSpaceOptions.length"><summary>工作空间策略</summary>
-          <p class="settings-hint">默认继承个人连接；工作空间的同名连接优先。这里的调整只影响所选空间。</p>
-          <SettingsSelect :model-value="overrideSpaces[item.id] || ''" :options="overrideSpaceOptions" label="选择工作空间" placeholder="选择工作空间" @update:model-value="value=>selectOverride(item,value)" />
-          <template v-if="overrideSpaces[item.id]">
-            <div class="tool-exposure"><span>启用状态</span><SettingsSelect :model-value="workspaceSettings(item).enabled === undefined ? 'inherit' : workspaceSettings(item).enabled ? 'on' : 'off'" :options="inheritedEnabled" label="工作空间启用状态" :disabled="!!busy" @update:model-value="value=>override(item,'enabled',value)" /></div>
-            <div class="tool-exposure"><span>调用方式</span><SettingsSelect :model-value="workspaceSettings(item).exposure || 'inherit'" :options="inheritedExposure" label="工作空间调用方式" :disabled="!!busy" @update:model-value="value=>override(item,'exposure',value)" /></div>
-            <details><summary>按工具设置规则</summary><p class="settings-hint">JSON 对象；支持 * 通配符。精确名称优先，多个通配规则按填写顺序匹配。</p><textarea v-model="overrideRules[item.id]" class="mcp-rules-input" rows="4" aria-label="工作空间工具规则" /><Button size="sm" variant="outline" :disabled="!!busy" @click="override(item,'toolExposure',overrideRules[item.id] || '{}')">保存规则</Button><Button size="sm" variant="ghost" :disabled="!!busy" @click="override(item,'toolExposure','inherit')">恢复继承</Button></details>
-          </template>
-        </details>
-        <details v-if="item.oauth?.clientRegistration === 'cimd'"><summary>客户端元数据文档</summary><p class="settings-hint">请将以下 JSON 发布到 {{ item.oauth.clientMetadataUrl }}，授权服务会从该地址读取客户端信息。回调地址应与当前登录地址一致。</p><Button variant="outline" size="sm" @click="copyClientDocument(item)"><Icon name="Copy" :size="12" />复制 JSON</Button><pre>{{ clientDocument(item) }}</pre></details>
-        <Input
-          v-if="item.tools.length"
-          v-model="query"
-          :aria-label="`搜索 ${item.name} 的工具`"
-          placeholder="搜索工具名称或说明"
-        />
-        <p v-else class="settings-hint">
-          测试连接后，这里会显示服务提供的真实工具。
-        </p>
-        <details v-for="tool in tools(item)" :key="tool.name">
-          <summary>
-            <b>{{ tool.name }}</b
-            ><span>{{ tool.description || "没有工具说明" }}</span>
-          </summary>
-          <pre>{{ JSON.stringify(tool.inputSchema, null, 2) }}</pre>
-          <div class="tool-exposure"><span>调用方式</span><SettingsSelect :model-value="item.toolExposure?.[tool.name] || item.exposure || 'deferred'" :options="exposureOptions" :label="tool.name + ' 调用方式'" :disabled="!!busy || !!item.extensionTaskId" @update:model-value="value=>setExposure(item,tool.name,value)" /></div>
-        </details>
-        <p v-if="query && !tools(item).length" class="settings-hint">
-          没有匹配的工具
-        </p>
-        <p v-if="item.tools.length > 50" class="settings-hint">
-          每次显示前 50 个匹配结果，可搜索缩小范围。
-        </p>
+  <div class="mcp-settings" :class="{'mcp-embedded':embedded}">
+    <header v-if="!embedded" class="mcp-heading"><div><h2>连接器</h2><p>连接一次，在所有工作空间使用。</p></div><Button @click="open()"><Icon name="Plus" :size="15"/>添加连接器</Button></header>
+    <div v-if="hasLocalResources" class="mcp-import"><button :disabled="!!busy" @click="localImport=!localImport"><Icon name="FolderOpen" :size="14"/>从本机导入</button></div>
+    <LocalResources v-if="localImport" kind="mcp" @select="importLocal"/>
+    <p v-if="error&&!editing" class="form-error" role="alert">{{error}}</p><p v-if="notice" class="mcp-notice" role="status">{{notice}}</p>
+    <div v-if="loading&&!items.length" class="mcp-empty">正在读取连接器…</div>
+    <div v-else-if="!items.length" class="mcp-empty"><Icon name="Plug" :size="26"/><h3>连接常用工具</h3><p>添加服务地址或本地程序，交给 Zelos 使用。</p><Button variant="outline" @click="open()">添加连接器</Button></div>
+    <article v-for="item in visibleItems" :key="item.id" class="mcp-card" :aria-busy="busy===item.id">
+      <div class="mcp-card-top"><span class="mcp-service-icon"><Icon name="Plug" :size="19"/></span><div class="mcp-service-name"><h3>{{item.name}}</h3><p v-if="item.description">{{item.description}}</p></div><span class="mcp-state" :class="{enabled:item.enabled,failed:item.error}"><i/>{{busy===item.id?'连接中':item.error?'连接异常':item.enabled?'已连接':'未连接'}}</span></div>
+      <p v-if="item.error" class="form-error">{{item.error}}</p><McpLogin :server="item" :disabled="!!busy" @refresh="load"/>
+      <footer class="mcp-card-actions"><button class="mcp-tools-toggle" :aria-expanded="expanded===item.id" @click="expanded=expanded===item.id?'':item.id;query=''"><Icon name="Wrench" :size="14"/>{{item.tools.length}} 个工具<Icon name="ChevronDown" :size="12"/></button><div class="mcp-actions"><Button v-if="!item.extensionTaskId" variant="ghost" size="sm" :disabled="!!busy" @click="open(item)">设置</Button><Button v-if="!item.extensionTaskId" variant="ghost" size="sm" :disabled="!!busy" @click="deleting=item">移除</Button><Button v-if="busy===item.id" variant="outline" size="sm" @click="cancel">取消</Button><Button v-else-if="!item.extensionTaskId" variant="outline" size="sm" :disabled="!!busy" @click="toggle(item)">{{item.enabled?'停用':item.error?'重新连接':'连接'}}</Button></div></footer>
+      <div v-if="expanded===item.id" class="mcp-tool-list"><Input v-if="item.tools.length>8" v-model="query" placeholder="搜索工具"/><p v-if="!item.tools.length" class="settings-hint">连接后显示可用工具。</p><article v-for="tool in tools(item)" :key="tool.name" class="mcp-tool-description"><b>{{tool.name}}</b><p>{{tool.description}}</p></article>
+        <details class="mcp-oauth-options"><summary>开发者详情</summary><code class="mcp-endpoint">{{item.endpoint}}</code><p>上次连接：{{formatDate(item.checkedAt)}}</p><Button size="sm" variant="ghost" :disabled="!!busy" @click="probe(item)">重新连接并刷新工具</Button><details v-if="item.oauth?.clientRegistration==='cimd'"><summary>OAuth 元数据</summary><Button size="sm" @click="copyClientDocument(item)">复制 JSON</Button><pre>{{clientDocument(item)}}</pre></details><details v-for="tool in tools(item)" :key="tool.name"><summary>{{tool.name}}</summary><pre>{{JSON.stringify(tool.inputSchema,null,2)}}</pre><SettingsSelect :model-value="item.toolExposure?.[tool.name]||item.exposure||'deferred'" :options="exposureOptions" :label="tool.name+' 调用方式'" :disabled="!!busy||!!item.extensionTaskId" @update:model-value="value=>setExposure(item,tool.name,value)"/></details></details>
       </div>
     </article>
-    <p v-if="items.length && !visibleItems.length" class="settings-hint">
-      没有找到匹配的连接器
-    </p>
-    <p class="mcp-footnote">
-      默认权限下，Agent
-      调用前会在消息流中请求确认，本地与云端规则一致。支持公开服务、请求头凭据，以及远程服务的浏览器登录。
-    </p>
-    <Dialog
-      :open="editing"
-      @update:open="
-        (value) => {
-          if (!busy) editing = value;
-        }
-      "
-      ><DialogContent class="mcp-dialog"
-        ><DialogTitle>{{
-          selected ? "编辑 MCP 服务" : "添加 MCP 服务"
-        }}</DialogTitle
-        ><DialogDescription
-          >配置连接，测试通过后启用给 Agent 使用。</DialogDescription
-        >
-        <form class="mcp-form" @submit.prevent="save">
-          <label
-            >服务名称<Input
-              v-model="form.name"
-              required
-              maxlength="60"
-              placeholder="例如：项目文档"
-          /></label>
-          <div class="mcp-form-grid">
-            <label
-              >执行位置<AppSelect
-                v-model="form.target"
-                @update:model-value="
-                  form.workspaceId = '';
-                  form.replace = true;
-                "
-                :options="[
-                  { value: 'cloud', label: '云端' },
-                  { value: 'desktop', label: '本机 · 桌面执行器' },
-                ]"
-              /></label
-            ><label
-              >工作空间<AppSelect
-                v-model="form.workspaceId"
-                :required="form.target === 'desktop'||form.transport==='stdio'"
-                :options="[
-                  {
-                    value: '',
-                    label: String(form.target === 'desktop' ? '请选择已授权目录' :form.transport==='stdio'?'请选择云端工作空间': '全部工作空间').trim(),
-                  },
-                  ...workspaces.map((space) => ({ value: space.id, label: String(space.name).trim() })),
-                ]"
-              /></label
-            >
-          </div>
-          <p
-            v-if="form.target === 'desktop' && !workspaces.length"
-            class="settings-hint"
-          >
-            请先在桌面端添加本机工作空间。
-          </p>
-          <label v-if="selected" class="mcp-replace"
-            ><input type="checkbox" v-model="form.replace" />更新连接参数<span
-              >不勾选则保留已保存的凭据</span
-            ></label
-          >
-          <template v-if="form.replace"
-            ><label
-              >连接方式<AppSelect
-                v-model="form.transport"
-                :options="[
-                  { value: 'http', label: 'HTTP / SSE' },
-                  { value: 'stdio', label: form.target==='desktop'?'stdio · 本机程序':'stdio · 云端程序' },
-                ]"
-              /></label
-            ><label v-if="form.transport === 'http'"
-              >服务地址<Input
-                v-model="form.url"
-                type="url"
-                required
-                placeholder="https://example.com/mcp" /></label
-            ><template v-else
-              ><label
-                >启动程序<Input
-                  v-model="form.command"
-                  required
-                  placeholder="npx、node 或程序绝对路径" /></label
-              ><label
-                >启动参数<textarea
-                  v-model="form.args"
-                  rows="2"
-                  spellcheck="false"
-                  placeholder='["-y", "package-name@version"]'
-                />
-              </label>
-              <p class="settings-hint">
-                {{ form.target==='desktop'?'程序在所选本机目录启动，拥有当前系统账号权限。':'程序在所选云端工作空间的隔离容器中启动。依赖需先在工作空间安装；需要联网的服务可使用 HTTP 连接。' }}
-              </p></template
-            ><label
-              >{{ form.transport === "http" ? "请求头" : "环境变量" }}
-              <span class="mcp-optional">JSON 对象，可选</span
-              ><textarea
-                v-model="form.secrets"
-                rows="3"
-                spellcheck="false"
-                autocomplete="off"
-                :placeholder="
-                  form.transport === 'http'
-                    ? '{&quot;Authorization&quot;: &quot;Bearer your-token&quot;}'
-                    : '{&quot;API_KEY&quot;: &quot;your-token&quot;}'
-                "
-              /></label
-          >
-            <details v-if="form.transport === 'http'" class="mcp-oauth-options">
-              <summary>OAuth 客户端（可选）</summary>
-              <SettingsSelect v-model="form.clientRegistration" :options="[{value:'dcr',label:'动态注册 / 预注册客户端'},{value:'cimd',label:'客户端元数据文档（CIMD）'}]" label="OAuth 客户端注册方式" />
-              <template v-if="form.clientRegistration === 'cimd'"><label>元数据文档地址<Input v-model="form.clientMetadataUrl" type="url" placeholder="https://example.com/zelos-client.json" required /></label><p class="settings-hint">需要服务支持 CIMD。保存后展开工具列表查看 Zelos 的元数据 JSON，并发布到上述公开 HTTPS 地址。</p></template>
-              <template v-else><p class="settings-hint">留空使用动态注册；固定客户端请填写服务商提供的信息。</p><label>Client ID<Input v-model="form.clientId" autocomplete="off" /></label>
-              <label>Client Secret<Input v-model="form.clientSecret" type="password" autocomplete="new-password" /></label></template>
-              <label>授权范围<Input v-model="form.scope" placeholder="由服务提供，多个范围用空格分隔" /></label>
-            </details>
-            <details class="mcp-oauth-options"><summary>高级连接设置</summary>
-              <label>工具默认展示<SettingsSelect v-model="form.exposure" label="工具默认展示" :options="[{value:'deferred',label:'按需发现'},{value:'direct',label:'始终可用'},{value:'codemode',label:'通过脚本调用'},{value:'hidden',label:'隐藏'}]" /></label>
-              <label v-if="form.transport==='stdio'">启动目录<Input v-model="form.cwd" placeholder="留空使用工作空间；可填写相对目录" /></label>
-              <label>服务说明<textarea v-model="form.description" rows="2" placeholder="留空使用 MCP 服务提供的说明" /></label>
-              <label>凭据值（JSON）<textarea v-model="form.credentialValues" rows="2" autocomplete="off" spellcheck="false" placeholder='{"TOKEN":"..."}' /></label>
-              <p class="settings-hint">请求头、参数和环境变量可引用 ${TOKEN}，只使用此连接中保存的值。</p>
-            </details>
-          </template>
-          <label
-            >无响应超时（秒）<Input
-              v-model.number="form.timeout"
-              type="number"
-              min="1"
-              max="2147468"
-              required
-          /></label>
-          <p class="settings-hint">收到工具进度会重新计时，持续执行不会因总时长被中断。</p>
-          <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-          <div class="mcp-form-actions">
-            <Button
-              type="button"
-              variant="ghost"
-              :disabled="!!busy"
-              @click="editing = false"
-              >取消</Button
-            ><Button type="submit" :disabled="!!busy"
-              ><Icon
-                v-if="busy === 'save'"
-                name="LoaderCircle"
-                class="mcp-spin"
-                :size="14"
-              />保存配置</Button
-            >
-          </div>
-        </form></DialogContent
-      ></Dialog
-    >
-    <Dialog
-      :open="!!deleting"
-      @update:open="
-        (value) => {
-          if (!value && !busy) deleting = null;
-        }
-      "
-      ><DialogContent
-        ><DialogTitle>删除 {{ deleting?.name }}？</DialogTitle
-        ><DialogDescription
-          >删除连接配置和凭据，并停止正在进行的调用。外部服务和文件不会被删除。</DialogDescription
-        >
-        <div class="mcp-form-actions">
-          <Button variant="ghost" :disabled="!!busy" @click="deleting = null"
-            >取消</Button
-          ><Button :disabled="!!busy" @click="deleting && remove(deleting)"
-            >删除服务</Button
-          >
-        </div></DialogContent
-      ></Dialog
-    >
+    <Dialog :open="editing" @update:open="value=>{if(!busy)editing=value;}"><DialogContent class="mcp-dialog"><DialogTitle>{{selected?'连接器设置':'添加连接器'}}</DialogTitle><DialogDescription>配置保存在账号中，所有工作空间均可使用。</DialogDescription>
+      <form class="mcp-form" @submit.prevent="save"><label>名称<Input v-model="form.name" required maxlength="60" placeholder="例如：文档工具"/></label>
+        <label v-if="selected" class="mcp-replace"><input v-model="form.replace" type="checkbox"/>修改连接地址或凭据<span>未修改时保留已保存的连接参数</span></label>
+        <template v-if="form.replace"><label>连接类型<SettingsSelect v-model="form.transport" label="连接类型" :options="[{value:'http',label:'服务地址'},{value:'stdio',label:'启动程序'}]"/></label><template v-if="form.transport==='http'"><label>服务地址<Input v-model="form.url" type="url" required placeholder="https://example.com/mcp"/></label><label>访问密钥 <small>可选</small><Input v-model="form.apiKey" type="password" autocomplete="new-password" placeholder="服务需要 Bearer 密钥时填写"/></label></template><template v-else><label>启动程序<Input v-model="form.command" required placeholder="npx、node 或程序路径"/></label><label>启动参数<textarea v-model="form.args" rows="3" spellcheck="false" placeholder="每行一项，也可粘贴 JSON 数组"/></label></template></template>
+        <details class="mcp-oauth-options"><summary>高级连接设置</summary><label>运行环境<SettingsSelect v-model="form.target" label="运行环境" :options="[{value:'auto',label:'自动'},{value:'desktop',label:'本地'},{value:'cloud',label:'云端'}]" @update:model-value="form.workspaceId=''"/></label><label v-if="form.transport==='stdio'">固定工作目录 <small>可选</small><SettingsSelect v-model="form.workspaceId" label="固定工作目录" :options="[{value:'',label:'自动，无需绑定目录'},...workspaces.map(space=>({value:space.id,label:space.name}))]"/></label><p class="settings-hint">仅依赖特定目录的程序需要固定目录。本地程序由桌面版运行；云端程序使用隔离环境。</p>
+          <template v-if="form.replace"><label>{{form.transport==='http'?'自定义请求头':'环境变量'}}<textarea v-model="form.secrets" rows="3" spellcheck="false" placeholder="JSON 对象，可选"/></label><label v-if="form.transport==='stdio'">启动子目录<Input v-model="form.cwd" placeholder="留空使用默认目录"/></label><label>说明<Input v-model="form.description"/></label>
+          <details v-if="form.transport==='http'"><summary>OAuth 客户端</summary><p class="settings-hint">默认自动完成服务支持的登录流程。仅固定客户端需要填写。</p><SettingsSelect v-model="form.clientRegistration" label="OAuth 注册方式" :options="[{value:'dcr',label:'自动 / 固定客户端'},{value:'cimd',label:'客户端元数据文档'}]"/><label v-if="form.clientRegistration==='cimd'">元数据地址<Input v-model="form.clientMetadataUrl" type="url" required/></label><template v-else><label>Client ID<Input v-model="form.clientId"/></label><label>Client Secret<Input v-model="form.clientSecret" type="password" autocomplete="new-password"/></label></template><label>授权范围<Input v-model="form.scope"/></label></details>
+          <details><summary>开发者参数</summary><label>工具调用方式<SettingsSelect v-model="form.exposure" label="工具调用方式" :options="exposureOptions"/></label><label>凭据变量 JSON<textarea v-model="form.credentialValues" rows="3" autocomplete="off"/></label></details></template>
+          <label>无响应超时（秒）<Input v-model.number="form.timeout" type="number" min="1" max="2147468" required/></label><p class="settings-hint">收到进度会重新计时，不限制总执行时间。</p>
+        </details><p v-if="error" class="form-error" role="alert">{{error}}</p><div class="mcp-form-actions"><Button type="button" variant="outline" :disabled="!!busy" @click="editing=false">取消</Button><Button type="submit" :disabled="!!busy">{{busy==='save'?'正在连接…':'保存并连接'}}</Button></div>
+      </form></DialogContent></Dialog>
+    <Dialog :open="!!deleting" @update:open="value=>{if(!value&&!busy)deleting=null;}"><DialogContent><DialogTitle>移除 {{deleting?.name}}？</DialogTitle><DialogDescription>移除账号中的连接配置。外部服务和文件保留。</DialogDescription><div class="mcp-form-actions"><Button variant="outline" :disabled="!!busy" @click="deleting=null">取消</Button><Button :disabled="!!busy" @click="deleting&&remove(deleting)">移除</Button></div></DialogContent></Dialog>
   </div>
 </template>
-
 <style scoped>
 .mcp-rules-input { display:block; width:100%; margin:8px 0; padding:8px 10px; border:1px solid var(--wb-line); border-radius:8px; background:var(--wb-surface); color:inherit; font:12px/1.5 monospace; resize:vertical; }
 .tool-exposure{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;font-size:12px;color:var(--wb-secondary)}.tool-exposure>span{white-space:nowrap;flex-shrink:0}.tool-exposure>:last-child{width:min(220px,75%)}
@@ -975,3 +640,5 @@ const workspaceName = (id: string | null) =>
   }
 }
 </style>
+
+<style scoped>.mcp-import{display:flex;justify-content:flex-end;margin-bottom:12px}.mcp-import button{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--wb-secondary)}.mcp-tool-description{padding:10px 0;border-bottom:1px solid var(--wb-line);font-size:12px}.mcp-tool-description p{font-size:11px;line-height:1.7;margin-top:4px;color:var(--wb-secondary)}.mcp-form small{color:var(--wb-tertiary);font-weight:400}.mcp-oauth-options[open]{display:grid;gap:12px}.mcp-service-name p{max-height:3.4em;overflow:hidden}.mcp-dialog{max-height:85dvh;overflow:auto}</style>

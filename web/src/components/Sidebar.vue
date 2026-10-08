@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import { asset } from "@/lib/assets";
 import { brand } from "@/config/brand";
+import { taskExecutionTarget } from '@/lib/workspaces';
 import AccountMenu from "./AccountMenu.vue";
 import NotificationMenu from "./NotificationMenu.vue";
 import SidebarTasks from "./SidebarTasks.vue";
@@ -19,16 +20,18 @@ const zelos = useZelos(),
   router = useRouter(),
   moreOpen = ref(false);
 const nav = [
+  ["/cloud", "Cloud", "云端助手"],
   ["/market/experts", "Blocks", "插件"],
   ["/schedules", "AlarmClock", "定时任务"],
-  ["/library", "BookOpen", "资料库"],
 ];
 const more = [
-  ["/projects", "Share2", "项目"],
   ["/workspaces", "Folder", "工作空间"],
-  ["/tools", "WandSparkles", "工具工作台"],
   ["/inspiration", "Lightbulb", "灵感"],
 ] as const;
+const cloudTask = computed(() => {
+  const task = zelos.tasks.find(task => task.id === route.params.id);
+  return route.path.startsWith('/task/') && !!task && taskExecutionTarget(task, zelos.workspaces) === 'cloud';
+});
 function isActive(path: string) {
   return route.path === path || route.path.startsWith(path + '/');
 }
@@ -68,7 +71,7 @@ function newTask() {
           'nav-item',
           {
             selected:
-              item[0] === '/'
+              item[0] === '/cloud' ? route.path === '/cloud' || cloudTask : item[0] === '/'
                 ? route.path === '/'
                 : route.path.startsWith(
                     item[0]!.split('/').slice(0, 2).join('/'),
@@ -102,18 +105,6 @@ function newTask() {
       class="sidebar-task-list"
     >
       <SidebarTasks />
-      <template v-if="zelos.projects.length"
-        ><div class="task-label">
-          项目 ({{ zelos.projects.length }})
-        </div>
-        <RouterLink
-          v-for="project in zelos.projects"
-          :key="project.id"
-          :to="'/projects/' + project.id"
-          class="side-task"
-          ><Icon name="Folder" :size="14" />{{ project.title }}</RouterLink
-        ></template
-      >
     </div>
     <div v-else class="sidebar-empty">
       <b>暂无任务</b><small>点击上方按钮开始新任务</small>
@@ -121,13 +112,7 @@ function newTask() {
     <div class="sidebar-bottom">
       <AccountMenu />
       <span class="sidebar-version" :title="`${brand.name} 版本 ${brand.version}`">v{{ brand.version }}</span>
-      <button
-        class="icon-button"
-        aria-label="空间与连接"
-        @click="go('/devices')"
-      >
-        <Icon name="Monitor" />
-      </button>
+
     </div>
     <ConversationImport ref="conversationImport" />
   </aside>
