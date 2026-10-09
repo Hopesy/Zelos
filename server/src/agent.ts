@@ -23,9 +23,10 @@ import { ModelsService,type ModelConfig } from "./models.js";
 import { modelSecrets, redactModelSecrets, modelTextRedactor,redactModelValue } from "./model-headers.js";
 import { MemoriesService } from "./memories.js";
 import { createModelRuntime } from "./model-runtime.js";
+import { applyModelOutputPolicy } from './model-output.js';
+import { streamSummary } from './model-summary.js';
 import {accountProviderBoundary} from './model-provider-boundary.js';
 import {observeModelUsage} from './model-stream-usage.js';
-import { applyModelOutputPolicy } from './model-output.js';
 import { FilesService } from "./files.js";
 import { ProjectsService } from "./projects.js";
 import { OfficeService, officeParameters, type OfficeKind } from "./office.js";
@@ -94,11 +95,24 @@ import {cacheMissNotice} from './harness-diagnostics.js';
 import {AuthService} from './auth.js';
 import {mergeHarnessSettings,nativeHarnessSettings,scopedHarnessModels} from './harness-settings.js';
 import {sessionModelProvider,selectedModelConfig,sessionModelCatalog} from './session-model.js';
+import { AssistantStore, isAssistantMain } from './assistant-store.js';
+import { readSessionJsonl,repairSessionTail } from './session-jsonl.js';
+import { parseArchive } from './conversation-archive-native.js';
+import { recoverNativeTranscript,recoverNativeMedia,nativeImageFile } from './agent-native-transcript.js';
+import { assistantTools, assistantInstructions,workObservationTool } from './assistant-tools.js';
+import {AssistantBrowser,browserTool} from './assistant-browser.js';
+import {liveHarnessSettings} from './harness-live-settings.js';
+import {estimateContextTokens} from './model-context-guard.js';
+import {summaryPreparation} from './summary-preparation.js';
+import {reportedContextWindow,applyReportedCapacity,restoreReportedCapacities} from './provider-capacity.js';
+import {modelConnectionKey} from './model-specifications.js';
+import {contextContributions} from './conversation-presentation.js';
 
 @Injectable()
 export class AgentService implements OnModuleDestroy {
-  private sessions = new Map<string, AgentInputs>();
+  private sessions = new Map<string, Pick<AgentInputs,'offer'|'edit'>>();
   private runtimes = new AgentSessions();
+  private maintenanceCalls=new Map<string,(method:string,args:any[],signal:AbortSignal,update:(value:any)=>Promise<void>,ctx:any)=>Promise<any>>();
   private cloudFiles = new CloudFileTools();
   private stopModelWatch?: () => void;
   private stopAuthWatch?:()=>void;
@@ -107,11 +121,34 @@ export class AgentService implements OnModuleDestroy {
   runtimeDiagnostics(id:string){return this.runtimes.diagnostics(id);}
   modelRuntime(id:string){return this.runtimes.modelRuntime(id);}
   runtimeSettings(id:string){return this.runtimes.runtimeSettings(id);}
+  selectIdle(id:string,provider:string,model:string,thinking:any){return this.runtimes.selectIdle(id,provider,model,thinking);}
+  renameSession(id:string,title:string){return this.runtimes.rename(id,title);}
+  async borrowMaintenance(task:any,manager:SessionManager,model:ModelConfig,operationId:string,signal:AbortSignal){
+    const borrowed=await this.runtimes.borrowMaintenance(task.id,manager);if(!borrowed)return;
+    const secrets=modelSecrets(model),emit=async(type:string,data:any)=>{await this.db.query('INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)',[task.id,type,JSON.stringify(redactModelValue({...data,runId:operationId},secrets))]);};
+    this.maintenanceCalls.set(task.id,(method,args,callSignal,update,ctx)=>pluginModelCall(ctx.modelRegistry,method,args,AbortSignal.any([signal,callSignal]),update,ctx,{
+      runId:operationId,wrap:maintenanceModelGate(this.db,task,operationId,()=>({id:borrowed.session.model?.id||model.model,provider:borrowed.session.model?.provider||sessionModelProvider(model)}),emit),emit,clean:value=>redactModelValue(value,secrets),
+      save:(id,name,value)=>this.results.save(task.id,operationId,id,name,value,secrets),
+      image:async(name,bytes)=>{const file=await this.files.put(task.owner_id,name,bytes,{taskId:task.id,projectId:task.project_id,kind:'artifact'});await emit('artifact',file);return file.id;},
+      readImage:async id=>readFile((await this.files.get(task.owner_id,id)).path),
+      usage:async(id,selected,value)=>{const pricing=resolveModelPricing({model:selected.id},selected),entry=manager.appendUsage('plugin-model',selected.provider,selected.id,value,JSON.stringify({callId:id,pricing})),billingId=`native:${task.id}:${entry.id}`;
+        await this.usage.record(task.owner_id,task.id,value,{id:billingId,provider:selected.provider,model:selected.id,pricing,purpose:'plugin-model'});return billingId;},
+    }));
+    return {session:borrowed.session,release:async(installed:boolean)=>{this.maintenanceCalls.delete(task.id);await borrowed.release(installed);}};
+  }
+  applyPolicy(owner:string,value:unknown){this.runtimes.applyPolicy(owner,agentPolicy(value));}
+  async effectiveHarness(task:any,model:ModelConfig){
+    try{return this.runtimeSettings(task.id);}catch{return mergeHarnessSettings(model.options?.harness,(await this.resources.snapshot(task,'context-settings')).runtimeSettings);}
+  }
   async maintenanceExtensions(task:any,signal:AbortSignal,current:()=>import('@earendil-works/pi-coding-agent').AgentSession,secrets:string[],model:ModelConfig,operationId:string,runtime?:import('@earendil-works/pi-coding-agent').ModelRuntime){
     const snapshot=await this.resources.snapshot(task,operationId,signal),harness=mergeHarnessSettings(model.options?.harness,snapshot.runtimeSettings);
+    const prepared=await this.resources.prepare(task,operationId,signal,false,undefined,snapshot);
+    const resources:Partial<ResourceLoader>={getSkills:()=>prepared.nativeSkills,getPrompts:()=>({prompts:snapshot.prompts,diagnostics:[]}),getAgentsFiles:()=>({agentsFiles:snapshot.agentsFiles}),
+      getSystemPrompt:()=>snapshot.systemPrompt?.content||'你是 Zelos，帮助用户完成工作。默认使用中文，准确说明实际完成的操作。',getSystemPromptSource:()=>snapshot.systemPrompt?{path:snapshot.systemPrompt.path}:undefined,
+      getAppendSystemPrompt:()=>[...(snapshot.appendSystemPrompt?[snapshot.appendSystemPrompt.content]:[]),...prepared.skills.map(skill=>`技能 ${skill.name}:\n${skill.instructions}`)]};
     if(runtime&&(harness.httpProxy||harness.httpIdleTimeoutMs!==undefined))for(const provider of runtime.getProviders())runtime.registerNativeProvider(accountProviderBoundary(provider,harness));
-    const packages=task.workspace_id?await this.pluginPackages.enabled(task):[];
-    if(!packages.length||task.permission_mode==='plan')return {extensions:[],harness,notify:async()=>{},close:async()=>{}};
+    const packages=task.workspace_id||task.assistant_id?await this.pluginPackages.enabled(task):[];
+    if(!packages.length||task.permission_mode==='plan'||isAssistantMain(task))return {extensions:[],harness,resources,notify:async()=>{},close:async()=>{}};
     const args={workspace:task.workspace_id,packages:packages.map(({source,revision})=>({source,revision}))};
     const decision=await this.db.one('SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1',
       [task.id,'run_plugin',permissionDigest(args),permissionScope('run_plugin',args)]);
@@ -129,7 +166,7 @@ export class AgentService implements OnModuleDestroy {
         usage:async(id,selected,value)=>{const pricing=resolveModelPricing({model:selected.id},selected),entry=current().sessionManager.appendUsage('plugin-model',selected.provider,selected.id,value,JSON.stringify({callId:id,pricing}));
           const billingId=`native:${task.id}:${entry.id}`;await this.usage.record(task.owner_id,task.id,value,{id:billingId,provider:selected.provider,model:selected.id,pricing,purpose:'plugin-model'});return billingId;},
       })});
-    return {extensions,harness,notify,close:()=>connection.release()};
+    return {extensions,harness,resources,notify,close:()=>connection.release()};
   }
   private permissions = new AgentPermissions();
   hasPendingPermission(id: string, questionId: string) {
@@ -167,15 +204,18 @@ export class AgentService implements OnModuleDestroy {
     @Inject(ExtensionSessionActions) private sessionActions: ExtensionSessionActions,
     @Inject(PluginPackages) private pluginPackages: PluginPackages,
     @Inject(AuthService) auth:AuthService,
+    @Inject(AssistantStore) private assistants:AssistantStore,
+    @Inject(AssistantBrowser) private browser:AssistantBrowser,
   ) { this.stopModelWatch = this.models.onChanged(owner => {void this.runtimes.invalidateOwner(owner);});this.stopAuthWatch=auth.onRevoked(owner=>this.runtimes.invalidateOwner(owner)); }
   async run(
     task: any,
     signal: AbortSignal,
     emit: (type: string, data: any) => Promise<void>,
-    host?: { delegate: import('./agent-subtasks.js').Delegate; entry?:SessionEntryHost; replace?:ReplacementHost },
+    host?: { delegate: import('./agent-subtasks.js').Delegate; entry?:SessionEntryHost; replace?:ReplacementHost; assistantControl?:(id:string,action:'steer'|'stop')=>Promise<unknown> },
   ) {
     const bootstrap=!!task.plugin_bootstrap&&['queued','running'].includes(task.plugin_bootstrap.status);
-    const directCommand = host?.entry||bootstrap?undefined:userCommand(task.prompt);
+    if(task.assistant_id)await this.assistants.assertActive(this.db,task);
+    const directCommand = host?.entry||bootstrap||isAssistantMain(task)?undefined:userCommand(task.prompt);
     if (directCommand && task.agent_state?.resume) throw Error('直接命令不会自动重放，请核对上次结果后重新发送命令');
     if (directCommand && task.permission_mode === 'plan') throw Error('计划模式不能执行命令，请先退出计划模式');
     const selectedWorkspace = await requireActiveWorkspace(this.db, task.owner_id, task.workspace_id);
@@ -183,8 +223,12 @@ export class AgentService implements OnModuleDestroy {
     if (desktop && !this.devices.online(desktop.device_id)) throw Error("本地执行环境未就绪，请在桌面版中检查本地文件夹后继续任务");
     const deviceContext = desktop ? await this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, workspaceId: task.workspace_id, runId: "workspace-context", tool: "workspace_info", args: {} }, signal) : null;
     if (desktop && (typeof deviceContext?.cwd !== "string" || !deviceContext.cwd)) throw Error("本机执行器未提供工作目录，请更新桌面版");
-    const modelConfig = bootstrap?await this.models.resolve(task.owner_id):await this.models.require(task.owner_id, task.model, task.thinking_level,task.model_provider,task.id);
-    if(bootstrap&&!modelConfig.model)modelConfig.model='unconfigured';
+    const commandOnly=bootstrap||!!directCommand||!!task.agent_state?.extensionCommand;
+    const modelConfig = await this.models.require(task.owner_id, task.model, task.thinking_level,task.model_provider,task.id).catch(error=>{
+      if(!commandOnly)throw error;
+      return this.models.resolve(task.owner_id);
+    });
+    if(commandOnly&&!modelConfig.model)modelConfig.model='unconfigured';
     const secrets = modelSecrets(modelConfig);
     const root = taskWorkspaceRoot(this.config.dataDir, task);
     const runtimeDir = resolve(
@@ -200,8 +244,10 @@ export class AgentService implements OnModuleDestroy {
       : undefined;
     const billedUsage=new Map<string,string>(),usageKey=(value:any)=>JSON.stringify(['input','output','cacheRead','cacheWrite'].map(key=>value[key]||0));
     const alreadyBilled=(value:any)=>typeof value.zelosBillingId==='string'&&billedUsage.get(value.zelosBillingId)===usageKey(value);
-    let harnessSettings=mergeHarnessSettings(modelConfig.options?.harness);
-    const prepareAttachments = attachmentPreparer(this.files, this.devices, task, root, !!desktop, !!modelConfig.options?.vision, signal,()=>harnessSettings.images);
+    const configuredHarness=mergeHarnessSettings(modelConfig.options?.harness);
+    let harnessSettings=mergeHarnessSettings(configuredHarness);
+    let liveSettings:ReturnType<typeof liveHarnessSettings>|undefined;
+    const prepareAttachments = attachmentPreparer(this.files, this.devices, task, root, !!desktop, ()=>(modelConfig.runtimeBase||modelConfig).options?.vision!==false, signal,()=>harnessSettings.images);
     const priorArtifacts = await this.db.rows(
       "SELECT id FROM files WHERE task_id=$1 AND kind='artifact' ORDER BY created DESC LIMIT 20",
       [task.id],
@@ -227,8 +273,17 @@ export class AgentService implements OnModuleDestroy {
       (questionId, toolSignal, publish) => this.permissions.wait(task.id, questionId,
         toolSignal ? AbortSignal.any([signal, toolSignal]) : signal, publish),
     );
+    if(task.assistant_id)execution.assertAuthorized=async()=>{
+      try{
+        await this.db.assertExecution();
+        await this.assistants.assertActive(this.db,task);
+        if((await this.db.one('SELECT stop_requested_at FROM tasks WHERE id=$1',[task.id]))?.stop_requested_at)throw Error('任务已停止');
+      }
+      catch(error){execution.stop((error as Error).message);}
+    };
     execution.permissionContext=(name,args)=>{const shell=name==='bash'?runtimeShell(harnessSettings):undefined;return shell?{args:{...args,shellRuntime:shell},description:redactModelSecrets([shell.shellPath?'Shell：'+shell.shellPath:'',shell.commandPrefix?'执行前置命令：'+shell.commandPrefix:''].filter(Boolean).join('\n'),secrets)}:{args};};
-    const checkpoint = new AgentCheckpoint(this.db, task.id, execution, secrets, modelConfig.options?.contextWindow || defaultContextWindow);
+    let reconcileInputState: () => Promise<void> = async () => {};
+    const checkpoint = new AgentCheckpoint(this.db, task.id, execution, secrets, ()=>modelConfig.options?.contextWindow || defaultContextWindow, () => reconcileInputState());
     await execution.save();
     let pluginConnection:Awaited<ReturnType<PluginPackages['prepare']>>|undefined;
     let pluginLease:Awaited<ReturnType<AgentSessions['acquire']>>|undefined;
@@ -237,8 +292,8 @@ export class AgentService implements OnModuleDestroy {
     let refreshUserExtensions=()=>{};
     const resourceSnapshot=await this.resources.snapshot(task,execution.state.runId,signal);
     harnessSettings=mergeHarnessSettings(modelConfig.options?.harness,resourceSnapshot.runtimeSettings);
-    const enabledPlugins=task.workspace_id?await this.pluginPackages.enabled(task):[];
-    if(enabledPlugins.length&&task.permission_mode!=='plan'){
+    const enabledPlugins=task.workspace_id||task.assistant_id?await this.pluginPackages.enabled(task):[];
+    if(enabledPlugins.length&&task.permission_mode!=='plan'&&!isAssistantMain(task)){
       if(!bootstrap&&task.agent_state?.resume&&!task.agent_state?.backgroundInput)throw Error('安装的插件可能已经产生副作用，请核对后重新发送消息；中断的插件不会自动重放');
       const id=randomUUID(),args={workspace:task.workspace_id,packages:enabledPlugins.map(({source,revision})=>({source,revision}))};
       await emit('tool_start',{id,name:'run_plugin',executionTarget:desktop?'desktop':'cloud',runId:execution.state.runId,input:diagnostic(args,secrets),startedAt:Date.now()});
@@ -250,12 +305,11 @@ export class AgentService implements OnModuleDestroy {
       }catch(error){await emit('tool_end',{id,name:'run_plugin',runId:execution.state.runId,error:true,output:diagnostic((error as Error).message,secrets)});throw error;}
     }else if(enabledPlugins.length){
       pluginConnection=await this.pluginPackages.prepare(task,enabledPlugins,signal,true);
-      await emit('extension_notice',{message:'计划模式加载插件技能和模板；代码扩展在退出计划模式后生效。',level:'info',runId:execution.state.runId});
+      if(!isAssistantMain(task))await emit('extension_notice',{message:'计划模式加载插件技能和模板；代码扩展在退出计划模式后生效。',level:'info',runId:execution.state.runId});
     }
     let preparedResources = await this.resources.prepare(task, execution.state.runId, signal,false,pluginConnection?.catalog,resourceSnapshot);
     let { resources, localSkills, nativeSkills, skills } = preparedResources;
     harnessSettings=mergeHarnessSettings(modelConfig.options?.harness,resources.runtimeSettings);
-    const attached = await prepareAttachments([...(task.file_ids||[]),...priorArtifacts.map(file=>file.id),...projectFiles.map(file=>file.id)],task.file_ids||[]);
     await emit("resources_ready", { ...preparedResources.metadata, runId: execution.state.runId });
     if (localSkills?.skills.length) await emit("skills_ready", { runId: execution.state.runId, executionTarget: "desktop", skills: localSkills.locations });
     const memories =
@@ -299,16 +353,31 @@ export class AgentService implements OnModuleDestroy {
       .filter(Boolean)
       .join("\n\n");
     let stagedReload:{connection?:Awaited<ReturnType<PluginPackages['prepare']>>;resources:typeof preparedResources}|undefined;
+    const promptExtension:import('@earendil-works/pi-coding-agent').Extension={path:'<zelos:prompt>',resolvedPath:'<zelos:prompt>',sourceInfo:{path:'<zelos:prompt>',source:'zelos',scope:'temporary',origin:'top-level'},tools:new Map(),commands:new Map(),flags:new Map(),shortcuts:new Map(),messageRenderers:new Map(),handlers:new Map([
+      ['session_start',[async()=>{await emit('extension_reset',{runId:execution.state.runId});}]],
+      ['session_shutdown',[async()=>{await emit('extension_reset',{runId:execution.state.runId});}]],
+      ['session_info_changed',[async(event:any)=>{if(event.name)await this.db.query('UPDATE tasks SET title=$2,updated=now() WHERE id=$1',[task.id,redactModelSecrets(event.name,secrets)]);}]],
+      ['before_agent_start',[async(event:any)=>{
+        const options=event.systemPromptOptions;
+        if(!desktop)options.skills=options.skills.map((skill:any)=>({...skill,filePath:relative(root,skill.filePath).replaceAll('\\','/')}));
+        if(!resources.systemPrompt){const rules=options.selectedTools.flatMap((name:string)=>[options.toolSnippets[name]?`${name}: ${options.toolSnippets[name]}`:'',...(options.toolGuidelines[name]||[])]).concat(options.promptGuidelines).filter(Boolean);
+          options.sections.zelos_tool_guidelines=[...new Set(rules)].join('\n');}
+      }]],
+    ])};
     const loader: ResourceLoader & {prepareReload:()=>Promise<()=>Promise<void>>} = {
       prepareReload:async()=>{
         if(stagedReload)throw Error('插件正在重新加载');
+        const previousSettings=liveSettings?.manager.getSettings();
         const connection=await pluginConnection?.stageReload();
-        try{const next=await this.resources.prepare(task,execution.state.runId,signal,true,connection?.catalog);signal.throwIfAborted();stagedReload={connection,resources:next};}
+        try{const next=await this.resources.prepare(task,execution.state.runId,signal,true,connection?.catalog);signal.throwIfAborted();stagedReload={connection,resources:next};
+          const harness=mergeHarnessSettings(configuredHarness,next.resources.runtimeSettings);
+          await liveSettings?.replace({...nativeHarnessSettings(harness),cacheWarming:modelConfig.options?.cacheWarming||'off',steeringMode:execution.state.policy.steeringMode,followUpMode:execution.state.policy.followUpMode,...conversationRuntimeSettings(execution.state.policy,harness,activePluginSession?.model?.contextWindow,activePluginSession?.model?.maxTokens)});
+        }
         catch(error){await connection?.release();throw error;}
-        return async()=>{if(stagedReload?.connection===connection){stagedReload=undefined;await connection?.release();}};
+        return async()=>{if(stagedReload&&stagedReload.connection===connection){stagedReload=undefined;if(previousSettings)await liveSettings?.replace(previousSettings);await liveSettings?.manager.reload();await connection?.release();}};
       },
       getExtensions: () => ({
-        extensions: [...(localSkills ? [localSkillExtension(deviceContext.cwd, text=>localSkills?.expand(text)||text)] : []), workspacePromptExtension(resources.prompts, !!localSkills), checkpoint.extension(),...userExtensions],
+        extensions: [promptExtension,...(localSkills ? [localSkillExtension(deviceContext.cwd, text=>localSkills?.expand(text)||text)] : []), workspacePromptExtension(resources.prompts, !!localSkills), checkpoint.extension(),summaryPreparation(this.db,task.id),...userExtensions],
         errors: [],
         runtime: createExtensionRuntime(),
       }),
@@ -321,7 +390,6 @@ export class AgentService implements OnModuleDestroy {
       // SYSTEM replaces the default persona; execution routing and host tool
       // instructions remain attached independently of the user's prompt file.
       getAppendSystemPrompt: () => [systemPrompt,...skills.map(s=>`技能 ${s.name}:\n${s.instructions}`),
-        ...(!desktop?[formatSkillsForPrompt(nativeSkills.skills.map(s=>({...s,filePath:relative(root,s.filePath).replaceAll('\\','/')})))]:[]),
         ...(resources.appendSystemPrompt ? [resources.appendSystemPrompt.content] : [])],
       getAppendSystemPromptSources: () => resources.appendSystemPrompt ? [{ path: resources.appendSystemPrompt.path }] : [],
       // Portable discovery is materialized in resourcesDiscovered before Pi
@@ -333,6 +401,9 @@ export class AgentService implements OnModuleDestroy {
         if(next.connection){await next.connection.activate();next.connection.commit();pluginConnection=next.connection;refreshUserExtensions();}
         stagedReload=undefined;preparedResources=next.resources;
         ({resources,localSkills,nativeSkills,skills}=next.resources);
+        harnessSettings=mergeHarnessSettings(configuredHarness,resources.runtimeSettings);
+        activePluginSession.setScopedModels(scopedHarnessModels(await activePluginSession.modelRuntime.getAvailable(),harnessSettings)||[]);
+        for(const provider of activePluginSession.modelRuntime.getProviders())activePluginSession.modelRuntime.registerNativeProvider(accountProviderBoundary(provider,harnessSettings));
         await emit('resources_ready',{...next.resources.metadata,runId:execution.state.runId});
       },
     };
@@ -343,7 +414,7 @@ export class AgentService implements OnModuleDestroy {
     const logRoot = resolve(runtimeDir, 'command-output');
     const cloudFileTools = desktop ? [] : this.cloudFiles.create({ root, taskId: task.id, runId: execution.state.runId, logRoot,
       save: (path, bytes) => this.files.put(task.owner_id, path, bytes, { projectId: task.project_id, taskId: task.id, kind: 'artifact' }),
-      emit: async (type, data) => emit(type, type === 'file_change' ? { ...data, change: JSON.parse(diagnostic(data.change, secrets, 1000000).text) } : data),
+      emit: async (type, data) => emit(type, type === 'file_change' ? { ...data,id:execution.toolIdentities.get(data.id)||data.id, change: JSON.parse(diagnostic(data.change, secrets, 1000000).text) } : data),
     });
     let customTools: any[] = [
       ...cloudFileTools,
@@ -356,6 +427,7 @@ export class AgentService implements OnModuleDestroy {
           if (type === "file_change")
             data = {
               ...data,
+              id:execution.toolIdentities.get(data.id)||data.id,
               runId: execution.state.runId,
               change: JSON.parse(
                 diagnostic(data.change, secrets, 1000000).text,
@@ -363,10 +435,10 @@ export class AgentService implements OnModuleDestroy {
             };
           await emit(type, data);
         },
-        !!modelConfig.options?.vision,
+        ()=>(modelConfig.runtimeBase||modelConfig).options?.vision!==false,
         { runId: execution.state.runId, secrets },
       ),
-      ...(modelConfig.options?.vision
+      ...((modelConfig.runtimeBase||modelConfig).options?.vision!==false
         ? [
             defineTool({
               name: "view_image",
@@ -382,6 +454,7 @@ export class AgentService implements OnModuleDestroy {
                 const prepared = await visionImage(
                   await workspacePath(root, args.path),
                   toolSignal,
+                  {preserve:true},
                 );
                 return {
                   content: [
@@ -580,7 +653,7 @@ export class AgentService implements OnModuleDestroy {
       ].filter(Boolean).join("\n\n");
       customTools = [
         ...customTools.filter(tool => ["ask_user", "update_plan", "finish_task", "present_files", "web_search", "fetch_content", "get_search_content", "suggest_memory"].includes(tool.name)).map(tool => ({ ...tool, executionMode: "sequential" })),
-        ...localAgentTools(this.devices, this.files, task, desktop.platform, execution.state.runId, emit, reason => { deviceFailure = reason; abortSession(); }, !!modelConfig.options?.vision, deviceContext.commandLogs === true ? { logs: this.commandLogs, secrets } : undefined,runtimeShell(harnessSettings)),
+        ...localAgentTools(this.devices, this.files, task, desktop.platform, execution.state.runId, (type,data)=>emit(type,type==='file_change'?{...data,id:execution.toolIdentities.get(data.id)||data.id}:data), reason => { deviceFailure = reason; abortSession(); }, ()=>(modelConfig.runtimeBase||modelConfig).options?.vision!==false, deviceContext.commandLogs === true ? { logs: this.commandLogs, secrets } : undefined,runtimeShell(harnessSettings)),
       ];
     } else {
       const cloud = await this.extensions.cloudExecutionStatus();
@@ -599,11 +672,19 @@ export class AgentService implements OnModuleDestroy {
       await emit('scene_ready', { id: task.scene_context.id, name: task.scene_context.name,
         templateTitle: task.scene_context.templateTitle, skills: matchingSceneSkills(task.scene_context, enabledNames) });
     }
+    if(task.kind==='assistant_background')customTools.push(browserTool(this.browser,task));
+    if(task.kind==='assistant_background'&&task.responsibility_id)customTools.push(workObservationTool(this.assistants,task));
+    if (isAssistantMain(task)) {
+      customTools = customTools.filter(tool=>['read','read_file','get_task_state','ask_user','update_plan','finish_task','suggest_memory'].includes(tool.name));
+      customTools.push(...assistantTools(this.assistants,task,host?.assistantControl,
+        async(fileId,offset)=>documentSlice(await this.files.content(task.owner_id,fileId),offset)));
+      systemPrompt += '\n\n' + assistantInstructions;
+    }
     if (task.permission_mode === 'plan') systemPrompt += '\n\n当前为只读计划模式：读取、检索和分析已有资料，给出方案或提出澄清问题。不能修改工作空间文件、运行命令、安装依赖或调用外部 MCP 服务。需要实施时请用户先退出计划模式，之后按已选择的执行权限操作；已有的允许记录不能覆盖计划模式的只读限制。';
     const legacyTools = new Set(['write_file', 'list_files', 'workspace_exec']);
-    customTools = customTools.map(tool => legacyTools.has(tool.name) || task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user','update_plan','present_files','delegate_tasks'].includes(tool.name) ? { ...tool, exposure:'hidden' as const } : tool);
+    customTools = customTools.map(tool => legacyTools.has(tool.name) || task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user','update_plan','present_files','delegate_tasks','start_background_task','steer_background_task','stop_background_task','record_work_observation','cancel_followup'].includes(tool.name) ? { ...tool, exposure:'hidden' as const } : tool);
     customTools.push(checkpoint.tool());
-    const mcpServers = await this.mcp.available(task.owner_id, task.workspace_id, task.id);
+    const mcpServers = isAssistantMain(task) ? [] : await this.mcp.available(task.owner_id, task.workspace_id, task.id);
     const mcpTargets = new Map(mcpServers.map(row => [row.id, row.target]));
     const mcpVersions = new Map(mcpServers.map(server => [server.id, server.version]));
     if (mcpServers.length) {
@@ -619,9 +700,9 @@ export class AgentService implements OnModuleDestroy {
         value.content.push({type:'text',text:`完整 MCP 结果已保存为 ${file.name}，文件 ID: ${file.id}。可用 read_file 分段读取；脚本已获得完整结果，无需重复执行工具。`});
       }
       return value;
-    }});
+    }},true,undefined,true,true);
     const catalogWarnings = new Set<string>();
-    const nativeExtensions = nativeExtensionOptions(root, runtimeDir, mcpServers, {
+    const nativeExtensions = isAssistantMain(task) ? undefined : nativeExtensionOptions(root, runtimeDir, mcpServers, {
       refreshMcp: async refreshSignal => {
         const next = await this.mcp.refreshCatalogs(task, execution.state.runId, AbortSignal.any([signal, ...(refreshSignal ? [refreshSignal] : [])]), async message => {
           if (!catalogWarnings.has(message)) { catalogWarnings.add(message); await emit('extension_notice', { message, level: 'warning', runId: execution.state.runId }); }
@@ -670,13 +751,24 @@ export class AgentService implements OnModuleDestroy {
       modelConfig.options?.maxOutputTokens ||
         Number(process.env.AGENT_MAX_TOKENS || 4096),
       signal,
+      true,commandOnly,
     );
     signal.throwIfAborted();
-    if(!host?.entry&&task.session_path){const file=await lstat(task.session_path).catch(()=>null);if(!file?.isFile()||file.isSymbolicLink())throw Error('已保存的原生会话记录缺失或不是普通文件，请先核对会话记录');}
+    if(!host?.entry&&task.session_path){const file=await lstat(task.session_path).catch(()=>null);if(!file?.isFile()||file.isSymbolicLink())throw Error('已保存的原生会话记录缺失或不是普通文件，请先核对会话记录');
+      // Pi's loader tolerates malformed lines. Validate first so resuming never
+      // silently loses part of a damaged transcript or normalizes broken links.
+      try{const repaired=await repairSessionTail(task.session_path);if(repaired)await emit('extension_notice',{level:'warning',message:'已恢复写入中断前的完整会话记录，原文件已备份。',removedBytes:repaired.removedBytes});parseArchive((await readSessionJsonl(task.session_path)).entries);}
+      catch(error){throw Error('原生会话记录校验失败：'+String((error as Error).message).replace(/^无法导入会话：/,''));}
+    }
     const restoredManager = host?.entry?.manager || (task.session_path
       ? SessionManager.open(task.session_path, runtimeDir, root)
       : this.runtimes.readyManager(task.id,task.owner_id)||SessionManager.create(root, runtimeDir));
-    let initialMessageId = host?.entry || bootstrap || task.agent_state?.resume ? undefined : (await this.db.one(
+    await recoverNativeTranscript(this.db,task.id,restoredManager,secrets);
+    await recoverNativeMedia(this.db,this.files,task,restoredManager,secrets);
+    const resumeExisting = task.agent_state?.resume && restoredManager.getEntries().some(entry=>entry.type==='message'&&entry.message.role==='user');
+    const attached = host?.entry || bootstrap || resumeExisting || task.agent_state?.backgroundInput ? {text:'',images:[]} : await prepareAttachments(
+      [...(task.file_ids||[]),...priorArtifacts.map(file=>file.id),...projectFiles.map(file=>file.id)],task.file_ids||[]);
+    let initialMessageId = host?.entry || bootstrap || resumeExisting&&!task.agent_state?.resumeInput ? undefined : (await this.db.one(
       `SELECT m.id FROM messages m WHERE m.task_id=$1 AND m.role='user'
        AND NOT EXISTS(SELECT 1 FROM events e WHERE e.task_id=$1 AND e.type='agent_input' AND e.data->>'messageId'=m.id::text)
        ORDER BY m.created DESC,m.id DESC LIMIT 1`, [task.id],
@@ -694,6 +786,7 @@ export class AgentService implements OnModuleDestroy {
         inputHandled:()=>{execution.state.inputHandled=true;},
         mcpChanged:async servers=>{await this.mcp.syncExtensions(task,servers,execution.state.runId,signal,async message=>{await emit('extension_notice',{message,level:'warning',runId:execution.state.runId});},pluginRunActive);if(pluginRunActive)await refreshPluginMcp();},
         modelCall:(method,args,callSignal,onEvent,ctx)=>{
+          const maintenance=this.maintenanceCalls.get(task.id);if(maintenance)return maintenance(method,args,callSignal,onEvent,ctx);
           if(!pluginRunActive)throw Error('请先通过 sendUserMessage 启动一次宿主执行，再调用模型');
           return pluginModelCall(ctx.modelRegistry,method,args,callSignal,onEvent,ctx,{execution,emit,
             clean:value=>redactModelValue(value,secrets),
@@ -707,12 +800,14 @@ export class AgentService implements OnModuleDestroy {
           if(!selected||(selected.type&&selected.type!=='chat')||!(await activePluginSession.modelRuntime.getAvailable()).some(model=>model.provider===selected.provider&&model.id===selected.id))throw Error('所选模型未配置认证或已经停用');
         },
         selectionChanged:async()=>{
+          if(this.maintenanceCalls.has(task.id))return;
           const selected=activePluginSession.model;if(!selected)throw Error('没有已配置的模型');
           const thinking=activePluginSession.thinkingLevel;
           const next=selectedModelConfig(modelConfig,selected,thinking);
           try{await this.db.transaction(async tx=>{await tx.query('UPDATE tasks SET model=$2,model_provider=$3,thinking_level=$4,updated=now() WHERE id=$1',[task.id,selected.id,selected.provider,next.options?.thinkingLevel]);await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'model_selection',$2)",[task.id,JSON.stringify({model:selected.id,provider:selected.provider,thinkingLevel:next.options?.thinkingLevel})]);usageLedger.begin(activePluginSession.sessionManager,{model:next.model,provider:next.provider,pricing:next.pricing});});}
           catch(error){usageLedger.begin(activePluginSession.sessionManager,{model:modelConfig.model,provider:modelConfig.provider,pricing:modelConfig.pricing});throw error;}
           Object.assign(modelConfig,next);task.model=selected.id;task.model_provider=selected.provider;task.thinking_level=next.options?.thinkingLevel;
+          activePluginSession.settingsManager.applyOverrides(conversationRuntimeSettings(execution.state.policy,harnessSettings,selected.contextWindow,selected.maxTokens));
         },
         resourcesDiscovered:async value=>{
           dynamicResources.set(value.extension,value);
@@ -725,7 +820,7 @@ export class AgentService implements OnModuleDestroy {
       for(const issue of pluginConnection.catalog.errors||[])await emit('extension_notice',{message:`插件加载失败：${issue.error}`,level:'error',runId:execution.state.runId});
       for(const issue of pluginConnection.catalog.diagnostics||[])await emit('extension_notice',{message:issue.message,level:issue.type==='error'?'error':'info',runId:execution.state.runId});
     }
-    if(!runtime.getModel(sessionModelProvider(modelConfig),modelConfig.model))throw Error('所选供应商模型已移除，请重新选择模型或重新加载插件');
+    if(!commandOnly&&!runtime.getModel(sessionModelProvider(modelConfig),modelConfig.model))throw Error('所选供应商模型已移除，请重新选择模型或重新加载插件');
     const lease = await this.runtimes.acquire(task.id, { owner: task.owner_id, workspace: task.workspace_id, device: desktop?.device_id,
       model: modelConfig, policy: execution.state.policy, permission: task.permission_mode,plugins:pluginConnection?.signature }, {
       cwd: root,
@@ -740,6 +835,10 @@ export class AgentService implements OnModuleDestroy {
       noTools: "builtin",
       customTools: customTools.map((tool) => {
           const independent = !!desktop || [
+            'start_background_task','list_background_tasks','get_background_task','schedule_wakeup','steer_background_task','stop_background_task',
+            'list_assistant_work','save_responsibility','schedule_followup','save_work_note','cancel_followup',
+            'cloud_browser',
+            'record_work_observation',
             "delegate_tasks",
             "bash",
             "workspace_exec",
@@ -764,33 +863,39 @@ export class AgentService implements OnModuleDestroy {
             // Cloud file snapshots pause/unpause their container and require
             // exclusive access. Local reads and network queries may overlap.
             independent,
+            undefined,true,true,
           );
       }),
       resourceLoader: loader,
       sessionManager: restoredManager,
-      settingsManager: SettingsManager.inMemory({
+      settingsManager: (liveSettings=liveHarnessSettings({
         ...nativeHarnessSettings(harnessSettings),
         cacheWarming: modelConfig.options?.cacheWarming || 'off',
         steeringMode: execution.state.policy.steeringMode,
         followUpMode: execution.state.policy.followUpMode,
-        ...conversationRuntimeSettings(execution.state.policy, harnessSettings, modelConfig.options?.contextWindow),
-      }),
+        ...conversationRuntimeSettings(execution.state.policy, harnessSettings, modelConfig.options?.contextWindow, runtime.getModel(sessionModelProvider(modelConfig),modelConfig.model)?.maxTokens),
+      })).manager,
     }, async () => { this.extensionHost.release(task.id); this.cloudFiles.release(task.id); await this.mcp.finish(task).catch(() => {});await pluginConnection?.release(); }, nativeExtensions,
     (entry, session) => usageLedger.record(entry, session.sessionManager),
-    input => enqueueExtensionInput(this.db, task.owner_id, task.id, input));
+    input => this.db.withoutExecution(()=>enqueueExtensionInput(this.db, task.owner_id, task.id, input)));
     const { session, sessionManager } = lease;
+    checkpoint.bindSession(sessionManager);
+    restoreReportedCapacities(session,task.id,modelConfig);
+    if(session.model?.provider==='zelos')modelConfig.options={...modelConfig.options!,contextWindow:session.model.contextWindow};
     pluginLease=lease;
     activePluginSession=session;refreshPluginTools=()=>lease.refreshTools();pluginConnection?.commit();
     refreshPluginMcp=async()=>{await lease.refreshMcp(signal);};
     for(const [name,value]of Object.entries(harnessSettings.flags||{}))session.extensionRunner.setFlagValue(name,value);
     session.setSteeringMode(execution.state.policy.steeringMode);
     session.setFollowUpMode(execution.state.policy.followUpMode);
-    applyModelOutputPolicy(session, modelConfig);
+    applyModelOutputPolicy(session);
     const stream = session.agent.streamFunction;
     let compactionModel:typeof session.model;
     let compactionCalls=0;
     session.agent.streamFunction = async (model, context, options) => {
-      const summarizing=execution.state.phase==='compacting';if(summarizing)compactionModel=model;
+      await execution.assertAuthorized?.();
+      const summarizing=session.isCompacting;if(summarizing)compactionModel=model;
+      const summaryPurpose=execution.state.phase==='compacting'?'compaction':'branch';
       if(bootstrap)throw Error('插件准备阶段不启动模型回复，请发送消息后继续');
       // Pi can still be in before_agent_start when the user stops a portable
       // UI prompt. Its later loop gets a new abort controller; keep the host's
@@ -799,12 +904,35 @@ export class AgentService implements OnModuleDestroy {
       requestSignal.throwIfAborted();
       await inputs.materializeConsumed();
       requestSignal.throwIfAborted();
-      const response=await stream(model, context, { ...options, signal: requestSignal });
-      return summarizing?observeModelUsage(response,async message=>{compactionCalls++;
+      const currentContext=task.assistant_id&&!summarizing?{...context,messages:[...context.messages,{role:'system' as const,content:await this.assistants.work.context(task.owner_id),timestamp:Date.now()}]}:context;
+      if(!summarizing){
+        const estimated=estimateContextTokens(currentContext).tokens;
+        execution.state.context={tokens:estimated,estimatedTokens:estimated,contextWindow:model.contextWindow,percent:estimated/model.contextWindow*100,estimated:true};
+        await execution.save();
+        queue('context_request',{runId:execution.state.runId,model:model.id,provider:model.provider,tokens:estimated,contextWindow:model.contextWindow,estimated:true});
+        // An estimate may exceed capacity even when provider tokenization fits.
+        // Let Pi react to the actual provider response; do not invent a hard cap.
+      }
+      const invoke = async (selected:typeof model, input:typeof context, request:typeof options) => {
+        const response=await stream(selected, input, request);
+        return summarizing?observeModelUsage(response,async message=>{compactionCalls++;
         const usage=message.usage,provider=message.provider==='zelos'?modelConfig.provider:message.provider||model.provider;
-        queue('usage',{...usage,model:message.model||model.id,provider,pricing:message.provider==='zelos'?modelConfig.pricing:resolveModelPricing({model:message.model||model.id},session.modelRuntime.getModel(message.provider,message.model)||model),purpose:'compaction'});
+        const pricing=message.provider==='zelos'?modelConfig.pricing:resolveModelPricing({model:message.model||model.id},session.modelRuntime.getModel(message.provider,message.model)||model);
+        const entry=sessionManager.appendUsage(summaryPurpose,message.provider||model.provider,message.model||model.id,usage,JSON.stringify({pricing}));
+        await usageLedger.record(entry,sessionManager);
+        queue('usage',{...usage,zelosBillingId:`native:${task.id}:${entry.id}`,model:message.model||model.id,provider,pricing,purpose:summaryPurpose});
         if(!alreadyBilled(usage))execution.usage(usage.input+usage.output+usage.cacheRead+usage.cacheWrite);
-      }):response;
+        }):response;
+      };
+      const request = { ...options, signal: requestSignal };
+      return summarizing ? streamSummary(invoke, model, currentContext, request,
+        adjustment => {
+          if(adjustment.contextWindow){
+            sessionManager.appendCustomEntry('zelos:provider-capacity',{taskId:task.id,connection:modelConnectionKey(modelConfig.runtimeBase||modelConfig),provider:model.provider,model:model.id,contextWindow:adjustment.contextWindow});
+            applyReportedCapacity(session,adjustment.contextWindow,model);
+          }
+          queue('agent_summary_retry', {runId:execution.state.runId,...adjustment});
+        }) : invoke(model, currentContext, request);
     };
     abortSession = () => {
       extensionAbort.abort();
@@ -812,6 +940,7 @@ export class AgentService implements OnModuleDestroy {
     };
     const inputs = new AgentInputs(this.db, task.id, session, ids => prepareAttachments(ids, ids, false), signal,
       ids => prepareAttachments(ids, []));
+    reconcileInputState = () => inputs.reconcile();
     let chain = Promise.resolve(),
       modelError = "",
       runtimeFailed = false,
@@ -837,7 +966,7 @@ export class AgentService implements OnModuleDestroy {
             try{
               const ext=({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif'} as Record<string,string>)[part.mimeType];
               if(!ext)throw Error('此图片格式暂不支持直接展示，原始内容保存在会话记录中');
-              const file=await this.files.put(task.owner_id,`message-${frame.id}-${index}.${ext}`,Buffer.from(part.data,'base64'),{taskId:task.id,projectId:task.project_id,kind:'artifact'});
+              const file=await nativeImageFile(this.db,this.files,task,frame.id,index,part);
               await emit('artifact',file);presentation.blocks.push({index,type:'image',fileId:file.id,mimeType:part.mimeType});
             }catch(error){presentation.blocks.push({index,type:'image',error:clean((error as Error).message)});}
           }
@@ -874,10 +1003,34 @@ export class AgentService implements OnModuleDestroy {
     };
     let extensionInvocation=!!host?.entry;
     const observe = (event: AgentSessionEvent) => {
+      if('toolCallId' in event&&event.type.startsWith('tool_execution_')){
+        const scope=session.sessionManager.getBranch().findLast(entry=>entry.type==='message'&&entry.message.role==='assistant')?.id;
+        const publicId=(id:string)=>transcript.toolId(scope&&id.startsWith(scope+':')?id.slice(scope.length+1):id);
+        event={...event,toolCallId:publicId(event.toolCallId),...('parentToolCallId' in event&&event.parentToolCallId?{parentToolCallId:publicId(event.parentToolCallId)}:{})};
+      }
       try {
+        if(event.type==='message_start'&&event.message.role==='custom'&&event.message.display){
+          const message=event.message,entry=sessionManager.getEntries().at(-1);
+          // Context-only custom messages are persisted before their public
+          // events; streamed custom messages are persisted after message_end.
+          const saved=entry?.type==='custom_message'&&entry.customType===message.customType&&entry.content===message.content&&entry.details===message.details&&Date.parse(entry.timestamp)>=message.timestamp;
+          message.details={...(message.details&&typeof message.details==='object'?message.details:{}),zelosPresentation:{taskId:task.id,runId:execution.state.runId,messageId:saved?entry.id:randomUUID()}};
+        }
         transcript.observe(event);
+        if(event.type==='message_end'&&['user','assistant','custom'].includes(event.message.role)){
+          const message=event.message as any;
+          const messageId=message.role==='user'?initialMessageId:transcript.messageId;
+          if(message.role==='custom')message.details={...message.details,zelosPresentation:{taskId:task.id,runId:execution.state.runId,messageId}};
+          else message.zelosPresentation={taskId:task.id,runId:execution.state.runId,messageId};
+          if(message.role==='assistant')message.zelosBilling={taskId:task.id,pricing:message.provider==='zelos'?modelConfig.pricing:resolveModelPricing({model:message.model},session.modelRuntime.getModel(message.provider,message.model))};
+          const text=typeof message.content==='string'?message.content:message.content?.find((part:any)=>part.type==='text')?.text;
+          if(message.role==='user'&&resumeExisting&&!task.agent_state?.resumeInput&&!initialMessageId&&!message.zelosInput&&text==='继续完成尚未完成的工作。先核对会话中的已有成果和当前任务检查点；已成功的操作不要重复，结果不确定的操作先检查。')message.zelosContinuation=true;
+        }
         if(event.type==='entry_appended'){
           const entry=event.entry;
+          if(['context_edit','compaction'].includes(entry.type))queue('context_projection',{entries:contextContributions(sessionManager).map(value=>{
+            const source:any=sessionManager.getEntry(value.entryId);return {...value,messageId:source?.message?.zelosPresentation?.messageId||source?.details?.zelosPresentation?.messageId||source?.id};
+          })});
           if(entry.type==='custom_message'&&entry.display){
             transcript.appendEntry(entry);hasAnswer=true;
             queue('message_link',{messageId:entry.id,entryId:entry.id,role:'custom',runId:execution.state.runId});
@@ -894,12 +1047,19 @@ export class AgentService implements OnModuleDestroy {
           const content = typeof event.message.content === 'string' ? event.message.content
             : event.message.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
           if (content || Array.isArray(event.message.content)&&event.message.content.some(part=>part.type==='image')) hasAnswer = true;
+          const messageId=transcript.messageId;
+          persist(async()=>{
+            const entry=sessionManager.getEntries().find(entry=>entry.type==='custom_message'&&(entry.id===messageId||(entry.details as any)?.zelosPresentation?.messageId===messageId));
+            if(!entry)throw Error('扩展消息缺少原生会话关联');
+            await emit('message_link',{messageId,entryId:entry.id,role:'custom',runId:execution.state.runId});
+          });
         }
         if (event.type === 'message_end' && ['user','assistant'].includes(event.message.role)) {
           if(event.message.role==='user'&&extensionInvocation){
             const content=typeof event.message.content==='string'?event.message.content:event.message.content.map(part=>part.type==='text'?part.text:'[附加图片]').join('\n');
             if(!content.startsWith('[补充指令 ')){initialMessageId=randomUUID();queue('user',{messageId:initialMessageId,text:clean(content)});}
           }
+          if(event.message.role==='user'&&initialMessageId)(event.message as any).zelosPresentation={taskId:task.id,runId:execution.state.runId,messageId:initialMessageId};
           const messageId = event.message.role === 'assistant' ? transcript.messageId : initialMessageId;
           if (event.message.role === 'user') initialMessageId = undefined;
           if (messageId) persist(async () => {
@@ -924,6 +1084,7 @@ export class AgentService implements OnModuleDestroy {
           )) {
             execution.invalidateVerification();
           }
+          if((event.message as any).zelosInput?.key)execution.invalidateVerification();
         }
         if (event.type === "turn_end") persist(() => inputs.reconcile());
         if (event.type === "turn_start") execution.turn();
@@ -948,6 +1109,7 @@ export class AgentService implements OnModuleDestroy {
         }
         if (event.type === "compaction_end") {
           execution.state.phase = "running";
+          execution.state.contextRecoveryFailed = event.reason === 'overflow' && !event.result && !event.aborted;
           if (event.result) {
             execution.state.compactions++;
             const usage = event.result.usage;
@@ -992,7 +1154,7 @@ export class AgentService implements OnModuleDestroy {
           ].includes(event.type) || recoveryChanged
         ) {
           execution.state.context = projectedContext(sessionManager.buildSessionProjection(), sessionManager.getBranch(),
-            modelConfig.options?.contextWindow || defaultContextWindow);
+            session.getContextUsage()?.contextWindow || session.model?.contextWindow || defaultContextWindow);
           chain = chain
             .then(() => execution.save())
             .catch((error) => {
@@ -1069,7 +1231,7 @@ export class AgentService implements OnModuleDestroy {
           output: diagnostic(event.result, secrets, 64000, true),
         };
         persist(async () => {
-          const result = await this.results.save(task.id, execution.state.runId, event.toolCallId, event.toolName, event.result, secrets);
+          const result = await this.results.save(task.id, execution.state.runId, execution.toolOperations.get(event.toolCallId)||event.toolCallId, event.toolName, event.result, secrets);
           let presentation;
           try{presentation=(await presentPluginMessage(session,{role:'toolResult',id:event.toolCallId,toolName:event.toolName,args:toolArguments.get(event.toolCallId),cwd:root,result:{...event.result,isError:event.isError},presentationWidth:this.extensionHost.presentationWidth(task.id)},false))?.card;}
           catch(error){await emit('extension_notice',{message:'插件工具展示失败，已保留完整结果：'+clean((error as Error).message),level:'warning',runId:execution.state.runId});}
@@ -1083,21 +1245,34 @@ export class AgentService implements OnModuleDestroy {
           void chain.then(() => session.abort());
       }
       if (event.type === "message_end" && event.message.role === "assistant") {
+        const message=event.message;
+        const limit=message.stopReason==='error'?reportedContextWindow(message.errorMessage||''):undefined;
+        const capacityModel=session.model?.id===message.model&&session.model.provider===message.provider?session.model:session.modelRuntime.getPhysicalModel(message.provider,message.model);
+        if(limit&&capacityModel&&applyReportedCapacity(session,limit,capacityModel)){
+          sessionManager.appendCustomEntry('zelos:provider-capacity',{taskId:task.id,connection:modelConnectionKey(modelConfig.runtimeBase||modelConfig),provider:message.provider,model:message.model,contextWindow:limit});
+          if(message.provider==='zelos')modelConfig.options={...modelConfig.options!,contextWindow:limit};
+          queue('context_capacity',{runId:execution.state.runId,provider:message.provider,model:message.model,contextWindow:limit,source:'provider-error'});
+        }
         const cacheNotice=cacheMissNotice(session,event.message);if(cacheNotice)queue('extension_notice',{...cacheNotice,runId:execution.state.runId});
         execution.state.responseStopReason = event.message.stopReason;
         execution.state.responseIncomplete = event.message.stopReason === "length";
+        if(!['length','error','aborted'].includes(event.message.stopReason))execution.state.contextRecoveryFailed=false;
         const remaining = publicText.push("", true);
         if (remaining) queue("delta", { text: remaining });
-        if (event.message.usage)
-          queue("usage", {
-            pricing: event.message.provider==='zelos'?modelConfig.pricing:resolveModelPricing({model:event.message.model},session.modelRuntime.getModel(event.message.provider,event.message.model)),
-            model:event.message.model || modelConfig.model, provider:event.message.provider==='zelos'?modelConfig.provider:event.message.provider,
-            input: event.message.usage.input,
-            output: event.message.usage.output,
-            cacheRead: event.message.usage.cacheRead,
-            cacheWrite: event.message.usage.cacheWrite,
-            zelosBillingId:(event.message.usage as any).zelosBillingId,
+        if (event.message.usage) persist(async()=>{
+          const entry=sessionManager.getEntries().find(entry=>entry.type==='message'&&entry.message===event.message);
+          if(!entry||entry.type!=='message'||entry.message.role!=='assistant')throw Error('模型用量缺少原生会话记录，已停止执行');
+          await usageLedger.recordResponse(entry,sessionManager);
+          await emit("usage", {
+            pricing: message.provider==='zelos'?modelConfig.pricing:resolveModelPricing({model:message.model},session.modelRuntime.getModel(message.provider,message.model)),
+            model:message.model || modelConfig.model, provider:message.provider==='zelos'?modelConfig.provider:message.provider,
+            input: message.usage.input,
+            output: message.usage.output,
+            cacheRead: message.usage.cacheRead,
+            cacheWrite: message.usage.cacheWrite,
+            zelosBillingId:`native:${task.id}:${entry.id}`,
           });
+        });
         try {
           if (event.message.usage && !alreadyBilled(event.message.usage))
             execution.usage(
@@ -1123,7 +1298,7 @@ export class AgentService implements OnModuleDestroy {
         }
       }
     };
-    const unsubscribe = session.subscribe(observe);
+    const unsubscribe = session.subscribe(this.db.bindExecution(observe));
     const abort = () => {
       abortSession();
     };
@@ -1134,16 +1309,26 @@ export class AgentService implements OnModuleDestroy {
       if(bootstrap)session.setCacheWarmingMode('off');
       await usageLedger.recover(sessionManager);
       usageLedger.begin(sessionManager, { model:modelConfig.model, provider:modelConfig.provider, pricing:modelConfig.pricing });
+      if(!bootstrap)sessionManager.appendCustomEntry('zelos:run',{taskId:task.id,runId:execution.state.runId,startedAt:execution.state.startedAt});
       this.extensionHost.bind(task.id, session, () => session.extensionRunner.getRegisteredCommands());
       await lease.bind({ mode: 'rpc', abortHandler: abortSession,shutdownHandler:abortSession,
         commandContextActions: {
           waitForIdle:()=>session.waitForIdle(),
-          navigateTree:(target,options)=>this.sessionActions.navigate(task,session,target,options,signal,secrets,async()=>{await chain;if(persistenceError)throw persistenceError;}),
+          navigateTree:async(target,options)=>{
+            recovery.summary('branch');
+            try{const result=await this.sessionActions.navigate(task,session,target,options,signal,secrets,async()=>{await chain;if(persistenceError)throw persistenceError;});
+              if(recovery.state?.kind==='branch')recovery.complete();
+              if(!result.cancelled)await checkpoint.adoptBranch(session.sessionManager);
+              return result;
+            }catch(error){if(recovery.state?.kind==='branch')recovery.finish(signal.aborted);throw error;}finally{recovery.summary('compaction');}
+          },
           reload:async()=>{
             await session.waitForIdle();signal.throwIfAborted();await chain;
             if(persistenceError)throw persistenceError;
-            await session.reload();
-            this.extensionHost.bind(task.id,session.extensionRunner,()=>session.extensionRunner.getRegisteredCommands());
+            await session.reload({beforeSessionStart:async()=>{
+              this.extensionHost.release(task.id);
+              this.extensionHost.bind(task.id,session,()=>session.extensionRunner.getRegisteredCommands());
+            }});
             queue('extension_commands',this.extensionHost.catalog(task.id));
           },
           ...(host?.replace?{
@@ -1167,7 +1352,7 @@ export class AgentService implements OnModuleDestroy {
         "UPDATE tasks SET session_path=$2,model=CASE WHEN $5 THEN model ELSE $3 END,model_provider=CASE WHEN $5 THEN model_provider ELSE $4 END WHERE id=$1",
         [task.id, session.sessionFile || null, modelConfig.model,sessionModelProvider(modelConfig),bootstrap],
       );
-      this.sessions.set(task.id, inputs);
+      this.sessions.set(task.id, {offer:this.db.bindExecution(inputs.offer.bind(inputs)),edit:this.db.bindExecution(inputs.edit.bind(inputs))});
       if(bootstrap){await chain;if(persistenceError)throw persistenceError;signal.throwIfAborted();
         if(session.sessionFile&&!await lstat(session.sessionFile).catch(()=>null))await this.db.query('UPDATE tasks SET session_path=NULL WHERE id=$1',[task.id]);
         execution.state.outcome='completed';execution.state.summary='插件已就绪';execution.state.checks=[];return await execution.finish(true);
@@ -1178,9 +1363,9 @@ export class AgentService implements OnModuleDestroy {
           if(persistenceError)throw persistenceError;if(execution.failure)throw Error(execution.failure);if(deviceFailure)throw Error(deviceFailure);signal.throwIfAborted();
           if(modelError&&execution.state.outcome!=='waiting')throw Error(clean(modelError));};
         await settle();
-        while(execution.state.outcome!=='waiting'){
+        while(execution.state.outcome!=='waiting'&&!execution.state.responseIncomplete&&!execution.state.contextRecoveryFailed){
           const pending=await inputs.next();if(!pending)break;
-          execution.invalidateVerification();await session.prompt(pending.text,{images:pending.images,expandPromptTemplates:!localSkills});await settle();
+          execution.invalidateVerification();await inputs.deliver(pending,!localSkills);await settle();
         }
         return await execution.finish(true);
       }
@@ -1206,14 +1391,11 @@ export class AgentService implements OnModuleDestroy {
         execution.state.context = projectedContext(sessionManager.buildSessionProjection(), sessionManager.getBranch(), modelConfig.options?.contextWindow || defaultContextWindow);
         return await execution.finish(true);
       }
-      const receipts = task.agent_state?.resume
-        ? await this.db.rows(
-            "SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC",
-            [task.id],
-          )
-        : [];
-      const resumeContext = task.agent_state?.resume
-        ? `继续完成尚未完成的工作。上次执行因中断或失败停止，请先核对已有成果和计划，不要重复已成功的工具操作。原要求：${task.prompt}\n已保存步骤：${JSON.stringify(task.agent_state.steps || [])}\n工具回执（started 表示结果不确定，必须先检查，不能重复付费提交）：${JSON.stringify(receipts.map((r) => ({ key: r.data.key, name: r.data.name, status: r.data.status }))).slice(0, 24000)}`
+      // Native history already holds the goal, images and tool results. Current
+      // host receipts come from the checkpoint hook; do not resend snapshots or
+      // overwrite previously materialized input files on every resume.
+      const resumeContext = resumeExisting&&!task.agent_state?.resumeInput
+        ? '继续完成尚未完成的工作。先核对会话中的已有成果和当前任务检查点；已成功的操作不要重复，结果不确定的操作先检查。'
         : task.prompt;
       const backgroundInput = task.agent_state?.backgroundInput ? await inputs.next() : undefined;
       if (!backgroundInput) await inputs.offer(true);
@@ -1221,7 +1403,7 @@ export class AgentService implements OnModuleDestroy {
       const nativeCommand = invocation && session.extensionRunner.getRegisteredCommands().some(command => command.invocationName === invocation[1]);
       extensionInvocation=!!nativeCommand;
       if (nativeCommand && task.permission_mode === 'plan' && invocation[1] !== 'mcp') throw Error('计划模式下不能执行插件指令，请先退出计划模式');
-      if (backgroundInput) { await inputs.deliver(backgroundInput, !localSkills); hasAnswer = true; }
+      if (backgroundInput) { const delivered=await inputs.deliver(backgroundInput, !localSkills);hasAnswer ||= delivered.handled||!delivered.expectsReply; }
       else await session
         .prompt(
           nativeCommand ? `/${invocation[1]}${invocation[2] ? ' ' + invocation[2] : ''}` : resumeContext.replace(/^(\/skill:[a-z0-9-]+)(?=\s|$)/, "$1 ") + attached.text,
@@ -1237,6 +1419,7 @@ export class AgentService implements OnModuleDestroy {
         queue('extension_notice', { level: 'info', message: `已执行 /${invocation[1]}`, runId: execution.state.runId });
       }
       const settled = async () => {
+        await session.waitForIdle();
         await chain;
         await inputs.reconcile();
         if (deviceFailure) throw Error(deviceFailure);
@@ -1246,7 +1429,7 @@ export class AgentService implements OnModuleDestroy {
         if (modelError && execution.state.outcome !== "waiting") throw Error(clean(modelError));
       };
       await settled();
-      while (execution.state.outcome !== "waiting") {
+      while (execution.state.outcome !== "waiting" && !execution.state.responseIncomplete && !execution.state.contextRecoveryFailed) {
         const pending = await inputs.next();
         if (pending) {
           execution.invalidateVerification();
@@ -1276,6 +1459,8 @@ export class AgentService implements OnModuleDestroy {
       unsubscribe();
       this.sessions.delete(task.id);
       inputs.dispose();
+      if(!sessionManager.getEntries().some(entry=>entry.type==='message'&&['user','assistant'].includes(entry.message.role))&&!await lstat(session.sessionFile!).catch(()=>null))
+        await this.db.query('UPDATE tasks SET session_path=NULL WHERE id=$1 AND session_path=$2',[task.id,session.sessionFile]);
       await lease.release(!runtimeFailed && !signal.aborted && !persistenceError && !execution.failure && !modelError && !deviceFailure);
     }
     } catch(error) {

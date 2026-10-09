@@ -10,7 +10,7 @@ type Host = {
   request: (server: NativeMcpServer, operation: McpOperation, signal?: AbortSignal) => Promise<any>;
   save: (name: string, data: Buffer) => Promise<File>;
 };
-const serverKey = (server: NativeMcpServer) => `z_${server.id.replaceAll('-', '')}`;
+const serverKey = (server: NativeMcpServer) => server.registered_name || `z_${server.id.replaceAll('-', '')}`;
 const isApp = (item: any) => String(item.uri || item.uriTemplate || '').startsWith('ui://') || /;\s*profile\s*=\s*"?mcp-app"?/i.test(item.mimeType || '');
 const visible = (server: string, item: any) => {
   const { _meta, icons, ...rest } = item;

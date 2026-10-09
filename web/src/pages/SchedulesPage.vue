@@ -192,12 +192,12 @@ watch(
           :class="{ active: tab === 'tasks' }"
           @click="changeTab('tasks')"
         >
-          <Icon name="AlarmClock" />定时任务</button
+          <Icon name="CalendarClock" />定时任务</button
         ><button
           :class="{ active: tab === 'history' }"
           @click="changeTab('history')"
         >
-          <Icon name="Calendar" />运行记录
+          <Icon name="NotebookPen" />运行记录
         </button>
       </div>
       <div class="flex-1" />
@@ -298,7 +298,7 @@ watch(
               title="立即运行一次"
               @click="runId = schedule.id"
             >
-              <Icon name="Zap" :size="14" />
+              <Icon name="Play" :size="14" />
             </button>
             <button
               :aria-label="schedule.enabled ? '暂停任务' : '启用任务'"
@@ -317,7 +317,7 @@ watch(
       ></template>
       <template v-if="!schedules.length"
         ><EmptyState
-          icon="AlarmClock"
+          icon="CalendarClock"
           :title="query ? '没有匹配的定时任务' : '让 Zelos 按时为你工作'"
           description="设定任务和时间，把重复工作交给 Zelos"
           ><Button @click="open()"
@@ -327,7 +327,7 @@ watch(
         <h3>从模板开始</h3>
         <div class="schedule-templates">
           <button v-for="item in templates" :key="item" @click="open('', item)">
-            <Icon name="AlarmClock" /><span>{{ item }}</span
+            <Icon name="CalendarClock" /><span>{{ item }}</span
             ><Icon name="Plus" :size="14" class="ml-auto" />
           </button></div
       ></template>

@@ -44,7 +44,8 @@ test('native conversation tree, bookmark persistence and unchanged model context
     const call = assistant('检查当前目录。'); call.content.unshift({ type: 'thinking', thinking: '公开思考内容', thinkingSignature: 'PRIVATE_SIGNATURE' }, { type: 'thinking', thinking: 'PRIVATE_REDACTED', redacted: true });
     call.content.push({ type: 'toolCall', id: 'tree_call', name: 'read', arguments: { path: 'example.txt', secret } }); call.stopReason = 'toolUse';
     ids.call = native.appendMessage(call);
-    ids.tool = native.appendMessage({ role: 'toolResult', toolCallId: 'tree_call', toolName: 'read', content: [{ type: 'text', text: '完整工具正文。'.repeat(130) + 'DEEP_SEARCH_TARGET ' + secret }, { type: 'image', mimeType: 'image/png', data: 'PRIVATE_IMAGE_BASE64' }], isError: false, timestamp: Date.now() });
+    const privateImage=Buffer.from('PRIVATE_IMAGE_BASE64').toString('base64');
+    ids.tool = native.appendMessage({ role: 'toolResult', toolCallId: 'tree_call', toolName: 'read', content: [{ type: 'text', text: '完整工具正文。'.repeat(130) + 'DEEP_SEARCH_TARGET ' + secret }, { type: 'image', mimeType: 'image/png', data: privateImage }], isError: false, timestamp: Date.now() });
     ids.assistant = native.appendMessage(assistant('ACTIVE_BRANCH 已完成检查。'));
     ids.compaction = native.appendCompaction('压缩摘要：保留目录核对记录。', ids.user, 1000);
     const mainLeaf = native.getLeafId();
@@ -72,7 +73,7 @@ test('native conversation tree, bookmark persistence and unchanged model context
       assert.equal((await tree('?scope=labels')).nodes[0].id, ids.assistant);
       for (const id of [ids.call, ids.tool, ids.hidden]) {
         const response = await api('GET', `/tasks/${task.id}/conversation/entries/${id}`); ok(response);
-        for (const hidden of [secret, 'PRIVATE_IMAGE_BASE64', 'PRIVATE_CUSTOM_MESSAGE', 'PRIVATE_SIGNATURE', 'PRIVATE_REDACTED']) assert.ok(!response.body.includes(hidden), hidden);
+        for (const hidden of [secret, privateImage, 'PRIVATE_CUSTOM_MESSAGE', 'PRIVATE_SIGNATURE', 'PRIVATE_REDACTED']) assert.ok(!response.body.includes(hidden), hidden);
       }
       assert.ok(!(await tree('?q=PRIVATE_REDACTED')).nodes.length);
       assert.deepEqual(await readFile(path), before); assert.equal(requests.length, calls, 'browsing never invokes a model or tool');

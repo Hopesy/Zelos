@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 export type PermissionMode = "default" | "full" | "plan";
 export const permissionTools: Record<string, string> = {
+  cloud_browser:'使用云端浏览器（可能访问账号内容或修改网页数据）',
   model_complete: '插件调用模型',
   model_classify: '调用分类模型',
   model_generate_images: '调用图像生成模型',

@@ -1,5 +1,6 @@
 import { Inject,Injectable,type OnApplicationBootstrap } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import {storedThinkingLevel} from './session-model.js';
 import { open,mkdir,lstat } from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {SessionManager,type AgentSession} from '@earendil-works/pi-coding-agent';
@@ -27,6 +28,7 @@ export class ExtensionSessionActions implements OnApplicationBootstrap {
     release:(reason:'new'|'fork'|'resume',path?:string)=>Promise<void>){
     await session.waitForIdle();signal.throwIfAborted();
     if(request.kind==='resume'&&request.path===session.sessionFile){await request.options?.withSession?.(session.createReplacedSessionContext());return {cancelled:false};}
+    if(source.assistant_id)throw Error('助手任务需要保持原会话；其他工作请通过主对话安排独立任务');
     if(request.kind!=='resume'&&!source.workspace_id)throw Error('请先将旧会话关联到工作空间，再从插件创建会话');
     let leaf:string|null|undefined,selectedText:string|undefined;
     if(request.kind==='fork'){
@@ -48,6 +50,7 @@ export class ExtensionSessionActions implements OnApplicationBootstrap {
       if(request.kind==='resume'){
         const row=(await tx.query('SELECT * FROM tasks WHERE owner_id=$1 AND session_path=$2 FOR UPDATE',[source.owner_id,request.path])).rows[0];
         if(!row||row.archived_at)throw Error('会话不存在或已归档');
+        if(row.assistant_id)throw Error('请从云端助手或任务详情打开该会话，插件不能替换助手的执行身份');
         await requireContextIdle(tx,row.id);await requireActiveWorkspace(tx,row.owner_id,row.workspace_id);
         if(['queued','running'].includes(row.status)||row.status==='waiting'&&request.options?.withSession)throw Error('目标会话仍在执行或等待答复');
         if((await tx.query(pendingInputSql,[row.id])).rows.length)throw Error('目标会话还有未交付输入');
@@ -158,6 +161,10 @@ export class ExtensionSessionActions implements OnApplicationBootstrap {
   }
   async onApplicationBootstrap(){
     for(const task of await this.db.rows("SELECT * FROM tasks WHERE extension_operation->>'status'='running'")){
+      if(task.extension_operation.kind==='model'){
+        const snapshot=await conversationSnapshot(this.config.dataDir,task),choice=snapshot?.manager.buildSessionContext();
+        await this.db.query("UPDATE tasks SET model=COALESCE($2,model),model_provider=COALESCE($3,model_provider),thinking_level=COALESCE($4,thinking_level),extension_operation='{}' WHERE id=$1",[task.id,choice?.model?.modelId,choice?.model?.provider,storedThinkingLevel(choice?.thinkingLevel,task.thinking_level)]);continue;
+      }
       const operation:Navigation={...task.extension_operation,finishedAt:new Date().toISOString()};
       try{
         const snapshot=await conversationSnapshot(this.config.dataDir,task);

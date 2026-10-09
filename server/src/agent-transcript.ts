@@ -13,6 +13,7 @@ export class AgentTranscript {
     private present?: (message:any,frame:any)=>void) {}
   get messageId() { return this.id; }
   get failedMessageId() { return this.failedId; }
+  toolId(id:string){return `${this.states.get('assistant')?.id||this.runId}:${id}`;}
   appendEntry(entry:any) {
     if(entry.type!=='custom_message'||entry.display!==true)return;
     this.states.set('custom',{id:entry.id,startedAt:Date.parse(entry.timestamp)||Date.now(),lastAt:0,snapshotAt:0,version:0});
@@ -22,16 +23,16 @@ export class AgentTranscript {
     if (!["message_start", "message_update", "message_end"].includes(event.type)) return;
     const message = event.message;
     if (!message || !["assistant", "custom"].includes(message.role) || (message.role === "custom" && message.display !== true)) return;
-    if (event.type === "message_start" || !this.states.has(message.role)) this.states.set(message.role, { id: randomUUID(), startedAt: Date.now(), lastAt: 0, snapshotAt: 0, version: 0 });
+    if (event.type === "message_start" || !this.states.has(message.role)) this.states.set(message.role, { id: message.role==='custom'&&message.details?.zelosPresentation?.messageId || randomUUID(), startedAt: Date.now(), lastAt: 0, snapshotAt: 0, version: 0 });
     const state = this.states.get(message.role)!;
     this.id = state.id;
     const final = event.type === "message_end", now = Date.now();
-    if (message.role === 'assistant') this.failedId = final && message.stopReason === 'error' ? this.id : undefined;
+    if (message.role === 'assistant'&&final) this.failedId = ['error','length'].includes(message.stopReason) ? this.id : undefined;
     const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content || [];
     // Show preparation as soon as a call has an identity; no partial argument is executable.
-    for (const part of parts) if (part.type === "toolCall" && part.id && part.name && !this.prepares.has(part.id)) {
-      this.prepares.add(part.id);
-      this.emit("tool_prepare", { id: part.id, name: part.name, runId: this.runId, messageId: this.id });
+    for (const part of parts) if (part.type === "toolCall" && part.id && part.name && !this.prepares.has(this.toolId(part.id))) {
+      this.prepares.add(this.toolId(part.id));
+      this.emit("tool_prepare", { id: this.toolId(part.id),providerCallId:part.id, name: part.name, runId: this.runId, messageId: this.id });
     }
     if (!final && now - state.lastAt < 100) return;
     const blocks = parts.flatMap((part: any, index: number) => {
@@ -40,7 +41,7 @@ export class AgentTranscript {
         const text = modelTextRedactor(this.secrets).push(String(part.type === "text" ? part.text || "" : part.thinking || ""), final);
         return [{ index, type: part.type, text }];
       }
-      if (part.type === "toolCall") return [{ index, type: "toolCall", id: String(part.id || ""), name: String(part.name || ""), input: final ? diagnostic(part.arguments, this.secrets, 16000) : undefined }];
+      if (part.type === "toolCall") return [{ index, type: "toolCall", id: this.toolId(String(part.id || "")),providerCallId:part.id, name: String(part.name || ""), input: final ? diagnostic(part.arguments, this.secrets, 16000) : undefined }];
       if (part.type === 'image') return [{index,type:'image',mimeType:part.mimeType,pending:true}];
       return [];
     });

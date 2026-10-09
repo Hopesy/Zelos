@@ -22,7 +22,7 @@ const zelos = useZelos(),
 const nav = [
   ["/cloud", "Cloud", "云端助手"],
   ["/market/experts", "Blocks", "插件"],
-  ["/schedules", "AlarmClock", "定时任务"],
+  ["/schedules", "CalendarClock", "定时任务"],
 ];
 const more = [
   ["/workspaces", "Folder", "工作空间"],

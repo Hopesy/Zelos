@@ -86,7 +86,7 @@ test('actual Pi continues the original permitted call and preserves durable appr
       assert.equal((await answer(task, '允许本次操作')).status, 201);
       const finished = await settled(task);
       assert.equal(finished.status, 'completed', finished.error); assert.equal(finished.agent_state.runId, runId);
-      assert.deepEqual(effects.map(effect => effect.id), ['original-call-1']);
+      assert.equal(effects.length,1);assert.match(effects[0].id,/^[^:]+:original-call-1$/);
       assert.equal(requests.length, 4);
       const events = await db.rows("SELECT type,data FROM events WHERE task_id=$1 ORDER BY id", [task.id]);
       assert.equal(events.filter(e => e.type === 'tool_start' && e.data.name === 'mcp__z_fixture__action').length, 1);

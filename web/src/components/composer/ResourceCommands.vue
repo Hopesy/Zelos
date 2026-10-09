@@ -9,7 +9,7 @@ type Resources = { prompts?: { name: string; description: string; argumentHint?:
 type FileMatch = { path: string; name: string; size: number };
 type ExtensionCatalog = { available: boolean; operation?:{status?:string;error?:string};commands: { name: string; description: string; arguments: boolean;shortcut?:string }[]; providers: boolean; triggers: string[] };
 type ExtensionCompletion = { text: string; caret: number; label: string; description: string };
-const props = defineProps<{ taskId?: string; workspaceId?: string | null; query: string; caret: number; focused: boolean; disabled?: boolean; running?: boolean; revision?: number; extensionRevision?: string; scheduled?: boolean; attachmentCount: number }>();
+const props = defineProps<{ assistant?: boolean; taskId?: string; workspaceId?: string | null; query: string; caret: number; focused: boolean; disabled?: boolean; running?: boolean; revision?: number; extensionRevision?: string; scheduled?: boolean; attachmentCount: number }>();
 const emit = defineEmits<{ prepared:[taskId:string]; select: [command: ComposerCommand, completeOnly: boolean]; complete: [text: string, caret: number]; attach: [file: StoredFile, start: number, end: number]; busy: [busy: boolean]; accessibility: [value: { open: boolean; listId: string; activeId?: string }] }>();
 const zelos = useZelos(), id = useId(), listId = 'composer-completions-' + id.replaceAll(':', ''), list = ref<HTMLElement>();
 const router=useRouter(),preparing=ref(false);
@@ -30,7 +30,7 @@ const token = computed(() => {
 const visible = computed(() => !!token.value && props.focused && !props.disabled && !props.scheduled && zelos.authenticated && fingerprint.value !== dismissed.value);
 const contextPath = computed(() => props.taskId ? '/tasks/' + props.taskId : props.workspaceId ? '/workspaces/' + props.workspaceId : '');
 const commands = computed<ComposerCommand[]>(() => [
-  ...composerCommands.filter(command => !command.taskOnly || props.taskId),
+  ...composerCommands.filter(command => (!command.taskOnly || props.taskId) && (!props.assistant || command.name !== 'tree')),
   ...extensions.value.commands.filter(command => isExtension(command.name)).map(command => ({ name: command.name, description: command.description, argumentHint: command.arguments ? '[参数]' : undefined, kind: 'extension' as const, idleOnly: true })),
   ...(resources.value?.skills || []).filter(skill => skill.native).map(skill => ({ name: 'skill:' + skill.name, description: skill.description || '运行技能 ' + skill.name, argumentHint: '[任务要求]', kind: 'skill' as const })),
   ...(resources.value?.prompts || []).filter(prompt => !composerCommands.some(command => command.name === prompt.name)).map(prompt => ({ ...prompt, kind: 'prompt' as const })),
@@ -123,7 +123,7 @@ defineExpose({ handleKey, isExtension,shortcut:(event:KeyboardEvent)=>pluginShor
   <div v-if="visible" class="resource-commands" @pointerdown.prevent>
     <div class="slash-commands" :aria-label="token?.kind === 'file' ? '工作空间文件' : '技能与指令'">
       <header>{{ token?.kind === 'file' ? '工作空间文件' : '技能与指令' }}<small>↑↓ 选择 · Enter 确认 · Esc 收起</small></header>
-      <p v-if="token?.kind!=='file'&&!extensions.available&&(taskId||workspaceId)"><template v-if="running||preparing">正在准备插件…</template><button v-else type="button" @click="preparePlugins">加载插件命令与补全</button><span v-if="extensions.operation?.error"> · {{extensions.operation.error}}</span></p>
+      <p v-if="!assistant&&token?.kind!=='file'&&!extensions.available&&(taskId||workspaceId)"><template v-if="running||preparing">正在准备插件…</template><button v-else type="button" @click="preparePlugins">加载插件命令与补全</button><span v-if="extensions.operation?.error"> · {{extensions.operation.error}}</span></p>
       <div ref="list" :id="listId" role="listbox" class="completion-list" :aria-busy="loading || selecting">
         <template v-if="token?.kind === 'command'">
           <button v-for="(item,index) in matches" :id="listId + '-' + index" :key="item.name" type="button" role="option" :aria-selected="active === index" :aria-disabled="item.idleOnly && running" @pointermove="active=index" @click="choose(index)">

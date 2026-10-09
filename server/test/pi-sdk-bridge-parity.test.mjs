@@ -65,7 +65,7 @@ try {
   // Input identity must survive hooks replacing the entire message body,
   // including equal transformed strings and recovery from the native file.
   const transformedManager=SessionManager.create(base,base),transformedOptions=options([extension(new Map([
-    ['input',[event=>event.text.startsWith('[补充指令 ')?{action:'transform',text:'TRANSFORMED'}:undefined]],
+    ['input',[event=>event.text==='replace this marker'?{action:'transform',text:'TRANSFORMED'}:undefined]],
   ]))],transformedManager);
   const transformed=(await createAgentSession(transformedOptions)).session;sessions.push(transformed);await transformed.bindExtensions({mode:'rpc'});
   transformed.agent.streamFunction=()=>{const message={role:'assistant',content:[{type:'text',text:'OK'}],api:'openai-completions',provider:'zelos',model:'audit-fixture',stopReason:'stop',timestamp:1,usage:zeroUsage};return {async *[Symbol.asyncIterator](){yield {type:'done',reason:'stop',message};},result:async()=>message};};

@@ -149,7 +149,7 @@ test('cloud task barriers and truncated answers use actual Pi scheduling', { tim
     await t.test('output length stop remains incomplete and can be resumed', async () => {
       const result = await run('length'); assert.equal(result.status, 'blocked', result.error);
       assert.equal(result.agent_state.responseStopReason, 'length'); assert.equal(result.agent_state.responseIncomplete, true);
-      assert.match(result.error, /输出长度限制截断/); assert.ok(result.messages.some(m => m.content.includes('Incomplete answer')));
+      assert.match(result.error, /输出.*容量上限/); assert.ok(result.messages.some(m => m.content.includes('Incomplete answer')));
       mode = 'resumed'; count = 0;
       await api('POST', `/tasks/${result.id}/resume`, { idempotencyKey: randomUUID() });
       let resumed;

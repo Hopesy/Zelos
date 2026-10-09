@@ -5,6 +5,15 @@ import { agentTools } from '../src/lib/agent-tools.ts';
 import { splitReply, replySegments } from '../src/lib/reply-content.ts';
 const frame = (id, startedAt, text, final = false) => ({ type: 'message_frame', data: { id, startedAt, runId: 'run', role: 'assistant', blocks: [{ index: 0, type: 'text', text }], final } });
 
+test('late authoritative frames preserve context projection and recovered image presentation',()=>{
+  const events=[{type:'context_projection',data:{entries:[{messageId:'a',entryId:'native-a',status:'omitted'}]}},
+    {type:'message_presentation',data:{id:'a',runId:'run',version:2,blocks:[{index:0,type:'image',fileId:'saved-image'}]}},
+    {...frame('a',1,'pending'),data:{...frame('a',1,'pending').data,version:1}}];
+  assert.equal(messageFrames(events).get('a').contextStatus,'omitted');
+  events.push({...frame('a',1,'final',true),data:{...frame('a',1,'final',true).data,version:2}});
+  const final=messageFrames(events).get('a');assert.equal(final.entryId,'native-a');assert.equal(final.contextStatus,'omitted');assert.equal(final.blocks[0].fileId,'saved-image');
+});
+
 test('reasoning stops streaming when the answer begins, including split presentation fragments', () => {
   const event=frame('reply',200,'');
   event.data.blocks=[{index:0,type:'thinking',text:'Consider the constraints.'}];

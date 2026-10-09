@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount, nextTick } from "vue";
+import { computed, ref, watch, onBeforeUnmount, nextTick, markRaw } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
 import { useZelos, type Task, type StoredFile } from "@/stores/zelos";
@@ -37,6 +37,7 @@ import { responseExecutions } from '@/lib/response-execution';
 import { responseArtifacts } from '@/lib/response-artifacts';
 import { copyText } from '@/lib/clipboard';
 import { inputAttachments } from '@/lib/input-attachments';
+import { eventBatch } from '@/lib/event-batch';
 type TaskEvent = { id: string; type: string; data: any; created?: string };
 type Detail = Task & {
   branchDraft?: { text: string; files: StoredFile[] } | null;
@@ -44,9 +45,11 @@ type Detail = Task & {
   events: TaskEvent[];
   files: StoredFile[];
 };
+const props = defineProps<{ taskId?: string; assistant?: boolean; assistantPaused?: boolean; revision?: string }>();
 const route = useRoute(),
   router = useRouter(),
   zelos = useZelos();
+const conversationId = computed(() => props.taskId || String(route.params.id || ""));
 const task = ref<Detail | null>(null),
   error = ref(""),
   pending = ref(false),
@@ -59,7 +62,7 @@ const listedTask = computed(() => zelos.tasks.find(item => item.id===task.value?
 watch(listedTask, value => {
   if (task.value && value) {
     task.value.title=value.title;task.value.archived_at=value.archived_at;
-    if ((value.conversation_view_id || null) !== (task.value.conversation_view_id || null) && !running.value) void load(true);
+    if ((value.conversation_view_id || null) !== (task.value.conversation_view_id || null)) void load(true);
   }
 }, {flush:'sync'});
 const currentWorkspace = computed(() => zelos.workspaces.find(value => value.id === task.value?.workspace_id) || task.value?.workspace);
@@ -82,9 +85,9 @@ const artifacts = useArtifacts(),
   branchesPanel = ref<InstanceType<typeof ConversationBranches> | null>(null),
   pendingAttachments = ref<StoredFile[]>([]);
 const artifactState = computed(() =>
-  artifacts.session(String(route.params.id)),
+  artifacts.session(conversationId.value),
 );
-watch(()=>[route.params.id,zelos.accountEpoch],()=>{recordsOpen.value=false;shareFile.value=null;});
+watch(()=>[conversationId.value,zelos.accountEpoch],()=>{recordsOpen.value=false;shareFile.value=null;});
 const resourceErrors=computed(()=>{
   const latest=task.value?.events.filter(event=>event.type==='resources_ready').at(-1);
   return latest?.data?.diagnostics?.filter((item:any)=>item.severity!=='warning')||[];
@@ -128,7 +131,7 @@ function attach(file: StoredFile) {
   zelos.notify("已添加到对话框");
 }
 watch(
-  () => route.params.id,
+  () => conversationId.value,
   () => {
     pendingAttachments.value = [];
   },
@@ -158,6 +161,7 @@ let resumeKey = crypto.randomUUID();
 let inputSubmission: { taskId: string; prompt: string; mode: 'steer' | 'followUp'; key: string; fileIds: string[] } | undefined;
 let source: EventSource | undefined,
   generation = 0;
+let closeEventBatch: (() => void) | undefined;
 let lastEventId = 0n;
 const running = computed(
   () => !!task.value && ["queued", "running"].includes(task.value.status),
@@ -197,6 +201,12 @@ const deliveries = computed(() => responseArtifacts(timeline.value, task.value?.
 const hasCurrentFrames = computed(() => [...messageFrames(task.value?.events || []).values()].some(frame => frame.runId === task.value?.agent_state?.runId));
 const timings = computed(() => responseTimings(task.value?.events || []));
 const executions = computed(() => responseExecutions(timeline.value, task.value?.events || [], task.value?.agent_state, tools.value, timings.value));
+// A resumed run can compact before producing its first frame. Its execution
+// belongs to the previous answer, but progress must stay visible at the bottom.
+const pendingRecovery = computed(() => {
+  const recovery = task.value?.agent_state?.recovery;
+  return running.value && !hasCurrentFrames.value && !executions.value.pending && recovery && ['running','waiting'].includes(recovery.status) ? recovery : undefined;
+});
 function openReviewFile(id: string) {
   const file = task.value?.files.find(file => file.id === id);
   if (task.value && file) artifacts.open(task.value.id, file);
@@ -207,7 +217,7 @@ watch(() => [route.query.file, task.value?.id, task.value?.files, zelos.accountE
   if (!id) { requestedArtifact = ''; return; }
   const current = task.value, file = current?.files.find(file => file.id === id);
   const key = `${zelos.accountEpoch}:${current?.id}:${id}`;
-  if (current?.id === route.params.id && file && key !== requestedArtifact) { requestedArtifact = key; artifacts.open(current.id, file); }
+  if (current?.id === conversationId.value && file && key !== requestedArtifact) { requestedArtifact = key; artifacts.open(current.id, file); }
 }, { flush: 'post' });
 const tools = computed(() => agentTools(task.value?.events || [], task.value?.agent_state ? [task.value.agent_state] : []));
 provide(toolApprovalContext, {
@@ -218,15 +228,17 @@ provide(toolApprovalContext, {
 });
 const inlineApproval = computed(() => [...tools.value.values()].some(tool => tool.approval?.id === task.value?.agent_state?.question?.id));
 function closeStream() {
+  closeEventBatch?.();
+  closeEventBatch = undefined;
   source?.close();
   source = undefined;
 }
 async function load(preserveContent = false) {
   const current = ++generation;
-  const sameConversation = preserveContent && task.value?.id === String(route.params.id);
+  const sameConversation = preserveContent && task.value?.id === conversationId.value;
   if (!sameConversation) scrolling.reset();
   closeStream();
-  if (!preserveContent || !zelos.authenticated || task.value?.id !== String(route.params.id)) task.value = null;
+  if (!preserveContent || !zelos.authenticated || task.value?.id !== conversationId.value) task.value = null;
   contextBusy.value = false;
   shareFile.value = null;
   error.value = "";
@@ -236,8 +248,12 @@ async function load(preserveContent = false) {
     return;
   }
   try {
-    const detail = await api<Detail>(`/tasks/${String(route.params.id)}`);
+    const detail = await api<Detail>(`/tasks/${conversationId.value}`);
     if (current !== generation) return;
+    if (detail.kind === 'assistant_main' && !props.assistant) { await router.replace('/cloud'); return; }
+    // Audit records are immutable; only the containing array is appended.
+    // Avoid tracking every field of old patches on each streaming render.
+    detail.events.forEach(event => markRaw(event));
     task.value = detail;
     artifacts.hydrate(
       detail.id,
@@ -265,9 +281,9 @@ async function load(preserveContent = false) {
       .filter((e) => e.type === "delta")
       .map((e) => e.data.text)
       .join("");
-    if (running.value) connect(detail.events.at(-1)?.id || "0", current);
+    connect(detail.events.at(-1)?.id || "0", current);
     await nextTick();
-    draftAvailable.value = false; await restoreBranchDraft();
+    draftAvailable.value = false; if(!sameConversation)await restoreBranchDraft();
     if (!sameConversation) scrolling.jumpToBottom();
     else scrolling.follow();
   } catch (e) {
@@ -285,7 +301,7 @@ async function refreshInputs() {
     if (BigInt(detail.events.at(-1)?.id || '0') < lastEventId) return;
     if (detail.conversation_view_id !== task.value.conversation_view_id) { await load(true); return; }
     task.value.messages = detail.messages;
-    task.value.events = detail.events;
+    task.value.events = detail.events.map(event => markRaw(event));
     task.value.agent_state = detail.agent_state;
   } catch (e) {
     if (current === generation) error.value = (e as Error).message;
@@ -302,14 +318,28 @@ function connect(after: string, current = generation) {
   source.onerror = () => {
     reconnecting.value = true;
   };
-  source.addEventListener("task", async (event: MessageEvent) => {
-    if (!task.value || current !== generation) return;
-    const value: TaskEvent = JSON.parse(event.data);
+  const connectedSource = source;
+  const batch = eventBatch<TaskEvent>(values => {
+    if (!task.value || current !== generation || source !== connectedSource) return;
+    for (const value of values) {
+      if (applyEvent(value) === false) break;
+    }
+    void nextTick().then(() => { if (current === generation) scrolling.follow(); });
+  });
+  closeEventBatch = () => batch.close();
+  source.addEventListener("task", (event: MessageEvent) => {
+    if (current === generation && source === connectedSource) batch.push(JSON.parse(event.data));
+  });
+  function applyEvent(value: TaskEvent) {
+    if (!task.value || current !== generation) return false;
     if (BigInt(value.id) <= lastEventId) return;
     lastEventId = BigInt(value.id);
-    if (value.type !== "delta") task.value.events.push(value);
+    if (value.type !== "delta") task.value.events.push(markRaw(value));
     if(value.type==='extension_session_switch'&&typeof value.data.taskId==='string'){
-      await router.push(`/task/${value.data.taskId}`);return;
+      closeStream(); void router.push(`/task/${value.data.taskId}`);return false;
+    }
+    if(value.type==='extension_session_action'&&value.data.status==='completed'){
+      closeStream();void load(true);return false;
     }
     artifacts.event(task.value.id, value);
     if (value.type === "execution") task.value.agent_state = value.data;
@@ -344,7 +374,6 @@ function connect(after: string, current = generation) {
       task.value.error = value.data.error;
       zelos.upsertTask(task.value);
       if (!running.value) {
-        closeStream();
         reconnecting.value = false;
         // Replace transient steering/legacy event IDs with durable message IDs.
         const completedId = task.value.id;
@@ -354,11 +383,10 @@ function connect(after: string, current = generation) {
               task.value.messages = detail.messages;
           })
           .catch(() => {});
+        return false;
       }
     }
-    await nextTick();
-    scrolling.follow();
-  });
+  }
 }
 async function send(
   prompt: string,
@@ -366,14 +394,21 @@ async function send(
   done: (success: boolean) => void = () => {},
   options?: { permissionMode: import("@/stores/zelos").PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string },
 ) {
-  if (!task.value || pending.value || cancelling.value || (canPause.value && task.value.status !== 'running')) {
+  if (!task.value || pending.value || cancelling.value || (!props.assistant && canPause.value && task.value.status !== 'running')) {
     done(false);
     return;
   }
   pending.value = true;
   let accepted = false;
   try {
-    if (task.value.status === 'running') {
+    if (props.assistant) {
+      const taskId = task.value.id;
+      if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds))
+        inputSubmission = { taskId, prompt, mode: 'followUp', fileIds: [...fileIds], key: crypto.randomUUID() };
+      await post('/assistant/messages', { prompt, fileIds, idempotencyKey: inputSubmission.key, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel });
+      accepted = true; inputSubmission = undefined;
+      if (!running.value) await load(true);
+    } else if (task.value.status === 'running') {
       const mode = options?.inputMode || 'steer', taskId = task.value.id;
       if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || inputSubmission.mode !== mode || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds))
         inputSubmission = { taskId, prompt, mode, fileIds: [...fileIds], key: crypto.randomUUID() };
@@ -467,10 +502,11 @@ async function replayMessage(
   }
 }
 watch(
-  [() => route.params.id, () => zelos.authenticated, () => zelos.ready],
+  [() => conversationId.value, () => zelos.authenticated, () => zelos.ready],
   () => { void load(); },
   { immediate: true },
 );
+watch(() => props.revision, () => { if (task.value && !running.value && !pending.value) void load(true); });
 onBeforeUnmount(() => {
   generation++;
   closeStream();
@@ -487,13 +523,14 @@ onBeforeUnmount(() => {
       :aria-hidden="artifactOverlay"
     >
       <header class="page-topbar">
-        <Icon name="MessageCirclePlus" /><b>{{ task?.title || "任务对话" }}</b
-        ><span v-if="task" class="task-status" :data-status="task.status">{{
-          statusLabel(task.status)
+        <Icon :name="assistant ? 'Cloud' : 'MessageCirclePlus'" /><b>{{ task?.title || "任务对话" }}</b
+        ><span v-if="task" class="task-status" :data-status="assistantPaused ? 'cancelled' : task.status">{{
+          assistantPaused ? '已暂停' : assistant && task.status === 'completed' ? '等待新消息' : statusLabel(task.status)
         }}</span>
-        <span v-if="task" class="task-workspace-label" :title="`${workspaceLabel} · ${currentWorkspace?.execution_target === 'desktop' ? '本机目录' : '云端工作空间'}`"><Icon :name="currentWorkspace?.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="13" /><span>{{ workspaceLabel }}</span><small v-if="currentWorkspace?.execution_target === 'desktop' && !currentConnection.online">{{ currentConnection.label }}</small></span>
+        <span v-if="task && !assistant" class="task-workspace-label" :title="`${workspaceLabel} · ${currentWorkspace?.execution_target === 'desktop' ? '本机目录' : '云端工作空间'}`"><Icon :name="currentWorkspace?.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="13" /><span>{{ workspaceLabel }}</span><small v-if="currentWorkspace?.execution_target === 'desktop' && !currentConnection.online">{{ currentConnection.label }}</small></span>
         <span v-if="task?.scene_context" class="task-workspace-label" :title="task.scene_context.templateTitle || task.scene_context.name"><Icon :name="task.scene_context.icon" :size="13" />{{ task.scene_context.name }}</span>
         <div class="flex-1" />
+        <slot name="assistant-actions" />
         <button
           class="icon-button"
           title="成果面板 Ctrl+Shift+B"
@@ -504,7 +541,7 @@ onBeforeUnmount(() => {
         </button>
         <ConversationBranches
           ref="branchesPanel"
-          v-if="task"
+          v-if="task && !assistant"
           :task-id="task.id"
           :read-only="task.readOnly"
           :running="running || contextBusy"
@@ -533,6 +570,8 @@ onBeforeUnmount(() => {
           </div>
           <p v-else-if="!task" class="muted">正在加载任务…</p>
           <template v-if="task">
+            <div v-if="assistant && !task.messages.length" class="assistant-welcome"><BrandMark :size="36"/><h2>有什么事交给我？</h2><p>这里保留我们的对话。交代新的事情，我会安排工作并把进展带回来。</p></div>
+            <div v-if="task.kind === 'assistant_background'" class="conversation-branch-note"><Icon name="Cloud" :size="14"/><span>云端助手的后台任务</span><RouterLink to="/cloud">返回助手</RouterLink></div>
             <div v-if="task.parent_task_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14"/><span>独立子任务</span><RouterLink :to="`/task/${task.parent_task_id}`">返回父任务</RouterLink></div>
             <div v-if="task.conversation_view_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14" /><span>当前显示所选分支</span><button @click="branchesPanel?.show()">查看会话树</button><button v-if="draftAvailable" @click="restoreBranchDraft(true)">载入节点消息</button></div>
             <template
@@ -550,7 +589,8 @@ onBeforeUnmount(() => {
                 :input-status="inputStatus.get(message.id)"
                 :user-presentation="userPresentations.get(message.id)"
                 :attachments="messageAttachments.get(message.id)"
-                :recovery="executions.responses.get(id)?.state?.recovery"
+                :recovery="pendingRecovery?.id === executions.responses.get(id)?.state?.recovery?.id ? undefined : executions.responses.get(id)?.state?.recovery"
+                :recovery-running="running && executions.responses.get(id)?.state?.runId === task.agent_state?.runId"
                 :direct-command="/^\s*!{1,2}(?![!])/.test(executions.responses.get(id)?.state?.request || '')"
                 :disabled="!persisted || message.id.startsWith('native-') || running || contextBusy || pending || task.readOnly || (!!inputStatus.get(message.id) && inputStatus.get(message.id) !== '已交付')"
                 :disabled-reason="
@@ -596,6 +636,7 @@ onBeforeUnmount(() => {
               </div>
               <MarkdownText :text="liveText" :streaming="running" />
             </div>
+            <AgentRecoveryNotice v-if="pendingRecovery" :recovery="pendingRecovery" :running="running" />
             <AgentRecoveryNotice v-if="executions.pending" :recovery="executions.pending.state?.recovery" :running="running" />
             <AgentRunDetails
               v-if="executions.pending"
@@ -624,6 +665,7 @@ onBeforeUnmount(() => {
               @reviewed="load(true)"
             />
             <AgentInputQueue :key="'inputs-' + task.id" :task-id="task.id" :read-only="task.readOnly" :refresh-key="task.events.filter(e => ['agent_input','input_updated','input_cancelled','input_delivered','input_delivery_error','agent_queue','state'].includes(e.type)).at(-1)?.id" @changed="refreshInputs" />
+            <slot name="assistant-requests" />
             <TaskJobs
               :key="task.id + (zelos.user?.id || '')"
               :task-id="task.id"
@@ -679,12 +721,13 @@ onBeforeUnmount(() => {
         <ExtensionWidgets :events="task.events" :run-id="task.agent_state?.runId" placement="aboveEditor" />
         <p v-if="resourceErrors.length" class="resource-load-warning" role="status"><Icon name="CircleAlert" :size="14"/>部分工作指令或技能未能加载<button @click="composer?.showResources()">查看原因</button></p>
         <Composer
+          :assistant="assistant"
           :model="task.model"
           :thinking-level="task.thinking_level"
           :key="task.id"
           :task-id="task.id"
           ref="composer"
-          :extension-revision="task.events.filter(event => event.type === 'extension_commands').at(-1)?.id"
+          :extension-revision="String(task.events.filter(event => event.type === 'extension_commands').at(-1)?.id || '')"
           compact
           embedded
           :project-id="task.project_id"
@@ -692,9 +735,9 @@ onBeforeUnmount(() => {
           :workspace="currentWorkspace"
           :permission-mode="task.permission_mode"
           :running="canPause"
-          :accepts-input="task.status === 'running' && !/^\s*!{1,2}(?![!])/.test(task.prompt)"
+          :accepts-input="assistant || task.status === 'running' && !/^\s*!{1,2}(?![!])/.test(task.prompt)"
           :stopping="cancelling"
-          :disabled="contextBusy || pending || cancelling || !!inactiveWorkspace"
+          :disabled="assistantPaused || contextBusy || pending || cancelling || !!inactiveWorkspace"
           :placeholder="task.status === 'running' && /^\s*!{1,2}(?![!])/.test(task.prompt) ? '命令执行中，可先编辑下一条消息…' : task.status === 'running' ? '补充要求… Enter 发送，Alt+Enter 排入后续' : canPause ? '等待答复，可先编辑下一条消息…' : '继续提问或补充要求…'"
           @submit="send"
           @thinking-change="task.thinking_level=$event"
@@ -702,7 +745,7 @@ onBeforeUnmount(() => {
           @stop="cancel"
         >
           <template #before-model>
-            <AgentContextPanel ref="contextPanel" :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :refresh-key="task.events.filter(e=>['agent_compaction','context_compaction','state'].includes(e.type)).at(-1)?.id" @busy="contextBusy=$event" @changed="refreshInputs" />
+            <AgentContextPanel ref="contextPanel" :task-id="task.id" :context="task.agent_state?.context" :operation="task.agent_state?.contextOperation" :refresh-key="task.events.filter(e=>['agent_compaction','context_compaction','model_selection','state'].includes(e.type)).at(-1)?.id" @busy="contextBusy=$event" @changed="refreshInputs" />
           </template>
         </Composer>
         <ExtensionWidgets :events="task.events" :run-id="task.agent_state?.runId" placement="belowEditor" />
@@ -735,6 +778,7 @@ onBeforeUnmount(() => {
   </Modal>
 </template>
 <style scoped>
+.assistant-welcome { padding: 9vh 0 6vh; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }.assistant-welcome h2 { font-size: 23px; font-weight: 550; letter-spacing: -.5px; }.assistant-welcome p { max-width: 360px; font-size: 13px; line-height: 1.8; color: var(--wb-tertiary); }
 .resource-load-warning{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--wb-secondary);padding:6px 4px 10px}.resource-load-warning button{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
 .conversation-branch-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 18px; color: var(--wb-tertiary); font-size: 11px; }
 .conversation-branch-note button { color: var(--wb-brand); }

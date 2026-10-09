@@ -15,7 +15,8 @@ test('presentation does not corrupt source deltas and stale rendering cannot rep
 test('declarative UI resets and widgets update without duplicate rows',()=>{
  const event=(type,key,value,runId='r')=>({type,data:{key,value,runId}});
  const events=[event('extension_ui','title','Wrong','old'),event('extension_ui','toolsExpanded',true),event('extension_ui','workingMessage','Hello'),event('extension_ui','workingMessage',null)];
- assert.deepEqual(extensionDisplay(events,'r'),{toolsExpanded:true});
+ assert.deepEqual(extensionDisplay(events,'r'),{title:'Wrong',toolsExpanded:true});
+ events.push({type:'extension_reset',data:{}});assert.deepEqual(extensionDisplay(events,'r'),{});
  events.push({type:'extension_widget',data:{key:'w',content:['first'],placement:'belowEditor',runId:'r'}},{type:'extension_widget',data:{key:'w',content:['second'],placement:'aboveEditor',runId:'r'}});
  assert.deepEqual(extensionWidgets(events,'r'),[{key:'w',content:['second'],placement:'aboveEditor'}]);
  events.push({type:'extension_widget',data:{key:'w',runId:'r'}});assert.deepEqual(extensionWidgets(events,'r'),[]);

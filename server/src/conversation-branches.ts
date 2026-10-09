@@ -35,6 +35,7 @@ import { WorkspacesService } from "./workspaces.js";
 import { taskWorkspaceRoot } from "./workspace-catalog.js";
 import { conversationSnapshot, conversationTree, treeEntryContent } from './conversation-tree.js';
 import { contextHash } from './agent-context-native.js';
+import {navigationPresentation} from './conversation-presentation.js';
 
 function message(entry: SessionEntry) {
   if (
@@ -73,7 +74,7 @@ function message(entry: SessionEntry) {
     id: entry.id,
     parentId: entry.parentId,
     role: value.role,
-    content: diagnostic(content, [], 32000).text,
+    content: diagnostic(content, [], Number.MAX_SAFE_INTEGER).text,
     timestamp: entry.timestamp,
   };
 }
@@ -384,7 +385,7 @@ export class ConversationBranchesService {
           if (link) attachmentsByEntry.set(link.data.entryId, row.data);
         }
         const selectedAttachments = node.role === 'user' ? attachmentsByEntry.get(entry.id) : undefined;
-        const selectedFileIds = node.role === 'user' ? selectedAttachments?.fileIds ?? source.file_ids ?? [] : [];
+        const selectedFileIds = node.role === 'user' ? selectedAttachments?.fileIds ?? selectedAttachments?.files?.map((file:any)=>file.id) ?? source.file_ids ?? [] : [];
         const history = leaf ? manager.getBranch(leaf) : [];
         let sessionPath: string | null = null;
         if (
@@ -458,10 +459,14 @@ export class ConversationBranchesService {
           )
         ).rows[0];
         let order = 0;
+        const sourceEvents=(await tx.query('SELECT id,type,data,created FROM events WHERE task_id=$1 ORDER BY id',[id])).rows;
+        const remap=new Map<string,string>();
         for (const historical of history) {
           const item = message(historical);
           if (!item) continue;
           const messageId = randomUUID();
+          const originalLink=sourceEvents.find(event=>event.type==='message_link'&&event.data.entryId===historical.id)?.data;
+          if(originalLink?.messageId)remap.set(originalLink.messageId,messageId);
           await tx.query(
             "INSERT INTO messages(id,task_id,role,content,created) VALUES($1,$2,$3,$4,now()+$5*interval '1 millisecond')",
             [
@@ -473,10 +478,22 @@ export class ConversationBranchesService {
             ],
           );
           await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_link',$2)",
-            [childId, JSON.stringify({ messageId, entryId: historical.id, role: item.role })]);
+            [childId, JSON.stringify({ messageId, entryId: historical.id, role: item.role,runId:originalLink?.runId })]);
           const attachments = attachmentsByEntry.get(historical.id);
           if (attachments) await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
-            [childId, JSON.stringify({ messageId, fileIds: attachments.fileIds || [], files: attachments.files || [] })]);
+            [childId, JSON.stringify({ messageId, fileIds: attachments.fileIds || attachments.files?.map((file:any)=>file.id) || [], files: attachments.files || [] })]);
+        }
+        if(sessionPath){
+          const mapped=(value:any,key=''):any=>Array.isArray(value)?value.map(item=>mapped(item)):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([name,item])=>[name,mapped(item,name)])):
+            typeof value==='string'&&['id','messageId','parentToolCallId'].includes(key)?remap.get(value)||[...remap].reduce((text,[old,next])=>text.startsWith(old+':')?next+text.slice(old.length):text,value):value;
+          const childRows=(await tx.query('SELECT id,role,content,created FROM messages WHERE task_id=$1 ORDER BY created,id',[childId])).rows;
+          const childEvents=(await tx.query('SELECT id,type,data,created FROM events WHERE task_id=$1 ORDER BY id',[childId])).rows;
+          const presentation=navigationPresentation(childId,SessionManager.open(sessionPath,runtime),childRows,[...sourceEvents.map(event=>({...event,data:mapped(event.data)})),...childEvents],leaf||'',branchSecrets);
+          const cutoff=childEvents.at(-1)?.id||'0',viewId=randomUUID();
+          const display=presentation.events.filter(event=>event.type!=='conversation_cursor').map((event,index)=>({...event,id:String(-index-1)}));
+          display.push({id:cutoff,type:'conversation_cursor',data:{}});
+          await tx.query('INSERT INTO conversation_views(id,task_id,anchor_id,cutoff,messages,events,draft) VALUES($1,$2,$3,$4,$5,$6,NULL)',[viewId,childId,leaf,cutoff,JSON.stringify(presentation.messages),JSON.stringify(display)]);
+          await tx.query('UPDATE tasks SET conversation_view_id=$2 WHERE id=$1',[childId,viewId]);
         }
         const messageId = randomUUID();
         await tx.query(

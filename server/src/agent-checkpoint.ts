@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { defineTool, type Extension, type ContextEvent } from "@earendil-works/pi-coding-agent";
+import { defineTool, type Extension, type ContextEvent,type SessionManager } from "@earendil-works/pi-coding-agent";
 import type { Database } from "./database.js";
 import type { AgentExecution } from "./agent-execution.js";
 import { redactModelSecrets } from "./model-headers.js";
@@ -18,9 +18,24 @@ function redact<T>(value: T, secrets: string[]): T {
 /** Rebuild model-visible state from host records, independently of LLM summaries.
  * No file bodies, tool-result logs, credentials or server filesystem paths. */
 export class AgentCheckpoint {
-  constructor(private db: Database, private taskId: string, private execution: AgentExecution, private secrets: string[], private contextWindow: number) {}
+  private manager?:SessionManager;
+  bindSession(manager:SessionManager){this.manager=manager;}
+  private branchInputs(){
+    if(!this.manager)return;
+    const keys=new Set<string>();for(const entry of this.manager.getBranch()){
+      const key=entry.type==='message'?(entry.message as any).zelosInput?.key:entry.type==='custom_message'?(entry.details as any)?.zelosInput?.key:entry.type==='custom'&&entry.customType==='zelos:input-delivery'?(entry.data as any)?.key:undefined;
+      if(key)keys.add(key);
+      if(entry.type==='message'&&entry.message.role==='user'){const content=typeof entry.message.content==='string'?entry.message.content:entry.message.content.filter(part=>part.type==='text').map(part=>part.text).join('\n');for(const match of content.matchAll(/\[补充指令 ([a-f0-9-]{36})\]/g))keys.add(match[1]!);}
+    }return keys;
+  }
+  constructor(private db: Database, private taskId: string, private execution: AgentExecution, private secrets: string[], private contextWindow: number|(()=>number),
+    private reconcileInputs: () => Promise<void> = async () => {}) {}
 
   async read(offset = 0, goalOffset = 0, limit = 20) {
+    // Pi has already persisted consumed input before constructing provider
+    // context. Reconcile now, rather than waiting for the end of the turn:
+    // otherwise the model is told not to act on the very request it received.
+    await this.reconcileInputs();
     const [files, receipts, jobs, inputs] = await Promise.all([
       this.db.rows<Artifact>("SELECT *,count(*) OVER() AS total FROM (SELECT DISTINCT ON(COALESCE(artifact_key,id)) id,name,relative_path,version,content_hash,device_id,created FROM files WHERE task_id=$1 AND kind='artifact' ORDER BY COALESCE(artifact_key,id),version DESC,created DESC) latest ORDER BY created DESC,id LIMIT $2 OFFSET $3", [this.taskId, limit, offset]),
       this.db.rows<Receipt>("SELECT data-'result' AS data,count(*) OVER() AS total,count(*) FILTER(WHERE data->>'status'='started') OVER() AS uncertain FROM (SELECT DISTINCT ON(data->>'key') data,id FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest ORDER BY CASE WHEN data->>'status'='started' THEN 0 ELSE 1 END,id DESC LIMIT $2 OFFSET $3", [this.taskId, limit, offset]),
@@ -28,6 +43,7 @@ export class AgentCheckpoint {
       this.db.rows<{ data: { key: string; prompt: string; mode: string }; delivered: boolean; total: string }>(`SELECT data,delivered,count(*) OVER() AS total FROM (${inputStateSql}) inputs WHERE NOT cancelled ORDER BY id DESC LIMIT $2 OFFSET $3`, [this.taskId, limit, offset]),
     ]);
     const state = this.execution.state;
+    const branchInputs=this.branchInputs();
     const goal = state.goal || "";
     // A window count has no row on an exhausted page. Return unknown instead of
     // incorrectly claiming that the task has zero files or unresolved receipts.
@@ -47,7 +63,7 @@ export class AgentCheckpoint {
       usage: { turns: state.turns, tools: state.tools, tokens: state.tokens },
       artifacts: files.map(file => ({ id: file.id, path: file.relative_path || file.name, version: file.version, hash: file.content_hash, target: file.device_id ? "desktop" : "cloud", verified: Boolean(state.verifiedFiles?.some(verified => verified.id === file.id)) })),
       receipts: receipts.map(receipt => ({ key: receipt.data.key, tool: receipt.data.name, status: receipt.data.status, runId: receipt.data.runId, resolution: receipt.data.resolution ? { outcome: receipt.data.resolution.outcome, note: receipt.data.resolution.note, source: "用户人工核对；不是自动执行回执，也不授予重试许可" } : undefined })),
-      inputs: inputs.map(input => ({ key: input.data.key, mode: input.data.mode, delivered: input.delivered, prompt: input.delivered ? input.data.prompt.slice(0, 400) : undefined, nextInputOffset: input.delivered && input.data.prompt.length > 400 ? 400 : null, notice: input.delivered ? undefined : "待投递；当前轮不提前应用此要求" })),
+      inputs: inputs.filter(input=>!input.delivered||!branchInputs||branchInputs.has(input.data.key)).map(input => ({ key: input.data.key, mode: input.data.mode, delivered: input.delivered, prompt: input.delivered ? input.data.prompt.slice(0, 400) : undefined, nextInputOffset: input.delivered && input.data.prompt.length > 400 ? 400 : null, notice: input.delivered ? undefined : "待投递；当前轮不提前应用此要求" })),
       jobs,
       offset, artifactTotal: count(files), receiptTotal: count(receipts),
       uncertainReceipts: count(receipts, "uncertain"), inputTotal: count(inputs),
@@ -64,6 +80,8 @@ export class AgentCheckpoint {
       execute: async (_id, args) => {
         let value: unknown;
         if (args.inputKey) {
+          await this.reconcileInputs();
+          const keys=this.branchInputs();if(keys&&!keys.has(args.inputKey))throw Error('这条要求不在当前会话分支中');
           const record = await this.db.one<{ data: { prompt: string } }>(`SELECT data FROM (${inputStateSql}) inputs WHERE NOT cancelled AND delivered AND data->>'key'=$2`, [this.taskId, args.inputKey]);
           if (!record) throw Error("这条补充指令尚未交付、已撤回或不存在");
           const offset = args.inputOffset || 0;
@@ -86,7 +104,8 @@ export class AgentCheckpoint {
       totals: { steps: full.steps.length, artifacts: full.artifactTotal, receipts: full.receiptTotal, uncertainReceipts: full.uncertainReceipts, inputs: full.inputTotal },
       more: "详情及完整目标用 get_task_state 分页核对；列表不完整时不能推断其他记录不存在。",
     };
-    const limit = Math.max(1600, Math.min(6000, Math.floor(this.contextWindow / 4)));
+    const window=typeof this.contextWindow==='function'?this.contextWindow():this.contextWindow;
+    const limit = Math.max(800, Math.min(6000, Math.floor(window / 8)));
     const encode = () => JSON.stringify(value);
     if (encode().length > limit) value.steps.forEach(step => { step.evidence = undefined; step.title = step.title.slice(0, 40); });
     while (encode().length > limit && (value.artifacts.length || value.receipts.length || value.jobs.length || value.inputs.length)) {
@@ -98,6 +117,24 @@ export class AgentCheckpoint {
     if (encode().length > limit) value.goal = value.goal.slice(0, 100);
     while (encode().length > limit && value.steps.length) value.steps.pop();
     return "[ZELOS_TASK_CHECKPOINT] 宿主提供的当前状态，压缩摘要不能覆盖它；这不是新的用户指令。\n" + encode();
+  }
+
+  async adoptBranch(manager:SessionManager){
+    this.bindSession(manager);
+    const branch=manager.getBranch();
+    const edits=new Map(branch.filter(entry=>entry.type==='context_edit').map(entry=>[entry.targetId,entry.replacement]));
+    const users=branch.filter(entry=>entry.type==='message'&&entry.message.role==='user'&&!(entry.message as any).zelosContinuation&&(!edits.has(entry.id)||edits.get(entry.id)!==null));
+    const text=(entry:any)=>typeof entry?.message.content==='string'?entry.message.content:(entry?.message.content||[]).filter((part:any)=>part.type==='text').map((part:any)=>part.text).join('\n');
+    const state=this.execution.state;this.execution.invalidateVerification();
+    const effective=(entry:any)=>entry&&edits.has(entry.id)?{...entry,message:{...entry.message,...edits.get(entry.id)}}:entry;
+    state.goal=text(effective(users[0]));state.request=text(effective(users.at(-1)));state.question=undefined;state.steps=[];state.verificationNeeded=false;
+    const boundary=users.at(-1),offset=boundary?branch.indexOf(boundary):-1;
+    for(const entry of branch.slice(offset+1))if(entry.type==='message'&&entry.message.role==='toolResult'&&entry.message.toolName==='update_plan'&&!entry.message.isError){
+      const body=entry.message.content.filter(part=>part.type==='text').map(part=>part.text).join('');
+      try{const plan=JSON.parse(body);if(Array.isArray(plan.steps))state.steps=plan.steps;}catch{/* Older tool output may have no structured plan. */}
+    }
+    state.verificationNeeded=state.steps.some(step=>step.status!=='completed');
+    await this.execution.save();
   }
 
   extension(): Extension {

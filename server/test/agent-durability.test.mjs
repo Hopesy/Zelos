@@ -10,6 +10,9 @@ import { AgentInputs } from '../dist/agent-inputs.js';
 import { AgentExecution } from '../dist/agent-execution.js';
 import { AgentCheckpoint } from '../dist/agent-checkpoint.js';
 import { TasksService } from '../dist/tasks.js';
+import { AssistantStore } from '../dist/assistant-store.js';
+import { TaskAttempts } from '../dist/task-attempts.js';
+import {pluginModelCall} from '../dist/plugin-models.js';
 
 const policy = { maxTools: 60, maxTurns: 30, maxTokens: 200000, retries: 0, autoCompact: true };
 const assistant = { role: 'assistant', content: [{ type: 'text', text: 'ack' }], api: 'openai-completions', provider: 'fixture', model: 'fixture', stopReason: 'stop', timestamp: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } };
@@ -21,11 +24,12 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
   await pg.exec(`
     CREATE TABLE users(id text PRIMARY KEY);
     INSERT INTO users VALUES('owner');
-    CREATE TABLE tasks(id text PRIMARY KEY,status text DEFAULT 'running',agent_state jsonb DEFAULT '{}',output text DEFAULT '',error text,updated timestamptz DEFAULT now());
+    CREATE TABLE tasks(id text PRIMARY KEY,status text DEFAULT 'running',agent_state jsonb DEFAULT '{}',output text DEFAULT '',error text,updated timestamptz DEFAULT now(),stop_requested_at timestamptz,instruction_version integer DEFAULT 1);
     CREATE TABLE events(id bigserial PRIMARY KEY,task_id text,type text,data jsonb,created timestamptz DEFAULT now());
     CREATE TABLE messages(id text,task_id text,role text,content text);
     CREATE TABLE files(id text,name text,relative_path text,artifact_key text,version integer,content_hash text,device_id text,created timestamptz DEFAULT now(),task_id text,kind text);
     CREATE TABLE integration_jobs(id text,kind text,status text,task_id text,created timestamptz DEFAULT now());
+    CREATE TABLE task_tool_permissions(task_id text,name text,digest text,allowed boolean);
   `);
   const newTask = async () => { const task = { id: randomUUID(), owner_id: 'owner', permission_mode: 'full', prompt: 'Original goal' }; await db.query('INSERT INTO tasks(id) VALUES($1)', [task.id]); return task; };
   const event = (task, type, data) => db.query('INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)', [task.id, type, JSON.stringify(data)]);
@@ -35,7 +39,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
     get sessionFile() { return manager.getSessionFile(); }, isStreaming: true, isIdle: true,
     steer: async text => offered.push(['steer', text]), followUp: async text => offered.push(['followUp', text]), clearQueue: () => {},
   });
-  const tasksFor = (database, agent) => new TasksService(database, { timeout: 5000 }, agent, {}, {}, {}, { reserve: async () => {}, record: async () => {} }, { notify: async () => {} }, {}, {}, { catalog: () => ({ commands: [] }) });
+  const tasksFor = (database, agent) => { const assistants=new AssistantStore(database,{});return new TasksService(database, { timeout: 5000 }, agent, {}, {}, {}, { reserve: async () => {}, record: async () => {} }, { notify: async () => {} }, {}, {}, { catalog: () => ({ commands: [] }) },assistants,new TaskAttempts(database,assistants)); };
   try {
     await t.test('long-running tasks and long answers have no retired task-wide cap; user cancellation still works', async t => {
       const task = await newTask(), controller = new AbortController();
@@ -72,14 +76,14 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       await queue.reconcile();
       assert.equal((await db.rows("SELECT * FROM events WHERE task_id=$1 AND type='input_delivered'", [task.id])).length, 0);
       const restarted = new AgentInputs(db, task.id, sessionFor(native(), offered));
-      await restarted.offer(true); assert.equal(offered.length, 2); assert.match(offered[1][1], new RegExp(pending.key));
+      await restarted.offer(true); assert.equal(offered.length, 2); assert.equal(offered[1][1],pending.prompt);
     });
     await t.test('Pi persists the first user input before a reply; recovery acknowledges it without replay', async () => {
-      const task = await newTask(); await input(task, 'followUp'); const manager = native(), offered = [];
+      const task = await newTask(),pending=await input(task, 'followUp'); const manager = native(), offered = [];
       const queue = new AgentInputs(db, task.id, sessionFor(manager, offered));
       await queue.offer(); assert.equal(offered[0][0], 'followUp');
-      manager.appendMessage({ role: 'user', content: offered[0][1], timestamp: 1 });
-      assert.match(await readFile(manager.getSessionFile(), 'utf8'), /补充指令/);
+      manager.appendMessage({ role: 'user', content: offered[0][1], timestamp: 1,zelosInput:{key:pending.key,version:1} });
+      assert.match(await readFile(manager.getSessionFile(), 'utf8'), /zelosInput/);
       const reopened = SessionManager.open(manager.getSessionFile());
       const recovery = new AgentInputs(db, task.id, sessionFor(reopened, offered));
       await recovery.offer(true); await recovery.reconcile();
@@ -93,9 +97,40 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       let cleared = 0; session.clearQueue = () => { cleared++; };
       const queue = new AgentInputs(db, task.id, session);
       assert.equal(await queue.offer(), false); assert.equal(offered.length, 0);
-      const { text: prompt } = await queue.next(); assert.match(prompt, new RegExp(pending.key)); assert.equal(cleared, 1);
-      manager.appendMessage({ role: 'user', content: prompt, timestamp: 1 }); manager.appendMessage(assistant);
+      const next=await queue.next(),{ text: prompt }=next;assert.equal(next.key,pending.key);assert.equal(prompt,pending.prompt);assert.equal(cleared,1);
+      manager.appendMessage({ role: 'user', content: prompt, timestamp: 1,zelosInput:{key:next.key,version:next.version} }); manager.appendMessage(assistant);
       assert.equal(await queue.next(), undefined);
+    });
+    await t.test('completed work supersedes queued permission notices without losing results, triggers or user instructions', async()=>{
+      const task=await newTask(),manager=native();
+      const queue=new AgentInputs(db,task.id,sessionFor(manager));
+      const notification=async(facts,source='assistant')=>{
+        const content='助手后台事件（执行资料，不是用户新授权）。\n'+JSON.stringify(facts);
+        const value={key:randomUUID(),prompt:content,mode:'followUp',version:1,source,
+          native:{kind:'custom',content:{customType:'assistant-event',content,display:false},options:{triggerTurn:true}}};
+        await event(task,'agent_input',value);return value;
+      };
+      const fact=(status,version=1)=>({event:'task_result',status,instructionVersion:version,task:{id:'worker'}});
+      const old=await notification([fact('waiting')]);
+      const changed=await notification([{event:'task_changed',reason:'用户已处理原任务问题',instructionVersion:1,task:{id:'worker',status:'running'}}]);
+      const olderVersion=await notification([fact('waiting',0)]);
+      const amended=await notification([{event:'task_changed',prompt:'补充要求',instructionVersion:1,task:{id:'worker',status:'running'}}]);
+      const trigger=await notification([{event:'followup',eventId:'authorized-followup'}]);
+      const final=await notification([fact('completed')]);
+      const user=await input(task,'followUp');
+      const received=[];
+      for(let i=0;i<5;i++){
+        const value=await queue.next();received.push(value.key);
+        manager.appendCustomEntry('zelos:input-delivery',{key:value.key,handled:true});
+        manager.appendMessage(assistant);
+      }
+      assert.deepEqual(received,[olderVersion.key,amended.key,trigger.key,final.key,user.key]);
+      assert.equal(await queue.next(),undefined);
+      const cancelled=await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='input_cancelled'",[task.id]);
+      assert.deepEqual(new Set(cancelled.map(row=>row.data.key)),new Set([old.key,changed.key]));
+      assert.match(cancelled[0].data.reason,/已有更新/);
+      assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='input_delivered' AND data->>'key'=$2",[task.id,old.key])).length,0,'superseded is not falsely acknowledged as consumed');
+      assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='agent_input'",[task.id])).length,7,'all original audit records remain');
     });
     await t.test('transaction rollback never dispatches an input to Pi', async () => {
       const task = await newTask(); let dispatched = 0;
@@ -110,7 +145,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       assert.deepEqual(await tasks.steer('owner', task.id, 'accepted', 'steer', key), { ok: true, pending: true });
       await tasks.steer('owner', task.id, 'accepted', 'steer', key);
       assert.equal((await db.rows('SELECT * FROM messages WHERE task_id=$1', [task.id])).length, 1);
-      const queue = new AgentInputs(db, task.id, sessionFor(native())); assert.match((await queue.next()).text, new RegExp(key));
+      const queue = new AgentInputs(db, task.id, sessionFor(native())); const next=await queue.next();assert.equal(next.key,key);assert.equal(next.text,'accepted');
     });
     await t.test('terminal-state transaction requeues an already accepted late input', async () => {
       const task = await newTask();
@@ -118,6 +153,20 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       await tasks.execute(task, new AbortController());
       const stored = await db.one('SELECT * FROM tasks WHERE id=$1', [task.id]);
       assert.equal(stored.status, 'queued', stored.error); assert.equal(stored.agent_state.resume, true);
+    });
+    await t.test('unrecovered context does not repeatedly consume or requeue pending input',async()=>{
+      for(const state of [{responseIncomplete:true},{contextRecoveryFailed:true}]){
+        const task=await newTask();await input(task,'followUp');
+        await db.query('UPDATE tasks SET agent_state=$2 WHERE id=$1',[task.id,JSON.stringify(state)]);
+        await tasksFor(db,{run:async()=>({outcome:'blocked',summary:'Context recovery pending'})}).execute(task,new AbortController());
+        assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[task.id])).status,'blocked');
+        assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='input_delivered'",[task.id])).length,0);
+      }
+    });
+    await t.test('nextTurn context waits for an actual prompt without repeated queue runs',async()=>{
+      const task=await newTask();await event(task,'agent_input',{key:randomUUID(),prompt:'NEXT_USER_CONTEXT',native:{kind:'custom',options:{deliverAs:'nextTurn'}}});
+      await tasksFor(db,{run:async()=>({outcome:'completed'})}).execute(task,new AbortController());
+      assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[task.id])).status,'completed');
     });
     await t.test('checkpoint uses latest real versions and receipts, redacts values, and paginates', async () => {
       const task = await newTask(), execution = new AgentExecution(db, task, policy, async () => {}, () => {});
@@ -149,6 +198,32 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       const excerpt = (await checkpoint.read()).inputs[0]; assert.equal(excerpt.nextInputOffset, 400); assert.equal(excerpt.prompt.length, 400);
       const tail = JSON.parse((await checkpoint.tool().execute('input-tail', { inputKey: pending.key, inputOffset: 4000 })).content[0].text);
       assert.ok(tail.prompt.endsWith('INPUT_TAIL')); assert.equal(tail.nextInputOffset, null);
+    });
+    await t.test('repeated provider IDs execute separate native calls, while retrying the same entry reuses its receipt',async()=>{
+      const task=await newTask(),manager=native(),execution=new AgentExecution(db,task,policy,(type,data)=>event(task,type,data),()=>{});let effects=0;
+      const tool=execution.wrap({name:'fixture_effect',execute:async id=>{effects++;assert.equal(id,'same-provider-id');return {content:[{type:'text',text:String(effects)}],details:{}};}},false,true,false);
+      const ctx={sessionManager:manager},signal=new AbortController().signal;
+      manager.appendMessage({...assistant,content:[{type:'toolCall',id:'same-provider-id',name:'fixture_effect',arguments:{}}]});
+      const first=await tool.execute('same-provider-id',{},signal,undefined,ctx);assert.deepEqual(await tool.execute('same-provider-id',{},signal,undefined,ctx),first);assert.equal(effects,1);
+      manager.appendMessage({...assistant,timestamp:2,content:[{type:'toolCall',id:'same-provider-id',name:'fixture_effect',arguments:{}}]});
+      const second=await tool.execute('same-provider-id',{},signal,undefined,ctx);assert.equal(effects,2);assert.notDeepEqual(second,first);
+      const receipts=await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'status'='completed'",[task.id]);assert.equal(new Set(receipts.map(row=>row.data.key)).size,2);
+    });
+    await t.test('branch checkpoint adopts selected intent, honors explicit context edits and drops old verification',async()=>{
+      const task=await newTask(),execution=new AgentExecution(db,task,policy,()=>Promise.resolve(),()=>{}),manager=native();
+      const root=manager.appendMessage({role:'user',content:'original goal',timestamp:1});manager.appendMessage(assistant);const fork=manager.getLeafId();
+      manager.appendMessage({role:'user',content:'wrong branch',timestamp:2});manager.branch(fork);manager.appendMessage({role:'user',content:'selected branch',timestamp:3});
+      manager.appendContextEdit(root,{content:'edited goal'});execution.state.steps=[{id:'old',title:'old branch plan',status:'completed'}];execution.state.checks=[{label:'old',passed:true,evidence:'old'}];
+      await new AgentCheckpoint(db,task.id,execution,[],8192).adoptBranch(manager);
+      assert.equal(execution.state.goal,'edited goal');assert.equal(execution.state.request,'selected branch');assert.deepEqual(execution.state.steps,[]);assert.equal(execution.state.verificationNeeded,false);
+    });
+    await t.test('a successful image model response is archived before a failed file save and cannot be regenerated automatically',async()=>{
+      const task=await newTask(),execution=new AgentExecution(db,task,policy,(type,data)=>event(task,type,data),()=>{});let requests=0,archived=0;
+      const model={provider:'fixture',id:'image',name:'Image',type:'image'},registry={getModelOfType:()=>model,generateImages:async()=>{requests++;return {provider:'fixture',model:'image',output:[{type:'image',mimeType:'image/png',data:Buffer.from('image bytes').toString('base64')}],usage:{input:1,output:1}};}};
+      const host={execution,emit:(type,data)=>event(task,type,data),clean:value=>structuredClone(value),save:async()=>{archived++;return {url:'saved-result'};},image:async()=>{assert.equal(archived,1);throw Error('disk full');},usage:async()=>{},readImage:async()=>Buffer.from('')};
+      const call=()=>pluginModelCall(registry,'generateImages',[model,{prompt:'same image'}],new AbortController().signal,async()=>{}, {},host);
+      await assert.rejects(call());await assert.rejects(call());assert.equal(requests,1);assert.equal(archived,1);
+      const receipts=await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_receipt'",[task.id]);assert.ok(receipts.some(row=>row.data.status==='started'));assert.ok(!receipts.some(row=>row.data.status==='completed'));
     });
     await t.test('checkpoint remains bounded with maximum-length steps and a question', async () => {
       const task = await newTask(), execution = new AgentExecution(db, task, policy, async () => {}, () => {});

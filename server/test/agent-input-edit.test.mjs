@@ -77,6 +77,28 @@ test('input queue edits, withdrawal and recovery preserve delivery timing under 
     const replayMessages = JSON.stringify(requests[beforeReplay].messages);
     assert.match(replayMessages, /List workspace then answer/);
     assert.doesNotMatch(replayMessages, /EDITED_REQUIREMENT_A|KEPT_REQUIREMENT_C|WITHDRAWN_REQUIREMENT_B/);
+    await t.test('idle nextTurn and context-only extension messages retain native delivery semantics across leases',async()=>{
+      const settle=async id=>{for(let n=0;n<800;n++){const value=(await api('GET',`/tasks/${id}`,undefined,owner.cookie)).data;if(!['running','queued'].includes(value.status))return value;await delay(20);}throw Error('did not settle');};
+      const created=await api('POST','/tasks',{prompt:'Deferred input fixture'},owner.cookie);assert.equal(created.status,201);
+      const id=created.data.id;assert.equal((await settle(id)).status,'completed');
+      const session=agent.runtimes.entries.get(id).session,before=requests.length;
+      await session.sendCustomMessage({customType:'deferred-fixture',content:'NEXT_TURN_ONLY',display:false},{deliverAs:'nextTurn'});
+      assert.equal((await settle(id)).status,'completed');assert.equal(requests.length,before);
+      assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='input_delivered'",[id])).length,0);
+      await api('POST',`/tasks/${id}/messages`,{prompt:'Now consume deferred context'},owner.cookie);
+      const consumed=await settle(id);assert.equal(consumed.status,'completed',consumed.error);
+      const nativeMessages=()=>JSON.stringify(requests.at(-1).messages.filter(message=>!JSON.stringify(message.content).includes('[ZELOS_TASK_CHECKPOINT]')));
+      assert.equal(nativeMessages().split('NEXT_TURN_ONLY').length-1,1);
+      assert.equal(consumed.events.filter(event=>event.type==='input_delivered').length,1);
+      const current=agent.runtimes.entries.get(id).session,count=requests.length;
+      await current.sendCustomMessage({customType:'context-fixture',content:'CONTEXT_ONLY_NOTICE',display:true},{triggerTurn:false});
+      const shown=await settle(id);assert.equal(shown.status,'completed',shown.error);assert.equal(requests.length,count,'context-only message must not call a model');
+      const notices=shown.events.filter(event=>event.type==='message_frame'&&event.data.role==='custom'&&event.data.final);assert.equal(notices.length,1);
+      await agent.releaseSession(id);await api('POST',`/tasks/${id}/messages`,{prompt:'Read persisted context'},owner.cookie);
+      const restored=await settle(id);assert.equal(restored.status,'completed',restored.error);
+      assert.equal(restored.events.filter(event=>event.type==='message_frame'&&event.data.role==='custom'&&event.data.final).length,1,'resume must not duplicate an already-rendered custom message');
+      assert.equal(nativeMessages().split('CONTEXT_ONLY_NOTICE').length-1,1);
+    });
     await t.test('stopped tasks allow unconsumed edits without restarting, and reject persisted native consumption', async () => {
       const id = randomUUID(), key = randomUUID(), path = join(dir, 'stopped-session.jsonl');
       await db.query("INSERT INTO tasks(id,owner_id,title,prompt,status,session_path) VALUES($1,$2,'Stopped','Stopped','cancelled',$3)", [id, owner.data.id, path]);

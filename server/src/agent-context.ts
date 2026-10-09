@@ -3,7 +3,7 @@ import { agentPolicy, conversationRuntimeSettings } from './agent-policy.js';
 import { AgentRecovery, type RecoveryState } from './agent-recovery.js';
 import { BadRequestException, ConflictException, Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { open, rename, unlink } from 'node:fs/promises';
+import { open, rename, unlink,stat } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { createAgentSession, createExtensionRuntime, SessionManager, SettingsManager, parseSessionEntries, type AgentSession, type ResourceLoader } from '@earendil-works/pi-coding-agent';
 import { Database, type Sql } from './database.js';
@@ -12,6 +12,7 @@ import { ModelsService, type ModelConfig } from './models.js';
 import { ProjectsService } from './projects.js';
 import { UsageService } from './usage.js';
 import { createModelRuntime, recordSessionModelSelection } from './model-runtime.js';
+import { streamSummary } from './model-summary.js';
 import { modelSecrets, redactModelSecrets } from './model-headers.js';
 import { workspacePath } from './workspace.js';
 import { requireActiveWorkspace } from './workspace-lifecycle.js';
@@ -25,11 +26,16 @@ import {resolveModelPricing} from './model-pricing.js';
 import { AgentService } from './agent.js';
 import {harnessVersions} from './harness-diagnostics.js';
 import {nativeHarnessSettings} from './harness-settings.js';
-import {sessionModelProvider} from './session-model.js';
+import {sessionModelProvider,storedThinkingLevel} from './session-model.js';
 import {observeModelUsage} from './model-stream-usage.js';
+import {taskWorkspaceRoot} from './workspace-catalog.js';
+import {summaryPreparation} from './summary-preparation.js';
+import {getCurrentTools} from './model-context-guard.js';
+import {capacityIdentity,applyReportedCapacity,restoreReportedCapacities} from './provider-capacity.js';
 
 type Request = { idempotencyKey: string; version: string; instructions: string; targetId?: string; summarize?: boolean };
 type Operation = {
+  selection?:{model:string;provider:string;thinkingLevel:string};
   kind?: 'tree'; targetId?: string; summarize?: boolean; viewId?: string;
   navigationSummary?: { summary: string; summaryTruncated: boolean; usage?: { input: number; output: number; cacheRead: number; cacheWrite: number } };
   id: string; version: string; instructionHash: string; usageId: string; startedAt: string; finishedAt?: string;
@@ -58,6 +64,7 @@ const emptyResources: ResourceLoader = {
 
 @Injectable()
 export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
+  private detailCache=new Map<string,{signature:string;value:any}>();
   private active = new Map<string, Active>();
   private closing = false;
   constructor(@Inject(Database) private db: Database, @Inject(Config) private config: Config,
@@ -79,6 +86,12 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     const { instructionHash, usageId, installedHash, modelCalls, ...publicValue } = operation;
     return publicValue;
   }
+  private async compactionSettings(task:any,model:ModelConfig){
+    const user=await this.db.one('SELECT settings FROM users WHERE id=$1',[task.owner_id]);
+    const harness=await this.agent.effectiveHarness(task,model);
+    return SettingsManager.inMemory(conversationRuntimeSettings(agentPolicy(user?.settings?.agent),harness as import('./harness-settings.js').HarnessSettings,model.options?.contextWindow,model.options?.maxOutputTokens))
+      .getCompactionSettings({provider:sessionModelProvider(model),id:model.model} as any);
+  }
   async detail(task: any) {
     let row = await this.db.one('SELECT status,session_path,agent_state FROM tasks WHERE id=$1', [task.id]);
     if (contextBusy(row?.agent_state?.contextOperation) && !this.active.has(task.id)) {
@@ -87,20 +100,39 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     }
     const current = { ...task, ...row }, operation: Operation | undefined = row?.agent_state?.contextOperation;
     let model=await this.models.resolve(task.owner_id),modelError='';try{model=await this.models.require(task.owner_id,task.model,task.thinking_level,task.model_provider,task.id);}catch(error){modelError=(error as Error).message;}
-    const secrets = modelSecrets(model), window = row?.agent_state?.context?.contextWindow || model.options?.contextWindow || defaultContextWindow;
     const busy = contextBusy(operation), executing = ['queued','running','waiting'].includes(current.status);
+    const savedContext = row?.agent_state?.context;
+    // Live runs/maintenance retain their bound model capacity. Idle history
+    // follows current model settings rather than a previous fallback snapshot.
+    const secrets = modelSecrets(model), window =
+      ((executing || busy || modelError) && savedContext?.contextWindow) || model.options?.contextWindow || savedContext?.contextWindow || defaultContextWindow;
+    const savedTokens = savedContext?.tokens;
     const value: any = { operation:this.publicOperation(operation), busy, executing, readOnly:task.readOnly,
       model:{ name:task.model || model.model, provider:model.provider, contextWindow:window }, canCompact:false, version:null,
-      context:row?.agent_state?.context || null, history:[], reason:'',runtime:this.agent.runtimeDiagnostics(task.id) };
+      context:savedContext ? { ...savedContext, contextWindow:window, percent:typeof savedTokens === 'number' ? savedTokens / window * 100 : null } : null,
+      history:[], reason:'',runtime:this.agent.runtimeDiagnostics(task.id) };
     if (executing) {
       value.reason = '请等待任务结束或先停止，再手动压缩';
       value.history = (await this.db.rows("SELECT data,created FROM events WHERE task_id=$1 AND type='agent_compaction' ORDER BY id DESC LIMIT 10", [task.id])).map(event => ({...event.data, timestamp:event.created}));
       return value;
     }
     try {
-      const paths = await this.paths(current), snapshot = await readNativeContext(paths.source, window);
+      const effective=await this.compactionSettings(current,model);
+      const paths = await this.paths(current),info=await stat(paths.source,{bigint:true});
+      const identity=capacityIdentity(task.id,model);
+      const signature=JSON.stringify([String(info.ino),String(info.size),String(info.mtimeNs),String(info.ctimeNs),window,effective,identity]);
+      let cached=this.detailCache.get(paths.source);
+      if(cached?.signature!==signature){
+        const read=await readNativeContext(paths.source,window,effective,identity);
+        const after=await stat(paths.source,{bigint:true});if(after.mtimeNs!==info.mtimeNs||after.ctimeNs!==info.ctimeNs||after.size!==info.size)throw Error('原生会话正在变化，请稍后刷新');
+        cached={signature,value:{version:read.version,context:read.context,canCompact:read.canCompact,history:read.branch.filter(entry=>entry.type==='compaction').slice(-10).reverse()}};
+        this.detailCache.delete(paths.source);this.detailCache.set(paths.source,cached);
+        if(this.detailCache.size>24)this.detailCache.delete(this.detailCache.keys().next().value!);
+      }
+      const snapshot=cached.value;
       value.version = snapshot.version; value.context = snapshot.context;
-      value.history = snapshot.branch.filter(entry => entry.type === 'compaction').slice(-10).reverse().map(entry => ({
+      value.model.contextWindow=snapshot.context.contextWindow;
+      value.history = snapshot.history.map((entry:any) => ({
         ...publicCompaction(entry, secrets), entryId:entry.id, timestamp:entry.timestamp, success:true,
       }));
       value.reason = busy ? operation?.kind === 'tree' ? '正在切换会话节点' : '正在整理对话上下文' : modelError || (!snapshot.canCompact ? '对话尚短或已经压缩，无需再次整理' : task.readOnly ? '仅任务发起人可以压缩' : '');
@@ -134,7 +166,8 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.closing) throw new ConflictException('服务正在关闭，请稍后再试');
     if (task.project_id) await this.projects.get(task.owner_id, task.project_id, 'write');
     const configured = request.targetId && !request.summarize ? await this.models.resolve(task.owner_id) : await this.models.require(task.owner_id, task.model,task.thinking_level,task.model_provider,task.id);
-    const model = { ...configured, model: task.model || configured.model || 'unconfigured' }, window = model.options?.contextWindow || defaultContextWindow;
+    const model = { ...configured, model: request.targetId&&!request.summarize?configured.model||'unconfigured':task.model || configured.model || 'unconfigured' }, window = model.options?.contextWindow || defaultContextWindow;
+    const effective=await this.compactionSettings(task,model);
     const instructionHash = request.targetId ? contextHash(JSON.stringify([request.instructions, request.targetId, !!request.summarize])) : contextHash(request.instructions);
     const accepted = await this.db.transaction(async tx => {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [task.owner_id]);
@@ -146,14 +179,15 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       const row = (await tx.query('SELECT * FROM tasks WHERE id=$1 FOR UPDATE', [task.id])).rows[0];
       if (!row || ['queued','running','waiting'].includes(row.status)) throw new ConflictException('请先停止任务，等待本轮结束后再整理或切换上下文');
       await requireActiveWorkspace(tx, task.owner_id, row.workspace_id);
-      if (row.model !== task.model) throw new ConflictException('会话模型已变化，请刷新后重试');
+      if ((row.model||configured.model) !== (task.model||configured.model) || (row.model_provider||'zelos') !== (task.model_provider||'zelos')) throw new ConflictException('会话模型已变化，请刷新后重试');
       // Read the conversation override under its lock, without issuing a second
       // database connection from inside PGlite's transaction.
       const selectedModel = { ...model, options: { ...model.options!, thinkingLevel: row.thinking_level } };
       await requireContextIdle(tx, task.id);
       if ((await tx.query(`SELECT id FROM tasks WHERE owner_id=$1 AND ${contextBusySql}`, [task.owner_id])).rows.length || this.active.size >= this.config.concurrency)
         throw new ConflictException('已有上下文整理正在处理，请稍后再试');
-      const paths = await this.paths(row), snapshot = await readNativeContext(paths.source, window);
+      const paths = await this.paths(row), snapshot = await readNativeContext(paths.source, window,effective,capacityIdentity(task.id,model));
+      selectedModel.options.contextWindow=snapshot.context.contextWindow;
       if (snapshot.version !== request.version) throw new ConflictException('对话已变化，请刷新上下文后重试');
       if (request.targetId) {
         if ((await tx.query(pendingInputSql, [task.id])).rows.length) throw new ConflictException('还有未交付的补充要求，请先处理或撤回，再切换节点');
@@ -161,7 +195,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
         conversationTree(manager, []);
         if (!manager.getEntry(request.targetId)) throw new BadRequestException('所选会话节点不存在，请刷新会话树');
       } else if (!snapshot.canCompact) throw new BadRequestException('对话尚短或已经压缩，没有可整理的早期内容');
-      const operation: Operation = { ...(request.targetId ? { kind: 'tree' as const, targetId: request.targetId, summarize: !!request.summarize } : {}), id:request.idempotencyKey, version:snapshot.version, instructionHash, usageId:randomUUID(), status:'running', startedAt:new Date().toISOString(), model:model.model, provider:model.provider, contextWindow:window };
+      const operation: Operation = { ...(request.targetId ? { kind: 'tree' as const, targetId: request.targetId, summarize: !!request.summarize } : {}), id:request.idempotencyKey, version:snapshot.version, instructionHash, usageId:randomUUID(), status:'running', startedAt:new Date().toISOString(), model:model.model, provider:model.provider, contextWindow:snapshot.context.contextWindow };
       await this.save(tx, task.id, operation);
       return { operation, duplicate:false, task:row, model:selectedModel };
     });
@@ -199,6 +233,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
         if (!(await tx.query('SELECT id FROM conversation_views WHERE id=$1 AND task_id=$2', [operation.viewId, task.id])).rows.length) throw Error('缺少分支展示快照，不能完成切换');
         await tx.query("UPDATE tasks SET conversation_view_id=$2,status='completed',output='',error=NULL,file_ids='[]',agent_state='{}' WHERE id=$1", [task.id, operation.viewId]);
       }
+      if(operation.status==='completed'&&operation.selection)await tx.query('UPDATE tasks SET model=$2,model_provider=$3,thinking_level=$4 WHERE id=$1',[task.id,operation.selection.model,operation.selection.provider,operation.selection.thinkingLevel]);
       await this.save(tx, task.id, operation);
     });
   }
@@ -206,6 +241,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     operation.pricing = model.pricing;
     let session: AgentSession | undefined, stage: string | undefined, installed = false;
     let extensions:Awaited<ReturnType<AgentService['maintenanceExtensions']>>|undefined;
+    let borrowed:Awaited<ReturnType<AgentService['borrowMaintenance']>>,restoreStream:(()=>void)|undefined,unsubscribe:(()=>void)|undefined;
     const signal = active.controller.signal, secrets = modelSecrets(model);
     let updates = Promise.resolve(), updateError: unknown;
     const recovery = new AgentRecovery(text => redactModelSecrets(text, secrets), value => {
@@ -218,32 +254,43 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     const abort = () => operation.kind === 'tree' ? session?.abortBranchSummary() : session?.abortCompaction(); signal.addEventListener('abort',abort);
     try {
       signal.throwIfAborted();
-      await this.agent.releaseSession(task.id);
       const paths = await this.paths(task, operation.id); stage = paths.stage!;
       const before = await readNativeContext(paths.source, operation.contextWindow);
       if (before.version !== operation.version) throw Error('对话内容已变化，未执行本次上下文操作');
       await before.copyTo(stage);
-      const manager = SessionManager.open(stage, paths.directory, paths.directory);
-      const runtime = await createModelRuntime(model, paths.directory, model.options?.maxOutputTokens || 4096, signal);
-      extensions=await this.agent.maintenanceExtensions(task,signal,()=>session!,secrets,model,operation.id,runtime);
-      if(!runtime.getModel(sessionModelProvider(model),model.model))throw Error('所选模型已移除，请重新选择模型');
+      const cwd=taskWorkspaceRoot(this.config.dataDir,task);
+      const manager = SessionManager.open(stage, paths.directory, cwd);
+      borrowed=await this.agent.borrowMaintenance(task,manager,model,operation.id,signal);session=borrowed?.session;
+      const structural=operation.kind==='tree'&&!operation.summarize;
+      const runtime = session?.modelRuntime||await createModelRuntime(model, paths.directory, model.options?.maxOutputTokens || 4096, signal,true,structural);
+      if(!borrowed)extensions=await this.agent.maintenanceExtensions(task,signal,()=>session!,secrets,model,operation.id,runtime);
+      if(!structural&&!runtime.getModel(sessionModelProvider(model),model.model))throw Error('所选模型已移除，请重新选择模型');
       const user = await this.db.one('SELECT settings FROM users WHERE id=$1', [task.owner_id]);
       signal.throwIfAborted();
-      ({session} = await createAgentSession({cwd:paths.directory, agentDir:paths.directory, sessionManager:manager, modelRuntime:runtime,
+      if(!session)({session} = await createAgentSession({cwd, agentDir:paths.directory, sessionManager:manager, modelRuntime:runtime,
         model:runtime.getModel(sessionModelProvider(model),model.model)!, thinkingLevel:model.options?.reasoning ? model.options.thinkingLevel : 'off',
-        noTools:'all', tools:[], resourceLoader:{...emptyResources,getExtensions:()=>({extensions:extensions?.extensions||[],errors:[],runtime:createExtensionRuntime()})},
-        settingsManager:SettingsManager.inMemory({...nativeHarnessSettings(extensions?.harness||{}),cacheWarming:'off', ...conversationRuntimeSettings(agentPolicy(user?.settings?.agent), extensions?.harness, operation.contextWindow)}),
+        noTools:'all', tools:getCurrentTools(manager.buildSessionContext().messages).map((tool:any)=>tool.name), customTools:getCurrentTools(manager.buildSessionContext().messages).map((tool:any)=>({...tool,label:tool.name,execute:async()=>{throw Error('上下文维护期间不能执行工具');}})),resourceLoader:{...emptyResources,...extensions?.resources,getExtensions:()=>({extensions:[summaryPreparation(this.db,task.id),...(extensions?.extensions||[])],errors:[],runtime:createExtensionRuntime()})},
+        settingsManager:SettingsManager.inMemory({...nativeHarnessSettings(extensions?.harness||{}),cacheWarming:'off', ...conversationRuntimeSettings(agentPolicy(user?.settings?.agent), extensions?.harness, operation.contextWindow, runtime.getModel(sessionModelProvider(model),model.model)?.maxTokens)}),
       }));
       const summaryStream=session.agent.streamFunction;
+      restoreReportedCapacities(session,task.id,model);
+      applyReportedCapacity(session,operation.contextWindow);
+      restoreStream=()=>{session!.agent.streamFunction=summaryStream;};
       session.agent.streamFunction=async(selected,context,options)=>{
         operation.model=selected.id;operation.provider=selected.provider==='zelos'?model.provider:selected.provider;
         operation.pricing=selected.provider==='zelos'?model.pricing:resolveModelPricing({model:selected.id},selected);
-        return observeModelUsage(await summaryStream(selected,context,options),async message=>{
+        return streamSummary(async (target,input,request) => observeModelUsage(await summaryStream(target,input,request),async message=>{
           const provider=message.provider==='zelos'?model.provider:message.provider||selected.provider,modelId=message.model||selected.id;
           const call={id:operation.usageId+':'+(operation.modelCalls?.length||0),provider,model:modelId,pricing:message.provider==='zelos'?model.pricing:resolveModelPricing({model:modelId},runtime.getModel(message.provider,modelId)||selected),usage:message.usage};
           (operation.modelCalls||=[]).push(call);const snapshot=structuredClone(operation);
           updates=updates.then(()=>this.db.transaction(async tx=>{await this.usage.record(task.owner_id,task.id,call.usage,{...call,sql:tx,purpose:operation.kind==='tree'?'branch':'compaction'});await this.save(tx,task.id,snapshot);}));
           await updates;
+        }),selected,context,options,change=>{
+          if(change.contextWindow){
+            manager.appendCustomEntry('zelos:provider-capacity',{...capacityIdentity(task.id,model),provider:selected.provider,model:selected.id,contextWindow:change.contextWindow});
+            applyReportedCapacity(session!,change.contextWindow,selected);
+            if(session!.model?.id===selected.id&&session!.model.provider===selected.provider)operation.contextWindow=change.contextWindow;
+          }
         });
       };
       if(extensions){
@@ -256,7 +303,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
           uiContext:{...ui,notify:message=>{updates=updates.then(()=>extensions!.notify(message));}},onError:error=>{updates=updates.then(()=>extensions!.notify(error.error));}});
       }
       if (operation.kind !== 'tree') recordSessionModelSelection(session, manager);
-      session.subscribe(event => {
+      unsubscribe=session.subscribe(event => {
         if (event.type === 'compaction_start' && signal.aborted) session!.abortCompaction();
         recovery.observe(event, undefined, signal.aborted);
       });
@@ -271,7 +318,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
         // Branch summaries have retry events, but no compaction_end event.
         // Settle their recovery state when the native operation resolves.
         recovery.complete();
-        signal.throwIfAborted(); recordSessionModelSelection(session, manager);
+        signal.throwIfAborted(); if(!structural)recordSessionModelSelection(session, manager);
         // Pi's branch()/resetLeaf() alone changes only the in-memory pointer.
         // A native hidden anchor persists this position without rerunning tools.
         operation.entryId = manager.appendCustomEntry('zelos:branch-position', { operationId: operation.id, targetId: operation.targetId });
@@ -295,6 +342,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       const original = await readNativeContext(paths.source,operation.contextWindow);
       if (original.version !== operation.version) throw Error('操作期间原会话被修改，未覆盖原记录');
       signal.throwIfAborted(); active.canCancel = false;
+      if(!structural&&session.model)operation.selection={model:session.model.id,provider:session.model.provider,thinkingLevel:storedThinkingLevel(session.thinkingLevel,task.thinking_level)};
       // Persist enough to reconcile the file/DB commit window without calling
       // the model again. Once prepared, cancellation cannot undo installation.
       operation.status = 'prepared'; await this.finish(task,operation);
@@ -316,8 +364,9 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       await this.finish(task,operation);
     } finally {
       signal.removeEventListener('abort',abort);
+      unsubscribe?.();restoreStream?.();
       try{if(session&&extensions)await session.extensionRunner.emit({type:'session_shutdown',reason:'quit'});await updates;}
-      finally{try{session?.dispose();await extensions?.close();}finally{
+      finally{try{if(borrowed)await borrowed.release(installed);else session?.dispose();await extensions?.close();}finally{
         // Recovery only reconciles the installed source; it never installs a stage.
         if (stage) await unlink(stage).catch(error => { if(error.code !== 'ENOENT') console.error('Context stage cleanup:',error.code); });
       }}

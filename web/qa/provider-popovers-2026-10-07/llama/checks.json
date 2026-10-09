@@ -3,7 +3,7 @@
     "Advanced model settings persist the actual transport, idle timeout, tool set, Codemode and per-model thinking preferences.",
     "The UI connects through the real llama router adapter, lists models, shows load progress and cancels the actual operation.",
     "Connection and cancelled operation survive reload; narrow dark settings have no horizontal overflow.",
-    "Personal package inheritance is visible in the real plugin screen."
+    "Account packages remain available in the plugin screen."
   ],
   "errors": []
 }

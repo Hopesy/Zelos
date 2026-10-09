@@ -35,7 +35,7 @@ test('vision sends bounded images and image tool results through the native Pi p
     await t.test('attachment and view_image both reach the provider, diagnostics exclude base64',async()=>{
       const configured=await configure();assert.equal(configured.json().options.vision,true);const done=await run();assert.equal(done.status,'completed',done.error);
       const imageParts=requests[0].messages.flatMap(m=>Array.isArray(m.content)?m.content:[]).filter(c=>c.type==='image_url');assert.equal(imageParts.length,1);
-      const encoded=imageParts[0].image_url.url.split(',')[1],decoded=await loadImage(Buffer.from(encoded,'base64'));assert.equal(decoded.width,1568);
+      const encoded=imageParts[0].image_url.url.split(',')[1],decoded=await loadImage(Buffer.from(encoded,'base64'));assert.equal(decoded.width,1800,'unknown models retain original pixels until native model limits require resizing');assert.match(imageParts[0].image_url.url,/^data:image\/png/);
       assert.ok(requests.slice(1).some(r=>r.messages.flatMap(m=>Array.isArray(m.content)?m.content:[]).filter(c=>c.type==='image_url').length>=2));
       assert.ok(!JSON.stringify(done.events).includes(encoded.slice(100,250)));
       assert.ok(done.events.some(e=>e.type==='tool_end'&&e.data.name==='view_image'&&e.data.output.text.includes('图片数据不写入执行日志')));

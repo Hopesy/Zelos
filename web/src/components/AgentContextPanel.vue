@@ -20,7 +20,7 @@ let generation=0, scope=0, timer:ReturnType<typeof setTimeout>|undefined, finger
 const active = (operation?:Operation|null) => ['running','prepared','cancelling'].includes(operation?.status || '');
 const busy = computed(() => !!value.value?.busy || active(props.operation));
 const context = computed(() => value.value?.context || props.context);
-const used = computed(() => context.value?.tokens ?? context.value?.estimatedTokens ?? null);
+const used = computed(() => context.value?.tokens ?? null);
 const capacity = computed(() => context.value?.contextWindow || value.value?.model.contextWindow || null);
 const estimated = computed(() => context.value?.estimated || (context.value?.tokens == null && used.value != null));
 const percent = computed(() => used.value != null && capacity.value ? Math.round(used.value / capacity.value * 1000) / 10 : null);
@@ -53,10 +53,12 @@ async function load() {
 }
 watch(busy,flag=>emit('busy',flag),{immediate:true});
 watch([() => props.taskId, () => zelos.user?.id],()=>{ generation++;scope++;clearTimeout(timer);value.value=undefined;open.value=false;error.value='';sending.value=false;cancelling.value=false;fingerprint='';requestId=''; });
-watch(() => [props.refreshKey,props.taskId,props.operation?.status],()=>{ if(open.value || busy.value) void load(); },{immediate:true});
+watch(() => [props.refreshKey,props.taskId,props.operation?.status,zelos.modelConfig.options.contextWindow,zelos.modelConfig.options.contextWindowMode],()=>{ void load(); },{immediate:true});
 onBeforeUnmount(()=>{generation++;scope++;clearTimeout(timer);});
 watch(open, flag => { if (flag) { error.value='';void load(); } else poll(); });
-watch(() => props.context, next => { if (next && value.value) value.value.context = next; });
+// Idle history may carry an old capacity snapshot; keep the freshly resolved
+// server value. Live execution events remain authoritative while streaming.
+watch(() => props.context, next => { if (next && value.value?.executing) value.value.context = next; });
 async function compact(instructions = '') {
   if(!value.value?.canCompact || !value.value.version || sending.value || props.readOnly) return;
   const current=scope,id=props.taskId,version=value.value.version;

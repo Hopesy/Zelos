@@ -30,7 +30,8 @@ export async function nativeModel(config: Pick<ModelConfig, 'model' | 'provider'
 export async function resolveModelCapabilities(config: ModelConfig, accountModel?:ReturnType<ModelRuntime['getModel']>): Promise<ModelConfig> {
   const options = resolveModelOptions(config.options);
   const native = accountModel || await nativeModel(config);
+  const discovered = config.accountProvider ? undefined : config.modelSpecifications?.[config.model];
   return { ...config, ...(config.accountProvider && native ? { provider: native.api as ModelConfig['provider'], baseUrl:native.baseUrl } : {}), pricing: resolveModelPricing({ ...config, options }, native), options: { ...options,
-    contextWindow: options.contextWindowMode === 'custom' ? options.contextWindow : native?.contextWindow || defaultContextWindow,
+    contextWindow: options.contextWindowMode === 'custom' ? options.contextWindow : discovered?.contextWindow || native?.contextWindow || defaultContextWindow,
   } };
 }

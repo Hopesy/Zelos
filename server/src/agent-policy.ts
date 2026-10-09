@@ -13,15 +13,23 @@ export function agentPolicy(value: unknown): AgentPolicy {
   return parsed.success ? parsed.data : agentPolicySchema.parse({});
 }
 
-export const defaultContextWindow = 128_000;
+export const defaultContextWindow = 1_000_000;
+// Start with Pi's defaults; reserve more for large-output reasoning models.
+// The same preparation settings are used by automatic and manual compaction.
+export const contextSettings = (window = defaultContextWindow, maxOutputTokens = 16384) => ({
+  enabled: true,
+  // Reasoning shares the output ceiling. Leave room for a complete summary,
+  // without reserving a giant completion that crowds out an existing history.
+  reserveTokens: Math.min(Math.max(16384, Math.min(maxOutputTokens, 65536)), Math.floor(window / 4)),
+  keepRecentTokens: Math.min(20000, Math.floor(window / 3)),
+});
 /** Conversation preferences are authoritative, including when old model or
  * workspace settings still contain overrides. Advanced settings only tune
  * transport/backoff and retention; they cannot turn a user preference on. */
-export function conversationRuntimeSettings(policy: AgentPolicy, harness: HarnessSettings = {}, window = defaultContextWindow) {
+export function conversationRuntimeSettings(policy: AgentPolicy, harness: HarnessSettings = {}, window = defaultContextWindow, maxOutputTokens?: number) {
   return {
     compaction: {
-      reserveTokens: Math.min(8192, Math.floor(window / 4)),
-      keepRecentTokens: Math.min(12000, Math.floor(window / 3)),
+      ...contextSettings(window, maxOutputTokens),
       ...harness.compaction,
       enabled: policy.autoCompact,
     },
@@ -67,10 +75,10 @@ export type ModelOptions = z.infer<typeof modelOptionsSchema>;
 export const defaultModelOptions = modelOptionsSchema.parse({});
 export function resolveModelOptions(value?: Partial<ModelOptions>): ModelOptions {
   const options = { ...defaultModelOptions, ...value };
-  // Preserve existing explicit capacities. The former 1M default was written
-  // to every configuration, so it migrates to catalog-based automatic sizing.
+  // Preserve explicit custom capacities. Legacy defaults without a mode use
+  // catalog-based automatic sizing, including the former 128k fallback.
   const contextWindowMode = value?.contextWindowMode ||
-    (value?.contextWindow && ![defaultContextWindow, 1_000_000].includes(value.contextWindow) ? 'custom' : 'auto');
+    (value?.contextWindow && ![128_000, 1_000_000].includes(value.contextWindow) ? 'custom' : 'auto');
   // Retired Off/Minimal settings follow the new default instead of displaying
   // High in the picker while sending a different level to the provider.
   const level = thinkingLevelSchema.safeParse(options.thinkingLevel);

@@ -15,6 +15,7 @@ import {portableTheme,renderComponent,presentMessage,presentEntry,clearToolPrese
 import {sendWire,WireReceiver,assertEventData} from './plugin-wire.mjs';
 import {pluginCapabilities} from './plugin-capabilities-worker.mjs';
 import {installPackage,packageLocalRoot} from './plugin-install-worker.mjs';
+import {trackMutation} from './plugin-mutations.mjs';
 // The loader is internal in Pi 1.0.2. Resolve it against the pinned installed
 // SDK, exactly as the native tool path adapter does, never a second SDK copy.
 const sdkDirectory=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
@@ -27,7 +28,7 @@ const receiver=new WireReceiver(process.env.ZELOS_PLUGIN_WIRE_DIR);delete proces
 // RPC input pipe can stall npm on Windows, and must never consume host frames.
 takeOverStdout();
 const scope=new AsyncLocalStorage(),replies=new Map(),callbacks=new Map(),controllers=new Map(),lifetimes=new Map();let loaded,root,agentDir,registrations,packages=[];
-const host=(method,args=[])=>{const current=scope.getStore();if(!current?.active||current.lifetime?.valid===false)throw Error('插件操作没有活动会话');if(method.startsWith('pi.')&&(current.replacement||current.stale))throw Error('旧 pi 已失效，请使用 withSession 提供的新 ctx');const id=randomUUID(),promise=new Promise((resolve,reject)=>{replies.set(id,{resolve,reject});send({type:'host',callId:current.callId,contextKey:current.snapshot.sessionId,id,method,args});});if(!current.completed)current.effects.push(promise.then(()=>{},()=>{}));return promise;};
+const host=(method,args=[],detached=false)=>{const current=scope.getStore();if(!current?.active||current.lifetime?.valid===false)throw Error('插件操作没有活动会话');if(method.startsWith('pi.')&&(current.replacement||current.stale))throw Error('旧 pi 已失效，请使用 withSession 提供的新 ctx');const id=randomUUID(),promise=new Promise((resolve,reject)=>{replies.set(id,{resolve,reject});send({type:'host',callId:current.callId,contextKey:current.snapshot.sessionId,id,method,args});});if(!current.completed&&!detached)current.effects.push(promise.then(()=>{},()=>{}));return promise;};
 const nativeFetch=globalThis.fetch;
 const defer=(method,args=[])=>{const promise=host(method,args);if(!scope.getStore().completed)scope.getStore().effects.push(promise);promise.catch(()=>{});};
 const unsupported=name=>()=>{throw Error(`桌面扩展不支持 ${name}；请查看插件的运行兼容报告`);};
@@ -112,7 +113,7 @@ function context(snapshot={}){
  for(const name of ['stream','streamSimple'])registry[name]=(model,input,options)=>pluginEventStream(update=>requestModel(name,model,input,options,update));
  for(const name of ['sendUserMessage','sendMessage'])ctx[name]=(...args)=>host('ctx.'+name,args);
  ctx.executeTool=async(name,args,options={})=>{options.signal?.throwIfAborted();const id=randomUUID();if(options.onUpdate)callbacks.set(id,value=>{scope.getStore().parentCallId=owner.callId;return options.onUpdate(value);});const abort=()=>defer('ctx.cancelTool',[id]);options.signal?.addEventListener('abort',abort,{once:true});try{return await host('ctx.executeTool',[name,args,{callId:id,...(options.onUpdate?{onUpdate:{callback:id}}:{})}]);}finally{options.signal?.removeEventListener('abort',abort);callbacks.delete(id);}};
- ctx.compact=(options={})=>{const promise=host('ctx.compact',[{customInstructions:options.customInstructions}]).then(result=>options.onComplete?.(result),error=>{if(options.onError)return options.onError(error);throw error;});scope.getStore().effects.push(promise);promise.catch(()=>{});};
+ ctx.compact=(options={})=>{host('ctx.compact',[{customInstructions:options.customInstructions}],true).then(result=>options.onComplete?.(result),error=>options.onError?.(error)).catch(error=>process.stderr.write(String(error.message)));};
  for(const name of ['newSession','fork','switchSession'])ctx[name]=async(...args)=>{
   const index=name==='newSession'?0:1,options={...(args[index]||{})};
   const ids=[];for(const key of ['withSession','setup'])if(typeof options[key]==='function'){const id=randomUUID();callbacks.set(id,options[key]);ids.push(id);options[key]={callback:id};}
@@ -231,9 +232,10 @@ async function perform(message){
  }
  if(!loaded)throw Error('插件尚未加载');const extension=loaded.extensions[message.extension];if(!extension)throw Error('插件不存在');scope.getStore().extension=extension.path;const ctx=context(message.snapshot);
  if(message.type==='shortcut'){const shortcut=extension.shortcuts.get(message.name);if(!shortcut)throw Error('插件快捷操作已移除');return shortcut.handler(ctx);}
- if(message.type==='event'){if(message.event.signal!==undefined)message.event.signal=ctx.signal;let result;for(const handler of (message.handler===undefined?extension.handlers.get(message.name)||[]:[extension.handlers.get(message.name)?.[message.handler]].filter(Boolean))){const value=await handler(message.event,ctx);if(value!==undefined)result=value;}
+ if(message.type==='event'){const lineage=trackMutation(message.event);if(message.event.signal!==undefined)message.event.signal=ctx.signal;let result;for(const handler of (message.handler===undefined?extension.handlers.get(message.name)||[]:[extension.handlers.get(message.name)?.[message.handler]].filter(Boolean))){const value=await handler(message.event,ctx);if(value!==undefined)result=value;}
   if(message.name==='user_bash'&&result?.operations){const id=randomUUID(),parent=scope.getStore().callId,exec=result.operations.exec.bind(result.operations);callbacks.set(id,(...args)=>{scope.getStore().parentCallId=parent;return exec(...args);});result={operations:{callback:id}};}
-  return {result,...(message.name==='resources_discover'&&result?{resources:await discoveredResources(extension,result)}:{}),mutation:message.name==='tool_call'?{input:message.event.input}:['context','context_with_system'].includes(message.name)?{messages:message.event.messages}:message.name==='before_agent_start'?{systemPromptOptions:message.event.systemPromptOptions}:['turn_end','agent_before_settle'].includes(message.name)?{entries:message.event.entries}:message.name==='before_provider_headers'?{headers:message.event.headers}:message.name==='before_provider_request'?{payload:message.event.payload}:undefined};}
+  const mutation=message.name==='tool_call'?{input:message.event.input}:['context','context_with_system'].includes(message.name)?{messages:message.event.messages}:message.name==='before_agent_start'?{systemPromptOptions:message.event.systemPromptOptions}:['turn_end','agent_before_settle'].includes(message.name)?{entries:message.event.entries}:message.name==='before_provider_headers'?{headers:message.event.headers}:message.name==='before_provider_request'?{payload:message.event.payload}:undefined;
+  return {result,resultLineage:lineage(result),mutation,mutationLineage:lineage(mutation),...(message.name==='resources_discover'&&result?{resources:await discoveredResources(extension,result)}:{})};}
  if(message.type==='prepare'){const definition=extension.tools.get(message.name)?.definition;if(!definition)throw Error('插件工具已移除');
   if(message.hook==='arguments')return definition.prepareArguments?definition.prepareArguments(message.args):message.args;
   const loadout=message.loadout;return definition.prepareLoadout?.({...loadout,getExposure:name=>loadout.exposures[name]||'direct',getNamespace:name=>loadout.namespaces[name]});}

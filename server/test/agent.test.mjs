@@ -21,6 +21,24 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
   const remote = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     const input = JSON.parse(raw); seen.push(input); const n = ++count;
+    if (mode.startsWith('context-')) {
+      const summary = !input.tools?.length;
+      const outputCap = input.max_completion_tokens ?? input.max_tokens;
+      if (summary && (mode === 'context-summary-fail' || mode === 'context-summary-grow' && outputCap < 16384 || outputCap < 8192)) {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.end(`data: ${JSON.stringify({id:'incomplete-summary',object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',reasoning_content:'unfinished summary reasoning'},finish_reason:'length'}],usage:{prompt_tokens:12000,completion_tokens:outputCap,total_tokens:12000+outputCap}})}\n\ndata: [DONE]\n\n`);return;
+      }
+      if (summary) { send(res,{role:'assistant',content:'## Goal\nRecover the context test.\n## Progress\nls already completed; do not repeat it.\n## Next Steps\nAnswer CONTEXT_RECOVERED.'});return; }
+      if (n === 1) { send(res,{...callTool('ls',{},'context-list-once'),content:'Persisted context evidence. '.repeat(7000)},mode==='context-threshold'?990000:40);return; }
+      if (n === 2 && mode !== 'context-threshold') {
+        if (mode === 'context-length') {
+          res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+          res.end(`data: ${JSON.stringify({id:'context-length',object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',reasoning_content:'context capacity reached'},finish_reason:'length'}],usage:{prompt_tokens:1042531,completion_tokens:6045,total_tokens:1048576}})}\n\ndata: [DONE]\n\n`);return;
+        }
+        res.writeHead(400, {'Content-Type':'application/json'});res.end(JSON.stringify({error:{message:"This model's maximum context length is 1048576 tokens. However, you requested 1049875 tokens. Please reduce the length of the messages or completion."}}));return;
+      }
+      send(res,{role:'assistant',content:'CONTEXT_RECOVERED'});return;
+    }
     if (['retry', 'retry-cancel', 'retry-fail'].includes(mode) && (n === 1 || mode === 'retry-fail')) { res.writeHead(503); res.end(JSON.stringify({ error: { message: 'temporarily overloaded fixture-agent-key' } })); return; }
     if (mode === 'partial-retry' && n === 1) {
       res.writeHead(200, {'Content-Type':'text/event-stream'});
@@ -45,8 +63,12 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       if (n > 4) mode = '';
       return;
     }
-    if (mode === 'compaction-queue' || mode === 'compaction-cancel') {
-      if (!input.tools?.length) { held = () => send(res, {role:'assistant',content:'## Goal\nContinue after compaction.\n## Next Steps\nProcess queued inputs.'}); res.on('close', () => { held = undefined; }); return; }
+    if (mode === 'compaction-queue' || mode === 'compaction-cancel' || mode === 'compaction-fail-queue') {
+      if(!input.tools?.length&&mode==='compaction-fail-queue'&&n>2){res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message:'fixture summary unavailable'}}));return;}
+      if (!input.tools?.length) { held = () => {
+        if(mode==='compaction-fail-queue'){res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message:'fixture summary unavailable'}}));}
+        else send(res, {role:'assistant',content:'## Goal\nContinue after compaction.\n## Next Steps\nProcess queued inputs.'});
+      }; res.on('close', () => { held = undefined; }); return; }
       send(res, {role:'assistant',content:n === 1 ? '详细上下文。'.repeat(2500) : '已处理压缩期间的补充'}, n === 1 ? 6900 : 40); return;
     }
     if (mode === 'verify' || mode === 'resume') {
@@ -190,6 +212,10 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       assert.equal(done.events.filter(e => e.type === 'tool_start' && e.data.name === 'write').length, 1);
       const row = await app.get(Database).one('SELECT session_path FROM tasks WHERE id=$1', [id]);
       assert.match(await readFile(row.session_path, 'utf8'), /persistent-write-id/);
+      const latestUser=seen.at(-1).messages.find(message=>message.role==='user'&&JSON.stringify(message.content).includes('继续完成尚未完成的工作。'));
+      assert.ok(latestUser);
+      assert.doesNotMatch(JSON.stringify(latestUser),/原要求：|已保存步骤：|工具回执（/,'resume reuses native history and fresh checkpoints');
+      assert.ok(JSON.stringify(latestUser).length<300,'continuation is a short instruction');
     });
     await t.test('missing completion checks cannot silently mark a tool task complete', async () => {
       const done = await wait(await start('unverified')); assert.equal(done.status, 'blocked'); assert.match(done.error, /核验/);
@@ -205,6 +231,35 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       assert.equal('maxTurns' in done.agent_state.policy, false); assert.equal('maxTools' in done.agent_state.policy, false);
       await api('PATCH', '/settings', { agent: { autoCompact: true } });
     });
+    for (const scenario of ['context-threshold','context-overflow','context-length','context-summary-grow','context-summary-fail']) {
+      await t.test(`${scenario}: native compaction preserves completed tools and settles honestly`, async () => {
+        const done=await wait(await start(scenario));
+        const summaries=seen.filter(request=>!request.tools?.length);
+        assert.ok(summaries.length>0,'Pi generated a summary');
+        assert.ok(summaries.every(request=>(request.max_completion_tokens??request.max_tokens)>=8192),'summary is not capped by the stale 4K custom input');
+        assert.ok(seen.filter(request=>request.tools?.length).every(request=>(request.max_completion_tokens??request.max_tokens)>0),'preserve native per-request context protection');
+        assert.equal(done.events.filter(event=>event.type==='tool_end'&&event.data.name==='ls').length,1,'completed tool is not replayed');
+        const row=await app.get(Database).one('SELECT session_path FROM tasks WHERE id=$1',[done.id]);
+        const native=await readFile(row.session_path,'utf8');
+        const billable=await app.get(Database).one('SELECT count(*)::int AS count FROM usage_entries WHERE resource_id=$1',[done.id]);
+        assert.equal(billable.count,seen.length,'responses and every summary attempt bill exactly once');
+        assert.match(native,/Persisted context evidence/,'original history is retained');
+        if(scenario==='context-summary-fail') {
+          assert.equal(done.status,'failed');assert.equal(done.agent_state.recovery.status,'failed');
+          assert.match(done.agent_state.recovery.error,/summary is incomplete/);
+          assert.doesNotMatch(native,/"type":"compaction"/,'never install an incomplete summary');
+        } else {
+          assert.equal(done.status,'completed',done.error);assert.ok(done.agent_state.compactions>=1);
+          assert.equal(done.agent_state.responseIncomplete,false);
+          assert.ok(done.messages.some(message=>message.content==='CONTEXT_RECOVERED'));
+          assert.match(native,/"type":"compaction"/);
+          assert.match(JSON.stringify(seen.at(-1).messages),/ls already completed/);
+          if(scenario==='context-threshold')assert.equal(seen[1].tools,undefined,'compaction happens before the next tool-loop request');
+          else assert.ok(done.events.some(event=>event.type==='agent_compaction'&&event.data.reason==='overflow'&&event.data.success));
+          if(scenario==='context-summary-grow')assert.ok(done.events.some(event=>event.type==='agent_summary_retry'&&event.data.reason==='length'),'summary recovers without rerunning the task');
+        }
+      });
+    }
     await t.test('Pi compacts high usage context and persists a summary before continuing', async () => {
       await api('POST', '/models', { provider: 'openai-completions', model: 'fixture', baseUrl: process.env.AGENT_BASE_URL, apiKey: '', options: { contextWindow: 8192, maxOutputTokens: 1024 } });
       const id = await start('compaction'), done = await wait(id); assert.equal(done.status, 'completed', done.error);
@@ -241,6 +296,15 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       await api('POST', `/tasks/${id}/cancel`);
       const done = await wait(id); assert.equal(done.status, 'cancelled'); assert.equal(done.agent_state.recovery.status, 'cancelled');
       assert.equal(done.agent_state.compactions, 0); assert.doesNotMatch(await readFile(row.session_path, 'utf8'), /"type":"compaction"/);
+    });
+    await t.test('failed threshold maintenance keeps a successful answer valid and delivers queued input',async()=>{
+      const id=await start('compaction-fail-queue');await wait(id,()=>!!held);
+      const key=randomUUID();await api('POST',`/tasks/${id}/steer`,{prompt:'PENDING_AFTER_FAILED_SUMMARY',mode:'followUp',idempotencyKey:key});
+      held();const done=await wait(id);assert.equal(done.status,'completed',done.error);assert.equal(done.agent_state.contextRecoveryFailed,false);
+      const calls=count;await delay(400);assert.equal(count,calls,'settled input is not requeued');
+      assert.equal(done.events.filter(event=>event.type==='input_delivered'&&event.data.key===key).length,1);
+      assert.match(JSON.stringify(seen.at(-1)),/PENDING_AFTER_FAILED_SUMMARY/);
+      assert.ok(done.events.some(event=>event.type==='agent_compaction'&&!event.data.success));
     });
     await t.test('usage above former token budgets preserves tool execution, final answers and accounting', async () => {
       const settings = await api('PATCH','/settings',{agent:{maxTokens:1000,autoCompact:false}});

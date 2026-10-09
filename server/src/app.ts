@@ -72,9 +72,17 @@ import {LlamaModels} from './llama-models.js';
 import {LlamaModelsController} from './llama-models-api.js';
 import {CodemodeOutputs} from './codemode-outputs.js';
 import {CodemodeOutputsController} from './codemode-outputs-api.js';
+import { AssistantStore } from './assistant-store.js';
+import { AssistantController } from './assistant.js';
+import { TaskAttempts } from './task-attempts.js';
+import {AssistantBrowser,AssistantBrowserController} from './assistant-browser.js';
+import {AssistantSubscriptions,AssistantSubscriptionsController} from './assistant-subscriptions.js';
 
 @Module({
   controllers: [
+    AssistantBrowserController,
+    AssistantSubscriptionsController,
+    AssistantController,
     CodemodeOutputsController,
     LlamaModelsController,
     PluginPackagesController,
@@ -104,6 +112,10 @@ import {CodemodeOutputsController} from './codemode-outputs-api.js';
     MemorySuggestionsController,
   ],
   providers: [
+    AssistantBrowser,
+    AssistantSubscriptions,
+    TaskAttempts,
+    AssistantStore,
     CodemodeOutputs,
     LlamaModels,
     PluginPackages,
@@ -163,7 +175,7 @@ export async function createApp(quiet = false) {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     adapter,
-    { logger: quiet ? false : ["log", "warn", "error"] },
+    { logger: quiet ? false : ["log", "warn", "error"],rawBody:true },
   );
   const config = app.get(Config),
     server = adapter.getInstance();

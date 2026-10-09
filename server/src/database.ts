@@ -12,6 +12,13 @@ import { Config } from "./config.js";
 import { extensionsSchema } from "./extensions-schema.js";
 import { mcpSchema } from "./mcp-schema.js";
 import { finishDataMigration } from './data-migration.js';
+import { assistantSchema } from './assistant-schema.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+export type ExecutionFence = { id: string; taskId: string; owner: string; epoch: number };
+export class ExecutionLeaseLost extends Error {
+  constructor() { super('执行已失去运行资格，进度将由恢复流程核对'); }
+}
 
 export interface Sql {
   query(sql: string, params?: any[]): Promise<{ rows: any[] }>;
@@ -130,6 +137,28 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
   private local?: PGlite;
   private release?: () => Promise<void>;
   private lease?: PoolClient;
+  private execution = new AsyncLocalStorage<ExecutionFence | undefined>();
+  private executionTransaction = new AsyncLocalStorage<{sql:Sql;active:boolean;fence:string}>();
+  private currentTransaction() {
+    const transaction=this.executionTransaction.getStore();
+    return transaction?.active&&transaction.fence===this.execution.getStore()?.id?transaction.sql:undefined;
+  }
+  withExecution<T>(fence: ExecutionFence, work: () => Promise<T>) { return this.execution.run(fence, work); }
+  bindExecution<F extends (...args:any[])=>any>(work:F):F {
+    const fence=this.execution.getStore();
+    return ((...args:any[])=>this.executionTransaction.exit(()=>this.execution.run(fence,()=>work(...args)))) as F;
+  }
+  withoutExecution<T>(work: () => Promise<T>) { return this.execution.run(undefined, work); }
+  private async checkExecution(tx: Sql, fence: ExecutionFence, finishing=false) {
+    // Use the same lock order as user actions. Every execution transaction is
+    // fenced, including writes through injected file/usage/extension services.
+    await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [fence.owner]);
+    const valid = await tx.query(`SELECT a.id FROM task_attempts a JOIN tasks t ON t.id=a.task_id
+      WHERE a.id=$1 AND a.task_id=$2 AND a.epoch=$3 AND t.execution_epoch=a.epoch
+      AND (a.state='active' OR $4 AND a.state='finished') AND a.lease_until>clock_timestamp()`, [fence.id,fence.taskId,fence.epoch,finishing]);
+    if (!valid.rows.length) throw new ExecutionLeaseLost();
+  }
+  async assertExecution() { if(this.execution.getStore()) await this.transaction(async()=>{}); }
   constructor(@Inject(Config) readonly config: Config) {}
   async onModuleInit() {
     this.release = await lockfile
@@ -157,8 +186,15 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
         if (!result.rows[0].acquired)
           throw new Error("数据库正在被另一个 Zelos 应用或备份程序使用");
       } else this.local = new PGlite(resolve(this.config.dataDir, "postgres"));
-      if (this.pg) await this.pg.query(schema + extensionsSchema + mcpSchema);
-      else await this.local!.exec(schema + extensionsSchema + mcpSchema);
+      const guard=await this.one("SELECT to_regclass('public.harness_schema') AS name");
+      if(guard?.name){
+        const version=await this.one('SELECT version FROM harness_schema WHERE id=1');
+        if(Number(version?.version)>1)throw new Error('数据库由更新版本的 Zelos 创建，当前版本不能写入；请使用匹配版本或恢复升级前备份');
+      }
+      if (this.pg) await this.pg.query(schema + extensionsSchema + mcpSchema + assistantSchema);
+      else await this.local!.exec(schema + extensionsSchema + mcpSchema + assistantSchema);
+      await this.query('CREATE TABLE IF NOT EXISTS harness_schema (id integer PRIMARY KEY CHECK(id=1),version integer NOT NULL)');
+      await this.query('INSERT INTO harness_schema(id,version) VALUES(1,1) ON CONFLICT(id) DO NOTHING');
       await finishDataMigration(this);
     } catch (error) {
       await this.onApplicationShutdown();
@@ -166,6 +202,13 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
     }
   }
   async query(sql: string, params: any[] = []): Promise<{ rows: any[] }> {
+    const current=this.currentTransaction();
+    if(current)return current.query(sql,params);
+    // Host SQL is trusted. Plain reads need no ownership lock; fencing the
+    // thousands of SDK catalog reads would starve heartbeat and user actions.
+    // CTEs, writes and locking reads still go through the guarded transaction.
+    const plainRead=/^\s*SELECT\b/i.test(sql)&&! /\b(FOR\s+(UPDATE|SHARE)|INTO|nextval|setval)\b/i.test(sql);
+    if (this.execution.getStore()&&!plainRead) return this.transaction(tx=>tx.query(sql,params));
     return this.pg
       ? this.pg.query(sql, params)
       : this.local!.query(sql, params);
@@ -177,11 +220,23 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
     return (await this.rows<T>(sql, params))[0];
   }
   async transaction<T>(callback: (sql: Sql) => Promise<T>): Promise<T> {
-    if (this.local) return this.local.transaction((tx) => callback(tx));
+    const fence=this.execution.getStore();
+    const current=this.currentTransaction();
+    if(current)return callback(current);
+    const guarded=async(tx:Sql)=>{
+      if(fence)await this.checkExecution(tx,fence);
+      const context={sql:tx,active:true,fence:fence?.id||''};
+      let value:T;
+      try{value=fence?await this.executionTransaction.run(context,()=>callback(tx)):await callback(tx);}
+      finally{context.active=false;}
+      if(fence)await this.checkExecution(tx,fence,true);
+      return value;
+    };
+    if (this.local) return this.local.transaction((tx) => guarded(tx));
     const client = await this.pg!.connect();
     try {
       await client.query("BEGIN");
-      const result = await callback(client);
+      const result = await guarded(client);
       await client.query("COMMIT");
       return result;
     } catch (error) {

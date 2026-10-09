@@ -202,6 +202,8 @@ test('official MCP OAuth: browser callback, PKCE, encrypted grants, refresh, log
       cloud=ok(await api('PATCH',path,{version:cloud.version,toolExposure:{echo:'direct'}}));assert.equal((await call(cloud)).content[0].text,'ok');
     });
     if (process.env.MCP_OAUTH_UI === '1') {
+      ok(await api('DELETE', `/mcp/${cloud.id}/oauth`));
+      cloud = ok(await api('GET', '/mcp')).find(row => row.id === cloud.id);
       let stop; const stopped = new Promise(done => stop = done);
       const control = createServer((req, res) => {
         if (req.url === '/__fixture') { res.writeHead(302, { 'Set-Cookie': cookie + '; Path=/; HttpOnly; SameSite=Strict', location: appOrigin + '/#/settings/mcp' }); res.end(); }

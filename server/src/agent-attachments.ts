@@ -18,7 +18,7 @@ export function checkAttachmentTarget(file: any, workspaceId: string | null | un
 /** Initial and queued messages use the same routing and bounded image decoder.
  * Only explicitly selected images are sent; other workspace files remain paths. */
 export function attachmentPreparer(files: FilesService, devices: DeviceExecution, task: any,
-  root: string, desktop: boolean, vision: boolean, signal: AbortSignal, settings?:()=>{autoResize?:boolean;blockImages?:boolean}|undefined) {
+  root: string, desktop: boolean, vision: boolean|(()=>boolean), signal: AbortSignal, settings?:()=>{autoResize?:boolean;blockImages?:boolean}|undefined) {
   return async (ids: string[], visualIds = ids, materialize = true): Promise<PreparedInput> => {
     const paths: string[] = [], names: string[] = [], images: PreparedInput['images'] = [];
     for (const id of new Set(ids)) {
@@ -42,8 +42,8 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
         if (materialize) await copyFile(file.path, await workspacePath(root, path));
       }
       paths.push(path);
-      if (vision && !settings?.()?.blockImages && visualIds.includes(id) && isVisionImage(file.name)) {
-        const prepared = await visionImage(file.device_id ? await files.bytes(task.owner_id, id, signal) : file.path, signal,settings?.());
+      if ((typeof vision==='function'?vision():vision) && !settings?.()?.blockImages && visualIds.includes(id) && isVisionImage(file.name)) {
+        const prepared = await visionImage(file.device_id ? await files.bytes(task.owner_id, id, signal) : file.path, signal,{preserve:true});
         images.push(prepared.image);
         if(images.reduce((bytes,image)=>bytes+image.data.length,0)>64*1024*1024)throw Error('本次图片解码后超过 48 MiB，请启用自动缩放或分批发送；文件本身仍可通过读取工具使用');
         names.push(`${path}（发送尺寸 ${prepared.width}×${prepared.height}${/\.gif$/i.test(file.name)?'，GIF 首帧':''}）`);

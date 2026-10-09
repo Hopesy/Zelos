@@ -27,14 +27,18 @@ export class AgentRecovery {
     } else if (event.type === 'compaction_start') {
       next = begin('compaction'); next.reason = event.reason;
       if (event.reason === 'overflow' && failedMessageId) next.messageIds.push(failedMessageId);
-    } else if (event.type === 'turn_start' && active(previous) && previous!.kind === 'retry' ||
-      event.type === 'summarization_retry_attempt_start' && active(previous)) {
+    } else if(event.type==='summarization_retry_attempt_start'){
+      const kind=event.source==='branchSummary'?'branch':'compaction';this.summaryKind=kind;
+      next={...begin(kind),status:'running',retryAt:undefined};
+    } else if (event.type === 'turn_start' && active(previous) && previous!.kind === 'retry') {
       next = { ...previous!, status: 'running', retryAt: undefined, updatedAt: now };
     } else if (event.type === 'auto_retry_end' && previous?.kind === 'retry') {
       next = { ...previous, status: event.success ? 'completed' : aborted ? 'cancelled' : 'failed',
         retryAt: undefined, updatedAt: now, error: event.success || aborted ? undefined : this.clean(event.finalError || previous.error || '模型连接恢复失败').slice(0, 1600) };
-    } else if (event.type === 'compaction_end' && previous?.kind === 'compaction') {
-      next = { ...previous, status: event.result ? 'completed' : event.aborted ? 'cancelled' : 'failed',
+    } else if (event.type === 'compaction_end') {
+      const current=active(previous)&&previous!.kind==='compaction'?previous!:begin('compaction');
+      if(event.reason==='overflow'&&failedMessageId&&!current.messageIds.includes(failedMessageId))current.messageIds.push(failedMessageId);
+      next = { ...current, reason:event.reason, status: event.result ? 'completed' : event.aborted ? 'cancelled' : 'failed',
         retryAt: undefined, updatedAt: now, error: event.errorMessage ? this.clean(event.errorMessage).slice(0, 1600) : undefined };
     }
     if (!next) return false;
@@ -45,6 +49,7 @@ export class AgentRecovery {
     this.state = { ...this.state!, status: 'completed', retryAt: undefined, updatedAt: Date.now(), error: undefined };
     this.emit(this.state); return true;
   }
+  summary(kind:'compaction'|'branch'){this.summaryKind=kind;}
   finish(cancelled: boolean) {
     if (!active(this.state)) return false;
     this.state = { ...this.state!, status: cancelled ? 'cancelled' : 'failed', retryAt: undefined, updatedAt: Date.now() };

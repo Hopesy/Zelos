@@ -45,6 +45,29 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
   const start=(task,body,cookie=owner.cookie)=>api('POST',`/tasks/${task.id}/context/compact`,body,cookie);
   const wait=async task=>{for(let n=0;n<1200;n++){const row=await db.one('SELECT agent_state FROM tasks WHERE id=$1',[task.id]);const op=row.agent_state.contextOperation;if(op&&!['running','cancelling','prepared'].includes(op.status)&&!context.active.has(task.id))return op;await delay(20);}throw Error('compaction did not settle');};
   try{
+    await t.test('a same-ID provider change after model resolution is rejected before any summary request',async()=>{
+      const task=await seeded(),req=await request(task),before=requests.length,models=context.models,original=models.require;
+      let changed=false;models.require=async function(...args){const model=await original.apply(this,args);if(args[4]===task.id&&!changed){changed=true;await db.query('UPDATE tasks SET model=$2,model_provider=$3 WHERE id=$1',[task.id,model.model,'other-provider']);}return model;};
+      try{const result=await start(task,req);assert.equal(result.status,409,JSON.stringify(result.data));assert.equal(changed,true);assert.equal(requests.length,before);assert.equal((await db.one('SELECT agent_state FROM tasks WHERE id=$1',[task.id])).agent_state.contextOperation,undefined);}finally{models.require=original;}
+    });
+    await t.test('idle context follows the current fallback while live runs keep their bound capacity', async () => {
+      const task = await seeded();
+      const snapshot = { tokens: 28000, estimatedTokens: 28000, contextWindow: 128000, percent: 21.875 };
+      await db.query('UPDATE tasks SET agent_state=agent_state || $2::jsonb WHERE id=$1', [task.id, JSON.stringify({ context: snapshot })]);
+      const idle = await detail(task);
+      assert.equal(idle.model.contextWindow, 1000000);
+      assert.equal(idle.context.contextWindow, 1000000);
+      assert.equal(idle.context.percent, idle.context.estimatedTokens / 1000000 * 100);
+      await db.query("UPDATE tasks SET status='running' WHERE id=$1", [task.id]);
+      try {
+        const live = await detail(task);
+        assert.equal(live.model.contextWindow, 128000);
+        assert.equal(live.context.contextWindow, 128000);
+        assert.equal(live.context.percent, snapshot.percent);
+      } finally {
+        await db.query("UPDATE tasks SET status='cancelled' WHERE id=$1", [task.id]);
+      }
+    });
     await t.test('manual compaction uses the conversation depth and records it in the native branch', async () => {
       const task = await seeded(), before = requests.length;
       const staleTask = await db.one('SELECT * FROM tasks WHERE id=$1', [task.id]);

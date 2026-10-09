@@ -8,6 +8,8 @@ import type { SceneSelection, SceneContext } from '../lib/task-scenes';
 const desktopConnections = new WeakMap<object, { epoch: number; promise: Promise<void> }>();
 
 export interface Task {
+  kind?: 'task' | 'assistant_main' | 'assistant_background';
+  assistant_id?: string | null;
   parent_task_id?: string | null;
   conversation_view_id?: string | null;
   archived_at?: string | null;
@@ -513,6 +515,7 @@ export const useZelos = defineStore("zelos", {
       this.logoutOpen = true;
     },
     upsertTask(task: Task) {
+      if (task.assistant_id) { this.tasks = this.tasks.filter(item=>item.id!==task.id); return; }
       const i = this.tasks.findIndex((t) => t.id === task.id);
       if (i < 0) this.tasks.unshift(task);
       else this.tasks[i] = { ...this.tasks[i], ...task };

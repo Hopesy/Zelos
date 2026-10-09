@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject } from "vue";
+import { computed, inject, reactive } from "vue";
 import {extensionDisplayKey} from '@/lib/extension-presentation';
 import MarkdownText from "@/components/MarkdownText.vue";
 import ToolExecutionRow from "@/components/ToolExecutionRow.vue";
@@ -17,9 +17,15 @@ const activeBlock = computed(() =>
     : undefined,
 );
 const display=inject(extensionDisplayKey,undefined);
+const expandedReasoning = reactive(new Set<number>());
+function toggleReasoning(index: number, event: Event) {
+  if ((event.currentTarget as HTMLDetailsElement).open) expandedReasoning.add(index);
+  else expandedReasoning.delete(index);
+}
 </script>
 <template>
   <div class="message-blocks" :aria-busy="!frame.final && running">
+    <p v-if="['omitted','replaced'].includes(frame.contextStatus||'')" class="block-notice">历史内容 · {{ frame.contextStatus==='replaced'?'已替换':'已移出当前上下文' }}</p>
     <p
       v-if="!frame.blocks.length && !frame.final && running"
       class="block-notice"
@@ -35,6 +41,7 @@ const display=inject(extensionDisplayKey,undefined);
       <details
         v-else-if="block.type === 'thinking'"
         class="reasoning-block"
+        @toggle="toggleReasoning(block.index, $event)"
         :class="{
           'is-thinking': activeBlock === block.index && !block.unavailable,
         }"
@@ -60,7 +67,7 @@ const display=inject(extensionDisplayKey,undefined);
             aria-hidden="true"
           />
         </summary>
-        <div v-if="block.text || block.truncated" class="reasoning-content">
+        <div v-if="expandedReasoning.has(block.index) && (block.text || block.truncated)" class="reasoning-content">
           <MarkdownText
             v-if="block.text"
             :text="block.text"

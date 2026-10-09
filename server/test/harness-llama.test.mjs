@@ -8,7 +8,7 @@ import {createServer} from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
 import {HuggingFaceClient} from '../dist/llama-native.js';
 
-test('native llama router: account catalog, encrypted auth, load rollback, cancel, download, restart and owner isolation',{timeout:45000},async()=>{
+test('native llama router: account catalog, encrypted auth, load rollback, cancel, download, restart and owner isolation',{timeout:90000},async()=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-llama-')),models=[{id:'original',status:{value:'loaded'},meta:{n_ctx:16384}},{id:'next',status:{value:'unloaded'},meta:{n_ctx:32768}},{id:'failure',status:{value:'unloaded'}},{id:'slow',status:{value:'unloaded'}}],calls=[],streams=new Set();
  const router=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://local');let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};

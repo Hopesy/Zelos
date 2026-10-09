@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { mkdir, realpath, lstat } from "node:fs/promises";
@@ -17,6 +18,8 @@ import { SandboxService } from "./sandbox.js";
 import { consumeRunnerOutput } from './runner-output.js';
 import type { CommandOutputSink } from './command-logs.js';
 import { executionTimeoutMs } from './execution-timing.js';
+import { Database } from './database.js';
+import { RuntimeCapacity } from './runtime-capacity.js';
 const exec = promisify(execFile);
 const docker = (args: string[], timeout = 15000) =>
   exec("docker", args, {
@@ -39,14 +42,17 @@ export class WorkspacesService {
   private creating = new Map<string, Promise<Workspace>>();
   private cleanup?: NodeJS.Timeout;
   private readonly namespace: string;
-  constructor(@Inject(Config) private config: Config, @Inject(SandboxService) private sandbox: SandboxService) {
+  private readonly capacity=new RuntimeCapacity(Math.max(1,Math.min(64,Number(process.env.CLOUD_ENVIRONMENT_CAPACITY)||4)));
+  private closing=false;
+  constructor(@Inject(Config) private config: Config, @Inject(SandboxService) private sandbox: SandboxService,@Optional() @Inject(Database) private db?:Database) {
     this.namespace = createHash("sha256")
       .update(config.dataDir)
       .digest("hex")
       .slice(0, 20);
   }
   async onApplicationBootstrap() {
-    // Processes cannot survive application recovery; files live in the scoped data mount.
+    // Reconnect registered, idle environments. A crashed command has unknown
+    // process state, so only its compute is replaced; durable files remain.
     try {
       const result = await docker(
         ["ps", "-aq", "--filter", `label=zelos.workspace=${this.namespace}`],
@@ -56,11 +62,23 @@ export class WorkspacesService {
         .trim()
         .split(/\s+/)
         .filter((id) => /^[a-f0-9]{12,64}$/.test(id));
-      if (ids.length) await docker(["rm", "-f", ...ids]);
+      for(const id of ids){
+        const inspected=JSON.parse((await docker(['inspect',id])).stdout)[0],name=String(inspected.Name||'').replace(/^\//,'');
+        const registered=await this.db?.one('SELECT * FROM cloud_environments WHERE name=$1',[name]);
+        if(!registered||registered.busy||!inspected.State.Running||inspected.HostConfig.NetworkMode!=='none'||!inspected.HostConfig.ReadonlyRootfs||inspected.Image!==registered.image){
+          await docker(['rm','-f',id]);
+          if(registered)await this.db!.query("UPDATE cloud_environments SET state='sleeping',busy=false,preview_port=NULL,updated=now() WHERE name=$1",[name]);
+          continue;
+        }
+        const root=await realpath(registered.root).catch(()=>null);
+        if(!root||root!==registered.root){await docker(['rm','-f',id]);continue;}
+        if(inspected.State.Paused)await docker(['unpause',id]);
+        this.workspaces.set(name,{name,root,lastUsed:Date.now(),busy:false,preview:registered.preview_port||undefined});this.capacity.restore(name);
+      }
     } catch {}
     this.cleanup = setInterval(() => {
       for (const state of this.workspaces.values())
-        if (!state.busy && Date.now() - state.lastUsed > 30 * 60 * 1000)
+        if (!state.busy && !state.preview && Date.now() - state.lastUsed > 30 * 60 * 1000)
           void this.stop(state.name).catch(() => {});
     }, 60000);
     this.cleanup.unref();
@@ -107,7 +125,8 @@ export class WorkspacesService {
       );
     return `type=bind,source=${root},target=${target}${readOnly ? ',readonly' : ''}`;
   }
-  private async ensure(task: TaskScope): Promise<Workspace> {
+  private async ensure(task: TaskScope,signal?:AbortSignal,update?:(value:any)=>void): Promise<Workspace> {
+    if(this.closing)throw new ServiceUnavailableException('云端服务正在重启');
     const name = this.identity(task),
       existing = this.workspaces.get(name);
     if (existing) {
@@ -116,10 +135,13 @@ export class WorkspacesService {
     }
     if (this.creating.has(name)) return this.creating.get(name)!;
     const creation = (async () => {
-      if (this.workspaces.size + this.creating.size >= 4)
-        throw new ServiceUnavailableException(
-          "持续工作空间已达并发上限，请先停止一个预览或稍后重试",
-        );
+      if(this.workspaces.size>=this.capacity.limit){
+        const idle=[...this.workspaces.values()].filter(s=>!s.busy&&!s.preview).sort((a,b)=>a.lastUsed-b.lastUsed)[0];
+        if(idle)await this.stop(idle.name);
+        else update?.({type:'progress',message:'正在等待可用的云端环境，当前进度已保留'});
+      }
+      await this.capacity.acquire(name,signal);
+      try{
       const status = await this.sandbox.status();
       if (!status.available) throw new ServiceUnavailableException(`${status.message} ${status.setupHint}`);
       const base = taskWorkspaceRoot(this.config.dataDir, task);
@@ -131,6 +153,9 @@ export class WorkspacesService {
       const input = await workspacePath(root, 'input');
       await mkdir(input, { recursive: true });
       const inputMount = await this.mount(input, '/work/input', true);
+      const image=JSON.parse((await docker(['image','inspect',process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0'])).stdout)[0].Id;
+      if(this.db)await this.db.query(`INSERT INTO cloud_environments(name,owner_id,task_id,workspace_id,root,image,state) VALUES($1,$2,$3,$4,$5,$6,'starting')
+        ON CONFLICT(name) DO UPDATE SET root=$5,image=$6,state='starting',busy=false,preview_port=NULL,updated=now()`,[name,task.owner_id,task.id,task.workspace_id||null,root,image]);
       try {
         await docker(
           [
@@ -164,7 +189,7 @@ export class WorkspacesService {
             '--mount', inputMount,
             "--entrypoint",
             "node",
-            process.env.SANDBOX_IMAGE || "zelos-runtime:0.1.0",
+            image,
             "-e",
             "setInterval(()=>{},60000)",
           ],
@@ -177,7 +202,9 @@ export class WorkspacesService {
       }
       const state = { name, root, lastUsed: Date.now(), busy: false };
       this.workspaces.set(name, state);
+      await this.db?.query("UPDATE cloud_environments SET state='running',updated=now() WHERE name=$1",[name]);
       return state;
+      }catch(error){this.capacity.release(name);throw error;}
     })();
     this.creating.set(name, creation);
     try {
@@ -195,12 +222,15 @@ export class WorkspacesService {
   ) {
     signal?.throwIfAborted();
     const timeoutMs = executionTimeoutMs(config.timeoutSeconds);
-    const state = await this.ensure(task);
+    const state = await this.ensure(task,signal,update);
+    signal?.throwIfAborted();
     if (state.busy)
       throw new ServiceUnavailableException("当前工作空间仍有命令运行");
     state.busy = true;
     state.lastUsed = Date.now();
     try {
+      await this.db?.query('UPDATE cloud_environments SET busy=true,updated=now() WHERE name=$1',[state.name]);
+      signal?.throwIfAborted();
       return await new Promise<any>((done, reject) => {
         const child = spawn(
           "docker",
@@ -216,6 +246,7 @@ export class WorkspacesService {
         const finish = (error?: Error, value?: any) => {
           if (finished) return;
           finished = true;
+          if(!error&&config.kind==='preview')state.preview=config.port;
           clearTimeout(timeout);
           clearInterval(quota);
           network.abort();
@@ -330,6 +361,8 @@ export class WorkspacesService {
     } finally {
       state.busy = false;
       state.lastUsed = Date.now();
+      await this.db?.withoutExecution(()=>this.db!.query('UPDATE cloud_environments SET busy=false,updated=now() WHERE name=$1',[state.name]));
+      if(this.capacity.waiting&&!state.preview&&config.kind!=='preview')await this.stop(state.name);
     }
   }
   async status(task: TaskScope) {
@@ -380,6 +413,8 @@ export class WorkspacesService {
     try {
       await docker(["rm", "-f", name]);
       this.workspaces.delete(name);
+      this.capacity.release(name);
+      await this.db?.withoutExecution(()=>this.db!.query("UPDATE cloud_environments SET state='sleeping',busy=false,preview_port=NULL,updated=now() WHERE name=$1",[name]));
     } catch {
       if (state)
         throw new ServiceUnavailableException(
@@ -401,6 +436,7 @@ export class WorkspacesService {
       signal,
     );
     this.workspaces.get(this.identity(task))!.preview = port;
+    await this.db?.query('UPDATE cloud_environments SET preview_port=$2 WHERE name=$1',[this.identity(task),port]);
     return value;
   }
   async preview(task: TaskScope, path: string) {
@@ -440,10 +476,11 @@ export class WorkspacesService {
     );
   }
   async onApplicationShutdown() {
+    this.closing=true;this.capacity.close();
     clearInterval(this.cleanup);
     await Promise.allSettled([...this.creating.values()]);
     await Promise.allSettled(
-      [...this.workspaces.keys()].map((name) => this.stop(name)),
+      [...this.workspaces.values()].filter(state=>!this.db||state.busy).map(state=>this.stop(state.name)),
     );
   }
 }

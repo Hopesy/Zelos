@@ -32,10 +32,10 @@ export function presentMessage(extensions,message,streaming){
 const toolStates=new Map();
 export function clearToolPresentation(){for(const value of toolStates.values())for(const component of new Set(value.components.values()))component?.dispose?.();toolStates.clear();}
 function presentTool(extensions,message){
- let renderer;for(const extension of extensions){const definition=extension.tools.get(message.toolName)?.definition;if(definition)renderer=definition;}
+ let renderer;for(const extension of extensions){const definition=extension.tools.get(message.toolName)?.definition;if(definition){renderer=definition;break;}}
  const resolvers=extensions.flatMap(extension=>extension.toolRenderers||[]);
- const resolve=index=>index<0?renderer:resolvers[index](message.toolName,()=>resolve(index-1));
- const selected=resolve(resolvers.length-1);if(!selected?.renderCall&&!selected?.renderResult)return {};
+ const resolve=index=>index>=resolvers.length?renderer:resolvers[index](message.toolName,()=>resolve(index+1));
+ const selected=resolve(0);if(!selected?.renderCall&&!selected?.renderResult)return {};
  const width=Math.max(24,Math.min(240,Math.floor(message.presentationWidth||96))),cache=toolStates.get(message.id)||{state:{},components:new Map()};toolStates.set(message.id,cache);
  const context={args:message.args||{},toolCallId:message.id,cwd:message.cwd,executionStarted:true,argsComplete:true,isPartial:!!message.partial,showImages:false,isError:!!message.result?.isError,state:cache.state,invalidate(){},lastComponent:undefined};
  const render=(key,factory)=>{const previous=cache.components.get(key),component=factory(previous);if(previous&&previous!==component)previous.dispose?.();cache.components.set(key,component);return renderComponent(component,width,false);};

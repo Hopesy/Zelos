@@ -10,6 +10,11 @@ app.whenReady().then(async()=>{
   const errors=[];win.webContents.on('console-message',event=>{if(event.level==='error')errors.push(event.message)});
   async function load(){await win.loadURL(process.argv[2]);for(let n=0;n<160;n++){if(await evaluate('Boolean(window.audit && document.querySelector(".reasoning-block"))'))return;await delay(50);}throw Error('Reasoning fixture did not load');}
   await load();
+  await evaluate(`audit.thinking('Closed reasoning paragraph.\\n\\n'.repeat(12000));void 0`);await delay(100);
+  assert.equal(await evaluate(`document.querySelectorAll('.reasoning-content .markdown-body').length`),0,'collapsed reasoning does not parse or mount long Markdown');
+  await evaluate(`audit.thinking('Closed reasoning updated.\\n\\n'.repeat(12000));void 0`);await delay(100);
+  assert.equal(await evaluate(`document.querySelectorAll('.reasoning-content .markdown-body').length`),0,'streaming updates remain lazy while collapsed');
+  await load();
   const initial='A completed paragraph stays in place.\n\n'+Array.from({length:20},(_,n)=>'Completed reasoning paragraph '+n+'. '+ 'Context remains visible and readable. '.repeat(4)).join('\n\n')+'\n\nConsidering **constraints** and ';
   await evaluate(`audit.thinking(${JSON.stringify(initial)});void 0`);await delay(100);
   const beforeExpand=await evaluate(`document.querySelector('.conversation-scroll').scrollTop`);

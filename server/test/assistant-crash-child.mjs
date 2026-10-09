@@ -1,0 +1,21 @@
+import 'reflect-metadata';
+import {randomUUID} from 'node:crypto';
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {Config} from '../dist/config.js';
+import {Database} from '../dist/database.js';
+import {AssistantStore} from '../dist/assistant-store.js';
+import {TaskAttempts} from '../dist/task-attempts.js';
+const db=new Database(new Config());await db.onModuleInit();
+const owner=randomUUID();await db.query("INSERT INTO users(id,email,name,password_hash) VALUES($1,$2,'Crash','unused')",[owner,owner+'@fixture.test']);
+const store=new AssistantStore(db,{resolve:async()=>({model:'fixture'})}),a=await store.initialize(owner),attempts=new TaskAttempts(db,store);
+await db.query("UPDATE tasks SET status='running',permission_mode='full' WHERE id=$1",[a.main_task_id]);
+const main=await db.one('SELECT * FROM tasks WHERE id=$1',[a.main_task_id]);await db.transaction(tx=>attempts.claim(tx,main));
+const request={title:'Exactly once',prompt:'One authorized operation'},child=await store.startTask(main,'durable-call',request);
+await db.query("UPDATE tasks SET status='running' WHERE id=$1",[child.id]);
+const task=await db.one('SELECT * FROM tasks WHERE id=$1',[child.id]);await db.transaction(tx=>attempts.claim(tx,task));
+await db.query("INSERT INTO events(task_id,type,data) VALUES($1,'tool_receipt',$2)",[task.id,JSON.stringify({key:'external:call-1',name:'cloud_browser',status:'started'})]);
+// Stand-in for an external effect that the server cannot transact with.
+await writeFile(join(process.env.DATA_DIR,'external-effect.txt'),'1');
+process.send({owner,assistant:a.id,main:main.id,child:child.id,request});
+setInterval(()=>{},1000);

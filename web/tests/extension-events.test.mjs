@@ -4,7 +4,7 @@ import { extensionNotices } from '../src/lib/extension-events.ts';
 import { agentTools, toolIcon } from '../src/lib/agent-tools.ts';
 import { previewRevision } from '../src/lib/preview-revision.ts';
 import { conversationTimeline } from '../src/lib/message-frames.ts';
-test('plugin notices retain messages while working status clears and draft changes require user action', () => {
+test('plugin notices and session status survive idle runs; explicit removal clears status', () => {
   const events = [
     { id: '1', type: 'extension_message', data: { message: '已连接', customType: 'zelos-plugins' } },
     { id: '2', type: 'extension_status', data: { runId: 'old', key: 'task', message: '旧状态' } },
@@ -14,7 +14,7 @@ test('plugin notices retain messages while working status clears and draft chang
   const live = extensionNotices(events, 'new', true);
   assert.deepEqual(live.map(item => item.message), ['已连接', '插件建议的草稿', '处理中']);
   assert.equal(live[0].settings, true); assert.equal(live[1].draft, '插件建议的草稿');
-  assert.equal(extensionNotices(events, 'new', false).length, 2);
+  assert.equal(extensionNotices(events, 'new', false).length, 3);
   events.push({ id: '5', type: 'extension_status', data: { runId: 'new', key: 'task', message: '' } });
   assert.equal(extensionNotices(events, 'new', true).length, 2);
 });

@@ -22,6 +22,7 @@ import type { FastifyRequest, FastifyReply } from "fastify";
 import { Database } from "./database.js";
 import { Config } from "./config.js";
 import { ensureDefaultWorkspace } from "./workspace-lifecycle.js";
+import { revokeAssistantAuthorization } from './assistant-authorization.js';
 
 const derive = promisify(scrypt),
   hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -36,9 +37,12 @@ export const Public = () => SetMetadata("public", true);
 
 @Injectable()
 export class AuthService {
-  private revoked=new Set<(owner:string)=>Promise<void>>();
-  onRevoked(listener:(owner:string)=>Promise<void>){this.revoked.add(listener);return()=>this.revoked.delete(listener);}
-  private async revoke(owner:string){await Promise.allSettled([...this.revoked].map(listener=>listener(owner)));}
+  private revoked=new Set<(owner:string,reason:'logout'|'security')=>Promise<void>>();
+  onRevoked(listener:(owner:string,reason:'logout'|'security')=>Promise<void>){this.revoked.add(listener);return()=>this.revoked.delete(listener);}
+  private async revoke(owner:string,reason:'logout'|'security'='security'){
+    if(reason==='security')await this.db.transaction(tx=>revokeAssistantAuthorization(tx,owner));
+    await Promise.allSettled([...this.revoked].map(listener=>listener(owner,reason)));
+  }
   constructor(
     @Inject(Database) private db: Database,
     @Inject(Config) private config: Config,
@@ -140,6 +144,7 @@ export class AuthService {
         passwordHash,
       ]);
       await tx.query("DELETE FROM sessions WHERE user_id=$1", [user.id]);
+      await revokeAssistantAuthorization(tx,user.id);
     });
     await this.revoke(user.id);
     return this.issue(user, reply);
@@ -150,7 +155,7 @@ export class AuthService {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[row.user_id]);
       await tx.query('DELETE FROM sessions WHERE token_hash=$1',[hash(token)]);
       if(!(await tx.query('SELECT token_hash FROM sessions WHERE user_id=$1 AND expires>now() LIMIT 1',[row.user_id])).rows.length)return row.user_id;
-    });if(owner)await this.revoke(owner);}
+    });if(owner)await this.revoke(owner,'logout');}
     reply.clearCookie("zelos_session", { path: "/" });
     return { ok: true };
   }
@@ -178,6 +183,7 @@ export class AuthService {
       if (!timingSafeEqual(Buffer.from(candidate, "hex"), Buffer.from(expected, "hex")) || !user?.recovery_hash) throw new UnauthorizedException("邮箱或恢复码不正确");
       await tx.query("UPDATE users SET password_hash=$2,recovery_hash=NULL WHERE id=$1", [user.id, passwordHash]);
       await tx.query("DELETE FROM sessions WHERE user_id=$1", [user.id]);
+      await revokeAssistantAuthorization(tx,user.id);
       return user.id;
     });
     await this.revoke(recovered);

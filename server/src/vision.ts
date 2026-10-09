@@ -5,7 +5,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 export const isVisionImage = (name: string) =>
   /\.(png|jpe?g|webp|gif)$/i.test(name);
 /** Decode only bounded raster formats; never forward arbitrary SVG or remote image URLs. */
-export async function visionImage(path: string | Buffer, signal?: AbortSignal,options?:{autoResize?:boolean}) {
+export async function visionImage(path: string | Buffer, signal?: AbortSignal,options?:{autoResize?:boolean;preserve?:boolean}) {
   signal?.throwIfAborted();
   if (typeof path === 'string') {
     const stat = await lstat(path);
@@ -39,6 +39,10 @@ export async function visionImage(path: string | Buffer, signal?: AbortSignal,op
     throw Error("图片解码失败，请检查文件");
   }
   signal?.throwIfAborted();
+  if(options?.preserve){
+    const mimeType=dimensions.type==='jpg'?'image/jpeg':`image/${dimensions.type}`;
+    return {image:{type:'image' as const,mimeType,data:bytes.toString('base64')},width:dimensions.width,height:dimensions.height,originalWidth:dimensions.width,originalHeight:dimensions.height};
+  }
   const scale = options?.autoResize===false?1:Math.min(1, 1568 / Math.max(decoded.width, decoded.height));
   const width = Math.max(1, Math.round(decoded.width * scale)),
     height = Math.max(1, Math.round(decoded.height * scale));

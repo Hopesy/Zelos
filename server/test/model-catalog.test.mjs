@@ -47,6 +47,25 @@ test('model catalog discovery, persistence and actual per-turn model selection',
       }
       assert.deepEqual((await api('GET','/models')).json().modelIds,['gpt-5']);
     });
+    await t.test('discovered capacities persist per connection and preserve explicit overrides',async()=>{
+      await save({headers:{},options:{contextWindowMode:'auto',outputLimit:'auto'}});
+      assert.equal((await api('POST','/models/discover',{...config,headers:{}})).statusCode,201);
+      const {ModelsService}=await import('../dist/models.js');
+      const {createModelRuntime}=await import('../dist/model-runtime.js');
+      const selected=await app.get(ModelsService).require(user.id);
+      assert.equal(selected.options.contextWindow,1048576);
+      const runtime=await createModelRuntime(selected,join(directory,'capacity-runtime'),4096);
+      assert.equal(runtime.getModel('zelos',config.model).maxTokens,393216);
+      const record=await db.one('SELECT specifications FROM models WHERE user_id=$1',[user.id]);
+      assert.equal(record.specifications.models[config.model].maxTokens,393216);
+      assert.ok(!JSON.stringify((await api('GET','/models')).json()).includes(record.specifications.connection));
+      const custom=await save({headers:{},options:{contextWindowMode:'custom',contextWindow:64000,outputLimit:'custom',maxOutputTokens:2048}});
+      assert.equal(custom.options.contextWindow,64000);
+      const changed=await save({apiKey:'different-fixture-key',headers:{},options:{contextWindowMode:'auto'}});
+      assert.equal((await app.get(ModelsService).require(user.id)).modelSpecifications,undefined,'credentials cannot share discovered capacities');
+      assert.equal(changed.modelSpecifications,undefined,'internal discovery cache is not a user configuration field');
+      await save({headers:{},options:{contextWindowMode:'auto'}});
+    });
     await t.test('stored credentials are retained only for the same endpoint and protocol',async()=>{
       await save({headers:{authorization:'Bearer custom-fixture','x-gateway-key':'catalog-header'}});
       let r=await api('POST','/models/discover',{...config,apiKey:'',headers:{authorization:'','x-gateway-key':''}});

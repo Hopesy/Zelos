@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';import {join,resolve,relative,isAbsolute} from 'node:path';import {tmpdir} from 'node:os';
 import {PluginProcess} from '../dist/plugin-process.js';
 import {pluginFixture} from './plugin-fixture.mjs';
+import {setTimeout as delay} from 'node:timers/promises';
 
 test('native JS/TS plugin worker isolates environment and bridges tools, state, UI and replacement callbacks',async()=>{
  const base=await mkdtemp(join(tmpdir(),'zelos-plugin-worker-')),fixture=await pluginFixture(base),previousKey=process.env.AGENT_API_KEY;process.env.AGENT_API_KEY='parent-secret-must-not-cross';const worker=PluginProcess.local(fixture.root);
@@ -17,7 +18,9 @@ test('native JS/TS plugin worker isolates environment and bridges tools, state, 
    if(request.method==='ctx.cancelTool'){nestedDone({isError:true,details:{cancelled:true}});return;}
    return host(request);
   });assert.equal(nested.details.cancelled,true);assert.ok(calls.some(call=>call.method==='ui.notify'&&call.args[0]==='NESTED_PROGRESS'));
-  await worker.request({type:'command',extension:0,name:'fixture',args:'compact',snapshot:{}},undefined,async request=>request.method==='ctx.compact'?{summary:'COMPACTION_DONE'}:calls.push(request));assert.ok(calls.some(call=>call.method==='ui.notify'&&call.args[0]==='COMPACTION_DONE'));
+  await worker.request({type:'command',extension:0,name:'fixture',args:'compact',snapshot:{sessionId:'compact-fixture'}},undefined,async request=>request.method==='ctx.compact'?{summary:'COMPACTION_DONE'}:calls.push(request));
+  for(let i=0;i<100&&!calls.some(call=>call.method==='ui.notify'&&call.args[0]==='COMPACTION_DONE');i++)await delay(20);
+  assert.ok(calls.some(call=>call.method==='ui.notify'&&call.args[0]==='COMPACTION_DONE'));
   await worker.request({type:'load',cloud:true,cwd:fixture.root,packages:[{directory:fixture.directory}]});
   let binaryRead=false;
   const binary=await worker.request({type:'command',extension:0,name:'fixture',args:'binary',snapshot:{}},undefined,async request=>{

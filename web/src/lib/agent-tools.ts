@@ -1,6 +1,12 @@
 import type { AgentToolView, ExecutionState } from './agent-types.ts';
 
 const labels: Record<string, string> = {
+  start_background_task: '安排后台任务', list_background_tasks: '查看助手活动', get_background_task: '核对后台成果', schedule_wakeup: '安排跟进',
+  list_assistant_work:'查看持续事项',save_responsibility:'更新持续事项',schedule_followup:'安排周期跟进',save_work_note:'保存工作记录',
+  cloud_browser:'操作云端浏览器',
+  record_work_observation:'记录检查结果',
+  cancel_followup:'取消跟进',
+  steer_background_task: '追加任务要求', stop_background_task: '停止后台任务',
   run_plugin: '加载已启用插件',
   codemode: '组合调用工具',
   model_classify:'模型分类', model_generate_images:'生成图像',
@@ -14,6 +20,12 @@ const labels: Record<string, string> = {
   write_file: '生成文件', present_files: '展示成果', list_files: '查看工作空间', search_file: '检索文件内容', create_document: '生成 Word 文档', create_spreadsheet: '生成 Excel 表格', create_presentation: '生成 PowerPoint',
 };
 const icons: Record<string, string> = {
+  start_background_task: 'Send', list_background_tasks: 'Activity', get_background_task: 'FileSearch', schedule_wakeup: 'CalendarClock',
+  list_assistant_work:'SquareCheckBig',save_responsibility:'SquarePen',schedule_followup:'CalendarClock',save_work_note:'NotebookPen',
+  cloud_browser:'Globe',
+  record_work_observation:'CircleCheck',
+  cancel_followup:'CalendarClock',
+  steer_background_task: 'MessageSquare', stop_background_task: 'Square',
   run_plugin: 'Package',
   codemode: 'Code2',
   tool_search: 'Search',
@@ -33,7 +45,7 @@ const icons: Record<string, string> = {
   create_media: 'Video', get_media_job: 'Clock', model_classify:'ListFilter', model_generate_images:'Image',
   mcp_list: 'Blocks', mcp_describe: 'FileText', mcp_call: 'Plug',
   delegate_tasks: 'GitBranch', ask_user: 'MessageCircleQuestion', suggest_memory: 'Brain',
-  update_plan: 'ListChecks', finish_task: 'ClipboardList', get_task_state: 'ClipboardList',
+  update_plan: 'ListTree', finish_task: 'CircleCheck', get_task_state: 'SquareCheckBig',
 };
 // Keep the tool's identity in both completed summaries and expanded records.
 export const toolIcon = (name: string) => icons[name] || (name.startsWith('mcp__') ? 'Plug' : 'Blocks');

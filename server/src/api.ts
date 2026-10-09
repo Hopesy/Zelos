@@ -28,6 +28,7 @@ import { TasksService } from "./tasks.js";
 import { SchedulesService } from "./schedules.js";
 import { agentPolicySchema, modelOptionsSchema, thinkingLevelSchema } from "./agent-policy.js";
 import { taskScenes, matchingSceneSkills } from './task-scenes.js';
+import {AgentService} from './agent.js';
 
 const str = (max = 200) => z.string().trim().min(1).max(max);
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -129,6 +130,7 @@ export class ApiController {
     @Inject(FilesService) private files: FilesService,
     @Inject(TasksService) private tasks: TasksService,
     @Inject(SchedulesService) private schedules: SchedulesService,
+    @Inject(AgentService) private agent:AgentService,
   ) {}
   @Public() @Get("health") async health() {
     await this.db.query("SELECT 1");
@@ -200,10 +202,12 @@ export class ApiController {
     @Body() body: unknown,
   ) {
     const settings = parse(prefs, body);
-    return this.db.one(
+    const saved=await this.db.one(
       "UPDATE users SET settings=settings || $2::jsonb,name=COALESCE($3,name) WHERE id=$1 RETURNING id,email,name,settings",
       [req.user.id, JSON.stringify(settings), settings.nickname || null],
     );
+    if(settings.agent)this.agent.applyPolicy(req.user.id,saved.settings.agent);
+    return saved;
   }
   @Get("models") model(@Req() req: Request) {
     return this.models.public(req.user.id);

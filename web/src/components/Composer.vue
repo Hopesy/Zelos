@@ -32,6 +32,7 @@ const props = withDefaults(
     compact?: boolean;
     design?: boolean;
     cloudOnly?: boolean;
+    assistant?: boolean;
     placeholder?: string;
     initial?: string;
     embedded?: boolean;
@@ -125,7 +126,7 @@ onScopeDispose(() => exportRequest?.abort());
 const completions = ref<InstanceType<typeof ResourceCommands>>(), resourcePanel = ref<InstanceType<typeof AgentResourcesPanel>>(), modelPicker = ref<InstanceType<typeof ModelPicker>>();
 const editor = ref<HTMLElement>(), focused = ref(false), caret = ref(prompt.value.length), completionBusy = ref(false), commandError = ref('');
 const completionAria = ref<{ open: boolean; listId: string; activeId?: string }>({ open: false, listId: '' });
-const directCommand = computed(() => !props.design && !props.scheduled && /^\s*!{1,2}(?![!])/.test(prompt.value));
+const directCommand = computed(() => !props.assistant && !props.design && !props.scheduled && /^\s*!{1,2}(?![!])/.test(prompt.value));
 const extensionEditor = useExtensionEditor({ taskId: () => props.scheduled || props.design ? undefined : props.taskId, owner: () => zelos.user?.id, text: prompt, element: editor,
   changed: () => { caret.value = editor.value?.querySelector('textarea')?.selectionStart ?? prompt.value.length; } });
 watch(() => busy.value || completionBusy.value, value => emit('busyChange',value));
@@ -169,6 +170,7 @@ async function runCommand(name: string, args = '') {
       }
     } else if (name === 'reload') await resourcePanel.value?.reload();
     else if (name === 'compact' || name === 'tree') {
+      if(props.assistant && name==='tree')throw Error('云端助手的主对话暂不支持切换分支');
       await new Promise<void>((resolve, reject) => emit('command', name, args, error => error ? reject(Error(error)) : resolve()));
     } else if (name === 'import') importPanel.value?.show();
     else if (name === 'export') {
@@ -181,8 +183,7 @@ async function runCommand(name: string, args = '') {
     else if (name === 'mcp') await router.push('/market/connectors');
     else if (name === 'skills') await router.push('/market/skills');
     else if (name === 'new') {
-      const cloud = props.cloudOnly || !!props.taskId && selectedWorkspace.value?.execution_target !== 'desktop';
-      if (cloud ? zelos.requestNewCloudTask() : zelos.requestNewTask()) await router.push(cloud ? '/cloud' : '/');
+      if (zelos.requestNewTask()) await router.push('/');
     }
     if (prompt.value === original) prompt.value = '';
   } catch (error) { if ((error as Error).name !== 'AbortError') commandError.value = (error as Error).message; }
@@ -385,7 +386,7 @@ defineExpose({
     ]"
   >
     <div ref="editor" class="composer-card" @paste.capture="paste" @focusin="trackCursor" @focusout="focused=false" @input="trackCursor" @click="trackCursor" @keyup="trackCursor" @select="trackCursor">
-      <ResourceCommands v-if="!design && !scheduled" ref="completions" :task-id="taskId" :workspace-id="workspaceId" :query="prompt" :caret="caret" :focused="focused" :revision="resourceRevision" :extension-revision="extensionRevision" :disabled="busy || disabled" :running="running" :attachment-count="attachmentIds.length" @prepared="prepared" @select="selectCommand" @complete="(text, position) => { prompt=text; void focusEditor(position); }" @attach="attachContext" @busy="completionBusy=$event" @accessibility="completionAria=$event" />
+      <ResourceCommands v-if="!design && !scheduled" ref="completions" :assistant="assistant" :task-id="taskId" :workspace-id="workspaceId" :query="prompt" :caret="caret" :focused="focused" :revision="resourceRevision" :extension-revision="extensionRevision" :disabled="busy || disabled" :running="running" :attachment-count="attachmentIds.length" @prepared="prepared" @select="selectCommand" @complete="(text, position) => { prompt=text; void focusEditor(position); }" @attach="attachContext" @busy="completionBusy=$event" @accessibility="completionAria=$event" />
       <div v-if="scene" class="composer-scene"><span><Icon :name="scene.icon" :size="14" />{{ scene.name }}<button type="button" :disabled="busy || disabled" :aria-label="'移除场景 '+scene.name" @click="emit('clearScene')"><Icon name="X" :size="12" /></button></span></div>
       <div v-if="attachments.length" class="composer-attachments">
         <div v-for="file in attachments" :key="file.id" class="attachment-chip">
@@ -473,7 +474,7 @@ defineExpose({
             </button> </PopoverContent
         ></Popover>
         <button v-if="!design && !scheduled" type="button" class="composer-plan-button" :class="{ active: planning }" aria-label="计划模式" :aria-pressed="planning" :title="planning ? '退出计划模式 · /plan' : '先分析并制定方案 · /plan'" :disabled="busy || completionBusy || running || stopping || disabled" @click="togglePlanning">
-          <Icon name="ListChecks" :size="16" /><span>{{ planning ? '计划模式' : '计划' }}</span>
+          <Icon name="ListTree" :size="16" /><span>{{ planning ? '计划模式' : '计划' }}</span>
         </button>
         <ContextPicker :kind="contextKind" :task-id="taskId" :workspace-id="workspaceId" @close="contextKind=''" @select="addChoice" />
         <AgentResourcesPanel v-if="taskId && !design && !scheduled" ref="resourcePanel" :task-id="taskId" @changed="resourceRevision++" />
@@ -555,6 +556,7 @@ defineExpose({
       :locked="embedded"
       :workspace="selectedWorkspace"
       :cloud-only="cloudOnly"
+      :assistant="assistant"
     />
     <p v-if="workspaceError && !scheduled" class="composer-workspace-notice" role="status">{{ workspaceError }} <button v-if="missingLocalFolder && !running" class="underline" type="button" @click="prepareLocalFolder">选择本地文件夹</button><button v-else-if="localRetry && !running" class="underline" type="button" @click="zelos.connectDesktop(true)">重试</button></p>
   </div>

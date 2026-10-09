@@ -7,6 +7,7 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { resolve } from "node:path";
+import { modelConnectionKey, modelSpecifications, type ModelSpecifications } from './model-specifications.js';
 import {selectedModelConfig} from './session-model.js';
 import { createModelRuntime } from "./model-runtime.js";
 import { nativeModelCatalog, resolveModelCapabilities } from './model-capabilities.js';
@@ -44,6 +45,7 @@ export interface ModelConfig {
   credentialVersion?: number;
   runtimeSecrets?: string[];
   modelCatalogPath?: string;
+  modelSpecifications?: ModelSpecifications;
 }
 @Injectable()
 export class ModelsService {
@@ -67,7 +69,7 @@ export class ModelsService {
     const credentials = this.accounts.credentials(user, runtimeSecrets);
     const credential = row?.account_provider ? await credentials!.read(row.account_provider) : undefined;
     const credentialVersion = row?.account_provider ? (await this.db.one('SELECT revision FROM model_credentials WHERE owner_id=$1 AND provider=$2', [user,row.account_provider]))?.revision : undefined;
-    return this.capabilities(user,{...(row
+    const config: ModelConfig = {...(row
       ? {
           provider: row.provider,
           model: row.model,
@@ -99,10 +101,12 @@ export class ModelsService {
             vision: process.env.AGENT_VISION !== "false",
           },
           credentials, runtimeSecrets,
-        }),modelCatalogPath:resolve(this.config.dataDir,'runtime',user,'model-accounts','catalog.json')});
+        }),modelCatalogPath:resolve(this.config.dataDir,'runtime',user,'model-accounts','catalog.json')};
+    if (!config.accountProvider && row?.specifications?.connection === modelConnectionKey(config)) config.modelSpecifications = row.specifications.models;
+    return this.capabilities(user,config);
   }
   async public(user: string) {
-    const { apiKey, headers, credentials, runtimeSecrets, modelCatalogPath, ...model } = await this.resolve(user);
+    const { apiKey, headers, credentials, runtimeSecrets, modelCatalogPath, modelSpecifications, ...model } = await this.resolve(user);
     return {
       ...model,
       configured: Boolean((model.accountProvider ? model.credentialVersion : apiKey) && model.model),
@@ -268,6 +272,10 @@ export class ModelsService {
         .filter((item:any) => !google || !Array.isArray(item.supportedGenerationMethods) || item.supportedGenerationMethods.includes('generateContent'))
         .map((item: any) => google ? (typeof item?.name === 'string' ? item.name.replace(/^models\//,'').trim() : '') : typeof item?.id === "string" ? item.id.trim() : "")
         .filter((id: string) => id && id.length <= 200 && !/[\r\n]/.test(id)))];
+      await this.db.query('UPDATE models SET specifications=$2 WHERE user_id=$1', [user, JSON.stringify({
+        connection: modelConnectionKey({ ...value, apiKey:key, headers }), models: modelSpecifications(items,google),
+      })]);
+      for (const listener of this.changes) listener(user);
       return { modelIds };
     } catch (error) {
       const detail = signal.aborted ? "请求超时，请检查服务地址或稍后重试"

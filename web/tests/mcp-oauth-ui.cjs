@@ -14,19 +14,23 @@ app.whenReady().then(async () => {
   const area = `document.querySelector(${JSON.stringify(`[aria-label="${runtime.serverName} 登录"]`)})`;
   const wait = async source => { for (let n = 0; n < 300; n++) { if (await evaluate(`Boolean(${source})`)) return; await new Promise(done => setTimeout(done, 60)); } throw Error('Timed out: ' + source + '\n' + await evaluate('document.body.innerText')); };
   const snapshot = async name => { await new Promise(done => setTimeout(done, 200)); writeFileSync(join(output, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
-  await win.loadURL(runtime.fixtureUrl); await wait(`${area}?.textContent.includes('此服务需要登录')`);
+  const mine = async () => {
+    await wait("document.querySelector('[aria-label=\"连接器视图\"]')");
+    await evaluate("[...document.querySelectorAll('[aria-label=\"连接器视图\"] button')].find(button=>button.textContent.trim()==='我的连接器').click(); void 0");
+  };
+  await win.loadURL(runtime.fixtureUrl); await mine(); await wait(`${area}?.querySelector('button')?.textContent.trim()==='登录'`);
   await evaluate(`${area}.querySelector('button').click(); void 0`);
   await wait(`${area}?.textContent.includes('请在浏览器中完成登录')`);
   await snapshot('waiting');
   assert.ok(opened?.includes('/authorize?'));
   const url = opened;
   const loaded = new Promise(done => win.webContents.once('did-finish-load', done)); win.reload(); await loaded;
-  await wait(`${area}?.querySelector('a')?.href === ${JSON.stringify(url)}`);
+  await mine(); await wait(`${area}?.querySelector('a')?.href === ${JSON.stringify(url)}`);
   checks.push('Reload restores the pending authorization with a browser link and cancel action.');
   const response = await fetch(url); assert.equal(response.status, 200); assert.match(await response.text(), /登录成功/);
   await wait(`${area}?.textContent.includes('已登录')`);
-  await wait(`${area}?.closest('.mcp-card').querySelector('.mcp-state')?.textContent.trim() === '已启用'`);
-  assert.equal(await evaluate(`${area}.closest('.mcp-card').textContent.includes('已验证')`), true);
+  await wait(`${area}?.closest('.mcp-card').querySelector('.mcp-state')?.textContent.trim() === '已连接'`);
+  assert.match(await evaluate(`${area}.closest('.mcp-card').querySelector('.mcp-tools-toggle').textContent`), /[1-9]\d* 个工具/);
   assert.equal(await evaluate("document.body.innerText.includes('登录暂未接入')"), false);
   assert.equal(await evaluate(`${area}.closest('.mcp-card').querySelector('.form-error') === null`), true);
   assert.equal(await evaluate("document.body.innerText.includes('access-secret-') || document.body.innerText.includes('refresh-secret-')"), false);

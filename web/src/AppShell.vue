@@ -68,8 +68,7 @@ function keys(event: KeyboardEvent) {
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "n") {
     event.preventDefault();
-    if (route.path === '/cloud') { if (zelos.requestNewCloudTask()) router.push('/cloud'); }
-    else if (zelos.requestNewTask()) router.push('/');
+    if (zelos.requestNewTask()) router.push('/');
   }
   if ((event.ctrlKey || event.metaKey) && event.key === "k") {
     event.preventDefault();

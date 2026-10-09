@@ -74,16 +74,16 @@ async function confirm() {
     <DropdownMenu v-model:open="menuOpen">
       <DropdownMenuTrigger as-child><button ref="trigger" type="button" class="task-actions-trigger" :aria-label="`任务管理：${task.title}`" title="任务管理" :disabled="busy"><Icon :name="busy ? 'LoaderCircle' : 'Ellipsis'" :size="16" /></button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="task-actions-menu" @close-auto-focus="event => { if (action || exportOpen) event.preventDefault(); }">
-        <DropdownMenuItem @select="show('rename')"><Icon name="Pencil" :size="14" />重命名</DropdownMenuItem>
-        <DropdownMenuItem @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
+        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="show('rename')"><Icon name="Pencil" :size="14" />重命名</DropdownMenuItem>
+        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem v-if="details" @select="emit('history')"><Icon name="GitBranch" :size="14" />会话历史</DropdownMenuItem>
-        <DropdownMenuItem v-if="details" @select="emit('records')"><Icon name="ListChecks" :size="14" />执行记录</DropdownMenuItem>
+        <DropdownMenuItem v-if="details && task.kind !== 'assistant_main'" @select="emit('history')"><Icon name="GitBranch" :size="14" />会话历史</DropdownMenuItem>
+        <DropdownMenuItem v-if="details" @select="emit('records')"><Icon name="NotebookPen" :size="14" />执行记录</DropdownMenuItem>
         <DropdownMenuItem v-if="details" @select="emit('resources')"><Icon name="Files" :size="14" />加载详情</DropdownMenuItem>
-        <DropdownMenuItem @select="checkpointsOpen=true;menuOpen=false"><Icon name="History" :size="14" />文件检查点</DropdownMenuItem>
+        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="checkpointsOpen=true;menuOpen=false"><Icon name="History" :size="14" />文件检查点</DropdownMenuItem>
         <DropdownMenuItem @select="showExport"><Icon name="Download" :size="14" />导出会话</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" :disabled="!!deletionBlocked" @select="show('delete')"><Icon name="Trash2" :size="14" />删除</DropdownMenuItem>
+        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" variant="destructive" :disabled="!!deletionBlocked" @select="show('delete')"><Icon name="Trash2" :size="14" />删除</DropdownMenuItem>
         <p v-if="deletionBlocked" class="task-delete-hint">{{ deletionBlocked }}</p>
       </DropdownMenuContent>
     </DropdownMenu>

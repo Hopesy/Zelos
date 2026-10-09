@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import {
+  Workflow, ListTodo, SquareCheckBig, SquarePen, CalendarClock, Activity, ListTree, NotebookPen, CircleCheck, CircleX, CirclePause,
   Archive, ArchiveRestore, Cpu, RotateCcw,
   Pin, PanelLeftClose, PanelRight, PanelRightClose, Minimize2, Table,
   GitBranch, GitCommitHorizontal, Bookmark, Layers, Wrench,
@@ -105,6 +106,7 @@ import {
   Send,
 } from "lucide-vue-next";
 const icons = {
+  Workflow, ListTodo, SquareCheckBig, SquarePen, CalendarClock, Activity, ListTree, NotebookPen, CircleCheck, CircleX, CirclePause,
   Archive, ArchiveRestore, Cpu, RotateCcw,
   Pin, PanelLeftClose, PanelRight, PanelRightClose, Minimize2, Table,
   GitBranch, GitCommitHorizontal, Bookmark, Layers, Wrench,

@@ -26,6 +26,7 @@ export async function createModelRuntime(
   maxTokens: number,
   signal?: AbortSignal,
   restoreCatalog = true,
+  allowMissingModel = false,
 ) {
   if(config.runtimeBase){const base=config.runtimeBase;config={...base,options:base.options?{...base.options,harness:config.options?.harness||base.options.harness}:config.options};}
   if(!config.accountProvider)config = await resolveModelCapabilities(config);
@@ -48,7 +49,7 @@ export async function createModelRuntime(
   const native = await nativeModel(config);
   if (config.accountProvider) {
     const selected = runtime.getModel(config.accountProvider, config.model);
-    if (!selected) throw Error('供应商模型已经不可用，请重新选择');
+    if (!selected) {if(allowMissingModel)return runtime;throw Error('供应商模型已经不可用，请重新选择');}
     config=await resolveModelCapabilities(config,selected);
     const provider = runtime.getProvider(selected.provider)!;
     const configured: typeof selected = { ...selected,
@@ -89,7 +90,9 @@ export async function createModelRuntime(
         cost: selected.pricing?.rates || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         ...(native?.promptCache && selected.pricing ? { promptCache: native.promptCache } : {}),
         contextWindow: selected.options?.contextWindow || defaultContextWindow,
-        maxTokens: config.options?.outputLimit === 'custom' ? maxTokens : native?.maxTokens || maxTokens,
+        // Automatic mode uses the catalog, or Pi's own provider default for
+        // unknown IDs. A stale custom input (previously 4096) is not capacity.
+        maxTokens: config.options?.outputLimit === 'custom' ? maxTokens : selected.modelSpecifications?.[id]?.maxTokens ?? native?.maxTokens ?? 16384,
       };
     })),
   });

@@ -4,6 +4,12 @@ import { diagnostic } from './agent-observation.js';
 type Event = { id: string; type: string; data: any; created?: string };
 type Message = { id: string; role: string; content: string; created?: string };
 const toolKey = (run: string, id: string) => `${run}:${id}`;
+export function contextContributions(manager:SessionManager){
+  const branch=manager.getBranch(),edits=new Map(branch.filter(entry=>entry.type==='context_edit').map(entry=>[entry.targetId,entry.replacement]));
+  const projected=new Map(manager.buildSessionProjection().entries.map(entry=>[entry.sourceEntry.id,entry.messages]));
+  return branch.filter(entry=>entry.type==='message'||entry.type==='custom_message').map(entry=>({entryId:entry.id,
+    status:edits.has(entry.id)?edits.get(entry.id)===null?'omitted':'replaced':projected.get(entry.id)?.length?'active':'summarized'}));
+}
 
 /** Rebuild a branch from native ancestry, while retaining authoritative tool
  * result references and audit details for calls actually on that branch.
@@ -12,7 +18,12 @@ const toolKey = (run: string, id: string) => `${run}:${id}`;
 export function navigationPresentation(taskId: string, manager: SessionManager, rawMessages: Message[], rawEvents: Event[], targetId: string, secrets: string[]) {
   const safe = (text: string, limit = Number.MAX_SAFE_INTEGER) => diagnostic(text, secrets, limit).text.replace(/[\ud800-\udfff]/gu, '\uFFFD').replaceAll('\0', '\\u0000');
   const branch = manager.getBranch(), activeIds = new Set(branch.map(entry => entry.id));
+  const contributions=new Map(contextContributions(manager).map(value=>[value.entryId,value.status]));
   const links = new Map<string, { messageId: string; runId?: string }>();
+  for(const entry of branch){
+    const presentation=entry.type==='message'?(entry.message as any).zelosPresentation:entry.type==='custom_message'?(entry.details as any)?.zelosPresentation:undefined;
+    if(presentation?.taskId===taskId&&presentation.messageId)links.set(entry.id,presentation);
+  }
   const inputs = new Map(rawEvents.filter(event => event.type === 'agent_input').map(event => [event.data.key, event.data.messageId]));
   for (const event of rawEvents) {
     if (event.type === 'message_link') links.set(event.data.entryId, event.data);
@@ -30,7 +41,9 @@ export function navigationPresentation(taskId: string, manager: SessionManager, 
   const synthetic: Event[] = [], messages: Message[] = [];
   const event = (type: string, data: any, created: string) => synthetic.push({ id: String(--sequence), type, data, created });
   for (const entry of branch) {
-    const link = links.get(entry.id), messageId = link?.messageId || `native-${entry.id}`, previous = original.get(messageId);
+    if(entry.type==='custom'&&entry.customType==='zelos:run'&&(entry.data as any)?.taskId===taskId)currentRun=(entry.data as any).runId;
+    if(entry.type==='message'&&(entry.message as any).zelosContinuation)continue;
+    const link = links.get(entry.id), messageId = link?.messageId || (entry.type==='custom_message'?entry.id:`native-${entry.id}`), previous = original.get(messageId);
     if (link?.runId) currentRun = link.runId;
     const at = entry.timestamp, startedAt = Date.parse(at) || 0;
     if (entry.type === 'message' && entry.message.role === 'toolResult') {
@@ -51,10 +64,14 @@ export function navigationPresentation(taskId: string, manager: SessionManager, 
       if (part.type === 'text') return [{ index, type: 'text', text: safe(String(part.text || '')) }];
       if (part.type === 'thinking') return [{ index, type: 'thinking', text: part.redacted ? '' : safe(String(part.thinking || '')), ...(part.redacted ? { unavailable: true } : {}) }];
       if (part.type === 'toolCall') {
-        const key = toolKey(currentRun, part.id); calls.set(key, { run: currentRun, call: part, at, messageId }); callOwners.set(part.id, key);
-        return [{ index, type: 'toolCall', id: part.id, name: part.name, input: diagnostic(part.arguments, secrets, 16000) }];
+        const shown=originalFrames.get(messageId)?.blocks?.find((block:any)=>block.type==='toolCall'&&block.index===index);
+        const legacy=rawEvents.some(event=>['tool_start','tool_end'].includes(event.type)&&event.data.runId===currentRun&&event.data.id===part.id);
+        const id=shown?.id||(legacy?part.id:`${messageId}:${part.id}`);
+        const key = toolKey(currentRun, id); calls.set(key, { run: currentRun, call: {...part,id}, at, messageId }); callOwners.set(part.id, key);
+        return [{ index, type: 'toolCall', id,providerCallId:part.id, name: part.name, input: diagnostic(part.arguments, secrets, 16000) }];
       }
       if (part.type === 'image' && role === 'user') return [{ index, type: 'text', text: '[附加图片]' }];
+      if (part.type === 'image') return [{index,type:'image',mimeType:part.mimeType,pending:true}];
       return [];
     });
     const text = blocks.filter(block => block.type === 'text').map(block => block.text).join('\n\n');
@@ -64,8 +81,8 @@ export function navigationPresentation(taskId: string, manager: SessionManager, 
       runs.add(currentRun);
       const stopReason = entry.type === 'message' && entry.message.role === 'assistant' ? entry.message.stopReason : undefined;
       event('message_frame', { id: messageId, role, customType, runId: currentRun, startedAt: originalFrames.get(messageId)?.startedAt || startedAt,
-        blocks, final: true, version: 1, stopReason, incomplete: ['length', 'error', 'aborted'].includes(stopReason || ''),
-        ...(stopReason === 'error' && retried.has(toolKey(currentRun, messageId)) ? { retryStatus: retried.get(toolKey(currentRun, messageId)) } : {}) }, at);
+        blocks, final: true, version: originalFrames.get(messageId)?.version||1, stopReason, entryId:entry.id,contextStatus:contributions.get(entry.id),incomplete: ['length', 'error', 'aborted'].includes(stopReason || ''),
+        ...(['error','length'].includes(stopReason||'') && retried.has(toolKey(currentRun, messageId)) ? { retryStatus: retried.get(toolKey(currentRun, messageId)) } : {}) }, at);
       // Frames retain thinking and calls even if a legacy DB row has only text.
       if (text && role === 'assistant' && previous) messages.push({ id: messageId, role, content: text, created: at });
     }

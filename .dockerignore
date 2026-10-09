@@ -14,3 +14,7 @@ workbuddy-design-audit
 **/*.zelos
 **/*.backup.env
 backups
+logs
+release
+desktop/.qa
+desktop/.stage

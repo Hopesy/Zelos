@@ -11,11 +11,14 @@ import {
 @Injectable()
 export class UsageService {
   constructor(@Inject(Database) private db: Database) {}
+  async recordedIds(owner:string,task:string){
+    return new Set((await this.db.rows<{id:string}>('SELECT id FROM usage_entries WHERE owner_id=$1 AND resource_id=$2',[owner,task])).map(row=>row.id));
+  }
   async record(
     owner: string,
     id: string,
     usage: any,
-    options?: { sql?: Sql; id?: string; model?: string; provider?: string; pricing?: ModelPricing; purpose?: string },
+    options?: { sql?: Sql; id?: string; model?: string; provider?: string; pricing?: ModelPricing; purpose?: string; created?:string },
   ) {
     const count = usageCount, pricing = options?.pricing || usage.pricing, cost = usageCost(usage, pricing);
     // A custom compaction may return the exact usage of a plugin model call
@@ -27,7 +30,7 @@ export class UsageService {
       if(previous)return;
     }
     await (options?.sql || this.db).query(
-      "INSERT INTO usage_entries(id,owner_id,resource_id,kind,input_tokens,output_tokens,cache_tokens,model,provider,cache_read_tokens,cache_write_tokens,estimated_cost_usd,pricing,purpose) VALUES($1,$2,$3,'tokens',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(id) DO NOTHING",
+      "INSERT INTO usage_entries(id,owner_id,resource_id,kind,input_tokens,output_tokens,cache_tokens,model,provider,cache_read_tokens,cache_write_tokens,estimated_cost_usd,pricing,purpose,created) VALUES($1,$2,$3,'tokens',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14::timestamptz,now())) ON CONFLICT(id) DO NOTHING",
       [
         options?.id || randomUUID(),
         owner,
@@ -39,7 +42,7 @@ export class UsageService {
         String(options?.provider ?? usage.provider ?? "").slice(0, 100),
         count(usage.cacheRead),
         count(usage.cacheWrite),
-        cost, cost === null ? null : JSON.stringify(pricing), options?.purpose || usage.purpose || 'response',
+        cost, cost === null ? null : JSON.stringify(pricing), options?.purpose || usage.purpose || 'response',options?.created||null,
       ],
     );
   }

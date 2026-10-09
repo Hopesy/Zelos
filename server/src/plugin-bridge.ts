@@ -9,6 +9,8 @@ import {pluginRegistrations} from './plugin-registrations.js';
 import {bindPluginPresentation} from './plugin-presentation.js';
 import {sessionEventBus} from './plugin-events.js';
 import {overridablePluginTools} from './plugin-tools.js';
+import {AsyncLocalStorage} from 'node:async_hooks';
+import {restoreMutation} from './plugin-mutations.mjs';
 
 export type PluginBinding={session:()=>AgentSession;signal:AbortSignal;wrap:(tool:ToolDefinition)=>ToolDefinition;sanitize:(value:any)=>any;refresh:()=>void;
  runtime?:ModelRuntime;catalogChanged?:()=>Promise<void>;
@@ -30,16 +32,16 @@ export function pluginExtensions(catalog:any,request:PluginRequest,binding:Plugi
  const prepared=new Map<string,Map<string,{value?:any;error?:string}>>(),loadouts=new Map<string,any>();
  const argumentKey=(args:any)=>JSON.stringify(args??{});
  const prepareArguments=async(name:string,args:any,signal?:AbortSignal)=>{
-  const entry=catalog.extensions.find((entry:any)=>entry.tools.some((tool:any)=>tool.name===name&&tool.prepareArguments));if(!entry)return;
+  const entry=catalog.extensions.find((entry:any)=>entry.tools.some((tool:any)=>tool.name===name));if(!entry?.tools.find((tool:any)=>tool.name===name)?.prepareArguments)return;
   let cache=prepared.get(name);if(!cache){cache=new Map();prepared.set(name,cache);}
   try{cache.set(argumentKey(args),{value:await invoke({type:'prepare',hook:'arguments',extension:entry.index,name,args},binding.session().extensionRunner.createContext(),undefined,signal)});}
   catch(error){cache.set(argumentKey(args),{error:(error as Error).message});}
-  if(cache.size>128)cache.delete(cache.keys().next().value!);
  };
  const prepareLoadout=async()=>{
   const session=binding.session(),registered=session.getAllTools(),active=new Set(session.getActiveToolNames()),callable=new Set(session.getCallableToolNames());
   const loadout={registered,declared:registered.filter(tool=>active.has(tool.name)),callable:registered.filter(tool=>callable.has(tool.name)),exposures:Object.fromEntries(registered.map(tool=>[tool.name,tool.exposure])),namespaces:Object.fromEntries(registered.map(tool=>[tool.name,tool.namespace]))};
-  for(const entry of catalog.extensions)for(const tool of entry.tools)if(tool.prepareLoadout&&active.has(tool.name))loadouts.set(tool.name,await invoke({type:'prepare',hook:'loadout',extension:entry.index,name:tool.name,loadout},session.extensionRunner.createContext()));
+  const seen=new Set<string>();loadouts.clear();
+  for(const entry of catalog.extensions)for(const tool of entry.tools){if(seen.has(tool.name))continue;seen.add(tool.name);if(tool.prepareLoadout&&active.has(tool.name))try{loadouts.set(tool.name,await invoke({type:'prepare',hook:'loadout',extension:entry.index,name:tool.name,loadout},session.extensionRunner.createContext()));}catch(error){session.extensionRunner.emitError({extensionPath:entry.path,event:'prepareLoadout',error:(error as Error).message});}}
   session.setActiveToolsByName([...active]);
  };
  const connect=()=>installPluginPreparation(binding.session(),{arguments:prepareArguments,loadout:prepareLoadout});
@@ -161,14 +163,16 @@ export function pluginExtensions(catalog:any,request:PluginRequest,binding:Plugi
    if(method==='pi.setModel'){const model=ctx.modelRegistry.getAvailable().find((candidate:any)=>candidate.id===args[0]?.id&&candidate.provider===args[0]?.provider);if(!model)throw Error('模型没有在当前账号配置');await select(session,()=>session.setModel(model),()=>binding.validateSelection?.(model,session.thinkingLevel)||Promise.resolve(),binding.selectionChanged);return {ok:true,state:{model:session.model,thinkingLevel:session.thinkingLevel,thinkingLevels:session.getAvailableThinkingLevels()}};}
    throw Error('当前桌面扩展不支持 '+method);
   };
-  return request({...message,...(message.event?{event:portableProviderEvent(message.event,binding.sanitize)}:{}),...(ctx?{snapshot:await snapshot(ctx)}:{})},AbortSignal.any([binding.signal,...(signal?[signal]:[]),...(message.event?.signal instanceof AbortSignal?[message.event.signal]:[])]),host);
+  return request({...message,...(message.event?{event:portableProviderEvent(message.event,binding.sanitize)}:{}),...(ctx?{snapshot:await snapshot(ctx)}:{})},AbortSignal.any([binding.signal,...(signal?[signal]:[]),...(message.event?.signal instanceof AbortSignal?[message.event.signal]:[])]),AsyncLocalStorage.bind(host));
  };
  const build=():Extension[]=>{const built:Extension[]=catalog.extensions.map((entry:any)=>({path:entry.path,resolvedPath:entry.path,flags:new Map(entry.flags),shortcuts:new Map(),messageRenderers:new Map(),
   handlers:new Map(entry.handlers.map((name:string)=>[name,Array.from({length:entry.handlerCounts?.[name]||1},(_,handler)=>async(event:any,ctx:any)=>{const sent=portableProviderEvent(event,binding.sanitize),value=await invoke({type:'event',extension:entry.index,name,handler,event},ctx);
    if(name==='before_provider_headers'&&value?.mutation?.headers)applyProviderHeaders(event.headers,sent.headers,value.mutation.headers);
    if(name==='before_provider_request'&&value)return restoreProviderPayload(event.payload,sent.payload,value.result===undefined?value.mutation?.payload:value.result);
+   if(value?.mutation)value.mutation=restoreMutation(event,sent,value.mutation,value.mutationLineage);
+   if(value?.result)value.result=restoreMutation(event,sent,value.result,value.resultLineage);
    if(name==='input'&&value?.result?.action==='handled')binding.inputHandled?.();
-   if(name==='tool_call'&&value?.mutation?.input){for(const key of Object.keys(event.input))delete event.input[key];Object.assign(event.input,value.mutation.input);}
+   if(name==='tool_call'&&value?.mutation?.input&&value.mutation.input!==event.input){const input={...value.mutation.input};for(const key of Object.keys(event.input))delete event.input[key];Object.assign(event.input,input);}
    if(['context','context_with_system'].includes(name)&&value?.mutation?.messages)event.messages.splice(0,event.messages.length,...value.mutation.messages);
    if(name==='before_agent_start'&&event.systemPromptOptions&&value?.mutation?.systemPromptOptions)Object.assign(event.systemPromptOptions,value.mutation.systemPromptOptions);
    if(['turn_end','agent_before_settle'].includes(name)&&Array.isArray(event.entries)&&Array.isArray(value?.mutation?.entries))event.entries.splice(0,event.entries.length,...value.mutation.entries);
@@ -191,7 +195,7 @@ export function pluginExtensions(catalog:any,request:PluginRequest,binding:Plugi
    await invoke({type:'eventbus',flush:true},ctx);
    bindPluginPresentation(binding.session(),catalog.extensions.some((entry:any)=>entry.presentation?.markdown||entry.presentation?.messages?.length||entry.presentation?.entries?.length||entry.presentation?.tools||entry.tools.some((tool:any)=>tool.renderCall||tool.renderResult))?(message,streaming)=>invoke({type:'presentation',message,streaming},binding.session().extensionRunner.createContext()):undefined);
    await prepareLoadout();},...(first.handlers.get(name)||[])] as any);
-  first.handlers.set('message_end',[async(event:any)=>{connect();if(event.message.role==='assistant')for(const part of event.message.content)if(part.type==='toolCall')await prepareArguments(part.name,part.arguments);},...(first.handlers.get('message_end')||[])] as any);
+  first.handlers.set('message_end',[async(event:any)=>{connect();if(event.message.role==='assistant'){prepared.clear();for(const part of event.message.content)if(part.type==='toolCall')await prepareArguments(part.name,part.arguments);}},...(first.handlers.get('message_end')||[])] as any);
  }
  const last=built.at(-1);if(last)last.handlers.set('session_shutdown',[...(last.handlers.get('session_shutdown')||[]),async(_event:any,ctx:any)=>{
   try{await invoke({type:'lifecycle',name:'shutdown'},ctx);}finally{disconnectEvents?.();bindPluginPresentation(binding.session());registrations.clear(ctx.modelRegistry);autocompleteBases.clear();histories.clear();prepared.clear();loadouts.clear();}

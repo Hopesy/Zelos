@@ -26,11 +26,7 @@ export class ExtensionHostController {
   @Post('model-selection')async selectModel(@Req()req:any,@Param('id')id:string,@Body()body:unknown){
     await this.tasks.get(req.user.id,id,true);const input=z.object({provider:z.string().min(1).max(200),model:z.string().min(1).max(200),thinkingLevel:thinkingLevelSchema.optional()}).strict().safeParse(body);
     if(!input.success)throw new BadRequestException('模型选择无效');
-    const selected=await this.models.require(req.user.id,input.data.model,input.data.thinkingLevel,input.data.provider,id);
-    await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);await requireContextIdle(tx,id);
-      const changed=await tx.query("UPDATE tasks SET model=$2,model_provider=$3,thinking_level=$4,updated=now() WHERE id=$1 AND status NOT IN ('running','queued','waiting') RETURNING id",[id,selected.model,input.data.provider,selected.options?.thinkingLevel||'high']);if(!changed.rows.length)throw new ConflictException('请等待当前执行结束后切换模型');
-      await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'model_selection',$2)",[id,JSON.stringify({model:selected.model,provider:input.data.provider,thinkingLevel:selected.options?.thinkingLevel||'high'})]);});
-    return this.tasks.get(req.user.id,id,true);
+    return this.tasks.selectModel(req.user.id,id,input.data.provider,input.data.model,input.data.thinkingLevel);
   }
   @Get('extension-commands') async commands(@Req() req: any, @Param('id') id: string) {
     await this.tasks.get(req.user.id, id, true);

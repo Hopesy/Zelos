@@ -8,7 +8,9 @@ const server = spawn(process.execPath, ['test/conversation-navigation.test.mjs']
 const exited = new Promise(done => server.once('exit', done)); let runtime;
 try {
   runtime = await new Promise((done, reject) => {
-    let output = ''; const timer = setTimeout(() => reject(Error('Navigation fixture startup timed out: ' + output)), 60000);
+    // The fixture first exercises real native branches and restart recovery;
+    // allow that setup to complete before starting the separate UI checks.
+    let output = ''; const timer = setTimeout(() => reject(Error('Navigation fixture startup timed out: ' + output)), 180000);
     server.stdout.on('data', chunk => { output += chunk; for (const line of output.split('\n')) { const start = line.indexOf('{"origin":'); if (start < 0) continue; try { const value = JSON.parse(line.slice(start)); clearTimeout(timer); done(value); } catch {} } });
     server.stderr.on('data', chunk => { output += chunk; }); server.once('error', reject);
     server.once('exit', code => { clearTimeout(timer); reject(Error(`Navigation fixture exited ${code}: ${output}`)); });

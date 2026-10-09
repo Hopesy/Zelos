@@ -24,6 +24,7 @@ const props = defineProps<{
   userPresentation?:string;
   attachments?: InputAttachment[];
   recovery?: RecoveryState;
+  recoveryRunning?: boolean;
   frame?: MessageFrame;
   parts?: TimelineEntry[];
   running?: boolean;
@@ -193,7 +194,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
     <div v-else class="assistant-message">
       <div v-if="directCommand" class="message-author command-author"><Icon name="Terminal" :size="17" />命令执行</div>
       <div v-else class="message-author"><BrandMark :size="23" />Zelos</div>
-      <AgentRecoveryNotice :recovery="recovery" :running="running" />
+      <AgentRecoveryNotice :recovery="recovery" :running="recoveryRunning ?? running" />
       <template v-if="parts">
         <details v-if="split.process.length" class="reply-process" :open="processOpen" @click.capture="processPreference = processOpen">
           <summary @click.prevent="processPreference = !processOpen"><ResponseProgress :timing="timing" :running="active" :label="progressLabel" /><Icon name="ChevronRight" :size="12" /></summary>

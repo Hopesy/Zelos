@@ -8,9 +8,10 @@ import type { InputFile, PreparedInput } from './agent-attachments.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ExtensionInput } from './extension-inputs.js';
 
-type Input = { key: string; prompt: string; mode: "steer" | "followUp"; fileIds?: string[]; files?: InputFile[]; version?: number; native?: ExtensionInput };
+type Input = { key: string; prompt: string; mode: "steer" | "followUp"; fileIds?: string[]; files?: InputFile[]; version?: number; source?: string; native?: ExtensionInput };
 type Prepared = PreparedInput & { native?: ExtensionInput };
-const marker = (input: Input) => `[补充指令 ${input.key}]\n${input.prompt}`;
+const marker = (input: Input) => input.prompt;
+const nextTurnInputs=new WeakMap<AgentSession,Set<string>>();
 
 export async function persistedInputs(path: string | undefined, keys: string[]) {
   const persisted = new Map<string, string>();
@@ -62,11 +63,18 @@ export class AgentInputs {
     };(agent as any)[name]=wrappers[name];}
     this.restore=()=>{for(const name of ['steer','followUp','prompt'] as const)if((agent as any)[name]===wrappers[name])(agent as any)[name]=original[name];};
   }
-  dispose(){this.restore();}
-  private async acknowledge(input:{key:string},handled=false){
-    if(handled)this.session.sessionManager.appendCustomEntry('zelos:input-delivery',{key:input.key,handled:true});
+  dispose(){
+    this.restore();
+    // Pi has no public removal API for nextTurn. The durable outbox owns
+    // these entries, so never carry its unconsumed copies into an idle lease.
+    const native=this.session as any,pending=native._pendingNextTurnMessages;
+    if(Array.isArray(pending))native._pendingNextTurnMessages=pending.filter((message:any)=>!message.details?.zelosInput?.key);
+    nextTurnInputs.delete(this.session);
+  }
+  private async acknowledge(input:{key:string},handled=false,entryId?:string){
+    if(handled)entryId=this.session.sessionManager.appendCustomEntry('zelos:input-delivery',{key:input.key,handled:true});
     await this.db.query("INSERT INTO events(task_id,type,data) SELECT $1,'input_delivered',$2 WHERE NOT EXISTS(SELECT 1 FROM events WHERE task_id=$1 AND type='input_delivered' AND data->>'key'=$3)",
-      [this.taskId,JSON.stringify({key:input.key,handled,persisted:true}),input.key]);this.delivered.add(input.key);
+      [this.taskId,JSON.stringify({key:input.key,entryId,handled,persisted:true}),input.key]);this.delivered.add(input.key);
   }
 
   /** Stage files only after Pi consumes their message, before its next provider
@@ -160,11 +168,24 @@ export class AgentInputs {
   }
 
   private async offerPending() {
+    // Match TUI's compaction queue: new input stays in the durable outbox until
+    // summarization settles, outside the snapshot being summarized.
+    if (this.session.isCompacting) return;
     for (const input of await this.pending()) {
       if (this.queued.has(input.key)) continue;
       const prepared = await this.prepare(input);
       this.queued.add(input.key);
       if (input.native) {
+        if(input.native.kind==='custom'&&input.native.options?.deliverAs==='nextTurn'){
+          await this.stageNextTurn(input);continue;
+        }
+        if(input.native.kind==='custom' && input.native.content?.customType==='assistant-instruction' && this.session.isStreaming){
+          try{
+            await this.session.sendCustomMessage({...input.native.content,details:{...input.native.content.details,zelosInput:{key:input.key,version:input.version||1}}},
+              {triggerTurn:true,deliverAs:input.mode});
+          }catch(error){this.queued.delete(input.key);throw error;}
+          continue;
+        }
         // Background inputs start their own run after the current loop settles;
         // custom messages must retain their native content and display policy.
         this.queued.delete(input.key); continue;
@@ -173,11 +194,18 @@ export class AgentInputs {
       catch (error) { this.queued.delete(input.key); throw error; }
     }
   }
+  private async stageNextTurn(input:Input){
+    let staged=nextTurnInputs.get(this.session);if(!staged){staged=new Set();nextTurnInputs.set(this.session,staged);}
+    if(staged.has(input.key))return;
+    await this.session.sendCustomMessage({...input.native!.content,details:{...input.native!.content.details,zelosInput:{key:input.key,version:input.version||1}}},input.native!.options);
+    staged.add(input.key);
+  }
 
   /** force is used only before the initial prompt; Pi supports pre-seeding queues. */
   offer(force = false) {
     return this.exclusive(async () => {
       await this.reconcilePersisted();
+      if (this.session.isCompacting) return false;
       if (!force && !this.session.isStreaming && !this.session.isRetrying && !this.session.isCompacting) return false;
       await this.offerPending();
       return true;
@@ -188,9 +216,36 @@ export class AgentInputs {
   next() {
     return this.exclusive(async () => {
       await this.reconcilePersisted();
-      const input = (await this.pending())[0];
+      const all = await this.pending();
+      for(const input of all)if(input.native?.kind==='custom'&&input.native.options?.deliverAs==='nextTurn')await this.stageNextTurn(input);
+      const pending = all.filter(input=>!(input.native?.kind==='custom'&&input.native.options?.deliverAs==='nextTurn'));
+      if (pending.length && !this.session.isIdle) throw Error("不能在模型仍运行时重新投递补充指令");
+      // Permission/status notifications may accumulate while the coordinator is
+      // answering. Superseded transient facts must not each start a new model
+      // turn after the worker has completed. Keep the audit trail, final results,
+      // followup triggers, user inputs and every distinct instruction version.
+      const newer = new Set<string>(), superseded = new Set<string>();
+      for (const input of [...pending].reverse()) {
+        if (input.source !== 'assistant' || input.native?.content?.customType !== 'assistant-event') continue;
+        let facts:any[];
+        try {
+          const content = input.native.content.content;
+          const parsed = JSON.parse(content.slice(content.indexOf('\n') + 1));
+          if (!Array.isArray(parsed) || !parsed.length) continue;
+          facts = parsed;
+        } catch { continue; }
+        const identity = (fact:any) => fact && ['task_result','task_changed'].includes(fact.event) && !fact.prompt && typeof fact.task?.id === 'string'
+          && Number.isInteger(fact.instructionVersion) ? `${fact.task.id}:${fact.instructionVersion}` : undefined;
+        if (facts.every(fact => ['waiting','running','queued','interrupted'].includes(fact?.task?.status ?? fact?.status)
+          && identity(fact) && newer.has(identity(fact)!))) {
+          await this.db.query("INSERT INTO events(task_id,type,data) SELECT $1,'input_cancelled',$2 WHERE NOT EXISTS(SELECT 1 FROM events WHERE task_id=$1 AND type IN ('input_delivered','input_cancelled') AND data->>'key'=$3)",
+            [this.taskId,JSON.stringify({...input,reason:'后台状态已有更新，以后续通知为准'}),input.key]);
+          superseded.add(input.key);
+        }
+        for (const fact of facts) { const key=identity(fact); if(key)newer.add(key); }
+      }
+      const input = pending.find(input => !superseded.has(input.key));
       if (!input) return undefined;
-      if (!this.session.isIdle) throw Error("不能在模型仍运行时重新投递补充指令");
       // Any undrained native queues are reconstructed from the durable outbox.
       this.session.clearQueue();
       this.queued.clear();
@@ -207,7 +262,12 @@ export class AgentInputs {
       } else if (input.native) await this.session.sendUserMessage(input.native.content, input.native.options);
       else await this.session.prompt(input.text,{images:input.images,expandPromptTemplates});
     });
-    const consumed=this.session.messages.some(message=>(message as any).zelosInput?.key===input.key);
-    await this.acknowledge(input,!consumed);
+    // Consumed input can already be compacted out of messages. Its native entry
+    // remains the receipt, including hidden custom messages.
+    const entry=this.session.sessionManager.getEntries().find(entry=>
+      (entry.type==='message'&&(entry.message as any).zelosInput?.key===input.key)||
+      (entry.type==='custom_message'&&(entry.details as any)?.zelosInput?.key===input.key));
+    await this.acknowledge(input,!entry,entry?.id);
+    return {handled:!entry,expectsReply:input.native?.kind!=='custom'||input.native.options?.triggerTurn===true};
   }
 }

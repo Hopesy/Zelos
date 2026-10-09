@@ -9,6 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git poppler-uti
 COPY sandbox/runner.mjs ./runner.mjs
 COPY sandbox/command.mjs ./command.mjs
 COPY sandbox/preview-fetch.mjs ./preview-fetch.mjs
+COPY sandbox/browser.mjs ./browser.mjs
+COPY sandbox/browser-proxy.mjs ./browser-proxy.mjs
 COPY server/src/plugin-worker.mjs ./plugin-worker.mjs
 COPY server/src/plugin-install-worker.mjs ./plugin-install-worker.mjs
 COPY server/src/plugin-bundle.mjs ./plugin-bundle.mjs
@@ -17,6 +19,7 @@ COPY server/src/plugin-event-stream.mjs ./plugin-event-stream.mjs
 COPY server/src/plugin-fetch-worker.mjs ./plugin-fetch-worker.mjs
 COPY server/src/plugin-registrations-worker.mjs ./plugin-registrations-worker.mjs
 COPY server/src/plugin-presentation-worker.mjs ./plugin-presentation-worker.mjs
+COPY server/src/plugin-mutations.mjs ./plugin-mutations.mjs
 COPY server/src/plugin-wire.mjs ./plugin-wire.mjs
 COPY server/src/plugin-capabilities-worker.mjs ./plugin-capabilities-worker.mjs
 COPY server/src/mcp-command.mjs ./mcp-command.mjs

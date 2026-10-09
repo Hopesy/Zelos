@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { minimatch } from 'minimatch';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { SettingsManager } from '@earendil-works/pi-coding-agent';
 type Settings=ReturnType<SettingsManager['getSettings']>;
+const {resolveModelScopeFromModels}=await import(pathToFileURL(join(dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent'))),'core/model-resolver.js')).href);
 const integer=z.number().int().nonnegative().max(2147483647),strings=z.array(z.string().min(1).max(4096)).max(1024);
 const thinking=z.enum(['low','medium','high','xhigh','max']);
 const retention=z.object({reserveTokens:integer.optional(),keepRecentTokens:integer.optional()}).strict();
@@ -28,4 +30,8 @@ export function mergeHarnessSettings(...layers:(HarnessSettings|undefined)[]):Ha
  return layers.reduce<HarnessSettings>((value,layer)=>merge(value,layer),{});
 }
 export function nativeHarnessSettings(value:HarnessSettings):Settings {const {flags,...native}=value;return native;}
-export function scopedHarnessModels(models:readonly any[],settings:HarnessSettings){return settings.enabledModels?.length?models.filter(model=>settings.enabledModels!.some(pattern=>minimatch(`${model.provider}/${model.id}`,pattern)||minimatch(model.id,pattern))).map(model=>({model,thinkingLevel:settings.modelThinkingLevels?.[`${model.provider}/${model.id}`]||settings.modelThinkingLevels?.[model.id]})):undefined;}
+export function harnessModelScope(models:readonly any[],settings:HarnessSettings):{scopedModels:{model:any;thinkingLevel:any}[];diagnostics:any[]}{
+ const resolved=resolveModelScopeFromModels(settings.enabledModels||[],models);
+ return {...resolved,scopedModels:resolved.scopedModels.map(({model,thinkingLevel}:any)=>({model,thinkingLevel:thinkingLevel??settings.modelThinkingLevels?.[`${model.provider}/${model.id}`]??settings.modelThinkingLevels?.[model.id]}))};
+}
+export function scopedHarnessModels(models:readonly any[],settings:HarnessSettings){return settings.enabledModels?.length?harnessModelScope(models,settings).scopedModels:undefined;}

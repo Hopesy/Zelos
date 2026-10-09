@@ -786,7 +786,7 @@ async function testConnection() {
               </label>
             </div>
             <p class="field-hint context-hint">
-              <span>{{ form.options.contextWindowMode === 'auto' ? '自动使用模型规格；无法识别时按 128k 处理，可切换为自定义。' : '按服务实际规格填写，用于上下文占用和自动整理。' }}</span>
+              <span>{{ form.options.contextWindowMode === 'auto' ? '自动使用模型规格；无法识别时按 1M 处理，可切换为自定义。' : '按服务实际规格填写，用于上下文占用和自动整理。' }}</span>
               <button
                 v-if="form.options.contextWindowMode === 'custom'"
                 type="button"

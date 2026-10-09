@@ -68,7 +68,7 @@ test('queued attachments reach the actual Pi provider with durable identity and 
       assert.equal(delivered.length, 30, 'settled history remains compact'); assert.ok(delivered.every(item => item.status === 'delivered'));
       for (const input of inputs) {
         assert.equal(done.events.filter(event => event.type === 'input_delivered' && event.data.key === input.key).length, 1);
-        assert.equal(requests.at(-1).messages.filter(message => message.role === 'user' && JSON.stringify(message.content).includes(`[补充指令 ${input.key}]`)).length, 1);
+        assert.equal(requests.at(-1).messages.filter(message => message.role === 'user' && (typeof message.content==='string'?message.content:message.content.filter(part=>part.type==='text').map(part=>part.text).join(''))===input.prompt).length, 1);
       }
     });
     await t.test('images, documents, queue edits and withdrawal preserve steer/follow-up ordering', async () => {
@@ -116,6 +116,21 @@ test('queued attachments reach the actual Pi provider with durable identity and 
       const branchDetail = (await api('GET', `/tasks/${branch.id}`)).data;
       assert.deepEqual(branchDetail.events.find(event => event.type === 'message_attachments' && event.data.files?.length).data.fileIds, [png.id]);
     });
+    await t.test('resuming retains initial images once and preserves edits to already materialized attachments',async()=>{
+      const first=gate(),offset=requests.length;
+      respond=async(_request,res)=>{await hold(first,res);return{role:'assistant',content:'Stopped'};};
+      const task=(await api('POST','/tasks',{prompt:'INITIAL_IMAGE_RESUME',fileIds:[png.id,doc.id]})).data;
+      await wait(()=>requests.length>offset);
+      await api('POST',`/tasks/${task.id}/cancel`,{});await finished(task.id);first.resolve();await agent.releaseSession(task.id);
+      const path=join(directory,'workspaces',owner.data.id,task.workspace_id,'input',`${doc.id.slice(0,8)}-${doc.name}`);
+      await writeFile(path,'KEEP_LOCAL_EDITS');respond=async()=>({role:'assistant',content:'Resumed'});
+      const before=requests.length;await api('POST',`/tasks/${task.id}/resume`,{idempotencyKey:randomUUID()});
+      assert.equal((await finished(task.id)).status,'completed');
+      assert.equal(images(requests[before]).length,1,'resume must not append a second copy of the initial image');
+      assert.equal(await readFile(path,'utf8'),'KEEP_LOCAL_EDITS');
+      const continuation=requests[before].messages.find(message=>message.role==='user'&&JSON.stringify(message.content).includes('继续完成尚未完成的工作。'));
+      assert.ok(continuation);assert.doesNotMatch(JSON.stringify(continuation),/INITIAL_IMAGE_RESUME|image_url|已保存步骤/);
+    });
     await t.test('unconsumed images recover after stop and native runtime disposal without duplicate delivery', async () => {
       const first = gate(), offset = requests.length;
       respond = async (_request, res) => { await hold(first, res); return { role: 'assistant', content: '停止前的回复' }; };
@@ -128,7 +143,7 @@ test('queued attachments reach the actual Pi provider with durable identity and 
       await api('POST', `/tasks/${task.id}/resume`, { idempotencyKey: randomUUID() });
       const done = await finished(task.id); assert.equal(done.status, 'completed', done.error);
       const final = requests.at(-1); assert.ok(requests.length > before); assert.equal(images(final).length, 1);
-      assert.equal(final.messages.filter(message => message.role === 'user' && JSON.stringify(message.content).includes(`[补充指令 ${key}]`)).length, 1);
+      assert.equal(final.messages.filter(message => message.role === 'user' && (typeof message.content==='string'?message.content:message.content.filter(part=>part.type==='text').map(part=>part.text).join('')).startsWith('RECOVER_IMAGE')).length, 1);
       assert.equal(done.events.filter(event => event.type === 'input_delivered' && event.data.key === key).length, 1);
       const path = join(directory, 'workspaces', owner.data.id, task.workspace_id, 'input', `${png.id.slice(0, 8)}-${png.name}`);
       await writeFile(path, 'KEEP_WORKSPACE_EDIT'); await agent.releaseSession(task.id);

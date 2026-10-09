@@ -15,7 +15,10 @@ app.whenReady().then(async () => {
   const snapshot = async name => { await new Promise(done => setTimeout(done, 250)); writeFileSync(join(output, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
   const row = id => `.branch-node[data-entry-id="${id}"]`;
   const open = async id => {
-    await wait("document.querySelector('[aria-label=\"会话历史与分支\"]')"); await click('[aria-label="会话历史与分支"]');
+    await wait("document.querySelector('.conversation-page .page-topbar .task-actions-trigger')");
+    await evaluate("document.querySelector('.conversation-page .page-topbar .task-actions-trigger').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})); void 0");
+    await wait("[...document.querySelectorAll('.task-actions-menu [role=menuitem]')].some(item=>item.textContent.trim()==='会话历史')");
+    await evaluate("[...document.querySelectorAll('.task-actions-menu [role=menuitem]')].find(item=>item.textContent.trim()==='会话历史').click(); void 0");
     await wait("document.querySelector('.branch-node') && document.querySelector('.branch-history').getAttribute('aria-busy')==='false'");
     await click(row(id)); await wait(`document.querySelector('.branch-content') && document.querySelector(${JSON.stringify(row(id))}).getAttribute('aria-pressed')==='true' && document.querySelector('.navigation-actions button:not(:disabled)')`);
   };

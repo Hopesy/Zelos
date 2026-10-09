@@ -1,6 +1,54 @@
 {
   "basis": "1.0.2",
-  "meaning": "Every inventoried declaration has an explicit audit disposition. Counts are not functional parity percentages or passing tests.",
+  "reviewedAt": "2026-10-09",
+  "meaning": "Every inventoried declaration has an explicit source disposition. This file is not a test score; current fixes and actual execution evidence are in the linked review.",
+  "review": "docs/pi-harness-context-audit-2026-10-09.md",
+  "sdkSourceSignatures": {
+    "core/extensions/types.d.ts": "abd9e9be0bf21b4c35621fe90b79af75c85b774e8b254b515d699785fda5962a",
+    "core/session-manager.d.ts": "2288b69c82272311dc877da61ff2057bb04df49038ddef7eef6c8753c09f5313",
+    "core/model-registry.d.ts": "ef3a3fb74b9b15bd7ca58c187367382116db6f24ea7fbda2b56898c849ef9aad",
+    "core/agent-session.d.ts": "2e50b35a37f9c7149c6297ae554b2d965bd74dbfcb8ccd7be44f13226ce497e7",
+    "core/settings-manager.d.ts": "c836f841b87e2d9e23427859410fbc41cd1c99f291085837fa8c72f33bbe8024",
+    "core/slash-commands.js": "3c4b7576c59d81e39e7dff4a847fdb51021fbea544a7880746018866a599f1e6",
+    "extensions/index.js": "ed7f805d46160c30db9be874b2350d0bd01f8b390f94a55ec1d8d4ed9474bf9b"
+  },
+  "sourceSignatures": {
+    "server/src/plugin-bridge.ts": "d2c47ae04fb83ca3a9572fa12f2010acfd5f2f36b9a79a57b1572d6b25a638df",
+    "server/test/harness-event-contract.test.mjs": "02d669bea971c31c04c9f9f634ef7c40d7e1859390466ccf7f3f76058af84249",
+    "server/test/harness-audit-regressions.test.mjs": "ec73cdc2da5f9f5c6dd3d8eb24dac7f2afd0e3c4408799ea724487a3ebfcaae0",
+    "server/src/agent-extension-ui.ts": "81fd3ff5417dd78ea27ba9f8346d4a5715119ac99d926da2085599f23a66442b",
+    "server/src/extension-host.ts": "f6b3bb2f204c3b3842563edf918ceda2b06783ab9a2dd404b11fca1494b0cb07",
+    "web/tests/extension-presentation.test.mjs": "6d222756b2bb28825405ab04849665932446bd62080158853bfe129a0b34234e",
+    "server/src/plugin-worker.mjs": "c95228ad5fad80d3f109fb480eceb2a3047b46c95473f5714f2841d5f88a8d81",
+    "server/test/pi-sdk-bridge-parity.test.mjs": "9cf61b0791541d766dbed4688a4f7bbc95c1a3824037deb2040cac6772ea2d41",
+    "server/test/pi-sdk-advanced.test.mjs": "416ed82b8345c975f539dc02dbcfd994488d5308b51cf6afb37d52a3b0a183ae",
+    "server/src/plugin-sdk-preparation.ts": "9323e460fb8e443d64816bb397b73d22307f4c4c3cf5afba5a1f76db4ee2d7e3",
+    "server/src/plugin-presentation-worker.mjs": "15bfbad459aa968dc6b0bb152cdfc28cc9a6497ac2d31ed30dc7a81c6a7aae7e",
+    "server/src/plugin-models.ts": "8cf84a6bc3f30d2a4c85059a22e3e8ba668394868a058e614bb384ea4ca795b9",
+    "server/test/harness-session-models.test.mjs": "2e19cdf6da5b4c24ca64d55aa80ea8a4041014537a2358090341583b6d422280",
+    "server/test/harness-maintenance-models.test.mjs": "7b998cede9eff6d44551769dd312994a8e3b5af9dc39ed46a9f06682ad17088f",
+    "server/src/agent-sessions.ts": "c5470aa2326f8fdb08da908ecded175d4d9950a2ce694dfc4dd5151575534d47",
+    "server/src/harness-diagnostics.ts": "39bf39ad01504250262475de1496c91d492251666859eb9146b8cb303d509751",
+    "server/src/session-model.ts": "58f854a9844af39844ae86a7050e24967ee0665c8dc139d0a3768aa089bf5081",
+    "server/test/agent-sessions.test.mjs": "e6b5331f3cd1c30147f191b88b0f1a274bf94d9de6ecc772bb9163e1c2a22c38",
+    "server/src/harness-settings.ts": "a94486636a578e23e3f024046fcdd8e87a18015be15e978dc57cd260e4e54bda",
+    "server/src/harness-live-settings.ts": "93918fca4c3bcd30df262734924fadca192334ff8c4c070afcd8fe80b27a5e98",
+    "server/src/agent-policy.ts": "d7fb94d6bb884a56da441bc3c0aca4bfad08cf84f295f5b734d98bc36827a7c2",
+    "server/src/agent-context.ts": "679c415d8055d21bb8ae43dbf9363f99e6cb523bf00ef17d311b8a154441ea6b",
+    "server/test/agent-context.test.mjs": "518878c9f9f07ed8162d2ae8dcfd490152fee650a9bc06d027c2605029374162",
+    "server/src/summary-preparation.ts": "4a5f1d07da2cde0559dc2285010e9af65d0ba2f07e68737953af2b2d1850f4e8",
+    "server/test/conversation-tree.test.mjs": "d066dfb61d203a2d767d648ee64cb944c6454dd153c52fb327077b1402eaa12d",
+    "server/test/agent.test.mjs": "823487bc29ac0cf4bb6dedc90e4a571ed0a14da21170d9e8488a96a19dc0150c",
+    "server/src/agent-attachments.ts": "2f5108600d864ff070b51dc825f27dbc0229069f9151cad1f49bf26e5aacbf82",
+    "server/test/agent-input-attachments.test.mjs": "d3c0038f6ba7bb248045da8ba9433a4c170952cb9b5dbc4e71b7a767875f4a06",
+    "server/src/agent.ts": "8d1f3f517a49c0dc52ba3bce0a9bc19ed8d07d10a954f830c281b029be715625",
+    "server/src/agent-native-extensions.ts": "1a54545060ec52fa086ce0579c3ec2dbaf2e49551d86457fe3209984857fbd21",
+    "server/test/agent-codemode.test.mjs": "9f91d21c935deab16248bdc5bbd9de166abdfac8bd8a1cfdfac3aeda6dd5c5d2",
+    "server/test/harness-provider-bridge.test.mjs": "1fe2cfed1307d2cfdd441e2af2e9307610e1c06dbbd04c588a971e0f735cd989",
+    "server/test/harness-dynamic-mcp.test.mjs": "0add97390890083edbb336af42c67fcc4ce3ba9b1a788b83a5addbdf723d7b22",
+    "server/src/llama-native.ts": "8cb9e2181779f4f495e86352df6666744b3db2c6c99d65d63f09e10b3e28e0aa",
+    "server/test/harness-llama.test.mjs": "509262847901c0aa208a7ac62e5ad413627c4a5d68a82822df4212576258fd4e"
+  },
   "coverage": {
     "ExtensionAPI": {
       "registerCommand": {
@@ -48,92 +96,114 @@
         "reference": "plugin-worker/plugin-bridge; existing parity regressions"
       },
       "on": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerTool": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerFlag": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getFlag": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerMessageRenderer": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerMarkdownTransformer": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerEntryRenderer": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerToolRenderer": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "sendMessage": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "sendUserMessage": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "exec": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getSettings": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setModel": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getMcpServers": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "events": {
-        "status": "partial",
-        "reference": "A1–A5, B1–B5, C1–C3, D1–D3, E1–E4"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerProvider": {
-        "status": "missing",
-        "reference": "B2/B3/C3"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "unregisterProvider": {
-        "status": "missing",
-        "reference": "B2/B3/C3"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerMcpServer": {
-        "status": "missing",
-        "reference": "B2/B3/C3"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "unregisterMcpServer": {
-        "status": "missing",
-        "reference": "B2/B3/C3"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerVirtualModel": {
-        "status": "missing",
-        "reference": "B2/B3/C3"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "unregisterVirtualModel": {
-        "status": "missing",
-        "reference": "B2/B3/C3"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerShortcut": {
-        "status": "product-boundary",
-        "reference": "D2: desktop keybinding contract not implemented"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       }
     },
     "ExtensionUIContext": {
@@ -178,36 +248,44 @@
         "reference": "agent-extension-ui and editor host; existing portable UI tests"
       },
       "setWidget": {
-        "status": "partial",
-        "reference": "D2: text-only widgets, no browser renderer protocol"
+        "status": "mapped",
+        "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "addAutocompleteProvider": {
-        "status": "missing",
-        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+        "status": "mapped",
+        "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setWorkingVisible": {
-        "status": "missing",
-        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+        "status": "mapped",
+        "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setWorkingIndicator": {
-        "status": "missing",
-        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+        "status": "mapped",
+        "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setHiddenThinkingLabel": {
-        "status": "missing",
-        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+        "status": "mapped",
+        "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setTitle": {
-        "status": "missing",
-        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+        "status": "mapped",
+        "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getToolsExpanded": {
-        "status": "missing",
-        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+        "status": "mapped",
+        "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setToolsExpanded": {
-        "status": "missing",
-        "reference": "D1/D2: worker rejection, missing methods or host no-ops"
+        "status": "mapped",
+        "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "onTerminalInput": {
         "status": "product-boundary",
@@ -288,32 +366,39 @@
         "reference": "plugin-session-state and plugin bridge; lifetime caveats A1/A5"
       },
       "ui": {
-        "status": "partial",
-        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+        "status": "mapped",
+        "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "hasUI": {
-        "status": "partial",
-        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+        "status": "mapped",
+        "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "modelRegistry": {
-        "status": "partial",
-        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+        "status": "mapped",
+        "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "scopedModels": {
-        "status": "partial",
-        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+        "status": "mapped",
+        "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "isIdle": {
-        "status": "partial",
-        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+        "status": "mapped",
+        "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "signal": {
-        "status": "partial",
-        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+        "status": "mapped",
+        "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "shutdown": {
-        "status": "partial",
-        "reference": "A1/A5/B1/D2/F1: snapshot and host capability differences"
+        "status": "mapped",
+        "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "mode": {
         "status": "product-boundary",
@@ -326,8 +411,9 @@
     },
     "ExtensionToolContext": {
       "tools": {
-        "status": "missing",
-        "reference": "A3: worker ctx.tools is absent"
+        "status": "mapped",
+        "reference": "server/src/plugin-worker.mjs; server/test/pi-sdk-advanced.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "executeTool": {
         "status": "mapped",
@@ -494,24 +580,29 @@
         "reference": "bridge manifest and native preparation hooks"
       },
       "executionMode": {
-        "status": "partial",
-        "reference": "A2/C1/C2/D2"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "execute": {
-        "status": "partial",
-        "reference": "A2/C1/C2/D2"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "renderShell": {
-        "status": "partial",
-        "reference": "A2/C1/C2/D2"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "renderCall": {
-        "status": "partial",
-        "reference": "A2/C1/C2/D2"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "renderResult": {
-        "status": "partial",
-        "reference": "A2/C1/C2/D2"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       }
     },
     "ModelRegistry": {
@@ -524,100 +615,124 @@
         "reference": "chat catalog snapshot only; F1 available/configured mismatch"
       },
       "refresh": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getError": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getAll": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "findOfType": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "hasConfiguredAuth": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getProviderAuthStatus": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getProvider": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "stream": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "streamSimple": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "complete": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getModelsOfType": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getAvailableOfType": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getModelOfType": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "classify": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "generateImages": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getProviderDisplayName": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "isUsingOAuth": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerProvider": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "unregisterProvider": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "registerVirtualModel": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "unregisterVirtualModel": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getRegisteredProviderConfig": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getRegisteredNativeProvider": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getRegisteredProviderIds": {
-        "status": "missing",
-        "reference": "B1–B3/F2: host model broker/provider adapter required"
+        "status": "mapped",
+        "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getApiKeyAndHeaders": {
         "status": "product-boundary",
@@ -910,44 +1025,53 @@
         "reference": "native engine and existing session/input/navigation/export regressions"
       },
       "sendCustomMessage": {
-        "status": "partial",
-        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "sendUserMessage": {
-        "status": "partial",
-        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setModel": {
-        "status": "partial",
-        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "cycleModel": {
-        "status": "partial",
-        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "getSessionStats": {
-        "status": "partial",
-        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "cacheWarmingStatus": {
-        "status": "partial",
-        "reference": "A1/F1/G1: adapter or UI gaps; native SDK methods themselves exist"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setCacheWarmingMode": {
         "status": "mapped",
-        "reference": "cache warming config/ledger implemented; status UI G1 pending"
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/test/agent-sessions.test.mjs"
       },
       "routedModel": {
-        "status": "missing",
-        "reference": "B3/F1: host routes and scoped-model configuration absent"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "scopedModels": {
-        "status": "missing",
-        "reference": "B3/F1: host routes and scoped-model configuration absent"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "setScopedModels": {
-        "status": "missing",
-        "reference": "B3/F1: host routes and scoped-model configuration absent"
+        "status": "mapped",
+        "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "summarizeForBugReport": {
         "status": "product-boundary",
@@ -988,84 +1112,104 @@
         "reference": "desktop settings, conversation state and resource loader"
       },
       "compaction": {
-        "status": "partial",
-        "reference": "C2/D3/E2/F4: only a subset mapped"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "branchSummary": {
-        "status": "partial",
-        "reference": "C2/D3/E2/F4: only a subset mapped"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "retry": {
-        "status": "partial",
-        "reference": "C2/D3/E2/F4: only a subset mapped"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "images": {
-        "status": "partial",
-        "reference": "C2/D3/E2/F4: only a subset mapped"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "packages": {
-        "status": "partial",
-        "reference": "C2/D3/E2/F4: only a subset mapped"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "extensions": {
-        "status": "partial",
-        "reference": "C2/D3/E2/F4: only a subset mapped"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "codemode": {
-        "status": "partial",
-        "reference": "C2/D3/E2/F4: only a subset mapped"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "markdown": {
-        "status": "partial",
-        "reference": "C2/D3/E2/F4: only a subset mapped"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "modelThinkingLevels": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "transport": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "showCacheMissNotices": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "shellPath": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "shellCommandPrefix": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "npmCommand": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "enabledModels": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "defaultTools": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "thinkingBudgets": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "httpProxy": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "httpIdleTimeoutMs": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "websocketConnectTimeoutMs": {
-        "status": "missing",
-        "reference": "C2/E3/F1/F4/G1: no persisted advanced counterpart"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "lastChangelogVersion": {
         "status": "product-boundary",
@@ -1182,22 +1326,26 @@
         "reference": "native compaction toggle"
       },
       "reserveTokens": {
-        "status": "missing",
-        "reference": "F4: hardcoded or not mapped"
+        "status": "mapped",
+        "reference": "server/src/agent-context.ts; server/src/agent-policy.ts; server/test/agent-context.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "keepRecentTokens": {
-        "status": "missing",
-        "reference": "F4: hardcoded or not mapped"
+        "status": "mapped",
+        "reference": "server/src/agent-context.ts; server/src/agent-policy.ts; server/test/agent-context.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "modelOverrides": {
-        "status": "missing",
-        "reference": "F4: hardcoded or not mapped"
+        "status": "mapped",
+        "reference": "server/src/agent-context.ts; server/src/agent-policy.ts; server/test/agent-context.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       }
     },
     "BranchSummarySettings": {
       "reserveTokens": {
-        "status": "missing",
-        "reference": "F4: use SDK defaults; UI separately chooses summary"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/summary-preparation.ts; server/test/conversation-tree.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "skipPrompt": {
         "status": "product-boundary",
@@ -1214,102 +1362,120 @@
         "reference": "agent policy"
       },
       "baseDelayMs": {
-        "status": "partial",
-        "reference": "F4: host fixed values"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "maxAgentDelayMs": {
-        "status": "partial",
-        "reference": "F4: host fixed values"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "provider": {
-        "status": "partial",
-        "reference": "F4: host fixed values"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       }
     },
     "ProviderRetrySettings": {
       "timeoutMs": {
-        "status": "partial",
-        "reference": "F4: fixed timeout/backoff and retries=0"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "maxRetries": {
-        "status": "partial",
-        "reference": "F4: fixed timeout/backoff and retries=0"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "maxRetryDelayMs": {
-        "status": "partial",
-        "reference": "F4: fixed timeout/backoff and retries=0"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       }
     },
     "ImageSettings": {
       "autoResize": {
-        "status": "product-boundary",
-        "reference": "D3: fixed resize and model vision toggle"
+        "status": "mapped",
+        "reference": "server/src/agent-attachments.ts; server/src/harness-settings.ts; server/test/agent-input-attachments.test.mjs"
       },
       "blockImages": {
-        "status": "product-boundary",
-        "reference": "D3: fixed resize and model vision toggle"
+        "status": "mapped",
+        "reference": "server/src/agent-attachments.ts; server/src/harness-settings.ts; server/test/agent-input-attachments.test.mjs"
       }
     },
     "ThinkingBudgetsSettings": {
       "minimal": {
-        "status": "missing",
-        "reference": "F4: thought effort exists; numeric budgets have no config"
+        "status": "product-boundary",
+        "reference": "User-selected effort controls begin at low; numeric low/medium/high budgets are supported by harness-settings.ts."
       },
       "low": {
-        "status": "missing",
-        "reference": "F4: thought effort exists; numeric budgets have no config"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent.ts",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "medium": {
-        "status": "missing",
-        "reference": "F4: thought effort exists; numeric budgets have no config"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent.ts",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "high": {
-        "status": "missing",
-        "reference": "F4: thought effort exists; numeric budgets have no config"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent.ts",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       }
     },
     "CodemodeSettings": {
       "mode": {
-        "status": "missing",
-        "reference": "C6: always on; inline budget default"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent-native-extensions.ts; server/test/agent-codemode.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "inlineBudget": {
-        "status": "missing",
-        "reference": "C6: always on; inline budget default"
+        "status": "mapped",
+        "reference": "server/src/harness-settings.ts; server/src/agent-native-extensions.ts; server/test/agent-codemode.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       }
     },
     "extensionEvents": {
       "session_start": {
-        "status": "partial",
-        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "session_shutdown": {
-        "status": "partial",
-        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "mcp_servers_change": {
-        "status": "partial",
-        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "agent_before_settle": {
-        "status": "partial",
-        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "turn_end": {
-        "status": "partial",
-        "reference": "A1/A3/A5/C3: lifecycle/snapshot/registry semantics need alignment"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "project_trust": {
         "status": "product-boundary",
         "reference": "host authorization replaces native trust resolver"
       },
       "before_provider_request": {
-        "status": "missing",
-        "reference": "B4: filtered from worker bridge"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-provider-bridge.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "before_provider_headers": {
-        "status": "missing",
-        "reference": "B4: filtered from worker bridge"
+        "status": "mapped",
+        "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-provider-bridge.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "resources_discover": {
         "status": "mapped",
@@ -1514,12 +1680,14 @@
         "reference": "desktop command or equivalent UI action; exact spelling not required"
       },
       "session": {
-        "status": "partial",
-        "reference": "G1: stats exist but cache diagnostics incomplete"
+        "status": "mapped",
+        "reference": "server/src/session-model.ts; server/src/harness-diagnostics.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "scoped-models": {
-        "status": "missing",
-        "reference": "F1"
+        "status": "mapped",
+        "reference": "server/src/session-model.ts; server/src/harness-diagnostics.ts; server/test/harness-session-models.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "share": {
         "status": "product-boundary",
@@ -1544,20 +1712,23 @@
     },
     "builtInExtensions": {
       "mcp": {
-        "status": "partial",
-        "reference": "C3–C6: native extensions with custom transport/execution adapter"
+        "status": "mapped",
+        "reference": "server/src/agent-native-extensions.ts; server/test/harness-dynamic-mcp.test.mjs; server/test/agent-codemode.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "codemode": {
-        "status": "partial",
-        "reference": "C3–C6: native extensions with custom transport/execution adapter"
+        "status": "mapped",
+        "reference": "server/src/agent-native-extensions.ts; server/test/harness-dynamic-mcp.test.mjs; server/test/agent-codemode.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       },
       "tool-search": {
         "status": "mapped",
         "reference": "native tool search"
       },
       "llama.cpp": {
-        "status": "missing",
-        "reference": "F5"
+        "status": "mapped",
+        "reference": "server/src/llama-native.ts; server/test/harness-llama.test.mjs",
+        "review": "docs/pi-harness-context-audit-2026-10-09.md"
       }
     }
   }

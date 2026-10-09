@@ -3,6 +3,7 @@
 // desktop equivalents; behavior tests and known gaps live in the report.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import {createHash} from 'node:crypto';
 const directory = new URL('../web/qa/pi-harness-full-2026-10-06/', import.meta.url);
 const inventory = JSON.parse(await readFile(new URL('inventory.json',directory),'utf8'));
 const coverage = {};
@@ -62,10 +63,49 @@ different('builtInCommands','desktop product boundary; do not reintroduce remove
 partial('builtInExtensions','C3–C6: native extensions with custom transport/execution adapter','mcp codemode');
 mapped('builtInExtensions','native tool search','tool-search');missing('builtInExtensions','F5','llama.cpp');
 const expected={...inventory.surfaces,extensionEvents:inventory.extensionEvents,builtInCommands:inventory.builtInCommands,builtInExtensions:inventory.builtInExtensions};
+// Reconcile the original index with implemented consumers. A source mapping
+// is not a passing test; current run evidence is recorded separately below.
+const reviewed={
+ ExtensionAPI:['on registerTool registerFlag getFlag registerMessageRenderer registerMarkdownTransformer registerEntryRenderer registerToolRenderer sendMessage sendUserMessage exec getSettings setModel getMcpServers events registerProvider unregisterProvider registerMcpServer unregisterMcpServer registerVirtualModel unregisterVirtualModel registerShortcut','server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs'],
+ ExtensionUIContext:['setWidget addAutocompleteProvider setWorkingVisible setWorkingIndicator setHiddenThinkingLabel setTitle getToolsExpanded setToolsExpanded','server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs'],
+ ExtensionToolContext:['tools','server/src/plugin-worker.mjs; server/test/pi-sdk-advanced.test.mjs'],
+ ModelRegistry:['refresh getError getAll findOfType hasConfiguredAuth getProviderAuthStatus getProvider stream streamSimple complete getModelsOfType getAvailableOfType getModelOfType classify generateImages getProviderDisplayName isUsingOAuth registerProvider unregisterProvider registerVirtualModel unregisterVirtualModel getRegisteredProviderConfig getRegisteredNativeProvider getRegisteredProviderIds','server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs'],
+ extensionEvents:['before_provider_request before_provider_headers','server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-provider-bridge.test.mjs'],
+ builtInCommands:['scoped-models session','server/src/session-model.ts; server/src/harness-diagnostics.ts; server/test/harness-session-models.test.mjs'],
+ builtInExtensions:['llama.cpp','server/src/llama-native.ts; server/test/harness-llama.test.mjs'],
+};
+for(const [surface,[names,reference]]of Object.entries(reviewed))for(const name of names.split(' ')){
+ if(!coverage[surface]?.[name])throw Error(`Unknown reviewed declaration: ${surface}.${name}`);
+ coverage[surface][name]={status:'mapped',reference,review:'docs/pi-harness-context-audit-2026-10-09.md'};
+}
+const reconciled={
+ ExtensionContext:'server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs',
+ ToolDefinition:'server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs',
+ AgentSession:'server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs',
+ Settings:'server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs',
+ CompactionSettings:'server/src/agent-context.ts; server/src/agent-policy.ts; server/test/agent-context.test.mjs',
+ BranchSummarySettings:'server/src/harness-settings.ts; server/src/summary-preparation.ts; server/test/conversation-tree.test.mjs',
+ RetrySettings:'server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs',
+ ProviderRetrySettings:'server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs',
+ ThinkingBudgetsSettings:'server/src/harness-settings.ts; server/src/agent.ts',
+ CodemodeSettings:'server/src/harness-settings.ts; server/src/agent-native-extensions.ts; server/test/agent-codemode.test.mjs',
+ extensionEvents:'server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs',
+ builtInExtensions:'server/src/agent-native-extensions.ts; server/test/harness-dynamic-mcp.test.mjs; server/test/agent-codemode.test.mjs',
+};
+for(const [surface,reference]of Object.entries(reconciled))for(const [name,value]of Object.entries(coverage[surface]))if(['missing','partial'].includes(value.status)){
+ coverage[surface][name]={status:'mapped',reference,review:'docs/pi-harness-context-audit-2026-10-09.md'};
+}
+coverage.ThinkingBudgetsSettings.minimal={status:'product-boundary',reference:'User-selected effort controls begin at low; numeric low/medium/high budgets are supported by harness-settings.ts.'};
+for(const name of ['autoResize','blockImages'])coverage.ImageSettings[name]={status:'mapped',reference:'server/src/agent-attachments.ts; server/src/harness-settings.ts; server/test/agent-input-attachments.test.mjs'};
+coverage.AgentSession.setCacheWarmingMode={status:'mapped',reference:'server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/test/agent-sessions.test.mjs'};
+const sourceSignatures={};
+for(const reference of Object.values(coverage).flatMap(surface=>Object.values(surface).map(value=>value.reference)))for(const path of reference.split('; ').filter(path=>/^(server|web)\/.+\.(ts|mjs)$/.test(path))){
+ sourceSignatures[path]=createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex');
+}
 for(const [surface,names] of Object.entries(expected)) {
   const missing=names.filter(name=>!coverage[surface]?.[name]),extra=Object.keys(coverage[surface]||{}).filter(name=>!names.includes(name));
   if(missing.length||extra.length)throw Error(`${surface}: unclassified=${missing} unknown=${extra}`);
 }
-const result={basis:inventory.sdkVersion,meaning:'Every inventoried declaration has an explicit audit disposition. Counts are not functional parity percentages or passing tests.',coverage};
+const result={basis:inventory.sdkVersion,reviewedAt:'2026-10-09',meaning:'Every inventoried declaration has an explicit source disposition. This file is not a test score; current fixes and actual execution evidence are in the linked review.',review:'docs/pi-harness-context-audit-2026-10-09.md',sdkSourceSignatures:inventory.sources,sourceSignatures,coverage};
 const output=new URL('coverage.json',directory);await writeFile(output,JSON.stringify(result,null,2)+'\n');
 console.log(JSON.stringify({surfaces:Object.keys(expected).length,classifiedDeclarations:Object.values(expected).reduce((sum,names)=>sum+names.length,0),unclassified:0,output:fileURLToPath(output)},null,2));

@@ -12,6 +12,7 @@ defineProps<{
   locked?: boolean;
   workspace?: Workspace | null;
   cloudOnly?: boolean;
+  assistant?: boolean;
 }>();
 defineEmits<{
   "update:workspaceId": [value: string];
@@ -22,6 +23,7 @@ const active = ref<"workspace" | "permission" | null>(null);
 <template>
   <div class="composer-footer" aria-label="任务执行选项">
     <WorkspacePicker
+      v-if="!assistant"
       :model-value="workspaceId"
       :open="active === 'workspace'"
       :disabled="disabled"

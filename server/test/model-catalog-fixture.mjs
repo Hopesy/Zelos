@@ -16,7 +16,7 @@ export async function startModelCatalogFixture(host = '127.0.0.1') {
       if (state.mode === 'unsupported') { res.writeHead(404); res.end(); return; }
       res.setHeader('Content-Type', 'application/json');
       res.end(state.mode === 'malformed' ? '<html>not-json</html>' : JSON.stringify({ data: state.mode === 'empty' ? [] : [
-        {id:'deepseek-v4.1-flash'}, {id:'gpt-5'}, {id:'custom-model'}, {id:'deepseek-v4.1-flash'}, {id:''}, {name:'no-id'},
+        {id:'deepseek-v4.1-flash',context_window:1048576,max_output_tokens:393216}, {id:'gpt-5'}, {id:'custom-model'}, {id:'deepseek-v4.1-flash'}, {id:''}, {name:'no-id'},
       ] })); return;
     }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });

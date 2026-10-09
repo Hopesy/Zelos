@@ -41,6 +41,7 @@ ALTER TABLE command_logs ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT '
 ALTER TABLE command_logs ADD COLUMN IF NOT EXISTS local_context text;
 ALTER TABLE models ADD COLUMN IF NOT EXISTS model_ids jsonb;
 ALTER TABLE models ADD COLUMN IF NOT EXISTS request_headers text NOT NULL DEFAULT '';
+ALTER TABLE models ADD COLUMN IF NOT EXISTS specifications jsonb NOT NULL DEFAULT '{}';
 -- One-time transition from the old opt-in default. Future explicit opt-outs
 -- remain intact across restarts. Operational migration markers are not user data.
 CREATE TABLE IF NOT EXISTS schema_migrations (id text PRIMARY KEY);

@@ -75,7 +75,8 @@ test('actual Pi tool results survive pagination, restart and access checks witho
       assert.equal(text, long + '\n[REDACTED]'); assert.equal((await api('GET', textUrl + '/download')).body, text);
       await api('GET', textUrl + '?offset=-1', undefined, 400);
       assert.ok(ends[1].data.output.truncated); assert.ok(JSON.stringify(ends[1]).length < 68000);
-      const duplicate = await app.get(ToolResults).save(task.id, ends[0].data.runId, ends[0].data.id, 'fetch_content', values[0], ['fixture-result-secret']); assert.equal(duplicate.url, url);
+      const stored=await app.get(Database).one('SELECT call_id FROM tool_results WHERE id=$1',[url.split('/').at(-1)]);
+      const duplicate = await app.get(ToolResults).save(task.id, ends[0].data.runId, stored.call_id, 'fetch_content', values[0], ['fixture-result-secret']); assert.equal(duplicate.url, url);
     });
     await app.close();
     const { createBackup, restoreBackup } = await import('../dist/backup.js');

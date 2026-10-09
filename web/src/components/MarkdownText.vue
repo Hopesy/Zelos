@@ -15,6 +15,16 @@ watch(() => [props.text, props.streaming], () => {
 });
 onBeforeUnmount(() => clearTimeout(timer));
 const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true });
+// Models occasionally wrap a real artifact download route in inline code.
+// Keep that exact local route usable; arbitrary code and external URLs retain
+// their normal code rendering, and the download endpoint still enforces access.
+const renderInlineCode = markdown.renderer.rules.code_inline!;
+markdown.renderer.rules.code_inline = (tokens, index, options, env, self) => {
+  const code = renderInlineCode(tokens, index, options, env, self);
+  const url = tokens[index]!.content;
+  return /^\/api\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/download$/i.test(url)
+    ? `<a href="${url}" download>${code}</a>` : code;
+};
 const copyTimers = new Set<ReturnType<typeof setTimeout>>();
 // Fences inside lists/quotes retain the same controls as top-level code.
 markdown.renderer.rules.fence = (tokens, index) => {

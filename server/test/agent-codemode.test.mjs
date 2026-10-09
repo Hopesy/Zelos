@@ -63,11 +63,12 @@ test('real Pi codemode preserves nested permissions, cancellation, results and p
       const second = await question(id, first.agent_state.question.id); assert.equal(effects.length, 1);
       assert.equal((await answer(second, '总是允许')).status, 201);
       const done = await wait(id); assert.equal(done.status, 'completed', done.error);
-      assert.deepEqual(effects, [{ id: 'script/1', value: 1 }, { id: 'script/2', value: 2 }]);
+      assert.deepEqual(effects.map(effect=>({...effect,id:effect.id.replace(/^[^:]+:/,'')})), [{ id: 'script/1', value: 1 }, { id: 'script/2', value: 2 }]);
       const history = await events(id), ends = history.filter(e => e.type === 'tool_end');
-      const children = history.filter(e => e.type === 'tool_start' && e.data.parentToolCallId === 'script');
+      const parent=history.find(e=>e.type==='tool_start'&&e.data.name==='codemode');
+      const children = history.filter(e => e.type === 'tool_start' && e.data.parentToolCallId === parent.data.id);
       assert.equal(children.length, 2); assert.ok(children.every(e => e.data.label === '执行操作'));
-      assert.ok(ends.findIndex(e => e.data.name === 'codemode') > ends.findIndex(e => e.data.id === 'script/2'));
+      assert.ok(ends.findIndex(e => e.data.name === 'codemode') > ends.findIndex(e => e.data.id === children[1].data.id));
       assert.match(await output(id), /effect:1/); assert.match(await output(id), /effect:2/);
       const modelResult = requests[1].messages.find(message => message.role === 'tool' && message.tool_call_id === 'script');
       assert.match(JSON.stringify(modelResult), /isError/);
@@ -105,8 +106,8 @@ test('real Pi codemode preserves nested permissions, cancellation, results and p
       const abandoned = await start(`${tool}({value:8}); text('returned early');`, 'full');
       assert.equal((await wait(abandoned)).status, 'completed'); assert.equal(effects.length, 0); slow = false;
       const ends = (await events(abandoned)).filter(e => e.type === 'tool_end');
-      assert.ok(ends.findIndex(e => e.data.id === 'script/1') >= 0);
-      assert.ok(ends.findIndex(e => e.data.name === 'codemode') > ends.findIndex(e => e.data.id === 'script/1'));
+      assert.ok(ends.findIndex(e => e.data.id.endsWith(':script/1')) >= 0);
+      assert.ok(ends.findIndex(e => e.data.name === 'codemode') > ends.findIndex(e => e.data.id.endsWith(':script/1')));
     });
     await t.test('script store survives native transcript reload and sandbox exposes models without host/network globals', async () => {
       const id = await start(`store('answer', {value:42}); text([typeof process, typeof require, typeof fetch, typeof models]);`, 'full');

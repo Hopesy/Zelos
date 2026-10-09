@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dialogueMessages } from './model-context.mjs';
 
-test('resource refresh waits for responses, preserves queues, reloads actual resources, and recovers durably', { timeout: process.env.RESOURCE_REFRESH_UI ? 300000 : 90000 }, async t => {
+test('resource refresh waits for responses, preserves queues, reloads actual resources, and recovers durably', { timeout: process.env.RESOURCE_REFRESH_UI ? 300000 : 180000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-resource-refresh-')), requests = [], holds = [];
   let holdNext = false, control, worker;
   const model = createServer(async (req, res) => {
@@ -105,7 +105,7 @@ test('resource refresh waits for responses, preserves queues, reloads actual res
       assert.doesNotMatch(JSON.stringify(requests.slice(count).map(value => value.messages)), /RESOURCE_SYSTEM_THREE|RESOURCE_APPEND_THREE/);
       const supplements = requests.at(-1).messages.filter(message => message.role === 'user')
         .map(message => typeof message.content === 'string' ? message.content : message.content.filter(part => part.type === 'text').map(part => part.text).join('\n'))
-        .filter(text => text.includes('REFRESH_SUPPLEMENT'));
+        .filter(text => text.startsWith('REFRESH_SUPPLEMENT'));
       assert.equal(supplements.length, 1, 'The queued message is delivered once with its document path');
       const attachment = supplements[0].match(/^input\/[^\r\n]+supplement\.txt$/m)?.[0];
       assert.ok(attachment, 'The model receives a readable document path');

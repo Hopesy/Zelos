@@ -166,6 +166,13 @@ try {
   assert.match(session, /Secure/i);
   assert.match(session, /HttpOnly/i);
   cookie = session.split(";")[0];
+  const assistant = (await api('/assistant/initialize', 'POST', {})).content;
+  // Seed durable cloud work without invoking an external model or sending any
+  // third-party event. The isolated service is deliberately paused first.
+  await api('/assistant/actions', 'POST', { action: 'pause', version: assistant.version });
+  const responsibility = (await api('/assistant/work', 'POST', { key: randomUUID(), value: { title: 'Production continuity', goal: 'Preserve this goal through restart and restore', criteria: 'The same goal and main conversation are present' } })).content;
+  await api('/assistant/followups', 'POST', { key: randomUUID(), value: { responsibilityId: responsibility.id, responsibilityVersion: responsibility.version, reason: 'Check continuity', timing: { frequency: '每天', time: '09:00', timezone: 'Asia/Shanghai' } } });
+  assert.equal((await api('/assistant/work')).content.followups.length, 1);
   const pluginWorkspace=(await api('/workspaces')).content.find(space=>space.is_default);
   const install=(await api(`/workspaces/${pluginWorkspace.id}/plugins`,'POST',{action:'install',source:'npm:is-number@7.0.0',idempotencyKey:randomUUID()})).content;
   let installedPlugin;
@@ -268,6 +275,8 @@ try {
     "Persistent production project",
   );
   assert.equal((await api("/jobs/" + job.id)).content.status, "completed");
+  assert.equal((await api('/assistant')).content.main_task_id, assistant.main_task_id);
+  assert.equal((await api('/assistant/work')).content.responsibilities[0].id, responsibility.id);
   assert.ok((await api(`/workspaces/${pluginWorkspace.id}/plugins`)).content.packages.some(item=>item.id===installedPlugin.id&&item.enabled));
   const pdf = Buffer.from(
     await fetch(base + "/api/files/" + fileId + "/download", {
@@ -347,6 +356,12 @@ try {
     password: "Disposable-test-account-2026",
   });
   cookie = restoredLogin.r.headers.get("set-cookie").split(";")[0];
+  const restoredAssistant = (await api('/assistant')).content;
+  assert.equal(restoredAssistant.main_task_id, assistant.main_task_id);
+  assert.equal(restoredAssistant.state, 'paused');
+  const restoredWork = (await api('/assistant/work')).content;
+  assert.equal(restoredWork.responsibilities[0].id, responsibility.id);
+  assert.equal(restoredWork.followups.length, 0, 'restored recurring work stays disabled');
   const restoredPlugin=(await api(`/workspaces/${pluginWorkspace.id}/plugins`)).content.packages.find(item=>item.id===installedPlugin.id);
   assert.equal(restoredPlugin.enabled,false);assert.equal(restoredPlugin.metadata.restoreRequired,true);
   assert.equal((await api('/auth/recovery-code')).content.configured, true);
@@ -371,7 +386,7 @@ try {
     project.id,
   );
   console.log(
-    "PASS: production image, PostgreSQL, static web, Chinese PDF, Linux OCR, usage, search, notifications, schedule preview, native plugin installation/restart and encrypted CLI backup/restore with explicit plugin reinstall.",
+    "PASS: production image, PostgreSQL, static web, Chinese PDF, Linux OCR, usage, search, notifications, schedule preview, native plugin installation/restart, persistent assistant goals, and encrypted CLI backup/restore with paused assistant and disabled followups.",
   );
 } catch (error) {
   const logs = await docker(["logs", "--tail", "35", application]).catch(

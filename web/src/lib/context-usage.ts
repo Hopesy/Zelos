@@ -12,7 +12,7 @@ export const contextCategories = [
 ] as const;
 export function usageRows(context?: ContextUsage | null) {
   const data = context?.breakdown;
-  const total = context?.tokens ?? context?.estimatedTokens;
+  const total = context?.tokens;
   if (data?.version !== 1 || total == null || total < 0 || !Number.isFinite(total) || !context || !Number.isFinite(context.contextWindow) || !(context.contextWindow > 0)) return [];
   const values = contextCategories.map(item => data.categories?.[item.key]);
   if (values.some(value => !Number.isFinite(value) || value! < 0)) return [];

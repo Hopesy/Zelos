@@ -52,10 +52,10 @@ const notice = computed(() => !props.running ? '' : props.queued ? '任务已排
         <span v-if="execution.runs.length" title="本次回答累计 token 用量"><strong>{{ execution.usage.tokens.toLocaleString() }}</strong>token</span>
       </div>
       <details v-if="state?.steps?.length" class="detail-section plan-section">
-        <summary><Icon name="ListChecks" :size="13" /><span>执行步骤</span><small>{{ completed }}/{{ state.steps.length }}</small><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
+        <summary><Icon name="ListTree" :size="13" /><span>执行步骤</span><small>{{ completed }}/{{ state.steps.length }}</small><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
         <ol class="execution-steps">
           <li v-for="step in state.steps" :key="step.id" :class="{ complete: step.status === 'completed', current: step.status === 'running' && running }">
-            <Icon :name="step.status === 'completed' ? 'Check' : step.status === 'running' && running ? 'LoaderCircle' : 'Circle'" :size="13" />
+            <Icon :name="step.status === 'completed' ? 'CircleCheck' : step.status === 'running' && running ? 'LoaderCircle' : 'Circle'" :size="13" />
             <div><b>{{ step.title }}</b><p v-if="step.evidence">{{ step.evidence }}</p></div>
           </li>
         </ol>
@@ -68,7 +68,7 @@ const notice = computed(() => !props.running ? '' : props.queued ? '任务已排
         <AgentDocumentReviews v-if="execution.documentReviews.length" :reviews="execution.documentReviews" @open="$emit('openFile', $event)" />
       </details>
       <details v-if="hasRecords || taskId" class="detail-section diagnostic-records">
-        <summary><Icon name="ClipboardList" :size="13" /><span>更多记录</span><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
+        <summary><Icon name="NotebookPen" :size="13" /><span>更多记录</span><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
         <div class="run-usage"><span v-if="execution.usage.turns">{{ execution.usage.turns }} 轮模型回复</span><span v-if="execution.usage.retryCount">重试 {{ execution.usage.retryCount }} 次</span><span v-if="execution.usage.compactions">整理 {{ execution.usage.compactions }} 次</span></div>
         <AgentSkillResources v-if="execution.skillResources.length" :skills="execution.skillResources" />
         <p v-if="state?.summary" class="execution-summary">{{ state.summary }}</p>
@@ -76,7 +76,7 @@ const notice = computed(() => !props.running ? '' : props.queued ? '任务已排
           <summary><span>第 {{ index + 1 }} 次执行记录</span><small>{{ run.tools || 0 }} 次工具 · {{ (run.tokens || 0).toLocaleString() }} token</small><Icon name="ChevronRight" :size="12" class="disclosure-arrow" /></summary>
           <p v-if="run.summary">{{ run.summary }}</p>
           <ol v-if="run.steps?.length" class="execution-steps">
-            <li v-for="step in run.steps" :key="step.id" :class="{ complete: step.status === 'completed' }"><Icon :name="step.status === 'completed' ? 'Check' : 'Circle'" :size="12" /><div><b>{{ step.title }}</b><p v-if="step.evidence">{{ step.evidence }}</p></div></li>
+            <li v-for="step in run.steps" :key="step.id" :class="{ complete: step.status === 'completed' }"><Icon :name="step.status === 'completed' ? 'CircleCheck' : 'Circle'" :size="12" /><div><b>{{ step.title }}</b><p v-if="step.evidence">{{ step.evidence }}</p></div></li>
           </ol>
           <p v-for="check in run.checks" :key="check.label" :class="{ 'check-warning': !check.passed }">{{ check.passed ? '通过' : '未通过' }} · {{ check.label }}<span v-if="check.evidence">：{{ check.evidence }}</span></p>
         </details>

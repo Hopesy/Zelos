@@ -1,3 +1,4 @@
+import {storedThinkingLevel} from './session-model.js';
 import {
   BadRequestException,
   ConflictException,
@@ -10,7 +11,8 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { resourceAccess } from "./access.js";
-import { Database } from "./database.js";
+import { Database, type ExecutionFence } from "./database.js";
+import { TaskAttempts } from './task-attempts.js';
 import { Config } from "./config.js";
 import { AgentService } from "./agent.js";
 import { ModelsService } from "./models.js";
@@ -22,7 +24,7 @@ import { WorkspacesService } from "./workspaces.js";
 import { WorkspaceCatalog } from "./workspace-catalog.js";
 import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-lifecycle.js";
 import type { PermissionMode } from "./tool-permissions.js";
-import { inputStateSql, pendingInputSql } from "./agent-input-state.js";
+import { inputStateSql, pendingInputSql, runnableInputSql } from "./agent-input-state.js";
 import { persistedInputs } from "./agent-inputs.js";
 import { checkAttachmentTarget, inputFile } from './agent-attachments.js';
 import { contextBusySql, requireContextIdle } from './agent-context-state.js';
@@ -35,18 +37,26 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { permissionDigest } from './tool-permissions.js';
 import type { Delegation } from './agent-subtasks.js';
 import type {SessionEntryHost} from './extension-session-replacement.js';
+import { AssistantStore, isAssistantMain, requireOrdinaryConversation } from './assistant-store.js';
+import { conversationSnapshot } from './conversation-tree.js';
+import { recoverNativeTranscript,recoverNativeMedia } from './agent-native-transcript.js';
+import {repairSessionTail} from './session-jsonl.js';
+import {resolve,sep} from 'node:path';
+import { NativeUsageLedger } from './agent-native-usage.js';
+import { modelSecrets } from './model-headers.js';
 
 const columns =
-  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,conversation_view_id,parent_task_id,parent_tool_call_id";
+  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,conversation_view_id,parent_task_id,parent_tool_call_id,kind,assistant_id,assistant_version";
 @Injectable()
 export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private active = new Map<
     string,
-    { controller: AbortController; done: Promise<void> }
+    { controller: AbortController; done: Promise<void>; epoch?:number }
   >();
   private pollTask?: Promise<void>;
   private closing = false;
+  private recoveryAt = 0;
   constructor(
     @Inject(Database) private db: Database,
     @Inject(Config) private config: Config,
@@ -59,19 +69,37 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(WorkspacesService) private workspaces: WorkspacesService,
     @Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog,
     @Inject(ExtensionHost) private extensionHost: ExtensionHost,
+    @Inject(AssistantStore) private assistants: AssistantStore,
+    @Inject(TaskAttempts) private attempts: TaskAttempts,
   ) {}
   async onApplicationBootstrap() {
+    const recoveryTasks=await this.db.rows("SELECT id,owner_id,session_path FROM tasks WHERE session_path IS NOT NULL AND status IN ('running','interrupted')");
     const bootstrap=await this.db.rows("UPDATE tasks SET status=plugin_bootstrap->'previous'->>'status',error=plugin_bootstrap->'previous'->>'error',agent_state=plugin_bootstrap->'previous'->'agentState',plugin_bootstrap=(plugin_bootstrap-'previous')||'{\"status\":\"interrupted\",\"error\":\"插件加载因服务重启中断，请重新加载\"}'::jsonb WHERE plugin_bootstrap->>'status' IN ('queued','running') RETURNING id,status");
     for(const task of bootstrap)await this.event(task.id,'state',{status:task.status});
     // Children which were not dispatched belong to the interrupted delegation,
     // not the ordinary queue. A restart must not launch their side effects.
     const queuedChildren=await this.db.rows("UPDATE tasks SET status='interrupted',error='父任务中断，子任务尚未执行；请核对后继续',updated=now() WHERE parent_task_id IS NOT NULL AND status='queued' RETURNING id");
     for(const child of queuedChildren)await this.event(child.id,'state',{status:'interrupted'});
+    await this.attempts.recover(new Set(),true);
     const interrupted = await this.db.rows(
-      "UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' RETURNING id",
+      "UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' AND assistant_id IS NULL RETURNING id",
     );
     for (const task of interrupted)
       await this.event(task.id, "state", { status: "interrupted" });
+    for(const task of recoveryTasks){
+      try{
+        const directory=resolve(this.config.dataDir,'runtime',task.owner_id,task.id);
+        if(task.session_path&&resolve(task.session_path).startsWith(directory+sep)){
+          const repaired=await repairSessionTail(task.session_path);if(repaired)await this.event(task.id,'extension_notice',{level:'warning',message:'已恢复写入中断前的完整会话记录，原文件已备份。',removedBytes:repaired.removedBytes});
+        }
+        const snapshot=await conversationSnapshot(this.config.dataDir,task);if(!snapshot)continue;
+        await recoverNativeTranscript(this.db,task.id,snapshot.manager,modelSecrets(await this.models.resolve(task.owner_id)));
+        await recoverNativeMedia(this.db,this.files,task,snapshot.manager,modelSecrets(await this.models.resolve(task.owner_id)));
+        await new NativeUsageLedger(this.usage,task.owner_id,task.id).recover(snapshot.manager);
+      }catch{
+        await this.event(task.id,'extension_notice',{level:'warning',message:'原生会话恢复核对未完成，已有记录已保留；继续前请检查会话文件和存储状态。'});
+      }
+    }
     this.timer = setInterval(() => {
       void this.tick().catch((error) =>
         console.error("Task queue:", error.message),
@@ -88,7 +116,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           'archived_at',w.archived_at,'deleted_at',w.deleted_at
         ) END AS workspace
         FROM tasks LEFT JOIN workspace_catalog w ON w.id=tasks.workspace_id AND w.owner_id=tasks.owner_id
-        WHERE tasks.parent_task_id IS NULL AND ${resourceAccess("tasks", "$1")} ORDER BY tasks.created DESC LIMIT 500`,
+        WHERE tasks.parent_task_id IS NULL AND tasks.kind='task' AND ${resourceAccess("tasks", "$1")} ORDER BY tasks.created DESC LIMIT 500`,
       [owner],
     );
   }
@@ -243,13 +271,19 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     extensionCommand?: string,
   ) {
     const previous = await this.get(owner, id, true);
-    const selected = await this.models.require(owner, model || previous.model, thinkingLevel || previous.thinking_level,!model||model===previous.model?previous.model_provider:undefined,id);
+    if (isAssistantMain(previous)) throw new BadRequestException('请通过云端助手入口发送消息');
+    const invocation=/^\/([^\s/]+)/.exec(prompt)?.[1];
+    const cached=invocation?await this.db.one("SELECT data FROM events WHERE task_id=$1 AND type='extension_commands' ORDER BY id DESC LIMIT 1",[id]):undefined;
+    const pureCommand=!!extensionCommand||this.extensionHost.catalog(id).commands.some(command=>command.name===invocation)||cached?.data?.commands?.some((command:any)=>command.name===invocation);
+    const selected = await this.models.require(owner, model || previous.model, thinkingLevel || previous.thinking_level,!model||model===previous.model?previous.model_provider:undefined,id)
+      .catch(async error=>{if(!pureCommand)throw error;return {...await this.models.resolve(owner),model:previous.model||'unconfigured',selectedProvider:previous.model_provider};});
     if (previous.project_id)
       await this.projects.get(owner, previous.project_id, "write");
     const attachedFiles = await Promise.all(fileIds.map(async fileId => inputFile(await this.files.get(owner, fileId))));
     return this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       await requireActiveWorkspace(tx, owner, previous.workspace_id);
+      await this.assistants.assertActive(tx, previous);
       await requireContextIdle(tx, id);
       const commandName = /^\/([^\s/]+)/.exec(prompt)?.[1];
       if (extensionCommand && extensionCommand !== commandName) throw new BadRequestException('插件指令与输入内容不一致');
@@ -277,23 +311,56 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         "state",
         JSON.stringify({ status: "queued" }),
       ]);
+      await tx.query('UPDATE tasks SET stop_requested_at=NULL,instruction_version=instruction_version+1 WHERE id=$1',[id]);
+      await this.assistants.taskChanged(tx,task,`message:${messageId}`,'用户追加了要求',prompt);
       return task;
     });
   }
   async setThinking(owner: string, id: string, thinkingLevel: ModelOptions['thinkingLevel']) {
-    await this.get(owner, id, true);
-    return this.db.transaction(async tx => {
-      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [owner]);
-      await requireContextIdle(tx, id);
-      const task = (await tx.query(`UPDATE tasks SET thinking_level=$3,updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`, [id, owner, thinkingLevel])).rows[0];
-      if (!task) throw new ConflictException('请等待本轮结束或先停止，再调整思考程度');
-      return task;
+    const task=await this.get(owner,id,true);
+    return this.selectModel(owner,id,task.model_provider||'zelos',task.model,thinkingLevel);
+  }
+  async selectModel(owner:string,id:string,provider:string,model:string,thinkingLevel?:ModelOptions['thinkingLevel']){
+    await this.get(owner,id,true);
+    const selected=await this.models.require(owner,model,thinkingLevel,provider,id),operationId=randomUUID();
+    const previous=await this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);await requireContextIdle(tx,id);
+      const task=(await tx.query('SELECT * FROM tasks WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,owner])).rows[0];
+      if(!task||['queued','running','waiting'].includes(task.status))throw new ConflictException('请等待本轮结束后调整模型');
+      await tx.query('UPDATE tasks SET extension_operation=$2 WHERE id=$1',[id,JSON.stringify({id:operationId,kind:'model',status:'running',model:selected.model,provider,thinkingLevel:selected.options?.thinkingLevel||'high'})]);return task;
     });
+    try{
+      let choice=await this.agent.selectIdle(id,provider,selected.model,selected.options?.thinkingLevel||'high');
+      if(!choice){choice={provider,model:selected.model,thinkingLevel:selected.options?.thinkingLevel||'high'};
+        if(previous.session_path){const {SessionManager}=await import('@earendil-works/pi-coding-agent'),manager=SessionManager.open(previous.session_path);
+          manager.appendModelChange(choice.provider,choice.model);manager.appendThinkingLevelChange(choice.thinkingLevel as any);}
+      }
+      choice.thinkingLevel=storedThinkingLevel(choice.thinkingLevel,selected.options?.thinkingLevel) as typeof choice.thinkingLevel;
+      await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+        await tx.query("UPDATE tasks SET model=$2,model_provider=$3,thinking_level=$4,extension_operation='{}',updated=now() WHERE id=$1 AND extension_operation->>'id'=$5",[id,choice.model,choice.provider,choice.thinkingLevel,operationId]);
+        await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'model_selection',$2)",[id,JSON.stringify(choice)]);
+      });
+      return this.get(owner,id,true);
+    }catch(error){
+      // Keep the native selection as the recovery receipt if acknowledgement
+      // fails; do not overwrite it with a competing SQL-only rollback.
+      try{
+        const snapshot=previous.session_path?await conversationSnapshot(this.config.dataDir,previous):undefined;
+        const actual=snapshot?.manager.buildSessionContext();
+        await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+          const choice={model:actual?.model?.modelId||previous.model,provider:actual?.model?.provider||previous.model_provider,thinkingLevel:storedThinkingLevel(actual?.thinkingLevel,previous.thinking_level)};
+          const changed=await tx.query("UPDATE tasks SET model=$2,model_provider=$3,thinking_level=$4,extension_operation='{}' WHERE id=$1 AND extension_operation->>'id'=$5 RETURNING id",[id,choice.model,choice.provider,choice.thinkingLevel,operationId]);
+          if(changed.rows.length)await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'model_selection',$2)",[id,JSON.stringify({...choice,recovered:true})]);
+        });
+      }catch{/* Keep the running recovery marker if reconciliation is unavailable. */}throw error;
+    }
   }
   async preparePlugins(owner:string,id:string){
     await this.get(owner,id,true);
     await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);await requireContextIdle(tx,id);
       const current=(await tx.query('SELECT * FROM tasks WHERE id=$1 AND owner_id=$2',[id,owner])).rows[0];await requireActiveWorkspace(tx,owner,current.workspace_id);
+      await this.assistants.assertActive(tx,current);
+      requireOrdinaryConversation(current);
       if(['running','queued','waiting'].includes(current.status))throw new ConflictException('请等待当前执行结束后加载插件');
       const operation={id:randomUUID(),status:'queued',startedAt:new Date().toISOString(),previous:{status:current.status,error:current.error,agentState:current.agent_state}};
       await tx.query("UPDATE tasks SET status='queued',plugin_bootstrap=$2 WHERE id=$1",[id,JSON.stringify(operation)]);
@@ -315,6 +382,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       await requireActiveWorkspace(tx, owner, current.workspace_id);
+      await this.assistants.assertActive(tx,current);
       await requireContextIdle(tx, id);
       const duplicate = await tx.query(
         "SELECT id FROM events WHERE task_id=$1 AND type='resume' AND data->>'key'=$2",
@@ -342,6 +410,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         "INSERT INTO events(task_id,type,data) VALUES($1,'state',$2)",
         [id, JSON.stringify({ status: "queued" })],
       );
+      await tx.query('UPDATE tasks SET stop_requested_at=NULL WHERE id=$1',[id]);
+      await this.assistants.taskChanged(tx,task,`resume:${key}`,'用户继续执行任务');
       return task;
     });
   }
@@ -354,6 +424,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
       await requireActiveWorkspace(tx, owner, current.workspace_id);
       await requireContextIdle(tx, id, true);
+      await this.assistants.assertActive(tx,current);
       if (
         (
           await tx.query(
@@ -377,7 +448,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         await tx.query(
           `UPDATE tasks SET prompt=CASE WHEN $4 THEN prompt ELSE $3 END,status=CASE WHEN $4 THEN 'running' ELSE 'queued' END,
            output=CASE WHEN $4 THEN output ELSE '' END,error=NULL,
-           agent_state=(agent_state-'question') || CASE WHEN $4 THEN '{"phase":"running"}'::jsonb ELSE '{"resume":true}'::jsonb END,
+           agent_state=(agent_state-'question') || CASE WHEN $4 THEN '{"phase":"running"}'::jsonb ELSE '{"resume":true,"resumeInput":true}'::jsonb END,
            updated=now() WHERE id=$1 AND agent_state->'question'->>'id'=$2 RETURNING ${columns}`,
           [id, questionId, prompt, live],
         )
@@ -406,6 +477,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           JSON.stringify({ status: live ? "running" : "queued" }),
         ],
       );
+      await tx.query('UPDATE tasks SET stop_requested_at=NULL WHERE id=$1',[id]);
+      await this.assistants.taskChanged(tx,task,`answer:${questionId}`,'用户已处理原任务问题');
       return task;
     });
     // Never release a waiting tool before its decision has committed. Repeated
@@ -439,8 +512,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         if (existing.rows[0].data.prompt !== prompt || existing.rows[0].data.mode !== mode || JSON.stringify(existing.rows[0].data.fileIds || []) !== JSON.stringify([...new Set(fileIds)])) throw new ConflictException("相同提交标识已用于另一条指令，请使用新的提交标识");
         return { ok: true };
       }
-      const running = (await tx.query("SELECT status FROM tasks WHERE id=$1", [id])).rows[0];
-      if (!this.active.has(id) || running?.status !== "running")
+      const running = (await tx.query("SELECT status,stop_requested_at FROM tasks WHERE id=$1", [id])).rows[0];
+      await this.assistants.assertActive(tx,current);
+      if (!this.active.has(id) || running?.status !== "running" || running.stop_requested_at)
         throw new ConflictException("任务未运行，请刷新后发送追问");
       const files = [];
       if (fileIds.length) {
@@ -462,6 +536,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         "INSERT INTO events(task_id,type,data) VALUES($1,'agent_input',$2)",
         [id, JSON.stringify({ key, prompt, mode, messageId, version: 1, fileIds: files.map(file => file.id), files })],
       );
+      await tx.query('UPDATE tasks SET instruction_version=instruction_version+1,updated=now() WHERE id=$1',[id]);
+      await this.assistants.taskChanged(tx,current,`input:${key}`,'用户追加了要求',prompt);
       return { ok: true };
     });
     // A failed commit never reaches Pi. Once committed, keep the instruction
@@ -470,16 +546,20 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     return { ok: true, pending: !dispatched };
   }
   async cancel(owner: string, id: string) {
-    await this.get(owner, id, true);
+    const task = await this.get(owner, id, true);
     const pending=await this.db.one("UPDATE tasks SET status=plugin_bootstrap->'previous'->>'status',error=plugin_bootstrap->'previous'->>'error',agent_state=plugin_bootstrap->'previous'->'agentState',plugin_bootstrap=(plugin_bootstrap-'previous')||'{\"status\":\"cancelled\"}'::jsonb WHERE id=$1 AND owner_id=$2 AND status='queued' AND plugin_bootstrap->>'status'='queued' RETURNING status,plugin_bootstrap",[id,owner]);
     if(pending){await this.event(id,'extension_ready',pending.plugin_bootstrap);await this.event(id,'state',{status:pending.status});return this.get(owner,id);}
     for (const child of await this.db.rows('SELECT id FROM tasks WHERE parent_task_id=$1 AND owner_id=$2', [id,owner]))
       await this.cancel(owner,child.id);
-    const cancelled = await this.db.one(
-      "UPDATE tasks SET status='cancelled',agent_state=(agent_state-'question') || '{\"phase\":\"cancelled\"}'::jsonb,updated=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','waiting') RETURNING id",
-      [id, owner],
-    );
-    if (cancelled) await this.event(id, "state", { status: "cancelled" });
+    await this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+      await tx.query("UPDATE tasks SET stop_requested_at=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','running','waiting')",[id,owner]);
+      const cancelled=(await tx.query("UPDATE tasks SET status='cancelled',agent_state=(agent_state-'question') || '{\"phase\":\"cancelled\"}'::jsonb,updated=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','waiting') RETURNING id",[id,owner])).rows[0];
+      if(cancelled){
+        const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state','{\"status\":\"cancelled\"}') RETURNING id",[id])).rows[0];
+        if(task.assistant_id)await this.assistants.taskResult(tx,task,`state:${event.id}`,'cancelled');
+      }
+    });
     this.active.get(id)?.controller.abort(new Error("任务已停止"));
     return this.get(owner, id);
   }
@@ -490,7 +570,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       ORDER BY (NOT delivered AND NOT cancelled) DESC,
       CASE WHEN NOT delivered AND NOT cancelled THEN accepted_id END ASC, id DESC`, [id]);
     const errors = await this.db.rows("SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='input_delivery_error' ORDER BY data->>'key',id DESC", [id]);
-    return { readOnly: task.readOnly, items: rows.map(row => ({ ...row.data, version: row.data.version || 1,
+    return { readOnly: task.readOnly, items: rows.filter(row=>row.data.native?.content?.display!==false).map(row => ({ ...row.data, version: row.data.version || 1,
       error: !row.cancelled && !row.delivered ? errors.find(error => error.data.key === row.data.key && error.data.version === (row.data.version || 1))?.data.message : undefined,
       status: row.cancelled ? "cancelled" : row.delivered ? "delivered" : "pending" })) };
   }
@@ -504,28 +584,45 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       if (!live && (await persistedInputs(current.session_path, [key])).has(key)) throw new ConflictException("原生会话已收到该指令，不能再修改或撤回");
       const row = (await tx.query(`SELECT * FROM (${inputStateSql}) inputs WHERE data->>'key'=$2`, [id, key])).rows[0];
       if (!row || row.delivered || row.cancelled) throw new ConflictException("指令已交付、已撤回或不存在，请刷新队列");
+      if(row.data.native?.content?.display===false)throw new ConflictException('后台事件由助手活动管理，不能作为用户消息编辑');
       if ((row.data.version || 1) !== version) throw new ConflictException("指令已被修改，请刷新后重试");
       const updated = { ...row.data, ...value, version: version + 1 };
+      if(value&&updated.native){
+        const replaceText=(content:any)=>typeof content==='string'?value.prompt:[{type:'text',text:value.prompt},...(content||[]).filter((part:any)=>part.type!=='text')];
+        updated.native={...updated.native,content:updated.native.kind==='custom'?{...updated.native.content,content:replaceText(updated.native.content.content)}:replaceText(updated.native.content),
+          options:{...updated.native.options,...(updated.native.options?.deliverAs==='nextTurn'?{}:{deliverAs:value.mode})}};
+      }
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)", [id, value ? "input_updated" : "input_cancelled", JSON.stringify(updated)]);
       if (value && row.data.messageId) await tx.query("UPDATE messages SET content=$3 WHERE id=$1 AND task_id=$2 AND role='user'", [row.data.messageId, id, value.prompt]);
+      await tx.query('UPDATE tasks SET instruction_version=instruction_version+1,updated=now() WHERE id=$1',[id]);
+      await this.assistants.taskChanged(tx,task,`input-edit:${key}:${version+1}`,value?'用户修改了未处理的要求':'用户撤回了未处理的要求',value?.prompt);
       return { ok: true };
     }));
   }
   async update(owner: string, id: string, value: { title?: string; archived?: boolean }) {
+    const current=await this.get(owner,id,true);requireOrdinaryConversation(current);
+    return this.db.transaction(async tx=>{
+    await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+    if(value.title!==undefined){await requireContextIdle(tx,id);
+      const row=(await tx.query('SELECT session_path FROM tasks WHERE id=$1 AND owner_id=$2',[id,owner])).rows[0];
+      if(!this.agent.renameSession(id,value.title)&&row?.session_path){const {SessionManager}=await import('@earendil-works/pi-coding-agent');SessionManager.open(row.session_path).appendSessionInfo(value.title);}
+    }
     // Archiving only organizes the owner's list. Execution and saved context
     // remain intact, and restoring a task does not create another conversation.
-    const task = await this.db.one(
+    const task = (await tx.query(
       `UPDATE tasks SET title=COALESCE($3,title),
        archived_at=CASE WHEN $4::boolean IS NULL THEN archived_at
          WHEN $4 THEN COALESCE(archived_at,now()) ELSE NULL END,
        updated=now() WHERE id=$1 AND owner_id=$2 RETURNING ${columns}`,
       [id, owner, value.title ?? null, value.archived ?? null],
-    );
+    )).rows[0];
     if (!task) throw new NotFoundException('任务不存在');
     return { ...task, readOnly: false };
+    });
   }
   async remove(owner: string, id: string) {
     const task = await this.get(owner, id, true);
+    requireOrdinaryConversation(task);
     const children=await this.db.rows('SELECT id FROM tasks WHERE parent_task_id=$1',[id]);
     if (["queued", "running"].includes(task.status))
       throw new BadRequestException("请先停止任务再删除");
@@ -541,10 +638,10 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       await requireContextIdle(tx,id);
       const current = (await tx.query('SELECT status FROM tasks WHERE id=$1 AND owner_id=$2 FOR UPDATE', [id,owner])).rows[0];
       if (!current || ['queued','running'].includes(current.status)) throw new ConflictException('任务状态已变化，请先停止任务再删除');
-      if (!task.workspace_id) await this.workspaces.stopTask(task);
       const removed = await tx.query("DELETE FROM tasks WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING id", [id,owner]);
       if (!removed.rows.length) throw new ConflictException('任务状态已变化，请先停止任务再删除');
     });
+    if (!task.workspace_id) await this.workspaces.stopTask(task);
     await this.agent.releaseSession(id);
     for(const child of children)await this.agent.releaseSession(child.id);
     return { ok: true };
@@ -656,28 +753,58 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     });
     return this.pollTask;
   }
+  async dispatchAssistantInput(id:string) {
+    return this.agent.dispatchInputs(id).catch(() => false);
+  }
+  private async assistantControl(owner:string,id:string,action:'steer'|'stop') {
+    if(action==='steer')return this.dispatchAssistantInput(id);
+    const task=await this.db.one('SELECT execution_epoch,stop_requested_at FROM tasks WHERE id=$1 AND owner_id=$2',[id,owner]);
+    const active=this.active.get(id);
+    // A retried stop result must not cancel a newer run explicitly resumed by
+    // the user. The transaction already persisted cancellation for queued work.
+    if(task?.stop_requested_at&&active&&active.epoch===task.execution_epoch)active.controller.abort(new Error('任务已停止'));
+  }
   private async poll() {
-    while (this.active.size < this.config.concurrency && !this.closing) {
-      const runnable = `q.status='queued' AND NOT (${contextBusySql})
+    if(Date.now()>=this.recoveryAt){await this.attempts.recover(new Set(this.active.keys()));this.recoveryAt=Date.now()+1000;}
+    while (!this.closing) {
+      // Reserve a coordinator slot so a long background task cannot prevent
+      // the user from talking to the assistant, including concurrency=1.
+      const running = await this.db.rows("SELECT id,kind,agent_state->'question' AS question FROM tasks WHERE status='running'");
+      const busy = running.filter(task=>!task.question && this.active.has(task.id));
+      const available = busy.filter(task=>task.kind!=='assistant_main').length < this.config.concurrency;
+      const coordinatorAvailable = !busy.some(task=>task.kind==='assistant_main');
+      if (!available && !coordinatorAvailable) break;
+      const runnable = `q.status='queued' AND q.stop_requested_at IS NULL AND NOT (${contextBusySql})
+        AND (q.assistant_id IS NULL OR EXISTS(SELECT 1 FROM assistants a WHERE a.id=q.assistant_id AND a.owner_id=q.owner_id AND a.state='active' AND a.authorization_version=q.assistant_version))
+        AND (CASE WHEN q.kind='assistant_main' THEN ${coordinatorAvailable} ELSE ${available} END)
         AND (q.parent_task_id IS NULL OR NOT EXISTS(SELECT 1 FROM tasks parent WHERE parent.id=q.parent_task_id AND parent.status='running'))
         AND COALESCE(q.resource_refresh->>'status','') NOT IN ('pending','running','cancelling')
         AND COALESCE(q.file_checkpoint_operation->>'status','')<>'running'
         AND (q.workspace_id IS NULL OR NOT EXISTS(SELECT 1 FROM tasks active WHERE active.workspace_id=q.workspace_id
           AND (active.status='running' OR active.resource_refresh->>'status' IN ('pending','running','cancelling') OR active.file_checkpoint_operation->>'status'='running')))`;
-      const candidate = await this.db.one(`SELECT q.id,q.owner_id FROM tasks q WHERE ${runnable} ORDER BY q.created LIMIT 1`);
+      const candidate = await this.db.one(`SELECT q.id,q.owner_id FROM tasks q WHERE ${runnable}
+        ORDER BY (q.kind='assistant_main') DESC,
+        (SELECT count(*) FROM tasks active WHERE active.owner_id=q.owner_id AND active.status='running' AND active.agent_state->'question' IS NULL),
+        (SELECT max(a.started) FROM task_attempts a JOIN tasks recent ON recent.id=a.task_id WHERE recent.owner_id=q.owner_id) NULLS FIRST,
+        q.created,q.id LIMIT 1`);
       if (!candidate) break;
-      const task = await this.db.transaction(async tx => {
+      if (this.active.has(candidate.id)) break;
+      const claimed = await this.db.transaction(async tx => {
         // Resource maintenance uses the same owner lock, including another
         // conversation in the same workspace. Recheck eligibility under it.
         await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [candidate.owner_id]);
-        return (await tx.query(`UPDATE tasks q SET status='running',updated=now() WHERE q.id=$1 AND ${runnable} RETURNING q.*`, [candidate.id])).rows[0];
+        const task=(await tx.query(`UPDATE tasks q SET status='running',updated=now() WHERE q.id=$1 AND ${runnable} RETURNING q.*`, [candidate.id])).rows[0];
+        return task?{task,fence:await this.attempts.claim(tx,task)}:undefined;
       });
-      if (!task) continue;
+      if (!claimed) continue;
+      const {task,fence}=claimed;
       const controller = new AbortController();
-      const done = this.execute(task, controller)
+      const stopHeartbeat=fence?this.attempts.heartbeat(fence,controller):undefined;
+      const run=()=>this.execute(task,controller,undefined,fence);
+      const done = (fence?this.db.withExecution(fence,run):run())
         .catch((error) => console.error("Task persistence:", error.message))
-        .finally(() => this.active.delete(task.id));
-      this.active.set(task.id, { controller, done });
+        .finally(async () => {await stopHeartbeat?.();this.active.delete(task.id);});
+      this.active.set(task.id, { controller, done, epoch:fence?.epoch });
     }
   }
   private async enterSession(task:any,entry:SessionEntryHost,parentSignal:AbortSignal){
@@ -689,7 +816,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     try{await done;if(entry.failure)throw Error(entry.failure);}
     finally{parentSignal.removeEventListener('abort',abort);this.active.delete(task.id);}
   }
-  private async execute(task: any, controller: AbortController,entry?:SessionEntryHost) {
+  private async execute(task: any, controller: AbortController,entry?:SessionEntryHost,fence?:ExecutionFence) {
     const bootstrap=task.plugin_bootstrap?.status==='queued'?task.plugin_bootstrap:undefined;
     let interacted=false;
     let output = "",
@@ -724,9 +851,15 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             });
             return;
           }
-          await this.event(task.id, type, data);
+          if(type==='question' && task.assistant_id) {
+            await this.db.transaction(async tx=>{
+              const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id",[task.id,type,JSON.stringify(data)])).rows[0];
+              await this.assistants.taskResult(tx,task,`question:${event.id}`,'waiting');
+            });
+          } else await this.event(task.id, type, data);
         },
-        { entry,delegate: (callId,request,signal)=>this.delegate(task,callId,request,signal),replace:(target,next)=>this.enterSession(target,next,controller.signal) },
+        { entry,delegate: (callId,request,signal)=>this.delegate(task,callId,request,signal),replace:(target,next)=>this.enterSession(target,next,controller.signal),
+          assistantControl:(id,action)=>this.assistantControl(task.owner_id,id,action) },
       );
       if (result.outcome === "blocked") {
         status = "blocked";
@@ -735,6 +868,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       if (result.outcome === "waiting") status = "waiting";
     } catch (error) {
       status = controller.signal.aborted ? "cancelled" : "failed";
+      if(this.closing&&task.assistant_id)status='interrupted';
       failure = String(
         controller.signal.aborted
           ? controller.signal.reason?.message || "任务已停止"
@@ -746,6 +880,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         // Share the input acceptance lock so a late committed input either gets
         // a new run or is rejected before acceptance. It cannot silently vanish.
         await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [task.owner_id]);
+        const stopped=(await tx.query('SELECT stop_requested_at FROM tasks WHERE id=$1',[task.id])).rows[0]?.stop_requested_at;
+        if(stopped&&task.assistant_id){status='cancelled';failure='任务已停止';}
+        if(status==='interrupted'&&task.assistant_id)await tx.query(`UPDATE tasks SET agent_state=agent_state||'{"restartPending":true}'::jsonb WHERE id=$1`,[task.id]);
         if(bootstrap){const operation={id:bootstrap.id,status:status==='completed'?'completed':status==='cancelled'?'cancelled':'failed',error:failure,startedAt:bootstrap.startedAt,finishedAt:new Date().toISOString()};
           status=bootstrap.previous.status;failure=bootstrap.previous.error;
           await tx.query('UPDATE tasks SET agent_state=$2,plugin_bootstrap=$3,output=$4 WHERE id=$1',[task.id,JSON.stringify(bootstrap.previous.agentState),JSON.stringify(operation),task.output]);
@@ -755,8 +892,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           status=entry.preserve.status;failure=entry.preserve.error;
           await tx.query('UPDATE tasks SET agent_state=$2,output=$3 WHERE id=$1',[task.id,JSON.stringify(entry.preserve.agent_state),entry.preserve.output]);
         }
-        if (["completed", "blocked"].includes(status)) {
-          const pending = await tx.query(`SELECT id FROM (${pendingInputSql}) pending LIMIT 1`, [task.id]);
+        const terminalState=(await tx.query('SELECT agent_state FROM tasks WHERE id=$1',[task.id])).rows[0]?.agent_state;
+        if (["completed", "blocked"].includes(status) && !terminalState?.responseIncomplete && !terminalState?.contextRecoveryFailed) {
+          const pending = await tx.query(`SELECT id FROM (${runnableInputSql}) pending LIMIT 1`, [task.id]);
           if (pending.rows.length) {
             status = "queued";
             failure = null;
@@ -771,6 +909,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           "INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id",
           [task.id, "state", JSON.stringify({ status, error: failure })],
         );
+        if(!bootstrap)await this.assistants.taskResult(tx,task,`state:${event.rows[0].id}`,status,failure);
         if(!bootstrap)await this.activity.notify(tx, {
           owner: task.owner_id,
           key: `task:${task.id}:${event.rows[0].id}`,
@@ -778,6 +917,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           status,
           taskId: task.id,
         });
+        await this.attempts.finish(tx,fence);
       });
     }
   }

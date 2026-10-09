@@ -42,6 +42,18 @@ const tables = [
   "pi_package_overrides",
   "schedules",
   "tasks",
+  "assistants",
+  "assistant_operations",
+  "assistant_events",
+  "assistant_responsibilities",
+  "assistant_wakeups",
+  "assistant_followups",
+  "assistant_notes",
+  "assistant_browsers",
+  "assistant_subscriptions",
+  "assistant_external_events",
+  "cloud_environments",
+  "task_attempts",
   "mcp_servers",
   "mcp_oauth",
   "mcp_workspace_overrides",
@@ -93,7 +105,7 @@ function portable(root: string, path: string) {
 async function layout(db: Database) {
   const columns = await db.rows(
     // Migration markers are recreated by Database; archives contain user data.
-    "SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema='public' AND table_name<>'schema_migrations' ORDER BY table_name,ordinal_position",
+    "SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema='public' AND table_name NOT IN ('schema_migrations','harness_schema') ORDER BY table_name,ordinal_position",
   );
   const names = [...new Set(columns.map((c) => c.table_name))];
   if (names.some((n) => !tables.includes(n)))
@@ -169,6 +181,7 @@ export async function createBackup(
       share.path = portable(root, share.path);
       if (!share.revoked && !files.some(f => f.name === share.path)) throw Error("数据库引用的分享快照缺失，未生成备份");
     }
+    for (const environment of rows.cloud_environments!) environment.root=portable(root, environment.root);
     for (const task of rows.tasks!)
       if (task.session_path)
         task.session_path = portable(root, task.session_path);
@@ -248,7 +261,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
+  for (const table of ["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
     throw Error("备份数据表无效");
@@ -326,8 +339,12 @@ export async function restoreBackup(
     // Allow only known additive migrations; compare column identities, not the
     // physical ALTER order (fresh and upgraded PostgreSQL databases differ).
     const additions: Record<string, Record<string, unknown>> = {
+      assistant_subscriptions: { provider: "webhook", event_types: ["release"], creation_key:null, creation_digest:null },
+      assistant_followups: { cancelled_at: null },
+      assistant_events: { sequence: 1 }, task_attempts: { snapshot: {} },
       schedules: { last_error: null, last_attempt: null, workspace_id: null, waiting_for_device: false },
-      tasks: { agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
+      assistants: { memory_version: 1 }, assistant_wakeups: { responsibility_id: null },
+      tasks: { trigger_event_id: null, assistant_observation: null, responsibility_id: null, responsibility_version: null, execution_epoch: 0, stop_requested_at: null, instruction_version: 1, kind: "task", assistant_id: null, assistant_version: null, agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
       files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null, device_id: null, execution_workspace_id: null },
       workspace_catalog: { execution_target: 'cloud', device_id: null,plugin_operation:{},plugin_runtime:{},runtime_settings:{},instructions:'' },
       projects:{legacy_document_id:null},
@@ -344,12 +361,12 @@ export async function restoreBackup(
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {
         if (Object.hasOwn(row, column.column_name)) throw Error('备份行结构不匹配');
-        row[column.column_name] = structuredClone(defaults[column.column_name]);
+        row[column.column_name] = column.table_name === "assistant_events" && column.column_name === "sequence" ? bundle.rows.assistant_events.indexOf(row)+1 : structuredClone(defaults[column.column_name]);
       }
     }
     bundle.schema = schema;
@@ -380,6 +397,13 @@ export async function restoreBackup(
             row.status = "interrupted";
             row.error = "从备份恢复，请检查后继续执行";
           }
+          if (table === "cloud_environments") { row.root=safePath(root,row.root);row.state="sleeping";row.busy=false;row.preview_port=null; }
+          if (table === "assistant_browsers") { row.mode="human";row.lease_id=null;row.task_id=null;row.observation_required=true;row.version++; }
+          if (table === "assistants") { row.state = "paused"; row.version++; }
+          if (table === "task_attempts" && row.state === 'active') { row.state='interrupted';row.finished=new Date().toISOString(); }
+          if (table === "tasks") { delete row.agent_state?.restartPending; }
+          if (table === "assistant_subscriptions") { row.enabled=false;row.secret=""; }
+          if (table === "assistant_followups") row.enabled = false;
           if (table === "schedules") { row.enabled = false; row.waiting_for_device = false; }
           if (table === "mcp_servers") { row.enabled = false; row.extension_active=false; row.checked_at = null; row.catalog = []; row.error = null; }
           if (
@@ -400,6 +424,7 @@ export async function restoreBackup(
           );
         }
       }
+      await tx.query("SELECT setval(pg_get_serial_sequence('assistant_events','sequence'),GREATEST(COALESCE((SELECT max(sequence) FROM assistant_events),0),1),EXISTS(SELECT 1 FROM assistant_events))");
       for (const table of ["events", "audit_log"])
         await tx.query(
           `SELECT setval(pg_get_serial_sequence('${table}','id'),GREATEST(COALESCE((SELECT max(id) FROM "${table}"),0),1),EXISTS(SELECT 1 FROM "${table}"))`,

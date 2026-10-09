@@ -2,26 +2,28 @@ import type { AgentToolView, Diagnostic } from './agent-types.ts';
 import { isInternalTool, toolKey, toolLabel } from './agent-tools.ts';
 export type MessageBlock = { index: number; type: 'text' | 'thinking' | 'toolCall' | 'image'; text?: string; id?: string; name?: string; input?: Diagnostic; unavailable?: boolean; truncated?: boolean; fileId?:string; mimeType?:string; pending?:boolean; error?:string };
 export type MessageFrame = { id: string; runId: string; startedAt: number; role: string; customType?: string; blocks: MessageBlock[]; final: boolean; stopReason?: string; incomplete?: boolean; truncated?: boolean; version?: number; recovering?: boolean; activeBlockIndex?: number | null; retryStatus?: string;
- presentation?:{version:number;blocks:MessageBlock[];card?:{title:string;text?:string;expanded?:string}};card?:{title:string;text?:string;expanded?:string} };
+ entryId?:string;contextStatus?:string;presentation?:{version:number;blocks:MessageBlock[];card?:{title:string;text?:string;expanded?:string}};card?:{title:string;text?:string;expanded?:string} };
 // Presentation fragments must keep the original streaming position even when
 // they contain only a reasoning block from an earlier part of the message.
 export function activeFrameBlock(frame: MessageFrame): number | null {
   return frame.final ? null : frame.activeBlockIndex !== undefined ? frame.activeBlockIndex : frame.blocks.at(-1)?.index ?? null;
 }
 // Event arrays are immutable records appended by SSE; a reload uses a new array.
-const frameCache = new WeakMap<object, { length: number; last: unknown; frames: Map<string, MessageFrame> }>();
+const frameCache = new WeakMap<object, { length: number; last: unknown; frames: Map<string, MessageFrame>; projections:Map<string,{entryId:string;contextStatus:string}>;presentations:Map<string,any> }>();
 export function messageFrames(events: { type: string; data: any }[]) {
   let cache = frameCache.get(events);
-  if (!cache || cache.length > events.length || cache.length && events[cache.length - 1] !== cache.last) cache = { length: 0, last: undefined, frames: new Map() };
+  if (!cache || cache.length > events.length || cache.length && events[cache.length - 1] !== cache.last) cache = { length: 0, last: undefined, frames: new Map(),projections:new Map(),presentations:new Map() };
   for (let index = cache.length; index < events.length; index++) {
     const event = events[index]!, data = event.data;
+    if(event.type==='context_projection')for(const item of data.entries||[]){const projection={entryId:item.entryId,contextStatus:item.status};cache.projections.set(item.messageId,projection);const frame=cache.frames.get(item.messageId);if(frame)cache.frames.set(frame.id,{...frame,...projection});}
     if (!data?.id) continue;
     if (event.type === 'agent_recovery') for (const id of data.messageIds || []) {
       const frame = cache.frames.get(id);
-      if (frame && frame.runId === data.runId && frame.stopReason === 'error') cache.frames.set(id, { ...frame, retryStatus: data.status });
+      if (frame && frame.runId === data.runId && ['error','length'].includes(frame.stopReason||'')) cache.frames.set(id, { ...frame, retryStatus: data.status });
     }
-    if (event.type === 'message_frame') cache.frames.set(data.id, data);
+    if (event.type === 'message_frame') cache.frames.set(data.id, {...data,...cache.projections.get(data.id)});
     if(event.type==='message_presentation'){
+      cache.presentations.set(data.id,data);
       const frame=cache.frames.get(data.id);if(frame&&frame.runId===data.runId&&frame.version===data.version)cache.frames.set(data.id,{...frame,presentation:data});
     }
     if (event.type === 'message_patch') {
@@ -38,8 +40,8 @@ export function messageFrames(events: { type: string; data: any }[]) {
     }
   }
   cache.length = events.length; cache.last = events.at(-1); frameCache.set(events, cache);
-  return new Map([...cache.frames].map(([id,frame])=>[id,frame.presentation && frame.presentation.version===frame.version?{...frame,card:frame.presentation!.card,
-    blocks:frame.blocks.map(block=>frame.presentation!.blocks.find(item=>item.index===block.index)||block)}:frame]));
+  return new Map([...cache.frames].map(([id,frame])=>{const presentation=cache.presentations.get(id)||frame.presentation;return [id,presentation?.runId===frame.runId&&presentation.version===frame.version?{...frame,presentation,card:presentation.card,
+    blocks:frame.blocks.map(block=>presentation.blocks.find((item:MessageBlock)=>item.index===block.index)||block)}:frame];}));
 }
 type Message = { id: string; role: string; content: string; created?: string };
 export type TimelineEntry = { message: Message; frame?: MessageFrame; tool?: AgentToolView; persisted: boolean; time: number };
@@ -108,7 +110,7 @@ export function conversationTurns(messages: Message[], events: { type: string; d
       return [{ ...entry, frame: { ...frame, activeBlockIndex: activeFrameBlock(frame), blocks } }];
     });
     if (turn.message.role === 'assistant') {
-      turn.message.content = turn.parts.filter(entry => !entry.frame?.retryStatus).map(entry => entry.persisted && entry.message.content.trim() ? entry.message.content : entry.frame
+      turn.message.content = turn.parts.filter(entry => !entry.frame?.retryStatus&&!['omitted','replaced'].includes(entry.frame?.contextStatus||'')).map(entry => entry.persisted && entry.message.content.trim() ? entry.message.content : entry.frame
         ? entry.frame.blocks.filter(block => block.type === 'text').map(block => block.text || '').join('')
         : entry.message.content).filter(text => text.trim()).join('\n\n');
     }

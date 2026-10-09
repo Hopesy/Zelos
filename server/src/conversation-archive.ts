@@ -110,21 +110,22 @@ export class ConversationArchive {
           const record = (await tx.query('INSERT INTO events(task_id,type,data,created) VALUES($1,$2,$3,COALESCE($4::timestamptz,now())) RETURNING id,type,data,created', [id, type, JSON.stringify(data), created || null])).rows[0];
           events.push(record);
         };
-        const runByEntry = new Map<string, string>();
+        const runByEntry = new Map<string, string>(),messageByEntry=new Map<string,string>();
         for (const entry of final.getEntries()) {
           let runId = (entry.parentId && runByEntry.get(entry.parentId)) || `import-${id}`;
           if (entry.type === 'message' && entry.message.role === 'user') runId = `import-${entry.id}`;
           runByEntry.set(entry.id, runId);
-          if (entry.type !== 'message') continue;
-          const message = entry.message;
-          if (message.role === 'user' || message.role === 'assistant') {
-            const messageId = randomUUID(), content = diagnostic(visibleText(entry), secrets, Number.MAX_SAFE_INTEGER).text.replaceAll('\0', '\\u0000').replace(/[\ud800-\udfff]/gu, '\uFFFD');
+          if (entry.type !== 'message'&&!(entry.type==='custom_message'&&entry.display)) continue;
+          const message:any = entry.type==='message'?entry.message:{role:'custom',content:(entry as any).content,display:true};
+          if (message.role === 'user' || message.role === 'assistant'||message.role==='custom'&&message.display===true) {
+            const messageId = randomUUID(), content = diagnostic(visibleText({message}), secrets, Number.MAX_SAFE_INTEGER).text.replaceAll('\0', '\\u0000').replace(/[\ud800-\udfff]/gu, '\uFFFD');
             const row = { id: messageId, role: message.role, content, created: entry.timestamp }; rows.push(row);
-            await tx.query('INSERT INTO messages(id,task_id,role,content,created) VALUES($1,$2,$3,$4,$5)', [messageId, id, row.role, content, row.created]);
+            if(message.role!=='custom')await tx.query('INSERT INTO messages(id,task_id,role,content,created) VALUES($1,$2,$3,$4,$5)', [messageId, id, row.role, content, row.created]);
             await event('message_link', { messageId, entryId: entry.id, role: message.role, runId }, entry.timestamp);
-            if (message.role === 'user' && Array.isArray(message.content)) {
-              const files: any[] = [];
-              for (const part of message.content) if (part.type === 'image') {
+            messageByEntry.set(entry.id,messageId);
+            if (Array.isArray(message.content)) {
+              const files: any[] = [],blocks:any[]=[];
+              for (const [index,part] of message.content.entries()) if (part.type === 'image') {
                 const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' } as Record<string, string>)[part.mimeType];
                 if (!ext) continue;
                 const fileId = randomUUID(), data = Buffer.from(part.data, 'base64');
@@ -132,8 +133,10 @@ export class ConversationArchive {
                 await writeFile(path, data, { flag: 'wx', mode: 0o600 }); uploads.push(path);
                 const file = { id: fileId, task_id: id, name: `image-${files.length + 1}.${ext}`, size: data.length, mime: part.mimeType, kind: 'upload' };
                 await tx.query('INSERT INTO files(id,owner_id,task_id,name,path,size,mime,kind,content_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)', [fileId, owner, id, file.name, path, data.length, file.mime, file.kind, createHash('sha256').update(data).digest('hex')]); files.push(file);
+                blocks.push({index,type:'image',fileId,mimeType:part.mimeType});
               }
-              if (files.length) await event('message_attachments', { messageId, files }, entry.timestamp);
+              if (files.length&&message.role==='user') await event('message_attachments', { messageId, files, fileIds:files.map(file=>file.id) }, entry.timestamp);
+              if(blocks.length&&message.role!=='user')await event('message_presentation',{id:messageId,runId,version:1,blocks},entry.timestamp);
             }
           } else if (message.role === 'toolResult') {
             let parent = entry.parentId && final.getEntry(entry.parentId);
@@ -141,8 +144,9 @@ export class ConversationArchive {
               if (parent.type === 'message' && parent.message.role === 'assistant' && parent.message.content.some(part => part.type === 'toolCall' && part.id === message.toolCallId)) { runId = runByEntry.get(parent.id)!; break; }
               parent = parent.parentId && final.getEntry(parent.parentId);
             }
-            const result = await this.results.save(id, runId, message.toolCallId, message.toolName, message, secrets, tx);
-            await event('tool_end', { id: message.toolCallId, name: message.toolName, runId, error: message.isError, result, output: diagnostic(message.content, secrets) }, entry.timestamp);
+            const callId=parent&&messageByEntry.has(parent.id)?`${messageByEntry.get(parent.id)}:${message.toolCallId}`:message.toolCallId;
+            const result = await this.results.save(id, runId, callId, message.toolName, message, secrets, tx);
+            await event('tool_end', { id: callId,providerCallId:message.toolCallId, name: message.toolName, runId, error: message.isError, result, output: diagnostic(message.content, secrets) }, entry.timestamp);
           }
         }
         await event('conversation_import', { hash, format: 'pi-jsonl', entries: final.getEntries().length });

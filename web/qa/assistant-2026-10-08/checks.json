@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "Fixed main conversation opens with a shared inline approval and no workspace selector.",
+    "Persistent goals, sourced notes, forgetting, and the compact cloud computer panel are available.",
+    "Activity pagination works and always-allow answers the original task question once, without a user message/avatar.",
+    "A submitted message persists in the same main conversation after reloading.",
+    "Pause is explicit and disables new input; resume restores the same conversation.",
+    "Coordinator command suggestions respect its role, and creating an ordinary task preserves the assistant conversation."
+  ],
+  "errors": []
+}

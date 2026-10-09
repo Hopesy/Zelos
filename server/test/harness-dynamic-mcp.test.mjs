@@ -48,15 +48,17 @@ test('plugin MCP registration reaches the real Pi loop, uses owner-scoped encryp
   let personal=await service.save(owner,{name:'Inherited fixture',target:'cloud',connection:{transport:'http',url:registration.config.url,headers:registration.config.headers}});
   personal=await service.probe(owner,personal.id,{version:personal.version});personal=await service.enable(owner,personal.id,{version:personal.version,enabled:true});
   assert.equal((await service.available(owner,workspace)).length,1);
-  personal=await service.workspaceOverride(owner,personal.id,workspace,{version:personal.version,settings:{enabled:false}});
-  assert.equal((await service.available(owner,workspace)).length,0);assert.equal((await service.available(owner,null)).length,1);
-  const stale=personal.version-1;await assert.rejects(service.workspaceOverride(owner,personal.id,workspace,{version:stale,settings:null}),/变化/);
-  personal=await service.workspaceOverride(owner,personal.id,workspace,{version:personal.version,settings:{exposure:'hidden',toolExposure:{'e*':'direct','*':'deferred',echo:'codemode'}}});
-  const inherited=(await service.available(owner,workspace))[0];assert.equal(inherited.exposure,'hidden');assert.deepEqual(Object.keys(inherited.tool_exposure),['e*','*','echo']);
-  const project=await service.save(owner,{name:personal.name,target:'cloud',workspaceId:workspace,connection:{transport:'http',url:registration.config.url}});
-  assert.equal((await service.available(owner,workspace)).length,0,'disabled project override does not accidentally enable the personal connection');
-  await service.remove(owner,project.id,{version:project.version});assert.equal((await service.available(owner,workspace))[0].id,personal.id);
-  personal=await service.workspaceOverride(owner,personal.id,workspace,{version:personal.version,settings:null});assert.equal((await service.available(owner,workspace))[0].exposure,'deferred');
-  await assert.rejects(service.workspaceOverride('another-owner',personal.id,workspace,{version:personal.version,settings:null}),/工作空间不存在|不属于/);
+  await assert.rejects(service.workspaceOverride(owner,personal.id,workspace,{version:personal.version,settings:{enabled:false}}),/按账号统一管理/);
+  assert.equal((await service.available(owner,workspace))[0].id,personal.id);
+  assert.equal((await service.available(owner,null))[0].id,personal.id);
+  await assert.rejects(service.save(owner,{name:personal.name,target:'cloud',workspaceId:workspace,connection:{transport:'http',url:registration.config.url}}),/同名连接器/);
+  personal=await service.enable(owner,personal.id,{version:personal.version,enabled:false});
+  assert.equal((await service.available(owner,workspace)).length,0);
+  assert.equal((await service.available(owner,null)).length,0);
+  await assert.rejects(service.enable(owner,personal.id,{version:personal.version-1,enabled:true}),/配置已变化/);
+  await assert.rejects(service.enable('another-owner',personal.id,{version:personal.version,enabled:true}),/连接器不存在|不属于|MCP 服务不存在/);
+  personal=await service.enable(owner,personal.id,{version:personal.version,enabled:true});
+  assert.equal((await service.available(owner,workspace))[0].id,personal.id);
+  assert.equal((await service.available(owner,null))[0].id,personal.id);
  }finally{await app.close();await worker?.close();remote.closeAllConnections();mcp.closeAllConnections();await Promise.all([new Promise(resolve=>remote.close(resolve)),new Promise(resolve=>mcp.close(resolve))]);await rm(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
 });

@@ -4,6 +4,6 @@
     "SSE timer continues across approval runs; final total matches persisted request-to-finish times, freezes, and survives reload.",
     "Each answer owns a collapsed execution detail: the old total stays fixed while the follow-up timer advances independently."
   ],
-  "total": "4 秒",
+  "total": "5 秒",
   "errors": []
 }

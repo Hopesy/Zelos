@@ -43,9 +43,10 @@ export class ExtensionTools {
     task: any,
     root: string,
     emit: (type: string, value: any) => Promise<void>,
-    vision = false,
+    vision: boolean | (()=>boolean) = false,
     context?: { runId: string; secrets: string[] },
   ) {
+    const visionEnabled=()=>typeof vision==='function'?vision():vision;
     const capture = <T>(id: string | undefined, operation: (sink?: CommandOutputSink) => Promise<T>) =>
       context && id ? this.logs.capture(task.id, context.runId, id, context.secrets, operation) : operation();
     const result = (value: unknown, isError = false) => ({
@@ -170,12 +171,13 @@ export class ExtensionTools {
                 id,
               ),
             );
-            if (vision)
+            if (visionEnabled())
               images.push(
                 (
                   await visionImage(
                     await workspacePath(root, file.name),
                     signal,
+                    {preserve:true},
                   )
                 ).image,
               );
@@ -185,7 +187,7 @@ export class ExtensionTools {
             sha256: createHash("sha256").update(input).digest("hex"),
             ...output.result,
             files: saved,
-            visualInput: vision,
+            visualInput: visionEnabled(),
           };
           await emit("artifact_review", review);
           return {
@@ -194,7 +196,7 @@ export class ExtensionTools {
                 ...review,
                 notice:
                   output.result.notice +
-                  (vision
+                  (visionEnabled()
                     ? ""
                     : " 当前模型未开启图片理解，只能确认渲染与结构检查。"),
               }).content,
@@ -227,12 +229,13 @@ export class ExtensionTools {
                 id,
               ),
             );
-            if (vision)
+            if (visionEnabled())
               images.push(
                 (
                   await visionImage(
                     await workspacePath(root, file.name),
                     signal,
+                    {preserve:true},
                   )
                 ).image,
               );
@@ -241,7 +244,7 @@ export class ExtensionTools {
             source: "workspace-preview",
             ...output.result,
             files,
-            visualInput: vision,
+            visualInput: visionEnabled(),
           };
           await emit("artifact_review", review);
           return {

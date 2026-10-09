@@ -45,11 +45,13 @@ export type ExecutionState = {
     breakdown?: ContextBreakdown;
   };
   resume?: boolean;
+  resumeInput?:boolean;
   extensionCommand?: string;
   goal?: string;
   request?: string;
   responseStopReason?: string;
   responseIncomplete?: boolean;
+  contextRecoveryFailed?: boolean;
   termination?: { kind: 'tool'; name: string; callId: string };
   inputHandled?: boolean;
   verificationNeeded?: boolean;
@@ -92,8 +94,11 @@ const mutations = new Set([
 
 /** Host-side persistence and checks. Pi retains ownership of its agent loop and transcript. */
 export class AgentExecution {
+  readonly toolIdentities=new Map<string,string>();
+  readonly toolOperations=new Map<string,string>();
   readonly state: ExecutionState;
   permissionContext?: (name:string,args:any)=>{args:any;description?:string};
+  assertAuthorized?: () => Promise<void>;
   private saving = Promise.resolve();
   private halted = "";
   private scheduler = new ToolScheduler();
@@ -101,6 +106,7 @@ export class AgentExecution {
     private db: Database,
     private task: {
       id: string;
+      kind?: string;
       owner_id: string;
       permission_mode?: PermissionMode;
       prompt?: string;
@@ -171,7 +177,7 @@ export class AgentExecution {
   get failure() {
     return this.halted;
   }
-  get needsVerification() { return Boolean(this.state.verificationNeeded || this.state.steps.some(step => step.status !== "completed")); }
+  get needsVerification() { return Boolean(this.state.verificationNeeded || this.task.kind !== 'assistant_main' && this.state.steps.some(step => step.status !== "completed")); }
   async requestExtensionInput(question: Omit<NonNullable<ExecutionState['question']>, 'id' | 'kind'>, signal: AbortSignal) {
     signal.throwIfAborted();
     if (!this.waitForPermission) throw Error('当前运行环境不支持插件交互');
@@ -367,7 +373,7 @@ export class AgentExecution {
       }),
     ];
   }
-  wrap(tool: ToolDefinition, parallelReads = true, effectful = mutations.has(tool.name), fileLock = true): ToolDefinition {
+  wrap(tool: ToolDefinition, parallelReads = true, effectful = mutations.has(tool.name), fileLock = true,hostIdentity=false): ToolDefinition {
     // SDK-sequential plugin tools may orchestrate executeTool() calls. Keep
     // their approvals/receipts here, but let each nested host tool take the file
     // lock; holding it in the parent would deadlock the child read/write.
@@ -376,8 +382,9 @@ export class AgentExecution {
       ...tool,
       executionMode: !fileLock ? (tool.executionMode || 'sequential') : readOnly ? "parallel" : "sequential",
       execute: (id, args, signal, update, ctx) => (fileLock ? (run:()=>Promise<any>)=>this.scheduler.run(readOnly,run) : (run:()=>Promise<any>)=>run())(async () => {
+        await this.assertAuthorized?.();
         signal?.throwIfAborted();
-        if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks'].includes(tool.name))
+        if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks','start_background_task','steer_background_task','stop_background_task','record_work_observation','cancel_followup'].includes(tool.name))
           throw Error('当前为只读计划模式，仅允许读取、检索和分析。请先向用户说明方案，由用户退出计划模式后再修改文件、运行命令或调用外部服务。');
         if (this.state.outcome === "waiting")
           return text("已保存待回答的问题，暂停执行直到用户答复。");
@@ -386,7 +393,14 @@ export class AgentExecution {
         const digest = createHash("sha256")
           .update(JSON.stringify(args))
           .digest("hex");
-        const key = `${tool.name}:${id}`;
+        const assistant=ctx?.sessionManager?.getBranch().findLast(entry=>entry.type==='message'&&entry.message.role==='assistant');
+        const scope=assistant?.id||this.state.runId;
+        const rawId=id.startsWith(scope+':')?id.slice(scope.length+1):id;
+        const operationId=`${scope}:${rawId}`;
+        const publicId=assistant?.type==='message'&&(assistant.message as any).zelosPresentation?.messageId?`${(assistant.message as any).zelosPresentation.messageId}:${rawId}`:id;
+        this.toolIdentities.set(operationId,publicId);
+        this.toolOperations.set(publicId,operationId);
+        const key = `${tool.name}:${operationId}`;
         const permissionContext=this.permissionContext?.(tool.name,args);
         const permissionArgs=permissionContext?.args||args;
         const intentDigest = permissionDigest(permissionArgs);
@@ -397,7 +411,7 @@ export class AgentExecution {
           const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [this.task.id, tool.name, digest, scope]);
           if (decision?.allowed === false) throw Error("用户拒绝了这次操作，请调整方案，不要重试或绕过许可。");
           if (!decision && this.task.permission_mode !== "full") {
-            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, scope, callId: id, title: "需要你的允许：" + permissionLabel+(permissionContext?.description?'\n'+permissionContext.description:''), options: ["允许本次操作", "总是允许", "拒绝本次操作"] };
+            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, scope, callId: publicId, title: "需要你的允许：" + permissionLabel+(permissionContext?.description?'\n'+permissionContext.description:''), options: ["允许本次操作", "总是允许", "拒绝本次操作"] };
             this.state.outcome = "waiting";
             this.state.phase = "waiting";
             this.state.summary = "等待操作许可";
@@ -411,6 +425,7 @@ export class AgentExecution {
             }
             await this.waitForPermission(this.state.question.id, signal, publish);
             signal?.throwIfAborted();
+            await this.assertAuthorized?.();
             const accepted = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [this.task.id, tool.name, digest, scope]);
             if (!accepted) return this.stop("授权决定尚未保存，操作未执行，请稍后继续");
             this.state.question = undefined;
@@ -432,12 +447,15 @@ export class AgentExecution {
               "相同媒体请求已有执行记录，请查询现有作业或通过作业卡片处理，不能自动重新提交",
             );
         }
-        const previous = effectful
+        let previous = effectful
           ? await this.db.one(
               "SELECT data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'key'=$2 ORDER BY id DESC LIMIT 1",
               [this.task.id, key],
             )
           : null;
+        // Calls outside a native assistant entry may still carry legacy host
+        // IDs (for example a manually reconciled pre-migration operation).
+        if(effectful&&!assistant&&!previous)previous=await this.db.one("SELECT data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'key'=$2 AND NOT(data ? 'entryId') ORDER BY id DESC LIMIT 1",[this.task.id,`${tool.name}:${id}`]);
         if (previous?.data.intentDigest ? previous.data.intentDigest !== intentDigest : previous?.data.digest && previous.data.digest !== digest)
           return this.stop("工具调用标识与参数冲突，已停止执行");
         // Pi 1.x can return an error result instead of throwing (e.g. a nonzero
@@ -458,9 +476,14 @@ export class AgentExecution {
           const alias = tool.name === 'write' ? 'write_file' : tool.name === 'write_file' ? 'write' : tool.name;
           const unresolved = await this.db.one("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name' IN ($2,$5) ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' AND (data->>'intentDigest'=$3 OR data->>'digest'=$4) LIMIT 1", [this.task.id, tool.name, intentDigest, digest, alias]);
           if (unresolved?.data.status === "started") return this.stop("相同操作仍有未确认回执，不能更换调用 ID 重复执行；请在操作核对中处理已有记录");
+          if(this.task.agent_state?.resume&&!this.task.agent_state?.resumeInput){
+            const resolved=await this.db.one("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data,id FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name' IN ($2,$5) ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='resolved' AND data->'resolution'->>'outcome'='applied' AND (data->>'intentDigest'=$3 OR data->>'digest'=$4) ORDER BY id DESC LIMIT 1",[this.task.id,tool.name,intentDigest,digest,alias]);
+            if(resolved)return text({source:'用户人工核对，不是执行器返回值',applied:true,evidence:resolved.data.resolution.note,notice:'恢复本轮时不重复执行已人工确认完成的操作，请读取已有成果。'});
+          }
         }
         const receipt = {
           key,
+          callId:operationId,providerCallId:id,entryId:assistant?.id,
           name: tool.name,
           digest,
           intentDigest,
@@ -479,7 +502,7 @@ export class AgentExecution {
         }
         let result;
         try {
-          result = await tool.execute(id, args, signal, update, ctx);
+          result = await tool.execute(hostIdentity?operationId:id, args, signal, update, ctx);
         } catch (e) {
           if (["render_artifact", "inspect_preview"].includes(tool.name))
             await this.emit("artifact_review", {
@@ -527,6 +550,7 @@ export class AgentExecution {
    * Every child still runs through wrap(), with its own approval and receipt. */
   orchestrate(tool: ToolDefinition): ToolDefinition {
     return { ...tool, executionMode: 'sequential', execute: async (id, args, signal, update, ctx) => {
+      await this.assertAuthorized?.();
       signal?.throwIfAborted();
       if (this.halted) throw Error(this.halted);
       if (this.state.outcome === 'waiting') return text('请先处理当前待回答的问题。');
@@ -560,7 +584,7 @@ export class AgentExecution {
   private unfinishedSubtasks() {
     return this.state.delegationRuns?.length ? this.db.rows(`SELECT child.id FROM tasks child WHERE child.parent_task_id=$1 AND child.status<>'completed'
       AND EXISTS(SELECT 1 FROM events e WHERE e.task_id=$1 AND e.type='tool_receipt' AND e.data->>'runId'=ANY($2::text[])
-        AND e.data->>'key'='delegate_tasks:'||child.parent_tool_call_id) LIMIT 1`,[this.task.id,this.state.delegationRuns]) : Promise.resolve([]);
+        AND (e.data->>'callId'=child.parent_tool_call_id OR e.data->>'key'='delegate_tasks:'||child.parent_tool_call_id)) LIMIT 1`,[this.task.id,this.state.delegationRuns]) : Promise.resolve([]);
   }
   async finish(hasAnswer: boolean) {
     hasAnswer ||= !!this.state.inputHandled;
@@ -577,18 +601,25 @@ export class AgentExecution {
     if (this.state.responseIncomplete && this.state.outcome !== "waiting") {
       this.invalidateVerification();
       this.state.outcome = "blocked";
-      this.state.summary = "模型接口因输出长度限制截断了答复，内容已保留，可继续任务。自动模式不额外限制输出，实际容量仍由模型服务决定。";
+      this.state.summary = "模型本次输出已达到容量上限，内容和执行记录已保留，可继续任务。";
+    }
+    if (this.state.contextRecoveryFailed && this.state.outcome !== "waiting") {
+      this.invalidateVerification();
+      this.state.outcome = "blocked";
+      this.state.summary = "上下文整理未完成，原始会话和待处理消息已保留，可重试整理后继续。";
     }
     if (!this.state.outcome) {
       if (this.task.permission_mode === 'plan' && hasAnswer) {
         this.state.outcome = 'completed'; this.state.summary = '已完成只读分析，方案尚未执行';
-      } else if ((this.needsVerification || !hasAnswer) && !this.state.termination || this.state.steps.some(step => step.status !== 'completed')) {
+      } else if ((this.needsVerification || !hasAnswer) && !this.state.termination || this.task.kind !== 'assistant_main' && this.state.steps.some(step => step.status !== 'completed')) {
         this.state.outcome = "blocked";
         this.state.summary =
           "执行已结束，但尚未通过成果核验；请补充要求或继续检查。";
       } else {
         this.state.outcome = "completed";
-        this.state.summary = "已完成答复";
+        // The coordinator settles a response, not the background work. Pending
+        // plan steps remain pending and later events must still be consumable.
+        this.state.summary = this.task.kind === 'assistant_main' ? '已完成本轮答复，等待后续消息或后台事件' : "已完成答复";
       }
     }
     this.state.phase = this.state.outcome;
