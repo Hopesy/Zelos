@@ -1,0 +1,220 @@
+{
+  "verifiedAt": "2026-10-10T04:59:36.381Z",
+  "baseCommit": "ef0c5ea",
+  "model": {
+    "id": "deepseek-flash",
+    "provider": "openai-responses",
+    "thinkingLevel": "max",
+    "contextWindow": 1048576,
+    "maxOutputTokens": 4096,
+    "outputLimit": "auto",
+    "specifications": {
+      "maxTokens": 393216,
+      "contextWindow": 1048576
+    }
+  },
+  "retention": {
+    "enabled": true,
+    "reserveTokens": 65536,
+    "keepRecentTokens": 20000,
+    "threshold": 983040,
+    "overridden": false
+  },
+  "realModel": {
+    "report": "logs/cloud-long-task-2026-10-10T04-43-08-699Z/report.json",
+    "sourceReports": [
+      "logs/cloud-long-task-2026-10-10T04-15-50-174Z/report.json",
+      "logs/cloud-long-task-2026-10-10T04-22-38-539Z/report.json"
+    ],
+    "initialRun": {
+      "tools": 109,
+      "result": "Exposed missing host fd and synthetic-DNS failures; these were fixed before final acceptance"
+    },
+    "finalRun": {
+      "started": "2026-10-10T04:22:39.058Z",
+      "finished": "2026-10-10T04:59:00.414Z",
+      "elapsedMs": 2181356,
+      "turns": 72,
+      "toolCalls": 119,
+      "tools": {
+        "read": {
+          "success": 45,
+          "error": 1
+        },
+        "ls": {
+          "success": 11,
+          "error": 0
+        },
+        "update_plan": {
+          "success": 17,
+          "error": 0
+        },
+        "find": {
+          "success": 2,
+          "error": 0
+        },
+        "grep": {
+          "success": 2,
+          "error": 0
+        },
+        "write": {
+          "success": 5,
+          "error": 0
+        },
+        "edit": {
+          "success": 6,
+          "error": 0
+        },
+        "bash": {
+          "success": 8,
+          "error": 1
+        },
+        "publish_file": {
+          "success": 2,
+          "error": 0
+        },
+        "present_files": {
+          "success": 4,
+          "error": 0
+        },
+        "finish_task": {
+          "success": 4,
+          "error": 0
+        },
+        "tool_search": {
+          "success": 2,
+          "error": 0
+        },
+        "mcp__z_230422906b9e4b948c0ac0e695a10f1f__verify_ledger": {
+          "success": 2,
+          "error": 0
+        },
+        "web_search": {
+          "success": 1,
+          "error": 0
+        },
+        "fetch_content": {
+          "success": 1,
+          "error": 0
+        },
+        "get_search_content": {
+          "success": 1,
+          "error": 0
+        },
+        "codemode": {
+          "success": 1,
+          "error": 0
+        },
+        "get_task_state": {
+          "success": 3,
+          "error": 0
+        }
+      },
+      "inputFiles": 6,
+      "inputLines": 6000,
+      "verifiedRecords": 24,
+      "verifiedTotalCents": 48936,
+      "finalRevision": 4,
+      "onlyExpectedErrors": [
+        "read: deliberately missing file",
+        "bash: deliberately requested exit code 17"
+      ],
+      "counting": "Native JSONL outer tool calls; nested codemode calls are not added"
+    },
+    "skillChecks": {
+      "autoDiscovery": true,
+      "slashExpansion": true,
+      "references": true,
+      "scriptExecution": true,
+      "immutableOldSnapshot": true,
+      "updatedVersionAfterRestart": true,
+      "afterAutomaticCompaction": true
+    },
+    "manualCompaction": {
+      "before": 305249,
+      "after": 28298,
+      "originalEntriesPreserved": 92
+    },
+    "automaticCompaction": {
+      "before": 985105,
+      "threshold": 983040,
+      "addedCompactions": 1,
+      "originalEntriesPreserved": 233,
+      "syntheticHistoricalPadding": true,
+      "settingsOverridden": false,
+      "subsequentMcpRevision4Verified": true,
+      "estimateAfterResumedRun": 259867
+    },
+    "harnessCorrection": "The original network assertion expected retired mcp_list/mcp_call names. Revalidated the original successful official tool_search/native MCP receipts, then resumed the same task for automatic compaction."
+  },
+  "publicWeb": {
+    "report": "logs/web-live-2026-10-10T04-33-42-818Z.json",
+    "rounds": 3,
+    "successfulTools": [
+      "web_search",
+      "fetch_content",
+      "get_search_content",
+      "browse_url"
+    ],
+    "serviceRecreation": true,
+    "connectionReuse": true,
+    "sourceLauncherLiveCheck": "logs/web-source-live-2026-10-10.log",
+    "browserInvocation": "Real SandboxService browser runtime, outside the model"
+  },
+  "regressions": [
+    {
+      "log": "logs/tool-final-regression-2026-10-10.log",
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/tool-search-recovery-2026-10-10.log",
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/tool-recovery-acceptance-2026-10-10.log",
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "logs/network-final-regression-2026-10-10.log",
+      "passed": 21,
+      "failed": 0,
+      "skipped": 0
+    }
+  ],
+  "additionalExecutedCoverage": [
+    "local PowerShell cancellation and durable receipts",
+    "DOCX/XLSX/PPTX binary generation and extraction",
+    "PDF rendering and OCR",
+    "desktop/cloud HTML screenshots",
+    "cloud LibreOffice conversion",
+    "34 MiB command logs, redaction, cancellation and restart",
+    "workspace package installation and preview",
+    "real cloud MCP process lifecycle",
+    "MCP dynamic catalogs",
+    "sequential/parallel delegated tasks"
+  ],
+  "sourceAudit": {
+    "report": "web/qa/PI-TOOLS-AUDIT.json",
+    "normalizedFilesMatched": 22,
+    "mismatches": 0
+  },
+  "fixes": [
+    "Load bundled fd/rg in Windows backend and prepare them before backend startup",
+    "Resolve synthetic proxy DNS through verified public answers for web tools and browser without allowing reserved destinations",
+    "Explain unique plan IDs and at most one running step in the actual tool description",
+    "Remove startup-directory and JPEG-only assumptions from acceptance tests"
+  ],
+  "limits": [
+    "Automatic threshold crossing uses labeled historical padding, not a claim of organically reaching 1M tokens",
+    "MCP real-model tests use an isolated cloud stdio fixture, not every third-party connector",
+    "Paid external image/audio/video generation was not called",
+    "Windows LibreOffice conversion tests skipped because the local engine was absent; cloud conversion was exercised",
+    "Regression counts above include overlapping suites and must not be summed as unique tests"
+  ]
+}

@@ -1,10 +1,10 @@
 import {lookup} from 'node:dns/promises';
 import {connect,type Socket} from 'node:net';
-import {publicAddress,remoteUrl} from './http.js';
+import {publicAddress,remoteUrl,resolveSyntheticAddresses} from './http.js';
 export async function browserAddress(host:string,port:number){
   const value=host.includes(':')?`[${host}]`:host;
   remoteUrl(`http://${value}:${port}`);
-  const addresses=await lookup(host,{all:true,verbatim:true});
+  const addresses=await resolveSyntheticAddresses(host,await lookup(host,{all:true,verbatim:true}),AbortSignal.timeout(10000));
   const localTest=process.env.NODE_ENV==='test'&&process.env.ZELOS_TEST_ALLOW_LOOPBACK==='true';
   if(!addresses.length||addresses.some(a=>!publicAddress(a.address)&&!(localTest&&['127.0.0.1','::1'].includes(a.address))))throw Error('Private browser destination blocked');
   return addresses[0]!;

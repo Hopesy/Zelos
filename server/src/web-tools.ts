@@ -143,7 +143,7 @@ export class WebToolsService implements OnModuleDestroy {
           .split("\n").filter((line: string) => !line.includes("web-search.json")).join("\n")
           .replace(/Extracted content appears incomplete/g, "未能提取完整正文，可重试或使用浏览器读取")
           .replace(/Page appears to be JavaScript-rendered \(content loads dynamically\)/g, "此页面依赖 JavaScript，请使用浏览器读取");
-        return { ...item, text: cleaned.trim() || "网络工具未能完成请求，请检查扩展服务配置后重试。" };
+        return { ...item, text: cleaned.trim() || "网络工具未能读取此网页，可重试或使用浏览器读取。" };
       }),
     };
   }

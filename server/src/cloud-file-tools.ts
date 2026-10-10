@@ -1,3 +1,4 @@
+import './executor/tool-runtime.js';
 import { createHash } from 'node:crypto';
 import { access, lstat, mkdir, open, readdir, realpath } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';

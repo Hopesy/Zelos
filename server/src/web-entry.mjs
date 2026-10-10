@@ -1,12 +1,13 @@
 // Isolated bootstrap for the third-party MCP CLI. No global Pi config or login.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { lookup } from "node:dns";
 import { Agent, fetch as httpFetch } from "undici";
 import { publicAddress, remoteUrl } from "./http.js";
+import { installWebLookup } from './web-dns.js';
 
 const directory = process.cwd();
 const settings = JSON.parse(process.env.ZELOS_WEB_CONFIG || "{}");
+const lookup = installWebLookup();
 delete process.env.ZELOS_WEB_CONFIG;
 process.env.PI_CODING_AGENT_DIR = directory;
 process.env.PI_WEB_ACCESS_CACHE_ROOT = directory;
@@ -21,12 +22,11 @@ const permitted = address => publicAddress(address) || (
 );
 const dispatcher = new Agent({ connect: {
   lookup(hostname, options, callback) {
-    lookup(hostname, { all: true }, (error, records) => {
-      if (error) return callback(error);
+    lookup(hostname, { all: true }).then(records => {
       if (!records.length || records.some(record => !permitted(record.address))) return callback(Error("禁止访问内部、保留或特殊网络地址"));
       if (options.all) callback(null, records);
       else callback(null, records[0].address, records[0].family);
-    });
+    }, callback);
   },
 } });
 globalThis.fetch = async (input, init) => {

@@ -8,7 +8,7 @@ test('source launcher resolves both isolated network workers without relying on 
   const env={...process.env,ZELOS_TEST_SOURCE_WEB:'true'};
   delete env.NODE_TEST_CONTEXT;
   const result=await promisify(execFile)(process.execPath,['--test','--test-reporter=spec',fileURLToPath(new URL('./web-access.test.mjs',import.meta.url))],{
-    env,windowsHide:true,timeout:80000,maxBuffer:1024*1024,
+    cwd:fileURLToPath(new URL('..',import.meta.url)),env,windowsHide:true,timeout:80000,maxBuffer:1024*1024,
   });
   assert.match(result.stdout,/source pi-web-access/);
   assert.match(result.stdout,/(?:fail 0|# fail 0)/);

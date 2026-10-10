@@ -1,3 +1,4 @@
+import './tool-runtime.js';
 import { spawn } from "node:child_process";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,7 +14,7 @@ const { ensureTool } = await import(pathToFileURL(join(sdk, "utils/tools-manager
 // still owns output formatting, byte truncation and result-limit notices.
 export async function windowsGlob(pattern: string, root: string, limit: number, signal: AbortSignal) {
   const executable = await ensureTool("fd");
-  if (!executable) throw Error("本机缺少 fd，请重新安装完整桌面包");
+  if (!executable) throw Error("文件查找工具不可用，请修复 Zelos 的运行环境");
   signal.throwIfAborted();
   const matcher = new Minimatch(pattern.includes("/") && !pattern.startsWith("**/") ? "**/" + pattern : pattern, {
     dot: true, matchBase: !pattern.includes("/"), nocase: !/[A-Z]/.test(pattern), nonegate: true, nocomment: true,

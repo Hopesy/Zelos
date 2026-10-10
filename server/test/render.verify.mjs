@@ -26,7 +26,14 @@ test('real rendering, model image handoff, failure rejection and repair',{timeou
       const task=(await api('POST','/tasks',{prompt:'检查页面并修复溢出',idempotencyKey:randomUUID()})).json();let done;
       for(let i=0;i<800;i++){done=(await api('GET','/tasks/'+task.id)).json();if(!['queued','running'].includes(done.status))break;await delay(100);}
       assert.equal(done.status,'completed',JSON.stringify({error:done.error,tools:done.events.filter(e=>e.type==='tool_end').map(e=>e.data)}));const reviews=done.events.filter(e=>e.type==='artifact_review');assert.equal(reviews.length,2);assert.equal(reviews[0].data.passed,false);assert.equal(reviews[1].data.passed,true);
-      assert.ok(done.events.some(e=>e.type==='tool_end'&&e.data.name==='finish_task'&&e.data.error));assert.ok(requests.some(r=>JSON.stringify(r.messages).includes('data:image/jpeg;base64,')));assert.ok(!JSON.stringify(done.events).includes('data:image/'));
+      assert.ok(done.events.some(e=>e.type==='tool_end'&&e.data.name==='finish_task'&&e.data.error));
+      const modelImages=requests.flatMap(r=>r.messages).flatMap(m=>Array.isArray(m.content)?m.content:[])
+        .filter(part=>part.type==='image_url').map(part=>part.image_url?.url).filter(url=>/^data:image\/(png|jpeg);base64,/.test(url||''));
+      assert.ok(modelImages.length>=2,'Real desktop and mobile images must reach the provider');
+      const widths=modelImages.map(url=>imageSize(Buffer.from(url.split(',')[1],'base64')).width);
+      assert.ok(widths.includes(1440),'Desktop image bytes must retain the actual viewport');
+      assert.ok(widths.some(width=>width>0&&width<600),'Mobile image bytes must reach the provider');
+      assert.ok(!JSON.stringify(done.events).includes('data:image/'));
       const file=reviews[1].data.files[0],download=await api('GET',`/files/${file.id}/download`);assert.equal(imageSize(download.rawPayload).width,1440);
     });
     await t.test('LibreOffice and Poppler render real document pages and reject out-of-range pages',async()=>{

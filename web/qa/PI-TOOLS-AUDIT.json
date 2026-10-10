@@ -1,11 +1,11 @@
 {
-  "auditedAt": "2026-09-28T01:26:33.469Z",
-  "codingAgentVersion": "0.87.1",
-  "agentCoreVersion": "0.87.1",
-  "sourceRoot": "C:\\Users\\zhouh\\Downloads\\pi-main\\pi-main",
+  "auditedAt": "2026-10-10T04:15:43.231Z",
+  "codingAgentVersion": "1.0.2",
+  "agentCoreVersion": "1.0.2",
+  "sourceRoot": "C:\\Users\\zhouh\\Desktop\\参考源码\\pi-main",
   "sourceVersions": {
-    "coding-agent": "0.87.1",
-    "agent": "0.87.1"
+    "coding-agent": "1.0.0",
+    "agent": "1.0.0"
   },
   "limits": {
     "maxLines": 2000,
@@ -334,8 +334,8 @@
     {
       "package": "coding-agent",
       "path": "core/tools/bash.js",
-      "sha256": "8acde89e7e1ad7ab013ccbf4b2cbfe847422de46f9451ca796f889ab37fee307",
-      "sourceSha256": "3f43b6d80b460bd38334975bee2726b5438ee6e54bf52abdb6fc54400aad28d2",
+      "sha256": "f32e87a42f66276b2eafaaf0848babf52523d37ab0fd448439586376747f03c4",
+      "sourceSha256": "de2b54d4f4bfbb844ce6d8077f63d715f7d8e80079dd9689b561e45b6679c81b",
       "normalizedMatch": true
     },
     {
@@ -369,15 +369,15 @@
     {
       "package": "coding-agent",
       "path": "core/tools/truncate.js",
-      "sha256": "3a627a6407f3726aa56a9580548db230c20e4fee59b212ea3d12e2c45073f75d",
-      "sourceSha256": "104e61ea602c7f7894097b2771dad8c68de75c5a10ea6222e615c4ad144451c7",
+      "sha256": "24c5350761b487c154f950acf56a995dc1acdeac0c5d0f096efdaac71c8c231e",
+      "sourceSha256": "8e4507c3ed7ca7548cf7c2d7f77d07f2ae63a38b756789cbb44e9062db6c8762",
       "normalizedMatch": true
     },
     {
       "package": "coding-agent",
       "path": "core/tools/output-accumulator.js",
-      "sha256": "4fe5f89ce61446ec50da5ea26e9f66e34ed7d628df8563eda403b804a67af50a",
-      "sourceSha256": "c601ddd8e10934be6f3db30696eacba7b9544f2dd1648a5ec3c9935f0d4625c3",
+      "sha256": "8693404b2493688b901b9bda78b6c799028dd8c64786b5d593eb51c943bfd365",
+      "sourceSha256": "0efe8d4855f1e1e0e3980e856950b53d90a36dc70faf9d8e1a9f8d6c7ac12892",
       "normalizedMatch": true
     },
     {
@@ -397,8 +397,8 @@
     {
       "package": "coding-agent",
       "path": "core/tools/tool-definition-wrapper.js",
-      "sha256": "b08ccb77cf3664c3b42e5cee858e150925c0eedbaca397474c3af3de22030abd",
-      "sourceSha256": "98c04e593457dfefdc4160fa84c4e16f1a693adad21672bdf1fbfa4912ef2f8b",
+      "sha256": "02fe785c52294d14216605d40d5592ac2accd1a3125891523e2a6c87feb5810c",
+      "sourceSha256": "bae3cdd9f2aa21fb168ef42a47584f3b19536c0815ec14d94389af530eef9358",
       "normalizedMatch": true
     },
     {
@@ -418,8 +418,8 @@
     {
       "package": "coding-agent",
       "path": "utils/paths.js",
-      "sha256": "09046a2443dfb6434e4c5c62656fb73edc33e776dc6cc35b785ef1dbf8483c93",
-      "sourceSha256": "a687cdb54b82216673fea5be1210c48e64ffa8398d64cfabf2bd7dba5c9d4210",
+      "sha256": "d5d48c2b2b2442c7e72aee6e98a79d828a52dce9526b152288186834c1dcf4a5",
+      "sourceSha256": "64c3ebef724fa21ed0042e127908b4323a5d2f1b8aaa91eee550442332fe8502",
       "normalizedMatch": true
     },
     {
@@ -432,8 +432,8 @@
     {
       "package": "coding-agent",
       "path": "utils/shell.js",
-      "sha256": "9874bbe8f6e26dd05029c3487d7789b160e92470696b2168424394f5dd00a34a",
-      "sourceSha256": "7ae7fe532fecdf90af48beeae1f0bb465f2f83123d5326e86a559fef4b1568c2",
+      "sha256": "c8378f2b0566e35f90dfbb622a2214acf5cf45d15107c44b260cad897b539f72",
+      "sourceSha256": "c93b05fef8d75072adeff45cdec2abfa2e03eb2910d9755c1edb45ce237e614a",
       "normalizedMatch": true
     },
     {
@@ -446,16 +446,16 @@
     {
       "package": "agent",
       "path": "agent-loop.js",
-      "sha256": "75da7290cd348c070328de834a810503d00fd5ff1ea2cc204786fb498bd046df",
-      "sourceSha256": "c3d99a5b0f24d1e7fde41cbeb2cd7a2f3559aa3e9c1df975abef21d7e0ecd189",
+      "sha256": "65def8c7f3fa01e38fe05467520efc8673c22ea8197833a3b04b29c8a60cb1e3",
+      "sourceSha256": "e773e822a2587caf314e6bb66ea6370fce3468b7eecd26d6a67afe673f81eabc",
       "normalizedMatch": true
     },
     {
       "package": "agent",
       "path": "agent.js",
-      "sha256": "3a890712a7a02fc29754a2af61b758cba43eec97d289e446cd7e432ed0093085",
+      "sha256": "163ad28551f1c38b8eb899a5c9dd89cd9d9005fb7dd9c4abeb008ee380e98c51",
       "sourceSha256": "7024a3145a6ebc951a0f030164adb1dfb12d33d6e0dbbac15ef0efda49c87457",
-      "normalizedMatch": false
+      "normalizedMatch": true
     }
   ],
   "note": "Normalized source comparison is a build-output check, not a proof of behavioral equivalence. Run the contract tests as well."

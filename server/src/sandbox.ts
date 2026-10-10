@@ -197,6 +197,7 @@ export class SandboxService {
             if (message.type === "fetch" && config.kind === "browser") {
               void remoteRequest(message.url, {
                 signal,
+                publicDnsFallback: true,
                 redirects: 3,
                 maxBytes: 2 * 1024 * 1024,
                 timeout: 10000,

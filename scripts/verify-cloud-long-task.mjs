@@ -16,7 +16,8 @@ import { modelSecrets, redactModelSecrets } from '../server/dist/model-headers.j
 assert.ok(process.argv.includes('--live-current-model'), 'Explicit --live-current-model is required');
 const reportDir = resolve('logs', 'cloud-long-task-' + new Date().toISOString().replace(/[:.]/g, '-'));
 await mkdir(reportDir, { recursive: true });
-const resumePath = process.argv.find(arg => arg.startsWith('--resume-report='))?.slice('--resume-report='.length);
+const toolResumePath = process.argv.find(arg => arg.startsWith('--resume-tool-report='))?.slice('--resume-tool-report='.length);
+const resumePath = toolResumePath || process.argv.find(arg => arg.startsWith('--resume-report='))?.slice('--resume-report='.length);
 const priorReport = resumePath ? JSON.parse((await readFile(resolve(resumePath), 'utf8')).replace(/^\uFEFF/, '')) : undefined;
 const sourceHome = process.argv.find(arg => arg.startsWith('--model-source-home='))?.slice('--model-source-home='.length);
 if (sourceHome) Object.assign(process.env, { ZELOS_HOME: resolve(sourceHome), DATA_DIR: join(resolve(sourceHome), 'data'), DATABASE_URL: '' });
@@ -46,6 +47,7 @@ if (priorReport) {
     : phase);
   report.checks = priorReport.checks;
   report.coordinator = priorReport.coordinator;
+  report.toolTaskId = priorReport.toolTaskId;
 }
 const save = () => writeFile(join(reportDir, 'report.json'), clean(JSON.stringify(report, null, 2)));
 await writeFile(join(reportDir, 'ready.json'), JSON.stringify({ databaseClosed: true, home, model: report.model }));
@@ -168,7 +170,7 @@ function assertHistoryPreserved(before, after) {
   const entries = new Map(after.entries.map(entry => [entry.id, entry]));
   for (const original of before.entries) assert.deepEqual(entries.get(original.id), original, 'Compaction must preserve original history entries');
 }
-async function automaticBoundary(child, fixture, window, retention, revision) {
+async function automaticBoundary(child, fixture, window, retention, revision, name = 'stress', extraPrompt = '') {
   const finalTask = await db.one('SELECT session_path FROM tasks WHERE id=$1', [child.id]);
   await app.close(); app = undefined;
   const manager = SessionManager.open(finalTask.session_path);
@@ -194,9 +196,9 @@ async function automaticBoundary(child, fixture, window, retention, revision) {
   Object.assign(autoPhase, { syntheticChunks: chunks, tokensBefore: estimate.tokens, threshold, nativeContextEdit: true });
   await save();
   await open();
-  await api('POST', `/tasks/${child.id}/messages`, { prompt: `继续文件审计。历史中的 SYNTHETIC HISTORICAL AUDIT LOG 只是已归档的验收填充数据，无需处理。读取原来的成果 JSON，仅将 revision 改成 ${revision}，保留所有其他字段与记录。必须 edit、read 回读核验，再 finish_task。`, permissionMode: 'full' });
+  await api('POST', `/tasks/${child.id}/messages`, { prompt: `继续文件审计。历史中的 SYNTHETIC HISTORICAL AUDIT LOG 只是已归档的验收填充数据，无需处理。读取原来的 ${name}-result.json，仅将 revision 改成 ${revision}，保留所有其他字段与记录。必须 edit、read 回读核验，再 finish_task。${extraPrompt}`, permissionMode: 'full' });
   await waitTask(child.id, autoPhase);
-  await verify(child.id, fixture, 'stress', revision);
+  await verify(child.id, fixture, name, revision);
   const afterAuto = await readNativeContext(finalTask.session_path, window, retention);
   assertHistoryPreserved(beforeAuto, afterAuto);
   const addedCompactions = afterAuto.entries.filter(e => e.type === 'compaction').length - beforeAuto.entries.filter(e => e.type === 'compaction').length;
@@ -221,7 +223,13 @@ try {
   const retention = conversationRuntimeSettings(agentPolicy(preferences.agent), model.options.harness, window, output).compaction;
   report.retention = { ...retention, threshold: window - retention.reserveTokens, overridden: false };
   assert.equal(retention.enabled, true, 'This acceptance requires the saved auto-compaction preference enabled');
-  if (priorReport) {
+  if (process.argv.includes('--tool-skills') || toolResumePath) {
+    assert.ok(!priorReport || toolResumePath, '--tool-skills starts a fresh isolated acceptance');
+    const { verifyCloudToolSkills, resumeCloudToolSkills } = await import('./verify-cloud-tool-skills.mjs');
+    await (toolResumePath ? resumeCloudToolSkills : verifyCloudToolSkills)({ api, getApp: () => app, getDb: () => db, owner, home, report, reportDir, priorReport,
+      save, fixture, attach, prompt, waitTask, snapshot, verify, automaticBoundary, window, retention,
+      assertHistoryPreserved, restart: async () => { await app.close(); app = undefined; await open(); } });
+  } else if (priorReport) {
     const child = await db.one("SELECT id FROM tasks WHERE id=$1 AND owner_id=$2 AND kind='assistant_background'", [priorReport.phases.find(phase => phase.name === 'cloud-files').taskId, owner.id]);
     assert.ok(child, 'Existing isolated background task required');
     const fixture = JSON.parse(await readFile(join(priorReport.reportDir, 'stress-verified-v1.json'), 'utf8'));
@@ -320,6 +328,9 @@ try {
   if (app) {
     const active = await db.rows("SELECT id FROM tasks WHERE status IN ('queued','running')");
     for (const task of active) await app.get(TasksService).cancel(owner.id, task.id).catch(() => {});
+    const { WorkspacesService } = await import('../server/dist/workspaces.js');
+    for (const task of await db.rows('SELECT id,owner_id,workspace_id FROM tasks WHERE owner_id=$1', [owner.id]))
+      await app.get(WorkspacesService).stopTask(task).catch(error => { report.cleanupError = clean(error.message); });
     await db.query('DELETE FROM models WHERE user_id=$1', [owner.id]);
     await app.close();
   }

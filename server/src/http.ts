@@ -53,54 +53,50 @@ const publicDnsCache = new Map<
   string,
   { expires: number; addresses: { address: string; family: number }[] }
 >();
-// Some desktop proxies return RFC 2544 synthetic addresses. Resolve only the two
-// fixed software distribution hosts again through authenticated public DNS;
-// the normal public-address validation and connection pinning still apply.
+// Some desktop proxies return RFC 2544 synthetic addresses. Obtain public DNS
+// answers over authenticated HTTPS instead of allowing connections to that
+// reserved range. Callers still validate and pin every returned address.
+export async function resolveSyntheticAddresses(
+  hostname: string,
+  addresses: { address: string; family: number }[],
+  signal: AbortSignal,
+  request = remoteRequest,
+): Promise<{ address: string; family: number }[]> {
+  signal.throwIfAborted();
+  if (!addresses.length || !addresses.every(a => /^198\.(18|19)\./.test(a.address)) || ipaddr.isValid(hostname)) return addresses;
+  const cached = publicDnsCache.get(hostname);
+  if (cached && cached.expires > Date.now()) return cached.addresses;
+  const response = await request(
+    `https://1.1.1.1/dns-query?name=${encodeURIComponent(hostname)}&type=A`,
+    { headers: { Accept: 'application/dns-json' }, signal, maxBytes: 16000, timeout: 10000 },
+  );
+  if (response.status !== 200) throw new BadRequestException('公网域名解析失败，请检查网络连接');
+  const answer = JSON.parse(response.body.toString());
+  const records = (answer.Answer || []).filter((a: any) => a.type === 1);
+  if (answer.Status !== 0 || !records.length || records.some((a: any) => !publicAddress(a.data)))
+    throw new BadRequestException('域名没有可用的公网地址');
+  const resolved = records.map((a: any) => ({ address: a.data as string, family: 4 }));
+  publicDnsCache.set(hostname, { addresses: resolved,
+    expires: Date.now() + Math.min(300, ...records.map((a: any) => Math.max(1, a.TTL || 1))) * 1000 });
+  for (const [name, entry] of publicDnsCache) if (entry.expires <= Date.now()) publicDnsCache.delete(name);
+  while (publicDnsCache.size > 512) publicDnsCache.delete(publicDnsCache.keys().next().value!);
+  return resolved;
+}
+
+// General service requests retain the existing narrow distribution-host
+// fallback. The isolated web reader opts into the same public-only resolver.
 async function distributionAddresses(
   hostname: string,
   addresses: { address: string; family: number }[],
   signal: AbortSignal,
 ) {
-  if (
-    !["registry.npmjs.org", "codeload.github.com"].includes(hostname) ||
-    !addresses.length ||
-    !addresses.every((a) => /^198\.(18|19)\./.test(a.address))
-  )
-    return addresses;
-  const cached = publicDnsCache.get(hostname);
-  if (cached && cached.expires > Date.now()) return cached.addresses;
-  const response = await remoteRequest(
-    `https://1.1.1.1/dns-query?name=${hostname}&type=A`,
-    {
-      headers: { Accept: "application/dns-json" },
-      signal,
-      maxBytes: 16000,
-      timeout: 10000,
-    },
-  );
-  if (response.status !== 200)
-    throw new BadRequestException("公共软件仓库 DNS 查询失败");
-  const answer = JSON.parse(response.body.toString());
-  const records = (answer.Answer || []).filter(
-    (a: any) => a.type === 1 && publicAddress(a.data),
-  );
-  if (answer.Status !== 0 || !records.length)
-    throw new BadRequestException("公共软件仓库没有可用的公网地址");
-  const resolved = records.map((a: any) => ({
-    address: a.data as string,
-    family: 4,
-  }));
-  publicDnsCache.set(hostname, {
-    addresses: resolved,
-    expires:
-      Date.now() +
-      Math.min(300, ...records.map((a: any) => Math.max(1, a.TTL || 1))) * 1000,
-  });
-  return resolved;
+  return ["registry.npmjs.org", "codeload.github.com"].includes(hostname)
+    ? resolveSyntheticAddresses(hostname, addresses, signal) : addresses;
 }
 type RemoteOptions = {
     method?: string; headers?: Record<string,string>; body?: string | Buffer;
     signal?: AbortSignal; maxBytes?: number; redirects?: number; timeout?: number;
+    publicDnsFallback?: boolean;
 };
 /** Pinned public DNS for each connection, with an idle timeout. The caller owns
  * consumption/cancellation; no whole-response buffer or total stream deadline. */
@@ -123,7 +119,7 @@ export async function remoteStream(
         .finally(() => signal.removeEventListener("abort", abort));
     },
   );
-  addresses = await distributionAddresses(hostname, addresses, signal);
+  addresses = await (options.publicDnsFallback ? resolveSyntheticAddresses : distributionAddresses)(hostname, addresses, signal);
   const localTest =
     process.env.NODE_ENV === "test" &&
     process.env.ZELOS_TEST_ALLOW_LOOPBACK === "true";

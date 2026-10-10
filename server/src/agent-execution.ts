@@ -243,7 +243,7 @@ export class AgentExecution {
         name: "update_plan",
         label: "更新执行计划",
         description:
-          "复杂任务开始时制定 2–12 个可核验步骤，执行中更新状态。已完成步骤必须填写实际证据。不要把计划当作完成结果。",
+          "为复杂任务记录 1–12 个可核验步骤，执行中提交完整步骤列表。步骤 ID 必须唯一，同时最多一个步骤为 running，其他未完成步骤用 pending；completed 步骤必须填写实际证据。不要把计划当作完成结果。",
         parameters: Type.Object({
           steps: Type.Array(
             Type.Object({

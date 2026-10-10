@@ -195,14 +195,18 @@ function stop() {
   return shuttingDown;
 }
 
-async function desktop() {
+async function ensureSearchTools() {
+  if (process.platform !== 'win32') return;
   const tools = join(root, 'desktop/.stage/service/executor-tools/bin');
   if (!existsSync(join(tools, 'rg.exe')) || !existsSync(join(tools, 'fd.exe'))) {
-    console.log('首次启动：准备本机搜索工具…');
+    console.log('首次启动：准备文件搜索工具…');
     const preparation = start('tools', process.execPath, ['scripts/prepare-executor-tools.mjs']);
     const [code] = await once(preparation.child, 'exit');
     if (code !== 0) assertRunning(preparation);
   }
+}
+
+async function desktop() {
   const env = { ...process.env, ZELOS_SERVER_URL: webUrl, ZELOS_DEV_NODE: process.execPath };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ZELOS_SMOKE_TEST;
@@ -247,6 +251,7 @@ async function main() {
   if (mode === 'desktop') requireFile('node_modules/electron/dist/electron.exe', 'npm ci');
   const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
   console.log(`\n运行目录：${configuration.home}\n账号与任务：${configuration.dataDir}`);
+  await ensureSearchTools();
   await ensureCloudRuntime().catch(error => {
     if (stopping) throw error;
     console.warn(`云端执行环境未就绪：${error.message}`);
