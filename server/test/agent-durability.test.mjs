@@ -198,6 +198,15 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       const excerpt = (await checkpoint.read()).inputs[0]; assert.equal(excerpt.nextInputOffset, 400); assert.equal(excerpt.prompt.length, 400);
       const tail = JSON.parse((await checkpoint.tool().execute('input-tail', { inputKey: pending.key, inputOffset: 4000 })).content[0].text);
       assert.ok(tail.prompt.endsWith('INPUT_TAIL')); assert.equal(tail.nextInputOffset, null);
+      const attachmentIds = Array.from({ length: 23 }, () => randomUUID());
+      const attachmentData = { fileIds: attachmentIds, files: attachmentIds.map((id, i) => ({ id, name: `source-${i}.txt`, size: i + 1 })) };
+      await db.query("UPDATE events SET data=data || $2::jsonb WHERE task_id=$1 AND type='agent_input' AND data->>'key'=$3", [task.id, JSON.stringify(attachmentData), pending.key]);
+      const attachments = JSON.parse((await checkpoint.tool().execute('input-files', { inputKey: pending.key })).content[0].text);
+      assert.equal(attachments.fileTotal, 23); assert.equal(attachments.nextFileOffset, 20);
+      assert.deepEqual(attachments.files.map(file => file.fileId), attachmentIds.slice(0, 20));
+      const rest = JSON.parse((await checkpoint.tool().execute('input-files-tail', { inputKey: pending.key, fileOffset: 20 })).content[0].text);
+      assert.deepEqual(rest.files.map(file => file.fileId), attachmentIds.slice(20)); assert.equal(rest.nextFileOffset, null);
+      assert.equal(rest.files[0].name, 'source-20.txt');
     });
     await t.test('repeated provider IDs execute separate native calls, while retrying the same entry reuses its receipt',async()=>{
       const task=await newTask(),manager=native(),execution=new AgentExecution(db,task,policy,(type,data)=>event(task,type,data),()=>{});let effects=0;

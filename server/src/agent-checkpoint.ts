@@ -75,17 +75,20 @@ export class AgentCheckpoint {
   tool() {
     return defineTool({
       name: "get_task_state", label: "核对任务记录",
-      description: "读取宿主保存的任务目标、计划、成果最新版本和真实调用回执。压缩或恢复后优先核对；不确定回执不能自动重放。offset 按 nextOffset 分页，goalOffset 分段读取长目标及当前答复。补充指令列表仅预览；用 inputKey 和 inputOffset 按 nextInputOffset 读取全文。分页中的总数为 null 表示本页无记录，总数需从首页核对。该查询不会执行文件或外部操作。",
-      parameters: Type.Object({ offset: Type.Optional(Type.Integer({ minimum: 0, maximum: 100000 })), goalOffset: Type.Optional(Type.Integer({ minimum: 0, maximum: 100000 })), inputKey: Type.Optional(Type.String({ format: "uuid" })), inputOffset: Type.Optional(Type.Integer({ minimum: 0, maximum: 100000 })) }),
+      description: "读取宿主保存的任务目标、计划、成果最新版本和真实调用回执。压缩或恢复后优先核对；不确定回执不能自动重放。offset 按 nextOffset 分页，goalOffset 分段读取长目标及当前答复。补充指令列表仅预览；用 inputKey 和 inputOffset 按 nextInputOffset 读取全文，并用 fileOffset 按 nextFileOffset 查询该指令的完整附件 ID。分页中的总数为 null 表示本页无记录，总数需从首页核对。该查询不会执行文件或外部操作。",
+      parameters: Type.Object({ offset: Type.Optional(Type.Integer({ minimum: 0, maximum: 100000 })), goalOffset: Type.Optional(Type.Integer({ minimum: 0, maximum: 100000 })), inputKey: Type.Optional(Type.String({ format: "uuid" })), inputOffset: Type.Optional(Type.Integer({ minimum: 0, maximum: 100000 })), fileOffset: Type.Optional(Type.Integer({ minimum: 0, maximum: 100000 })) }),
       execute: async (_id, args) => {
         let value: unknown;
         if (args.inputKey) {
           await this.reconcileInputs();
           const keys=this.branchInputs();if(keys&&!keys.has(args.inputKey))throw Error('这条要求不在当前会话分支中');
-          const record = await this.db.one<{ data: { prompt: string } }>(`SELECT data FROM (${inputStateSql}) inputs WHERE NOT cancelled AND delivered AND data->>'key'=$2`, [this.taskId, args.inputKey]);
+          const record = await this.db.one<{ data: { prompt: string; fileIds?: string[]; files?: { id: string; name: string; size: number }[] } }>(`SELECT data FROM (${inputStateSql}) inputs WHERE NOT cancelled AND delivered AND data->>'key'=$2`, [this.taskId, args.inputKey]);
           if (!record) throw Error("这条补充指令尚未交付、已撤回或不存在");
           const offset = args.inputOffset || 0;
-          value = redact({ key: args.inputKey, prompt: record.data.prompt.slice(offset, offset + 2000), inputOffset: offset, nextInputOffset: offset + 2000 < record.data.prompt.length ? offset + 2000 : null }, this.secrets);
+          const fileOffset = args.fileOffset || 0, files = [...new Set(record.data.fileIds || [])];
+          value = redact({ key: args.inputKey, prompt: record.data.prompt.slice(offset, offset + 2000), inputOffset: offset, nextInputOffset: offset + 2000 < record.data.prompt.length ? offset + 2000 : null,
+            files: files.slice(fileOffset, fileOffset + 20).map(fileId => { const file = record.data.files?.find(file => file.id === fileId); return { fileId, ...(file ? { name: file.name, bytes: file.size } : {}) }; }),
+            fileOffset, fileTotal: files.length, nextFileOffset: fileOffset + 20 < files.length ? fileOffset + 20 : null }, this.secrets);
         } else value = await this.read(args.offset, args.goalOffset, 5);
         return { content: [{ type: "text" as const, text: JSON.stringify(value) }], details: {} };
       },

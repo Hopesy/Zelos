@@ -174,6 +174,23 @@ test('queued attachments reach the actual Pi provider with durable identity and 
   }
 });
 
+test('cloud attachment context contains complete delegation IDs alongside readable paths', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'zelos-input-attachments-'));
+  try {
+    await mkdir(join(directory, 'input'));
+    const path = join(directory, 'upload'); await writeFile(path, 'SOURCE_BODY');
+    const file = { id: randomUUID(), name: '中文资料.txt', size: 11, path };
+    const prepare = attachmentPreparer({ get: async () => file }, {}, { id: 'task', owner_id: 'owner' }, directory, false, true, new AbortController().signal);
+    const result = await prepare([file.id]);
+    const metadata = JSON.parse(result.text.split('\n').find(line => line.startsWith('{')));
+    assert.equal(metadata.fileId, file.id);
+    assert.equal(metadata.path, `input/${file.id.slice(0, 8)}-${file.name}`);
+    assert.equal(await readFile(join(directory, metadata.path), 'utf8'), 'SOURCE_BODY');
+    assert.equal(metadata.name, file.name); assert.equal(metadata.bytes, 11);
+    assert.doesNotMatch(result.text, /SOURCE_BODY/);
+  } finally { await cleanup(directory); }
+});
+
 test('attachment preparation uses the selected local workspace and propagates cancellation', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-input-attachments-'));
   try {

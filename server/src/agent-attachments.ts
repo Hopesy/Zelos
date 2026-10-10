@@ -41,7 +41,9 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
         path = `input/${id.slice(0, 8)}-${file.name.replace(/[<>:"|?*\\/]/g, '_')}`;
         if (materialize) await copyFile(file.path, await workspacePath(root, path));
       }
-      paths.push(path);
+      // Paths are task-local and only contain a short UUID prefix on cloud.
+      // Delegation and document APIs require the complete owned file identity.
+      paths.push(JSON.stringify({ path, fileId: id, name: file.name, bytes: Number(file.size) }));
       if ((typeof vision==='function'?vision():vision) && !settings?.()?.blockImages && visualIds.includes(id) && isVisionImage(file.name)) {
         const prepared = await visionImage(file.device_id ? await files.bytes(task.owner_id, id, signal) : file.path, signal,{preserve:true});
         images.push(prepared.image);
@@ -51,8 +53,8 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
     }
     signal.throwIfAborted();
     return { images, text: (paths.length ? (desktop
-      ? '\n\n本机附加文件：文本/图片用 read，PDF/Office 用 read_file，扫描件用 ocr_file：\n'
-      : '\n\n已附加文件，可用 read_file 读取：\n') + paths.join('\n') : '')
+      ? '\n\n本机附加文件：文本/图片用 read，PDF/Office 用 read_file，扫描件用 ocr_file。path 是读取路径，fileId 是完整附件标识：\n'
+      : '\n\n已附加文件：文本/图片用 read 按 path 读取，PDF/Office 用 read_file。派发后台任务时请显式传递本条消息中需要的完整 fileId，不能从路径截取或猜测 ID：\n') + paths.join('\n') : '')
       + (names.length ? '\n\n本次消息实际附带以下视觉图片，顺序对应：\n' + names.join('\n') : '') };
   };
 }

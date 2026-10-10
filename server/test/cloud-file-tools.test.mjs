@@ -97,9 +97,13 @@ test('real Pi uses native cloud files, preserves versions across followups and b
   });
   await new Promise(done => remote.listen(0, '127.0.0.1', done)); process.env.AGENT_BASE_URL = `http://127.0.0.1:${remote.address().port}/v1`;
   const { createApp } = await import('../dist/app.js'), { AgentService } = await import('../dist/agent.js'), { AgentExecution } = await import('../dist/agent-execution.js'), { FilesService } = await import('../dist/files.js'), { Database } = await import('../dist/database.js');
+  const { SandboxService } = await import('../dist/sandbox.js');
   let app;
   try {
     app = await createApp(true); const http = app.getHttpAdapter().getInstance(), db = app.get(Database); let cookie = '';
+    // Native file operations do not need Docker. A changing host probe alters
+    // the system prompt and correctly invalidates the warm session under test.
+    app.get(SandboxService).status = async () => ({ available: false, image: 'file-test', reason: 'image-missing', message: 'File-only fixture', setupHint: 'Not used by this test' });
     const api = async (method, path, payload) => { const response = await http.inject({ method, url: '/api' + path, payload, headers: cookie ? { cookie } : {} }); assert.ok(response.statusCode < 300, response.body); if (response.cookies.length) cookie = response.cookies.map(c => c.name + '=' + c.value).join('; '); return response.json(); };
     const owner = await api('POST', '/auth/register', { email: 'cloud-files@test.example', password: randomUUID(), name: '文件验收' });
     const wait = async id => { for (let i = 0; i < 1000; i++) { const value = await api('GET', '/tasks/' + id); if (!['queued', 'running'].includes(value.status)) return value; await delay(30); } throw Error('task timeout'); };

@@ -280,7 +280,9 @@ export class AgentExecution {
         name: "finish_task",
         label: "核验任务结果",
         description:
-          "修改文件、执行命令或完成多步计划后调用；普通问答和只读查询无需调用。报告实际检查及证据；文件会由服务端检查存在性和大小，未完成计划、失败检查或未结束媒体作业不能标记完成。无法继续时使用 blocked 并说明缺少的信息。",
+          this.task.kind === 'assistant_main'
+            ? "核验云端助手本轮已经完成的安排或结果查询，随后直接向用户回复并结束本轮。后台执行与后续汇报步骤可以保持待办；本轮完成不表示后台任务完成。仅核对已经发生的操作，提供真实证据；派发后不要轮询等待，后台事件会自动唤醒后续回合。"
+            : "修改文件、执行命令或完成多步计划后调用；普通问答和只读查询无需调用。报告实际检查及证据；文件会由服务端检查存在性和大小，未完成计划、失败检查或未结束媒体作业不能标记完成。无法继续时使用 blocked 并说明缺少的信息。",
         parameters: Type.Object({
           outcome: Type.Union([
             Type.Literal("completed"),
@@ -318,7 +320,7 @@ export class AgentExecution {
               throw Error(
                 "实际渲染检查发现溢出或脚本异常，请修复并重新检查，或报告 blocked",
               );
-            if (this.state.steps.some((s) => s.status !== "completed"))
+            if (this.task.kind !== 'assistant_main' && this.state.steps.some((s) => s.status !== "completed"))
               throw Error("计划还有未完成步骤，请继续执行或报告 blocked");
             if (args.checks.some((c) => !c.passed))
               throw Error("仍有检查未通过，请修复或报告 blocked");

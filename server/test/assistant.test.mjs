@@ -96,6 +96,8 @@ test(
           {id:'dispatch',title:'派发后台任务',status:'completed',evidence:'start_background_task returned the accepted task ID'},
           {id:'report',title:'收到后台结果后汇报',status:'pending'},
         ]})}};
+      else if (coordinator && last?.role === 'tool' && content?.includes('"steps"') && content?.includes('收到后台结果后汇报'))
+        tool = {index:0,id:'call_dispatch_verified',type:'function',function:{name:'finish_task',arguments:JSON.stringify({outcome:'completed',summary:'后台任务已派发，本轮答复结束；等待真实结果事件',checks:[{label:'派发已保存',passed:true,evidence:'start_background_task 返回真实任务 ID 和 queued 状态'}]})}};
       else if (coordinator && last?.role === "tool")
         text = "BACKGROUND_ACCEPTED";
       res.writeHead(200, { "content-type": "text/event-stream" });

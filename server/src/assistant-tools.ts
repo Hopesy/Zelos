@@ -7,6 +7,10 @@ export function assistantTools(store: AssistantStore, task: any, control?:(id:st
     content: [{ type: "text" as const, text: JSON.stringify(value) }],
     details: {},
   });
+  const delivery = {
+    mode: 'automatic_event',
+    instruction: '后台任务独立执行，完成或需要用户处理时会自动向主对话投递事件。现在简短回复已安排，然后结束本轮等待事件；不要循环调用查询工具等待完成。结束本轮不会停止后台任务，也不表示后台目标已经完成。',
+  };
   // Some providers reuse call_1 in later turns. Bind a host operation to its
   // durable native message as well as its call ID, so a retry is stable without
   // conflating two different requests in this long-lived conversation.
@@ -67,14 +71,14 @@ export function assistantTools(store: AssistantStore, task: any, control?:(id:st
         title: Type.String({ minLength: 1, maxLength: 160 }),
         prompt: Type.String({ minLength: 1, maxLength: 100000 }),
         readOnly: Type.Optional(Type.Boolean()),
-        fileIds: Type.Optional(Type.Array(Type.String(), { maxItems: 100 })),
+        fileIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }), { maxItems: 100, description: '本任务所需附件的完整 fileId，取自对应用户消息的附件清单。不能填写路径或文件名中的短 ID 前缀。补充消息的附件也需显式传递。' })),
         responsibilityId: Type.Optional(Type.String({description:'仅属于已保存持续事项时填写该事项的真实 ID；普通一次性任务省略。'})),
         responsibilityVersion: Type.Optional(Type.Integer({description:'与 responsibilityId 对应的最新事项 version。'})),
         triggerEventId: Type.Optional(Type.String({description:'仅响应 assistant-event 中 kind=followup 的周期跟进事件时填写其 eventId，并同时提供 responsibilityId/version。普通用户消息和一次性任务必须省略；不能填写消息 key、输入 ID 或工具调用 ID。'})),
       }),
       execute: async (id, args, signal, _update, ctx) => {
         signal?.throwIfAborted();
-        return result(await store.startTask(task, operationKey(id, ctx), args));
+        return result({ ...await store.startTask(task, operationKey(id, ctx), args), delivery });
       },
     }),
     defineTool({
@@ -83,8 +87,12 @@ export function assistantTools(store: AssistantStore, task: any, control?:(id:st
       description:
         "查看云端助手近期后台任务、结果、待处理问题和跟进安排。核验已完成任务及成果请用 get_background_task；后台文件不在主对话工作目录中。",
       parameters: Type.Object({ before: Type.Optional(Type.String()) }),
-      execute: async (_id, args) =>
-        result(await store.activity(task.owner_id, args.before)),
+      execute: async (_id, args) => {
+        const value = await store.activity(task.owner_id, args.before);
+        return result({ ...value, delivery: { ...delivery, instruction: value.activeCount
+          ? delivery.instruction
+          : '这是当前后台状态。核对用户所需结果后直接回复并结束本轮；没有新的要求时不要反复查询，也不要等待待投递事件变成已投递。事件会在后续回合自动送达。' } });
+      },
     }),
     defineTool({
       name:'get_background_task',label:'核对后台成果',
@@ -97,7 +105,9 @@ export function assistantTools(store: AssistantStore, task: any, control?:(id:st
           if(!readArtifact)throw Error('成果读取服务不可用');
           return result({...value,document:JSON.parse(await readArtifact(args.fileId,args.offset||0))});
         }
-        return result(value);
+        return result({ ...value, delivery: { ...delivery, instruction: ['queued', 'running'].includes(value.status)
+          ? delivery.instruction
+          : '任务已有结果。需要核验成果时传 fileId 回读，然后向用户汇报并结束本轮；不要继续轮询任务状态或等待事件投递。' } });
       },
     }),
     defineTool({
