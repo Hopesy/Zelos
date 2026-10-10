@@ -16,6 +16,7 @@ files:
   - desktop/general-preferences.cjs
   - desktop/window-appearance.cjs
   - desktop/login-startup.cjs
+  - desktop/windows-identity.cjs
   - desktop/storage.cjs
   - desktop/notifications.cjs
   - desktop/connection.html
@@ -24,6 +25,7 @@ files:
   - desktop/office-runtime.json
   - desktop/loading.html
   - desktop/assets/icon.png
+  - desktop/assets/icon.ico
   - package.json
 extraResources:
   - from: desktop/.stage/service

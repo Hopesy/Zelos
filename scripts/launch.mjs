@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseEnv, promisify } from 'node:util';
 import { runtimeSourceHash, runtimeSourceLabel, runtimeBuildArgs } from './runtime-image.mjs';
+import { prepareDesktopShell } from './prepare-desktop-shell.mjs';
 import runtimeHome from '../server/runtime-home.cjs';
 import { homedir } from 'node:os';
 
@@ -205,7 +206,8 @@ async function desktop() {
   const env = { ...process.env, ZELOS_SERVER_URL: webUrl, ZELOS_DEV_NODE: process.execPath };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ZELOS_SMOKE_TEST;
-  const entry = start('desktop', join(root, 'node_modules/electron/dist/electron.exe'), ['.'], { env, windowsHide: false });
+  const executable = await prepareDesktopShell();
+  const entry = start('desktop', executable, ['.'], { env, windowsHide: false });
   await new Promise((resolve, reject) => {
     const finish = error => {
       clearTimeout(timer);

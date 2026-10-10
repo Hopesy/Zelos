@@ -4,6 +4,7 @@ const { createNotifications } = require('./notifications.cjs');
 const { createGeneralPreferences } = require('./general-preferences.cjs');
 const { createWindowAppearance } = require('./window-appearance.cjs');
 const { loginItemOptions } = require('./login-startup.cjs');
+const { ensureSourceIdentity } = require('./windows-identity.cjs');
 const { createPreviewRenderer } = require('./preview-renderer.cjs');
 const { installWindowPermissions } = require('./permissions.cjs');
 const { cloudUrl, testConnection, createConnectionSettings } = require('./connection.cjs');
@@ -12,12 +13,16 @@ const { prepareFile, performFileAction } = require('./file-actions.cjs');
 const { createExecution } = require('./execution.cjs');
 const { createOfficeRuntime } = require('./office-runtime.cjs');
 const { spawn } = require('node:child_process');
-const { join, resolve } = require('node:path');
+const { join, resolve, dirname } = require('node:path');
 const { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync } = require('node:fs');
 const runtimeHome = require('../server/runtime-home.cjs');
 
+// A branded Electron executable still runs source entries via default_app.
+const packaged = app.isPackaged && !process.defaultApp;
 app.setName('Zelos');
-app.setAppUserModelId('com.zelos.desktop');
+const appId = 'com.zelos.desktop';
+const windowIcon = join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+app.setAppUserModelId(appId);
 const legacyDesktop = app.getPath('userData');
 const runtimePaths = runtimeHome.initializeHome({ legacyDesktop });
 const dataRoot = runtimePaths.home;
@@ -73,7 +78,7 @@ ipcMain.handle('links:open', async (event, url, mode) => {
   const target = new URL(url);
   if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) throw Error('不支持的链接');
   if (mode === 'browser') { await shell.openExternal(target.href); return; }
-  const preview = new BrowserWindow({ parent: win, width: 1100, height: 780, title: 'Zelos · 浏览器', autoHideMenuBar: true,
+  const preview = new BrowserWindow({ parent: win, width: 1100, height: 780, title: 'Zelos · 浏览器', icon: windowIcon, autoHideMenuBar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, partition: 'zelos-links' } });
   preview.setMenu(null);
   preview.webContents.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
@@ -97,10 +102,10 @@ ipcMain.handle('artifact:file-action', async (event, id, action) => {
     return await performFileAction({ action, prepared, win, dialog, shell, downloads: app.getPath('downloads') });
   } finally { fileOperation = false; }
 });
-const resources = app.isPackaged ? process.resourcesPath : join(__dirname, '.stage');
-const webRoot = app.isPackaged ? join(resources, 'web') : resolve(__dirname, '../web/dist');
-const development = !app.isPackaged && process.env.ZELOS_DEV_NODE ? { node: resolve(process.env.ZELOS_DEV_NODE), service: resolve(__dirname, '../server') } : undefined;
-const localResources = require(app.isPackaged ? join(resources, 'service', 'local-resources.cjs') : '../server/local-resources.cjs').createLocalResources({ home: dataRoot });
+const resources = packaged ? process.resourcesPath : join(__dirname, '.stage');
+const webRoot = packaged ? join(resources, 'web') : resolve(__dirname, '../web/dist');
+const development = !packaged && process.env.ZELOS_DEV_NODE ? { node: resolve(process.env.ZELOS_DEV_NODE), service: resolve(__dirname, '../server') } : undefined;
+const localResources = require(packaged ? join(resources, 'service', 'local-resources.cjs') : '../server/local-resources.cjs').createLocalResources({ home: dataRoot });
 ipcMain.handle('resources:list', async event => { requireMainFrame(event); return localResources.list(); });
 ipcMain.handle('resources:prepare', async (event, id) => { requireMainFrame(event); return localResources.prepare(id); });
 ipcMain.handle('resources:install-skill', async (event, id) => {
@@ -225,7 +230,7 @@ function createWindow() {
     width: Math.max(860, Math.min(Number(saved.width) || 1280, 2400)),
     height: Math.max(600, Math.min(Number(saved.height) || 840, 1600)),
     minWidth: 860, minHeight: 600, show: false, title: 'Zelos',
-    backgroundColor: '#fafafa', icon: join(__dirname, 'assets', 'icon.png'),
+    backgroundColor: '#fafafa', icon: windowIcon,
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#f3f3f3', symbolColor: '#555555', height: 30 },
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true,
@@ -247,7 +252,7 @@ function createWindow() {
       if (target.origin === origin && /^\/api\/files\/[0-9a-f-]+\/preview$/.test(target.pathname))
         return { action: 'allow', overrideBrowserWindowOptions: {
           parent: win, width: 1000, height: 800, autoHideMenuBar: true,
-          icon: join(__dirname, 'assets', 'icon.png'), title: 'Zelos · 文档预览',
+          icon: windowIcon, title: 'Zelos · 文档预览',
           webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true },
         } };
     } catch {}
@@ -305,8 +310,30 @@ else {
   app.whenReady().then(async () => {
     const networkSessions = [session.defaultSession, session.fromPartition('zelos-links')];
     const startupNode = development?.node || join(resources, 'runtime', 'node.exe');
-    const loginItem = process.platform === 'win32' && (app.isPackaged || existsSync(startupNode))
-      ? loginItemOptions({ packaged:app.isPackaged, executable:process.execPath, node:startupNode, root:resolve(__dirname, '..') }) : undefined;
+    // Preserve the existing source-mode Windows login registration; its bootstrap
+    // launches the branded desktop through scripts/launch.mjs.
+    const loginExecutable = packaged ? process.execPath : join(dirname(process.execPath), 'electron.exe');
+    const loginItem = process.platform === 'win32' && (packaged || existsSync(startupNode))
+      ? loginItemOptions({ packaged, executable:loginExecutable, node:startupNode, root:resolve(__dirname, '..') }) : undefined;
+    if (development && loginItem && !process.env.ZELOS_SMOKE_TEST && !process.env.ZELOS_USER_DATA && !process.env.ZELOS_HOME) {
+      try {
+        const identity = ensureSourceIdentity({ shell, appData: app.getPath('appData'), home: dataRoot,
+          root: resolve(__dirname, '..'), executable: process.execPath, args: loginItem.args.join(' '), icon: windowIcon, appId });
+        if (identity.changed) log('Windows application shortcut updated' + (identity.backup ? `; previous shortcut backed up: ${identity.backup}` : ''));
+      } catch (error) { log(`Windows application shortcut: ${error.message}`); }
+    }
+    if (process.platform === 'win32') app.on('browser-window-created', (_event, window) => {
+      // Windows taskbar launch metadata is separate from BrowserWindow.icon.
+      // Keep the shell icon outside app.asar and reuse the working startup entry.
+      window.setIcon(windowIcon);
+      window.setAppDetails({
+        appId, appIconPath: packaged ? process.execPath : windowIcon, appIconIndex: 0,
+        ...(loginItem ? {
+          relaunchCommand: ['"' + process.execPath + '"', ...loginItem.args].join(' '),
+          relaunchDisplayName: 'Zelos',
+        } : {}),
+      });
+    });
     generalPreferences = createGeneralPreferences({ app, loginItem, session: {
       setProxy: value => Promise.all(networkSessions.map(target => target.setProxy(value))),
       closeAllConnections: () => Promise.all(networkSessions.map(target => target.closeAllConnections())),

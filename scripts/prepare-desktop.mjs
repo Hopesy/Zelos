@@ -1,10 +1,10 @@
 import { cp, copyFile, mkdir, readFile, writeFile, rm, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {verifyPi} from '../server/scripts/verify-pi.mjs';
+import { prepareDesktopIcons } from './prepare-desktop-icons.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stage = join(root, 'desktop', '.stage');
@@ -51,27 +51,5 @@ if (!await stat(join(runtime, 'LICENSE.txt')).catch(() => false) || previous !==
   if (!response.ok) throw new Error(`Cannot obtain Node license: ${response.status}`);
   await writeFile(join(runtime, 'LICENSE.txt'), await response.text());
 }
-const requireServer = createRequire(join(root, 'server', 'package.json'));
-const { createCanvas, loadImage } = requireServer('@napi-rs/canvas');
-const svg = await readFile(join(root, 'web', 'public', 'brand', 'zelos-mark.svg'));
-const mark = await loadImage(Buffer.from(svg.toString().replace('<svg ', '<svg width="512" height="512" ')));
-const sizes = [16, 24, 32, 48, 64, 128, 256];
-const pngs = sizes.map(size => {
-  const canvas = createCanvas(size, size);
-  canvas.getContext('2d').drawImage(mark, 0, 0, size, size);
-  return canvas.toBuffer('image/png');
-});
-// ICO permits PNG-compressed images, avoiding a second graphics dependency.
-const header = Buffer.alloc(6 + sizes.length * 16);
-header.writeUInt16LE(1, 2); header.writeUInt16LE(sizes.length, 4);
-let offset = header.length;
-sizes.forEach((size, index) => {
-  const at = 6 + index * 16;
-  header[at] = size === 256 ? 0 : size; header[at + 1] = header[at];
-  header.writeUInt16LE(1, at + 4); header.writeUInt16LE(32, at + 6);
-  header.writeUInt32LE(pngs[index].length, at + 8); header.writeUInt32LE(offset, at + 12);
-  offset += pngs[index].length;
-});
-await writeFile(join(assets, 'icon.ico'), Buffer.concat([header, ...pngs]));
-await writeFile(join(assets, 'icon.png'), pngs.at(-1));
+await prepareDesktopIcons();
 console.log(`Desktop staging prepared with ${process.version}. No source .env or user data is included.`);
