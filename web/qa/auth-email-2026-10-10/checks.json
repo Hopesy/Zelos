@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "checks": [
+    "registration sends and submits OTP; countdown disables resend",
+    "legacy email verification expands inline and completes",
+    "email password reset and recovery-code fallback",
+    "light/dark and narrow layout"
+  ]
+}

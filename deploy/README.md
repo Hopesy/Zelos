@@ -4,7 +4,8 @@
 
 ## 发布材料
 
-- `compose.cloud.yml`：单 app、PostgreSQL 17、Caddy HTTPS；数据和浏览器 profile 使用持久卷。
+- `compose.cloud.yml`：独立的云端发布入口，单 app、PostgreSQL 17、Caddy HTTPS，已包含工具执行环境接入；数据和浏览器 profile 使用持久卷。
+- 根目录 `compose.yaml`：从源码构建应用的独立入口，同样包含工具执行环境接入，自行配置 HTTPS 反向代理。两份配置按部署方式选用，无需叠加。
 - `deploy/cloud.env.example`：环境配置模板，复制到仓库之外的受限文件。不要提交实际密钥。
 - `scripts/cloud-preflight.mjs`：只读检查，默认校验配置；`--host` 另外检查当前 Docker 端点、rootless、cgroup 和镜像存在性。
 - `Dockerfile` / `sandbox/Dockerfile`：应用镜像与执行镜像。发布后记录 registry 的不可变 `@sha256:` 摘要，不能填写开发标签。
@@ -44,6 +45,45 @@ docker compose --env-file /secure/zelos/cloud.env -f compose.cloud.yml ps
 检查 HTTPS、`/api/health`，并在登录后检查 `/api/assistant/health` 的 dispatcher、积压事件和失效租约。HTTP 健康不等于助手调度正常。桌面版通过既有服务连接设置或 `ZELOS_SERVER_URL=https://实际域名` 连接远端；不要用 `scripts/launch.mjs --desktop` 的本机开发服务冒充远端服务。
 
 并发数和环境容量控制同时运行的资源数量。超出容量的工作排队，不按累计 token、模型轮数或任务总时长截断。模型供应商自身的请求限制仍会如实报错。
+
+## 腾讯云邮件
+
+注册验证、已登录账号的邮箱验证和邮件找回密码共用腾讯云 SES 官方 Node.js SDK（仅安装 `tencentcloud-sdk-nodejs-ses` 分包）。密码登录不会发送邮件。验证码由 Zelos 生成和校验，腾讯云只负责投递。
+
+**当前注册保持关闭：`ALLOW_REGISTRATION=false`。** 配置邮件服务不会自动开放注册。已有账号继续正常登录；配置好邮件后仍可验证邮箱、通过已验证邮箱找回密码。以下示例同样保留关闭状态，待实际收信验证完成并决定开放注册时，再单独改为 `true` 并重启后端。
+
+先准备一个你能管理 DNS 的域名。下面的 `example.com` 只是示例，所有相关地址都要替换成自己的域名。建议使用专门的发信子域名，避免影响现有企业邮箱。
+
+1. **开通邮件推送。** 打开[腾讯云邮件推送控制台](https://console.cloud.tencent.com/ses)，按提示完成实名认证并开通服务。建议选择广州地域，与程序默认的 `ap-guangzhou` 一致；也支持香港 `ap-hongkong`。参见[官方入门说明](https://cloud.tencent.com/document/product/1288/47454)。
+
+2. **添加并验证发信域名。** 进入「邮件配置 → 发信域名 → 新建」，填写例如 `notify.example.com`。点击「验证」，将控制台列出的 MX、SPF、DKIM、DMARC 记录添加到该域名的 DNS 管理页面，记录类型、主机记录和记录值均以控制台实际给出的内容为准。域名在腾讯云托管时使用 DNSPod，在其他服务商托管时去对应服务商配置。返回腾讯云点击「提交验证」，待状态显示验证通过；DNS 生效需要时间。参见[域名配置说明](https://cloud.tencent.com/document/product/1288/55191)。
+
+3. **创建发信地址。** 进入「邮件配置 → 发信地址 → 新建」，发信域名选刚验证的 `notify.example.com`，邮箱前缀填 `noreply`，发件人别名填 `Zelos`。最终得到 `noreply@notify.example.com`，这是后面的 `TENCENT_SES_FROM`。参见[发信地址说明](https://cloud.tencent.com/document/product/1288/47454)。
+
+4. **上传验证码模板。** 在同一地域进入「邮件配置 → 发信模板 → 新建」，名称填 `Zelos账号验证码`，类型选 HTML 富文本，上传本目录的 [zelos-email-code.html](zelos-email-code.html)。保留模板中的 `{{code}}` 变量；程序会在发送时提供六位验证码，无须手动替换。提交审核，审核通过后记录数字模板 ID。参见[模板操作说明](https://cloud.tencent.com/document/product/1288/55193)和[发送 API](https://cloud.tencent.com/document/api/1288/51034)。
+
+5. **创建应用专用密钥。** 打开[访问管理控制台](https://console.cloud.tencent.com/cam)，创建子用户，例如 `zelos-mail`。进入「策略 → 新建自定义策略 → 按策略生成器创建」，选择允许、邮件推送（ses）、操作 `SendEmail`、所有资源（`*`），保存为例如 `ZelosSendEmail`，将策略关联给该子用户。再进入子用户详情的「API 密钥 → 新建密钥」，保存 SecretId 和 SecretKey；SecretKey 只在创建时展示。参见[策略创建说明](https://cloud.tencent.com/document/product/598/37739)、[邮件发送权限说明](https://cloud.tencent.com/document/product/598/70009)和[密钥操作说明](https://cloud.tencent.com/document/product/598/37140)。
+
+6. **填写 Zelos 服务端配置。** 当前电脑使用 `C:\Users\zhouh\.zelos\.env`，其他桌面开发环境使用 `~/.zelos/.env`。Docker 使用启动 Compose 时指定的环境文件，两个 Compose 文件均已转发这些变量。修改或追加以下字段，保留文件中原来的其他配置。密钥仅写入服务端环境文件，勿放到客户端模型配置或聊天中；请一次填齐真实邮件配置后再重启。
+
+```dotenv
+TENCENT_SES_SECRET_ID=填写专用密钥ID
+TENCENT_SES_SECRET_KEY=填写专用密钥
+TENCENT_SES_REGION=ap-guangzhou
+TENCENT_SES_FROM=noreply@notify.example.com
+TENCENT_SES_TEMPLATE_ID=填写已审核通过的数字模板ID
+ALLOW_REGISTRATION=false
+```
+
+香港地域填 `ap-hongkong`。发信地址、模板和 API 地域必须一致；不要将 SMTP 密码填写为 API SecretKey。填齐后重启后端。生产环境未配置邮件时，后续开放注册入口会关闭，已有账号仍可登录；空数据库的首次初始化仍须在受保护的入口完成。配置了邮件后，首次注册也必须验证邮箱。非生产环境未配置邮件时保留原有开发注册流程。
+
+`compose.cloud.yml` 的 app 不发布端口，只信任内部反向代理转发的来源地址，验证码限流可区分实际客户端。其他部署默认不信任转发头；若前面有反向代理，应将 `TRUST_PROXY` 设为该代理的 IP/CIDR，并禁止绕过代理直接访问后端。
+
+已有账号不会被自动标记为邮箱已验证。用户登录后在「安全中心 → 邮箱验证」完成验证，才可用邮件找回密码；原有恢复码继续可用。重设密码会注销旧登录、撤销云端助手原授权并清除原恢复码，用户重新登录后自行恢复助手。
+
+验证码十分钟有效、单次使用，五次错误后失效，按邮箱和用途隔离。重发会替换该用途的旧码。发送间隔至少六十秒；每邮箱每小时五封、每天二十封，每来源 IP 每小时二十次，全站每天一千次，用于控制验证码滥发。发送计数保存在数据库中，重启不会清零；供应商失败也保留发送预约。数据库只存带服务端密钥的摘要，日志不写验证码和邮件正文；备份保留邮箱验证状态，不恢复短期验证码及发送记录。
+
+关闭注册期间的收信验收：已有用户登录后在「安全中心 → 邮箱验证」获取验证码，确认真实收信并完成验证。随后可以使用测试账号从未登录窗口发起邮件找回，确认新密码可登录且旧会话失效。注册流程应在隔离环境中验收，或在明确开放注册后再执行。腾讯云返回 MessageId 仅表示接受发送，最终到达收件箱仍需实测。目前代码回归以隔离测试邮箱和模拟 SES 接口执行，不代表已完成真实投递验收。
 
 ## 账号迁移与备份
 

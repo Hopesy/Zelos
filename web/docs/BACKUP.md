@@ -51,6 +51,8 @@ Remove-Item Env:ZELOS_BACKUP_PASSPHRASE
 
 应用镜像已包含相同 CLI，不需要另一个常驻后端。先准备宿主机备份目录，并授予容器 UID 1000 写权限；设置 `ZELOS_BACKUP_PASSPHRASE` 后，在维护窗口执行：
 
+以下命令使用根目录 `compose.yaml`。配置文件需包含 `DOCKER_SOCKET` 与容器内的 `DOCKER_GID`，当前 Docker 客户端须连接同一个专用 daemon。云端部署使用相同的备份 CLI，但所有 Compose 命令需携带原部署的 `--env-file`、`-f compose.cloud.yml` 和项目名称。
+
 ```sh
 docker compose stop app
 docker compose run --rm --no-deps -e ZELOS_BACKUP_PASSPHRASE -v /srv/zelos-backups:/backup app node dist/backup-cli.js create /backup/zelos-2026-09-26.zelos
@@ -58,7 +60,7 @@ docker compose run --rm --no-deps -e ZELOS_BACKUP_PASSPHRASE -v /srv/zelos-backu
 docker compose start app
 ```
 
-恢复应使用一个新的 Compose 项目名称、全新的数据库与数据卷。例如先为 `zelos-restore` 准备独立环境文件，保留原 `ENCRYPTION_KEY`，修改数据库密码和预期域名；仅启动该项目的 `db`，再通过一次性 app 容器运行 `restore`，成功后启动 app。不要在原项目数据卷上执行恢复。验证期间原 app 应保持停止，避免绑定相同端口；本地隔离验收脚本使用随机端口验证此流程。
+恢复应使用一个新的 Compose 项目名称、全新的数据库与数据卷。例如先为 `zelos-restore` 准备独立环境文件，保留原 `ENCRYPTION_KEY`，修改数据库密码和预期域名，并配置目标 daemon 的 `DOCKER_SOCKET`、`DOCKER_GID` 与 `SANDBOX_IMAGE`；仅启动该项目的 `db`，再通过一次性 app 容器运行 `restore`，成功后启动 app。不要在原项目数据卷上执行恢复。验证期间原 app 应保持停止，避免绑定相同端口；本地隔离验收脚本使用随机端口验证此流程。
 
 ```sh
 docker compose -p zelos-restore --env-file /srv/zelos-restore.env up -d db

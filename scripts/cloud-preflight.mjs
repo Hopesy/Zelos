@@ -11,6 +11,11 @@ if(!/^[a-zA-Z0-9_-]{24,}$/.test(values.POSTGRES_PASSWORD||''))throw Error('Use a
 if(!/^\d+$/.test(values.DOCKER_GID||''))throw Error('DOCKER_GID must be numeric');
 if(!values.DOCKER_SOCKET?.startsWith('/run/user/'))throw Error('Use a dedicated rootless Docker daemon socket');
 for(const name of ['AGENT_CONCURRENCY','CLOUD_ENVIRONMENT_CAPACITY','CLOUD_BROWSER_CAPACITY'])if(values[name]&&!/^[1-9]\d*$/.test(values[name]))throw Error(`${name} must be positive`);
+const emailNames=['TENCENT_SES_SECRET_ID','TENCENT_SES_SECRET_KEY','TENCENT_SES_FROM','TENCENT_SES_TEMPLATE_ID'];
+if(values.ALLOW_REGISTRATION==='true'||emailNames.some(name=>values[name])){
+  for(const name of emailNames)if(!values[name])throw Error(`Set ${name} before enabling email registration`);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.TENCENT_SES_FROM)||!/^[1-9]\d*$/.test(values.TENCENT_SES_TEMPLATE_ID))throw Error('Set a verified sender email and numeric template ID');
+}
 await new Promise((resolve,reject)=>{const child=spawn('docker',['compose','--env-file',file,'-f','compose.cloud.yml','config','--quiet'],{windowsHide:true,stdio:['ignore','ignore','pipe']});child.stderr.resume();child.on('error',()=>reject(Error('Docker Compose is unavailable')));child.on('exit',code=>code===0?resolve():reject(Error('Compose configuration validation failed')));});
 if(process.argv.includes('--host')){
   const docker=args=>new Promise((resolve,reject)=>{const child=spawn('docker',args,{windowsHide:true,stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',part=>output+=part);child.stderr.resume();child.on('error',()=>reject(Error('Docker is unavailable')));child.on('exit',code=>code===0?resolve(output.trim()):reject(Error('Docker host verification failed')));});

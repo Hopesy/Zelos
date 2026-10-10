@@ -70,11 +70,13 @@ Pi 当前开放 26 个受限工具，开启图片理解后增加 `view_image`。
 
 单个应用镜像包含网页、API、调度器与 Pi。PostgreSQL 是数据依赖；可以使用托管数据库，或通过 Compose 一并启动。
 
-1. 将根目录 `.env.example` 复制为 `.env`，设置随机数据库密码、`ENCRYPTION_KEY` 和真实 HTTPS 域名。
-2. 生成加密密钥：`node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`。
-3. `docker compose up -d --build`。
+Compose 保留两个独立入口：`compose.yaml` 从源码构建应用，包含 PostgreSQL 与工具执行环境接入；`compose.cloud.yml` 使用固定摘要的发布镜像，并提供 Caddy HTTPS，见 [云端部署](deploy/README.md)。以下是源码部署步骤：
+
+1. 在 Linux 上准备专用 rootless Docker daemon。将根目录 `.env.example` 复制为 `.env`，设置随机数据库密码、`ENCRYPTION_KEY`、真实 HTTPS 域名和 `DOCKER_SOCKET`；`DOCKER_GID` 使用 socket 在容器内的组 ID，通常为 `0`。
+2. 生成加密密钥：`node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`。将当前 Docker 客户端指向同一个 daemon，例如 `export DOCKER_HOST=unix:///run/user/1000/docker.sock`，其中路径须与 `.env` 的 `DOCKER_SOCKET` 一致。
+3. 先执行 `npm run sandbox:build` 构建默认执行镜像，再执行 `docker compose up -d --build`。若设置了自定义 `SANDBOX_IMAGE`，需先在同一 daemon 中准备该镜像。
 4. 将 HTTPS 反向代理转发到 `127.0.0.1:3000`，关闭 `/api/tasks/*/events` 的代理缓冲；流式连接超时至少 15 分钟。`WEB_ORIGINS` 填完整 HTTPS origin，不带路径。
-5. 第一次对外开放前完成初始账号创建。公开注册默认关闭，后续成员可凭绑定邮箱的团队邀请创建账号。
+5. 第一次对外开放前完成初始账号创建。公开注册保持关闭。
 
 只运行 **一个 app 副本**。队列和定时器在此进程内运行，尚未实现跨实例租约。进程重启会将遗留 `running` 任务标记为 `interrupted`，由用户决定重新运行，避免自动重复副作用。
 

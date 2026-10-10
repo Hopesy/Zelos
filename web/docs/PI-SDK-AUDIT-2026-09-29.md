@@ -339,7 +339,7 @@ P1 表示影响官方扩展可用性或声明语义；P2 表示高级配置、�
 
 收尾验证：`logs/pi-sdk-plugins-final.log` 35 项通过（真实 Pi、云端/本机安装与执行、嵌套工具、取消、动态目录、会话操作、授权、耐久性、调度）；`logs/plugins-final-test.log` 另覆盖带 package.json 的真实 Git 仓库及依赖安装。后端全量扫描发现的旧工具名、旧目录断言及测试启动目录问题已修正，`logs/pi-sdk-integration-final.log` 16 项、`logs/pi-sdk-regression-fixes.log` 25 项重新通过。前端 `logs/pi-sdk-final-web-tests.log` 79 项通过；前后端构建和 `git diff --check` 通过。
 
-生产验收见 `logs/pi-sdk-final-production.log`，覆盖独立 Linux 镜像、PostgreSQL、命名卷、PDF/OCR、任务数据、插件安装、重启和加密备份恢复。桌面包位于 `release/pi-sdk-2026-10-06/win-unpacked/Zelos.exe`，打包过程显式携带 npm，验收移除系统 Node/npm 的 PATH 后仍可安装真实包；桌面结果见 `logs/pi-sdk-desktop-verify.log` 和 `desktop/.qa/verification.json`。界面截图：`web/qa/extension-packages-2026-10-06/`、`web/qa/extension-session-actions-2026-10-06/`，包含已检查的窄屏深色移除交互。验收使用独立账号、目录、镜像和卷；用户正在运行的桌面和远端服务未重启更新。
+生产验收见 `logs/pi-sdk-final-production.log`，覆盖独立 Linux 镜像、PostgreSQL、命名卷、PDF/OCR、任务数据、插件安装、重启和加密备份恢复。当时的桌面打包副本已于 2026-10-10 清理，当前构建目录为 `release/win-unpacked/`，可执行 `npm run desktop:pack` 重新生成。打包过程显式携带 npm，验收移除系统 Node/npm 的 PATH 后仍可安装真实包；桌面结果见 `logs/pi-sdk-desktop-verify.log` 和 `desktop/.qa/verification.json`。界面截图：`web/qa/extension-packages-2026-10-06/`、`web/qa/extension-session-actions-2026-10-06/`，包含已检查的窄屏深色移除交互。验收使用独立账号、目录、镜像和卷；用户正在运行的桌面和远端服务未重启更新。
 
 2026-10-06 18:19（北京时间）已更新本机实际运行环境：正常关闭旧桌面及其后端、前端和执行器，再用 `scripts/launch.mjs --desktop` 启动当前源码，继续使用 `~/.zelos/data` 和原 Chromium profile。默认执行镜像 `zelos-runtime:0.1.0` 已重新构建，源码标签为 `0135abb29ab7c153ca8578d9643163cd93cb18b5a6ae0eb3d9f1de055c916b7e`；容器内 Pi SDK 为 1.0.2，plugin-worker 文件 SHA-256 与当前源码一致。后端 `/api/health` 和前端 HTTP 检查通过，桌面实际画面已加载。当前画面显示未登录，已有账号仍在（`setupRequired=false`）；本机执行器尚未连接，登录后的会话及执行器状态待用户登录后核验。启动日志见 `logs/live-restart-20261006-181905.out.log`。本次更新范围为本机源码桌面、本地后端和执行镜像，未进行远端部署。
 

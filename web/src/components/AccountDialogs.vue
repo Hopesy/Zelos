@@ -3,16 +3,20 @@ import { computed, ref, watch } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { asset } from "@/lib/assets";
 import { post } from "@/lib/api";
+import EmailCodeInput from './EmailCodeInput.vue';
 const zelos = useZelos();
 const email = ref(""),
   password = ref(""),
-  name = ref(""),
   busy = ref(false),
   error = ref(""),
   register = ref(false);
 const creating = computed(() => zelos.setupRequired || register.value);
 const recovering = ref(false),
   recoveryCode = ref("");
+const emailCode = ref(''), useRecoveryCode = ref(false);
+const emailRecovery = computed(() => recovering.value && zelos.emailRecoveryAvailable && !useRecoveryCode.value);
+const needsEmailCode = computed(() => emailRecovery.value || (creating.value && !recovering.value && zelos.emailVerificationRequired));
+watch([creating,recovering,useRecoveryCode], () => {error.value='';emailCode.value='';recoveryCode.value='';password.value='';});
 watch(
   () => zelos.loginOpen,
   () => {
@@ -21,6 +25,8 @@ watch(
     register.value = false;
     recovering.value = false;
     recoveryCode.value = "";
+    emailCode.value = '';
+    useRecoveryCode.value = false;
   },
 );
 const panelTitle = computed(
@@ -36,21 +42,22 @@ async function submit() {
   error.value = "";
   try {
     if (recovering.value) {
-      await post("/auth/recover", {
+      await post(emailRecovery.value ? '/auth/email-recover' : '/auth/recover', {
         email: email.value.trim(),
-        code: recoveryCode.value,
+        code: emailRecovery.value ? emailCode.value : recoveryCode.value,
         password: password.value,
       });
       recovering.value = false;
       recoveryCode.value = password.value = "";
-      zelos.notify("密码已重设，请重新登录。登录后请生成新的恢复码。");
+      zelos.notify("密码已重设，请使用新密码登录。");
       return;
     }
     await zelos.signIn(
       {
         email: email.value.trim(),
         password: password.value,
-        name: name.value.trim() || "Zelos 用户",
+        name: "Zelos 用户",
+        ...(needsEmailCode.value ? {code:emailCode.value} : {}),
       },
       creating.value,
     );
@@ -89,7 +96,7 @@ function settings(section: string) {
         <p>
           {{
             recovering
-              ? "使用已保存的恢复码重设密码"
+              ? (emailRecovery ? '验证邮箱，设置新的登录密码' : '使用已保存的恢复码重设密码')
               : creating
                 ? "创建账号，开启你的工作空间"
                 : "登录后继续你的任务与项目"
@@ -97,13 +104,6 @@ function settings(section: string) {
         </p>
       </div>
       <div class="account-login-fields">
-        <label v-if="creating" class="field-label"
-          >称呼<Input
-            v-model="name"
-            autocomplete="name"
-            placeholder="如何称呼你"
-            maxlength="60"
-        /></label>
         <label class="field-label"
           >邮箱<Input
             v-model="email"
@@ -112,7 +112,8 @@ function settings(section: string) {
             placeholder="you@example.com"
             required
         /></label>
-        <label v-if="recovering" class="field-label"
+        <EmailCodeInput v-if="needsEmailCode" :key="emailRecovery?'recover':'register'" v-model="emailCode" :email="email" :purpose="emailRecovery?'recover':'register'" :disabled="busy"/>
+        <label v-if="recovering && !emailRecovery" class="field-label"
           >恢复码<Input
             v-model="recoveryCode"
             autocomplete="off"
@@ -181,15 +182,17 @@ function settings(section: string) {
               error = '';
             "
           >
-            {{ recovering ? "返回登录" : "忘记密码，使用恢复码" }}
+            {{ recovering ? "返回登录" : "忘记密码" }}
           </button>
+          <button v-if="recovering && zelos.emailRecoveryAvailable" type="button" class="text-link" @click="useRecoveryCode=!useRecoveryCode">{{useRecoveryCode?'使用邮箱验证':'使用恢复码'}}</button>
         </div>
       </div>
       <div class="account-login-notes">
-        <p v-if="recovering" class="account-service-note">
+        <p v-if="recovering && !emailRecovery" class="account-service-note">
           使用恢复码后，所有旧登录会话会退出。恢复码需提前在设置 →
           安全中心生成并保存。
         </p>
+        <p v-else-if="emailRecovery" class="account-service-note">旧账号如未验证邮箱，可使用恢复码，或登录后在安全中心验证。</p>
         <p class="account-service-note">
           任务、项目和文件保存在 Zelos 服务端。
         </p>

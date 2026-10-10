@@ -77,6 +77,8 @@ const tables = [
   "memory_suggestions",
   "notifications",
   "sessions",
+  "auth_email_codes",
+  "auth_email_sends",
 ];
 const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 function password(value: string) {
@@ -132,7 +134,7 @@ export async function createBackup(
     let rowCount = 0;
     await db.transaction(async (tx) => {
       for (const table of tables) {
-        rows[table] = (await tx.query(`SELECT * FROM "${table}"`)).rows;
+        rows[table] = table.startsWith('auth_email_') ? [] : (await tx.query(`SELECT * FROM "${table}"`)).rows;
         rowCount += rows[table]!.length;
         if (rowCount > 100000)
           throw Error("备份超过 100,000 条记录，请使用数据库原生备份");
@@ -263,6 +265,9 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   }
   for (const table of ["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
+  for (const name of ['auth_email_codes','auth_email_sends']) {
+    if (!Object.hasOwn(bundle.rows,name) && !bundle.schema.some((c:any) => c.table_name === name)) bundle.rows[name] = [];
+  }
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
     throw Error("备份数据表无效");
   const names = new Set<string>();
@@ -353,6 +358,7 @@ export async function restoreBackup(
       pi_packages: {installation:'',filters:{},scope:'workspace',execution_target:'cloud',bundle:null},
       command_logs: { source: 'cloud', local_context: null },
     };
+    additions.users!.email_verified_at = null;
     const identity = (c: any) => `${c.table_name}.${c.column_name}`;
     const current = new Map(schema.map(c => [identity(c), c.data_type]));
     const archived = new Map(bundle.schema.map((c: any) => [identity(c), c.data_type]));
@@ -360,6 +366,7 @@ export async function restoreBackup(
       throw Error('数据库结构版本不匹配，请使用与备份匹配的 Zelos 版本');
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
+      if (column.table_name.startsWith('auth_email_') && !bundle.rows[column.table_name].length) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
       if (["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
@@ -383,7 +390,7 @@ export async function restoreBackup(
     }
     await db.transaction(async (tx) => {
       for (const table of tables) {
-        if (table === "sessions") continue;
+        if (table === "sessions" || table.startsWith('auth_email_')) continue;
         const columns = schema.filter((c) => c.table_name === table);
         for (const original of bundle.rows[table]) {
           const row = { ...original };

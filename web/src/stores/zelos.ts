@@ -136,6 +136,8 @@ export const useZelos = defineStore("zelos", {
     loading: false,
     setupRequired: false,
     registrationAllowed: false,
+    emailVerificationRequired: false,
+    emailRecoveryAvailable: false,
     connectionError: "",
     settingsSync: "" as "" | "saving" | "saved" | "error",
     modelConfig: {
@@ -324,6 +326,7 @@ export const useZelos = defineStore("zelos", {
         email: string;
         password: string;
         name: string;
+        code?: string;
       },
       register = false,
     ) {

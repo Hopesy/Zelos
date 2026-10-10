@@ -13,6 +13,7 @@ import { existsSync } from "node:fs";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
 import { AuthGuard, AuthService } from "./auth.js";
+import { AuthEmail } from './auth-email.js';
 import { ApiController } from "./api.js";
 import { ModelsService } from "./models.js";
 import { ModelAccounts } from './model-accounts.js';
@@ -144,6 +145,7 @@ import {AssistantSubscriptions,AssistantSubscriptionsController} from './assista
     Config,
     Database,
     AuthService,
+    AuthEmail,
     ModelsService,
     MemoriesService,
     ProjectsService,
@@ -170,7 +172,8 @@ export async function createApp(quiet = false) {
   const adapter = new FastifyAdapter({
     bodyLimit: 3 * 1024 * 1024,
     requestTimeout: 30000,
-    trustProxy: false,
+    // Trust only explicitly configured proxy addresses; never trust arbitrary X-Forwarded-For.
+    trustProxy: process.env.TRUST_PROXY?.split(',').map(value=>value.trim()).filter(Boolean) || false,
   });
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
@@ -200,7 +203,7 @@ export async function createApp(quiet = false) {
     }
     if (
       request.method === "POST" &&
-      /^\/api\/auth\/(login|register|recover|recovery-code|password)(\?|$)/.test(request.url)
+      /^\/api\/auth\/(login|register|recover|recovery-code|password|email-code|email-recover|email\/verify|email\/verification-code)(\?|$)/.test(request.url)
     ) {
       const now = Date.now();
       for (const [key, entry] of attempts)

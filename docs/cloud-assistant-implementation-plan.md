@@ -58,7 +58,7 @@
 | --- | --- | --- |
 | 云端入口 | [CloudAssistantPage.vue](../web/src/pages/CloudAssistantPage.vue) 筛选云端任务，Composer 每次创建任务 | 改成固定助手主对话；原列表移为活动入口，保留历史任务 |
 | 桌面连接 | [desktop/main.cjs](../desktop/main.cjs) 支持远端 `serverUrl`，也能拉起本机后端；[launch.mjs](../scripts/launch.mjs) 管理开发服务生命周期 | 已有远端连接通道，但本机 Docker 不等于电脑关闭后仍运行的云服务 |
-| 服务部署 | [compose.yaml](../compose.yaml) 有 PostgreSQL、持久卷和自动重启；[compose.runtime.yml](../compose.runtime.yml) 支持独立 rootless Docker | 可用于首期常驻服务；需要实际云主机、HTTPS、持久存储及恢复演练 |
+| 服务部署 | [compose.yaml](../compose.yaml) 已合并 PostgreSQL、持久卷、自动重启与专用 rootless Docker 接入；[compose.cloud.yml](../compose.cloud.yml) 提供固定摘要镜像与 Caddy HTTPS 的独立发布入口 | 可用于首期常驻服务；需要实际云主机、HTTPS、持久存储及恢复演练 |
 | 数据库所有权 | [database.ts](../server/src/database.ts) 同时使用目录锁和 PostgreSQL 全局 advisory lock | 当前只允许一个应用持有实例。首期维持单进程模块化服务，不能直接启动第二套 API/worker 或多个副本 |
 | Schema 演进 | [extensions-schema.ts](../server/src/extensions-schema.ts) 已有少量 `schema_migrations` 标记；启动还会执行整段幂等 DDL | 复用现有机制，补有序迁移、兼容版本与失败恢复，不能误判为完全没有迁移机制 |
 | Pi 会话 | [agent-sessions.ts](../server/src/agent-sessions.ts)、[agent.ts](../server/src/agent.ts) 已有原生 SDK 会话、JSONL、租用、恢复、扩展事件与模型设置 | 保留；主对话和每个任务使用不同 session，同一 session 不并发租用 |

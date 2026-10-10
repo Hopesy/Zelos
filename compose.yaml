@@ -1,3 +1,5 @@
+# Source-built deployment with PostgreSQL and Docker execution access.
+# Use compose.cloud.yml for release images and managed HTTPS.
 services:
   app:
     build: .
@@ -8,9 +10,24 @@ services:
       DATABASE_URL: postgresql://zelos:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/zelos
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a 32-byte base64 ENCRYPTION_KEY in .env}
       WEB_ORIGINS: ${WEB_ORIGINS:?Set your HTTPS application origin}
-      ALLOW_REGISTRATION: "false"
+      DOCKER_HOST: unix:///var/run/docker.sock
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-zelos-runtime:0.1.0}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+      TENCENT_SES_SECRET_ID: ${TENCENT_SES_SECRET_ID:-}
+      TENCENT_SES_SECRET_KEY: ${TENCENT_SES_SECRET_KEY:-}
+      TENCENT_SES_REGION: ${TENCENT_SES_REGION:-ap-guangzhou}
+      TENCENT_SES_FROM: ${TENCENT_SES_FROM:-}
+      TENCENT_SES_TEMPLATE_ID: ${TENCENT_SES_TEMPLATE_ID:-}
     volumes:
       - zelos-data:/app/data
+      - type: bind
+        source: ${DOCKER_SOCKET:?Set the dedicated rootless Docker socket path}
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+    group_add:
+      # Socket group inside the rootless container, not the host user's GID.
+      - ${DOCKER_GID:-0}
     depends_on:
       db:
         condition: service_healthy

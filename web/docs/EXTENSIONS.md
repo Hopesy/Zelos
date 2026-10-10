@@ -54,13 +54,17 @@ npm run test:sandbox
 docker build --build-arg DEBIAN_MIRROR=mirrors.aliyun.com -t zelos-runtime:0.1.0 ./sandbox
 ```
 
-生产的基础 `compose.yaml` 只启动业务应用与 PostgreSQL。启用执行功能时，在 Linux 上准备专用 rootless Docker daemon，将运行镜像构建到该 daemon，并配置 `DOCKER_SOCKET` 与 `DOCKER_GID`：
+源码部署的 `compose.yaml` 已包含业务应用、PostgreSQL 和工具执行环境接入。在 Linux 上准备专用 rootless Docker daemon，按根目录 `.env.example` 配置 `DOCKER_SOCKET`、`DOCKER_GID` 与 `SANDBOX_IMAGE`。当前 Docker 客户端必须使用同一个 daemon，例如以下路径须与 `.env` 的 `DOCKER_SOCKET` 一致：
 
 ```sh
-docker compose -f compose.yaml -f compose.runtime.yml up -d --build
+export DOCKER_HOST=unix:///run/user/1000/docker.sock
+npm run sandbox:build
+docker compose up -d --build
 ```
 
-`DOCKER_GID` 必须能访问对应 socket，应用仍以非 root 运行。拥有 Docker socket 即拥有该 daemon 的控制权，因此不要连接承载无关敏感工作负载的 rootful daemon。临时执行容器不是第二套业务后端，不需要单独维护 Agent API。应用启动会清理同一数据目录标记下遗留的执行容器。
+`npm run sandbox:build` 构建默认的 `zelos-runtime:0.1.0`；自定义 `SANDBOX_IMAGE` 需预先准备。`DOCKER_GID` 是 socket 在 rootless 容器内映射后的组 ID，通常为 `0`，应用仍以非 root 运行。拥有 Docker socket 即拥有该 daemon 的控制权，因此不要连接承载无关敏感工作负载的 rootful daemon。临时执行容器不是第二套业务后端，不需要单独维护 Agent API。应用启动会清理同一数据目录标记下遗留的执行容器。
+
+使用固定摘要发布镜像和 Caddy HTTPS 时，直接使用独立的 `compose.cloud.yml`，无需叠加上述配置，详见 [云端部署](../../deploy/README.md)。
 
 数据库、文件卷与 `ENCRYPTION_KEY` 必须一起备份。仅运行一个应用副本；当前没有跨实例队列租约。云服务器、域名、HTTPS、反向代理 SSE 和备份恢复演练需在实际部署环境验收。
 

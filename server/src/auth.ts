@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   ConflictException,
   BadRequestException,
+  ServiceUnavailableException,
   SetMetadata,
   type CanActivate,
   type ExecutionContext,
@@ -23,6 +24,7 @@ import { Database } from "./database.js";
 import { Config } from "./config.js";
 import { ensureDefaultWorkspace } from "./workspace-lifecycle.js";
 import { revokeAssistantAuthorization } from './assistant-authorization.js';
+import { AuthEmail } from './auth-email.js';
 
 const derive = promisify(scrypt),
   hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -37,6 +39,9 @@ export const Public = () => SetMetadata("public", true);
 
 @Injectable()
 export class AuthService {
+  // Keep the credential revision out of API responses. A password reset between
+  // authentication and cookie issuance must not resurrect an old login.
+  private authenticatedPasswords = new WeakMap<User,string>();
   private revoked=new Set<(owner:string,reason:'logout'|'security')=>Promise<void>>();
   onRevoked(listener:(owner:string,reason:'logout'|'security')=>Promise<void>){this.revoked.add(listener);return()=>this.revoked.delete(listener);}
   private async revoke(owner:string,reason:'logout'|'security'='security'){
@@ -46,45 +51,98 @@ export class AuthService {
   constructor(
     @Inject(Database) private db: Database,
     @Inject(Config) private config: Config,
+    @Inject(AuthEmail) private email: AuthEmail,
   ) {}
   async status() {
     return {
       setupRequired:
         Number((await this.db.one("SELECT count(*) AS n FROM users")).n) === 0,
-      registrationAllowed: this.config.registration,
+      registrationAllowed: this.config.registration && (this.email.enabled || !this.config.production),
+      emailVerificationRequired: this.email.enabled,
+      emailRecoveryAvailable: this.email.enabled,
     };
   }
   async register(
     email: string,
     password: string,
     name: string,
+    code = '',
   ) {
     const salt = randomBytes(16).toString("hex");
     const passwordHash =
       salt +
       ":" +
       ((await derive(password, salt, 64)) as Buffer).toString("hex");
-    return this.db.transaction(async (tx) => {
+    const registered = await this.db.transaction(async (tx) => {
       await tx.query("SELECT pg_advisory_xact_lock(739127)");
       const count = Number(
         (await tx.query("SELECT count(*) AS n FROM users")).rows[0].n,
       );
       if (count && !this.config.registration)
         throw new ForbiddenException("注册已关闭，请联系管理员");
+      if (count && this.config.production && !this.email.enabled)
+        throw new ServiceUnavailableException('注册暂不可用，请稍后再试');
       if (
         (await tx.query("SELECT id FROM users WHERE email=$1", [email])).rows
           .length
       )
         throw new ConflictException("该邮箱已注册");
+      if (this.email.enabled && !await this.email.consume(tx,email,'register',code)) return null;
       const user = (
         await tx.query(
-          "INSERT INTO users(id,email,name,password_hash) VALUES($1,$2,$3,$4) RETURNING id,email,name,settings",
-          [randomUUID(), email, name, passwordHash],
+          "INSERT INTO users(id,email,name,password_hash,email_verified_at) VALUES($1,$2,$3,$4,$5) RETURNING id,email,name,settings",
+          [randomUUID(), email, name, passwordHash, this.email.enabled ? new Date() : null],
         )
       ).rows[0] as User;
       await ensureDefaultWorkspace(tx, user.id);
       return user;
     });
+    if (!registered) throw new BadRequestException('验证码不正确或已失效，请重新获取');
+    this.authenticatedPasswords.set(registered,passwordHash);
+    return registered;
+  }
+  async requestEmailCode(email: string, purpose: 'register'|'recover', ip: string) {
+    if (purpose === 'register') {
+      const status = await this.status();
+      if (!status.setupRequired && !status.registrationAllowed) throw new ForbiddenException('注册已关闭，请联系管理员');
+    }
+    const user = await this.db.one('SELECT id,password_hash,email_verified_at FROM users WHERE email=$1', [email]);
+    return this.email.issue(email,purpose,ip,this.email.subject(purpose === 'recover' ? user : undefined),
+      purpose === 'register' ? !user : !!user?.email_verified_at);
+  }
+  async emailStatus(user: User) {
+    const row = await this.db.one('SELECT email_verified_at FROM users WHERE id=$1',[user.id]);
+    return {available:this.email.enabled,verified:!!row?.email_verified_at,email:user.email};
+  }
+  async requestEmailVerification(user: User, ip: string) {
+    const row = await this.db.one('SELECT id,password_hash,email_verified_at FROM users WHERE id=$1',[user.id]);
+    if (row?.email_verified_at) return {ok:true,retryAfter:60};
+    return this.email.issue(user.email,'verify',ip,this.email.subject(row));
+  }
+  async verifyEmail(user: User, code: string) {
+    const verified = await this.db.transaction(async tx => {
+      const row = (await tx.query('SELECT id,password_hash FROM users WHERE id=$1 FOR UPDATE',[user.id])).rows[0];
+      if (!await this.email.consume(tx,user.email,'verify',code,this.email.subject(row))) return false;
+      await tx.query('UPDATE users SET email_verified_at=now() WHERE id=$1',[user.id]);
+      return true;
+    });
+    if (!verified) throw new BadRequestException('验证码不正确或已失效，请重新获取');
+    return {ok:true};
+  }
+  async recoverByEmail(email: string, code: string, password: string) {
+    const salt = randomBytes(16).toString('hex');
+    const passwordHash = salt+':'+((await derive(password,salt,64)) as Buffer).toString('hex');
+    const recovered = await this.db.transaction(async tx => {
+      const user = (await tx.query('SELECT id,password_hash,email_verified_at FROM users WHERE email=$1 FOR UPDATE',[email])).rows[0];
+      if (!user?.email_verified_at || !await this.email.consume(tx,email,'recover',code,this.email.subject(user))) return null;
+      await tx.query('UPDATE users SET password_hash=$2,recovery_hash=NULL WHERE id=$1',[user.id,passwordHash]);
+      await tx.query('DELETE FROM sessions WHERE user_id=$1',[user.id]);
+      await revokeAssistantAuthorization(tx,user.id);
+      return user.id;
+    });
+    if (!recovered) throw new BadRequestException('验证码不正确或已失效，请重新获取');
+    await this.revoke(recovered);
+    return {ok:true};
   }
   async login(email: string, password: string) {
     const user = await this.db.one("SELECT * FROM users WHERE email=$1", [
@@ -97,19 +155,23 @@ export class AuthService {
     const actual = (await derive(password, salt, 64)) as Buffer;
     if (!user || !timingSafeEqual(actual, Buffer.from(expected, "hex")))
       throw new UnauthorizedException("邮箱或密码不正确");
-    return {
+    const authenticated = {
       id: user.id,
       email: user.email,
       name: user.name,
       settings: user.settings,
     } as User;
+    this.authenticatedPasswords.set(authenticated,user.password_hash);
+    return authenticated;
   }
   async issue(user: User, reply: FastifyReply) {
     const token = randomBytes(32).toString("base64url");
-    await this.db.query(
-      "INSERT INTO sessions(token_hash,user_id,expires) VALUES($1,$2,$3)",
-      [hash(token), user.id, new Date(Date.now() + 7 * 86400000)],
-    );
+    await this.db.transaction(async tx => {
+      const current = (await tx.query('SELECT password_hash FROM users WHERE id=$1 FOR UPDATE',[user.id])).rows[0];
+      const authenticated = this.authenticatedPasswords.get(user);
+      if (!current || (authenticated && authenticated !== current.password_hash)) throw new UnauthorizedException('登录状态已变化，请使用当前密码重新登录');
+      await tx.query('INSERT INTO sessions(token_hash,user_id,expires) VALUES($1,$2,$3)',[hash(token),user.id,new Date(Date.now()+7*86400000)]);
+    });
     reply.setCookie("zelos_session", token, {
       path: "/",
       httpOnly: true,
@@ -132,13 +194,15 @@ export class AuthService {
     newPassword: string,
     reply: FastifyReply,
   ) {
-    await this.login(user.email, oldPassword);
+    const authenticated = await this.login(user.email, oldPassword);
     const salt = randomBytes(16).toString("hex");
     const passwordHash =
       salt +
       ":" +
       ((await derive(newPassword, salt, 64)) as Buffer).toString("hex");
     await this.db.transaction(async (tx) => {
+      const current = (await tx.query('SELECT password_hash FROM users WHERE id=$1 FOR UPDATE',[user.id])).rows[0];
+      if (!current || current.password_hash !== this.authenticatedPasswords.get(authenticated)) throw new UnauthorizedException('密码已变化，请使用当前密码重试');
       await tx.query("UPDATE users SET password_hash=$2 WHERE id=$1", [
         user.id,
         passwordHash,
@@ -147,6 +211,7 @@ export class AuthService {
       await revokeAssistantAuthorization(tx,user.id);
     });
     await this.revoke(user.id);
+    this.authenticatedPasswords.set(user,passwordHash);
     return this.issue(user, reply);
   }
   async logout(token: string | undefined, reply: FastifyReply) {

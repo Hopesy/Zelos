@@ -8,7 +8,14 @@ services:
       DATABASE_URL: postgresql://zelos:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/zelos
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a 32-byte base64 encryption key}
       WEB_ORIGINS: https://${ZELOS_DOMAIN:?Set the public domain}
-      ALLOW_REGISTRATION: "false"
+      # app has no published port; only the internal Caddy proxy exposes HTTP.
+      TRUST_PROXY: uniquelocal
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+      TENCENT_SES_SECRET_ID: ${TENCENT_SES_SECRET_ID:-}
+      TENCENT_SES_SECRET_KEY: ${TENCENT_SES_SECRET_KEY:-}
+      TENCENT_SES_REGION: ${TENCENT_SES_REGION:-ap-guangzhou}
+      TENCENT_SES_FROM: ${TENCENT_SES_FROM:-}
+      TENCENT_SES_TEMPLATE_ID: ${TENCENT_SES_TEMPLATE_ID:-}
       DOCKER_HOST: unix:///var/run/docker.sock
       SANDBOX_IMAGE: ${ZELOS_RUNTIME_IMAGE:?Set an immutable runtime image digest}
       AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-2}

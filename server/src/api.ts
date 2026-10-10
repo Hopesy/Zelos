@@ -54,6 +54,7 @@ const credentials = z.object({
 const account = credentials.extend({
   password: z.string().min(10).max(128),
   name: str(60).default("Zelos 用户"),
+  code: z.string().regex(/^\d{6}$/).optional(),
 });
 const project = z.object({
   version: z.number().int().min(0).optional(),
@@ -145,7 +146,7 @@ export class ApiController {
   ) {
     const v = parse(account, body);
     return this.auth.issue(
-      await this.auth.register(v.email, v.password, v.name),
+      await this.auth.register(v.email, v.password, v.name, v.code),
       reply,
     );
   }
@@ -158,6 +159,19 @@ export class ApiController {
   }
   @Get("auth/me") me(@Req() req: Request) {
     return req.user;
+  }
+  @Public() @Post('auth/email-code') emailCode(@Req() req: Request, @Body() body: unknown) {
+    const v = parse(z.object({email:credentials.shape.email,purpose:z.enum(['register','recover'])}),body);
+    return this.auth.requestEmailCode(v.email,v.purpose,req.ip);
+  }
+  @Public() @Post('auth/email-recover') recoverByEmail(@Body() body: unknown) {
+    const v = parse(z.object({email:credentials.shape.email,code:z.string().regex(/^\d{6}$/),password:account.shape.password}),body);
+    return this.auth.recoverByEmail(v.email,v.code,v.password);
+  }
+  @Get('auth/email') emailStatus(@Req() req: Request) { return this.auth.emailStatus(req.user); }
+  @Post('auth/email/verification-code') emailVerificationCode(@Req() req: Request) { return this.auth.requestEmailVerification(req.user,req.ip); }
+  @Post('auth/email/verify') verifyEmail(@Req() req: Request, @Body() body: unknown) {
+    return this.auth.verifyEmail(req.user,parse(z.object({code:z.string().regex(/^\d{6}$/)}),body).code);
   }
   @Post("tasks/:id/answer") answer(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
     const value = parse(z.object({ questionId: z.uuid(), answer: z.string().min(1).max(8000).refine(value => !!value.trim(), '答复不能为空') }), body);

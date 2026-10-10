@@ -1,0 +1,27 @@
+{
+  "backend": {
+    "command": "node --test --test-concurrency=1 test/auth-email.test.mjs test/auth-password-compat.test.mjs",
+    "passed": 15,
+    "failed": 0,
+    "log": "logs/auth-email-2026-10-10.log",
+    "coverage": ["SES request contract", "registration and email verification", "expiry and persistent wrong-attempt limits", "concurrent sends and one-time consumption", "resend and service restart", "legacy account verification", "password recovery", "old session and assistant grant revocation", "in-flight old-password login rejection", "send failure sanitization", "persistent send quotas", "current and pre-email backup restoration", "unconfigured production registration", "trusted proxy rate limits", "old password compatibility"]
+  },
+  "relatedRegression": {
+    "command": "node --test test/account-packages.test.mjs",
+    "passed": 10,
+    "failed": 0,
+    "note": "Executed in the initial combined regression; includes backup compatibility. Counts include nested tests."
+  },
+  "ui": {
+    "command": "node web/tests/auth-email-ui.mjs",
+    "passed": true,
+    "report": "web/qa/auth-email-2026-10-10/checks.json",
+    "screenshotsInspected": ["register-light.png", "register-narrow.png"]
+  },
+  "build": {"server": "passed", "web": "passed", "webTypecheckAfterFinalCleanup": "passed"},
+  "externalDelivery": {
+    "tested": false,
+    "reason": "No Tencent SES credentials, sender or approved template ID configured in the active backend environment.",
+    "boundary": "Only the SES SendEmail transport is replaced in backend tests; auth handlers, SQL, cryptography, cookies and backup run normally. UI uses isolated fixture responses."
+  }
+}
