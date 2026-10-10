@@ -11,12 +11,13 @@ export async function runtimeSourceHash() {
   const compatibility=await verifyPiRuntime();
   const hash = createHash('sha256');
   hash.update('zelos-runtime-source-v1\0');
-  async function visit(directory) {
+  async function visit(directory, ignored = new Set()) {
     const entries = await readdir(directory, { withFileTypes: true });
     entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     for (const entry of entries) {
+      if (ignored.has(entry.name)) continue;
       const path = join(directory, entry.name);
-      if (entry.isDirectory()) await visit(path);
+      if (entry.isDirectory()) await visit(path, ignored);
       else if (entry.isFile()) {
         const content = await readFile(path);
         hash.update(relative(root, path).replaceAll('\\', '/') + '\0' + content.length + '\0');
@@ -25,6 +26,11 @@ export async function runtimeSourceHash() {
     }
   }
   await visit(root);
+  // Native parser sources and Python requirements are real runtime build inputs.
+  const drawingSkill = new URL('../skills/terminal-strip/', import.meta.url);
+  await visit(fileURLToPath(new URL('scripts/cad_native/', drawingSkill)), new Set(['bin', 'obj']));
+  hash.update('terminal-requirements\0');
+  hash.update(await readFile(new URL('requirements.txt', drawingSkill)));
   for(const source of compatibility.workerSources){hash.update(source+'\0');hash.update(await readFile(new URL('../'+source,import.meta.url)));}
   return hash.digest('hex');
 }

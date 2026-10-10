@@ -441,7 +441,7 @@ export class ConversationBranchesService {
         }
         const task = (
           await tx.query(
-            "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path,permission_mode,workspace_id,model,thinking_level,model_provider,model_catalog) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,(SELECT model_catalog FROM tasks WHERE id=$13)) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids,permission_mode,workspace_id,model,model_provider,thinking_level",
+            "INSERT INTO tasks(id,owner_id,project_id,title,prompt,file_ids,session_path,permission_mode,workspace_id,model,thinking_level,model_provider,model_catalog,scene_context) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,(SELECT model_catalog FROM tasks WHERE id=$13),(SELECT scene_context FROM tasks WHERE id=$13)) RETURNING id,owner_id,project_id,title,prompt,status,created,updated,file_ids,permission_mode,workspace_id,model,model_provider,thinking_level,scene_context",
             [
               childId,
               owner,

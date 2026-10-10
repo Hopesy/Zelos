@@ -15,11 +15,14 @@ export function localSkillExpander(skills: Skill[], bodies: Map<string, string>)
     if (!skill) return text;
     const body = bodies.get(skill.name);
     if (body === undefined) throw Error("本次运行缺少技能快照：" + skill.name);
-    const block = `<skill name="${skill.name}" location="${escapeAttribute(skill.filePath)}">\nReferences are relative to ${skill.baseDir}.\n\n${stripFrontmatter(body).trim()}\n</skill>`;
+    const block = skillPrompt(skill, body);
     return match[2]?.trim() ? `${block}\n\n${match[2].trim()}` : block;
   };
 }
 const escapeAttribute = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+export function skillPrompt(skill: Pick<Skill, 'name' | 'filePath' | 'baseDir'>, body: string) {
+  return `<skill name="${escapeAttribute(skill.name)}" location="${escapeAttribute(skill.filePath)}">\nReferences are relative to ${skill.baseDir}.\n\n${stripFrontmatter(body).trim()}\n</skill>`;
+}
 
 /** Public Pi extension hooks cover prompt, steer and followUp consistently. */
 export function localSkillExtension(cwd: string, expand: (text: string) => string): Extension {

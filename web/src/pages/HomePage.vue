@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
+import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from "vue";
+import { useRoute, useRouter } from 'vue-router';
 import { useZelos } from "@/stores/zelos";
 import { api } from "@/lib/api";
 import Composer from "@/components/Composer.vue";
@@ -13,6 +14,7 @@ import { skillCatalog } from "@/catalog/plugins";
 import type { TaskScene, SceneTemplate, SceneMode } from "@/lib/task-scenes";
 const zelos = useZelos(),
   composer = ref<InstanceType<typeof Composer> | null>(null);
+const route = useRoute(), router = useRouter();
 const catalog = ref<TaskScene[]>([]),
   loading = ref(true),
   error = ref(""),
@@ -75,11 +77,11 @@ async function loadRelated() {
   }
   relatedLoading.value = true;
   try {
-    const value = await api<Record<string, string[]>>("/task-scenes/skills");
+    const value = await api<Record<string, string[]>>("/task-scenes/skills" + (zelos.composerWorkspaceId ? '?workspaceId=' + encodeURIComponent(zelos.composerWorkspaceId) : ''));
     if (alive && request === relatedRequest) related.value = value;
   } catch {
     if (alive && request === relatedRequest)
-      relatedError.value = "暂时无法读取插件状态";
+      relatedError.value = "暂时无法确认当前空间的技能状态";
   } finally {
     if (alive && request === relatedRequest) relatedLoading.value = false;
   }
@@ -88,7 +90,23 @@ function select(scene?: TaskScene) {
   if (busy.value) return;
   preview.value = "";
   selected.value[mode.value] = scene?.id || "";
+  if (scene?.requiredSkills?.length && !composer.value?.getPrompt().trim() && scene.templates[0]) apply(scene.templates[0]);
 }
+function adoptScene(scene: TaskScene) {
+  zelos.settings.scene = scene.mode;
+  selected.value[scene.mode] = scene.id;
+  templates.value[scene.id] = scene.templates[0]?.id || '';
+  preview.value = '';
+}
+watch([() => route.query.scene, catalog], async () => {
+  const scene = catalog.value.find(item => item.id === route.query.scene);
+  if (!scene || busy.value) return;
+  adoptScene(scene);
+  await nextTick();
+  if (scene.templates[0]) apply(scene.templates[0]);
+  const { scene: _scene, ...query } = route.query;
+  await router.replace({ path: '/', query });
+});
 function apply(template: SceneTemplate) {
   if (!current.value || busy.value) return;
   preview.value = "";
@@ -116,6 +134,7 @@ function tabs(event: KeyboardEvent) {
     [next]?.focus();
 }
 const labels: Record<string, string> = {
+  "terminal-strip": "端子排识别",
   "financial-analysis": "金融分析",
   "investment-banking": "投资银行",
   "equity-research": "证券研究",
@@ -154,6 +173,7 @@ watch(
     zelos.accountEpoch,
     zelos.userSkills.map((skill) => `${skill.name}:${skill.enabled}`).join("|"),
     zelos.settingsOpen,
+    zelos.composerWorkspaceId,
   ],
   () => void loadRelated(),
   { immediate: true },
@@ -237,6 +257,7 @@ onBeforeUnmount(() => {
             :scene-selection="selection"
             :template-preview="preview"
             @clear-scene="select()"
+            @select-scene="adoptScene"
             @clear-preview="preview = ''"
             @busy-change="busy = $event"
           />
@@ -244,21 +265,22 @@ onBeforeUnmount(() => {
             <Popover
               ><PopoverTrigger as-child
                 ><button type="button" aria-label="查看场景关联插件">
-                  <Icon name="Blocks" :size="12" />相关插件<Icon
+                  <Icon name="Blocks" :size="12" />场景能力<Icon
                     name="ChevronDown"
                     :size="11"
                   /></button
               ></PopoverTrigger>
               <PopoverContent side="bottom" align="start" class="scene-plugins"
-                ><b>{{ current.name }} · 相关插件</b>
-                <p>{{ current.skills.map(skillName).join("、") }}</p>
+                ><b>{{ current.name }} · 场景能力</b>
+                <p v-if="current.requiredSkills?.length">自动加载：{{ current.requiredSkills.map(skillName).join('、') }} · 应用内置</p>
+                <p v-if="current.skills.some(skill => !current?.requiredSkills?.includes(skill))">推荐技能：{{ current.skills.filter(skill => !current?.requiredSkills?.includes(skill)).map(skillName).join("、") }}</p>
                 <p v-if="relatedLoading" role="status">正在读取已启用插件…</p>
                 <p v-else-if="relatedError">
                   {{ relatedError }}
                   <button type="button" @click="loadRelated">重试</button>
                 </p>
                 <p v-else-if="available.length" class="scene-plugin-ready">
-                  本次可用：{{ available.join("、") }}
+                  当前已发现：{{ available.map(skillName).join("、") }}
                 </p>
                 <p v-else>
                   {{
@@ -268,13 +290,15 @@ onBeforeUnmount(() => {
                   }}
                 </p>
                 <p class="scene-plugins-note">
-                  已启用的相关技能会随任务使用。文件、模型与外部服务能力以当前空间配置为准。
+                  必需技能随场景自动加载，推荐技能按需使用。执行环境和文件在任务开始时检查。
                 </p>
               </PopoverContent></Popover
             >
             <span>{{
-              available.length
-                ? `${available.length} 个已启用`
+              current.requiredSkills?.length
+                ? '内置技能自动加载'
+                : available.length
+                ? `${available.length} 个已发现`
                 : "使用当前空间可用能力"
             }}</span>
           </div>

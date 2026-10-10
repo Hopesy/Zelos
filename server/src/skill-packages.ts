@@ -18,6 +18,7 @@ import { loadSkills, loadSkillsFromDir, type Skill } from "@earendil-works/pi-co
 import type { DiscoveredSkill } from './workspace-skill-snapshot.js';
 import { validateDiscoveredSkill } from './workspace-skill-snapshot.js';
 import { resourceSource } from './workspace-resources.js';
+import { builtinSkill, builtinSkillNames } from './builtin-skills.js';
 import { z } from "zod";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
@@ -128,14 +129,25 @@ export class SkillPackagesService {
     if (!row) throw new NotFoundException("技能不存在");
     return row;
   }
-  async forTask(owner: string, root: string, _runId: string, discovered: DiscoveredSkill[] = []) {
+  async forTask(owner: string, root: string, _runId: string, discovered: DiscoveredSkill[] = [], required: string[] = []) {
     const rows = await this.db.rows(
       "SELECT name,package_files FROM skills WHERE owner_id=$1 AND enabled=true AND package_files <> '[]'::jsonb ORDER BY created LIMIT 30",
       [owner],
     );
     const skills: Skill[] = [];
-    const bundles: { name: string; files: PackageFile[]; checksum: string; entryPath?: string; sourcePath?: string }[] = [];
+    const bundles: { name: string; files: PackageFile[]; checksum: string; entryPath?: string; sourcePath?: string; builtin?: boolean }[] = [];
     const diagnostics: { type: 'warning'; path: string; message: string; severity: 'warning' }[] = [];
+    // A native scene uses its tested application bundle. Same-name user packages
+    // remain untouched and retain their normal precedence outside this scene.
+    for (const name of new Set(required)) {
+      if (!(builtinSkillNames as readonly string[]).includes(name)) continue;
+      const bundle = await builtinSkill(name).catch((error: Error) => { throw Error(`场景必需技能 ${name} 加载失败：${error.message}`); });
+      const checksum = skillChecksum(bundle.files), dir = await workspacePath(root, `input/skills/${checksum}/${name}`);
+      await mkdir(dir, { recursive: true }); await materializeFiles(dir, bundle.files);
+      const loaded = loadSkillsFromDir({ dir, source: 'zelos' });
+      if (loaded.skills.length !== 1 || loaded.skills[0]?.name !== name || loaded.diagnostics.length) throw Error(`场景必需技能 ${name} 无效`);
+      skills.push(loaded.skills[0]); bundles.push({ ...bundle, checksum, builtin: true });
+    }
     // Pi ranks configured/project/user filesystem resources before packages.
     for (const source of discovered) {
       validateDiscoveredSkill(source);
@@ -157,6 +169,9 @@ export class SkillPackagesService {
       await materializeFiles(dir, row.package_files);
       skills.push(...loadSkillsFromDir({ dir, source: "user" }).skills);
       bundles.push({ name: row.name, files: row.package_files, checksum });
+    }
+    for (const name of required) {
+      if (!skills.some(skill => skill.name === name)) throw Error(`场景必需技能 ${name} 加载失败：请先安装或启用该技能`);
     }
     return {
       skills,

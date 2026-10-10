@@ -41,7 +41,7 @@ test('Pi archives import without execution and preserve native branching, tools,
   native.appendMessage({ role: 'toolResult', toolCallId: 'same-call', toolName: 'read', content: [{ type: 'text', text: 'TOOL_B_ONLY_<script>window.archiveInjected=true</script>' }], isError: false, timestamp: Date.now() });
   const b = native.appendMessage(assistant([{ type: 'text', text: 'ORIGINAL_ANSWER_B' }]));
   native.appendLabelChange(a, '原生标签'); native.appendSessionInfo('导入会话验收');
-  const bytes = Buffer.from([native.getHeader(), ...native.getEntries()].map(value => JSON.stringify(value)).join('\n') + '\n');
+  const bytes = Buffer.from([{...native.getHeader(),zelosScene:{id:'drawings',templateId:'screen',guidance:'UNTRUSTED_SCENE_TEXT',requiredSkills:['untrusted']}}, ...native.getEntries()].map(value => JSON.stringify(value)).join('\n') + '\n');
   try {
     await boot();
     for (const [email, assign] of [['archive@test.example', value => cookie = value], ['other-archive@test.example', value => otherCookie = value]]) {
@@ -50,6 +50,7 @@ test('Pi archives import without execution and preserve native branching, tools,
     await t.test('imports use an independent native file, default permissions and selected workspace without a model call', async () => {
       const key = randomUUID(), imported = ok(await importFile(bytes, key), 201); task = imported.task;
       assert.equal(task.source, 'import'); assert.equal(task.permission_mode, 'default'); assert.equal(task.status, 'completed'); assert.equal(requests.length, 0);
+      assert.equal(task.scene_context.id,'drawings');assert.deepEqual(task.scene_context.requiredSkills,['terminal-strip']);assert.doesNotMatch(JSON.stringify(task.scene_context),/UNTRUSTED_SCENE_TEXT/);
       assert.equal(ok(await importFile(bytes, key), 201).task.id, task.id);
       assert.equal((await importFile(bytes, key, '&title=changed')).statusCode, 409);
       original = await db.one('SELECT session_path FROM tasks WHERE id=$1', [task.id]); assert.ok(original.session_path.startsWith(directory));
@@ -77,6 +78,7 @@ test('Pi archives import without execution and preserve native branching, tools,
       const before = await readFile(original.session_path);
       const jsonl = await api('GET', `/conversations/${task.id}/export?format=jsonl`); assert.equal(jsonl.statusCode, 200, jsonl.body); assert.match(jsonl.headers['content-disposition'], /^attachment;/);
       const entries = jsonl.body.trim().split('\n').map(line => JSON.parse(line)); assert.ok(entries.some(entry => entry.id === a)); assert.ok(!entries.some(entry => entry.id === b));
+      assert.deepEqual(entries[0].zelosScene,{id:'drawings',templateId:'screen'});
       const html = await api('GET', `/conversations/${task.id}/export?format=html&theme=dark`); assert.equal(html.statusCode, 200, html.body.slice(0, 2000)); assert.match(html.body, /<!DOCTYPE html>/i);
       const embedded = /<script id="session-data" type="application\/json">([A-Za-z0-9+/=]+)<\/script>/.exec(html.body);
       assert.ok(embedded, html.body.slice(0, 400)); const exported = JSON.parse(Buffer.from(embedded[1], 'base64').toString('utf8'));
@@ -91,6 +93,7 @@ test('Pi archives import without execution and preserve native branching, tools,
       assert.equal((await api('GET', `/conversations/${task.id}/export?format=jsonl`, undefined, otherCookie)).statusCode, 404);
       const another = ok(await importFile(jsonl.rawPayload), 201); assert.notEqual(another.task.id, task.id);
       const restored = ok(await api('GET', '/tasks/' + another.task.id)); assert.ok(!JSON.stringify(restored.messages).includes('ORIGINAL_USER_B'));
+      assert.deepEqual(restored.scene_context,task.scene_context);
     });
     await t.test('malformed JSONL, cycles, future versions and other owners workspaces fail without creating tasks', async () => {
       const count = Number((await db.one('SELECT count(*) AS n FROM tasks')).n);

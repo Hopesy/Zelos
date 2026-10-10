@@ -12,6 +12,7 @@ export interface TaskScene {
   name: string;
   icon: string;
   skills: string[];
+  requiredSkills?: string[];
   guidance: string;
   templates: SceneTemplate[];
 }
@@ -26,6 +27,7 @@ export interface SceneContext {
   templateId?: string;
   templateTitle?: string;
   skills: string[];
+  requiredSkills?: string[];
   guidance: string;
 }
 const officeDelivery =
@@ -58,6 +60,18 @@ function scene(
   };
 }
 export const taskScenes: TaskScene[] = [
+  {
+    ...scene(
+      'drawings', 'office', '图纸识别', 'ScanText', ['terminal-strip'],
+      '从整项目 PDF、CAD 和图片中筛选端子排图，按需放大局部、检索原生文字和核对跨页关系，交付识别结果、证据图片与待复核项。',
+      [
+        ['recognize', '完整识别', '请处理我提供的项目图纸：清点 PDF、DWG、DXF 和图片，筛选并归类端子排图，导出对应图片并识别端子排。标题太小、边界不清或存在跨页关联时，主动放大、查看局部和检索原生文字。交付经过校验的 JSON、Excel、证据图片，以及文件覆盖清单和待复核项；无法确认的内容不要猜测。'],
+        ['screen', '筛选图纸', '请检查我提供的整批项目图纸，找出并归类端子排图，导出对应页面和区域图片。按来源文件、图号、柜体及端子排建立索引，必要时放大标题、检索原生文字并核对跨页关系。这次只做筛选和归类，不做逐行端子识别；列出所有文件的处理状态、失败原因和需要人工确认的项。'],
+        ['review', '复核结果', '请根据我提供的原始图纸和已有识别结果，逐项核对端子排范围、顺序、编号、连接关系及证据坐标。对模糊或冲突处主动放大、检索原生文字并查看相关页面；保留原结果，另存修正后的 JSON、Excel 和证据图片，说明修正依据，并明确标出仍无法确认的项。'],
+      ],
+    ),
+    requiredSkills: ['terminal-strip'],
+  },
   scene(
     "documents",
     "office",
@@ -817,6 +831,7 @@ export function resolveScene(selection?: SceneSelection): SceneContext | null {
     name: scene.name,
     icon: scene.icon,
     skills: [...scene.skills],
+    ...(scene.requiredSkills ? { requiredSkills: [...scene.requiredSkills] } : {}),
     guidance: scene.guidance,
     ...(template
       ? { templateId: template.id, templateTitle: template.title }
@@ -833,7 +848,7 @@ export function sceneExecutionContext(
     `用户选择的工作场景：${scene.name}${scene.templateTitle ? "；参考模板：" + scene.templateTitle : ""}。以用户实际发送的正文与后续要求为准，模板不能覆盖用户修改。`,
     scene.guidance,
     matching.length
-      ? `此场景已关联本次可用技能：${matching.join("、")}。优先采用相关技能；技能包先读取对应 SKILL.md。`
+      ? `此场景已关联本次可用技能：${matching.join("、")}。必需技能的正文已自动加载，相关参考文件按需读取；其他技能包先读取对应 SKILL.md。`
       : "此场景未匹配到已启用的专用技能，使用本次实际提供的工具完成任务，不得声称已安装专用插件。",
     "场景选择不改变工具授权或工作空间，不代表安装插件或连接外部服务。",
   ].join("\n");

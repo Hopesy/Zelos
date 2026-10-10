@@ -9,6 +9,9 @@ import {
 } from "vue";
 import { useResizeObserver } from "@vueuse/core";
 import type { TaskScene, SceneTemplate } from "@/lib/task-scenes";
+import { useZelos } from '@/stores/zelos';
+import SceneFavoriteButton from './SceneFavoriteButton.vue';
+const zelos = useZelos(), onlyFavorites = ref(false);
 const props = defineProps<{
   scenes: TaskScene[];
   selected?: TaskScene;
@@ -19,6 +22,9 @@ const emit = defineEmits<{
   preview: [text: string];
   apply: [template: SceneTemplate];
 }>();
+const visibleScenes = computed(() => props.scenes.filter(scene => !onlyFavorites.value || zelos.sceneFavorites.includes(scene.id))
+  .sort((a,b) => Number(zelos.sceneFavorites.includes(b.id)) - Number(zelos.sceneFavorites.includes(a.id))));
+watch(() => zelos.accountEpoch, () => { onlyFavorites.value = false; });
 const track = ref<HTMLElement | null>(null),
   left = ref(false),
   right = ref(false);
@@ -73,7 +79,7 @@ watch(contentKey, async () => {
   measure();
 });
 watch(
-  () => props.scenes,
+  visibleScenes,
   async () => {
     await nextTick();
     measure();
@@ -96,8 +102,12 @@ onBeforeUnmount(() => { if (measureFrame !== undefined) cancelAnimationFrame(mea
         :disabled="disabled"
         @click="emit('select', undefined)"
       >
-        <Icon name="ArrowLeft" :size="13" />全部场景</button
+        <Icon name="ArrowLeft" :size="13" />{{ onlyFavorites ? '我的收藏' : '全部场景' }}</button
       ><span>选择任务模板，或直接描述你的需求</span>
+      <SceneFavoriteButton :scene="selected" :disabled="disabled" class="selected-favorite" />
+    </div>
+    <div v-else class="scene-favorites-filter">
+      <button type="button" :aria-pressed="onlyFavorites" :disabled="disabled" @click="onlyFavorites = !onlyFavorites"><Icon name="Star" :size="13" />我的收藏</button>
     </div>
     <div
       class="scene-scroll"
@@ -147,15 +157,16 @@ onBeforeUnmount(() => { if (measureFrame !== undefined) cancelAnimationFrame(mea
         </template>
         <template v-else>
           <button
-            v-for="scene in scenes"
+            v-for="scene in visibleScenes"
             :key="scene.id"
             class="suggestion-chip"
             type="button"
             :disabled="disabled"
             @click="emit('select', scene)"
           >
-            <Icon :name="scene.icon" :size="16" />{{ scene.name }}
+            <Icon :name="scene.icon" :size="16" />{{ scene.name }}<Icon v-if="zelos.sceneFavorites.includes(scene.id)" name="Star" :size="11" class="favorite-indicator" />
           </button>
+          <p v-if="!visibleScenes.length" class="scene-favorites-empty">当前分类暂无收藏，选择场景后点击星标即可收藏。</p>
         </template>
       </div>
       <button
@@ -175,6 +186,12 @@ onBeforeUnmount(() => { if (measureFrame !== undefined) cancelAnimationFrame(mea
   min-width: 0;
   margin-bottom: 12px;
 }
+.scene-suggestions-heading .selected-favorite { margin-left: auto; }
+.scene-favorites-filter { display: flex; justify-content: flex-end; margin-bottom: 5px; }
+.scene-favorites-filter button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 6px; color: var(--wb-tertiary); font-size: 11px; }
+.scene-favorites-filter button[aria-pressed="true"], .scene-favorites-filter button:hover { color: var(--wb-text); background: var(--wb-panel); }
+.favorite-indicator { fill: currentColor; color: var(--wb-primary); }
+.scene-favorites-empty { font-size: 12px; color: var(--wb-tertiary); padding: 8px 2px; }
 .scene-suggestions-heading {
   display: flex;
   align-items: center;

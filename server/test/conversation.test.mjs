@@ -43,6 +43,8 @@ test('durable user questions and native conversation branches',{timeout:90000},a
     });
     await t.test('editing a legacy task forks, copies task-owned files and does not alter original history',async()=>{
       const original=await start('ORIGINAL_FIRST');await api('POST',`/tasks/${original.id}/messages`,{prompt:'ORIGINAL_SECOND',fileIds:[]});await wait(original.id);
+      const scene=(await import('../dist/task-scenes.js')).resolveScene({id:'drawings'});
+      await app.get(Database).query('UPDATE tasks SET scene_context=$2 WHERE id=$1',[original.id,JSON.stringify(scene)]);
       // New tasks share their selected workspace; this case exercises pre-workspace task-owned folders.
       await app.get(Database).query('UPDATE tasks SET workspace_id=NULL WHERE id=$1',[original.id]);
       const root=join(dir,'workspaces',owner.data.id,original.id);await mkdir(join(root,'environment'),{recursive:true});await writeFile(join(root,'environment','proof.txt'),'current-file');
@@ -52,6 +54,7 @@ test('durable user questions and native conversation branches',{timeout:90000},a
       assert.equal((await api('POST',`/tasks/${original.id}/conversation/fork`,value,other.cookie)).status,404);
       const [a,b]=await Promise.all([api('POST',`/tasks/${original.id}/conversation/fork`,value),api('POST',`/tasks/${original.id}/conversation/fork`,value)]);assert.equal(a.status,201,JSON.stringify(a.data));assert.equal(a.data.id,b.data.id);
       const done=await wait(a.data.id);assert.equal(done.status,'completed',done.error);assert.equal(await readFile(join(dir,'workspaces',owner.data.id,done.id,'environment','proof.txt'),'utf8'),'current-file');
+      assert.deepEqual(done.scene_context,scene);
       const seen=requests.find(r=>JSON.stringify(r.messages.at(-1)).includes('EDITED_FIRST'));assert.ok(seen);assert.ok(!JSON.stringify(seen.messages).includes('ORIGINAL_SECOND'));assert.ok(!JSON.stringify(seen.messages).includes('ORIGINAL_FIRST'));
       assert.deepEqual((await api('GET','/tasks/'+original.id)).data.messages,before.data.messages);
       assert.equal((await api('GET',`/tasks/${original.id}/conversation`)).data.branches.length,1);

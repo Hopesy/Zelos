@@ -4,6 +4,7 @@ import { appendTemplate } from "@/lib/task-scenes";
 const props = defineProps<{
   modelValue: string;
   preview?: string;
+  replacePreview?: boolean;
   placeholder: string;
   disabled?: boolean;
   readonly?: boolean;
@@ -17,11 +18,11 @@ const emit = defineEmits<{
 const input = ref<HTMLTextAreaElement | null>(null);
 const previewText = computed(() =>
   props.preview
-    ? appendTemplate(props.modelValue, props.preview)
+    ? appendTemplate(props.replacePreview ? '' : props.modelValue, props.preview)
     : props.modelValue,
 );
 const previewSuffix = computed(() =>
-  previewText.value.slice(props.modelValue.length),
+  previewText.value.slice(props.replacePreview ? 0 : props.modelValue.length),
 );
 async function edit() {
   emit("dismissPreview");
@@ -63,7 +64,7 @@ defineExpose({ focus: () => input.value?.focus() });
       aria-label="模板预览，尚未填入草稿"
       @click="edit"
     >
-      <span>{{ modelValue }}</span
+      <span>{{ replacePreview ? '' : modelValue }}</span
       ><span class="preview-text">{{ previewSuffix }}</span>
     </div>
   </div>

@@ -402,7 +402,7 @@ async function send(
   prompt: string,
   fileIds: string[] = [],
   done: (success: boolean) => void = () => {},
-  options?: { permissionMode: import("@/stores/zelos").PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string },
+  options?: { permissionMode: import("@/stores/zelos").PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string; scene?: import('@/lib/task-scenes').SceneSelection },
 ) {
   if (!task.value || pending.value || cancelling.value || (!props.assistant && canPause.value && task.value.status !== 'running')) {
     done(false);
@@ -419,6 +419,7 @@ async function send(
       accepted = true; inputSubmission = undefined;
       if (!running.value) await load(true);
     } else if (task.value.status === 'running') {
+      if (options?.scene) throw Error('请等待当前执行结束后再切换场景');
       const mode = options?.inputMode || 'steer', taskId = task.value.id;
       if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || inputSubmission.mode !== mode || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds))
         inputSubmission = { taskId, prompt, mode, fileIds: [...fileIds], key: crypto.randomUUID() };
@@ -427,7 +428,7 @@ async function send(
       inputSubmission = undefined;
     } else {
       await post(`/tasks/${task.value.id}/messages`, {
-        prompt, fileIds, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel, extensionCommand: options?.extensionCommand,
+        prompt, fileIds, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel, extensionCommand: options?.extensionCommand, scene: options?.scene,
       });
       accepted = true;
       await load(true);

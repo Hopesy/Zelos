@@ -79,7 +79,7 @@ import { cloudShellTool } from './cloud-shell-tool.js';
 import { McpService } from "./mcp.js";
 import { localToolNames } from "./local-document-tools.js";
 import { localSkillExtension } from "./local-skills.js";
-import { sceneExecutionContext, matchingSceneSkills } from './task-scenes.js';
+import { matchingSceneSkills } from './task-scenes.js';
 import { randomUUID } from "node:crypto";
 import {checkPluginToolNames} from './plugin-tools.js';
 import {runtimeShell} from './execution-identity.js';
@@ -145,7 +145,7 @@ export class AgentService implements OnModuleDestroy {
     const prepared=await this.resources.prepare(task,operationId,signal,false,undefined,snapshot);
     const resources:Partial<ResourceLoader>={getSkills:()=>prepared.nativeSkills,getPrompts:()=>({prompts:snapshot.prompts,diagnostics:[]}),getAgentsFiles:()=>({agentsFiles:snapshot.agentsFiles}),
       getSystemPrompt:()=>snapshot.systemPrompt?.content||'你是 Zelos，帮助用户完成工作。默认使用中文，准确说明实际完成的操作。',getSystemPromptSource:()=>snapshot.systemPrompt?{path:snapshot.systemPrompt.path}:undefined,
-      getAppendSystemPrompt:()=>[...(snapshot.appendSystemPrompt?[snapshot.appendSystemPrompt.content]:[]),...prepared.skills.map(skill=>`技能 ${skill.name}:\n${skill.instructions}`)]};
+      getAppendSystemPrompt:()=>[prepared.scenePrompt,...(snapshot.appendSystemPrompt?[snapshot.appendSystemPrompt.content]:[]),...prepared.skills.map(skill=>`技能 ${skill.name}:\n${skill.instructions}`)]};
     if(runtime&&(harness.httpProxy||harness.httpIdleTimeoutMs!==undefined))for(const provider of runtime.getProviders())runtime.registerNativeProvider(accountProviderBoundary(provider,harness));
     const packages=task.workspace_id||task.assistant_id?await this.pluginPackages.enabled(task):[];
     if(!packages.length||task.permission_mode==='plan'||isAssistantMain(task))return {extensions:[],harness,resources,notify:async()=>{},close:async()=>{}};
@@ -389,7 +389,7 @@ export class AgentService implements OnModuleDestroy {
       getSystemPromptSource: () => resources.systemPrompt ? { path: resources.systemPrompt.path } : undefined,
       // SYSTEM replaces the default persona; execution routing and host tool
       // instructions remain attached independently of the user's prompt file.
-      getAppendSystemPrompt: () => [systemPrompt,...skills.map(s=>`技能 ${s.name}:\n${s.instructions}`),
+      getAppendSystemPrompt: () => [systemPrompt,preparedResources.scenePrompt,...skills.map(s=>`技能 ${s.name}:\n${s.instructions}`),
         ...(resources.appendSystemPrompt ? [resources.appendSystemPrompt.content] : [])],
       getAppendSystemPromptSources: () => resources.appendSystemPrompt ? [{ path: resources.appendSystemPrompt.path }] : [],
       // Portable discovery is materialized in resourcesDiscovered before Pi
@@ -668,7 +668,6 @@ export class AgentService implements OnModuleDestroy {
     }
     if (task.scene_context) {
       const enabledNames = [...skills, ...nativeSkills.skills].map(skill => skill.name);
-      systemPrompt += '\n\n' + sceneExecutionContext(task.scene_context, enabledNames);
       await emit('scene_ready', { id: task.scene_context.id, name: task.scene_context.name,
         templateTitle: task.scene_context.templateTitle, skills: matchingSceneSkills(task.scene_context, enabledNames) });
     }

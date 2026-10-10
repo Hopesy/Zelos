@@ -29,6 +29,8 @@ import { SchedulesService } from "./schedules.js";
 import { agentPolicySchema, modelOptionsSchema, thinkingLevelSchema } from "./agent-policy.js";
 import { taskScenes, matchingSceneSkills } from './task-scenes.js';
 import {AgentService} from './agent.js';
+import { AgentResources } from './agent-resources.js';
+import { builtinSkillNames } from './builtin-skills.js';
 
 const str = (max = 200) => z.string().trim().min(1).max(max);
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -132,6 +134,7 @@ export class ApiController {
     @Inject(TasksService) private tasks: TasksService,
     @Inject(SchedulesService) private schedules: SchedulesService,
     @Inject(AgentService) private agent:AgentService,
+    @Inject(AgentResources) private resources: AgentResources,
   ) {}
   @Public() @Get("health") async health() {
     await this.db.query("SELECT 1");
@@ -311,9 +314,24 @@ export class ApiController {
     return this.projects.remove(req.user.id, id);
   }
   @Public() @Get('task-scenes') taskScenes() { return taskScenes; }
-  @Get('task-scenes/skills') async sceneSkills(@Req() req: Request) {
+  @Patch('task-scenes/:id/favorite') async favoriteScene(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    const { favorite } = parse(z.object({ favorite: z.boolean() }).strict(), body);
+    if (!taskScenes.some(scene => scene.id === id)) throw new BadRequestException('场景已不可用，请刷新后重试');
+    return this.db.transaction(async tx => {
+      const row = (await tx.query('SELECT settings FROM users WHERE id=$1 FOR UPDATE', [req.user.id])).rows[0];
+      const stored = Array.isArray(row.settings.sceneFavorites) ? row.settings.sceneFavorites : [];
+      const selected = new Set<string>(stored.filter((value: unknown) => taskScenes.some(scene => scene.id === value)));
+      if (favorite) selected.add(id); else selected.delete(id);
+      const favorites = [...selected];
+      await tx.query("UPDATE users SET settings=jsonb_set(settings,'{sceneFavorites}',$2::jsonb) WHERE id=$1", [req.user.id, JSON.stringify(favorites)]);
+      return { favorites };
+    });
+  }
+  @Get('task-scenes/skills') async sceneSkills(@Req() req: Request, @Query('workspaceId') workspaceId?: string) {
     const rows = await this.db.rows('SELECT name FROM skills WHERE owner_id=$1 AND enabled=true', [req.user.id]);
-    return Object.fromEntries(taskScenes.map(scene => [scene.id, matchingSceneSkills(scene, rows.map(row => row.name))]));
+    const workspace = workspaceId ? await this.resources.snapshot({ id: randomUUID(), owner_id: req.user.id, workspace_id: parse(z.uuid(), workspaceId) }, 'scene-preview') : null;
+    const names = [...new Set([...rows.map(row => row.name), ...(workspace?.metadata.skills.map(skill => skill.name) || [])])];
+    return Object.fromEntries(taskScenes.map(scene => [scene.id, matchingSceneSkills(scene, [...new Set([...names, ...(scene.requiredSkills || []).filter(name => (builtinSkillNames as readonly string[]).includes(name))])])]));
   }
   @Get("tasks") listTasks(@Req() req: Request) {
     return this.tasks.list(req.user.id);
@@ -336,7 +354,7 @@ export class ApiController {
     @Body() body: unknown,
   ) {
     const v = parse(task, body);
-    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode, v.model, v.thinkingLevel, v.extensionCommand);
+    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode, v.model, v.thinkingLevel, v.extensionCommand, v.scene);
   }
   @Patch('tasks/:id/thinking') setTaskThinking(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
     return this.tasks.setThinking(req.user.id, id, parse(z.object({ thinkingLevel: thinkingLevelSchema }).strict(), body).thinkingLevel);

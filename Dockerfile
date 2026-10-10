@@ -9,6 +9,7 @@ WORKDIR /build/server
 COPY server/package*.json ./
 RUN npm ci
 COPY server/ ./
+COPY skills/ /build/skills/
 RUN npm run build && npm prune --omit=dev
 
 FROM docker:29-cli AS docker-cli

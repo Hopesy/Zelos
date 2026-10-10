@@ -58,8 +58,8 @@ export class ExtensionSessionActions implements OnApplicationBootstrap {
         await tx.query("UPDATE tasks SET status='running',updated=now() WHERE id=$1",[row.id]);return {...row,preserve:row,agent_state:{}};
       }
       await requireActiveWorkspace(tx,source.owner_id,source.workspace_id);
-      const row=(await tx.query(`INSERT INTO tasks(id,owner_id,project_id,workspace_id,title,prompt,status,permission_mode,model,thinking_level,model_provider,model_catalog)
-        VALUES($1,$2,$3,$4,$5,'','running',$6,$7,$8,$9,(SELECT model_catalog FROM tasks WHERE id=$10)) RETURNING *`,[randomUUID(),source.owner_id,source.project_id,source.workspace_id,request.kind==='fork'?source.title+' · 分支':'新会话',source.permission_mode,source.model,source.thinking_level,source.model_provider||null,source.id])).rows[0];
+      const row=(await tx.query(`INSERT INTO tasks(id,owner_id,project_id,workspace_id,title,prompt,status,permission_mode,model,thinking_level,model_provider,model_catalog,scene_context)
+        VALUES($1,$2,$3,$4,$5,'','running',$6,$7,$8,$9,(SELECT model_catalog FROM tasks WHERE id=$10),$11) RETURNING *`,[randomUUID(),source.owner_id,source.project_id,source.workspace_id,request.kind==='fork'?source.title+' · 分支':'新会话',source.permission_mode,source.model,source.thinking_level,source.model_provider||null,source.id,request.kind==='fork'&&source.scene_context?JSON.stringify(source.scene_context):null])).rows[0];
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'extension_session_created',$2)",[row.id,JSON.stringify({sourceId:source.id,kind:request.kind})]);return row;
     });
     let entered=false;

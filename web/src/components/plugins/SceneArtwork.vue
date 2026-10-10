@@ -6,7 +6,16 @@ defineProps<{ scene: string }>();
   <span class="scene-artwork" aria-hidden="true">
     <svg viewBox="0 0 340 132" fill="none" class="scene-artwork-svg">
       <path class="art-grid" d="M28 36H312M28 96H312M74 10V122M266 10V122" />
-      <g v-if="scene === 'development'" class="art-main">
+      <g v-if="scene === 'drawings'" class="art-main">
+        <rect class="art-paper" x="58" y="16" width="220" height="108" rx="6" />
+        <path class="art-line" d="M73 30H259M73 112H259M204 97H264V118H204Z" />
+        <rect class="art-soft" x="146" y="40" width="48" height="55" rx="3" />
+        <path class="art-accent-stroke" d="M153 40V95M187 40V95M153 50H187M153 62H187M153 74H187M153 86H187" />
+        <path class="art-line" d="M95 50H153M95 62H153M112 74H153M112 86H153M187 50H242M187 62H242M187 74H228M187 86H228" />
+        <path class="art-accent-stroke" d="M135 35H126V45M203 35H212V45M126 91V101H135M212 91V101H203" />
+        <path class="art-code art-line" d="M80 35H112M212 105H237M245 105H256M212 112H225" />
+      </g>
+      <g v-else-if="scene === 'development'" class="art-main">
         <rect class="art-paper" x="61" y="17" width="218" height="105" rx="9" />
         <path class="art-line" d="M61 39H279M88 39V122" />
         <circle class="art-muted" cx="73" cy="28" r="2" />

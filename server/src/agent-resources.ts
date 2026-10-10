@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { randomUUID, createHash } from "node:crypto";
+import { relative, posix } from 'node:path';
 import { Config } from "./config.js";
 import { Database } from "./database.js";
 import { DeviceExecution } from "./device-execution.js";
@@ -9,13 +10,14 @@ import { requireActiveWorkspace } from "./workspace-lifecycle.js";
 import { workspacePath } from "./workspace.js";
 import { compileWorkspaceResources, readWorkspaceResources, resourceSource } from "./workspace-resources.js";
 import { SkillPackagesService } from './skill-packages.js';
-import { syncLocalSkills } from './local-skills.js';
+import { syncLocalSkills, skillPrompt } from './local-skills.js';
+import { sceneExecutionContext, type SceneContext } from './task-scenes.js';
 
 @Injectable()
 export class AgentResources {
   constructor(@Inject(Config) private config: Config, @Inject(Database) private db: Database, @Inject(DeviceExecution) private devices: DeviceExecution, @Inject(WorkspacesService) private workspaces: WorkspacesService,
     @Inject(SkillPackagesService) private packages: SkillPackagesService) {}
-  async prepare(task: { id: string; owner_id: string; workspace_id?: string | null }, runId: string, signal: AbortSignal, strict = false, plugins?:{bundles?:import('./workspace-skill-snapshot.js').DiscoveredSkill[];prompts?:any[];diagnostics?:any[]}, snapshot?:Awaited<ReturnType<AgentResources['snapshot']>>) {
+  async prepare(task: { id: string; owner_id: string; workspace_id?: string | null; scene_context?: SceneContext | null }, runId: string, signal: AbortSignal, strict = false, plugins?:{bundles?:import('./workspace-skill-snapshot.js').DiscoveredSkill[];prompts?:any[];diagnostics?:any[]}, snapshot?:Awaited<ReturnType<AgentResources['snapshot']>>) {
     const resources = snapshot || await this.snapshot(task, runId, signal);
     const errors = resources.metadata.diagnostics.filter(item => item.severity !== 'warning');
     if (strict && errors.length) throw Error(errors.map(item => `${item.path}：${item.message}`).join('；'));
@@ -24,14 +26,25 @@ export class AgentResources {
         resources.prompts.push(prompt);resources.metadata.prompts.push({...prompt,content:undefined,source:'user',characters:prompt.content.length,hash:createHash('sha256').update(prompt.content).digest('hex')});
       }
     }
-    const skillSnapshot = await this.packages.forTask(task.owner_id, taskWorkspaceRoot(this.config.dataDir, task), runId, [...resources.discoveredSkills,...(plugins?.bundles||[])]);
+    const root = taskWorkspaceRoot(this.config.dataDir, task), required = task.scene_context?.requiredSkills || [];
+    const skillSnapshot = await this.packages.forTask(task.owner_id, root, runId, [...resources.discoveredSkills,...(plugins?.bundles||[])], required);
     const localSkills = resources.metadata.target === 'desktop' ? await syncLocalSkills(skillSnapshot, this.devices, task, runId, signal) : null;
-    const skills = await this.db.rows("SELECT name,instructions FROM skills WHERE owner_id=$1 AND enabled=true AND package_files='[]'::jsonb ORDER BY name", [task.owner_id]);
+    const skills = (await this.db.rows("SELECT name,instructions FROM skills WHERE owner_id=$1 AND enabled=true AND package_files='[]'::jsonb ORDER BY name", [task.owner_id])).filter(skill => !required.includes(skill.name));
+    const nativeSkills = localSkills ?? skillSnapshot;
+    const sceneBlocks = required.map(name => {
+      const skill = nativeSkills.skills.find(value => value.name === name);
+      const bundle = skillSnapshot.bundles.find(value => value.name === name);
+      const file = bundle?.files.find(value => value.path === (bundle.entryPath || 'SKILL.md'));
+      if (!skill || !file) throw Error(`场景必需技能 ${name} 未就绪`);
+      const filePath = localSkills ? skill.filePath : relative(root, skill.filePath).replaceAll('\\', '/');
+      return skillPrompt({ ...skill, filePath, baseDir: localSkills ? skill.baseDir : posix.dirname(filePath) }, Buffer.from(file.data, 'base64').toString('utf8'));
+    });
+    const scenePrompt = [sceneExecutionContext(task.scene_context, [...skills, ...nativeSkills.skills].map(skill => skill.name)), ...sceneBlocks].filter(Boolean).join('\n\n');
     signal.throwIfAborted();
     const skillVersion = createHash('sha256').update(JSON.stringify([skillSnapshot.bundles.map(({ name, checksum }) => ({ name, checksum })), skills])).digest('hex');
-    return { resources, skillSnapshot, localSkills, nativeSkills: localSkills ?? skillSnapshot, skills,
+    return { resources, skillSnapshot, localSkills, nativeSkills, skills, scenePrompt,
       metadata: { ...resources.metadata, diagnostics: [...resources.metadata.diagnostics, ...skillSnapshot.diagnostics], skillVersion, skills: [
-        ...skillSnapshot.bundles.map(bundle => ({ name: bundle.name, description: skillSnapshot.skills.find(skill => skill.name === bundle.name)?.description, checksum: bundle.checksum, files: bundle.files.length, native: true, path: bundle.sourcePath, source: bundle.sourcePath ? resourceSource(bundle.sourcePath) : 'user' })),
+        ...skillSnapshot.bundles.map(bundle => ({ name: bundle.name, description: skillSnapshot.skills.find(skill => skill.name === bundle.name)?.description, checksum: bundle.checksum, files: bundle.files.length, native: true, path: bundle.sourcePath, source: bundle.builtin ? 'builtin' : bundle.sourcePath ? resourceSource(bundle.sourcePath) : 'user' })),
         ...skills.map(skill => ({ name: skill.name, native: false })),
       ] },
     };

@@ -1,0 +1,459 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/terminal-layout.schema.json",
+  "title": "Terminal strip overview layout",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pages"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "1.0.0",
+        "1.1.0"
+      ]
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/page"
+      }
+    }
+  },
+  "$defs": {
+    "cabinetGroup": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "code", "region_ids", "bbox_norm", "confidence", "needs_review", "evidence_text"],
+      "properties": {
+        "name": {"type": ["string", "null"], "maxLength": 120},
+        "code": {"type": ["string", "null"], "maxLength": 120},
+        "region_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/identifier"}},
+        "bbox_norm": {"$ref": "#/$defs/bboxNorm"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "name_confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "code_confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "needs_review": {"type": "boolean"},
+        "evidence_text": {"type": "string", "maxLength": 600}
+      }
+    },
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "bboxNorm": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "reviewReason": {
+      "enum": [
+        "low_confidence",
+        "unknown_orientation",
+        "ambiguous_grouping",
+        "ambiguous_order",
+        "conflicting_sources",
+        "non_terminal_uncertain",
+        "manual_review_required"
+      ]
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "region_id",
+        "bbox_norm",
+        "orientation",
+        "order_direction",
+        "confidence",
+        "needs_review",
+        "review_reasons"
+      ],
+      "properties": {
+        "region_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "bbox_norm": {
+          "$ref": "#/$defs/bboxNorm"
+        },
+        "orientation": {
+          "enum": [
+            "horizontal",
+            "vertical",
+            "unknown"
+          ]
+        },
+        "order_direction": {
+          "enum": [
+            "left_to_right",
+            "right_to_left",
+            "top_to_bottom",
+            "bottom_to_top",
+            "unknown"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "needs_review": {
+          "type": "boolean"
+        },
+        "review_reasons": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reviewReason"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "orientation": {
+                "const": "horizontal"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "order_direction": {
+                "enum": [
+                  "left_to_right",
+                  "right_to_left"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "orientation": {
+                "const": "vertical"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "order_direction": {
+                "enum": [
+                  "top_to_bottom",
+                  "bottom_to_top"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "orientation": {
+                "const": "unknown"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "order_direction": {
+                "const": "unknown"
+              },
+              "needs_review": {
+                "const": true
+              },
+              "review_reasons": {
+                "contains": {
+                  "const": "unknown_orientation"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "confidence": {
+                "exclusiveMaximum": 0.75
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "needs_review": {
+                "const": true
+              },
+              "review_reasons": {
+                "contains": {
+                  "const": "low_confidence"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "needs_review": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "review_reasons": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "review_reasons": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rotationDegrees": {
+      "type": "integer",
+      "enum": [
+        0,
+        90,
+        180,
+        270
+      ]
+    },
+    "connectionZone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bbox_norm"
+      ],
+      "properties": {
+        "zone_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "corridor_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "bbox_norm": {
+          "$ref": "#/$defs/bboxNorm"
+        },
+        "rotation_degrees": {
+          "$ref": "#/$defs/rotationDegrees"
+        }
+      }
+    },
+    "connectionCorridor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "corridor_id",
+        "bbox_norm",
+        "axis"
+      ],
+      "properties": {
+        "corridor_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "bbox_norm": {
+          "$ref": "#/$defs/bboxNorm"
+        },
+        "axis": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        "rotation_degrees": {
+          "$ref": "#/$defs/rotationDegrees"
+        },
+        "terminal_region_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "needs_review": {
+          "type": "boolean"
+        },
+        "review_reasons": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reviewReason"
+          }
+        },
+        "attachment_zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/connectionZone"
+          }
+        },
+        "endpoint_zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/connectionZone"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "needs_review"
+            ],
+            "properties": {
+              "needs_review": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "review_reasons"
+            ],
+            "properties": {
+              "review_reasons": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "needs_review"
+            ],
+            "properties": {
+              "needs_review": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "review_reasons": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page",
+        "page_kind",
+        "page_kind_confidence",
+        "layout_orientation",
+        "dominant_text_direction",
+        "detected_text_box_count",
+        "terminal_regions"
+      ],
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_kind": {
+          "enum": [
+            "terminal_drawing",
+            "non_terminal",
+            "unknown"
+          ]
+        },
+        "page_kind_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "layout_orientation": {
+          "enum": [
+            "horizontal",
+            "vertical",
+            "mixed",
+            "unknown"
+          ]
+        },
+        "dominant_text_direction": {
+          "enum": [
+            "horizontal",
+            "vertical",
+            "mixed",
+            "unknown"
+          ]
+        },
+        "detected_text_box_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "terminal_regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/region"
+          }
+        },
+        "cabinet_groups": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/cabinetGroup"}
+        },
+        "connection_corridors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/connectionCorridor"
+          }
+        },
+        "attachment_zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/connectionZone"
+          }
+        },
+        "endpoint_zones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/connectionZone"
+          }
+        }
+      }
+    }
+  }
+}

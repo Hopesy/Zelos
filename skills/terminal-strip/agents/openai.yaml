@@ -1,0 +1,4 @@
+interface:
+  display_name: "端子排识别"
+  short_description: "从整项目图纸筛选端子排，按需放大与检索，输出带证据的识别结果"
+  default_prompt: "使用 $terminal-strip 筛选并识别这批项目图纸中的端子排，按需查看局部及检索原生文字，输出经过校验的结构化结果、证据和待复核项。"

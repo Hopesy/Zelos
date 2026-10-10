@@ -4,72 +4,36 @@ import { useRouter } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import {api} from '@/lib/api';
 import type {TaskScene} from '@/lib/task-scenes';
-type WorkScene={id:string;name:string;icon:string;color:string;description:string;deliverables:string[];examples:string[];artwork:string};
+import SceneFavoriteButton from '@/components/composer/SceneFavoriteButton.vue';
+type WorkScene={id:string;name:string;icon:string;color:string;description:string;deliverables:string[];artwork:string};
 const catalog=ref<WorkScene[]>([]);
-async function loadScenes(){const current=epoch;try{const values=await api<TaskScene[]>('/task-scenes');if(current!==epoch)return;catalog.value=values.map(s=>({id:s.id,name:s.name,icon:s.icon,color:({office:'#4a8a78',code:'#497cab',design:'#9a70a4'})[s.mode],description:s.guidance,deliverables:s.templates.slice(0,3).map(t=>t.title),examples:s.templates.slice(0,2).map(t=>t.prompt),artwork:({data:'analysis',finance:'analysis',research:'research',slides:'presentation'} as Record<string,string>)[s.id]||(s.mode==='code'?'development':s.mode==='design'?'product':'writing')}));}catch(e){if(current===epoch)error.value=(e as Error).message;}}
+async function loadScenes(){const current=epoch;try{const values=await api<TaskScene[]>('/task-scenes');if(current!==epoch)return;catalog.value=values.map(s=>({id:s.id,name:s.name,icon:s.icon,color:({office:'#4a8a78',code:'#497cab',design:'#9a70a4'})[s.mode],description:s.guidance,deliverables:s.templates.slice(0,3).map(t=>t.title),artwork:({drawings:'drawings',data:'analysis',finance:'analysis',research:'research',slides:'presentation'} as Record<string,string>)[s.id]||(s.mode==='code'?'development':s.mode==='design'?'product':'writing')}));}catch(e){if(current===epoch)error.value=(e as Error).message;}}
 import SceneArtwork from "./SceneArtwork.vue";
 const zelos = useZelos(),
   router = useRouter();
 const search = ref(""),
-  selected = ref<WorkScene | null>(null),
-  prompt = ref(""),
-  busy = ref(false),
+  onlyFavorites = ref(false),
   error = ref("");
 const scenes = computed(() =>
   catalog.value.filter((scene) =>
-    (search.value.trim()||['documents','finance','data','slides','research','development','web-development','web-design','branding'].includes(scene.id)) && (scene.name + scene.description + scene.deliverables.join(" "))
+    (search.value.trim()||onlyFavorites.value||zelos.sceneFavorites.includes(scene.id)||['drawings','documents','finance','data','slides','research','development','web-development','web-design','branding'].includes(scene.id)) && (!onlyFavorites.value || zelos.sceneFavorites.includes(scene.id)) && (scene.name + scene.description + scene.deliverables.join(" "))
       .toLowerCase()
       .includes(search.value.trim().toLowerCase()),
-  ),
+  ).sort((a,b) => Number(zelos.sceneFavorites.includes(b.id)) - Number(zelos.sceneFavorites.includes(a.id))),
 );
 let epoch = 0;
 watch(
   () => zelos.user?.id,
   () => {
     epoch++;
-    busy.value = false;
-    selected.value = null;
-    prompt.value = "";
+    onlyFavorites.value = false;
     error.value = "";void loadScenes();
   },
   {immediate:true},
 );
 onBeforeUnmount(() => epoch++);
 function open(scene: WorkScene) {
-  selected.value = scene;
-  prompt.value = "";
-  error.value = "";
-}
-async function start() {
-  if (!selected.value || !prompt.value.trim() || busy.value) return;
-  if (!zelos.authenticated) {
-    selected.value = null;
-    zelos.requireLogin();
-    return;
-  }
-  if (!zelos.modelConfig.configured) {
-    selected.value = null;
-    zelos.openSettings("models");
-    return;
-  }
-  const version = epoch;
-  busy.value = true;
-  error.value = "";
-  try {
-    const id = await zelos.createTask(
-      prompt.value.trim(),
-      undefined,
-      [],
-      { workspaceId: zelos.composerWorkspaceId || undefined, scene:{id:selected.value.id} },
-    );
-    if (version !== epoch) return;
-    selected.value = null;
-    await router.push("/task/" + id);
-  } catch (cause) {
-    if (version === epoch) error.value = (cause as Error).message;
-  } finally {
-    if (version === epoch) busy.value = false;
-  }
+  void router.push({ path: '/', query: { scene: scene.id } });
 }
 </script>
 <template>
@@ -80,11 +44,11 @@ async function start() {
     </div>
     <SearchBox v-model="search" placeholder="搜索场景或成果" />
   </div>
-  <p v-if="error&&!selected" class="form-error" role="alert">{{error}}</p>
+  <div class="scene-list-filter"><button type="button" :aria-pressed="!onlyFavorites" @click="onlyFavorites = false">浏览场景</button><button type="button" :aria-pressed="onlyFavorites" @click="onlyFavorites = true"><Icon name="Star" :size="13" />我的收藏<span v-if="zelos.sceneFavorites.length">{{ zelos.sceneFavorites.length }}</span></button></div>
+  <p v-if="error" class="form-error" role="alert">{{error}}</p>
   <div class="plugin-card-grid scene-grid">
+    <article v-for="scene in scenes" :key="scene.id" class="scene-card-container">
     <button
-      v-for="scene in scenes"
-      :key="scene.id"
       class="expert-scene-card"
       type="button"
       :style="{ '--scene-accent': scene.color }"
@@ -118,58 +82,28 @@ async function start() {
         ></span>
       </span>
     </button>
+    <SceneFavoriteButton :scene="scene" class="card-favorite" />
+    </article>
   </div>
   <EmptyState
     v-if="!scenes.length"
-    icon="Search"
-    title="没有找到相关场景"
-    description="试试其他关键词"
+    :icon="onlyFavorites && !search.trim() ? 'Star' : 'Search'"
+    :title="onlyFavorites && !search.trim() ? '还没有收藏场景' : '没有找到相关场景'"
+    :description="onlyFavorites && !search.trim() ? '点击场景卡片右上角的星标，将常用场景收在这里。' : '试试其他关键词'"
   />
-  <Modal
-    :open="!!selected"
-    :title="selected?.name || '工作场景'"
-    @update:open="!busy && !$event && (selected = null)"
-    class="plugin-detail-modal"
-  >
-    <template v-if="selected">
-      <p class="plugin-detail-description">{{ selected.description }}</p>
-      <div class="scene-detail-deliverables">
-        <span>可产出</span
-        ><span v-for="item in selected.deliverables" :key="item">{{
-          item
-        }}</span>
-      </div>
-      <div class="scene-examples">
-        <button
-          v-for="example in selected.examples"
-          :key="example"
-          :disabled="busy"
-          @click="prompt = example"
-        >
-          {{ example }}<Icon name="ArrowUp" :size="14" />
-        </button>
-      </div>
-      <label class="field-label"
-        >你想完成什么？<Textarea
-          v-model="prompt"
-          rows="4"
-          placeholder="描述你的目标、已有材料和交付要求"
-          :disabled="busy"
-      /></label>
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-      <div class="modal-actions">
-        <Button variant="outline" :disabled="busy" @click="selected = null"
-          >取消</Button
-        ><Button :disabled="busy || !prompt.trim()" @click="start">{{
-          busy ? "正在创建…" : "开始任务"
-        }}</Button>
-      </div>
-    </template>
-  </Modal>
 </template>
 
 <style scoped>
+.scene-list-filter { display: flex; gap: 6px; margin: 0 0 18px; }
+.scene-list-filter button { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 7px 11px; font-size: 12px; color: var(--wb-secondary); }
+.scene-list-filter button[aria-pressed="true"] { background: var(--wb-panel); color: var(--wb-text); }
+.scene-list-filter button:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: 2px; }
+.scene-list-filter span { font-variant-numeric: tabular-nums; color: var(--wb-tertiary); }
+.scene-card-container { position: relative; min-width: 0; }
+.card-favorite { position: absolute; top: 10px; right: 10px; background: var(--wb-canvas); }
 .expert-scene-card {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -268,19 +202,6 @@ async function start() {
   color: var(--wb-on-primary);
   background: var(--wb-primary);
   border-color: var(--wb-primary);
-}
-.scene-detail-deliverables {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--wb-secondary);
-}
-.scene-detail-deliverables > span:not(:first-child) {
-  padding: 3px 8px;
-  background: var(--wb-panel);
-  border-radius: 5px;
 }
 @media (max-width: 540px) {
   .expert-scene-body {

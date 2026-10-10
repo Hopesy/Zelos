@@ -25,7 +25,7 @@ app.whenReady().then(async()=>{
   await win.loadURL(runtime.fixtureUrl);await wait("document.querySelector('.suggestion-chip')");
   win.webContents.debugger.attach('1.3');
   await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
-  for(const [id,count] of [['office',8],['code',7],['design',9]]) {
+  for(const [id,count] of [['office',9],['code',7],['design',9]]) {
    await click('#scene-tab-'+id);await wait(`document.querySelectorAll('.suggestion-chip').length===${count}`);
   }
   await click('#scene-tab-office');await textClick('.suggestion-chip','文档处理');
@@ -33,7 +33,7 @@ app.whenReady().then(async()=>{
   assert.equal(await draft(),'');await hover(0);await wait("document.querySelector('.template-preview')");
   assert.equal(await draft(),'');assert.equal(await evaluate("document.querySelector('.send-button').disabled"),true);
   await leave();await wait("!document.querySelector('.template-preview')");
-  checks.push('All 24 categories are reachable; selecting a scene or previewing an empty draft never enables sending.');
+  checks.push('All 25 categories are reachable; selecting an optional scene or previewing an empty draft never enables sending.');
 
   const original='只处理附件第二页，保留此行与末尾空格。  ';
   await fill(original);await hover(0);await wait("document.querySelector('.template-preview')");
@@ -55,9 +55,9 @@ app.whenReady().then(async()=>{
   await click('#scene-tab-office');await wait("document.querySelectorAll('.scene-template-card').length===4");assert.equal(await draft(),committed);
   await click('#scene-tab-code');assert.equal(await draft(),'修复登录按钮');
   await click('#scene-tab-office');await click('[aria-label="查看场景关联插件"]');await wait("document.querySelector('.scene-plugin-ready')");
-  assert.ok(await evaluate("document.querySelector('.scene-plugin-ready').textContent.includes('documents')"));
+  assert.ok(await evaluate("document.querySelector('.scene-plugin-ready').textContent.includes('文档处理')"));
   await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));void 0");await wait("!document.querySelector('.scene-plugins')");
-  await click('[aria-label="移除场景 文档处理"]');await wait("document.querySelectorAll('.suggestion-chip').length===8");assert.equal(await draft(),committed);
+  await click('[aria-label="移除场景 文档处理"]');await wait("document.querySelectorAll('.suggestion-chip').length===9");assert.equal(await draft(),committed);
   await textClick('.suggestion-chip','金融服务');await wait("document.querySelectorAll('.scene-template-card').length===5");
   await click('[aria-label="查看场景关联插件"]');await wait("document.querySelector('.scene-plugins')");
   assert.ok(await evaluate("document.querySelector('.scene-plugins').textContent.includes('尚未启用')"));

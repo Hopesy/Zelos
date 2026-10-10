@@ -19,6 +19,7 @@ import { modelSecrets } from './model-headers.js';
 import { diagnostic } from './agent-observation.js';
 import { contextHash } from './agent-context-native.js';
 import { readSessionJsonl } from './session-jsonl.js';
+import { resolveScene } from './task-scenes.js';
 
 @Injectable()
 export class ConversationArchive {
@@ -35,7 +36,7 @@ export class ConversationArchive {
       if (!row || ['queued', 'running', 'waiting'].includes(row.status)) throw new ConflictException('请等待本轮结束或先停止，再导出会话');
       const value = await conversationSnapshot(this.config.dataDir, row);
       if (!value) throw new BadRequestException('会话尚无原生记录，请先完成一次回复');
-      conversationTree(value.manager, []); return value;
+      conversationTree(value.manager, []); return { ...value, scene: row.scene_context };
     });
     const root = await workspacePath(this.config.dataDir, `runtime/${task.owner_id}/${id}`);
     const directory = await mkdtemp(join(root, 'export-'));
@@ -54,7 +55,10 @@ export class ConversationArchive {
         runtime.session.exportToJsonl(path);
         const exported = (await readFile(path, 'utf8')).trimEnd().split('\n');
         // Retain the source cwd metadata, never a soon-to-be-deleted export temp.
-        exported[0] = JSON.stringify({ ...JSON.parse(exported[0]!), cwd: snapshot.manager.getCwd() });
+        const header = { ...JSON.parse(exported[0]!), cwd: snapshot.manager.getCwd() };
+        delete header.zelosScene;
+        if (snapshot.scene) header.zelosScene = { id: snapshot.scene.id, ...(snapshot.scene.templateId ? { templateId: snapshot.scene.templateId } : {}) };
+        exported[0] = JSON.stringify(header);
         await writeFile(path, exported.join('\n') + '\n');
       }
       return { bytes: await readFile(path), filename: (task.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 100) || 'conversation') + '.' + format };
@@ -71,6 +75,11 @@ export class ConversationArchive {
   }
   async import(owner: string, bytes: Buffer | {entries:FileEntry[];hash:string}, value: { idempotencyKey: string; workspaceId?: string; title?: string }) {
     const entries = parseArchive(Buffer.isBuffer(bytes)?bytes:bytes.entries), hash = contextHash(JSON.stringify([Buffer.isBuffer(bytes)?contextHash(bytes):bytes.hash, value.workspaceId || null, value.title || null]));
+    // Only a catalog identity crosses the archive boundary. Instructions and
+    // required skill names are resolved by this installation, never imported.
+    const selection = z.object({ id: z.string().max(80), templateId: z.string().max(80).optional() }).safeParse((entries[0] as any).zelosScene);
+    let scene = null;
+    if (selection.success) { try { scene = resolveScene(selection.data); } catch { /* Removed scenes cannot prevent reading old history. */ } }
     const model = await this.models.resolve(owner), secrets = modelSecrets(model), id = randomUUID();
     const directory = await workspacePath(this.config.dataDir, `runtime/${owner}/${id}`), uploads: string[] = [];
     let committed = false, runtime: Awaited<ReturnType<typeof archiveRuntime>> | undefined;
@@ -103,8 +112,8 @@ export class ConversationArchive {
         const sqlText = (text: string) => text.replaceAll('\0', '\\u0000').replace(/[\ud800-\udfff]/gu, '\uFFFD');
         const prompt = sqlText(diagnostic(first ? visibleText(first) : '已导入会话', secrets, 32000).text);
         const title = sqlText(diagnostic(value.title || titleEntry?.name || prompt || '导入的会话', secrets, 200).text);
-        await tx.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,session_path,source,permission_mode,model,thinking_level,idempotency_key) VALUES($1,$2,$3,$4,$5,'completed',$6,'import','default',$7,$8,$9)",
-          [id, owner, workspaceId, title, prompt, sessionPath, model.model || null, model.options?.thinkingLevel || 'high', value.idempotencyKey]);
+        await tx.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,session_path,source,permission_mode,model,thinking_level,idempotency_key,scene_context) VALUES($1,$2,$3,$4,$5,'completed',$6,'import','default',$7,$8,$9,$10)",
+          [id, owner, workspaceId, title, prompt, sessionPath, model.model || null, model.options?.thinkingLevel || 'high', value.idempotencyKey, scene ? JSON.stringify(scene) : null]);
         const rows: any[] = [], events: any[] = [];
         const event = async (type: string, data: any, created?: string) => {
           const record = (await tx.query('INSERT INTO events(task_id,type,data,created) VALUES($1,$2,$3,COALESCE($4::timestamptz,now())) RETURNING id,type,data,created', [id, type, JSON.stringify(data), created || null])).rows[0];

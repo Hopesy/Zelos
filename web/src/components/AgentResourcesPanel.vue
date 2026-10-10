@@ -5,7 +5,7 @@ import { useZelos } from '@/stores/zelos';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 type Operation = { id: string; status: string; error?: string; changed?: boolean };
-type Source = 'user' | 'project' | 'ancestor';
+type Source = 'user' | 'project' | 'ancestor' | 'builtin';
 type Rule = { path: string; source?: Source };
 type Resources = { version: string; skillVersion?: string; scannedAt: string;
   agents: Rule[]; systemFiles?: Rule[]; prompts: { name: string; description?: string; source?: Source }[]; skills?: { name: string; native: boolean; path?: string; source?: Source }[];
@@ -20,7 +20,7 @@ const failed = computed(() => ['failed', 'interrupted'].includes(operation.value
 const resources = computed(() => value.value?.resources);
 defineExpose({ show: () => { open.value=true; }, reload: async () => { open.value = true; await refresh(); if (error.value) throw Error(error.value); } });
 const rules = computed(() => [...(resources.value?.agents || []), ...(resources.value?.systemFiles || [])]);
-const sourceLabel = (source?: Source) => ({ user: '个人', project: '项目', ancestor: '继承' }[source || 'project']);
+const sourceLabel = (source?: Source) => ({ user: '个人', project: '项目', ancestor: '继承', builtin: '内置' }[source || 'project']);
 const ruleLabel = (item: Rule) => item.path.startsWith('$ZELOS_HOME/') ? item.path.slice('$ZELOS_HOME/'.length) : item.path;
 const status = computed(() => ({ pending: '等待当前回答或上下文整理结束', running: '正在加载项目规范、技能和提示词', cancelling: '正在取消刷新',
   completed: operation.value?.changed === false ? '资源已是最新' : '已刷新，下次回答使用新资源', cancelled: '已取消刷新',

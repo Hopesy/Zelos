@@ -63,6 +63,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   stop: [];
   clearScene: [];
+  selectScene: [scene: TaskScene];
   clearPreview: [];
   busyChange: [value: boolean];
   thinkingChange: [level: string];
@@ -71,7 +72,7 @@ const emit = defineEmits<{
     value: string,
     fileIds: string[],
     done: (success: boolean) => void,
-    options: { permissionMode: PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string },
+    options: { permissionMode: PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string; scene?: SceneSelection },
   ];
 }>();
 const zelos = useZelos(),
@@ -84,6 +85,12 @@ const zelos = useZelos(),
   uploadProgress = ref(""),
   busy = ref(false),
   fileInput = ref<HTMLInputElement | null>(null);
+const chosenScene = ref<TaskScene>();
+const activeScene = computed(() => chosenScene.value || props.scene);
+const untouchedTemplate = computed(() => activeScene.value?.templates.some(template => template.prompt === prompt.value) || false);
+const activeSelection = computed(() => chosenScene.value ? { id: chosenScene.value.id, templateId: chosenScene.value.templates[0]?.id } : props.sceneSelection);
+watch(() => [props.sceneSelection, props.taskId, zelos.accountEpoch, zelos.composerDraftKey], () => { chosenScene.value = undefined; });
+function clearScene() { chosenScene.value = undefined; emit('clearScene'); }
 const modeScope = (taskId = props.taskId) => `${zelos.user?.id || 'guest'}:${taskId || (props.cloudOnly ? 'cloud-new' : 'new')}`;
 const { permission, executionPermission, planning, toggle: togglePlan, remember: rememberPlanPermission } = usePlanMode(() => modeScope(), () => props.permissionMode);
 const inputPlaceholder = computed(() => planning.value ? '描述需求，先分析并制定方案' : props.placeholder);
@@ -247,6 +254,7 @@ const canSend = computed(
 );
 async function send(inputMode: 'steer' | 'followUp' = 'steer') {
   if (!canSend.value) return;
+  if (chosenScene.value && props.running) { commandError.value = '请等待当前执行结束后再切换场景'; return; }
   if(prompt.value.length>256000){commandError.value='内容较长，请粘贴为文本附件后发送';return;}
   if (directCommand.value && props.running) { commandError.value = '请等待当前执行结束后再发送直接命令'; return; }
   if (directCommand.value && planning.value) { commandError.value = '计划模式不能执行命令，请先退出计划模式'; return; }
@@ -275,6 +283,7 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
           model: selectedModel.value || undefined,
           thinkingLevel: selectedThinking.value || zelos.modelConfig.options.thinkingLevel,
           extensionCommand,
+          ...(activeSelection.value ? { scene: activeSelection.value } : {}),
           ...(props.acceptsInput ? { inputMode } : {}),
         }),
       );
@@ -290,7 +299,7 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
           permissionMode: permission.value,
           model: selectedModel.value || undefined,
           thinkingLevel: selectedThinking.value || zelos.modelConfig.options.thinkingLevel,
-          ...(props.sceneSelection ? { scene: props.sceneSelection } : {}),
+          ...(activeSelection.value ? { scene: activeSelection.value } : {}),
         },
       );
       rememberPlanPermission(modeScope(id));
@@ -299,6 +308,7 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
     if (!props.scheduled) {
       if (!props.embedded && prompt.value === submitted) prompt.value = "";
       attachmentIds.value = [];
+      chosenScene.value = undefined;
     }
   } catch (error) {
     if (props.embedded && !prompt.value) prompt.value = submitted;
@@ -322,8 +332,8 @@ async function handleKeys(event: KeyboardEvent) {
     void send(event.altKey ? 'followUp' : 'steer');
   }
 }
-function addContext(label: string) {contextOpen.value=false;if(zelos.requireLogin())contextKind.value=label;}
-function addChoice(value:string){prompt.value=appendTemplate(prompt.value,value);void nextTick(()=>templateInput.value?.focus());}
+function addContext(label: string) {contextOpen.value=false;if(label==='场景'&&(props.running||props.assistant||props.scheduled))return;if(zelos.requireLogin())contextKind.value=label;}
+async function addChoice(value:string, scene?:TaskScene){const draft=prompt.value;if(scene){chosenScene.value=scene;emit('selectScene',scene);await nextTick();}prompt.value=appendTemplate(draft,value);void nextTick(()=>templateInput.value?.focus());}
 watch(()=>[zelos.composerRequest,props.taskId,router.currentRoute.value.path],()=>{
   const request=zelos.composerRequest;if(!request||request.owner!==zelos.user?.id)return;
   if(request.taskId?request.taskId!==props.taskId:!['/','/cloud'].includes(router.currentRoute.value.path)||!!props.taskId||props.scheduled)return;
@@ -367,7 +377,8 @@ defineExpose({
   async applyTemplate(value: string) {
     if (busy.value || props.disabled) return;
     emit('clearPreview');
-    if (prompt.value !== value && !prompt.value.endsWith('\n\n'+value)) prompt.value = appendTemplate(prompt.value,value);
+    if (untouchedTemplate.value) prompt.value = value;
+    else if (prompt.value !== value && !prompt.value.endsWith('\n\n'+value)) prompt.value = appendTemplate(prompt.value,value);
     await nextTick(); templateInput.value?.focus();
   },
 });
@@ -387,7 +398,7 @@ defineExpose({
   >
     <div ref="editor" class="composer-card" @paste.capture="paste" @focusin="trackCursor" @focusout="focused=false" @input="trackCursor" @click="trackCursor" @keyup="trackCursor" @select="trackCursor">
       <ResourceCommands v-if="!design && !scheduled" ref="completions" :assistant="assistant" :task-id="taskId" :workspace-id="workspaceId" :query="prompt" :caret="caret" :focused="focused" :revision="resourceRevision" :extension-revision="extensionRevision" :disabled="busy || disabled" :running="running" :attachment-count="attachmentIds.length" @prepared="prepared" @select="selectCommand" @complete="(text, position) => { prompt=text; void focusEditor(position); }" @attach="attachContext" @busy="completionBusy=$event" @accessibility="completionAria=$event" />
-      <div v-if="scene" class="composer-scene"><span><Icon :name="scene.icon" :size="14" />{{ scene.name }}<button type="button" :disabled="busy || disabled" :aria-label="'移除场景 '+scene.name" @click="emit('clearScene')"><Icon name="X" :size="12" /></button></span></div>
+      <div v-if="activeScene" class="composer-scene"><span><Icon :name="activeScene.icon" :size="14" />{{ activeScene.name }}<button type="button" :disabled="busy || disabled" :aria-label="'移除场景 '+activeScene.name" @click="clearScene"><Icon name="X" :size="12" /></button></span></div>
       <div v-if="attachments.length" class="composer-attachments">
         <div v-for="file in attachments" :key="file.id" class="attachment-chip">
           <span class="attachment-format">{{ fileFormat(file.name) }}</span
@@ -407,7 +418,7 @@ defineExpose({
         {{ uploadProgress }}
       </p>
       <p v-if="pasteError" class="composer-upload-status" role="alert">粘贴内容已暂存：{{pasteError}} <button type="button" :disabled="busy" @click="uploadPaste">重试附加</button><button type="button" :disabled="busy" @click="pendingPaste=[];pasteError=''">移除暂存</button></p>
-      <TemplateDraftInput v-if="homeTemplates" ref="templateInput" v-model="prompt" :preview="templatePreview" :placeholder="inputPlaceholder" :disabled="busy || disabled" :readonly="completionBusy" :completion="completionAria" @dismiss-preview="emit('clearPreview')" @keydown="handleKeys" />
+      <TemplateDraftInput v-if="homeTemplates" ref="templateInput" v-model="prompt" :preview="templatePreview" :replace-preview="untouchedTemplate" :placeholder="inputPlaceholder" :disabled="busy || disabled" :readonly="completionBusy" :completion="completionAria" @dismiss-preview="emit('clearPreview')" @keydown="handleKeys" />
       <Textarea v-else
         v-model="prompt"
         aria-label="任务内容"
@@ -456,7 +467,7 @@ defineExpose({
               <Icon name="BookOpen" />选择已有文件
             </button>
             <p v-if="!scheduled" class="menu-caption">
-              PDF / Word / Excel / 文本 · 最多 100 个
+              PDF / CAD / 图片 / 文档 · 最多 100 个
             </p>
             <div class="menu-line" />
             <button
@@ -467,6 +478,8 @@ defineExpose({
                 ['Blocks', '连接器'],
               ]"
               :key="item[1]"
+              :disabled="item[1] === '场景' && (running || assistant || scheduled)"
+              :title="item[1] === '场景' && running ? '当前执行结束后可切换场景' : undefined"
               @click="addContext(item[1]!)"
             >
               <Icon :name="item[0]!" />{{ item[1]

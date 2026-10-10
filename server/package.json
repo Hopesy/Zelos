@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/verify-pi.mjs && tsc -p tsconfig.json",
+    "build": "node scripts/verify-pi.mjs && tsc -p tsconfig.json && node --import tsx scripts/bundle-skills.mjs",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "backup": "node dist/backup-cli.js",

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object", "additionalProperties": false,
+  "required": ["page", "cabinet_groups"],
+  "properties": {
+    "page": {"type": "integer", "minimum": 1},
+    "cabinet_groups": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "code", "region_ids", "bbox_norm", "confidence", "name_confidence", "code_confidence", "needs_review", "evidence_text"],
+      "properties": {
+        "name": {"type": ["string", "null"], "maxLength": 120},
+        "code": {"type": ["string", "null"], "maxLength": 120},
+        "region_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+        "bbox_norm": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 1}},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "name_confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "code_confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "needs_review": {"type": "boolean"},
+        "evidence_text": {"type": "string", "maxLength": 600}
+      }
+    }}
+  }
+}

@@ -18,3 +18,7 @@ logs
 release
 desktop/.qa
 desktop/.stage
+**/__pycache__
+**/*.pyc
+skills/**/cad_native/bin
+skills/**/cad_native/obj

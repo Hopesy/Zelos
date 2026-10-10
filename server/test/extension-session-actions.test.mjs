@@ -28,7 +28,7 @@ test('native extension navigation/reload keep durable projections, hooks and fre
  const follow=async(id,prompt)=>{await api('POST',`/tasks/${id}/messages`,{prompt},201);return settled(id);};
  try{
   const account=await api('POST','/auth/register',{email:'actions@fixture.test',password:'Actions-test-2026',name:'Actions'},201);cookie=account.headers['set-cookie'].split(';')[0];const owner=account.json().id;
-  const task=(await api('POST','/tasks',{prompt:'Alpha',permissionMode:'default'},201)).json();assert.equal((await settled(task.id)).status,'completed');await follow(task.id,'Beta');
+  const task=(await api('POST','/tasks',{prompt:'Alpha',permissionMode:'default',scene:{id:'documents'}},201)).json();assert.equal((await settled(task.id)).status,'completed');await follow(task.id,'Beta');
   let native=await db.one('SELECT * FROM tasks WHERE id=$1',[task.id]);const entries=(await readFile(native.session_path,'utf8')).trim().split('\n').map(JSON.parse);target=entries.find(entry=>entry.type==='message'&&entry.message.role==='assistant').id;
   const before=requests.length;
   await t.test('native cancellation hook leaves the current conversation intact',async()=>{
@@ -53,12 +53,14 @@ test('native extension navigation/reload keep durable projections, hooks and fre
    const done=await settled(task.id);assert.equal(done.status,'completed',done.error);
    const changed=done.events.filter(event=>event.type==='extension_session_switch').at(-1);assert.ok(changed);assert.notEqual(changed.data.taskId,task.id);
    const created=(await api('GET','/tasks/'+changed.data.taskId)).json();assert.equal(created.status,'completed',created.error);assert.ok(created.messages.some(message=>message.role==='user'&&message.content==='NEW_CONTEXT_ONLY'));assert.ok(!done.messages.some(message=>message.content==='NEW_CONTEXT_ONLY'));
+   assert.equal(created.scene_context,null);
    assert.equal(requests.length,beforeNew+3);const newRequest=JSON.stringify(requests.at(-1).messages.filter(message=>message.role==='user'));assert.match(newRequest,/NEW_CONTEXT_ONLY/);assert.doesNotMatch(newRequest,/Alpha|Beta/);
    assert.equal(await readFile(join(taskWorkspaceRoot(directory,native),'replacement.txt'),'utf8'),'owned by replacement');
    assert.ok(created.events.some(event=>event.type==='tool_end'&&event.data.name==='write'));assert.ok(!done.events.some(event=>event.type==='tool_end'&&event.data.name==='write'));
    assert.ok(hooks.includes('stop:new'));assert.ok(hooks.includes('start:new'));
    const forked=await follow(task.id,'/host fork');assert.equal(forked.status,'completed',forked.error);const forkId=forked.events.filter(event=>event.type==='extension_session_switch').at(-1).data.taskId;
    const branch=(await api('GET','/tasks/'+forkId)).json();assert.ok(branch.messages.some(message=>message.content==='Alpha'));assert.ok(branch.messages.some(message=>message.content==='AFTER_FORK'));assert.ok(!branch.messages.some(message=>message.content==='Beta'));
+   assert.equal(branch.scene_context.id,'documents');
    const branchRequest=JSON.stringify(requests.at(-1).messages.filter(message=>message.role==='user'));assert.match(branchRequest,/Alpha/);assert.match(branchRequest,/AFTER_FORK/);assert.doesNotMatch(branchRequest,/Beta|NEW_CONTEXT_ONLY/);
    assert.ok(hooks.includes('stop:fork'));assert.ok(hooks.includes('start:fork'));switchPath=(await db.one('SELECT session_path FROM tasks WHERE id=$1',[created.id])).session_path;
   });

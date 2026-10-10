@@ -1,0 +1,58 @@
+# 安装与运行
+
+本 Skill 自带确定性的 PDF/图片/CAD 处理、检索、裁剪、校验和 Excel 导出脚本。识别与下一步行动由当前 Agent 决定。无需安装 XDTerminal，也不依赖它的 Python 包、数据库、Codex CLI 或测试镜像。
+
+## Agent 调用
+
+以下 `scripts/` 都替换为发现到的 Skill 实际目录，可在任意任务工作目录调用。先检查一次环境：
+
+```text
+python scripts/runtime.py doctor
+python scripts/runtime.py doctor --cad
+python scripts/runtime.py run inspect_drawing index --source /work/input --output /work/index
+python scripts/runtime.py run convert_drawings /work/input --output /work/conversion
+```
+
+纯 PDF/图片任务不用检查或安装 CAD。所有后续脚本都用 `runtime.py run <脚本名，不带.py> <参数>`，这样会自动选用已准备的独立 Python 环境和 CAD 解析器；无需在每轮 shell 中重新激活环境。它保留当前工作目录、参数及子进程退出码，不调用模型，也不在执行时自动安装依赖。
+
+`doctor` 输出 JSON，逐项报告包版本、Poppler 是否可执行，以及 CAD 解析器/字体（使用 `--cad` 时）。退出码 0 表示环境就绪，1 表示缺少或不兼容；环境就绪不代表输入图纸一定可解析。
+
+## 普通 Zelos 云端执行环境
+
+仓库的 `sandbox/Dockerfile` 从本 Skill 的 `requirements.txt` 安装 Python 依赖，并从 `scripts/cad_native/` 编译原生解析器。使用正常的 `npm run sandbox:build` 构建即可；运行任务时无需联网或管理员权限，不再从 XDTerminal 镜像复制环境。依赖及解析器源码纳入镜像更新指纹。
+
+选择 Zelos 的“图纸识别”场景会自动加载本 Skill 的说明与脚本，无需手动导入；续接会话时仍会提供。安装 Skill 与准备执行环境是两件事，场景不会绕过权限自动执行安装。先在所选空间运行 `doctor`，有 CAD 时加 `--cad`；缺项应明确报告。已有容器需在空闲时重新创建才会使用新镜像；不要为了更新依赖中断进行中的任务。
+
+从 Zelos 源码打包时，执行 `node scripts/package-terminal-skill.mjs --output=<新目录>/terminal-strip`。它使用实际技能包校验器验证容量、路径和入口，并排除 Python/.NET 编译缓存；在“插件配置 → 技能”中导入生成的文件夹。
+
+## 独立安装或本地执行
+
+需要 Python 3.11–3.13。Windows 可用 `py -3.12` 替换下面的 `python`。准备依赖：
+
+```text
+python scripts/runtime.py setup
+python scripts/runtime.py setup --cad
+```
+
+首次安装 Python 包需访问包仓库。CAD 没有可用解析器时，`setup --cad` 用 .NET SDK 10 从随附源码构建，首次还原需访问 NuGet；运行已构建的解析器无需安装 .NET SDK。支持 Windows x64、Linux x64/arm64；其他平台可显式配置兼容程序。
+
+依赖写入当前用户的 `~/.cache/zelos/terminal-tools/<依赖指纹>/`，不会改系统 Python 或 Skill 文件夹。可通过 `TERMINAL_SKILL_CACHE` 或放在子命令前的 `--cache-dir <目录>` 选择可写缓存；安装和运行使用相同位置及 Python 主次版本。相同缓存上的并发安装会返回明确提示，等待正在安装的进程完成后重试。
+
+Poppler 和中文字体由执行机器提供：Debian/Ubuntu 可安装 `python3-venv poppler-utils fonts-wqy-zenhei`；Windows 提供原生 Poppler 的 `bin` 目录，字体默认查找系统黑体/微软雅黑。`setup` 不自动提升权限或修改系统软件。离线环境可通过 `setup --wheelhouse <目录>` 使用事先准备的 Python wheels；CAD 则提前构建并复制完整发布目录。
+
+可选环境变量：
+
+| 变量 | 用途 |
+| --- | --- |
+| `POPPLER_PATH` | 包含 `pdfinfo`、`pdftoppm` 的目录；未设置时使用 PATH |
+| `TERMINAL_CAD_CONVERTER` | 原生 `zelos-cad` 可执行文件；默认使用缓存或 PATH |
+| `TERMINAL_CAD_FONT` | CAD 替代字体文件；默认自动查找系统中文字体 |
+| `TERMINAL_SKILL_CACHE` | 独立依赖缓存的父目录 |
+
+缺失依赖时保留已有结果并报告具体缺项，不能把未转换文件标为非端子图。CAD 字体替代、未支持图元、跳过布局和原始坐标变换会保留在转换清单里。
+
+## 代码来源与边界
+
+确定性转换模块及原生解析器源自 XDTerminal 的图纸转换实现，现随 Skill 独立打包；已移除其应用路径、日志服务和运行环境导入。原生解析库固定 ACadSharp 3.8.0，许可证随 `scripts/cad_native/THIRD-PARTY-NOTICES.txt` 提供。PDF 渲染依赖 Poppler，Python 依赖版本见唯一清单 `requirements.txt`。
+
+CAD 输出 PDF 是用于识别的无损栅格派生文件，不是可编辑 CAD；原始图元场景、原生文字、来源哈希和变换矩阵同时保留。解析器对单文件大小、图元数量和转换超时的保护不等于 Agent 的轮次/token 限制；大项目可分批处理，失败项必须留在覆盖清单中。

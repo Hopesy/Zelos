@@ -52,7 +52,7 @@ test('delegated tasks use real Pi sessions, inline permissions, isolated context
   const {DeviceExecution}=await import('../dist/device-execution.js'),devices=app.get(DeviceExecution),device=await devices.register(owner,{name:'Subtasks local',platform:process.platform}),workspace=await devices.bind(owner,device.id,{id:randomUUID(),name:'Subtasks local'}),local=join(directory,'workspace');await mkdir(local);
   worker=spawn(process.execPath,[resolve('dist/executor/worker.js')],{stdio:['ignore','ignore','pipe','ipc'],windowsHide:true,env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}});worker.stderr.resume();worker.send({type:'start',settings:{origin,token:device.token,stateDir:join(directory,'state'),grants:[{id:workspace.id,root:local,name:'Subtasks local'}]}});await wait(()=>devices.online(device.id));
   for(const target of ['cloud','local'])await t.test(target+' sequential children preserve inline permission and question flow, usage and durable results',async()=>{
-   const parent=(await api('POST','/tasks',{prompt:'PARENT_SEQUENTIAL PARENT_PRIVATE',permissionMode:'default',workspaceId:target==='local'?workspace.id:undefined},201)).json();
+   const parent=(await api('POST','/tasks',{prompt:'PARENT_SEQUENTIAL PARENT_PRIVATE',permissionMode:'default',workspaceId:target==='local'?workspace.id:undefined,scene:{id:'documents'}},201)).json();
    const pending=await wait(async()=> (await children(parent.id)).find(child=>child.question?.kind==='permission'));
    assert.equal(pending.question.tool,'write');await api('GET',`/tasks/${parent.id}/subtasks`,undefined,404,otherCookie);await api('GET','/tasks/'+pending.id,undefined,404,otherCookie);
    await api('POST',`/tasks/${pending.id}/answer`,{questionId:pending.question.id,answer:'允许本次操作'},201);
@@ -60,6 +60,7 @@ test('delegated tasks use real Pi sessions, inline permissions, isolated context
    await api('POST',`/tasks/${question.id}/messages`,{prompt:'不能解除只读',permissionMode:'full'},409);
    await api('POST',`/tasks/${question.id}/answer`,{questionId:question.question.id,answer:'蓝色'},201);
    const done=await settled(parent.id);assert.equal(done.status,'completed',done.error||done.agent_state?.summary);const list=await children(parent.id);assert.equal(list.length,2);assert.ok(list.every(c=>c.status==='completed'));
+   for (const child of list) assert.deepEqual((await api('GET','/tasks/'+child.id)).json().scene_context,parent.scene_context);
    assert.equal(await readFile(join(target==='local'?local:taskWorkspaceRoot(process.env.DATA_DIR,{...parent,owner_id:owner}),'child.txt'),'utf8'),'written by child');
    const paths=await db.rows('SELECT session_path FROM tasks WHERE id=$1 OR parent_task_id=$1',[parent.id]);assert.equal(new Set(paths.map(r=>r.session_path)).size,3);
    for(const child of list)assert.ok((await db.rows('SELECT * FROM usage_entries WHERE resource_id=$1',[child.id])).length>0);

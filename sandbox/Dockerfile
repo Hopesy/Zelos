@@ -1,3 +1,9 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS cad-build
+ARG TARGETARCH
+WORKDIR /src/cad
+COPY skills/terminal-strip/scripts/cad_native/ ./
+RUN case "${TARGETARCH}" in amd64) rid=linux-x64 ;; arm64) rid=linux-arm64 ;; *) exit 1 ;; esac && dotnet publish CadConverter.csproj -c Release -r "$rid" --self-contained true -p:RestoreLockedMode=true -o /out
+
 FROM node:24-bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive HOME=/tmp LANG=C.UTF-8
 ARG DEBIAN_MIRROR=deb.debian.org
@@ -5,7 +11,14 @@ RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.
 WORKDIR /opt/zelos
 COPY sandbox/package.json sandbox/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-RUN apt-get update && apt-get install -y --no-install-recommends git poppler-utils && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git poppler-utils python3-venv && rm -rf /var/lib/apt/lists/*
+COPY skills/terminal-strip/requirements.txt /opt/zelos/document-requirements.txt
+RUN python3 -m venv /opt/zelos/python && /opt/zelos/python/bin/pip install --no-cache-dir --only-binary=:all: -r /opt/zelos/document-requirements.txt
+# Calling the venv interpreter through an outside symlink loses pyvenv.cfg.
+# A wrapper preserves the interpreter path even under the runner's clean PATH.
+RUN printf '%s\n' '#!/bin/sh' 'exec /opt/zelos/python/bin/python "$@"' > /usr/local/bin/python && chmod 755 /usr/local/bin/python && ln -s /usr/local/bin/python /usr/local/bin/python3
+COPY --from=cad-build /out/ /opt/zelos/cad/
+RUN ln -s /opt/zelos/cad/zelos-cad /usr/local/bin/zelos-cad
 COPY sandbox/runner.mjs ./runner.mjs
 COPY sandbox/command.mjs ./command.mjs
 COPY sandbox/preview-fetch.mjs ./preview-fetch.mjs

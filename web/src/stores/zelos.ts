@@ -174,6 +174,8 @@ export const useZelos = defineStore("zelos", {
     userSkills: [] as Skill[],
     installed: [] as string[],
     favorites: [] as string[],
+    sceneFavorites: [] as string[],
+    sceneFavoriteSaving: false,
     settingsOpen: false,
     settingsTab: "general",
     searchOpen: false,
@@ -283,6 +285,8 @@ export const useZelos = defineStore("zelos", {
       };
       if (!['office', 'code', 'design'].includes(this.settings.scene)) this.settings.scene = 'office';
       this.favorites = user.settings.favorites || [];
+      this.sceneFavorites = Array.isArray(user.settings.sceneFavorites) ? user.settings.sceneFavorites : [];
+      this.sceneFavoriteSaving = false;
       void this.connectDesktop();
     },
     clearAccount() {
@@ -304,6 +308,8 @@ export const useZelos = defineStore("zelos", {
       this.userSkills = [];
       this.installed = [];
       this.favorites = [];
+      this.sceneFavorites = [];
+      this.sceneFavoriteSaving = false;
       this.settings = {
         ...structuredClone(defaults),
         theme: this.settings.theme,
@@ -663,6 +669,16 @@ export const useZelos = defineStore("zelos", {
       this.favorites = this.favorites.includes(name)
         ? this.favorites.filter((x) => x !== name)
         : [...this.favorites, name];
+    },
+    async toggleSceneFavorite(id: string) {
+      if (!this.requireLogin() || this.sceneFavoriteSaving) return;
+      const epoch = this.accountEpoch;
+      this.sceneFavoriteSaving = true;
+      try {
+        const result = await patch<{ favorites: string[] }>(`/task-scenes/${encodeURIComponent(id)}/favorite`, { favorite: !this.sceneFavorites.includes(id) });
+        if (this.accountEpoch === epoch) this.sceneFavorites = result.favorites;
+      } catch (error) { if (this.accountEpoch === epoch) this.fail(error); }
+      finally { if (this.accountEpoch === epoch) this.sceneFavoriteSaving = false; }
     },
   },
 });

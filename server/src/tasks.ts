@@ -272,8 +272,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     model?: string,
     thinkingLevel?: ModelOptions['thinkingLevel'],
     extensionCommand?: string,
+    scene?: SceneSelection,
   ) {
     const previous = await this.get(owner, id, true);
+    let sceneContext;
+    try { sceneContext = resolveScene(scene); }
+    catch (error) { throw new BadRequestException((error as Error).message); }
     if (isAssistantMain(previous)) throw new BadRequestException('请通过云端助手入口发送消息');
     const invocation=/^\/([^\s/]+)/.exec(prompt)?.[1];
     const cached=invocation?await this.db.one("SELECT data FROM events WHERE task_id=$1 AND type='extension_commands' ORDER BY id DESC LIMIT 1",[id]):undefined;
@@ -295,8 +299,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       const expected = extensionCommand || ((catalog.commands.some(command => command.name === commandName) || cached?.commands?.some((command: { name: string }) => command.name === commandName)) ? commandName : undefined);
       const task = (
         await tx.query(
-          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state=$8,model=$6,model_provider=$9,thinking_level=COALESCE($7,thinking_level),updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
-          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model, thinkingLevel || null, JSON.stringify(expected ? { extensionCommand: expected } : {}),selected.selectedProvider||selected.accountProvider||'zelos'],
+          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state=$8,model=$6,model_provider=$9,thinking_level=COALESCE($7,thinking_level),scene_context=COALESCE($10,scene_context),updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
+          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model, thinkingLevel || null, JSON.stringify(expected ? { extensionCommand: expected } : {}),selected.selectedProvider||selected.accountProvider||'zelos', sceneContext ? JSON.stringify(sceneContext) : null],
         )
       ).rows[0];
       if (!task)
@@ -694,8 +698,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       for (const [index,spec] of request.tasks.entries()) {
         const id=randomUUID(),mode=parent.permission_mode==='plan'||spec.readOnly?'plan':parent.permission_mode;
         const child=(await tx.query(`INSERT INTO tasks(id,owner_id,project_id,workspace_id,title,prompt,model,thinking_level,permission_mode,
-          file_ids,source,parent_task_id,parent_tool_call_id,subtask_index,subtask_spec,model_provider,model_catalog)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'subtask',$11,$12,$13,$14,$15,(SELECT model_catalog FROM tasks WHERE id=$11)) RETURNING *`,
+          file_ids,source,parent_task_id,parent_tool_call_id,subtask_index,subtask_spec,model_provider,model_catalog,scene_context)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'subtask',$11,$12,$13,$14,$15,(SELECT model_catalog FROM tasks WHERE id=$11),(SELECT scene_context FROM tasks WHERE id=$11)) RETURNING *`,
           [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,spec.prompt,parent.model,parent.thinking_level,mode,
             JSON.stringify(parent.file_ids||[]),parent.id,callId,index,JSON.stringify({mode:request.mode,...spec}),parent.model_provider||null])).rows[0];
         await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,spec.prompt]);

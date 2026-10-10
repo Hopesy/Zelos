@@ -10,6 +10,7 @@ export interface TaskScene {
   name: string;
   icon: string;
   skills: string[];
+  requiredSkills?: string[];
   guidance: string;
   templates: SceneTemplate[];
 }

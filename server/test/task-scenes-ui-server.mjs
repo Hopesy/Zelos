@@ -21,7 +21,7 @@ await auth.issue(owner, { setCookie(name,value) { cookie = `${name}=${value}; Pa
 const stopping = new Promise(done => { stop=done; });
 const entry = createServer(async(req,res) => {
   if(req.url==='/__fixture') { res.writeHead(302,{'Set-Cookie':cookie,Location:origin+'/#/'});res.end();return; }
-  if(req.url==='/__state') {res.setHeader('Content-Type','application/json');res.end(JSON.stringify(await db.rows('SELECT prompt,scene_context,workspace_id FROM tasks WHERE owner_id=$1 ORDER BY created',[owner.id])));return;}
+  if(req.url==='/__state') {res.setHeader('Content-Type','application/json');res.end(JSON.stringify(await db.rows('SELECT id,prompt,scene_context,workspace_id,file_ids,permission_mode,status FROM tasks WHERE owner_id=$1 ORDER BY created',[owner.id])));return;}
   if(req.url==='/__stop'&&req.method==='POST') { res.end('closing');stop();return; }
   res.writeHead(404);res.end();
 });

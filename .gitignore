@@ -19,3 +19,7 @@ desktop/.stage/
 desktop/.qa/
 logs/
 web/.qa/
+**/__pycache__/
+**/*.pyc
+skills/**/cad_native/bin/
+skills/**/cad_native/obj/
