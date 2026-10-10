@@ -7,6 +7,7 @@ import {
   Param,
   Inject,
   BadRequestException,
+  Body,
 } from "@nestjs/common";
 import { z } from "zod";
 import type { Request } from "./auth.js";
@@ -39,6 +40,8 @@ export class ActivityController {
       z.object({
         unread: z.enum(["true", "false"]).default("false"),
         offset: page,
+        before: z.string().datetime({ offset: true }).optional(),
+        beforeId: z.uuid().optional(),
       }),
       query,
     );
@@ -46,7 +49,33 @@ export class ActivityController {
       req.user.id,
       value.unread === "true",
       value.offset,
+      value.before && value.beforeId
+        ? { created: value.before, id: value.beforeId }
+        : undefined,
     );
+  }
+  @Get("notifications/sync") sync(@Req() req: Request) {
+    return this.activity.sync(req.user.id);
+  }
+  @Post("notifications/claim") claim(
+    @Req() req: Request,
+    @Body() body: unknown,
+  ) {
+    const value = parse(
+      z.object({ ids: z.array(z.uuid()).min(1).max(100) }),
+      body,
+    );
+    return this.activity.claim(req.user.id, value.ids);
+  }
+  @Post("notifications/read") readMany(
+    @Req() req: Request,
+    @Body() body: unknown,
+  ) {
+    const value = parse(
+      z.object({ ids: z.array(z.uuid()).min(1).max(100) }),
+      body,
+    );
+    return this.activity.readMany(req.user.id, value.ids);
   }
   @Post("notifications/read-all") all(@Req() req: Request) {
     return this.activity.markRead(req.user.id);

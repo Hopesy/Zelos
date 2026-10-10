@@ -7,6 +7,33 @@ import { previewRevision } from '../src/lib/preview-revision.ts';
 import { responseArtifacts } from '../src/lib/response-artifacts.ts';
 const file = (id, key = id, version = 1) => ({ id, name: 'index.ts', artifact_key: key, version, kind: 'artifact', size: 12, created: '2026-09-27' });
 
+test('panel toggle opens the overview without selecting a file and returns to it after the last tab closes', () => {
+  setActivePinia(createPinia()); const store = useArtifacts(), state = store.session('overview');
+  addArtifact(state, file('one'));
+  store.toggle('overview');
+  assert.equal(state.open, true); assert.equal(state.active, ''); assert.equal(state.tabs.length, 0);
+  store.open('overview', state.files[0]); store.close('overview', state.active);
+  assert.equal(state.open, true); assert.equal(state.active, ''); assert.equal(state.files.length, 1);
+  store.toggle('overview'); assert.equal(state.open, false);
+  store.toggle('overview'); assert.equal(state.open, true); assert.equal(state.tabs.length, 0);
+});
+
+test('panel toggle restores the selected historical preview and protects a manual collapse from deliveries', () => {
+  setActivePinia(createPinia()); const store = useArtifacts(), state = store.session('restore');
+  state.runId = 'r1';
+  addArtifact(state, file('old', 'report', 1)); addArtifact(state, file('latest', 'report', 2));
+  store.open('restore', state.files.find(f => f.id === 'old'));
+  state.width = 510; state.pinned = true; state.mode = 'changes'; state.fullscreen = true;
+  store.toggle('restore');
+  assert.equal(state.open, false); assert.equal(state.fullscreen, false); assert.equal(state.manualRun, 'r1');
+  store.event('restore', { id: 'delivery', type: 'artifact_present', data: { runId: 'r1', fileIds: ['latest'] } });
+  assert.equal(state.open, false);
+  store.toggle('restore');
+  assert.equal(state.open, true); assert.equal(state.active, 'file:old'); assert.equal(state.tabs[0].followLatest, false);
+  assert.equal(state.width, 510); assert.equal(state.pinned, true); assert.equal(state.mode, 'changes');
+  assert.equal(store.session('unrelated').open, false);
+});
+
 test('website preview belongs to its answer and remains available with no HTML artifact', () => {
   const turns = [{id:'first',message:{role:'assistant'},runIds:['r1']},{id:'second',message:{role:'assistant'},runIds:['r2']}];
   const events = [{id:'1',type:'execution',data:{runId:'r1'}},{id:'2',type:'workspace_preview',data:{port:4173}},{id:'3',type:'execution',data:{runId:'r2'}}];

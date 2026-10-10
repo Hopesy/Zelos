@@ -354,7 +354,7 @@ export class AssistantStore {
         if(r?.version===current.responsibility_version){
           const unchanged=r.last_report_hash===current.assistant_observation.digest;
           await tx.query('UPDATE assistant_responsibilities SET last_report_hash=$2 WHERE id=$1',[r.id,current.assistant_observation.digest]);
-          if(unchanged&&current.source==='assistant_followup')return;
+          if(unchanged&&current.source==='assistant_followup')return false;
         }
       }
     }

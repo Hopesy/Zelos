@@ -99,7 +99,8 @@ test('persistent responsibilities, followups and work notes', {timeout:60000},as
         const child=await store.startTask(main,'check-'+index,request);await db.query("UPDATE tasks SET status='running' WHERE id=$1",[child.id]);
         const task=await get(child.id);await work.observation(owner,'observation-'+index,{facts,summary:'Checked report'},task);
         await db.query("UPDATE tasks SET status='completed',output='Verified report' WHERE id=$1",[child.id]);
-        await db.transaction(tx=>store.taskResult(tx,task,'result-'+index,'completed'));
+        const relevant=await db.transaction(tx=>store.taskResult(tx,task,'result-'+index,'completed'));
+        assert.equal(relevant===false,index===1,'the notification producer receives the same unchanged-result decision');
       }
       assert.equal((await db.rows("SELECT id FROM assistant_events WHERE assistant_id=$1 AND kind='task_result'",[main.assistant_id])).length,2);
     });

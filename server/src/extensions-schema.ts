@@ -98,6 +98,12 @@ ALTER TABLE schedules ADD COLUMN IF NOT EXISTS last_attempt timestamptz;
 CREATE TABLE IF NOT EXISTS notifications(id text PRIMARY KEY,owner_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,event_key text NOT NULL,title text NOT NULL,status text NOT NULL,task_id text REFERENCES tasks(id) ON DELETE CASCADE,job_id text REFERENCES integration_jobs(id) ON DELETE CASCADE,schedule_id text REFERENCES schedules(id) ON DELETE CASCADE,read_at timestamptz,created timestamptz NOT NULL DEFAULT now(),UNIQUE(owner_id,event_key));
 CREATE INDEX IF NOT EXISTS notification_owner ON notifications(owner_id,created DESC);
 CREATE INDEX IF NOT EXISTS notification_unread ON notifications(owner_id) WHERE read_at IS NULL;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'result';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS summary text NOT NULL DEFAULT '';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS question_id text;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS resolved_at timestamptz;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS alerted_at timestamptz;
+CREATE INDEX IF NOT EXISTS notification_pending ON notifications(owner_id,created DESC) WHERE kind<>'result' AND resolved_at IS NULL;
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS plugin_operation jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE workspace_catalog ADD COLUMN IF NOT EXISTS plugin_runtime jsonb NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS pi_packages (

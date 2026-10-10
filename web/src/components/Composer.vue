@@ -170,7 +170,7 @@ async function runCommand(name: string, args = '') {
       }
     } else if (name === 'reload') await resourcePanel.value?.reload();
     else if (name === 'compact' || name === 'tree') {
-      if(props.assistant && name==='tree')throw Error('云端助手的主对话暂不支持切换分支');
+      if(props.assistant && name==='tree')throw Error('云端助理的主对话暂不支持切换分支');
       await new Promise<void>((resolve, reject) => emit('command', name, args, error => error ? reject(Error(error)) : resolve()));
     } else if (name === 'import') importPanel.value?.show();
     else if (name === 'export') {

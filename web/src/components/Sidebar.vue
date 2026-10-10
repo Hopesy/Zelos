@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import { asset } from "@/lib/assets";
-import { brand } from "@/config/brand";
+import { brand, cloudWorkspace } from "@/config/brand";
 import { taskExecutionTarget } from '@/lib/workspaces';
 import AccountMenu from "./AccountMenu.vue";
 import NotificationMenu from "./NotificationMenu.vue";
@@ -20,8 +20,8 @@ const zelos = useZelos(),
   router = useRouter(),
   moreOpen = ref(false);
 const nav = [
-  ["/cloud", "Cloud", "云端助手"],
-  ["/market/experts", "Blocks", "插件"],
+  ["/cloud", cloudWorkspace.icon, cloudWorkspace.name],
+  ["/market/experts", "Blocks", "插件配置"],
   ["/schedules", "CalendarClock", "定时任务"],
 ];
 const more = [

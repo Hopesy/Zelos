@@ -157,8 +157,8 @@ onUnmounted(() => {
     <SettingsPanel
       v-if="!standalone"
     /><GlobalSearch /><AccountDialogs /><NotificationDelivery /><Transition name="toast"
-      ><div v-if="zelos.toast" role="status" class="toast-message">
-        <Icon name="Check" :size="16" />{{ zelos.toast }}
+      ><div v-if="zelos.toast" role="status" class="toast-message" :class="'toast-' + zelos.toastKind">
+        <Icon :name="zelos.toastKind === 'error' ? 'CircleAlert' : zelos.toastKind === 'info' ? 'Info' : 'Check'" :size="16" />{{ zelos.toast }}
       </div></Transition
     >
   </div>

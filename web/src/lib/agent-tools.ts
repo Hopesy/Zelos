@@ -1,7 +1,7 @@
 import type { AgentToolView, ExecutionState } from './agent-types.ts';
 
 const labels: Record<string, string> = {
-  start_background_task: '安排后台任务', list_background_tasks: '查看助手活动', get_background_task: '核对后台成果', schedule_wakeup: '安排跟进',
+  start_background_task: '安排后台任务', list_background_tasks: '查看助理活动', get_background_task: '核对后台成果', schedule_wakeup: '安排跟进',
   list_assistant_work:'查看持续事项',save_responsibility:'更新持续事项',schedule_followup:'安排周期跟进',save_work_note:'保存工作记录',
   cloud_browser:'操作云端浏览器',
   record_work_observation:'记录检查结果',

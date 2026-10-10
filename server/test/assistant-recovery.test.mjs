@@ -62,6 +62,10 @@ test('assistant recovery and controls use durable facts and reject stale executi
       assert.equal((await get(unknown.child.id)).status,'blocked');
       assert.equal((await get(stopped.child.id)).status,'cancelled');
       assert.equal((await get(safe.child.id)).status,'queued');
+      const notices=await db.rows('SELECT * FROM notifications WHERE task_id=ANY($1::text[])',[[waiting.child.id,unknown.child.id,stopped.child.id,safe.child.id]]);
+      assert.equal(notices.find(n=>n.task_id===waiting.child.id)?.kind,'permission');
+      assert.equal(notices.find(n=>n.task_id===unknown.child.id)?.kind,'failure');
+      assert.equal(notices.some(n=>[stopped.child.id,safe.child.id].includes(n.task_id)),false,'stop and automatic recovery are quiet');
       const before=(await db.rows("SELECT id FROM events WHERE type='task_recovery'")).length;
       await attempts.recover(new Set(),true);
       assert.equal((await db.rows("SELECT id FROM events WHERE type='task_recovery'")).length,before);

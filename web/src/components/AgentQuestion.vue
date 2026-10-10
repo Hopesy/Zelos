@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { computed, ref, watch, onBeforeUnmount, nextTick } from "vue";
+import { useRoute } from 'vue-router';
+import { useNotifications } from '@/stores/notifications';
+import { useNoticeVisibility } from '@/lib/notification-visibility';
 import { post } from "@/lib/api";
 import type { ExecutionState } from '@/lib/agent-types';
 const props = defineProps<{
@@ -8,6 +11,13 @@ const props = defineProps<{
   readOnly?: boolean;
 }>();
 const emit = defineEmits<{ answered: [] }>();
+const element = ref<HTMLElement | null>(null), route = useRoute(), notices = useNotifications();
+useNoticeVisibility(element, () => props.readOnly ? undefined : {taskId:props.taskId,questionId:props.question.id});
+watch(() => [element.value,route.query.question,props.question.id], async () => {
+  if (element.value && route.query.question === props.question.id) {
+    await nextTick(); element.value?.scrollIntoView({block:'center',behavior:'instant'});
+  }
+}, {flush:'post'});
 const answer = ref(""),
   busy = ref(false),
   error = ref("");
@@ -33,6 +43,7 @@ async function submit() {
       answer: props.question.kind === 'extension' ? answer.value : answer.value.trim(),
     });
     emit("answered");
+    void notices.refresh();
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -41,7 +52,7 @@ async function submit() {
 }
 </script>
 <template>
-  <section class="agent-question" :class="{ 'tool-permission': question.kind === 'permission' }">
+  <section ref="element" class="agent-question" :class="{ 'tool-permission': question.kind === 'permission' }">
     <div class="question-heading">
       <Icon name="MessageCircleQuestion" :size="20" /><span
         >{{ question.kind === 'permission' ? '需要你的操作许可' : question.kind === 'extension' ? '插件需要你的答复' : '需要你补充一点信息' }}</span

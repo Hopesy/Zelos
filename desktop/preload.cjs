@@ -12,7 +12,7 @@ async function executionRequest(action, ...args) {
 contextBridge.exposeInMainWorld('zelosDesktop', Object.freeze({
   platform: 'win32', local: process.argv.includes('--zelos-local'),
   storage: Object.freeze({ status:() => ipcRenderer.invoke('storage:status'), open:() => ipcRenderer.invoke('storage:open'), chooseDirectory:() => ipcRenderer.invoke('storage:chooseDirectory') }),
-  notifications: Object.freeze({ show:input => ipcRenderer.invoke('notifications:show', input), reset:() => ipcRenderer.invoke('notifications:reset'), onOpen:callback => {
+  notifications: Object.freeze({ show:input => ipcRenderer.invoke('notifications:show', input), reset:() => ipcRenderer.invoke('notifications:reset'), sync:input => ipcRenderer.invoke('notifications:sync',input), onOpen:callback => {
     const listener = (_event, value) => callback(value); ipcRenderer.on('notification:open', listener); return () => ipcRenderer.removeListener('notification:open', listener);
   } }),
   general: Object.freeze({ status: () => ipcRenderer.invoke('general:status'), save: input => ipcRenderer.invoke('general:save', input) }),

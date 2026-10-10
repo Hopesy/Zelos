@@ -2,11 +2,14 @@
 import { computed, ref, watch, onBeforeUnmount, nextTick, markRaw } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
+import { cloudWorkspace } from '@/config/brand';
 import { useZelos, type Task, type StoredFile } from "@/stores/zelos";
 import { api, post, statusLabel } from "@/lib/api";
 import { workspaceState, workspaceConnection } from "@/lib/workspaces";
 import { useConversationScroll } from "@/lib/conversation-scroll";
+import { useNoticeVisibility } from '@/lib/notification-visibility';
 import Composer from "@/components/Composer.vue";
+import CloudAssistantEntry from '@/components/CloudAssistantEntry.vue';
 import MarkdownText from "@/components/MarkdownText.vue";
 import ArtifactPanel from "@/components/artifacts/ArtifactPanel.vue";
 import ArtifactCards from "@/components/artifacts/ArtifactCards.vue";
@@ -76,8 +79,10 @@ const scroll = ref<HTMLElement | null>(null);
 const scrollContent = ref<HTMLElement | null>(null);
 const scrolling = useConversationScroll(scroll, scrollContent);
 const showJump = scrolling.showJump;
+const noticeEnd = ref<HTMLElement | null>(null);
 const artifacts = useArtifacts(),
   artifactPanel = ref<InstanceType<typeof ArtifactPanel> | null>(null),
+  artifactToggle = ref<HTMLButtonElement | null>(null),
   shareFile = ref<StoredFile | null>(null),
   recordsOpen = ref(false),
   composer = ref<InstanceType<typeof Composer> | null>(null),
@@ -98,6 +103,11 @@ const artifactOverlay = computed(
     artifactState.value.open &&
     (artifactState.value.fullscreen || narrowArtifactLayout.value),
 );
+useNoticeVisibility(noticeEnd, () => task.value && !task.value.readOnly && !artifactOverlay.value ? {taskId:task.value.id} : undefined);
+async function focusArtifactToggle() {
+  await nextTick();
+  artifactToggle.value?.focus({ preventScroll: true });
+}
 function jobFiles(files: StoredFile[]) {
   if (!task.value) return;
   const newFiles = files.filter(
@@ -513,7 +523,16 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
+  <CloudAssistantEntry
+    v-if="assistant && !task"
+    :loading="!error && zelos.authenticated"
+    :error="error"
+    :signed-in="zelos.authenticated"
+    @retry="load()"
+    @login="zelos.requestLogin()"
+  />
   <div
+    v-else
     class="conversation-workbench"
     :class="{ 'has-artifacts': artifactState.open }"
   >
@@ -523,7 +542,7 @@ onBeforeUnmount(() => {
       :aria-hidden="artifactOverlay"
     >
       <header class="page-topbar">
-        <Icon :name="assistant ? 'Cloud' : 'MessageCirclePlus'" /><b>{{ task?.title || "任务对话" }}</b
+        <Icon :name="assistant ? cloudWorkspace.icon : 'MessageCirclePlus'" /><b>{{ assistant ? cloudWorkspace.name : task?.title || "任务对话" }}</b
         ><span v-if="task" class="task-status" :data-status="assistantPaused ? 'cancelled' : task.status">{{
           assistantPaused ? '已暂停' : assistant && task.status === 'completed' ? '等待新消息' : statusLabel(task.status)
         }}</span>
@@ -531,14 +550,6 @@ onBeforeUnmount(() => {
         <span v-if="task?.scene_context" class="task-workspace-label" :title="task.scene_context.templateTitle || task.scene_context.name"><Icon :name="task.scene_context.icon" :size="13" />{{ task.scene_context.name }}</span>
         <div class="flex-1" />
         <slot name="assistant-actions" />
-        <button
-          class="icon-button"
-          title="成果面板 Ctrl+Shift+B"
-          aria-label="打开成果面板"
-          @click="artifactPanel?.overview('overview')"
-        >
-          <Icon name="PanelRight" :size="18" />
-        </button>
         <ConversationBranches
           ref="branchesPanel"
           v-if="task && !assistant"
@@ -557,6 +568,19 @@ onBeforeUnmount(() => {
           <Icon name="Share2" />
         </button>
         <TaskActions v-if="task" details :task="task" :context-busy="contextBusy" @history="branchesPanel?.show()" @resources="composer?.showResources()" @records="recordsOpen=true" />
+        <button
+          ref="artifactToggle"
+          type="button"
+          class="icon-button artifact-toggle"
+          :title="`${artifactState.open ? '收起' : '展开'}成果面板 · Ctrl+Shift+B`"
+          :aria-label="`${artifactState.open ? '收起' : '展开'}成果面板`"
+          :aria-expanded="artifactState.open"
+          :aria-controls="`artifact-panel-${conversationId}`"
+          :disabled="!task"
+          @click="artifactPanel?.toggle()"
+        >
+          <Icon :name="artifactState.open ? 'PanelRightClose' : 'PanelRightOpen'" :size="18" />
+        </button>
       </header>
       <div ref="scroll" class="conversation-scroll" tabindex="0" aria-label="对话内容" @scroll.passive="scrolling.onScroll" @wheel.passive="scrolling.onWheel" @click.capture="scrolling.onClick" @keydown="scrolling.onKeydown">
         <div ref="scrollContent" class="conversation-content">
@@ -571,7 +595,7 @@ onBeforeUnmount(() => {
           <p v-else-if="!task" class="muted">正在加载任务…</p>
           <template v-if="task">
             <div v-if="assistant && !task.messages.length" class="assistant-welcome"><BrandMark :size="36"/><h2>有什么事交给我？</h2><p>这里保留我们的对话。交代新的事情，我会安排工作并把进展带回来。</p></div>
-            <div v-if="task.kind === 'assistant_background'" class="conversation-branch-note"><Icon name="Cloud" :size="14"/><span>云端助手的后台任务</span><RouterLink to="/cloud">返回助手</RouterLink></div>
+            <div v-if="task.kind === 'assistant_background'" class="conversation-branch-note"><Icon :name="cloudWorkspace.icon" :size="14"/><span>{{ cloudWorkspace.name }}的后台任务</span><RouterLink to="/cloud">返回助理</RouterLink></div>
             <div v-if="task.parent_task_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14"/><span>独立子任务</span><RouterLink :to="`/task/${task.parent_task_id}`">返回父任务</RouterLink></div>
             <div v-if="task.conversation_view_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14" /><span>当前显示所选分支</span><button @click="branchesPanel?.show()">查看会话树</button><button v-if="draftAvailable" @click="restoreBranchDraft(true)">载入节点消息</button></div>
             <template
@@ -704,6 +728,7 @@ onBeforeUnmount(() => {
             <p v-if="reconnecting && running" class="muted">
               连接恢复中，任务仍在服务端继续执行…
             </p>
+            <div ref="noticeEnd" aria-hidden="true" style="height:1px" />
           </template>
         </div>
       </div>
@@ -765,6 +790,7 @@ onBeforeUnmount(() => {
       :read-only="task.readOnly"
       @share="shareFile = $event"
       @attach="attach"
+      @collapsed="focusArtifactToggle"
     />
   </div>
   <ArtifactShareDialog :file="shareFile" @close="shareFile = null" />
@@ -778,6 +804,9 @@ onBeforeUnmount(() => {
   </Modal>
 </template>
 <style scoped>
+.artifact-toggle { margin-left: 4px; flex: none; }
+.artifact-toggle[aria-expanded="true"] { background: var(--wb-selected); color: var(--wb-text); }
+.artifact-toggle:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
 .assistant-welcome { padding: 9vh 0 6vh; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }.assistant-welcome h2 { font-size: 23px; font-weight: 550; letter-spacing: -.5px; }.assistant-welcome p { max-width: 360px; font-size: 13px; line-height: 1.8; color: var(--wb-tertiary); }
 .resource-load-warning{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--wb-secondary);padding:6px 4px 10px}.resource-load-warning button{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
 .conversation-branch-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 18px; color: var(--wb-tertiary); font-size: 11px; }

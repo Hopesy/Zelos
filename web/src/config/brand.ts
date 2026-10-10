@@ -6,3 +6,8 @@ export const brand = {
   storageKey: "zelos-web-v1",
   legacyStorageKey: "workbuddy-replica-v1",
 } as const;
+
+export const cloudWorkspace = {
+  name: "云端助理",
+  icon: "CloudWorkspace",
+} as const;

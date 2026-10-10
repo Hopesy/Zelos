@@ -110,9 +110,8 @@ async function copy() {
     copyTimer = setTimeout(() => {
       copied.value = false;
     }, 1800);
-    zelos.notify("已复制");
   } catch {
-    zelos.notify("复制失败，请手动选择文本");
+    zelos.notify("复制失败，请手动选择文本", 'error');
   }
 }
 onBeforeUnmount(() => clearTimeout(copyTimer));

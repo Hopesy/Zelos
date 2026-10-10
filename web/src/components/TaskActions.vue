@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { downloadConversation } from '@/lib/conversation-archive';
+import { cloudWorkspace } from '@/config/brand';
 import { useRoute, useRouter } from 'vue-router';
 import { useZelos, type Task } from '@/stores/zelos';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -8,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import FileCheckpoints from './FileCheckpoints.vue';
 const emit = defineEmits<{history: []; resources: []; records: []}>();
 const props = defineProps<{ task: Task; details?: boolean; contextBusy?: boolean }>();
+const displayTitle = computed(() => props.task.kind === 'assistant_main' ? cloudWorkspace.name : props.task.title);
 const zelos = useZelos(), route = useRoute(), router = useRouter();
 const menuOpen = ref(false), action = ref<'rename' | 'delete' | null>(null), name = ref(''), busy = ref(false), error = ref('');
 const running = computed(() => ['queued','running'].includes(props.task.status));
@@ -72,7 +74,7 @@ async function confirm() {
   <span v-if="!task.readOnly" class="task-actions">
     <button v-if="details" ref="exportTrigger" type="button" class="task-export-trigger" aria-label="导出会话" title="导出会话" :disabled="busy" @click="showExport"><Icon name="Download" :size="16" /><span>导出</span></button>
     <DropdownMenu v-model:open="menuOpen">
-      <DropdownMenuTrigger as-child><button ref="trigger" type="button" class="task-actions-trigger" :aria-label="`任务管理：${task.title}`" title="任务管理" :disabled="busy"><Icon :name="busy ? 'LoaderCircle' : 'Ellipsis'" :size="16" /></button></DropdownMenuTrigger>
+      <DropdownMenuTrigger as-child><button ref="trigger" type="button" class="task-actions-trigger" :aria-label="`任务管理：${displayTitle}`" title="任务管理" :disabled="busy"><Icon :name="busy ? 'LoaderCircle' : 'Ellipsis'" :size="16" /></button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="task-actions-menu" @close-auto-focus="event => { if (action || exportOpen) event.preventDefault(); }">
         <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="show('rename')"><Icon name="Pencil" :size="14" />重命名</DropdownMenuItem>
         <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
@@ -102,7 +104,7 @@ async function confirm() {
     <Dialog :open="exportOpen" @update:open="value => { if (!busy) exportOpen = value; }">
       <DialogContent class="conversation-export-dialog" :show-close-button="!busy" @close-auto-focus="exportFocus">
         <DialogTitle>导出会话</DialogTitle>
-        <DialogDescription>选择文件用途，保存「{{ task.title }}」。</DialogDescription>
+        <DialogDescription>选择文件用途，保存「{{ displayTitle }}」。</DialogDescription>
         <div class="conversation-export-options">
           <button type="button" :disabled="busy || !!exportBlocked" @click="exportConversation('html')"><Icon name="Globe" :size="22" /><span><strong>网页文件 <small>HTML</small></strong><span>浏览器直接打开，包含全部会话分支。</span></span><Icon :name="busy ? 'LoaderCircle' : 'Download'" :size="16" /></button>
           <button type="button" :disabled="busy || !!exportBlocked" @click="exportConversation('jsonl')"><Icon name="MessagesSquare" :size="22" /><span><strong>会话文件 <small>JSONL</small></strong><span>保存当前分支，可重新导入并继续对话。</span></span><Icon :name="busy ? 'LoaderCircle' : 'Download'" :size="16" /></button>

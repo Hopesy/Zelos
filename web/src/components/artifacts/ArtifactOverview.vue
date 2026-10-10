@@ -20,6 +20,7 @@ const props = defineProps<{
   taskId: string;
   state: ArtifactSession;
   readOnly?: boolean;
+  inline?: boolean;
 }>();
 const emit = defineEmits<{
   file: [file: StoredFile];
@@ -181,6 +182,7 @@ async function action(file: StoredFile, kind: "open" | "reveal" | "save") {
       >
         <Icon name="RefreshCw" :size="14" /></button
       ><button
+        v-if="!inline"
         class="icon-button"
         :title="state.pinned ? '取消固定' : '固定导航'"
         :aria-label="state.pinned ? '取消固定导航' : '固定导航'"

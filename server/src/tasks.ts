@@ -82,10 +82,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     for(const child of queuedChildren)await this.event(child.id,'state',{status:'interrupted'});
     await this.attempts.recover(new Set(),true);
     const interrupted = await this.db.rows(
-      "UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' AND assistant_id IS NULL RETURNING id",
+      "UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' AND assistant_id IS NULL RETURNING id,owner_id,title,agent_state",
     );
-    for (const task of interrupted)
-      await this.event(task.id, "state", { status: "interrupted" });
+    for (const task of interrupted) {
+      const event=await this.event(task.id, "state", { status: "interrupted" });
+      await this.db.transaction(tx=>this.activity.notify(tx,{owner:task.owner_id,key:`restart:${event.id}`,title:task.title,
+        status:task.agent_state?.question?'waiting':'interrupted',taskId:task.id}));
+    }
     for(const task of recoveryTasks){
       try{
         const directory=resolve(this.config.dataDir,'runtime',task.owner_id,task.id);
@@ -479,6 +482,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       );
       await tx.query('UPDATE tasks SET stop_requested_at=NULL WHERE id=$1',[id]);
       await this.assistants.taskChanged(tx,task,`answer:${questionId}`,'用户已处理原任务问题');
+      await this.activity.resolveQuestion(tx, owner, id, questionId);
       return task;
     });
     // Never release a waiting tool before its decision has committed. Repeated
@@ -554,6 +558,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.db.transaction(async tx=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
       await tx.query("UPDATE tasks SET stop_requested_at=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','running','waiting')",[id,owner]);
+      if (task.agent_state?.question) await this.activity.resolveQuestion(tx,owner,id,task.agent_state.question.id);
       const cancelled=(await tx.query("UPDATE tasks SET status='cancelled',agent_state=(agent_state-'question') || '{\"phase\":\"cancelled\"}'::jsonb,updated=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','waiting') RETURNING id",[id,owner])).rows[0];
       if(cancelled){
         const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state','{\"status\":\"cancelled\"}') RETURNING id",[id])).rows[0];
@@ -851,10 +856,18 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             });
             return;
           }
-          if(type==='question' && task.assistant_id) {
+          if(type==='question') {
             await this.db.transaction(async tx=>{
+              await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[task.owner_id]);
               const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id",[task.id,type,JSON.stringify(data)])).rows[0];
               await this.assistants.taskResult(tx,task,`question:${event.id}`,'waiting');
+              await this.activity.notify(tx,{owner:task.owner_id,key:`question:${event.id}`,title:task.title,status:'waiting',taskId:task.id,question:data});
+            });
+          } else if (type === 'question_dismissed') {
+            await this.db.transaction(async tx => {
+              await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[task.owner_id]);
+              await tx.query('INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)',[task.id,type,JSON.stringify(data)]);
+              await this.activity.resolveQuestion(tx,task.owner_id,task.id,data.questionId);
             });
           } else await this.event(task.id, type, data);
         },
@@ -909,13 +922,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           "INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id",
           [task.id, "state", JSON.stringify({ status, error: failure })],
         );
-        if(!bootstrap)await this.assistants.taskResult(tx,task,`state:${event.rows[0].id}`,status,failure);
+        const relevant = !bootstrap && await this.assistants.taskResult(tx,task,`state:${event.rows[0].id}`,status,failure);
         if(!bootstrap)await this.activity.notify(tx, {
           owner: task.owner_id,
           key: `task:${task.id}:${event.rows[0].id}`,
           title: task.title,
           status,
           taskId: task.id,
+          unchanged: relevant === false,
         });
         await this.attempts.finish(tx,fence);
       });

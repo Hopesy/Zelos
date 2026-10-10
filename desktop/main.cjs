@@ -62,6 +62,7 @@ const notifications = createNotifications({ Notification, win:() => win, account
 for (const name of ['status','open','chooseDirectory']) ipcMain.handle('storage:' + name, event => { requireMainFrame(event); return storage[name](); });
 ipcMain.handle('notifications:show', (event, input) => { requireMainFrame(event); return notifications.show(input); });
 ipcMain.handle('notifications:reset', event => { requireMainFrame(event); notifications.reset(); });
+ipcMain.handle('notifications:sync', (event,input) => { requireMainFrame(event); return notifications.sync(input); });
 ipcMain.handle('general:status', event => { requireMainFrame(event); return generalPreferences.status(); });
 ipcMain.handle('general:save', (event, input) => { requireMainFrame(event); return generalPreferences.save(input); });
 ipcMain.handle('appearance:theme', (event, theme) => {

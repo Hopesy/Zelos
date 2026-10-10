@@ -26,6 +26,7 @@ const props = defineProps<{ taskId: string; readOnly?: boolean; revision?: strin
 const emit = defineEmits<{
   share: [file: StoredFile];
   attach: [file: StoredFile];
+  collapsed: [];
 }>();
 const store = useArtifacts(),
   state = computed(() => store.session(props.taskId)),
@@ -35,6 +36,9 @@ const store = useArtifacts(),
 const active = computed(() =>
   state.value.tabs.find((t) => t.key === state.value.active),
 );
+watch(() => [state.value.open, state.value.active], () => {
+  if (!state.value.open || !active.value) popover.value = false;
+});
 const file = computed(() =>
   state.value.files.find((f) => f.id === active.value?.fileId),
 );
@@ -97,13 +101,27 @@ function overview(mode: "overview" | "files" | "changes") {
   state.value.open = true;
   state.value.mode = mode;
   state.value.manualRun = state.value.runId;
-  if (!state.value.pinned) popover.value = true;
+  popover.value = !!active.value && !state.value.pinned;
+}
+function collapse() {
+  popover.value = false;
+  store.collapse(props.taskId);
+  emit('collapsed');
+}
+async function toggle() {
+  if (state.value.open) collapse();
+  else {
+    popover.value = false;
+    store.toggle(props.taskId);
+    await nextTick();
+    pane.value?.focus({ preventScroll: true });
+  }
 }
 function project() {
   openProject(state.value);
   popover.value = false;
 }
-defineExpose({ overview, project });
+defineExpose({ overview, project, toggle });
 function resize(event: PointerEvent) {
   if (event.button !== 0) return;
   event.preventDefault();
@@ -129,14 +147,14 @@ function resize(event: PointerEvent) {
 }
 let cleanupDrag: (() => void) | undefined;
 function keys(event: KeyboardEvent) {
+  if (event.defaultPrevented || pane.value?.parentElement?.closest('[inert]')) return;
   if (
     (event.ctrlKey || event.metaKey) &&
     event.shiftKey &&
     event.key.toLowerCase() === "b"
   ) {
     event.preventDefault();
-    if (state.value.open) store.collapse(props.taskId);
-    else overview("overview");
+    void toggle();
   }
   if (event.key === "Escape" && state.value.fullscreen) {
     state.value.fullscreen = false;
@@ -164,6 +182,7 @@ onBeforeUnmount(() => {
 <template>
   <aside
     ref="pane"
+    :id="`artifact-panel-${taskId}`"
     class="artifact-panel"
     :class="{
       'is-open': state.open,
@@ -190,7 +209,7 @@ onBeforeUnmount(() => {
       @keydown.right.prevent="state.width = Math.max(340, state.width - 20)"
     />
     <header class="artifact-panel-header">
-      <Popover v-model:open="popover"
+      <Popover v-if="active" v-model:open="popover"
         ><PopoverTrigger as-child
           ><button
             class="icon-button"
@@ -220,19 +239,13 @@ onBeforeUnmount(() => {
               popover = false;
             "
             @share="emit('share', $event)" /></PopoverContent></Popover
-      ><ArtifactTabs
+      ><span v-if="!active" class="artifact-panel-title">成果</span><ArtifactTabs
+        v-if="state.tabs.length"
         :tabs="state.tabs"
         :active="state.active"
         @select="choose"
         @close="store.close(taskId, $event)"
       /><button
-        class="icon-button"
-        title="打开成果"
-        aria-label="打开其他成果"
-        @click="overview('overview')"
-      >
-        <Icon name="Plus" :size="16" /></button
-      ><button
         class="icon-button"
         :title="state.fullscreen ? '退出全屏' : '全屏预览'"
         :aria-label="state.fullscreen ? '退出全屏预览' : '全屏预览'"
@@ -244,15 +257,17 @@ onBeforeUnmount(() => {
         /></button
       ><button
         class="icon-button"
-        title="收起成果栏 Ctrl+Shift+B"
-        aria-label="收起成果栏"
-        @click="store.collapse(taskId)"
+        title="收起成果面板 · Ctrl+Shift+B"
+        aria-label="收起成果面板"
+        :aria-controls="`artifact-panel-${taskId}`"
+        :aria-expanded="state.open"
+        @click="collapse"
       >
         <Icon name="PanelRightClose" :size="17" />
       </button>
     </header>
     <div class="artifact-panel-body">
-      <div v-if="state.pinned" class="artifact-pinned">
+      <div v-if="state.pinned && active" class="artifact-pinned">
         <ArtifactOverview
           :task-id="taskId"
           :state="state"
@@ -298,21 +313,26 @@ onBeforeUnmount(() => {
           </div>
           <ArtifactDiff :change="change.change"
         /></template>
-        <div v-if="!file && !change && active?.kind !== 'project'" class="artifact-empty">
-          <span class="artifact-empty-symbol"
-            ><Icon name="Files" :size="30" /></span
-          ><b>成果，触手可及</b>
-          <p>生成的文件会在这里展示<br />预览内容，查看变更，分享成果</p>
-          <Button variant="outline" @click="overview('overview')"
-            >浏览成果</Button
-          >
-        </div>
+        <ArtifactOverview
+          v-if="!active"
+          inline
+          :task-id="taskId"
+          :state="state"
+          :read-only="readOnly"
+          @project="project"
+          @file="open"
+          @diff="store.diff(taskId, $event)"
+          @attach="emit('attach', $event)"
+          @share="emit('share', $event)"
+        />
         </div>
       </div>
     </div>
   </aside>
 </template>
 <style scoped>
+.artifact-panel-title { flex: 1; padding-left: 4px; font-size: 13px; font-weight: 550; }
+.artifact-viewer-stage > :deep(.artifact-overview) { min-height: 0; }
 .artifact-viewer-stage { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .artifact-tab-view { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .artifact-tab-view[aria-hidden="true"] { visibility: hidden; pointer-events: none; }

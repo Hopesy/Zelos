@@ -206,6 +206,15 @@ test(
           const item = notices.items.find((n) => n.task_id === failing.id);
           assert.ok(item);
           assert.equal(item.status, "failed");
+          const synced=await call(owner,'GET','/notifications/sync');
+          assert.equal(synced.status,200);
+          assert.ok(synced.data.pending.some(n=>n.id===item.id&&n.kind==='failure'));
+          assert.deepEqual((await call(other,'POST','/notifications/claim',{ids:[item.id]})).data.ids,[]);
+          assert.equal((await call(owner,'POST','/notifications/claim',{ids:['invalid']})).status,400);
+          assert.deepEqual((await call(owner,'POST','/notifications/claim',{ids:[item.id]})).data.ids,[item.id]);
+          assert.deepEqual((await call(owner,'POST','/notifications/claim',{ids:[item.id]})).data.ids,[]);
+          await call(other,'POST','/notifications/read',{ids:[item.id]});
+          assert.equal((await db.one('SELECT read_at FROM notifications WHERE id=$1',[item.id])).read_at,null);
           assert.ok(notices.unread >= 1);
           assert.equal(
             (await call(other, "POST", `/notifications/${item.id}/read`))

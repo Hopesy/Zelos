@@ -43,8 +43,8 @@ function selectSound(value: string) { zelos.settings.notificationSound = value; 
   <StorageSettings />
   <h3>通知</h3>
   <div class="settings-card">
-    <SettingRow title="客户端通知" :description="windowDesktop ? '前台优先在应用内提示，切换到后台后使用桌面通知。' : '在应用内提示任务完成、执行失败等新消息。'"><Switch v-model="zelos.settings.clientNotifications" aria-label="客户端通知" :disabled="!zelos.authenticated" /></SettingRow>
-    <SettingRow title="通知提示音" description="收到通知时播放提示音，选择后可试听。"><SettingsSelect :model-value="zelos.settings.notificationSound" label="通知提示音" :disabled="!zelos.authenticated" :options="[{value:'lively',label:'灵动'},{value:'sunny',label:'晴朗'},{value:'calm',label:'沉稳'},{value:'none',label:'无音效'}]" @update:model-value="selectSound" /></SettingRow>
+    <SettingRow title="客户端通知" description="仅在需要授权、答复或处理异常时提醒一次。普通结果保留在通知中心。"><Switch v-model="zelos.settings.clientNotifications" aria-label="客户端通知" :disabled="!zelos.authenticated" /></SettingRow>
+    <SettingRow title="通知提示音" description="仅用于应用内的必要提醒，默认静音；选择后可试听。"><SettingsSelect :model-value="zelos.settings.notificationSound" label="通知提示音" :disabled="!zelos.authenticated" :options="[{value:'lively',label:'灵动'},{value:'sunny',label:'晴朗'},{value:'calm',label:'沉稳'},{value:'none',label:'无音效'}]" @update:model-value="selectSound" /></SettingRow>
   </div>
 </template>
 <script lang="ts">

@@ -7,6 +7,7 @@ import ConversationPage from "./ConversationPage.vue";
 import AgentQuestion from "@/components/AgentQuestion.vue";
 import AssistantWorkPanel from '@/components/AssistantWorkPanel.vue';
 import AssistantComputer from '@/components/AssistantComputer.vue';
+import CloudAssistantEntry from '@/components/CloudAssistantEntry.vue';
 import {
   Popover,
   PopoverContent,
@@ -75,10 +76,11 @@ async function refresh(initialize = false) {
     const metadata = initialize
       ? await post<Assistant>("/assistant/initialize")
       : await api<Assistant>("/assistant");
-    const recent = await api<Activity>("/assistant/activity");
     if (current !== generation) return;
     assistant.value = metadata;
     if(initialize&&metadata)connectEvents(current);
+    const recent = await api<Activity>("/assistant/activity");
+    if (current !== generation) return;
     const known = new Set(recent.items.map((item) => item.id));
     activity.value = {
       ...recent,
@@ -176,21 +178,14 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="cloud-assistant-page">
-    <div v-if="!assistant" class="assistant-loading">
-      <Icon name="Cloud" :size="32" />
-      <h1>云端助手</h1>
-      <p>
-        {{
-          error || (loading ? "正在打开我们的对话…" : "登录后继续与助手的对话")
-        }}
-      </p>
-      <Button
-        v-if="!loading"
-        variant="outline"
-        @click="zelos.authenticated ? refresh(true) : zelos.requestLogin()"
-        >{{ zelos.authenticated ? "重试" : "登录" }}</Button
-      >
-    </div>
+    <CloudAssistantEntry
+      v-if="!assistant"
+      :loading="loading"
+      :error="error"
+      :signed-in="zelos.authenticated"
+      @retry="refresh(true)"
+      @login="zelos.requestLogin()"
+    />
     <ConversationPage
       v-else
       :key="assistant.main_task_id"
@@ -208,7 +203,7 @@ onBeforeUnmount(() => {
               type="button"
               class="assistant-activity-trigger"
               :class="{ attention: requests.length }"
-              aria-label="查看助手活动"
+              aria-label="查看助理活动"
             >
               <Icon
                 :name="requests.length ? 'MessageCircleQuestion' : 'Activity'"
@@ -223,7 +218,7 @@ onBeforeUnmount(() => {
           >
           <PopoverContent align="end" class="assistant-activity-popover">
             <div class="assistant-activity-heading">
-              <strong>助手活动</strong
+              <strong>助理活动</strong
               ><span>{{
                 activity.activeCount
                   ? `${activity.activeCount} 项进行中`
@@ -322,7 +317,7 @@ onBeforeUnmount(() => {
                 @click="control(paused ? 'resume' : 'pause')"
               >
                 <Icon :name="paused ? 'Play' : 'Pause'" :size="13" />{{
-                  paused ? "恢复助手" : "暂停全部"
+                  paused ? "恢复运行" : "暂停全部"
                 }}
               </button>
             </div>
@@ -337,7 +332,7 @@ onBeforeUnmount(() => {
         <div v-if="paused" class="assistant-paused" role="status">
           <Icon name="Pause" :size="18" /><span
             ><strong>{{
-              assistant.state === "disabled" ? "助手授权已撤销" : "助手已暂停"
+              assistant.state === "disabled" ? "助理授权已撤销" : "助理已暂停"
             }}</strong
             ><small
               >恢复后可继续对话；已停止的任务由你选择是否继续。</small
@@ -347,7 +342,7 @@ onBeforeUnmount(() => {
             variant="outline"
             :disabled="busy"
             @click="control('resume')"
-            >恢复助手</Button
+            >恢复运行</Button
           >
         </div>
         <section
@@ -378,25 +373,6 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-}
-.assistant-loading {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  color: var(--wb-secondary);
-}
-.assistant-loading h1 {
-  font-size: 23px;
-  font-weight: 550;
-  color: var(--wb-text);
-}
-.assistant-loading p {
-  font-size: 13px;
-  max-width: 420px;
-  text-align: center;
 }
 .assistant-activity-trigger {
   display: flex;

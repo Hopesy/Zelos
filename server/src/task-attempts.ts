@@ -7,6 +7,7 @@ import { AssistantStore, isAssistantMain } from './assistant-store.js';
 import { readSessionJsonl } from './session-jsonl.js';
 import { isReadOnlyTool } from './tool-scheduler.js';
 import { userCommand } from './agent-user-command.js';
+import { ActivityService } from './activity.js';
 
 const leaseSeconds = 30;
 const operationPrefixes: Record<string,string> = {
@@ -22,7 +23,8 @@ const operationPrefixes: Record<string,string> = {
 @Injectable()
 export class TaskAttempts {
   private worker = randomUUID();
-  constructor(@Inject(Database) private db:Database, @Inject(AssistantStore) private assistants:AssistantStore) {}
+  constructor(@Inject(Database) private db:Database, @Inject(AssistantStore) private assistants:AssistantStore,
+    @Inject(ActivityService) private activity:ActivityService = new ActivityService(db)) {}
   async claim(tx:Sql, task:any):Promise<ExecutionFence|undefined> {
     if(!task.assistant_id)return;
     const current=(await tx.query('UPDATE tasks SET execution_epoch=execution_epoch+1 WHERE id=$1 RETURNING execution_epoch',[task.id])).rows[0];
@@ -71,6 +73,7 @@ export class TaskAttempts {
         const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'task_recovery',$2) RETURNING id",[task.id,JSON.stringify(verdict)])).rows[0];
         await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state',$2)",[task.id,JSON.stringify({status:verdict.status,error:verdict.status==='queued'?null:verdict.reason})]);
         await this.assistants.taskResult(tx,task,`recovery:${event.id}`,verdict.status,verdict.reason);
+        await this.activity.notify(tx,{owner:task.owner_id,key:`recovery:${event.id}`,title:task.title,status:verdict.status,taskId:task.id});
       });
     }
   }

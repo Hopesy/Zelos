@@ -124,6 +124,14 @@ export const useArtifacts = defineStore("artifacts", () => {
     state.fullscreen = false;
     state.manualRun = state.runId;
   }
+  function toggle(id: string) {
+    const state = session(id);
+    if (state.open) collapse(id);
+    else {
+      state.open = true;
+      state.manualRun = state.runId;
+    }
+  }
   function close(id: string, key: string) {
     const state = session(id),
       index = state.tabs.findIndex((t) => t.key === key);
@@ -143,6 +151,7 @@ export const useArtifacts = defineStore("artifacts", () => {
     open,
     diff,
     collapse,
+    toggle,
     close,
     reset,
     event: (id: string, event: any) => applyArtifactEvent(session(id), event),

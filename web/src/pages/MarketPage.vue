@@ -16,7 +16,7 @@ const tabs = [
 ] as const;
 </script>
 <template>
-  <section class="plugin-page" aria-label="插件">
+  <section class="plugin-page" aria-label="插件配置">
     <header class="plugin-header">
       <nav class="plugin-navigation" aria-label="插件分类">
         <RouterLink

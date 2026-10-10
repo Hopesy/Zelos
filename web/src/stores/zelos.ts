@@ -177,6 +177,7 @@ export const useZelos = defineStore("zelos", {
     searchOpen: false,
     searchType: "全部" as "全部" | "任务" | "空间" | "产物",
     toast: "",
+    toastKind: 'success' as 'success' | 'info' | 'error',
     toastTimer: 0 as ReturnType<typeof setTimeout> | number,
   }),
   actions: {
@@ -480,9 +481,10 @@ export const useZelos = defineStore("zelos", {
       }
       return epoch === this.accountEpoch && this.authenticated ? workspace : null;
     },
-    notify(message: string) {
+    notify(message: string, kind: 'success' | 'info' | 'error' = 'success') {
       clearTimeout(this.toastTimer);
       this.toast = message;
+      this.toastKind = kind;
       this.toastTimer = setTimeout(() => {
         this.toast = "";
       }, 4500);
@@ -492,7 +494,7 @@ export const useZelos = defineStore("zelos", {
         this.clearAccount();
         this.requestLogin();
       }
-      this.notify(error instanceof Error ? error.message : "操作失败，请重试");
+      this.notify(error instanceof Error ? error.message : "操作失败，请重试", 'error');
     },
     requireLogin() {
       if (this.authenticated) return true;

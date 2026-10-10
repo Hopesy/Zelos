@@ -502,6 +502,8 @@ select:focus-visible {
 .toast-message svg {
   color: var(--wb-brand);
 }
+.toast-message.toast-error svg { color: var(--destructive); }
+.toast-message.toast-info svg { color: var(--wb-secondary); }
 .toast-enter-active,
 .toast-leave-active {
   transition:
