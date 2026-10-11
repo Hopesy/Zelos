@@ -38,6 +38,8 @@ await copyFile(join(root, 'desktop', 'server-entry.mjs'), join(service, 'desktop
 await copyFile(join(root, 'server', 'runtime-home.cjs'), join(service, 'runtime-home.cjs'));
 await copyFile(join(root, 'server', 'local-resources.cjs'), join(service, 'local-resources.cjs'));
 await copyFile(process.execPath, join(runtime, 'node.exe'));
+const documentMcp = spawnSync(process.execPath, [join(root, 'scripts/prepare-document-mcp.mjs'), service], { stdio: 'inherit', windowsHide: true });
+if (documentMcp.status !== 0) throw Error('Failed to prepare document connectors');
 // Package installation must also work on computers without Node/npm installed.
 await clean(join(runtime,'node_modules','npm'));
 await cp(join(dirname(process.execPath),'node_modules','npm'),join(runtime,'node_modules','npm'),{recursive:true});

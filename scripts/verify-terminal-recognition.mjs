@@ -7,6 +7,8 @@ import { resolve, join, relative, basename, extname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { Config } from '../server/dist/config.js';
 import { Database } from '../server/dist/database.js';
 import { ModelsService } from '../server/dist/models.js';
@@ -127,12 +129,14 @@ try {
   if (mode !== 'pdf') ids.push((await app.get(FilesService).put(owner.id, 'source-map.json', Buffer.from(JSON.stringify(sourceMap, null, 2)))).id);
   const customPrompt = arg('prompt-file') ? await readFile(resolve(arg('prompt-file')), 'utf8') : '';
   assert.ok(mode === 'pdf' || customPrompt, 'Project/CAD acceptance requires an explicit scope prompt');
-  const prompt = customPrompt || `/skill:terminal-strip 完整处理这份真实端子排 PDF，识别全部图页、全部端子区域和每条端子的左右连接线、端子编号、连接片及可见功能文字。\n` +
+  const prompt = (customPrompt || `/skill:terminal-strip 完整处理这份真实端子排 PDF，识别全部图页、全部端子区域和每条端子的左右连接线、端子编号、连接片及可见功能文字。\n` +
     `你必须亲自读取 SKILL.md、要求的参考文档及 JSON Schema，实际使用 bash 调用技能随附脚本，实际用 view_image/read 查看概览和每个裁剪图。禁止调用外部 Codex/Claude/其他 Agent；识别推理由当前模型完成。Python 只负责确定性渲染裁剪和校验，可读取原生文字辅助核对但不能只靠正则伪造视觉结果。\n` +
     `环境：普通 Zelos Linux 执行环境，先按技能运行 runtime.py doctor（有 CAD 加 --cad）核实依赖，使用 runtime.py run 调用随附脚本。技能路径使用发现到的实际路径。300DPI 原图可能超过图片输入尺寸；概览用于定位，按技能裁剪成细节小图识别，不把整张密集图缩小后猜字。\n` +
-    `输出到新建 recognition/ 目录，按技能逐步产生 manifest/layout/crop-manifest/raw/model-responses/terminal-result.json/result.xlsx/证据图；结果的实际文件名遵循技能。本轮端子行合同 v1.0 即可，不要求完整电缆拓扑。不要遗漏空白端子，不要把另一条端子数据复制到当前行。所有图页和 tile 必须覆盖，模糊项保留 null 与 needs_review。\n` +
+    `输出到新建 recognition/ 目录，按技能逐步产生 manifest/layout/crop-manifest/raw/model-responses/terminal-result.json/terminal-result.xlsx/证据图。不要遗漏空白端子，不要把另一条端子数据复制到当前行。所有图页和 tile 必须覆盖，模糊项保留 null 与 needs_review。\n` +
     `阅读技能中的 adaptive-inspection.md，遇到标题太小、边界不清、难辨文字或关联不明时主动选择补读：调用 inspect_drawing.py 做局部高分辨率渲染、旋转、原生文字索引与坐标检索。补读后要实际看图片，不要凭命令完成就声称识别。不要假定首次预览就是全部输入。\n` +
-    `识别过程中及时把已完成图块和未完成项写入 checkpoint.md，避免长上下文丢失结果。校验失败要保留原始输出并按技能纠错，不能修改校验器或编造校验通过。完成后使用原有 merge/export/draw 脚本，回读输出，查看标注图，登记主要成果，finish_task 汇报端子数、区域数、待复核数和实际限制。无需安装软件或联网。`;
+    `识别过程中及时把已完成图块和未完成项写入 checkpoint.md，避免长上下文丢失结果。校验失败要保留原始输出并按技能纠错，不能修改校验器或编造校验通过。完成后使用原有 merge/export/draw 脚本，回读输出，查看标注图，登记主要成果，finish_task 汇报端子数、区域数、待复核数和实际限制。无需安装软件或联网。`) +
+    `\n测试成果使用 XDTerminal 的同一套文件形式。每份图纸须交付规范 JSON、Excel、完整页图、总览/裁剪图、证据图、复核清单和识别/校验报告，执行 verify_delivery 并登记 delivery-manifest.json。不能以文字总结或项目汇总表替代单图文件包。` +
+    (process.argv.includes('--require-connectivity') ? `本轮同时要求接线网络、电缆清单及连接拓扑，verify_delivery 必须加 --require-connectivity。` : '');
   const phase = { name: mode, started: new Date().toISOString() }; report.phases.push(phase);
   const task = await api('POST', '/tasks', { prompt, fileIds: ids, permissionMode: 'full', idempotencyKey: randomUUID() });
   console.log(JSON.stringify({ started: true, runDir, home, taskId: task.id, model: model.model }));
@@ -141,7 +145,23 @@ try {
   report.skillLoaded = data.calls.some(c => c.name === 'read' && /SKILL\.md$/.test(c.arguments?.path || ''));
   report.visualInputDelivered = phase.imageReads > 0 && report.requests.some(r => r.images > 0 && r.status === 200);
   report.artifactFiles = (await walk(phase.workspace)).map(p => relative(phase.workspace, p).replaceAll('\\', '/'))
-    .filter(p => !p.startsWith('input/') && /terminal-result.*\.json$|\.xlsx$|checkpoint\.md$|manifest\.json$|coverage\.json$|classification-summary\.md$/.test(p));
+    .filter(p => !p.startsWith('input/') && /\.(json|xlsx|png|md)$/.test(p));
+  report.deliveries = [];
+  for (const resultFile of report.artifactFiles.filter(p => /(^|\/)terminal-result\.json$/.test(p))) {
+    const taskDir = resolve(phase.workspace, resultFile, '..');
+    let failure;
+    try {
+      await promisify(execFile)(arg('python') || 'python', [join(skillRoot, 'scripts/runtime.py'), 'run', 'verify_delivery', '--task-dir', taskDir,
+        ...(process.argv.includes('--require-connectivity') ? ['--require-connectivity'] : [])],
+      { windowsHide: true, timeout: 120_000, env: { ...process.env, PYTHONUTF8: '1' } });
+    } catch (error) { failure = clean(error.message); }
+    const delivery = await readFile(join(taskDir, 'delivery-manifest.json'), 'utf8').then(JSON.parse).catch(() => null);
+    report.deliveries.push({ resultFile, valid: !failure && delivery?.delivery_valid === true,
+      errors: delivery?.errors || [failure || 'Missing delivery report'], warnings: delivery?.warnings || [],
+      fileCount: delivery?.files?.length || 0 });
+  }
+  report.deliveryValid = report.deliveries.length > 0 && report.deliveries.every(item => item.valid);
+  if (!report.deliveryValid) process.exitCode = 1;
   // Completion and valid JSON alone do not establish business accuracy.
   report.recognitionAccepted = false; report.reviewRequired = 'Independent coverage and source-image review required';
 } catch (e) { report.error = clean(e.stack || e.message); process.exitCode = 1; console.error(report.error); }
@@ -158,5 +178,5 @@ finally {
   }
   globalThis.fetch = originalFetch; delete process.env.AGENT_API_KEY; delete process.env.AGENT_HEADERS_JSON;
   report.finished = new Date().toISOString(); await save();
-  console.log(JSON.stringify({ finished: true, runDir, harnessCompleted: report.harnessCompleted, visualInputDelivered: report.visualInputDelivered }));
+  console.log(JSON.stringify({ finished: true, runDir, harnessCompleted: report.harnessCompleted, visualInputDelivered: report.visualInputDelivered, deliveryValid: report.deliveryValid }));
 }

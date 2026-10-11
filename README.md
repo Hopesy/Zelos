@@ -107,6 +107,8 @@ Office 流程验收：在独立测试环境发送包含「Office 成果验收」
 
 ## 代码位置
 
+独立 Agent 服务、A2A / ACP / PI 自有协议区别，以及 XDTerminal 的接入约定见 [A2A 与 XDTerminal 集成文档](docs/a2a-xdterminal-integration.md)。
+
 界面视觉规范与组件分工见 [Zelos 视觉规范](web/docs/VISUAL-SYSTEM.md)，包含 sinos 风格标记、本地苹方、聊天与工具展示、动效及设计 token。
 
 | 目录 | 内容 |

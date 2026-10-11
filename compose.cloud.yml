@@ -10,6 +10,8 @@ services:
       WEB_ORIGINS: https://${ZELOS_DOMAIN:?Set the public domain}
       # app has no published port; only the internal Caddy proxy exposes HTTP.
       TRUST_PROXY: uniquelocal
+      A2A_PUBLIC_URL: https://${ZELOS_DOMAIN:?Set the public domain}
+      A2A_MAX_FILE_MB: ${A2A_MAX_FILE_MB:-128}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       TENCENT_SES_SECRET_ID: ${TENCENT_SES_SECRET_ID:-}
       TENCENT_SES_SECRET_KEY: ${TENCENT_SES_SECRET_KEY:-}

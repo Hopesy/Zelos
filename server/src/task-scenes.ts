@@ -13,6 +13,7 @@ export interface TaskScene {
   icon: string;
   skills: string[];
   requiredSkills?: string[];
+  connectors?: string[];
   guidance: string;
   templates: SceneTemplate[];
 }
@@ -28,6 +29,9 @@ export interface SceneContext {
   templateTitle?: string;
   skills: string[];
   requiredSkills?: string[];
+  connectors?: string[];
+  resources?: import('./resource-request.js').ResourceChoice[];
+  excludedResources?: string[];
   guidance: string;
 }
 const officeDelivery =
@@ -71,6 +75,7 @@ export const taskScenes: TaskScene[] = [
       ],
     ),
     requiredSkills: ['terminal-strip'],
+    connectors: ['PDF 文档', 'CAD 图纸'],
   },
   scene(
     "documents",
@@ -818,7 +823,7 @@ export function matchingSceneSkills(
     ),
   );
 }
-export function resolveScene(selection?: SceneSelection): SceneContext | null {
+export function resolveScene(selection?: SceneSelection, choices?: import('./resource-request.js').ResourceChoice[]): SceneContext | null {
   if (!selection) return null;
   const scene = taskScenes.find((item) => item.id === selection.id);
   const template = scene?.templates.find(
@@ -826,12 +831,17 @@ export function resolveScene(selection?: SceneSelection): SceneContext | null {
   );
   if (!scene || (selection.templateId !== undefined && !template))
     throw Error("场景或任务模板已不可用，请重新选择");
+  const selectedSkills = choices === undefined ? scene.skills : matchingSceneSkills(scene, choices.filter(item=>item.kind==='skill').map(item=>item.name));
+  const selectedConnectors = choices === undefined ? scene.connectors : scene.connectors?.filter(name=>choices.some(item=>item.kind==='mcp'&&item.name===name));
   return {
     id: scene.id,
     name: scene.name,
     icon: scene.icon,
-    skills: [...scene.skills],
-    ...(scene.requiredSkills ? { requiredSkills: [...scene.requiredSkills] } : {}),
+    skills: [...selectedSkills],
+    ...(scene.requiredSkills ? { requiredSkills: scene.requiredSkills.filter(name=>choices===undefined||selectedSkills.includes(name)) } : {}),
+    ...(selectedConnectors ? {connectors:[...selectedConnectors]} : {}),
+    ...(choices !== undefined ? {resources:choices.filter(item=>item.kind==='skill'?selectedSkills.includes(item.name):selectedConnectors?.includes(item.name)),
+      excludedResources:[...(scene.requiredSkills||[]).filter(name=>!selectedSkills.includes(name)),...(scene.connectors||[]).filter(name=>!selectedConnectors?.includes(name))]} : {}),
     guidance: scene.guidance,
     ...(template
       ? { templateId: template.id, templateTitle: template.title }
@@ -847,6 +857,7 @@ export function sceneExecutionContext(
   return [
     `用户选择的工作场景：${scene.name}${scene.templateTitle ? "；参考模板：" + scene.templateTitle : ""}。以用户实际发送的正文与后续要求为准，模板不能覆盖用户修改。`,
     scene.guidance,
+    scene.excludedResources?.length ? `用户已从场景输入标签中移除：${scene.excludedResources.join('、')}。本次不要自动加载或调用这些技能/连接器；仅在用户明确重新选择后使用。` : '',
     matching.length
       ? `此场景已关联本次可用技能：${matching.join("、")}。必需技能的正文已自动加载，相关参考文件按需读取；其他技能包先读取对应 SKILL.md。`
       : "此场景未匹配到已启用的专用技能，使用本次实际提供的工具完成任务，不得声称已安装专用插件。",

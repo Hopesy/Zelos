@@ -37,7 +37,7 @@ test('native skill packages: validation, isolation, Pi expansion and immutable r
       const root=join(dir,'snapshots');const first=await app.get(SkillPackagesService).forTask(owner.data.id,root,randomUUID());const original=await readFile(first.skills[0].filePath,'utf8');
       const updated=files.map(f=>f.path==='SKILL.md'?file('SKILL.md',Buffer.from(f.data,'base64').toString().replace('Native-body-marker','Updated-marker')):f);
       assert.equal((await api('POST','/skill-packages',{name:'report-review',files:updated})).status,201);assert.equal(await readFile(first.skills[0].filePath,'utf8'),original);
-      await api('PATCH','/skill-packages/'+installed.data.id,{enabled:false});assert.equal((await app.get(SkillPackagesService).forTask(owner.data.id,root,randomUUID())).skills.length,0);
+      await api('PATCH','/skill-packages/'+installed.data.id,{enabled:false});assert.ok(!(await app.get(SkillPackagesService).forTask(owner.data.id,root,randomUUID())).skills.some(skill=>skill.name==='report-review'));
       await app.close();app=await createApp(true);server=app.getHttpAdapter().getInstance();assert.equal((await api('GET','/skill-packages/'+installed.data.id)).data.package_files.length,3);
     });
   }finally{await app.close();remote.closeAllConnections();await new Promise(r=>remote.close(r));await rm(dir,{recursive:true,force:true});}

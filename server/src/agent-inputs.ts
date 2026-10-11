@@ -7,10 +7,11 @@ import { inputStateSql, pendingInputSql } from "./agent-input-state.js";
 import type { InputFile, PreparedInput } from './agent-attachments.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ExtensionInput } from './extension-inputs.js';
+import { resourceRequest, type ResourceChoice } from './resource-request.js';
 
-type Input = { key: string; prompt: string; mode: "steer" | "followUp"; fileIds?: string[]; files?: InputFile[]; version?: number; source?: string; native?: ExtensionInput };
+type Input = { key: string; prompt: string; mode: "steer" | "followUp"; fileIds?: string[]; files?: InputFile[]; version?: number; source?: string; native?: ExtensionInput; resourceChoices?: ResourceChoice[] };
 type Prepared = PreparedInput & { native?: ExtensionInput };
-const marker = (input: Input) => input.prompt;
+const marker = (input: Input) => resourceRequest(input.prompt, input.resourceChoices);
 const nextTurnInputs=new WeakMap<AgentSession,Set<string>>();
 
 export async function persistedInputs(path: string | undefined, keys: string[]) {

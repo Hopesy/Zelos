@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { LocalSnapshots } from '../dist/executor/snapshots.js';
 import { localAgentTools } from '../dist/local-agent-tools.js';
@@ -37,6 +38,31 @@ test('local tools retain Pi truncation, images, edit preparation and details', a
   await writeFile(join(root, 'image.bin'), png);
   const image = await executor.execute(call('read', { path: 'image.bin' }));
   assert.ok(image.result.content.some(c => c.type === 'image' && c.data));
+});
+
+test('Windows Python output preserves Chinese text through Bash and persisted logs', { skip: process.platform !== 'win32' }, async t => {
+  if (spawnSync('py', ['-3', '--version']).status !== 0) return t.skip('Python launcher unavailable');
+  const { root, executor, call } = await fixture(t, async () => true);
+  await writeFile(join(root, 'unicode.py'), 'print("肇庆工程：端子排图，电压220千伏")\n', 'utf8');
+  const request = call('bash', { command: 'py -3 unicode.py' }, { authorized: true });
+  const result = await executor.execute(request);
+  assert.equal(result.error, undefined, result.error?.message);
+  assert.match(content(result), /肇庆工程：端子排图，电压220千伏/);
+  assert.doesNotMatch(content(result), /\uFFFD/);
+  const log = await readFile(join(executor.stateDir, 'command-logs', request.taskId, request.id + '.log'), 'utf8');
+  assert.match(log, /肇庆工程：端子排图，电压220千伏/);
+});
+
+test('Windows Bash preserves long Unicode heredocs and executes commands after them', { skip: process.platform !== 'win32' }, async t => {
+  const { root, executor, call } = await fixture(t, async () => true);
+  const payload = Array.from({ length: 112 }, (_, i) => `${i}: 端子排中文路径 ${'x'.repeat(60)} $literal \\wire "value"`).join('\n');
+  const command = `cat > long-input.txt <<'ZELOS_END'\n${payload}\nZELOS_END\nprintf 'tail-complete' > tail.txt`;
+  assert.ok(command.length > 8192 && command.length < 12000);
+  const result = await executor.execute(call('bash', { command }, { authorized: true }));
+  assert.equal(result.error, undefined, result.error?.message);
+  assert.notEqual(result.result.isError, true, content(result));
+  assert.equal(await readFile(join(root, 'long-input.txt'), 'utf8'), payload + '\n');
+  assert.equal(await readFile(join(root, 'tail.txt'), 'utf8'), 'tail-complete');
 });
 test('writes require current read versions, with no filesystem escape through traversal or junctions', async t => {
   const { root, dir, executor, call } = await fixture(t);

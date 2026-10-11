@@ -459,7 +459,7 @@ const existing = computed(() =>
     <p class="plugin-detail-description">
       {{
         preview?.package_files?.length
-          ? `${preview.package_files.length} 个文件 · /skill:${preview.name}`
+          ? `${preview.package_files.length} 个文件 · $${preview.name}`
           : "自定义指令"
       }}
     </p>

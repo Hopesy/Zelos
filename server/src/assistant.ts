@@ -21,11 +21,13 @@ import { revokeAssistantAuthorization } from "./assistant-authorization.js";
 import { responsibilityInput, followupInput } from './assistant-work.js';
 import type { FastifyReply } from 'fastify';
 import {AssistantBrowser} from './assistant-browser.js';
+import { resourceChoicesSchema } from './resource-request.js';
 const messageSchema = z
   .object({
     prompt: z.string().trim().min(1).max(100000),
     idempotencyKey: z.uuid(),
     fileIds: z.array(z.uuid()).max(100).optional(),
+    resourceChoices: resourceChoicesSchema.optional(),
     permissionMode: z.enum(["default", "full", "plan"]).optional(),
     model: z.string().min(1).max(200).optional(),
     thinkingLevel: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),

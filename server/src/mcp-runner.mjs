@@ -9,6 +9,7 @@ import { oauthFlow } from './mcp-oauth-flow.mjs';
 import { parseWwwAuthenticate } from '@earendil-works/pi-mcp/oauth';
 import { mcpToolDigest } from './mcp-catalog.js';
 import { redactMcp,resolveMcpConnection } from './mcp-schema.js';
+import { resolveDocumentMcp } from './document-mcp-command.mjs';
 
 let client, clientClosing, controller, configuration, dispatcher, guardedFetch, catalog;
 let catalogRevision = 0, initialized = false, closing = false;
@@ -40,7 +41,8 @@ async function connect(signal) {
   if (client?.connectionState === "connected") return;
   await closeClient();
   catalog = undefined;
-  const { connection, cwd, timeoutMs,container } = configuration;
+  const { cwd, timeoutMs,container } = configuration;
+  const connection = container ? configuration.connection : resolveDocumentMcp(configuration.connection, cwd);
   const transport = connection.transport === "http"
     ? new StreamableHttpTransport({ url: connection.url, headers: connection.headers, fetch: guardedFetch, maxMessageBytes,
         authProvider: { token: async () => accessToken, onUnauthorized: async ({ response }) => { throw new McpAuthRequiredError(response); } } })

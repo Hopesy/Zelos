@@ -3,9 +3,10 @@ import { computed, ref } from 'vue';
 import ToolExecutionRow from './ToolExecutionRow.vue';
 import type { AgentToolView } from '@/lib/agent-types';
 import { toolIcon } from '@/lib/agent-tools';
+import { toolNeedsAttention } from '@/lib/reply-content';
 const props = defineProps<{ tools: AgentToolView[]; running: boolean }>();
 const expanded = ref(false), inspected = ref(new Set<string>());
-const needsAttention = (tool: AgentToolView) => tool.awaitingApproval || tool.done?.error || tool.children?.some(child => child.done?.error || child.awaitingApproval || !child.done && props.running);
+const needsAttention = (tool: AgentToolView) => toolNeedsAttention(tool) || tool.children?.some(child => !child.done && props.running);
 const completed = computed(() => props.tools.filter(tool => tool.done && !needsAttention(tool)));
 const summary = computed(() => {
   const types = new Map<string, { name: string; label: string; count: number }>();

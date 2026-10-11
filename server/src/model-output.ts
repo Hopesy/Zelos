@@ -1,16 +1,18 @@
 import type { AgentSession } from '@earendil-works/pi-coding-agent';
-const applied = new WeakSet<AgentSession>();
+import { applyReplyVerbosity } from './reply-style.js';
+const applied = new WeakMap<AgentSession, unknown>();
 
 /** Keep Pi's native output limits and context clamp. Its character estimate can
  * undercount reasoning-heavy transcripts; provider-reported session usage is
  * an additional upper bound, never a cumulative execution quota. Summary calls
  * have their own context and do not use agent.onPayload. */
-export function applyModelOutputPolicy(session: AgentSession) {
-  if (applied.has(session)) return;
-  applied.add(session);
+export function applyModelOutputPolicy(session: AgentSession, replyStyle?: unknown) {
+  const installed = applied.has(session);
+  applied.set(session, replyStyle);
+  if (installed) return;
   const previous = session.agent.onPayload;
   session.agent.onPayload = async (payload, model) => {
-    const value = (await previous?.(payload, model)) ?? payload;
+    const value = applyReplyVerbosity((await previous?.(payload, model)) ?? payload, model, applied.get(session));
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
       !['openai-responses','openai-completions','openai-codex-responses','azure-openai-responses'].includes(model.api)) return value;
     const usage = session.getContextUsage();

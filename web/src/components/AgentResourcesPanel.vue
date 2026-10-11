@@ -73,7 +73,7 @@ onBeforeUnmount(() => { ++scope; ++read; clearInterval(timer); });
           <p v-if="!rules.length" class="resources-empty">暂无项目规范</p>
         </section>
         <section><h4><Icon name="Puzzle" :size="14" />技能<span>{{ resources.skills?.length || 0 }}</span></h4>
-          <div v-for="item in resources.skills" :key="item.name" class="resource-item resource-source" :title="item.path"><span>{{ item.name }}</span><small v-if="item.source">{{ sourceLabel(item.source) }}</small></div>
+          <div v-for="item in resources.skills" :key="item.name" class="resource-item resource-source" :title="item.path"><span>{{ item.name }}</span></div>
           <p v-if="!resources.skills?.length" class="resources-empty">暂无已启用技能</p>
         </section>
         <section><h4><Icon name="Terminal" :size="14" />提示词<span>{{ resources.prompts.length }}</span></h4>

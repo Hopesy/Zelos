@@ -21,7 +21,7 @@ const zelos = useZelos(),
   moreOpen = ref(false);
 const nav = [
   ["/cloud", cloudWorkspace.icon, cloudWorkspace.name],
-  ["/market/experts", "Blocks", "插件配置"],
+  ["/market/experts", "Blocks", "扩展中心"],
   ["/schedules", "CalendarClock", "定时任务"],
 ];
 const more = [

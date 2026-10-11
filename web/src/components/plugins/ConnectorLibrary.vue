@@ -11,6 +11,7 @@ const view = ref("discover"),
   category = ref("全部");
 const selected = ref<ConnectorCatalogItem | null>(null),
   manager = ref<InstanceType<typeof McpSettings> | null>(null);
+const editing = ref(false);
 const categories = ["全部", "开发", "办公", "协作"];
 const items = computed(() =>
   connectorCatalog.filter(
@@ -33,6 +34,7 @@ function configure(item?: ConnectorCatalogItem) {
 }
 </script>
 <template>
+  <template v-if="!editing">
   <div class="plugin-section-heading">
     <div>
       <h2>连接器</h2>
@@ -97,11 +99,13 @@ function configure(item?: ConnectorCatalogItem) {
       description="换个关键词，或添加自定义 MCP 服务"
     />
   </template>
+  </template>
   <McpSettings
-    v-show="view === 'mine'"
+    v-show="view === 'mine' || editing"
     ref="manager"
     embedded
     :filter="query"
+    @editing-change="editing=$event"
   />
   <Modal
     :open="!!selected"

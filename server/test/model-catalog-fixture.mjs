@@ -2,14 +2,17 @@ import { createServer } from 'node:http';
 
 // Local provider fixture; records actual model IDs without real credentials or billing.
 export async function startModelCatalogFixture(host = '127.0.0.1') {
-  const requests = [];
+  const requests = [], titleRequests = [];
   const state = { mode: 'ok' };
   const server = createServer(async (req, res) => {
     if (req.url === '/__requests') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(requests)); return; }
     if (req.url === '/__stop' && req.method === 'POST') { res.end('{}'); server.close(); return; }
     let raw = ''; for await (const chunk of req) raw += chunk;
     const input = raw ? JSON.parse(raw) : undefined;
-    requests.push({ path: req.url, headers: req.headers, input });
+    // Naming is a separate non-reasoning request that can finish after the
+    // answer. Keep both records so effort assertions inspect the actual reply.
+    const naming = input?.messages?.some(message => ['system', 'developer'].includes(message.role) && JSON.stringify(message.content).includes('[ZELOS_SESSION_TITLE]'));
+    (naming ? titleRequests : requests).push({ path: req.url, headers: req.headers, input });
     if (req.method === 'GET') {
       if (state.mode === 'redirect') { res.writeHead(302, { Location: '/forwarded' }); res.end(); return; }
       if (state.mode === 'unauthorized') { res.writeHead(401); res.end('sensitive-fixture-key'); return; }
@@ -26,7 +29,7 @@ export async function startModelCatalogFixture(host = '127.0.0.1') {
   });
   await new Promise(done => server.listen(0, host, done));
   const origin = `http://${host}:${server.address().port}`;
-  return { origin, baseUrl: origin + '/v1', requests, state, close: async () => {
+  return { origin, baseUrl: origin + '/v1', requests, titleRequests, state, close: async () => {
     server.closeAllConnections(); await new Promise(done => server.close(done));
   } };
 }

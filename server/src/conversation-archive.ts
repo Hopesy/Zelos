@@ -20,6 +20,7 @@ import { diagnostic } from './agent-observation.js';
 import { contextHash } from './agent-context-native.js';
 import { readSessionJsonl } from './session-jsonl.js';
 import { resolveScene } from './task-scenes.js';
+import { defaultThinkingLevel } from './agent-policy.js';
 
 @Injectable()
 export class ConversationArchive {
@@ -113,7 +114,7 @@ export class ConversationArchive {
         const prompt = sqlText(diagnostic(first ? visibleText(first) : '已导入会话', secrets, 32000).text);
         const title = sqlText(diagnostic(value.title || titleEntry?.name || prompt || '导入的会话', secrets, 200).text);
         await tx.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,session_path,source,permission_mode,model,thinking_level,idempotency_key,scene_context) VALUES($1,$2,$3,$4,$5,'completed',$6,'import','default',$7,$8,$9,$10)",
-          [id, owner, workspaceId, title, prompt, sessionPath, model.model || null, model.options?.thinkingLevel || 'high', value.idempotencyKey, scene ? JSON.stringify(scene) : null]);
+          [id, owner, workspaceId, title, prompt, sessionPath, model.model || null, model.options?.thinkingLevel || defaultThinkingLevel, value.idempotencyKey, scene ? JSON.stringify(scene) : null]);
         const rows: any[] = [], events: any[] = [];
         const event = async (type: string, data: any, created?: string) => {
           const record = (await tx.query('INSERT INTO events(task_id,type,data,created) VALUES($1,$2,$3,COALESCE($4::timestamptz,now())) RETURNING id,type,data,created', [id, type, JSON.stringify(data), created || null])).rows[0];

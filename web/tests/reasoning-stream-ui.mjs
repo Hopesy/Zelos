@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const tests = dirname(fileURLToPath(import.meta.url)), root = join(tests, '..');
 const html = `<!doctype html><html><head><meta charset="utf-8"></head><body><div id="app"></div><script type="module">
 import {createApp,h,reactive,computed,ref,nextTick} from 'vue';import {createPinia} from 'pinia';
+import {useZelos} from '/src/stores/zelos.ts';
 import ConversationMessage from '/src/components/ConversationMessage.vue';import Icon from '/src/components/Icon.vue';import BrandMark from '/src/components/BrandMark.vue';import {Button} from '/src/components/ui/button';
 import {conversationTurns} from '/src/lib/message-frames.ts';import {agentTools} from '/src/lib/agent-tools.ts';import {responseTimings} from '/src/lib/response-timing.ts';import {useConversationScroll} from '/src/lib/conversation-scroll.ts';
 import '/src/style.css';import '/src/theme.css';import '/src/features.css';import '/src/visual-system.css';import '/src/markdown.css';
@@ -21,7 +22,7 @@ function snapshot(final=false){
   previous=blocks;
 }
 snapshot();
-const app=createApp({setup(){const viewport=ref(null),content=ref(null),scroll=useConversationScroll(viewport,content);const tools=computed(()=>agentTools(state.events)),turns=computed(()=>conversationTurns([],state.events,tools.value)),timings=computed(()=>responseTimings(state.events));
+const app=createApp({setup(){useZelos().settings.processDisplay='detailed';const viewport=ref(null),content=ref(null),scroll=useConversationScroll(viewport,content);const tools=computed(()=>agentTools(state.events)),turns=computed(()=>conversationTurns([],state.events,tools.value)),timings=computed(()=>responseTimings(state.events));
 window.audit={state,async thinking(text){thinking=text;snapshot();await nextTick();scroll.follow();},async answer(text){answer=text;snapshot();await nextTick();scroll.follow();},async finish(){state.running=false;snapshot(true);state.events.push({type:'state',data:{status:'completed'},created:new Date().toISOString()});await nextTick();scroll.follow();},scroll};
 return()=>h('main',{class:'conversation-page',style:'height:700px;width:760px;max-width:100vw'},h('div',{class:'conversation-scroll',ref:viewport,style:'height:100%;overflow:auto',onScroll:scroll.onScroll,onWheel:scroll.onWheel,onClickCapture:scroll.onClick,onKeydown:scroll.onKeydown},h('div',{class:'conversation-content',ref:content},turns.value.map(turn=>h(ConversationMessage,{key:turn.id,message:turn.message,frame:turn.frame,parts:turn.parts,tools:tools.value,running:state.running,timing:timings.value.runs.get(turn.runId)})))));
 }});app.use(createPinia());app.component('Icon',Icon);app.component('BrandMark',BrandMark);app.component('Button',Button);app.mount('#app');

@@ -11,7 +11,7 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { resourceAccess } from "./access.js";
-import { Database, type ExecutionFence } from "./database.js";
+import { Database, type ExecutionFence, type Sql } from "./database.js";
 import { TaskAttempts } from './task-attempts.js';
 import { Config } from "./config.js";
 import { AgentService } from "./agent.js";
@@ -29,6 +29,7 @@ import { persistedInputs } from "./agent-inputs.js";
 import { checkAttachmentTarget, inputFile } from './agent-attachments.js';
 import { contextBusySql, requireContextIdle } from './agent-context-state.js';
 import { resolveScene, type SceneSelection } from './task-scenes.js';
+import type { ResourceChoice } from './resource-request.js';
 import { defaultModelOptions, type ModelOptions } from './agent-policy.js';
 import { appendConversationView } from './conversation-presentation.js';
 import { ExtensionHost } from './extension-host.js';
@@ -44,6 +45,7 @@ import {repairSessionTail} from './session-jsonl.js';
 import {resolve,sep} from 'node:path';
 import { NativeUsageLedger } from './agent-native-usage.js';
 import { modelSecrets } from './model-headers.js';
+import { initialConversationTitle } from './session-title.js';
 
 const columns =
   "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,conversation_view_id,parent_task_id,parent_tool_call_id,kind,assistant_id,assistant_version";
@@ -82,11 +84,11 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     for(const child of queuedChildren)await this.event(child.id,'state',{status:'interrupted'});
     await this.attempts.recover(new Set(),true);
     const interrupted = await this.db.rows(
-      "UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' AND assistant_id IS NULL RETURNING id,owner_id,title,agent_state",
+      "UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' AND assistant_id IS NULL RETURNING id,owner_id,title,agent_state,source",
     );
     for (const task of interrupted) {
       const event=await this.event(task.id, "state", { status: "interrupted" });
-      await this.db.transaction(tx=>this.activity.notify(tx,{owner:task.owner_id,key:`restart:${event.id}`,title:task.title,
+      if(task.source!=='a2a')await this.db.transaction(tx=>this.activity.notify(tx,{owner:task.owner_id,key:`restart:${event.id}`,title:task.title,
         status:task.agent_state?.question?'waiting':'interrupted',taskId:task.id}));
     }
     for(const task of recoveryTasks){
@@ -175,12 +177,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       executionTarget?: 'cloud';
       permissionMode?: PermissionMode;
       scene?: SceneSelection;
+      resourceChoices?: ResourceChoice[];
     },
     allowUnconfigured = false,
     coalesceScheduled = false,
+    integration?: { source:'a2a'; created:(tx:Sql, task:any)=>Promise<void> },
   ) {
     let sceneContext;
-    try { sceneContext = resolveScene(value.scene); }
+    try { sceneContext = resolveScene(value.scene, value.resourceChoices); }
     catch (error) { throw new BadRequestException((error as Error).message); }
     const selected = allowUnconfigured
       ? await this.models.resolve(owner)
@@ -202,12 +206,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             )
           ).rows[0]
         : null;
-      if (existing) return existing;
+      if (existing) { await integration?.created(tx,existing); return existing; }
       if (selectedWorkspace?.execution_target === "desktop" && !selectedWorkspace.device_id)
         throw new BadRequestException("本机目录授权已撤销，请重新授权或选择其他工作空间");
       if (selectedWorkspace?.execution_target === "desktop" && !selectedWorkspace.online)
         throw new BadRequestException("本地执行环境未就绪，请在桌面版中检查本地文件夹后再开始任务");
-      const workspaceId = value.workspaceId || (await ensureDefaultWorkspace(tx, owner)).id;
+      // Service invocations have independent writable roots; no workspace row
+      // is needed and unrelated files can run in parallel under the normal queue.
+      const workspaceId = integration ? null : value.workspaceId || (await ensureDefaultWorkspace(tx, owner)).id;
       const activeWorkspace = await requireActiveWorkspace(tx, owner, workspaceId);
       if (value.executionTarget === 'cloud' && activeWorkspace?.execution_target === 'desktop')
         throw new BadRequestException('云端助手只能在云端工作空间执行任务');
@@ -222,25 +228,27 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const task = (
         await tx.query(
-          `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source,workspace_id,permission_mode,scene_context,model,thinking_level) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
+          `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source,workspace_id,permission_mode,scene_context,model,thinking_level,agent_state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
           [
             randomUUID(),
             owner,
             value.projectId || null,
             value.scheduleId || null,
-            value.prompt.slice(0, 48),
+            initialConversationTitle(value.prompt, sceneContext),
             value.prompt,
             value.idempotencyKey || null,
             JSON.stringify(value.fileIds || []),
-            value.scheduleId ? "schedule" : "manual",
+            integration?.source || (value.scheduleId ? "schedule" : "manual"),
             workspaceId,
             value.permissionMode || "default",
             sceneContext ? JSON.stringify(sceneContext) : null,
             model,
             thinkingLevel,
+            JSON.stringify({ resourceChoices: value.resourceChoices || [] }),
           ],
         )
       ).rows[0];
+      if (task) await tx.query("UPDATE tasks SET title_source='initial' WHERE id=$1", [task.id]);
       if (!task)
         return (
           await tx.query(
@@ -260,6 +268,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         "state",
         JSON.stringify({ status: "queued" }),
       ]);
+      await integration?.created(tx,task);
       return task;
     });
   }
@@ -273,10 +282,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     thinkingLevel?: ModelOptions['thinkingLevel'],
     extensionCommand?: string,
     scene?: SceneSelection,
+    resourceChoices?: ResourceChoice[],
   ) {
     const previous = await this.get(owner, id, true);
+    if(previous.source==='a2a')throw new ConflictException('服务任务请通过 A2A 新建关联任务，保留本次执行结果');
     let sceneContext;
-    try { sceneContext = resolveScene(scene); }
+    try { sceneContext = resolveScene(scene || previous.scene_context || undefined, resourceChoices); }
     catch (error) { throw new BadRequestException((error as Error).message); }
     if (isAssistantMain(previous)) throw new BadRequestException('请通过云端助手入口发送消息');
     const invocation=/^\/([^\s/]+)/.exec(prompt)?.[1];
@@ -300,7 +311,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       const task = (
         await tx.query(
           `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state=$8,model=$6,model_provider=$9,thinking_level=COALESCE($7,thinking_level),scene_context=COALESCE($10,scene_context),updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
-          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model, thinkingLevel || null, JSON.stringify(expected ? { extensionCommand: expected } : {}),selected.selectedProvider||selected.accountProvider||'zelos', sceneContext ? JSON.stringify(sceneContext) : null],
+          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model, thinkingLevel || null, JSON.stringify({ extensionCommand: expected, resourceChoices: resourceChoices || [] }),selected.selectedProvider||selected.accountProvider||'zelos', sceneContext ? JSON.stringify(sceneContext) : null],
         )
       ).rows[0];
       if (!task)
@@ -334,11 +345,11 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);await requireContextIdle(tx,id);
       const task=(await tx.query('SELECT * FROM tasks WHERE id=$1 AND owner_id=$2 FOR UPDATE',[id,owner])).rows[0];
       if(!task||['queued','running','waiting'].includes(task.status))throw new ConflictException('请等待本轮结束后调整模型');
-      await tx.query('UPDATE tasks SET extension_operation=$2 WHERE id=$1',[id,JSON.stringify({id:operationId,kind:'model',status:'running',model:selected.model,provider,thinkingLevel:selected.options?.thinkingLevel||'high'})]);return task;
+      await tx.query('UPDATE tasks SET extension_operation=$2 WHERE id=$1',[id,JSON.stringify({id:operationId,kind:'model',status:'running',model:selected.model,provider,thinkingLevel:selected.options?.thinkingLevel||defaultModelOptions.thinkingLevel})]);return task;
     });
     try{
-      let choice=await this.agent.selectIdle(id,provider,selected.model,selected.options?.thinkingLevel||'high');
-      if(!choice){choice={provider,model:selected.model,thinkingLevel:selected.options?.thinkingLevel||'high'};
+      let choice=await this.agent.selectIdle(id,provider,selected.model,selected.options?.thinkingLevel||defaultModelOptions.thinkingLevel);
+      if(!choice){choice={provider,model:selected.model,thinkingLevel:selected.options?.thinkingLevel||defaultModelOptions.thinkingLevel};
         if(previous.session_path){const {SessionManager}=await import('@earendil-works/pi-coding-agent'),manager=SessionManager.open(previous.session_path);
           manager.appendModelChange(choice.provider,choice.model);manager.appendThinkingLevelChange(choice.thinkingLevel as any);}
       }
@@ -378,11 +389,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     const config=await this.models.resolve(owner);
     const id=await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);await requireActiveWorkspace(tx,owner,workspace);
       const existing=(await tx.query('SELECT id,workspace_id FROM tasks WHERE owner_id=$1 AND idempotency_key=$2',[owner,'plugin-ready:'+key])).rows[0];if(existing){if(existing.workspace_id!==workspace)throw new ConflictException('加载请求已用于其他工作空间');return existing.id;}
-      const id=randomUUID();await tx.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,model,model_provider,thinking_level,idempotency_key) VALUES($1,$2,$3,'新会话','','completed',$4,$5,$6,$7)",[id,owner,workspace,config.model,config.accountProvider||'zelos',config.options?.thinkingLevel||'high','plugin-ready:'+key]);return id;});
+      const id=randomUUID();await tx.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,model,model_provider,thinking_level,idempotency_key) VALUES($1,$2,$3,'新会话','','completed',$4,$5,$6,$7)",[id,owner,workspace,config.model,config.accountProvider||'zelos',config.options?.thinkingLevel||defaultModelOptions.thinkingLevel,'plugin-ready:'+key]);return id;});
     const row=await this.db.one('SELECT plugin_bootstrap FROM tasks WHERE id=$1',[id]);return row.plugin_bootstrap?.id?this.get(owner,id,true):this.preparePlugins(owner,id);
   }
-  async resume(owner: string, id: string, key: string) {
+  async resume(owner: string, id: string, key: string, permissionMode?: PermissionMode) {
     const current = await this.get(owner, id, true);
+    if(current.source==='a2a')throw new ConflictException('服务任务请通过 A2A 新建关联任务重试');
     await this.models.require(owner, current.model,current.thinking_level,current.model_provider,id);
     if (current.project_id)
       await this.projects.get(owner, current.project_id, "write");
@@ -401,8 +413,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         ).rows[0];
       const task = (
         await tx.query(
-          `UPDATE tasks SET status='queued',error=NULL,output='',agent_state=agent_state || '{"resume":true}'::jsonb,updated=now() WHERE id=$1 AND status IN ('failed','cancelled','interrupted','blocked') RETURNING ${columns}`,
-          [id],
+          `UPDATE tasks SET status='queued',error=NULL,output='',permission_mode=COALESCE($2,permission_mode),agent_state=agent_state || '{"resume":true}'::jsonb,updated=now() WHERE id=$1 AND status IN ('failed','cancelled','interrupted','blocked') RETURNING ${columns}`,
+          [id, permissionMode ?? null],
         )
       ).rows[0];
       if (!task)
@@ -422,27 +434,26 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       return task;
     });
   }
-  async answer(owner: string, id: string, questionId: string, answer: string) {
+  async answer(owner: string, id: string, questionId: string, answer: string, accepted?:(tx:Sql)=>Promise<void>) {
     const current = await this.get(owner, id, true);
     if(!(await this.db.one("SELECT id FROM tasks WHERE id=$1 AND plugin_bootstrap->>'status'='running'",[id])))await this.models.require(owner, current.model,current.thinking_level,current.model_provider,id);
     if (current.project_id)
       await this.projects.get(owner, current.project_id, "write");
     const result = await this.db.transaction(async (tx) => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
+      await accepted?.(tx);
       await requireActiveWorkspace(tx, owner, current.workspace_id);
       await requireContextIdle(tx, id, true);
       await this.assistants.assertActive(tx,current);
-      if (
-        (
-          await tx.query(
-            "SELECT id FROM events WHERE task_id=$1 AND type='question_answer' AND data->>'questionId'=$2",
-            [id, questionId],
-          )
-        ).rows.length
-      )
+      const answered=(await tx.query(
+        "SELECT id,data FROM events WHERE task_id=$1 AND type='question_answer' AND data->>'questionId'=$2",[id,questionId]
+      )).rows[0];
+      if(answered){
+        if(accepted&&answered.data.answer!==answer)throw new ConflictException('该问题已用不同内容答复');
         return (
           await tx.query(`SELECT ${columns} FROM tasks WHERE id=$1`, [id])
         ).rows[0];
+      }
       const latest = (await tx.query(`SELECT ${columns} FROM tasks WHERE id=$1 FOR UPDATE`, [id])).rows[0];
       const question = latest?.agent_state?.question;
       const live = ["permission", "extension"].includes(question?.kind) && latest.status === "running" && this.agent.hasPendingPermission(id, questionId);
@@ -501,6 +512,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     mode: "steer" | "followUp",
     key: string,
     fileIds: string[] = [],
+    resourceChoices: ResourceChoice[] = [],
   ) {
     const current = await this.get(owner, id, true);
     if (current.project_id)
@@ -517,6 +529,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         [id, key],
       );
       if (existing.rows.length) {
+        if (JSON.stringify(existing.rows[0].data.resourceChoices || []) !== JSON.stringify(resourceChoices)) throw new ConflictException('相同提交标识已用于另一组技能或连接器');
         if (existing.rows[0].data.prompt !== prompt || existing.rows[0].data.mode !== mode || JSON.stringify(existing.rows[0].data.fileIds || []) !== JSON.stringify([...new Set(fileIds)])) throw new ConflictException("相同提交标识已用于另一条指令，请使用新的提交标识");
         return { ok: true };
       }
@@ -542,7 +555,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       );
       await tx.query(
         "INSERT INTO events(task_id,type,data) VALUES($1,'agent_input',$2)",
-        [id, JSON.stringify({ key, prompt, mode, messageId, version: 1, fileIds: files.map(file => file.id), files })],
+        [id, JSON.stringify({ key, prompt, mode, messageId, version: 1, fileIds: files.map(file => file.id), files, resourceChoices })],
       );
       await tx.query('UPDATE tasks SET instruction_version=instruction_version+1,updated=now() WHERE id=$1',[id]);
       await this.assistants.taskChanged(tx,current,`input:${key}`,'用户追加了要求',prompt);
@@ -619,7 +632,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     // Archiving only organizes the owner's list. Execution and saved context
     // remain intact, and restoring a task does not create another conversation.
     const task = (await tx.query(
-      `UPDATE tasks SET title=COALESCE($3,title),
+      `UPDATE tasks SET title=COALESCE($3,title),title_source=CASE WHEN $3::text IS NULL THEN title_source ELSE 'manual' END,
        archived_at=CASE WHEN $4::boolean IS NULL THEN archived_at
          WHEN $4 THEN COALESCE(archived_at,now()) ELSE NULL END,
        updated=now() WHERE id=$1 AND owner_id=$2 RETURNING ${columns}`,
@@ -865,7 +878,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
               await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[task.owner_id]);
               const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id",[task.id,type,JSON.stringify(data)])).rows[0];
               await this.assistants.taskResult(tx,task,`question:${event.id}`,'waiting');
-              await this.activity.notify(tx,{owner:task.owner_id,key:`question:${event.id}`,title:task.title,status:'waiting',taskId:task.id,question:data});
+              if(task.source!=='a2a')await this.activity.notify(tx,{owner:task.owner_id,key:`question:${event.id}`,title:task.title,status:'waiting',taskId:task.id,question:data});
             });
           } else if (type === 'question_dismissed') {
             await this.db.transaction(async tx => {
@@ -885,7 +898,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       if (result.outcome === "waiting") status = "waiting";
     } catch (error) {
       status = controller.signal.aborted ? "cancelled" : "failed";
-      if(this.closing&&task.assistant_id)status='interrupted';
+      if(this.closing&&(task.assistant_id||task.source==='a2a'))status='interrupted';
       failure = String(
         controller.signal.aborted
           ? controller.signal.reason?.message || "任务已停止"
@@ -927,7 +940,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           [task.id, "state", JSON.stringify({ status, error: failure })],
         );
         const relevant = !bootstrap && await this.assistants.taskResult(tx,task,`state:${event.rows[0].id}`,status,failure);
-        if(!bootstrap)await this.activity.notify(tx, {
+        if(!bootstrap&&task.source!=='a2a')await this.activity.notify(tx, {
           owner: task.owner_id,
           key: `task:${task.id}:${event.rows[0].id}`,
           title: task.title,

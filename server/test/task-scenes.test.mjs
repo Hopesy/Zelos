@@ -30,7 +30,9 @@ test('selected scene reaches actual model requests and survives a follow-up', {t
   const directory=await mkdtemp(join(tmpdir(),'zelos-scenes-runtime-')),seen=[];
   const remote=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part;
-    const request=JSON.parse(raw);seen.push(request);res.writeHead(200,{'Content-Type':'text/event-stream'});
+    const request=JSON.parse(raw);
+    if(JSON.stringify(request.messages).includes('[ZELOS_SESSION_TITLE]')){res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',content:'图纸识别与文档处理'},finish_reason:'stop'}],usage:{prompt_tokens:20,completion_tokens:5,total_tokens:25}})}\n\ndata: [DONE]\n\n`);return;}
+    seen.push(request);res.writeHead(200,{'Content-Type':'text/event-stream'});
     const system=request.messages.filter(m=>['system','developer'].includes(m.role)).map(m=>typeof m.content==='string'?m.content:JSON.stringify(m.content)).join('\n');
     const location=system.match(/<skill name="terminal-strip" location="([^"]+)"/)?.[1];
     const read=location&&!request.messages.some(m=>m.role==='tool');

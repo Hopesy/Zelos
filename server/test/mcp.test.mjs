@@ -56,7 +56,9 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
       assert.equal((await api('POST','/mcp',{...config,connection:{...config.connection,url:'https://example.com/mcp?token=secret'}})).status,400);
       cloud=await create(config);assert.equal(cloud.enabled,false);assert.equal(JSON.stringify(cloud).includes('mcp-credential'),false);
       assert.equal((await db.one('SELECT connection FROM mcp_servers WHERE id=$1',[cloud.id])).connection.includes('mcp-credential'),false);
-      assert.deepEqual(ok(await api('GET','/mcp',undefined,other.cookie)),[]);
+      const others = ok(await api('GET','/mcp',undefined,other.cookie));
+      assert.deepEqual(others.map(row => row.name), ['PDF 文档', 'CAD 图纸']);
+      assert.ok(others.every(row => row.enabled && row.id !== cloud.id));
       assert.equal((await api('POST',`/mcp/${cloud.id}/probe`,{version:1},other.cookie)).status,404);
       assert.equal((await api('PATCH',`/mcp/${cloud.id}/enabled`,{version:1,enabled:true})).status,400);
     });

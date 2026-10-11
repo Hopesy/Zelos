@@ -79,10 +79,10 @@
   color: inherit;
 }
 .waiting .tool-state svg {
-  color: var(--wb-secondary);
+  color: var(--wb-brand);
 }
 .working .tool-state svg {
-  color: var(--wb-secondary);
+  color: var(--wb-brand);
   animation: tool-spin 1.5s linear infinite;
 }
 .failed .tool-state,

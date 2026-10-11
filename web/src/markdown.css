@@ -61,13 +61,13 @@
   margin: 5px 0 9px;
 }
 .markdown-body a {
-  color: var(--wb-text);
+  color: var(--z-link);
   text-decoration: underline;
-  text-decoration-color: var(--z-border-strong);
+  text-decoration-color: color-mix(in srgb, var(--z-link) 35%, transparent);
   text-underline-offset: 4px;
 }
 .markdown-body a:hover {
-  text-decoration-color: var(--wb-text);
+  text-decoration-color: currentColor;
 }
 .markdown-body blockquote {
   border-left: 2px solid var(--z-border-strong);

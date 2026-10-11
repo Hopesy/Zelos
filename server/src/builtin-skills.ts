@@ -6,6 +6,7 @@ import { skillPackageSchema, validateSkillFiles, type PackageFile } from './skil
 // Application-owned capabilities, bundled into dist for both Docker and Electron.
 // No account mutation or network installation is involved in selecting a scene.
 export const builtinSkillNames = ['terminal-strip'] as const;
+export const builtinSkillChoices = [{ name: 'terminal-strip', native: true, description: '从 PDF、DWG 图纸中查找端子排，查看局部并识别导出' }];
 export async function builtinSkill(name: string) {
   if (!(builtinSkillNames as readonly string[]).includes(name)) throw Error(`未提供内置技能：${name}`);
   const files: PackageFile[] = [];

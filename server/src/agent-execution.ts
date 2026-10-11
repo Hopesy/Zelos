@@ -11,6 +11,7 @@ import type { ContextBreakdown } from './context-breakdown.js';
 import type { RecoveryState } from './agent-recovery.js';
 import { permissionTools, permissionDigest, permissionScope, type PermissionMode } from "./tool-permissions.js";
 import { isReadOnlyTool, ToolScheduler } from './tool-scheduler.js';
+import type { ResourceChoice } from './resource-request.js';
 
 type Step = {
   id: string;
@@ -47,6 +48,7 @@ export type ExecutionState = {
   resume?: boolean;
   resumeInput?:boolean;
   extensionCommand?: string;
+  resourceChoices?: ResourceChoice[];
   goal?: string;
   request?: string;
   responseStopReason?: string;
@@ -133,6 +135,7 @@ export class AgentExecution {
       goal: previous?.resume && previous.goal ? previous.goal : task.prompt,
       request: task.prompt,
       extensionCommand: previous?.extensionCommand,
+      resourceChoices: previous?.resourceChoices,
       verificationNeeded: previous?.resume ? previous.verificationNeeded ?? Boolean(previous.tools) : false,
       delegationRuns: previous?.resume ? previous.delegationRuns : undefined,
     };

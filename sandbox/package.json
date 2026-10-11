@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@dmytro-prototypes/dwg-mcp-server": "0.2.3",
     "@earendil-works/pi-coding-agent": "1.0.2",
+    "@sylphx/anymd": "8.5.1",
     "playwright-core": "1.63.0"
   },
   "overrides": {

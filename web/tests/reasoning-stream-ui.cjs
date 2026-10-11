@@ -67,8 +67,10 @@ app.whenReady().then(async()=>{
   win.webContents.sendInputEvent({type:'mouseMove',x:950,y:750});await delay(220);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.reasoning-chevron')).opacity`),'0');
   win.webContents.debugger.attach('1.3');await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
-  win.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'});win.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'});
-  await evaluate(`document.querySelector('.reasoning-block summary').focus({focusVisible:true});void 0`);await delay(220);
+  await evaluate(`document.querySelector('.reply-process > summary').focus();void 0`);
+  await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+  await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await delay(220);
+  assert.equal(await evaluate(`document.activeElement===document.querySelector('.reasoning-block summary')`),true);
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.reasoning-chevron')).opacity`),'1');
   await evaluate(`document.querySelector('.reasoning-block summary').click();document.activeElement.blur();document.documentElement.classList.add('dark');void 0`);await delay(220);
   writeFileSync(join(output,'compact-reply-dark-expanded.png'),(await win.webContents.capturePage()).toPNG());

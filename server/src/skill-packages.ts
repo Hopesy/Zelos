@@ -139,15 +139,15 @@ export class SkillPackagesService {
     const diagnostics: { type: 'warning'; path: string; message: string; severity: 'warning' }[] = [];
     // A native scene uses its tested application bundle. Same-name user packages
     // remain untouched and retain their normal precedence outside this scene.
-    for (const name of new Set(required)) {
-      if (!(builtinSkillNames as readonly string[]).includes(name)) continue;
+    const includeBuiltin = async (name: string) => {
       const bundle = await builtinSkill(name).catch((error: Error) => { throw Error(`场景必需技能 ${name} 加载失败：${error.message}`); });
       const checksum = skillChecksum(bundle.files), dir = await workspacePath(root, `input/skills/${checksum}/${name}`);
       await mkdir(dir, { recursive: true }); await materializeFiles(dir, bundle.files);
       const loaded = loadSkillsFromDir({ dir, source: 'zelos' });
       if (loaded.skills.length !== 1 || loaded.skills[0]?.name !== name || loaded.diagnostics.length) throw Error(`场景必需技能 ${name} 无效`);
       skills.push(loaded.skills[0]); bundles.push({ ...bundle, checksum, builtin: true });
-    }
+    };
+    for (const name of new Set(required)) if ((builtinSkillNames as readonly string[]).includes(name)) await includeBuiltin(name);
     // Pi ranks configured/project/user filesystem resources before packages.
     for (const source of discovered) {
       validateDiscoveredSkill(source);
@@ -170,6 +170,9 @@ export class SkillPackagesService {
       skills.push(...loadSkillsFromDir({ dir, source: "user" }).skills);
       bundles.push({ name: row.name, files: row.package_files, checksum });
     }
+    // Advertise the same selectable skills in every conversation. Full skill
+    // instructions remain on demand unless the chosen scene requires them.
+    for (const name of builtinSkillNames) if (!skills.some(skill => skill.name === name)) await includeBuiltin(name);
     for (const name of required) {
       if (!skills.some(skill => skill.name === name)) throw Error(`场景必需技能 ${name} 加载失败：请先安装或启用该技能`);
     }

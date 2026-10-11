@@ -25,7 +25,7 @@ PACKAGES = {'jsonschema': 'jsonschema', 'openpyxl': 'openpyxl', 'pdf2image': 'pd
             'pdfplumber': 'pdfplumber', 'pypdf': 'pypdf', 'Pillow': 'PIL'}
 COMMANDS = ('prepare_pages', 'inspect_drawing', 'convert_drawings', 'crop_terminal_regions',
             'validate_json', 'draw_layout', 'prepare_connection_views', 'merge_and_validate',
-            'export_results', 'draw_evidence')
+            'export_results', 'draw_evidence', 'verify_delivery')
 
 
 def cache_path(explicit=None):
@@ -45,10 +45,46 @@ def cached_python(cache):
 def environment(cache):
     env = os.environ.copy()
     env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
+    settings = cache / 'native-settings.json'
+    if settings.is_file():
+        value = json.loads(settings.read_text(encoding='utf-8'))
+        if not isinstance(value, dict) or not isinstance(value.get('poppler_path'), str):
+            raise RuntimeError(f'Invalid native dependency settings: {settings}')
+        if not env.get('POPPLER_PATH'):
+            env['POPPLER_PATH'] = value['poppler_path']
     binary = cache / 'cad' / ('zelos-cad.exe' if os.name == 'nt' else 'zelos-cad')
     if binary.is_file() and not env.get('TERMINAL_CAD_CONVERTER'):
         env['TERMINAL_CAD_CONVERTER'] = str(binary)
     return env
+
+
+def compatible_python():
+    """Check a fixed set of interpreter launchers, never walk the user's disk."""
+    if (3, 11) <= sys.version_info[:2] < (3, 14):
+        return None
+    candidates = []
+    launcher = shutil.which('py') if os.name == 'nt' else None
+    for version in ('3.12', '3.13', '3.11'):
+        if launcher:
+            candidates.append([launcher, '-' + version])
+        binary = shutil.which('python' + version)
+        if binary:
+            candidates.append([binary])
+    for command in candidates:
+        try:
+            probe_env = {key: value for key, value in os.environ.items() if key != 'PYLAUNCHER_ALLOW_INSTALL'}
+            probe_env['PYTHONIOENCODING'] = 'utf-8'
+            probe = subprocess.run([*command, '-c', 'import sys; print(sys.executable); sys.exit(not ((3,11) <= sys.version_info[:2] < (3,14)))'],
+                                   capture_output=True, text=True, encoding='utf-8', timeout=5,
+                                   env=probe_env,
+                                   creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+            if probe.returncode == 0:
+                binary = probe.stdout.strip()
+                if Path(binary).is_file():
+                    return binary
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+    return None
 
 
 def execute(command, *, env=None, cwd=None):
@@ -98,6 +134,9 @@ def check(cad=False):
     result['ready'] = not result['problems']
     if not result['ready']:
         result['help'] = 'Run runtime.py setup [--cad]; native installation details: references/runtime.md'
+        result['dependency_guidance'] = ('Do not recursively search drives, user homes or application trees for executables. '
+            'For an existing Poppler bin use runtime.py setup --poppler-path <bin>; otherwise report the missing native dependency. '
+            'Run setup directly without piping to tail/head so its progress and exit code remain visible.')
     return result
 
 
@@ -120,6 +159,16 @@ def install(args, cache):
     if not (3, 11) <= sys.version_info[:2] < (3, 14):
         raise RuntimeError('Use Python 3.11–3.13 to run setup (Windows: py -3.12 scripts/runtime.py setup).')
     with setup_lock(cache):
+        poppler = getattr(args, 'poppler_path', None)
+        if poppler:
+            from runtime_support import poppler_path
+            poppler = poppler_path(poppler)
+            for name in ('pdfinfo', 'pdftoppm'):
+                probe = subprocess.run([str(Path(poppler) / (name + ('.exe' if os.name == 'nt' else ''))), '-v'],
+                                       capture_output=True, timeout=15,
+                                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+                if probe.returncode:
+                    raise RuntimeError(f'{name} cannot execute from {poppler}')
         python = cached_python(cache)
         marker = cache / 'python-ready.json'
         if not marker.exists():
@@ -133,6 +182,11 @@ def install(args, cache):
             if execute(command, env=environment(cache)).returncode:
                 raise RuntimeError('Dependency installation failed; no ready marker was written. Retry setup after correcting the error.')
             marker.write_text(json.dumps({'requirements_sha256': hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest()}))
+        if poppler:
+            settings = cache / 'native-settings.json'
+            temporary = settings.with_suffix('.tmp')
+            temporary.write_text(json.dumps({'poppler_path': poppler}), encoding='utf-8')
+            temporary.replace(settings)
         if args.cad:
             binary = cache / 'cad' / ('zelos-cad.exe' if os.name == 'nt' else 'zelos-cad')
             if not binary.exists() and not os.getenv('TERMINAL_CAD_CONVERTER') and not shutil.which('zelos-cad'):
@@ -165,8 +219,12 @@ def main():
     doctor = sub.add_parser('doctor'); doctor.add_argument('--cad', action='store_true')
     setup = sub.add_parser('setup'); setup.add_argument('--cad', action='store_true')
     setup.add_argument('--wheelhouse', type=Path, help='Install Python dependencies offline from these wheels')
+    setup.add_argument('--poppler-path', type=Path, help='Validate and remember an existing native Poppler bin directory')
     run = sub.add_parser('run'); run.add_argument('script', choices=COMMANDS); run.add_argument('arguments', nargs=argparse.REMAINDER)
     args = parser.parse_args()
+    python = compatible_python()
+    if python:
+        return execute([python, __file__, *sys.argv[1:]], env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'}).returncode
     cache = cache_path(args.cache_dir)
     env = environment(cache)
     python = cached_python(cache)
@@ -190,6 +248,6 @@ def main():
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (RuntimeError, OSError, ValueError) as error:
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
         print(json.dumps({'ready': False, 'error': str(error)}, ensure_ascii=False), file=sys.stderr)
         raise SystemExit(1)

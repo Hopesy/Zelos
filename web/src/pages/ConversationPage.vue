@@ -5,7 +5,7 @@ import { useMediaQuery } from "@vueuse/core";
 import { cloudWorkspace } from '@/config/brand';
 import { useZelos, type Task, type StoredFile } from "@/stores/zelos";
 import { api, post, statusLabel } from "@/lib/api";
-import { workspaceState, workspaceConnection } from "@/lib/workspaces";
+import { workspaceState } from "@/lib/workspaces";
 import { useConversationScroll } from "@/lib/conversation-scroll";
 import { useNoticeVisibility } from '@/lib/notification-visibility';
 import Composer from "@/components/Composer.vue";
@@ -23,6 +23,7 @@ import AgentRecoveryNotice from '@/components/AgentRecoveryNotice.vue';
 import { agentTools } from "@/lib/agent-tools";
 import ConversationBranches from "@/components/ConversationBranches.vue";
 import ConversationMessage from "@/components/ConversationMessage.vue";
+import ConversationLoading from "@/components/ConversationLoading.vue";
 import AgentQuestion from "@/components/AgentQuestion.vue";
 import { provide } from 'vue';
 import { toolApprovalContext } from '@/lib/tool-approval';
@@ -58,6 +59,8 @@ const task = ref<Detail | null>(null),
   pending = ref(false),
   liveText = ref(""),
   reconnecting = ref(false);
+const loading = computed(() => !task.value && !error.value);
+const conversationTitle = computed(() => task.value?.title || zelos.tasks.find(item => item.id === conversationId.value)?.title || '任务对话');
 provide(extensionDisplayKey,computed(()=>extensionDisplay(task.value?.events||[],task.value?.agent_state?.runId)));
 const replayingMessage = ref("");
 const contextBusy = ref(false);
@@ -69,8 +72,6 @@ watch(listedTask, value => {
   }
 }, {flush:'sync'});
 const currentWorkspace = computed(() => zelos.workspaces.find(value => value.id === task.value?.workspace_id) || task.value?.workspace);
-const currentConnection = computed(() => workspaceConnection(currentWorkspace.value || undefined, zelos.executionStatus));
-const workspaceLabel = computed(() => currentWorkspace.value?.name || (task.value?.workspace_id ? '工作空间不可用' : '历史任务空间'));
 const inactiveWorkspace = computed(() => {
   const space = currentWorkspace.value;
   return space && (space.archived_at || space.deleted_at) ? space : null;
@@ -168,9 +169,10 @@ async function restoreBranchDraft(append = false) {
 }
 const cancelling = ref(false), resuming = ref(false);
 let resumeKey = crypto.randomUUID();
-let inputSubmission: { taskId: string; prompt: string; mode: 'steer' | 'followUp'; key: string; fileIds: string[] } | undefined;
+let inputSubmission: { taskId: string; prompt: string; mode: 'steer' | 'followUp'; key: string; fileIds: string[]; choicesKey?: string } | undefined;
 let source: EventSource | undefined,
   generation = 0;
+let detailRequest: AbortController | undefined;
 let closeEventBatch: (() => void) | undefined;
 let lastEventId = 0n;
 const running = computed(
@@ -245,6 +247,8 @@ function closeStream() {
 }
 async function load(preserveContent = false) {
   const current = ++generation;
+  detailRequest?.abort();
+  detailRequest = undefined;
   const sameConversation = preserveContent && task.value?.id === conversationId.value;
   if (!sameConversation) scrolling.reset();
   closeStream();
@@ -257,8 +261,10 @@ async function load(preserveContent = false) {
     if (zelos.ready) error.value = "请登录后查看任务";
     return;
   }
+  const request = new AbortController();
+  detailRequest = request;
   try {
-    const detail = await api<Detail>(`/tasks/${conversationId.value}`);
+    const detail = await api<Detail>(`/tasks/${conversationId.value}`, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(30000)]) });
     if (current !== generation) return;
     if (detail.kind === 'assistant_main' && !props.assistant) { await router.replace('/cloud'); return; }
     // Audit records are immutable; only the containing array is appended.
@@ -293,11 +299,15 @@ async function load(preserveContent = false) {
       .join("");
     connect(detail.events.at(-1)?.id || "0", current);
     await nextTick();
+    if (current !== generation) return;
     draftAvailable.value = false; if(!sameConversation)await restoreBranchDraft();
+    if (current !== generation) return;
     if (!sameConversation) scrolling.jumpToBottom();
     else scrolling.follow();
   } catch (e) {
     if (current === generation) error.value = (e as Error).message;
+  } finally {
+    if (detailRequest === request) detailRequest = undefined;
   }
 }
 async function refreshInputs() {
@@ -352,6 +362,10 @@ function connect(after: string, current = generation) {
       closeStream();void load(true);return false;
     }
     artifacts.event(task.value.id, value);
+    if (value.type === 'title' && typeof value.data.title === 'string') {
+      task.value.title = value.data.title;
+      zelos.upsertTask(task.value);
+    }
     if (value.type === "execution") task.value.agent_state = value.data;
     if(value.type==='model_selection'){
       task.value.model=value.data.model;task.value.model_provider=value.data.provider;task.value.thinking_level=value.data.thinkingLevel;
@@ -390,7 +404,7 @@ function connect(after: string, current = generation) {
         void api<Detail>(`/tasks/${completedId}`)
           .then((detail) => {
             if (current === generation && task.value?.id === completedId)
-              task.value.messages = detail.messages;
+              { task.value.messages = detail.messages; task.value.title = detail.title; task.value.scene_context = detail.scene_context; zelos.upsertTask(task.value); }
           })
           .catch(() => {});
         return false;
@@ -402,7 +416,7 @@ async function send(
   prompt: string,
   fileIds: string[] = [],
   done: (success: boolean) => void = () => {},
-  options?: { permissionMode: import("@/stores/zelos").PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string; scene?: import('@/lib/task-scenes').SceneSelection },
+  options?: { permissionMode: import("@/stores/zelos").PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string; scene?: import('@/lib/task-scenes').SceneSelection; resourceChoices?: import('@/lib/composer-resources').ResourceChoice[] },
 ) {
   if (!task.value || pending.value || cancelling.value || (!props.assistant && canPause.value && task.value.status !== 'running')) {
     done(false);
@@ -410,25 +424,26 @@ async function send(
   }
   pending.value = true;
   let accepted = false;
+  const choicesKey = JSON.stringify(options?.resourceChoices || []);
   try {
     if (props.assistant) {
       const taskId = task.value.id;
-      if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds))
-        inputSubmission = { taskId, prompt, mode: 'followUp', fileIds: [...fileIds], key: crypto.randomUUID() };
-      await post('/assistant/messages', { prompt, fileIds, idempotencyKey: inputSubmission.key, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel });
+      if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds) || inputSubmission.choicesKey !== choicesKey)
+        inputSubmission = { taskId, prompt, mode: 'followUp', fileIds: [...fileIds], key: crypto.randomUUID(), choicesKey };
+      await post('/assistant/messages', { prompt, fileIds, resourceChoices: options?.resourceChoices, idempotencyKey: inputSubmission.key, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel });
       accepted = true; inputSubmission = undefined;
       if (!running.value) await load(true);
     } else if (task.value.status === 'running') {
       if (options?.scene) throw Error('请等待当前执行结束后再切换场景');
       const mode = options?.inputMode || 'steer', taskId = task.value.id;
-      if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || inputSubmission.mode !== mode || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds))
-        inputSubmission = { taskId, prompt, mode, fileIds: [...fileIds], key: crypto.randomUUID() };
-      await post(`/tasks/${taskId}/steer`, { prompt, mode, fileIds, idempotencyKey: inputSubmission.key, extensionCommand: options?.extensionCommand });
+      if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || inputSubmission.mode !== mode || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds) || inputSubmission.choicesKey !== choicesKey)
+        inputSubmission = { taskId, prompt, mode, fileIds: [...fileIds], key: crypto.randomUUID(), choicesKey };
+      await post(`/tasks/${taskId}/steer`, { prompt, mode, fileIds, resourceChoices: options?.resourceChoices, idempotencyKey: inputSubmission.key, extensionCommand: options?.extensionCommand });
       accepted = true;
       inputSubmission = undefined;
     } else {
       await post(`/tasks/${task.value.id}/messages`, {
-        prompt, fileIds, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel, extensionCommand: options?.extensionCommand, scene: options?.scene,
+        prompt, fileIds, resourceChoices: options?.resourceChoices, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel, extensionCommand: options?.extensionCommand, scene: options?.scene,
       });
       accepted = true;
       await load(true);
@@ -459,7 +474,7 @@ async function resume() {
   pending.value = true;
   resuming.value = true;
   try {
-    await post(`/tasks/${id}/resume`, { idempotencyKey: resumeKey });
+    await post(`/tasks/${id}/resume`, { idempotencyKey: resumeKey, permissionMode: composer.value?.getPermissionMode() ?? task.value.permission_mode });
     resumeKey = crypto.randomUUID();
     if (current === generation && epoch === zelos.accountEpoch && task.value?.id === id) await load(true);
   } catch (e) {
@@ -520,6 +535,7 @@ watch(
 watch(() => props.revision, () => { if (task.value && !running.value && !pending.value) void load(true); });
 onBeforeUnmount(() => {
   generation++;
+  detailRequest?.abort();
   closeStream();
 });
 </script>
@@ -543,12 +559,10 @@ onBeforeUnmount(() => {
       :aria-hidden="artifactOverlay"
     >
       <header class="page-topbar">
-        <Icon :name="assistant ? cloudWorkspace.icon : 'MessageCirclePlus'" /><b>{{ assistant ? cloudWorkspace.name : task?.title || "任务对话" }}</b
+        <Icon :name="assistant ? cloudWorkspace.icon : 'MessageCirclePlus'" /><b>{{ assistant ? cloudWorkspace.name : conversationTitle }}</b
         ><span v-if="task" class="task-status" :data-status="assistantPaused ? 'cancelled' : task.status">{{
           assistantPaused ? '已暂停' : assistant && task.status === 'completed' ? '等待新消息' : statusLabel(task.status)
         }}</span>
-        <span v-if="task && !assistant" class="task-workspace-label" :title="`${workspaceLabel} · ${currentWorkspace?.execution_target === 'desktop' ? '本机目录' : '云端工作空间'}`"><Icon :name="currentWorkspace?.execution_target === 'desktop' ? 'Monitor' : 'Cloud'" :size="13" /><span>{{ workspaceLabel }}</span><small v-if="currentWorkspace?.execution_target === 'desktop' && !currentConnection.online">{{ currentConnection.label }}</small></span>
-        <span v-if="task?.scene_context" class="task-workspace-label" :title="task.scene_context.templateTitle || task.scene_context.name"><Icon :name="task.scene_context.icon" :size="13" />{{ task.scene_context.name }}</span>
         <div class="flex-1" />
         <slot name="assistant-actions" />
         <ConversationBranches
@@ -583,7 +597,8 @@ onBeforeUnmount(() => {
           <Icon :name="artifactState.open ? 'PanelRightClose' : 'PanelRightOpen'" :size="18" />
         </button>
       </header>
-      <div ref="scroll" class="conversation-scroll" tabindex="0" aria-label="对话内容" @scroll.passive="scrolling.onScroll" @wheel.passive="scrolling.onWheel" @click.capture="scrolling.onClick" @keydown="scrolling.onKeydown">
+      <ConversationLoading v-if="loading" />
+      <div v-else ref="scroll" class="conversation-scroll" tabindex="0" aria-label="对话内容" @scroll.passive="scrolling.onScroll" @wheel.passive="scrolling.onWheel" @click.capture="scrolling.onClick" @keydown="scrolling.onKeydown">
         <div ref="scrollContent" class="conversation-content">
           <div v-if="error" class="inline-error" role="alert">
             {{ error
@@ -593,7 +608,6 @@ onBeforeUnmount(() => {
               >{{ zelos.authenticated ? "重试" : "登录" }}</Button
             >
           </div>
-          <p v-else-if="!task" class="muted">正在加载任务…</p>
           <template v-if="task">
             <div v-if="assistant && !task.messages.length" class="assistant-welcome"><BrandMark :size="36"/><h2>有什么事交给我？</h2><p>这里保留我们的对话。交代新的事情，我会安排工作并把进展带回来。</p></div>
             <div v-if="task.kind === 'assistant_background'" class="conversation-branch-note"><Icon :name="cloudWorkspace.icon" :size="14"/><span>{{ cloudWorkspace.name }}的后台任务</span><RouterLink to="/cloud">返回助理</RouterLink></div>
@@ -733,7 +747,7 @@ onBeforeUnmount(() => {
           </template>
         </div>
       </div>
-      <div class="conversation-scroll-actions">
+      <div v-if="task" class="conversation-scroll-actions">
         <Transition name="jump-bottom">
           <button v-if="showJump" class="jump-to-bottom" type="button" aria-label="滚动到底部" @click="scrolling.jumpToBottom">
             <Icon name="ArrowUp" :size="15" class="jump-arrow" />回到底部
@@ -753,6 +767,7 @@ onBeforeUnmount(() => {
           :key="task.id"
           :task-id="task.id"
           ref="composer"
+          :session-scene="task.scene_context || undefined"
           :extension-revision="String(task.events.filter(event => event.type === 'extension_commands').at(-1)?.id || '')"
           compact
           embedded
@@ -835,11 +850,6 @@ onBeforeUnmount(() => {
 .running-model { display: inline-flex; align-items: center; gap: 5px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wb-secondary); font-size: 11px; }
 .conversation-readonly-meta { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 8px 24px 14px; }
 @media(prefers-reduced-motion:reduce) { .jump-bottom-enter-active,.jump-bottom-leave-active { transition: none; } }
-.task-workspace-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; flex-shrink: 1; max-width: 180px; color: var(--wb-tertiary); font-size: 11px; }
-.task-workspace-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-workspace-label > svg, .task-workspace-label > small { flex-shrink: 0; }
-.task-workspace-label > small { color: var(--destructive); font-size: 10px; }
-@media (max-width: 700px) { .task-workspace-label { max-width: 100px; } }
 .conversation-scroll {
   min-height: 0;
   padding-bottom: 20px;

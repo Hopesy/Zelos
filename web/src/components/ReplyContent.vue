@@ -6,8 +6,8 @@ import ToolGroup from './ToolGroup.vue';
 import { replySegments } from '@/lib/reply-content';
 import type { TimelineEntry } from '@/lib/message-frames';
 import type { AgentToolView } from '@/lib/agent-types';
-const props = defineProps<{ parts: TimelineEntry[]; tools: Map<string, AgentToolView>; running?: boolean }>();
-const segments = computed(() => replySegments(props.parts, props.tools));
+const props = defineProps<{ parts: TimelineEntry[]; tools: Map<string, AgentToolView>; running?: boolean; hideThinking?: boolean; attentionOnly?: boolean; excludeAttention?: boolean }>();
+const segments = computed(() => replySegments(props.parts, props.tools, { hideThinking: props.hideThinking, attentionOnly: props.attentionOnly, excludeAttention: props.excludeAttention }));
 </script>
 <template>
   <div class="reply-content">

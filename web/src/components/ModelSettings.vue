@@ -5,7 +5,7 @@ import FieldHint from './FieldHint.vue';
 import { ref, reactive, watch, computed, onBeforeUnmount, nextTick, useId } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { api, post } from "@/lib/api";
-import { DEFAULT_CONTEXT_WINDOW } from "@/lib/model-options";
+import { DEFAULT_CONTEXT_WINDOW, DEFAULT_THINKING_LEVEL } from "@/lib/model-options";
 import SettingsSelect from "./SettingsSelect.vue";
 import ThinkingSlider from "./ThinkingSlider.vue";
 import ModelPricingSettings from './ModelPricingSettings.vue';
@@ -90,7 +90,7 @@ const form = reactive({
     maxOutputTokens: 4096,
     reasoning: true,
     vision: true,
-    thinkingLevel: "high",
+    thinkingLevel: DEFAULT_THINKING_LEVEL,
     modelPrices: {} as Record<string, {input:number;output:number;cacheRead:number;cacheWrite:number}|null>,
     cacheWarming: 'off',
     samplingParams: {} as Record<string, number>,

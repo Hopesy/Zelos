@@ -23,15 +23,16 @@ python scripts/runtime.py run convert_drawings /work/input --output /work/conver
 
 选择 Zelos 的“图纸识别”场景会自动加载本 Skill 的说明与脚本，无需手动导入；续接会话时仍会提供。安装 Skill 与准备执行环境是两件事，场景不会绕过权限自动执行安装。先在所选空间运行 `doctor`，有 CAD 时加 `--cad`；缺项应明确报告。已有容器需在空闲时重新创建才会使用新镜像；不要为了更新依赖中断进行中的任务。
 
-从 Zelos 源码打包时，执行 `node scripts/package-terminal-skill.mjs --output=<新目录>/terminal-strip`。它使用实际技能包校验器验证容量、路径和入口，并排除 Python/.NET 编译缓存；在“插件配置 → 技能”中导入生成的文件夹。
+从 Zelos 源码打包时，执行 `node scripts/package-terminal-skill.mjs --output=<新目录>/terminal-strip`。它使用实际技能包校验器验证容量、路径和入口，并排除 Python/.NET 编译缓存；在“扩展中心 → 技能”中导入生成的文件夹。
 
 ## 独立安装或本地执行
 
-需要 Python 3.11–3.13。Windows 可用 `py -3.12` 替换下面的 `python`。准备依赖：
+需要 Python 3.11–3.13。如果默认 Python 不兼容，启动器会检查固定的已安装解释器命令（Windows 的 `py` 和 PATH 中的版本化命令），选用兼容版本；不扫描磁盘、不自动安装 Python。也可用 `py -3.12` 显式指定。准备依赖：
 
 ```text
 python scripts/runtime.py setup
 python scripts/runtime.py setup --cad
+python scripts/runtime.py setup --cad --poppler-path "C:/Tools/poppler/bin"
 ```
 
 首次安装 Python 包需访问包仓库。CAD 没有可用解析器时，`setup --cad` 用 .NET SDK 10 从随附源码构建，首次还原需访问 NuGet；运行已构建的解析器无需安装 .NET SDK。支持 Windows x64、Linux x64/arm64；其他平台可显式配置兼容程序。
@@ -40,11 +41,15 @@ python scripts/runtime.py setup --cad
 
 Poppler 和中文字体由执行机器提供：Debian/Ubuntu 可安装 `python3-venv poppler-utils fonts-wqy-zenhei`；Windows 提供原生 Poppler 的 `bin` 目录，字体默认查找系统黑体/微软雅黑。`setup` 不自动提升权限或修改系统软件。离线环境可通过 `setup --wheelhouse <目录>` 使用事先准备的 Python wheels；CAD 则提前构建并复制完整发布目录。
 
+`setup --poppler-path <bin>` 只验证并记住已有目录，不下载 Poppler。后续 `doctor`、`run` 和新会话自动复用；显式 `POPPLER_PATH` 优先。原生程序应放在执行机器维护的稳定目录，携带其 DLL 等依赖，不依赖另一个应用的安装目录。没有已知安装时，直接说明缺项并准备明确的安装来源，不执行 `find /c/Users/...`、`Get-ChildItem -Recurse` 等全盘/用户目录搜索。环境发现不属于项目图纸扫描。
+
+安装命令直接运行，保留实时输出和真实退出码，不接 `| tail`/`| head`；最后再次检查 `doctor --cad` 的 `ready`，不能仅以 pip 输出或管道退出码判断整个环境已就绪。
+
 可选环境变量：
 
 | 变量 | 用途 |
 | --- | --- |
-| `POPPLER_PATH` | 包含 `pdfinfo`、`pdftoppm` 的目录；未设置时使用 PATH |
+| `POPPLER_PATH` | 包含 `pdfinfo`、`pdftoppm` 的目录；优先于 setup 保存的路径，均未设置时使用 PATH |
 | `TERMINAL_CAD_CONVERTER` | 原生 `zelos-cad` 可执行文件；默认使用缓存或 PATH |
 | `TERMINAL_CAD_FONT` | CAD 替代字体文件；默认自动查找系统中文字体 |
 | `TERMINAL_SKILL_CACHE` | 独立依赖缓存的父目录 |

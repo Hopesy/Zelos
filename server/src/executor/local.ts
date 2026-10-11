@@ -3,7 +3,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Check } from "typebox/value";
-import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createPowerShellToolDefinition, createLocalBashOperations, createLocalPowerShellOperations, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createPowerShellToolDefinition, createLocalPowerShellOperations, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { DeviceCall } from "../device-execution.js";
 import { windowsGlob } from "./find.js";
 import { readResultMetadata } from '../tool-summary.js';
@@ -18,11 +18,14 @@ import { LocalPreviews, type PreviewRender } from "./previews.js";
 import { localPreviewTools, previewReads } from "../local-preview-tools.js";
 import { renderOfficePage } from "../office-preview-format.js";
 import { McpRuntime } from "../mcp-runtime.js";
+import { documentMcpCommand } from '../document-mcp-command.mjs';
+import { saveDocumentImages } from '../document-mcp-images.js';
 import { mcpConnection, mcpOperation, redactMcp } from "../mcp-schema.js";
 import { readWorkspaceResources } from "../workspace-resources.js";
 import { capturePreview, previewPath } from './project-preview.js';
 import { isReadOnlyTool, ToolScheduler } from '../tool-scheduler.js';
 import { LocalCommandLogs } from './command-logs.js';
+import { localBashOperations } from './bash.js';
 import { executionDeadlineTimer, executionTimeoutMs, validExecutionDeadline } from '../execution-timing.js';
 import { contextRequest, searchWorkspaceContext, readWorkspaceContext } from '../workspace-context.js';
 import {FileCheckpoints} from '../file-checkpoints.js';
@@ -256,7 +259,11 @@ export class LocalExecutor {
       signal.throwIfAborted();
       if (!call.accountScope && this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
       if (operation.action === "call") markEffect();
-      try { return await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || '']))); }
+      try {
+        const result = await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || ''])));
+        return connection.transport === 'stdio' && connection.command === documentMcpCommand && operation.action === 'call'
+          ? await saveDocumentImages(result, call.id, relative => this.path(grant, relative, true)) : result;
+      }
       catch (error: any) { throw Object.assign(Error(redactMcp(String(error.message), connection, [args.accessToken || ''])), { code: error.code, authChallenge: error.authChallenge }); }
     }
     if (call.tool === "workspace_info") return { cwd: root, platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true, htmlRendering: !!this.options.render, staticPreview: true, commandLogs: true };
@@ -528,7 +535,13 @@ export class LocalExecutor {
         glob: (pattern, path, options) => windowsGlob(pattern, path, options.limit, signal),
       } } : undefined),
       createLsToolDefinition(root, { operations: { exists: async path => { try { await this.path(grant, path); return true; } catch { return false; } }, stat: async path => { const stat = await lstat(await this.path(grant, path)); if (path !== prepared.path) entries++; return stat; }, readdir: async path => readdir(await this.path(grant, path)) } }),
-      createBashToolDefinition(root, { exposeSessionEnvironment: false, ...call.runtimeShell, operations: this.commandLogs.operations(createLocalBashOperations({shellPath:call.runtimeShell?.shellPath}), call, root, markEffect) }),
+      createBashToolDefinition(root, { exposeSessionEnvironment: false, ...call.runtimeShell,
+        // Pi decodes captured output as UTF-8. Windows Python otherwise uses
+        // the system code page for pipes, corrupting Chinese paths and text.
+        spawnHook: context => process.platform === 'win32' ? { ...context, env: { ...context.env,
+          PYTHONUTF8: context.env.PYTHONUTF8 ?? '1', PYTHONIOENCODING: context.env.PYTHONIOENCODING ?? 'utf-8',
+        } } : context,
+        operations: this.commandLogs.operations(localBashOperations({shellPath:call.runtimeShell?.shellPath}), call, root, markEffect) }),
       ...(process.platform === "win32" ? [createPowerShellToolDefinition(root, { exposeSessionEnvironment: false, operations: this.commandLogs.operations(createLocalPowerShellOperations(), call, root, markEffect) })] : []),
     ];
     const tool = tools.find(tool => tool.name === call.tool);

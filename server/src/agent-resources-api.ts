@@ -6,11 +6,16 @@ import { AgentResources } from "./agent-resources.js";
 import { TasksService } from "./tasks.js";
 import { WorkspaceCatalog } from "./workspace-catalog.js";
 import { Database } from "./database.js";
+import { builtinSkillChoices } from './builtin-skills.js';
 
 @Controller("api")
 export class AgentResourcesController {
   constructor(@Inject(AgentResources) private resources: AgentResources, @Inject(TasksService) private tasks: TasksService, @Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog, @Inject(Database) private db: Database,
     @Inject(AgentResourceRefresh) private refresh: AgentResourceRefresh) {}
+  @Get('resource-choices') async choices(@Req() req: any) {
+    const skills = await this.db.rows("SELECT name,instructions AS description,package_files<>'[]'::jsonb AS native FROM skills WHERE owner_id=$1 AND enabled=true ORDER BY name", [req.user.id]);
+    return { skills: [...skills, ...builtinSkillChoices.filter(item => !skills.some(skill => skill.name === item.name))] };
+  }
   @Get('tasks/:id/resources/status') async status(@Req() req: any, @Param('id') id: string) {
     return this.refresh.status(await this.tasks.get(req.user.id, id));
   }

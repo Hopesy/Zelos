@@ -8,7 +8,7 @@ import {
   watch,
 } from "vue";
 import { useResizeObserver } from "@vueuse/core";
-import type { TaskScene, SceneTemplate } from "@/lib/task-scenes";
+import { browseTaskScenes, type TaskScene, type SceneTemplate } from "@/lib/task-scenes";
 import { useZelos } from '@/stores/zelos';
 import SceneFavoriteButton from './SceneFavoriteButton.vue';
 const zelos = useZelos(), onlyFavorites = ref(false);
@@ -22,8 +22,7 @@ const emit = defineEmits<{
   preview: [text: string];
   apply: [template: SceneTemplate];
 }>();
-const visibleScenes = computed(() => props.scenes.filter(scene => !onlyFavorites.value || zelos.sceneFavorites.includes(scene.id))
-  .sort((a,b) => Number(zelos.sceneFavorites.includes(b.id)) - Number(zelos.sceneFavorites.includes(a.id))));
+const visibleScenes = computed(() => browseTaskScenes(props.scenes, zelos.sceneFavorites, { onlyFavorites: onlyFavorites.value }));
 watch(() => zelos.accountEpoch, () => { onlyFavorites.value = false; });
 const track = ref<HTMLElement | null>(null),
   left = ref(false),

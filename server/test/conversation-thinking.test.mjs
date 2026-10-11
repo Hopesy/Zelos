@@ -32,13 +32,16 @@ test('conversation reasoning stays isolated through followup, fork, resume and r
     owner = ok(registered, 201); cookie = registered.cookies.map(c => `${c.name}=${c.value}`).join('; ');
     const other = await api('POST', '/auth/register', { email: 'other-thinking@zelos.test', password: 'Thinking-fixture-2026', name: 'Other' }, '');
     ok(other, 201); otherCookie = other.cookies.map(c => `${c.name}=${c.value}`).join('; ');
-    ok(await api('POST', '/models', { provider: 'openai-completions', model: 'custom-model', apiKey: 'thinking-fixture-only', baseUrl: mock.baseUrl, options: { thinkingLevel: 'high' } }), 201);
+    ok(await api('POST', '/models', { provider: 'openai-completions', model: 'custom-model', apiKey: 'thinking-fixture-only', baseUrl: mock.baseUrl }), 201);
     await t.test('new conversations snapshot their default or explicit depth without changing account preferences', async () => {
-      first = await create({ thinkingLevel: 'max' }); assert.equal(first.thinking_level, 'max'); assert.equal(effort(), 'max');
-      second = await create({}); assert.equal(second.thinking_level, 'high'); assert.equal(effort(), 'high');
-      assert.equal(await defaults(), 'high');
+      first = await create({}); assert.equal(first.thinking_level, 'max'); assert.equal(effort(), 'max');
+      second = await create({ thinkingLevel: 'high' }); assert.equal(second.thinking_level, 'high'); assert.equal(effort(), 'high');
+      assert.equal(await defaults(), 'max');
+      const raw = await db.one("INSERT INTO tasks(id,owner_id,title,prompt,status) VALUES($1,$2,'Default depth','Default depth','cancelled') RETURNING thinking_level", [randomUUID(), owner.id]);
+      assert.equal(raw.thinking_level, 'max');
       const listed = ok(await api('GET', '/tasks')); assert.equal(listed.find(task => task.id === first.id).thinking_level, 'max');
       assert.equal((await api('POST', '/tasks', { prompt: 'invalid', thinkingLevel: 'off' })).statusCode, 400);
+      ok(await api('PATCH', '/models/thinking', { thinkingLevel: 'high' }));
     });
     await t.test('the idle conversation picker is owner checked, durable, and affects actual SDK requests only in that conversation', async () => {
       for (const [auth, status] of [['', 401], [otherCookie, 404]])

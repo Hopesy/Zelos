@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nativeModel, resolveModelCapabilities } from '../dist/model-capabilities.js';
-import { resolveModelOptions } from '../dist/agent-policy.js';
+import { defaultModelOptions, modelOptionsSchema, resolveModelOptions } from '../dist/agent-policy.js';
+import { storedThinkingLevel } from '../dist/session-model.js';
+import { taskOptions } from '../dist/a2a-contract.js';
 import { conversationRuntimeSettings,agentPolicy } from '../dist/agent-policy.js';
 import { createModelRuntime } from '../dist/model-runtime.js';
 import { mkdtemp,rm } from 'node:fs/promises';
@@ -9,6 +11,22 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { modelSpecifications } from '../dist/model-specifications.js';
 import { applyModelOutputPolicy } from '../dist/model-output.js';
+
+test('thinking defaults to Max across model and session fallbacks while preserving explicit levels', () => {
+  assert.equal(defaultModelOptions.thinkingLevel, 'max');
+  assert.equal(modelOptionsSchema.parse({}).thinkingLevel, 'max');
+  assert.equal(resolveModelOptions().thinkingLevel, 'max');
+  assert.equal(storedThinkingLevel(undefined), 'max');
+  for (const invalid of ['off', 'minimal', 'unknown']) {
+    assert.equal(resolveModelOptions({ thinkingLevel: invalid }).thinkingLevel, 'max');
+    assert.equal(storedThinkingLevel(invalid, invalid), 'max');
+  }
+  for (const level of ['low', 'medium', 'high', 'xhigh', 'max']) {
+    assert.equal(resolveModelOptions({ thinkingLevel: level }).thinkingLevel, level);
+    assert.equal(storedThinkingLevel(undefined, level), level);
+    assert.equal(taskOptions.parse({ type: 'zelos.task.v1', thinkingLevel: level }).thinkingLevel, level);
+  }
+});
 
 test('model-list capacities validate literal IDs and common provider fields',()=>{
   assert.deepEqual(modelSpecifications([{id:123,context_window:1},{id:'alias',context_window:1048576,max_output_tokens:393216},{id:'bad',context_window:-1,max_output_tokens:Infinity},{id:'router',top_provider:{context_length:200000,max_completion_tokens:32000}}]),{alias:{contextWindow:1048576,maxTokens:393216},router:{contextWindow:200000,maxTokens:32000}});
@@ -62,7 +80,7 @@ test('context sizing follows literal SDK model specifications while respecting c
   assert.equal(customUnknown.options.contextWindow, 128000, 'explicit custom capacity must not migrate to the fallback');
   const oldCustom = await resolveModelCapabilities({ ...config, options: { contextWindow: 64000 } });
   assert.equal(oldCustom.options.contextWindow, 64000); assert.equal(oldCustom.options.contextWindowMode, 'custom');
-  assert.equal(resolveModelOptions({ thinkingLevel: 'minimal' }).thinkingLevel, 'high');
+  assert.equal(resolveModelOptions({ thinkingLevel: 'minimal' }).thinkingLevel, 'max');
   const declared = await resolveModelCapabilities({...config,modelSpecifications:{'gpt-5':{contextWindow:900000,maxTokens:32000}}});
   assert.equal(declared.options.contextWindow,900000,'gateway declarations outrank the bundled literal catalog');
   const account = await resolveModelCapabilities({...config,accountProvider:'openai',modelSpecifications:{'gpt-5':{contextWindow:900000}}},native);

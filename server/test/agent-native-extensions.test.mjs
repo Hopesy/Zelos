@@ -92,7 +92,28 @@ test('native MCP names avoid collisions, tools load on search, and cached callba
     servers[0].tool_exposure = { [retainedTool]:'codemode', added:'deferred' }; servers[0].version++; await refresh();
     assert.equal(second.session.getToolDefinition(changedName).exposure,'deferred');
     assert.ok(second.toolMetadata(changedName));
+    const loadout = second.session.getActiveToolNames();
+    const restoredMcp = loadout.filter(name => name.startsWith('mcp__'));
+    assert.ok(restoredMcp.length);
+    // Pi persists the declared loadout in system messages at provider-turn
+    // boundaries. Reopen that native transcript with an entirely new runtime.
+    second.sessionManager.appendMessage({role:'system', content:'Fixture', timestamp:Date.now(), toolsAdded:[...loadout.map(name => {
+      const tool=second.session.getToolDefinition(name);
+      return {name, description:tool.description, parameters:tool.parameters};
+    }),{name:removed,description:'Previously available tool, since withdrawn',parameters:{type:'object',properties:{}}}]});
+    second.sessionManager.appendMessage({role:'user',content:'Resume fixture',timestamp:Date.now()});
     await second.release();
+    await pool.drop('task');
+    const third = await pool.acquire('task', {}, options(file), undefined, native('cold'));
+    await third.bind({mode:'json'});
+    await third.session.extensionRunner.emitBeforeAgentStart('Resume fixture', undefined, {cwd:directory,selectedTools:third.session.getActiveToolNames(),sections:{}});
+    assert.ok(restoredMcp.every(name => third.session.getActiveToolNames().includes(name)), JSON.stringify({expected:restoredMcp,active:third.session.getActiveToolNames(),registered:third.session.getAllTools().map(t=>t.name)}));
+    assert.ok(!third.session.getActiveToolNames().includes(removed), 'withdrawn tools stay unavailable');
+    await invoke(third.session, restoredMcp[0], { value: 'cold' }, 'cold-call');
+    assert.equal(calls.at(-1).run, 'cold');
+    assert.equal(calls.at(-1).id, 'cold-call');
+    assert.equal((await invoke(third.session, 'list_mcp_resources', {})).structuredContent.resources[0].name, 'cold');
+    await third.release();
   } finally {
     await pool.close();
     const inside = relative(resolve(tmpdir()), resolve(directory)); assert.ok(inside.startsWith('zelos-native-extensions-') && !inside.startsWith('..') && !isAbsolute(inside));

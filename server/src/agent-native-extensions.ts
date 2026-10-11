@@ -11,6 +11,7 @@ import { codemodePresentation } from './agent-codemode.js';
 import { mcpDefinitionKey } from './mcp-catalog.js';
 import { permissionDigest } from './tool-permissions.js';
 import type {HarnessEventBus} from './plugin-events.js';
+import { projectedToolNames } from './agent-context-native.js';
 
 export type NativeMcpServer = { id: string; name: string; registered_name?:string;version: number; target: 'cloud' | 'desktop'; timeout_ms: number; catalog: Tool[]; description?:string;exposure?:'direct'|'deferred'|'codemode'|'hidden';capabilities?: { resources?: object;instructions?:string }; tool_exposure?: Record<string, 'direct' | 'deferred' | 'codemode' | 'hidden'> };
 export type NativeToolMetadata = { serverId: string; serverName: string; toolName: string; label: string; target: 'cloud' | 'desktop'; definitionKey: string };
@@ -69,6 +70,30 @@ export function nativeExtensionOptions(cwd: string, directory: string, servers: 
     load: async (current,eventBus) => {
       const entries = new Map(servers.map(server => [serverKey(server), structuredClone(server)]));
       const metadata = new Map<string, NativeToolMetadata>();
+      // The official extension connects deferred catalogs after session_start.
+      // Pi drops unresolved restored tool names when the first prompt starts.
+      // Our transport is only a local metadata snapshot, so finish registering
+      // it before that boundary instead of losing the transcript's loadout.
+      const pendingCatalog = new Set(servers.flatMap(server => server.catalog.map(tool => `${server.id}\0${tool.name}`)));
+      if (servers.some(server => server.capabilities?.resources && server.exposure !== 'hidden'))
+        for (const name of ['list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource']) pendingCatalog.add(name);
+      const catalogListeners = new Set<() => void>();
+      let restoreCatalogLoadout = true;
+      const registered = (name: string) => {
+        pendingCatalog.delete(name);
+        if (!pendingCatalog.size) for (const listener of [...catalogListeners]) listener();
+      };
+      const waitForCatalog = async (signal?: AbortSignal) => {
+        signal?.throwIfAborted();
+        if (!pendingCatalog.size) return;
+        await new Promise<void>((resolve, reject) => {
+          const done = (error?: unknown) => { clearTimeout(timer); catalogListeners.delete(ready); signal?.removeEventListener('abort', abort); error ? reject(error) : resolve(); };
+          const ready = () => done(), abort = () => done(signal?.reason || Error('MCP 工具加载已取消'));
+          const timer = setTimeout(() => done(Error('MCP 工具目录未能完成注册，请重新加载会话')), 5000);
+          catalogListeners.add(ready); signal?.addEventListener('abort', abort, { once: true });
+          if (!pendingCatalog.size) ready();
+        });
+      };
       let changes: Promise<unknown> = Promise.resolve();
       let refreshRegistry:(signal?:AbortSignal)=>Promise<void>=async()=>{};
       const registration = (server: NativeMcpServer) => ({ command: 'zelos-host', exposure: server.exposure||'deferred' as const,
@@ -103,7 +128,21 @@ export function nativeExtensionOptions(cwd: string, directory: string, servers: 
           const rediscovered = [...metadata].filter(([, info]) => activeMcp.has(`${info.serverId}\0${info.toolName}`)).map(([name]) => name);
           pi.setActiveTools([...new Set([...pi.getActiveTools(), ...active.filter(name => available.has(name)), ...rediscovered,...(activateSearch?['tool_search']:[])])]);
         };
-        pi.on('before_agent_start', async (_event, ctx) => { await refresh(ctx.signal); });
+        pi.on('before_agent_start', async (_event, ctx) => {
+          await waitForCatalog(ctx.signal);
+          await refresh(ctx.signal);
+          if (restoreCatalogLoadout) {
+            // createAgentSession supplies an explicit initial tool set, so Pi
+            // does not restore the transcript's loadout in its constructor.
+            // Restore only still-available MCP declarations; host tool defaults
+            // and user-disabled/removed connectors keep their current policy.
+            const available = new Set(pi.getAllTools().filter(tool => tool.exposure !== 'hidden' &&
+              (metadata.has(tool.name) || ['list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource'].includes(tool.name))).map(tool => tool.name));
+            const restored = projectedToolNames(ctx.sessionManager.buildSessionProjection()).filter(name => available.has(name));
+            pi.setActiveTools([...new Set([...pi.getActiveTools(), ...restored])]);
+            restoreCatalogLoadout = false;
+          }
+        });
         refreshRegistry=refresh;
         // Pi awaits this boundary after the whole tool batch, before preparing
         // the next provider request, including its current tool definitions.
@@ -122,6 +161,7 @@ export function nativeExtensionOptions(cwd: string, directory: string, servers: 
               if (definition.exposure === 'hidden') {
                 metadata.delete(definition.name);
                 target.registerTool({ ...definition, execute: async () => { throw Error('MCP 工具已移除或停用，请使用当前工具目录'); } });
+                registered(`${server.id}\0${name}`);
                 return;
               }
               if (!tool) throw Error('MCP 工具目录与原生定义不一致');
@@ -138,8 +178,12 @@ export function nativeExtensionOptions(cwd: string, directory: string, servers: 
                     ...(result.structuredContent === undefined ? {} : { structuredContent: result.structuredContent }),
                   })) };
                 } });
-            } else target.registerTool({ ...definition, ...(definition.name === 'tool_search' ? { defaultActive: servers.length > 0 } : definition.name === 'codemode' ? { defaultActive: true } : {}),
-              execute: (...args) => current().execute(definition, ...args) });
+              registered(`${server.id}\0${name}`);
+            } else {
+              target.registerTool({ ...definition, ...(definition.name === 'tool_search' ? { defaultActive: servers.length > 0 } : definition.name === 'codemode' ? { defaultActive: true } : {}),
+                execute: (...args) => current().execute(definition, ...args) });
+              registered(definition.name);
+            }
           };
           if (property === 'registerCommand') return (name: string, command: Parameters<ExtensionAPI['registerCommand']>[1]) => {
             if (name !== 'mcp') { target.registerCommand(name, command); return; }

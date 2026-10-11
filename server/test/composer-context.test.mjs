@@ -46,7 +46,10 @@ test('context selection reads a stable version, skips links and dependencies, an
 test('cloud and local context files use existing durable message attachments and account boundaries', { timeout: process.env.COMPOSER_CONTEXT_UI ? 300000 : 90000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-composer-context-')), requests = [], holds = []; let hold = false, worker, control;
   const model = createServer(async (req, res) => {
-    let raw = ''; for await (const chunk of req) raw += chunk; requests.push(JSON.parse(raw));
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    const payload=JSON.parse(raw), naming=JSON.stringify(payload.messages).includes('[ZELOS_SESSION_TITLE]');
+    if(naming){res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',content:'资料识别与核对'},finish_reason:'stop'}],usage:{prompt_tokens:20,completion_tokens:8,total_tokens:28}})}\n\ndata: [DONE]\n\n`);return;}
+    requests.push(payload);
     if (hold) { hold = false; const gate = Promise.withResolvers(); holds.push(gate); res.once('close', gate.resolve); await gate.promise; }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta: { role: 'assistant', content: '已根据当前上下文完成回答。' }, finish_reason: 'stop' }], usage: { prompt_tokens: 70, completion_tokens: 20, total_tokens: 90 } })}\n\ndata: [DONE]\n\n`);
@@ -75,8 +78,18 @@ test('cloud and local context files use existing durable message attachments and
     const selected = (await api('POST', `/workspaces/${workspace.id}/context-files`, { path: 'docs/说明 文档.txt' }, 201)).data;
     await writeFile(join(root, 'docs', '说明 文档.txt'), 'CLOUD_NEW_VERSION');
     assert.equal(await readFile((await db.one('SELECT path FROM files WHERE id=$1', [selected.id])).path, 'utf8'), 'CLOUD_SELECTED_VERSION');
-    const task = (await api('POST', '/tasks', { prompt: 'Use the selected file', workspaceId: workspace.id, fileIds: [selected.id] }, 201)).data; await finished(task.id);
+    const resourceChoices = [{ kind: 'skill', id: 'composer-skill', name: 'composer-skill' }];
+    const task = (await api('POST', '/tasks', { prompt: 'Use the selected file', workspaceId: workspace.id, fileIds: [selected.id], resourceChoices }, 201)).data; await finished(task.id);
+    const named=(await api('GET',`/tasks/${task.id}`)).data;
+    assert.equal(named.title,'资料识别与核对');
+    assert.ok(named.events.some(event=>event.type==='title'&&event.data.title===named.title));
+    const nativeTitle=await db.one('SELECT session_path,title_source FROM tasks WHERE id=$1',[task.id]);
+    assert.equal(nativeTitle.title_source,'generated');
+    assert.equal(SessionManager.open(nativeTitle.session_path).getSessionName(),'资料识别与核对');
     assert.match(JSON.stringify(requests.at(-1).messages), /说明 文档.txt/);
+    const requested = requests.at(-1).messages.filter(item => item.role === 'user' && !JSON.stringify(item.content).includes('[ZELOS_TASK_CHECKPOINT]') && JSON.stringify(item.content).includes('Use the selected file')).at(-1);
+    assert.match(JSON.stringify(requested), /本次使用技能：composer-skill/);
+    assert.equal((await db.one("SELECT content FROM messages WHERE task_id=$1 AND role='user' ORDER BY created LIMIT 1", [task.id])).content, 'Use the selected file');
     assert.ok((await api('GET', `/tasks/${task.id}`)).data.events.some(event => event.type === 'message_attachments' && event.data.files.some(file => file.id === selected.id)));
     await api('GET', `/tasks/${task.id}/context-files?q=`, undefined, 404, other.cookie);
     const resources = (await api('GET', `/workspaces/${workspace.id}/resources`)).data; assert.equal(resources.skills[0].name, 'composer-skill'); assert.equal(resources.skills[0].description, '检查上下文技能');
@@ -92,9 +105,12 @@ test('cloud and local context files use existing durable message attachments and
     assert.match(JSON.stringify(requests.at(-1).messages), /本地资料.txt/);
     const before = requests.length; hold = true; await api('POST', `/tasks/${localTask.id}/messages`, { prompt: 'Hold while attaching another file' }, 201); await wait(() => holds.length);
     const again = (await api('POST', `/tasks/${localTask.id}/context-files`, { path: '本地资料.txt' }, 201)).data;
-    await api('POST', `/tasks/${localTask.id}/steer`, { prompt: 'QUEUED_CONTEXT', fileIds: [again.id], mode: 'followUp', idempotencyKey: randomUUID() }, 201);
+    await api('POST', `/tasks/${localTask.id}/steer`, { prompt: 'QUEUED_CONTEXT', fileIds: [again.id], mode: 'followUp', idempotencyKey: randomUUID(), resourceChoices }, 201);
     holds.splice(0).forEach(gate => gate.resolve()); await finished(localTask.id);
     assert.ok(requests.length >= before + 2); assert.match(JSON.stringify(requests.at(-1).messages), /QUEUED_CONTEXT[\s\S]*本地资料.txt/);
+    const queued = requests.at(-1).messages.filter(item => item.role === 'user' && !JSON.stringify(item.content).includes('[ZELOS_TASK_CHECKPOINT]') && JSON.stringify(item.content).includes('QUEUED_CONTEXT')).at(-1);
+    assert.match(JSON.stringify(queued), /本次使用技能：composer-skill/);
+    assert.ok(await db.one("SELECT id FROM messages WHERE task_id=$1 AND role='user' AND content=$2", [localTask.id, 'QUEUED_CONTEXT']));
     assert.equal(Number((await db.one("SELECT count(*) AS count FROM execution_calls WHERE digest IN (SELECT digest FROM execution_calls) AND task_id NOT IN (SELECT id FROM tasks)")).count), 0);
     await devices.revokeWorkspace(owner.data.id, device.id, local.id);
     const revoked = await server.inject({ method: 'GET', url: `/api/workspaces/${local.id}/context-files?q=`, headers: { cookie } }); assert.notEqual(revoked.statusCode, 200);

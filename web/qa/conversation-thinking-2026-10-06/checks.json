@@ -2,6 +2,7 @@
   "checks": [
     "An existing conversation saves its own depth; navigating to another conversation and reopening preserves both choices and leaves the account default unchanged.",
     "The home composer starts from the default, keeps a draft-specific change, and submits that choice into a durable new conversation.",
+    "The selected model shows the effective thinking level, updates after changes and navigation, and keeps the label visible on a narrow screen.",
     "A later new conversation still starts at High rather than inheriting the last conversation override."
   ],
   "errors": []

@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
               ></PopoverTrigger>
               <PopoverContent side="bottom" align="start" class="scene-plugins"
                 ><b>{{ current.name }} · 场景能力</b>
-                <p v-if="current.requiredSkills?.length">自动加载：{{ current.requiredSkills.map(skillName).join('、') }} · 应用内置</p>
+                <p v-if="current.requiredSkills?.length">默认技能：{{ current.requiredSkills.map(skillName).join('、') }}</p>
                 <p v-if="current.skills.some(skill => !current?.requiredSkills?.includes(skill))">推荐技能：{{ current.skills.filter(skill => !current?.requiredSkills?.includes(skill)).map(skillName).join("、") }}</p>
                 <p v-if="relatedLoading" role="status">正在读取已启用插件…</p>
                 <p v-else-if="relatedError">
@@ -290,13 +290,13 @@ onBeforeUnmount(() => {
                   }}
                 </p>
                 <p class="scene-plugins-note">
-                  必需技能随场景自动加载，推荐技能按需使用。执行环境和文件在任务开始时检查。
+                  本次调用以输入框中的标签为准，可移除或通过 $、@ 添加。
                 </p>
               </PopoverContent></Popover
             >
             <span>{{
               current.requiredSkills?.length
-                ? '内置技能自动加载'
+                ? '已在输入框选择'
                 : available.length
                 ? `${available.length} 个已发现`
                 : "使用当前空间可用能力"

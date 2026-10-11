@@ -60,6 +60,12 @@ test('removed collaboration/export APIs are unavailable; preferences persist and
   }
   assert.equal((await api('PATCH','/settings',{theme:'forest'},owner.cookie)).status,400);
   assert.equal((await api('PATCH','/settings',{replyStyle:'invalid'},owner.cookie)).status,400);
+  for (const processDisplay of ['concise','detailed']) {
+    assert.equal((await api('PATCH','/settings',{processDisplay},owner.cookie)).status,200);
+    assert.equal((await api('GET','/auth/me',undefined,owner.cookie)).data.settings.processDisplay,processDisplay);
+  }
+  assert.equal((await api('PATCH','/settings',{processDisplay:'invalid'},owner.cookie)).status,400);
+  assert.equal((await api('GET','/auth/me',undefined,other.cookie)).data.settings.processDisplay,undefined);
   assert.equal((await api('PATCH','/settings',{clientNotifications:false,notificationSound:'calm'},owner.cookie)).status,200);
   const preferences=(await api('GET','/auth/me',undefined,owner.cookie)).data.settings;
   assert.equal(preferences.clientNotifications,false); assert.equal(preferences.notificationSound,'calm');

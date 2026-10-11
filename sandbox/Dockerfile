@@ -11,6 +11,8 @@ RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.
 WORKDIR /opt/zelos
 COPY sandbox/package.json sandbox/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY scripts/prepare-document-mcp.mjs scripts/prepare-cad-windows.mjs /opt/zelos/
+RUN node /opt/zelos/prepare-document-mcp.mjs /opt/zelos
 RUN apt-get update && apt-get install -y --no-install-recommends git poppler-utils python3-venv && rm -rf /var/lib/apt/lists/*
 COPY skills/terminal-strip/requirements.txt /opt/zelos/document-requirements.txt
 RUN python3 -m venv /opt/zelos/python && /opt/zelos/python/bin/pip install --no-cache-dir --only-binary=:all: -r /opt/zelos/document-requirements.txt
@@ -36,6 +38,7 @@ COPY server/src/plugin-mutations.mjs ./plugin-mutations.mjs
 COPY server/src/plugin-wire.mjs ./plugin-wire.mjs
 COPY server/src/plugin-capabilities-worker.mjs ./plugin-capabilities-worker.mjs
 COPY server/src/mcp-command.mjs ./mcp-command.mjs
+COPY server/src/document-mcp-command.mjs ./document-mcp-command.mjs
 USER 1000:1000
 WORKDIR /work
 ENTRYPOINT ["node","/opt/zelos/runner.mjs"]

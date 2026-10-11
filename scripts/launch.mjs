@@ -197,6 +197,9 @@ function stop() {
 
 async function ensureSearchTools() {
   if (process.platform !== 'win32') return;
+  const documentPreparation = start('document-tools', process.execPath, ['scripts/prepare-document-mcp.mjs']);
+  const [documentCode] = await once(documentPreparation.child, 'exit');
+  if (documentCode !== 0) assertRunning(documentPreparation);
   const tools = join(root, 'desktop/.stage/service/executor-tools/bin');
   if (!existsSync(join(tools, 'rg.exe')) || !existsSync(join(tools, 'fd.exe'))) {
     console.log('首次启动：准备文件搜索工具…');

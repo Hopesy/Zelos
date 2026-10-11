@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import ExpertScenes from "@/components/plugins/ExpertScenes.vue";
 import SkillPackages from "@/components/SkillPackages.vue";
 import ConnectorLibrary from "@/components/plugins/ConnectorLibrary.vue";
 import ExtensionPackages from '@/components/plugins/ExtensionPackages.vue';
+import ScrollArea from '@/components/ScrollArea.vue';
 import "@/plugins.css";
 const route = useRoute();
 const kind = computed(() => String(route.params.kind));
+const scroll = ref<InstanceType<typeof ScrollArea>>();
+watch(kind, async () => { await nextTick(); scroll.value?.scrollTo({ top: 0 }); });
 const tabs = [
   ["experts", "Sparkles", "场景"],
   ["skills", "WandSparkles", "技能"],
@@ -16,7 +19,7 @@ const tabs = [
 ] as const;
 </script>
 <template>
-  <section class="plugin-page" aria-label="插件配置">
+  <section class="plugin-page" aria-label="扩展中心">
     <header class="plugin-header">
       <nav class="plugin-navigation" aria-label="插件分类">
         <RouterLink
@@ -29,7 +32,7 @@ const tabs = [
         >
       </nav>
     </header>
-    <div class="plugin-scroll">
+    <ScrollArea ref="scroll" class="plugin-scroll" label="扩展中心内容">
       <div class="plugin-content">
         <ExpertScenes v-if="kind === 'experts'" />
         <SkillPackages v-else-if="kind === 'skills'" />
@@ -37,6 +40,6 @@ const tabs = [
         <ExtensionPackages v-else-if="kind === 'extensions'" />
         <EmptyState v-else icon="Blocks" title="未找到这个插件分类" />
       </div>
-    </div>
+    </ScrollArea>
   </section>
 </template>

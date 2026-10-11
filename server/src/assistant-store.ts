@@ -12,6 +12,7 @@ import { permissionDigest } from "./tool-permissions.js";
 import { requireContextIdle } from "./agent-context-state.js";
 import { inputFile, checkAttachmentTarget } from "./agent-attachments.js";
 import { AssistantWork } from './assistant-work.js';
+import { defaultThinkingLevel } from './agent-policy.js';
 
 export const isAssistantMain = (task: any) => task.kind === "assistant_main";
 export function requireOrdinaryConversation(task: any) {
@@ -55,7 +56,7 @@ export class AssistantStore {
           id,
           configured.model || null,
           configured.accountProvider || "zelos",
-          configured.options?.thinkingLevel || "high",
+          configured.options?.thinkingLevel || defaultThinkingLevel,
         ],
       );
       return (
@@ -88,6 +89,7 @@ export class AssistantStore {
       prompt: string;
       idempotencyKey: string;
       fileIds?: string[];
+      resourceChoices?: import('./resource-request.js').ResourceChoice[];
       permissionMode?: string;
       model?: string;
       thinkingLevel?: any;
@@ -157,6 +159,7 @@ export class AssistantStore {
           JSON.stringify({
             key,
             prompt: input.prompt,
+            resourceChoices: input.resourceChoices || [],
             mode: "followUp",
             messageId,
             version: 1,
@@ -177,7 +180,7 @@ export class AssistantStore {
             configured.selectedProvider ||
               configured.accountProvider ||
               "zelos",
-            configured.options?.thinkingLevel || "high",
+            configured.options?.thinkingLevel || defaultThinkingLevel,
             input.permissionMode || null,
             input.prompt,
             JSON.stringify(files.map((file) => file.id)),

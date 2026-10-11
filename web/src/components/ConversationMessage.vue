@@ -50,6 +50,9 @@ const active = computed(() => !!props.running || props.timing?.status === 'waiti
 // A new timing object arrives with each stream event. Derive only the default;
 // once the reader toggles this answer, preserve their choice through completion.
 const processPreference = ref<boolean | null>(null);
+const detailPreference = ref<boolean | null>(null);
+const detailedProcess = computed(() => detailPreference.value ?? zelos.settings.processDisplay === 'detailed');
+watch(() => zelos.settings.processDisplay, () => { detailPreference.value = null; });
 const processOpen = computed(() => processPreference.value ?? (active.value || !split.value.answer.length || ['failed', 'interrupted', 'cancelled'].includes(props.timing?.status || '')));
 const progressLabel = computed(() => {
   if (props.timing?.status === 'waiting') return '等待你的授权或补充';
@@ -195,10 +198,14 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
       <div v-else class="message-author"><BrandMark :size="23" />Zelos</div>
       <AgentRecoveryNotice :recovery="recovery" :running="recoveryRunning ?? running" />
       <template v-if="parts">
-        <details v-if="split.process.length" class="reply-process" :open="processOpen" @click.capture="processPreference = processOpen">
-          <summary @click.prevent="processPreference = !processOpen"><ResponseProgress :timing="timing" :running="active" :label="progressLabel" /><Icon name="ChevronRight" :size="12" /></summary>
-          <ReplyContent :parts="split.process" :tools="tools" :running="running" />
-        </details>
+        <div v-if="split.process.length" class="reply-process-shell">
+          <details class="reply-process" :open="processOpen" @click.capture="processPreference = processOpen">
+            <summary @click.prevent="processPreference = !processOpen"><ResponseProgress :timing="timing" :running="active" :label="progressLabel" /><Icon name="ChevronRight" :size="12" /></summary>
+            <ReplyContent :parts="split.process" :tools="tools" :running="running" :hide-thinking="!detailedProcess" exclude-attention />
+          </details>
+          <button v-if="processOpen" type="button" class="process-display-toggle" :aria-pressed="detailedProcess" :aria-label="detailedProcess ? '切换简洁过程' : '查看详细过程'" @click="detailPreference = !detailedProcess; processPreference = true">{{ detailedProcess ? '简洁' : '详细' }}</button>
+          <ReplyContent class="process-attention" :parts="split.process" :tools="tools" :running="running" attention-only />
+        </div>
         <ResponseProgress v-else :timing="timing" :running="active" :label="progressLabel" />
         <ReplyContent :parts="split.answer" :tools="tools" :running="running" />
       </template>
@@ -238,6 +245,11 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 .command-author { color:var(--wb-secondary); font-size:12px; }
 .user-turn > .message-attachments { justify-content: flex-end; }
 .reply-process { margin: 2px 0 8px; }
+.reply-process-shell { position: relative; }
+.process-display-toggle { position: absolute; top: 1px; right: 0; border-radius: 5px; padding: 3px 7px; color: var(--wb-tertiary); font-size: 11px; line-height: 20px; }
+.process-display-toggle:hover { color: var(--wb-text); background: var(--wb-hover); }
+.process-display-toggle:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
+.reply-process[open] > summary { max-width: calc(100% - 50px); }
 .reply-process > summary { display: flex; align-items: center; gap: 7px; width: fit-content; list-style: none; cursor: pointer; color: var(--wb-tertiary); }
 .reply-process > summary::-webkit-details-marker { display: none; }
 .reply-process > summary > svg { opacity: 0; transition: opacity 140ms ease, transform 160ms; }

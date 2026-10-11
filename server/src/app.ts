@@ -78,9 +78,13 @@ import { AssistantController } from './assistant.js';
 import { TaskAttempts } from './task-attempts.js';
 import {AssistantBrowser,AssistantBrowserController} from './assistant-browser.js';
 import {AssistantSubscriptions,AssistantSubscriptionsController} from './assistant-subscriptions.js';
+import { A2AController } from './a2a-api.js';
+import { A2AService } from './a2a-service.js';
+import { A2AAuth } from './a2a-auth.js';
 
 @Module({
   controllers: [
+    A2AController,
     AssistantBrowserController,
     AssistantSubscriptionsController,
     AssistantController,
@@ -113,6 +117,8 @@ import {AssistantSubscriptions,AssistantSubscriptionsController} from './assista
     MemorySuggestionsController,
   ],
   providers: [
+    A2AService,
+    A2AAuth,
     AssistantBrowser,
     AssistantSubscriptions,
     TaskAttempts,

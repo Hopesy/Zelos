@@ -16,6 +16,9 @@ const sdkDist = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-co
 const { prepareCompaction, estimateProjectedContextTokens } = await import(pathToFileURL(join(sdkDist, 'core/compaction/compaction.js')).href);
 const sdkAiRoot = dirname(findPackageJSON('@earendil-works/pi-ai', import.meta.resolve('@earendil-works/pi-coding-agent'))!);
 const { getCurrentSystemMessage } = await import(pathToFileURL(join(sdkAiRoot, 'dist/utils/transcript.js')).href);
+export function projectedToolNames(projection: ReturnType<typeof buildSessionProjection>): string[] {
+  return (getCurrentSystemMessage(projection.messages)?.toolsAdded || []).map((tool: {name:string}) => tool.name);
+}
 export function projectedContext(projection: ReturnType<typeof buildSessionProjection>, branch: SessionEntry[], window: number) {
   const estimate = estimateProjectedContextTokens(projection, branch);
   const compact=branch.findLastIndex(entry=>entry.type==='compaction');

@@ -48,10 +48,11 @@ export class FilesService {
     owner: string,
     name: string,
     buffer: Buffer,
-    options: { projectId?: string; taskId?: string; kind?: string; relativePath?: string } = {},
+    options: { projectId?: string; taskId?: string; kind?: string; relativePath?: string; maxBytes?:number } = {},
   ) {
-    if (buffer.length > 20 * 1024 * 1024)
-      throw new BadRequestException("文件不能超过 20 MB");
+    const maxBytes=options.maxBytes ?? 20 * 1024 * 1024;
+    if (buffer.length > maxBytes)
+      throw new BadRequestException(`文件不能超过 ${Math.floor(maxBytes/1024/1024)} MB`);
     if (options.projectId)
       await this.projects.get(owner, options.projectId, "write");
     const task = options.taskId ? await this.db.one("SELECT id,owner_id,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2", [options.taskId, owner]) : null;

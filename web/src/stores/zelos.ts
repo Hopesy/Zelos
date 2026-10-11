@@ -1,4 +1,4 @@
-import { DEFAULT_CONTEXT_WINDOW } from "../lib/model-options.ts";
+import { DEFAULT_CONTEXT_WINDOW, DEFAULT_THINKING_LEVEL } from "../lib/model-options.ts";
 import { defineStore } from "pinia";
 import { brand } from "../config/brand.ts";
 import { api, post, patch, remove, ApiError } from "../lib/api.ts";
@@ -112,6 +112,7 @@ const defaults = {
   fontSize: 14,
   customInstructions: "",
   replyStyle: "default",
+  processDisplay: "concise",
   linkOpenMode: "auto",
   clientNotifications: true,
   notificationSound: "none",
@@ -149,7 +150,7 @@ export const useZelos = defineStore("zelos", {
       configured: false,
       hasApiKey: false,
       headerNames: [] as string[],
-      options: { contextWindow: DEFAULT_CONTEXT_WINDOW, contextWindowMode: 'auto' as 'auto' | 'custom', outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: "high", modelPrices: {} as Record<string,{input:number;output:number;cacheRead:number;cacheWrite:number}|null>, cacheWarming: 'off', samplingParams: {} as Record<string,number>, samplingParamsByThinkingLevel: {} as Record<string,Record<string,number>>, harness: {} as Record<string,any> },
+      options: { contextWindow: DEFAULT_CONTEXT_WINDOW, contextWindowMode: 'auto' as 'auto' | 'custom', outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: DEFAULT_THINKING_LEVEL, modelPrices: {} as Record<string,{input:number;output:number;cacheRead:number;cacheWrite:number}|null>, cacheWarming: 'off', samplingParams: {} as Record<string,number>, samplingParamsByThinkingLevel: {} as Record<string,Record<string,number>>, harness: {} as Record<string,any> },
     },
     loginOpen: false,
     logoutOpen: false,
@@ -324,7 +325,7 @@ export const useZelos = defineStore("zelos", {
         configured: false,
         hasApiKey: false,
         headerNames: [] as string[],
-        options: { contextWindow: DEFAULT_CONTEXT_WINDOW, contextWindowMode: 'auto' as 'auto' | 'custom', outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: "high", modelPrices: {} as Record<string,{input:number;output:number;cacheRead:number;cacheWrite:number}|null>, cacheWarming: 'off', samplingParams: {} as Record<string,number>, samplingParamsByThinkingLevel: {} as Record<string,Record<string,number>>, harness: {} as Record<string,any> },
+        options: { contextWindow: DEFAULT_CONTEXT_WINDOW, contextWindowMode: 'auto' as 'auto' | 'custom', outputLimit: 'auto', maxOutputTokens: 4096, reasoning: true, vision: true, thinkingLevel: DEFAULT_THINKING_LEVEL, modelPrices: {} as Record<string,{input:number;output:number;cacheRead:number;cacheWrite:number}|null>, cacheWarming: 'off', samplingParams: {} as Record<string,number>, samplingParamsByThinkingLevel: {} as Record<string,Record<string,number>>, harness: {} as Record<string,any> },
       };
     },
     async signIn(
@@ -552,7 +553,7 @@ export const useZelos = defineStore("zelos", {
       prompt: string,
       projectId?: string,
       fileIds: string[] = [],
-      options: { workspaceId?: string; executionTarget?: 'cloud'; permissionMode?: PermissionMode; scene?: SceneSelection; model?: string; thinkingLevel?: string } = {},
+      options: { resourceChoices?: import('../lib/composer-resources').ResourceChoice[]; workspaceId?: string; executionTarget?: 'cloud'; permissionMode?: PermissionMode; scene?: SceneSelection; model?: string; thinkingLevel?: string } = {},
     ) {
       const userId = this.user?.id;
       const workspaceId = options.workspaceId || this.workspaces.find(space => space.is_default)?.id;

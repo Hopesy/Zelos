@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onScopeDispose } from "vue";
+import { addResource, resourceKey, sceneResourceChoices, mergeSceneResources, type ResourceChoice } from '@/lib/composer-resources';
 import ConversationImport from './ConversationImport.vue';
 import { downloadConversation } from '@/lib/conversation-archive';
 import { useRouter } from "vue-router";
@@ -12,12 +13,12 @@ import { usePlanMode } from './composer/use-plan-mode';
 import ContextPicker from './composer/ContextPicker.vue';
 import AgentResourcesPanel from './AgentResourcesPanel.vue';
 import TemplateDraftInput from './composer/TemplateDraftInput.vue';
-import { appendTemplate, type TaskScene, type SceneSelection } from '@/lib/task-scenes';
+import { appendTemplate, type TaskScene, type SceneSelection, type SceneContext } from '@/lib/task-scenes';
 import VoiceInput from "./VoiceInput.vue";
 import ModelPicker from "./composer/ModelPicker.vue";
 import AttachmentPicker from "./AttachmentPicker.vue";
 import { fileFormat } from "@/lib/files";
-import { patch } from '@/lib/api';
+import { api, patch } from '@/lib/api';
 import { THINKING_OPTIONS } from '@/lib/model-options';
 import {preservePreparedDraft,consumePreparedDraft} from '@/lib/prepared-task-drafts';
 import { commandInvocation, composerCommands, type ComposerCommand } from '@/lib/composer-commands';
@@ -53,10 +54,11 @@ const props = withDefaults(
     homeTemplates?: boolean;
     scene?: TaskScene;
     sceneSelection?: SceneSelection;
+    sessionScene?: SceneContext;
     templatePreview?: string;
   }>(),
   {
-    placeholder: "今天帮你做些什么？ @ 添加上下文，/调用技能与指令",
+    placeholder: "今天帮你做些什么？ $ 选择技能，@ 选择 MCP",
     initial: "",
   },
 );
@@ -72,7 +74,7 @@ const emit = defineEmits<{
     value: string,
     fileIds: string[],
     done: (success: boolean) => void,
-    options: { permissionMode: PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string; scene?: SceneSelection },
+    options: { permissionMode: PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string; scene?: SceneSelection; resourceChoices?: ResourceChoice[] },
   ];
 }>();
 const zelos = useZelos(),
@@ -85,8 +87,20 @@ const zelos = useZelos(),
   uploadProgress = ref(""),
   busy = ref(false),
   fileInput = ref<HTMLInputElement | null>(null);
+const selectedResources = ref<ResourceChoice[]>([]);
+const sceneResources = ref<ResourceChoice[]>([]), resourceLoading = ref(false), resourceLoadError = ref('');
+const removedSceneResources = new Set<string>();
 const chosenScene = ref<TaskScene>();
+watch(() => [zelos.accountEpoch, props.taskId, props.workspaceId, zelos.composerDraftKey], () => { selectedResources.value = []; });
+async function selectResource(choice: ResourceChoice, start?: number, end?: number) {
+  removedSceneResources.delete(resourceKey(choice));
+  selectedResources.value = addResource(selectedResources.value, choice);
+  if (start !== undefined && end !== undefined) prompt.value = prompt.value.slice(0, start) + prompt.value.slice(end);
+  await focusEditor(start);
+}
+function removeResource(choice: ResourceChoice) { removedSceneResources.add(resourceKey(choice)); selectedResources.value = selectedResources.value.filter(item => item.kind !== choice.kind || item.id !== choice.id); void focusEditor(); }
 const activeScene = computed(() => chosenScene.value || props.scene);
+const resourceScene = computed(() => activeScene.value || props.sessionScene);
 const untouchedTemplate = computed(() => activeScene.value?.templates.some(template => template.prompt === prompt.value) || false);
 const activeSelection = computed(() => chosenScene.value ? { id: chosenScene.value.id, templateId: chosenScene.value.templates[0]?.id } : props.sceneSelection);
 watch(() => [props.sceneSelection, props.taskId, zelos.accountEpoch, zelos.composerDraftKey], () => { chosenScene.value = undefined; });
@@ -101,8 +115,8 @@ function togglePlanning() {
   void focusEditor();
 }
 const templateInput = ref<InstanceType<typeof TemplateDraftInput> | null>(null);
-function prepared(task:string){if(zelos.user?.id)preservePreparedDraft(zelos.user.id,task,prompt.value||'',attachmentIds.value);}
-watch(()=>[props.taskId,zelos.user?.id],()=>{if(props.taskId&&zelos.user?.id){const draft=consumePreparedDraft(zelos.user.id,props.taskId);if(draft){prompt.value=draft.text;attachmentIds.value=draft.files;}}},{immediate:true});
+function prepared(task:string){if(zelos.user?.id)preservePreparedDraft(zelos.user.id,task,prompt.value||'',attachmentIds.value,selectedResources.value);}
+watch(()=>[props.taskId,zelos.user?.id],()=>{if(props.taskId&&zelos.user?.id){const draft=consumePreparedDraft(zelos.user.id,props.taskId);if(draft){prompt.value=draft.text;attachmentIds.value=draft.files;selectedResources.value=draft.resources || [];}}},{immediate:true});
 const pendingPaste=ref<File[]>([]),pasteError=ref('');
 let pasteEpoch=0;
 watch(()=>[zelos.accountEpoch,props.taskId,props.workspaceId],()=>{pasteEpoch++;busy.value=false;uploadProgress.value='';pendingPaste.value=[];pasteError.value='';contextOpen.value=false;contextKind.value='';pickerOpen.value=false;});
@@ -242,6 +256,30 @@ const workspaceId = computed({
   },
 });
 const selectedWorkspace = computed(() => zelos.workspaces.find(space => space.id === workspaceId.value) || props.workspace);
+let sceneResourceEpoch = 0;
+watch(() => [resourceScene.value?.id, props.taskId, workspaceId.value, zelos.accountEpoch, zelos.composerDraftKey], async () => {
+  const epoch = ++sceneResourceEpoch, scene = resourceScene.value;
+  removedSceneResources.clear();
+  const initial = scene ? sceneResourceChoices(scene) : [];
+  selectedResources.value = mergeSceneResources(selectedResources.value, sceneResources.value, initial, removedSceneResources);
+  sceneResources.value = initial;
+  resourceLoadError.value = ''; resourceLoading.value = false;
+  if (!scene || !zelos.authenticated) return;
+  resourceLoading.value = true;
+  const [skills, mcp] = await Promise.allSettled([
+    api<Record<string,string[]>>('/task-scenes/skills' + (workspaceId.value ? '?workspaceId=' + encodeURIComponent(workspaceId.value) : '')),
+    api<any[]>('/mcp'),
+  ]);
+  if (epoch !== sceneResourceEpoch) return;
+  const connectors: ResourceChoice[] = mcp.status === 'fulfilled' ? mcp.value.filter(item=>item.enabled && item.exposure!=='hidden').map(item=>({kind:'mcp',id:item.id,name:item.name,description:item.description})) : [];
+  const next = sceneResourceChoices(scene, skills.status === 'fulfilled' ? skills.value[scene.id] || [] : [], connectors)
+    .filter(item=>item.kind!=='mcp'||connectors.some(connector=>connector.id===item.id));
+  selectedResources.value = mergeSceneResources(selectedResources.value, sceneResources.value, next, removedSceneResources);
+  sceneResources.value = next;
+  if (skills.status === 'rejected' || mcp.status === 'rejected') resourceLoadError.value = '部分场景资源未能加载，可通过 $ 或 @ 重新选择。';
+  resourceLoading.value = false;
+}, {immediate:true});
+onScopeDispose(()=>{sceneResourceEpoch++;});
 const workspaceError = computed(() => props.cloudOnly && zelos.authenticated && (!selectedWorkspace.value || selectedWorkspace.value.execution_target === 'desktop') ? '请选择或新建一个云端工作空间。' : workspaceId.value && !selectedWorkspace.value ? '所选工作空间不可用，请重新选择。' : workspaceIssue(selectedWorkspace.value || undefined, zelos.executionStatus));
 const missingLocalFolder = computed(() => needsLocalFolder(selectedWorkspace.value || undefined, zelos.executionStatus));
 const localRetry = computed(() => selectedWorkspace.value?.execution_target === 'desktop' && ['error', 'disconnected', 'revoked'].includes(zelos.executionStatus?.phase || ''));
@@ -253,7 +291,7 @@ const canSend = computed(
   () => Boolean(prompt.value.trim()) && !busy.value && !completionBusy.value && !thinkingSaving.value && !props.disabled && (!props.running || props.acceptsInput) && !props.stopping && (!workspaceError.value || composerCommands.some(item => item.name === commandInvocation(prompt.value)?.name)),
 );
 async function send(inputMode: 'steer' | 'followUp' = 'steer') {
-  if (!canSend.value) return;
+  if (!canSend.value || resourceLoading.value) return;
   if (chosenScene.value && props.running) { commandError.value = '请等待当前执行结束后再切换场景'; return; }
   if(prompt.value.length>256000){commandError.value='内容较长，请粘贴为文本附件后发送';return;}
   if (directCommand.value && props.running) { commandError.value = '请等待当前执行结束后再发送直接命令'; return; }
@@ -273,12 +311,14 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
   }
   busy.value = true;
   const submitted = prompt.value;
+  const resourceChoices = selectedResources.value.map(({kind,id,name}) => ({kind,id,name}));
   try {
     const ids = [...attachmentIds.value];
     if (props.embedded) {
       prompt.value = ''; await nextTick(); await extensionEditor.flush(!!extensionCommand);
       const success = await new Promise<boolean>((done) =>
         emit("submit", submitted, ids, done, {
+          resourceChoices,
           permissionMode: permission.value,
           model: selectedModel.value || undefined,
           thinkingLevel: selectedThinking.value || zelos.modelConfig.options.thinkingLevel,
@@ -290,10 +330,11 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
       if (!success) { if (!prompt.value) prompt.value = submitted; return; }
     } else {
       const id = await zelos.createTask(
-        prompt.value,
+        submitted,
         props.projectId || undefined,
         ids,
         {
+          resourceChoices,
           workspaceId: workspaceId.value || undefined,
           ...(props.cloudOnly ? { executionTarget: 'cloud' as const } : {}),
           permissionMode: permission.value,
@@ -308,6 +349,7 @@ async function send(inputMode: 'steer' | 'followUp' = 'steer') {
     if (!props.scheduled) {
       if (!props.embedded && prompt.value === submitted) prompt.value = "";
       attachmentIds.value = [];
+      selectedResources.value = selectedResources.value.filter(item=>sceneResources.value.some(resource=>resourceKey(resource)===resourceKey(item)));
       chosenScene.value = undefined;
     }
   } catch (error) {
@@ -332,7 +374,7 @@ async function handleKeys(event: KeyboardEvent) {
     void send(event.altKey ? 'followUp' : 'steer');
   }
 }
-function addContext(label: string) {contextOpen.value=false;if(label==='场景'&&(props.running||props.assistant||props.scheduled))return;if(zelos.requireLogin())contextKind.value=label;}
+function addContext(label: string) {contextOpen.value=false;if ((label==='技能'||label==='连接器')&&!props.design&&!props.scheduled) { if(!zelos.requireLogin())return;const symbol=label==='技能'?'$':'@';prompt.value+=(prompt.value&&!/\s$/.test(prompt.value)?' ':'')+symbol;void focusEditor();return;}if(label==='场景'&&(props.running||props.assistant||props.scheduled))return;if(zelos.requireLogin())contextKind.value=label;}
 async function addChoice(value:string, scene?:TaskScene){const draft=prompt.value;if(scene){chosenScene.value=scene;emit('selectScene',scene);await nextTick();}prompt.value=appendTemplate(draft,value);void nextTick(()=>templateInput.value?.focus());}
 watch(()=>[zelos.composerRequest,props.taskId,router.currentRoute.value.path],()=>{
   const request=zelos.composerRequest;if(!request||request.owner!==zelos.user?.id)return;
@@ -373,6 +415,7 @@ defineExpose({
   attach(id: string) { if (!attachmentIds.value.includes(id) && attachmentIds.value.length < 100) attachmentIds.value.push(id); },
   setPrompt: (value: string) => (prompt.value = value),
   getPrompt: () => prompt.value,
+  getPermissionMode: () => permission.value,
   getAttachmentIds: () => [...attachmentIds.value],
   async applyTemplate(value: string) {
     if (busy.value || props.disabled) return;
@@ -397,8 +440,15 @@ defineExpose({
     ]"
   >
     <div ref="editor" class="composer-card" @paste.capture="paste" @focusin="trackCursor" @focusout="focused=false" @input="trackCursor" @click="trackCursor" @keyup="trackCursor" @select="trackCursor">
-      <ResourceCommands v-if="!design && !scheduled" ref="completions" :assistant="assistant" :task-id="taskId" :workspace-id="workspaceId" :query="prompt" :caret="caret" :focused="focused" :revision="resourceRevision" :extension-revision="extensionRevision" :disabled="busy || disabled" :running="running" :attachment-count="attachmentIds.length" @prepared="prepared" @select="selectCommand" @complete="(text, position) => { prompt=text; void focusEditor(position); }" @attach="attachContext" @busy="completionBusy=$event" @accessibility="completionAria=$event" />
-      <div v-if="activeScene" class="composer-scene"><span><Icon :name="activeScene.icon" :size="14" />{{ activeScene.name }}<button type="button" :disabled="busy || disabled" :aria-label="'移除场景 '+activeScene.name" @click="clearScene"><Icon name="X" :size="12" /></button></span></div>
+      <ResourceCommands v-if="!design && !scheduled" ref="completions" :assistant="assistant" :task-id="taskId" :workspace-id="workspaceId" :query="prompt" :caret="caret" :focused="focused" :revision="resourceRevision" :extension-revision="extensionRevision" :disabled="busy || disabled" :running="running" :attachment-count="attachmentIds.length" @prepared="prepared" @resource="selectResource" @select="selectCommand" @complete="(text, position) => { prompt=text; void focusEditor(position); }" @attach="attachContext" @busy="completionBusy=$event" @accessibility="completionAria=$event" />
+      <div v-if="activeScene || selectedResources.length" class="composer-resource-chips" aria-label="本次指定调用">
+        <span v-if="activeScene" class="composer-scene"><Icon :name="activeScene.icon" :size="14" /><b>{{ activeScene.name }}</b><button type="button" :disabled="busy || disabled" :aria-label="'移除场景 '+activeScene.name" @click="clearScene"><Icon name="X" :size="12" /></button></span>
+        <span v-for="choice in selectedResources" :key="choice.kind + ':' + choice.id" class="composer-resource-chip" :data-kind="choice.kind" :title="choice.description || choice.name">
+          <Icon :name="choice.kind === 'skill' ? 'WandSparkles' : 'Blocks'" :size="13" /><small>{{ choice.kind === 'skill' ? '$' : '@' }}</small><b>{{ choice.name }}</b>
+          <button type="button" :disabled="busy || disabled" :aria-label="'移除' + (choice.kind === 'skill' ? '技能 ' : 'MCP ') + choice.name" @click="removeResource(choice)"><Icon name="X" :size="12" /></button>
+        </span>
+      </div>
+      <p v-if="resourceLoading || resourceLoadError" class="composer-resource-status" role="status">{{ resourceLoading ? '正在加载场景资源…' : resourceLoadError }}</p>
       <div v-if="attachments.length" class="composer-attachments">
         <div v-for="file in attachments" :key="file.id" class="attachment-chip">
           <span class="attachment-format">{{ fileFormat(file.name) }}</span
@@ -538,7 +588,7 @@ defineExpose({
         <button
           v-if="!scheduled"
           type="button"
-          :disabled="running ? stopping : !canSend"
+          :disabled="running ? stopping : !canSend || resourceLoading"
           class="send-button"
           :aria-label="running ? (stopping ? '正在暂停' : '暂停执行') : '发送任务'"
           :aria-busy="stopping || busy"
@@ -584,17 +634,29 @@ defineExpose({
 .composer-card { position:relative; overflow:visible; }
 .composer-plan-button { display:inline-flex; align-items:center; flex-shrink:0; gap:5px; height:30px; padding:0 9px; border:1px solid transparent; border-radius:7px; font-size:12px; color:var(--wb-secondary); transition:background .15s,color .15s; }
 .composer-plan-button:hover:not(:disabled) { background:var(--wb-hover); color:var(--wb-text); }
-.composer-plan-button.active { background:var(--wb-panel); border-color:var(--wb-line); color:var(--wb-text); font-weight:550; }
+.composer-plan-button.active { background:var(--z-accent-soft); border-color:var(--z-accent-line); color:var(--z-link); font-weight:550; }
 .composer-plan-button:disabled { opacity:.45; cursor:default; }
-.composer-plan-button:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:2px; }
+.composer-plan-button:focus-visible { outline:2px solid var(--wb-brand); outline-offset:2px; }
 .template-composer .composer-card { height: auto; min-height: 142px; }
-.template-composer .composer-tools,.template-composer .composer-scene { flex-shrink: 0; }
+.template-composer .composer-tools,.template-composer .composer-resource-chips { flex-shrink: 0; }
 .composer-workspace-notice { margin: 6px 14px 0; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }
 .extension-editor-conflict { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--wb-secondary); }
 .extension-editor-conflict button { color:var(--wb-text); text-decoration:underline; text-underline-offset:3px; }
 .extension-editor-conflict button:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:3px; border-radius:3px; }
-.composer-scene { display: flex; padding: 12px 16px 0; }
-.composer-scene > span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 7px 4px 9px; border-radius: 7px; background: var(--wb-panel); border: 1px solid var(--wb-line); font-size: 12px; color: var(--wb-secondary); }
-.composer-scene button { display: grid; place-items: center; padding: 3px; border-radius: 4px; }
+.composer-scene { display: inline-flex; align-items: center; gap: 6px; padding: 4px 5px 4px 9px; border-radius: 7px; background: var(--wb-panel); border: 1px solid var(--wb-line); font-size: 12px; color: var(--z-scene-text); white-space: nowrap; }
+.composer-resource-status { margin: 8px 16px 0; color: var(--wb-tertiary); font-size: 12px; }
+.composer-scene b { font-weight: 600; }
+.composer-scene button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 4px; color: var(--wb-secondary); }
 .composer-scene button:hover { background: var(--z-hover-soft); }
+.composer-scene button:focus-visible { outline: 2px solid var(--wb-primary); }
+</style>
+
+<style scoped>
+.composer-resource-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px 0}
+.composer-resource-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 5px 4px 8px;border:1px solid var(--wb-line);border-radius:7px;background:var(--wb-panel);color:var(--wb-secondary);font-size:12px}
+.composer-resource-chip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.composer-resource-chip small{color:var(--wb-tertiary)}
+.composer-resource-chip[data-kind="skill"]{color:var(--z-skill-text)}
+.composer-resource-chip[data-kind="skill"] small{color:inherit}
+.composer-resource-chip[data-kind="skill"] button{color:var(--wb-secondary)}
+.composer-resource-chip button{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:4px}.composer-resource-chip button:hover{background:var(--wb-surface);color:var(--wb-text)}.composer-resource-chip button:focus-visible{outline:2px solid var(--wb-primary)}
 </style>

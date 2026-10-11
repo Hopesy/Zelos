@@ -30,7 +30,7 @@ export class NativeUsageLedger {
   }
   async record(entry: UsageEntry, manager: SessionManager, price:Context|null=this.pricing(entry,manager)||null) {
     if (!price) return;
-    const modelCall = ['plugin-model','model_classify','model_generate_images','compaction','branch'].includes(entry.kind);
+    const modelCall = ['plugin-model','model_classify','model_generate_images','compaction','branch','session_title'].includes(entry.kind);
     let modelPricing: ModelPricing | undefined;
     if (modelCall) { try { modelPricing = JSON.parse(entry.note || '{}').pricing; } catch { /* unknown price */ } }
     await this.usage.record(this.owner, this.task, entry.usage, { id:`native:${this.task}:${entry.id}`, model:entry.model,

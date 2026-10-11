@@ -1,57 +1,72 @@
-/* Zelos: monochrome geometry, local PingFang, quiet motion. */
+/* Neutral surfaces; blue is reserved for actions, selection and active state. */
 :root {
   --wb-font:
     "Zelos PingFang", "PingFang SC", -apple-system, BlinkMacSystemFont,
     "Microsoft YaHei", sans-serif;
   --font-sans: var(--wb-font);
   --font-heading: var(--wb-font);
-  --wb-brand: #272727;
-  --wb-primary: #202020;
+  --wb-brand: #2563eb;
+  --wb-primary: #2563eb;
   --wb-on-primary: #fff;
-  --wb-text: #242424;
-  --wb-secondary: #656565;
-  --wb-tertiary: #858585;
-  --wb-disabled: #aaa;
+  --wb-text: #24262a;
+  --wb-secondary: #60656e;
+  --wb-tertiary: #68707b;
+  --wb-disabled: #a2a8b1;
   --wb-canvas: #fff;
   --wb-surface: #fff;
-  --wb-panel: #f7f7f6;
-  --wb-sidebar: #f7f7f6;
-  --wb-hover: #efefee;
-  --wb-selected: #e9e9e7;
-  --wb-line: #e9e9e7;
-  --z-border-strong: #d5d5d2;
-  --z-hover-soft: #fafaf9;
+  --wb-input: var(--wb-panel);
+  --wb-panel: #f7f8fa;
+  --wb-sidebar: #f5f6f8;
+  --wb-hover: #edf0f4;
+  --wb-selected: #e7eaf0;
+  --wb-line: #e5e7eb;
+  --z-border-strong: #d5d9e0;
+  --z-hover-soft: #fafbfc;
+  --z-link: #1d4ed8;
+  --z-accent-soft: #edf4ff;
+  --z-accent-line: #b6cdf7;
+  --z-focus-ring: #2563eb1a;
   --z-success: #587461;
   --z-success-soft: #edf3ee;
+  --z-scene-text: #196858;
+  --z-skill-text: #65518b;
   --z-danger: #a45b5b;
   --z-danger-soft: #f8eded;
   --z-mono:
     "SFMono-Regular", Consolas, "Liberation Mono", var(--wb-font), monospace;
-  --ring: #7a7a7a40;
+  --ring: #2563eb40;
   --wb-shadow: 0 12px 40px #0000000c, 0 2px 8px #00000005;
   --wb-motion-fast: 140ms;
   --wb-motion-state: 200ms;
   --wb-motion-expand: 260ms;
 }
 .dark {
-  --wb-brand: #e2e2df;
-  --wb-primary: #ededeb;
-  --wb-on-primary: #181818;
-  --wb-text: #e5e5e2;
-  --wb-secondary: #b0b0ad;
-  --wb-tertiary: #83837f;
-  --wb-disabled: #60605e;
-  --wb-canvas: #191919;
-  --wb-surface: #191919;
-  --wb-panel: #222221;
-  --wb-sidebar: #1d1d1c;
-  --wb-hover: #2d2d2b;
-  --wb-selected: #353533;
-  --wb-line: #30302e;
-  --z-border-strong: #484845;
-  --z-hover-soft: #1d1d1c;
+  --wb-brand: #8ab4ff;
+  --wb-primary: #326bd5;
+  --wb-on-primary: #fff;
+  --wb-text: #eceef2;
+  --wb-secondary: #b0b6c0;
+  --wb-tertiary: #929aa7;
+  --wb-disabled: #606773;
+  --wb-canvas: #191a1d;
+  --wb-surface: #191a1d;
+  --wb-input: var(--wb-panel);
+  --wb-panel: #232529;
+  --wb-sidebar: #1e2024;
+  --wb-hover: #2d3036;
+  --wb-selected: #343943;
+  --wb-line: #32363d;
+  --z-border-strong: #484f5b;
+  --z-hover-soft: #1e2024;
+  --z-link: #8ab4ff;
+  --z-accent-soft: #243047;
+  --z-accent-line: #405a83;
+  --z-focus-ring: #8ab4ff1a;
+  --ring: #8ab4ff50;
   --z-success: #9aaf9f;
   --z-success-soft: #243129;
+  --z-scene-text: #8dcebc;
+  --z-skill-text: #beb0dd;
   --z-danger: #ce9696;
   --z-danger-soft: #392828;
 }
@@ -61,10 +76,14 @@ body {
   text-rendering: optimizeLegibility;
 }
 ::selection {
-  background: #b8b8b835;
+  background: color-mix(in srgb, var(--wb-brand) 20%, transparent);
 }
 select:focus-visible {
-  outline-color: var(--wb-tertiary);
+  outline-color: var(--wb-brand);
+}
+.nav-item.selected > svg,
+.settings-nav-group > button.active > svg {
+  color: inherit;
 }
 .wb-icon {
   stroke-linecap: round;
@@ -87,11 +106,15 @@ select:focus-visible {
   filter: invert(1);
 }
 .badge.success,
+.dark .badge.success,
 .task-status[data-status="completed"] {
   background: var(--z-success-soft);
   color: var(--z-success);
 }
-.task-status[data-status="running"],
+.task-status[data-status="running"] {
+  background: var(--z-accent-soft);
+  color: var(--z-link);
+}
 .task-status[data-status="queued"] {
   background: var(--wb-panel);
   color: var(--wb-secondary);
@@ -126,9 +149,9 @@ select:focus-visible {
   max-width: 760px;
 }
 .conversation-page .user-message {
-  border: 1px solid var(--wb-line);
+  border: 1px solid transparent;
   border-radius: 18px 18px 5px 18px;
-  background: var(--wb-panel);
+  background: var(--z-accent-soft);
   padding: 12px 17px;
   margin: 0 0 26px auto;
   max-width: 85%;
@@ -198,8 +221,8 @@ select:focus-visible {
     box-shadow 180ms;
 }
 .conversation-page .composer-card:focus-within {
-  border-color: var(--wb-tertiary);
-  box-shadow: 0 3px 18px #00000007;
+  border-color: var(--z-accent-line);
+  box-shadow: 0 0 0 2px var(--z-focus-ring), 0 3px 18px #00000007;
 }
 .conversation-page .composer.embedded.compact .composer-card {
   min-height: 106px;
@@ -228,8 +251,8 @@ select:focus-visible {
 .conversation-page .send-button {
   width: 30px;
   height: 30px;
-  background: var(--wb-primary);
-  color: var(--wb-on-primary);
+  background: var(--wb-text);
+  color: var(--wb-canvas);
 }
 .conversation-page .send-button:disabled {
   background: var(--wb-hover);
@@ -286,6 +309,7 @@ select:focus-visible {
   color: var(--wb-secondary);
 }
 .task-files .generated-file b {
+  color: var(--wb-text);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -309,6 +333,9 @@ select:focus-visible {
   color: var(--wb-text);
   font-weight: 500;
 }
+.conversation-page .question-heading > svg {
+  color: var(--wb-brand);
+}
 .conversation-page .question-heading small {
   font-size: 11px;
 }
@@ -319,8 +346,9 @@ select:focus-visible {
   border-radius: 9px;
 }
 .conversation-page .question-options button.selected {
-  border-color: var(--wb-secondary);
-  background: var(--wb-panel);
+  border-color: var(--z-accent-line);
+  background: var(--z-accent-soft);
+  color: var(--z-link);
 }
 .conversation-page .question-footer > span {
   font-size: 11px;

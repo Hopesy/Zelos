@@ -1,13 +1,14 @@
 import type {ModelConfig} from './models.js';
 import {resolveModelPricing} from './model-pricing.js';
 import {harnessModelScope} from './harness-settings.js';
+import {defaultThinkingLevel} from './agent-policy.js';
 
 export const sessionModelProvider=(config:ModelConfig)=>config.selectedProvider||config.accountProvider||'zelos';
-export const storedThinkingLevel=(native:string|undefined,fallback:string='high')=>['low','medium','high','xhigh','max'].includes(native||'')?native!:['low','medium','high','xhigh','max'].includes(fallback)?fallback:'high';
+export const storedThinkingLevel=(native:string|undefined,fallback:string=defaultThinkingLevel)=>['low','medium','high','xhigh','max'].includes(native||'')?native!:['low','medium','high','xhigh','max'].includes(fallback)?fallback:defaultThinkingLevel;
 export function selectedModelConfig(base:ModelConfig,model:any,thinking?:string):ModelConfig{
  const configured=base.runtimeBase||{...base},provider=model.provider;
  const preference=configured.options?.harness?.modelThinkingLevels?.[provider+'/'+model.id]||configured.options?.harness?.modelThinkingLevels?.[model.id];
- const thinkingLevel=(['low','medium','high','xhigh','max'].includes(thinking||'')?thinking:preference||configured.options?.thinkingLevel||'high') as NonNullable<ModelConfig['options']>['thinkingLevel'];
+ const thinkingLevel=(['low','medium','high','xhigh','max'].includes(thinking||'')?thinking:preference||configured.options?.thinkingLevel||defaultThinkingLevel) as NonNullable<ModelConfig['options']>['thinkingLevel'];
  return {...configured,model:model.id,selectedProvider:provider,runtimeBase:configured,pricing:resolveModelPricing({model:model.id},model),
   options:{...configured.options!,reasoning:model.reasoning!==false,thinkingLevel,contextWindow:model.contextWindow||configured.options?.contextWindow,
    vision:configured.options?.vision!==false&&model.input?.includes('image')!==false}};

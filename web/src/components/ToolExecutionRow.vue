@@ -7,6 +7,7 @@ import AgentSubtasks from './AgentSubtasks.vue';
 import { toolApprovalContext } from '@/lib/tool-approval';
 import type { AgentToolView, Diagnostic } from "@/lib/agent-types";
 import { toolIcon, toolStatus } from '@/lib/agent-tools';
+import { toolNeedsAttention } from '@/lib/reply-content';
 const props = defineProps<{ tool: AgentToolView; running: boolean }>();
 const approvalContext = inject(toolApprovalContext, undefined);
 const expanded = ref(false),
@@ -262,7 +263,7 @@ function display(value?: Diagnostic) {
         <span>{{ tool.children.filter(child => child.done && !child.done.error).length }} / {{ tool.children.length }} 项已完成</span>
       </button>
       <ToolExecutionRow v-for="child in tool.children" :key="child.id"
-        v-show="childrenExpanded || (!child.done && running) || child.done?.error || child.awaitingApproval"
+        v-show="childrenExpanded || (!child.done && running) || toolNeedsAttention(child)"
         :tool="child" :running="running" />
     </div>
   </div>

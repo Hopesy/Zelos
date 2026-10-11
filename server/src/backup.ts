@@ -67,6 +67,10 @@ const tables = [
   "messages",
   "events",
   "files",
+  "a2a_credentials",
+  "a2a_tasks",
+  "a2a_messages",
+  "a2a_uploads",
   "artifact_shares",
   "skills",
   "memories",
@@ -265,7 +269,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   }
   for (const table of ["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
-  for (const name of ['auth_email_codes','auth_email_sends']) {
+  for (const name of ['auth_email_codes','auth_email_sends','a2a_credentials','a2a_tasks','a2a_messages','a2a_uploads']) {
     if (!Object.hasOwn(bundle.rows,name) && !bundle.schema.some((c:any) => c.table_name === name)) bundle.rows[name] = [];
   }
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
@@ -367,6 +371,7 @@ export async function restoreBackup(
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
       if (column.table_name.startsWith('auth_email_') && !bundle.rows[column.table_name].length) continue;
+      if (column.table_name.startsWith('a2a_') && !bundle.rows[column.table_name].length && !bundle.schema.some((c:any)=>c.table_name===column.table_name)) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
       if (["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
@@ -410,6 +415,7 @@ export async function restoreBackup(
           if (table === "task_attempts" && row.state === 'active') { row.state='interrupted';row.finished=new Date().toISOString(); }
           if (table === "tasks") { delete row.agent_state?.restartPending; }
           if (table === "assistant_subscriptions") { row.enabled=false;row.secret=""; }
+          if (table === "a2a_credentials") row.revoked=new Date().toISOString();
           if (table === "assistant_followups") row.enabled = false;
           if (table === "schedules") { row.enabled = false; row.waiting_for_device = false; }
           if (table === "mcp_servers") { row.enabled = false; row.extension_active=false; row.checked_at = null; row.catalog = []; row.error = null; }

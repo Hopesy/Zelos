@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -85,6 +86,44 @@ class RuntimeTest(unittest.TestCase):
         self.assertFalse((cache / '.setup.lock').exists())
         with runtime.setup_lock(cache):
             self.assertTrue((cache / '.setup.lock').exists())
+
+    def test_setup_remembers_validated_poppler_and_new_process_uses_it(self):
+        native = Path(runtime_support.poppler_executable('pdfinfo')).parent
+        cache = runtime.cache_path(self.root / 'cache')
+        # No package downloads in this test; the test interpreter already has the pinned packages.
+        with patch.object(runtime, 'execute', return_value=Namespace(returncode=0)):
+            runtime.install(Namespace(cad=False, wheelhouse=None, poppler_path=native), cache)
+        env = os.environ.copy(); env.pop('POPPLER_PATH', None)
+        with patch.dict(os.environ, env, clear=True):
+            result = self.invoke('doctor')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(Path(json.loads(result.stdout)['native']['pdfinfo']).parent, native)
+        previous = (cache / 'native-settings.json').read_bytes()
+        with self.assertRaisesRegex(RuntimeError, 'Poppler directory'):
+            runtime.install(Namespace(cad=False, wheelhouse=None, poppler_path=self.root / 'missing'), cache)
+        self.assertEqual((cache / 'native-settings.json').read_bytes(), previous)
+        with patch.dict(os.environ, {'POPPLER_PATH': str(self.root / 'override-missing')}):
+            self.assertEqual(runtime.environment(cache)['POPPLER_PATH'], str(self.root / 'override-missing'))
+
+    def test_missing_dependencies_offer_bounded_remediation_without_installing(self):
+        with patch.object(runtime, 'poppler_executable', side_effect=RuntimeError('Missing Poppler')):
+            result = runtime.check()
+        self.assertFalse(result['ready'])
+        self.assertIn('setup --poppler-path', result['dependency_guidance'])
+        self.assertIn('Do not recursively search', result['dependency_guidance'])
+
+    def test_unsupported_default_python_reuses_a_compatible_interpreter(self):
+        default = shutil.which('python')
+        if not default:
+            self.skipTest('No default Python launcher')
+        version = subprocess.run([default, '-c', 'import sys,json; print(json.dumps(list(sys.version_info[:2])))'],
+                                 capture_output=True, text=True, timeout=5)
+        if version.returncode or (3, 11) <= tuple(json.loads(version.stdout)) < (3, 14):
+            self.skipTest('Default Python is already compatible')
+        result = subprocess.run([default, str(SCRIPTS / 'runtime.py'), 'doctor'],
+                                capture_output=True, text=True, encoding='utf-8', timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(json.loads(result.stdout)['ready'])
 
     def test_pdf_and_image_processing_use_portable_dependencies(self):
         source = self.root / 'source'; source.mkdir()

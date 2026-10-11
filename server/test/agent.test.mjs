@@ -204,10 +204,16 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       const id = await start('resume'); await wait(id, () => !!held);
       assert.equal((await api('POST', `/tasks/${id}/cancel`)).status, 201); await wait(id);
       await app.close(); app = await createApp(true); server = app.getHttpAdapter().getInstance();
-      const body = { idempotencyKey: randomUUID() };
+      // A permission selected after stopping must govern continuation as well
+      // as a new message. Previously the composer displayed full access while
+      // resume silently kept the task's old default permission.
+      await app.get(Database).query("UPDATE tasks SET permission_mode='default' WHERE id=$1", [id]);
+      const body = { idempotencyKey: randomUUID(), permissionMode: 'full' };
+      assert.equal((await api('POST', `/tasks/${id}/resume`, { ...body, permissionMode: 'invalid' })).status, 400);
       assert.equal((await api('POST', `/tasks/${id}/resume`, body, other.cookie)).status, 404);
       assert.equal((await api('POST', `/tasks/${id}/resume`, body)).status, 201);
-      assert.equal((await api('POST', `/tasks/${id}/resume`, body)).status, 201);
+      assert.equal((await api('POST', `/tasks/${id}/resume`, { ...body, permissionMode: 'default' })).status, 201);
+      assert.equal((await app.get(Database).one('SELECT permission_mode FROM tasks WHERE id=$1', [id])).permission_mode, 'full', 'idempotent resume does not change the already accepted permission');
       const done = await wait(id); assert.equal(done.status, 'completed', done.error); assert.equal(done.files.length, 1);
       assert.equal(done.events.filter(e => e.type === 'tool_start' && e.data.name === 'write').length, 1);
       const row = await app.get(Database).one('SELECT session_path FROM tasks WHERE id=$1', [id]);

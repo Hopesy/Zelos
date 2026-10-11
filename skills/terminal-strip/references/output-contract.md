@@ -10,6 +10,7 @@
 - [6. v1.1 连接网络](#6-v11-连接网络)
 - [7. 状态](#7-状态)
 - [8. Excel 映射](#8-excel-映射)
+- [9. 测试与迁移交付](#9-测试与迁移交付)
 
 ## 1. 事实源与文件角色
 
@@ -192,3 +193,15 @@ v1.1 端子 Sheet 固定保留 A-I；存在 `connection_network` 时只在末尾
 存在连接网络时，继续保留“电缆清单”和“连接拓扑”附页，不得用端子成果列替代附页。按 A4 横向、单页宽度和适应页面配置端子 Sheet；折叠 E、F、H 技术列，并设置表头重复和覆盖 A-N 的打印区域。
 
 重新打开工作簿，逐 Sheet 校验完整单元格内容、精确行数和列数，并校验横向打印、单页宽度、适应页面及技术列折叠设置。必须达到 100% 一致；不得手工拼接或绕过最终 JSON 事实源。
+
+## 9. 测试与迁移交付
+
+桌面 GUI 测试、自动测试和服务调用交付同一种结果目录。每份图纸独立保存 `terminal-result.json`、`terminal-result.xlsx`、`manifest.json`、`layout.json`、`crop-manifest.json`、`review-queue.json`、`validation-report.json`、`recognition-report.md`，以及 `raw/pages/` 完整页图、`raw/overview/` 总览、`raw/crops/` 裁剪图、`raw/model-responses/` 原始响应和 `evidence/` 图像证据。证据目录保留清单、布局图、标注图；有拓扑时另有局部拓扑图与连接视图/响应。项目级覆盖清单不得替代单图结果。
+
+最终执行 `runtime.py run verify_delivery --task-dir <task> --source <prepare_pages 的输入>`。该检查不修改识别数据，验证既有文件是否齐全、自洽，写入 `delivery-manifest.json`。其中 `delivery_valid` 只代表文件交付检查，`recognition_accuracy_verified=false` 不会因 Schema 或 Excel 通过自动变为真。复核状态原样保留。未提供 `--source` 时明确标记未独立核验原输入，不把包内哈希一致当成源文件真实性证明。
+
+接线网络有独立范围要求：传入 `--require-connectivity` 后，缺少网络、连接视图或原始拓扑响应必须失败。没有接线识别的结果不得通过填空数组冒充完整接线成果。图纸归类任务仍只交付归类及图片，不强行产生端子表。
+
+可以通过 `--archive <任务目录外的新ZIP>` 生成可搬运成果包，包内保持相对路径。`delivery-manifest.json` 为附加文件索引，不修改 XDTerminal 的业务 Schema。归档只收录规范成果与原始证据，不打包临时脚本、运行环境或其他任务。保留所有原始识别值，缺失信息通过状态和报告表达。
+
+当前 XDTerminal 远端接收器按原名接收 JSON、Excel、manifest、layout 和原始页图。它尚未同步所有额外裁剪、证据图和执行响应。迁移验收应同时核对完整文件包；测试阶段文件打包通过，不等于该接收器已完成全量附件传输。

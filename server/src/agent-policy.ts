@@ -44,6 +44,7 @@ export function conversationRuntimeSettings(policy: AgentPolicy, harness: Harnes
   };
 }
 export const thinkingLevelSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
+export const defaultThinkingLevel = "max";
 const price = z.number().finite().min(0).max(100000);
 export const modelPriceSchema = z.object({ input: price, output: price, cacheRead: price, cacheWrite: price });
 // Sampling values are provider-native payload fields. Never allow model,
@@ -64,7 +65,7 @@ export const modelOptionsSchema = z.object({
   maxOutputTokens: z.number().int().min(256).max(65536).default(4096),
   reasoning: z.boolean().default(true).transform(() => true),
   vision: z.boolean().default(true),
-  thinkingLevel: thinkingLevelSchema.default("high"),
+  thinkingLevel: thinkingLevelSchema.default(defaultThinkingLevel),
   modelPrices: z.record(z.string().min(1).max(200), modelPriceSchema.nullable()).default({}),
   cacheWarming: z.enum(['off', 'streaming', 'idle']).default('off'),
   samplingParams: samplingParamsSchema.default({}),
@@ -80,7 +81,7 @@ export function resolveModelOptions(value?: Partial<ModelOptions>): ModelOptions
   const contextWindowMode = value?.contextWindowMode ||
     (value?.contextWindow && ![128_000, 1_000_000].includes(value.contextWindow) ? 'custom' : 'auto');
   // Retired Off/Minimal settings follow the new default instead of displaying
-  // High in the picker while sending a different level to the provider.
+  // Max in the picker while sending a different level to the provider.
   const level = thinkingLevelSchema.safeParse(options.thinkingLevel);
-  return { ...options, contextWindowMode, reasoning: true, thinkingLevel: level.success ? level.data : 'high' };
+  return { ...options, contextWindowMode, reasoning: true, thinkingLevel: level.success ? level.data : defaultThinkingLevel };
 }

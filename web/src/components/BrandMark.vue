@@ -14,7 +14,7 @@ withDefaults(defineProps<{ size?: number; tile?: boolean }>(), {
     :class="['brand-mark', { 'brand-mark-tile': tile }]"
   >
     <rect v-if="tile" width="32" height="32" rx="9" fill="currentColor" />
-    <g :fill="tile ? 'var(--wb-on-primary)' : 'currentColor'">
+    <g :fill="tile ? 'var(--wb-canvas)' : 'currentColor'">
       <rect x="6" y="5" width="20" height="4" rx="2" />
       <rect x="17" y="11" width="9" height="4" rx="2" />
       <rect x="10" y="17" width="9" height="4" rx="2" />
@@ -26,7 +26,7 @@ withDefaults(defineProps<{ size?: number; tile?: boolean }>(), {
 .brand-mark {
   display: block;
   flex-shrink: 0;
-  color: var(--wb-primary);
+  color: var(--wb-text);
 }
 .brand-mark-tile {
   padding: 0;

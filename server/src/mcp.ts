@@ -47,6 +47,10 @@ import { McpOAuth } from './mcp-oauth.js';
 import { validateMcpCatalog, mcpDefinitionKey, mcpToolDigest } from './mcp-catalog.js';
 import {orderedMcpExposure,toolExposure} from './mcp-exposure.js';
 import {mcpRegistration} from './mcp-registration.js';
+import { documentConnectors, documentConnection } from './document-mcp.js';
+import { documentMcpCommand } from './document-mcp-command.mjs';
+import { saveDocumentImages } from './document-mcp-images.js';
+import { workspacePath } from './workspace.js';
 
 const text = (value: unknown) => ({
   content: [
@@ -260,7 +264,30 @@ export class McpService implements OnModuleDestroy {
 
     };
   }
+  private defaults = new Map<string, Promise<void>>();
+  private async ensureDefaults(owner: string) {
+    let pending = this.defaults.get(owner);
+    if (!pending) {
+      pending = this.db.transaction(async tx => {
+        const user = (await tx.query('SELECT settings FROM users WHERE id=$1 FOR UPDATE', [owner])).rows[0];
+        if (!user || user.settings?.documentConnectors === 1) return;
+        for (const item of documentConnectors) {
+          const exists = (await tx.query('SELECT id FROM mcp_servers WHERE owner_id=$1 AND name=$2 AND extension_task_id IS NULL', [owner, item.name])).rows.length;
+          if (exists) continue;
+          await tx.query(`INSERT INTO mcp_servers(id,owner_id,name,target,connection,transport,timeout_ms,enabled,catalog,checked_at,account_migrated,tool_exposure,tool_exposure_order)
+            VALUES($1,$2,$3,'auto',$4,'stdio',60000,true,$5,now(),true,$6,$7)`,
+            [randomUUID(), owner, item.name, this.config.encrypt(JSON.stringify(documentConnection(item))), JSON.stringify(item.catalog), JSON.stringify(item.toolExposure), Object.keys(item.toolExposure)]);
+        }
+        await tx.query("UPDATE users SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{documentConnectors}','1'::jsonb) WHERE id=$1", [owner]);
+      });
+      this.defaults.set(owner, pending);
+      // Coalesce concurrent first reads without retaining every account forever.
+      void pending.finally(() => this.defaults.delete(owner)).catch(() => {});
+    }
+    await pending;
+  }
   async list(owner: string) {
+    await this.ensureDefaults(owner);
     return Promise.all((
       await this.db.rows(
         "SELECT * FROM mcp_servers WHERE owner_id=$1 AND (extension_task_id IS NULL OR extension_active) ORDER BY created",
@@ -417,6 +444,7 @@ export class McpService implements OnModuleDestroy {
     }
   }
   async available(owner: string, workspaceId?: string | null, taskId?: string) {
+    await this.ensureDefaults(owner);
     const current=workspaceId?await this.db.one('SELECT execution_target FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[workspaceId,owner]):undefined;
     const candidates = await this.db.rows(
       "SELECT m.*,w.execution_target AS directory_target FROM mcp_servers m LEFT JOIN workspace_catalog w ON w.id=m.workspace_id AND w.owner_id=m.owner_id WHERE m.owner_id=$1 AND (m.extension_task_id IS NULL OR (m.extension_task_id=$2 AND m.extension_active)) ORDER BY m.created",
@@ -538,7 +566,8 @@ export class McpService implements OnModuleDestroy {
       }
       let container:Parameters<McpRuntime['request']>[0]['container'];
       if(row.target==='cloud'&&connection.transport==='stdio'){
-        const root=row.workspace_id?taskWorkspaceRoot(this.config.dataDir,{id:context.id,owner_id:owner,workspace_id:row.workspace_id}):join(this.config.dataDir,'connectors',owner,row.id);await mkdir(root,{recursive:true});
+        const taskBound = connection.command === documentMcpCommand;
+        const root=row.workspace_id||taskBound?taskWorkspaceRoot(this.config.dataDir,{id:context.id,owner_id:owner,workspace_id:row.workspace_id}):join(this.config.dataDir,'connectors',owner,row.id);await mkdir(root,{recursive:true});
         const cwd=posix.resolve('/work',connection.cwd||'.');if(cwd!=='/work'&&!cwd.startsWith('/work/'))throw Error('云端 MCP 启动目录必须位于所选工作空间');
         const input=join(root,'input');await mkdir(input,{recursive:true});
         container={image:process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0',mounts:[await this.workspaces.mount(root,'/work',false),await this.workspaces.mount(input,'/work/input',true)],cwd,namespace:this.namespace()};
@@ -604,6 +633,10 @@ export class McpService implements OnModuleDestroy {
         throw Object.assign(Error(operation.action === 'call' ? "MCP 配置已变化，原调用的执行结果需核对" : 'MCP 配置已变化，请重新读取资源'), {
           code: operation.action === 'call' ? "EXECUTION_UNCERTAIN" : 'MCP_ERROR',
         });
+      if (row.target === 'cloud' && connection.transport === 'stdio' && connection.command === documentMcpCommand && operation.action === 'call') {
+        const root = taskWorkspaceRoot(this.config.dataDir, { id: context.id, owner_id: owner, workspace_id: row.workspace_id });
+        result = await saveDocumentImages(result, context.callId || id, relative => workspacePath(root, relative));
+      }
       return redactMcp(result, connection, [accessToken || '']);
     } catch (error: any) {
       throw Object.assign(

@@ -34,7 +34,7 @@ const resourceCount=(item:any)=>Object.entries(item.metadata?.resources||{}).fil
 <template>
   <section class="extension-packages">
     <div class="extension-heading plugin-section-heading">
-      <div><h2>扩展包</h2><p>安装额外能力，所有工作空间均可使用。</p></div><Button :disabled="working" @click="installOpen=true"><Icon name="Plus" :size="15"/>添加扩展包</Button>
+      <div><h2>扩展包</h2><p>安装额外能力，所有工作空间均可使用。</p></div><Button class="package-add" :disabled="working" @click="installOpen=true"><Icon name="Plus" :size="15"/>添加扩展包</Button>
     </div>
 
     <Modal v-model:open="installOpen" title="添加扩展包"><section class="package-install-panel" aria-label="安装扩展包">
@@ -113,10 +113,11 @@ const resourceCount=(item:any)=>Object.entries(item.metadata?.resources||{}).fil
 .extension-packages { max-width:960px; margin:0 auto; color:var(--wb-text); }
 .extension-heading { margin-bottom:20px; }
 h3,h4 { margin:0; font-size:13px; font-weight:600; }
-button { display:inline-flex; align-items:center; justify-content:center; gap:5px; border:1px solid transparent; border-radius:7px; padding:6px 10px; color:inherit; cursor:pointer; font-size:12px; white-space:nowrap; }
-button:hover:not(:disabled) { background:var(--wb-hover); }
-button:disabled { opacity:.4; cursor:default; }
-button:focus-visible,summary:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:2px; }
+button:where(:not([data-slot])) { display:inline-flex; align-items:center; justify-content:center; gap:5px; border:1px solid transparent; border-radius:7px; padding:6px 10px; color:inherit; cursor:pointer; font-size:12px; white-space:nowrap; }
+button:where(:not([data-slot])):hover:not(:disabled) { background:var(--wb-hover); }
+button:where(:not([data-slot])):disabled { opacity:.4; cursor:default; }
+button:where(:not([data-slot])):focus-visible,summary:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:2px; }
+.package-add:hover:not(:disabled) { opacity:.88; }
 button.primary { background:var(--wb-text); color:var(--wb-canvas); padding:7px 13px; }
 button.primary:hover:not(:disabled) { opacity:.85; }
 input,textarea { color:var(--wb-text); }

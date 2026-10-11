@@ -1,23 +1,30 @@
 import { activeFrameBlock, frameTool, type TimelineEntry, type MessageFrame } from './message-frames.ts';
 import type { AgentToolView } from './agent-types.ts';
 export type ReplySegment = { key: string; tools?: AgentToolView[]; frame?: MessageFrame; text?: string; notice?: boolean; custom?: string };
-export function replySegments(parts: TimelineEntry[], tools: Map<string, AgentToolView>) {
+export function toolNeedsAttention(tool: AgentToolView): boolean {
+  return !!(tool.awaitingApproval || tool.done?.error || tool.children?.some(toolNeedsAttention));
+}
+export function replySegments(parts: TimelineEntry[], tools: Map<string, AgentToolView>, options: { hideThinking?: boolean; attentionOnly?: boolean; excludeAttention?: boolean } = {}) {
   const result: ReplySegment[] = [];
   const addTool = (tool: AgentToolView) => {
+    if (options.attentionOnly && !toolNeedsAttention(tool)) return;
+    if (options.excludeAttention && toolNeedsAttention(tool)) return;
     const previous = result.at(-1);
     if (previous?.tools) previous.tools.push(tool);
     else result.push({ key: 'tools:' + tool.id, tools: [tool] });
   };
   for (const part of parts) {
     if (part.tool) { addTool(part.tool); continue; }
-    if (!part.frame) { result.push({ key: part.message.id, text: part.message.content }); continue; }
+    if (!part.frame) { if (!options.attentionOnly) result.push({ key: part.message.id, text: part.message.content }); continue; }
     const frame = part.frame;
-    if (frame.role === 'custom') { result.push({ key: frame.id, frame, custom: frame.customType || '提示' }); continue; }
+    if (frame.role === 'custom') { if (!options.attentionOnly) result.push({ key: frame.id, frame, custom: frame.customType || '提示' }); continue; }
     for (const block of frame.blocks) {
       if (block.type === 'toolCall') addTool(frameTool(frame, block, tools));
-      else result.push({ key: frame.id + ':' + block.index, frame: { ...frame, activeBlockIndex: activeFrameBlock(frame), blocks: [block] } });
+      // Hidden reasoning must not split successive tool calls into separate groups.
+      // This is a projection only: source frames, order and transcript remain intact.
+      else if (!options.attentionOnly && !(options.hideThinking && block.type === 'thinking')) result.push({ key: frame.id + ':' + block.index, frame: { ...frame, activeBlockIndex: activeFrameBlock(frame), blocks: [block] } });
     }
-    if (!frame.blocks.length || frame.incomplete || frame.truncated || frame.recovering) result.push({ key: frame.id + ':notice', frame: { ...frame, blocks: [] }, notice: true });
+    if ((!frame.blocks.length && !options.hideThinking && !options.attentionOnly) || (!options.excludeAttention && (frame.incomplete || frame.truncated || frame.recovering))) result.push({ key: frame.id + ':notice', frame: { ...frame, blocks: [] }, notice: true });
   }
   return result;
 }

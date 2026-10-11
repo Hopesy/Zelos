@@ -3,6 +3,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 .plugin-header {
   display: flex;
@@ -32,7 +34,7 @@
 }
 .plugin-scroll {
   min-height: 0;
-  overflow: auto;
+  min-width: 0;
   flex: 1;
 }
 .plugin-content {

@@ -156,9 +156,11 @@ def crop_regions(
         region_crop_path = crop_dir / f"{region_id}.png"
         region_image.save(region_crop_path, format="PNG", optimize=True)
         tile_records = []
-        boxes = (strip_tile_boxes(region_image.width, region_image.height, str(region["orientation"]),
-                                  strip_tile_size, tile_overlap) if strip_tile_size else
-                 tile_boxes(region_image.width, region_image.height, tile_size, tile_overlap))
+        # A square grid can split a terminal row across two images and detach
+        # its number from either wiring column. Known strip directions must
+        # preserve the entire cross-axis even when callers use CLI defaults.
+        boxes = strip_tile_boxes(region_image.width, region_image.height, str(region["orientation"]),
+                                 strip_tile_size or tile_size, tile_overlap)
         for tile_index, local_box in enumerate(boxes, start=1):
             tile_id = f"{region_id}-tile-{tile_index:03d}"
             tile_path = crop_dir / f"{tile_id}.png"
@@ -204,7 +206,7 @@ def crop_regions(
         "manifest": relative_posix(manifest_path, task_root),
         "layout": relative_posix(layout_path, task_root),
         "tile_size": tile_size,
-        "strip_tile_size": strip_tile_size,
+        "strip_tile_size": strip_tile_size or tile_size,
         "tile_overlap": tile_overlap,
         "regions": crop_records,
     }
@@ -223,6 +225,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--layout", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--tile-size", type=int, default=2400)
+    parser.add_argument("--strip-tile-size", type=int, help="沿已知端子行序方向切片的长度；默认使用 tile-size，并保留完整业务列")
     parser.add_argument("--tile-overlap", type=int, default=240)
     return parser
 
@@ -236,6 +239,7 @@ def main() -> int:
             output_path=args.output,
             tile_size=args.tile_size,
             tile_overlap=args.tile_overlap,
+            strip_tile_size=args.strip_tile_size,
         )
     except ContractError as exc:
         raise SystemExit(str(exc)) from exc

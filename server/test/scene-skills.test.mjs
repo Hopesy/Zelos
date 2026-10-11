@@ -20,7 +20,7 @@ test('native scene bundles work without an installed skill, source checkout or g
     await assert.rejects(()=>builtinSkill('../escape'),/未提供内置技能/);
     const db={rows:async()=>[]};
     const packages=new SkillPackagesService(db,{dataDir:root});
-    const plain=await packages.forTask('owner',root,'ordinary');assert.equal(plain.skills.length,0);
+    const plain=await packages.forTask('owner',root,'ordinary');assert.deepEqual(plain.skills.map(skill=>skill.name),['terminal-strip']);
     const required=await packages.forTask('owner',root,'scene',[],['terminal-strip']);
     assert.equal(required.skills.length,1);assert.equal(required.bundles[0].builtin,true);
     assert.match(await readFile(required.skills[0].filePath,'utf8'),/Inspect adaptively/);
@@ -49,7 +49,7 @@ test('native scene bundles work without an installed skill, source checkout or g
     assert.match(local.scenePrompt,/location="C:\\Zelos\\skills\\terminal-strip\\SKILL.md"/);
     assert.equal(calls.length,1);assert.equal(calls[0].args.files.length,bundle.files.length);
     const ordinary=await service.prepare({...task,scene_context:null},'ordinary',new AbortController().signal,false,undefined,snapshot('cloud'));
-    assert.equal(ordinary.scenePrompt,'');assert.equal(ordinary.nativeSkills.skills.length,0);
+    assert.equal(ordinary.scenePrompt,'');assert.deepEqual(ordinary.nativeSkills.skills.map(skill=>skill.name),['terminal-strip']);
   } finally {
     const inside=relative(tmpdir(),root);
     if(inside.startsWith('zelos-scene-skills-')&&!inside.startsWith('..')&&!isAbsolute(inside))await rm(root,{recursive:true,force:true});

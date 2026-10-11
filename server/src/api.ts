@@ -31,6 +31,7 @@ import { taskScenes, matchingSceneSkills } from './task-scenes.js';
 import {AgentService} from './agent.js';
 import { AgentResources } from './agent-resources.js';
 import { builtinSkillNames } from './builtin-skills.js';
+import { resourceChoicesSchema } from './resource-request.js';
 
 const str = (max = 200) => z.string().trim().min(1).max(max);
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -66,6 +67,7 @@ const project = z.object({
 
 });
 const task = z.object({
+  resourceChoices: resourceChoicesSchema.optional(),
   prompt: str(256000),
   model: str(200).optional(),
   thinkingLevel: thinkingLevelSchema.optional(),
@@ -103,6 +105,7 @@ const prefs = z.object({
   agent: agentPolicySchema.optional(),
   theme: z.enum(["light", "dark"]).optional(),
   replyStyle: z.enum(["default", "concise", "professional", "friendly", "detailed", "creative"]).optional(),
+  processDisplay: z.enum(["concise", "detailed"]).optional(),
   linkOpenMode: z.enum(["auto", "browser", "internal"]).optional(),
   clientNotifications: z.boolean().optional(),
   notificationSound: z.enum(["none", "lively", "sunny", "calm"]).optional(),
@@ -354,7 +357,7 @@ export class ApiController {
     @Body() body: unknown,
   ) {
     const v = parse(task, body);
-    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode, v.model, v.thinkingLevel, v.extensionCommand, v.scene);
+    return this.tasks.followup(req.user.id, id, v.prompt, v.fileIds, v.permissionMode, v.model, v.thinkingLevel, v.extensionCommand, v.scene, v.resourceChoices);
   }
   @Patch('tasks/:id/thinking') setTaskThinking(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
     return this.tasks.setThinking(req.user.id, id, parse(z.object({ thinkingLevel: thinkingLevelSchema }).strict(), body).thinkingLevel);
@@ -366,13 +369,13 @@ export class ApiController {
     return this.tasks.cancel(req.user.id, id);
   }
   @Post("tasks/:id/resume") resumeTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
-    const value = parse(z.object({ idempotencyKey: z.uuid() }), body);
-    return this.tasks.resume(req.user.id, id, value.idempotencyKey);
+    const value = parse(z.object({ idempotencyKey: z.uuid(), permissionMode: z.enum(['default', 'full', 'plan']).optional() }), body);
+    return this.tasks.resume(req.user.id, id, value.idempotencyKey, value.permissionMode);
   }
   @Post("tasks/:id/steer") steerTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
-    const value = parse(z.object({ prompt: str(256000), mode: z.enum(["steer", "followUp"]), idempotencyKey: z.uuid(), fileIds: z.array(z.uuid()).max(100).default([]), extensionCommand: z.string().optional() }), body);
+    const value = parse(z.object({ prompt: str(256000), mode: z.enum(["steer", "followUp"]), idempotencyKey: z.uuid(), fileIds: z.array(z.uuid()).max(100).default([]), extensionCommand: z.string().optional(), resourceChoices: resourceChoicesSchema.optional() }), body);
     if (value.extensionCommand) throw new ConflictException('请等待当前回答结束后再执行插件指令');
-    return this.tasks.steer(req.user.id, id, value.prompt, value.mode, value.idempotencyKey, value.fileIds);
+    return this.tasks.steer(req.user.id, id, value.prompt, value.mode, value.idempotencyKey, value.fileIds, value.resourceChoices);
   }
   @Get("tasks/:id/inputs") inputs(@Req() req: Request, @Param("id") id: string) { return this.tasks.inputs(req.user.id, id); }
   @Patch("tasks/:id/inputs/:key") editInput(@Req() req: Request, @Param("id") id: string, @Param("key") key: string, @Body() body: unknown) {

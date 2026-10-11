@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import {
   Dialog,
   DialogContent,
@@ -8,13 +8,18 @@ import {
 } from "@/components/ui/dialog";
 import { api, formatDate } from "@/lib/api";
 import { useZelos } from "@/stores/zelos";
-import { canUseWorkspace } from "@/lib/workspaces";
 import LocalResources from './LocalResources.vue';
 import McpLogin from './McpLogin.vue';
 import SettingsSelect from './SettingsSelect.vue';
 import { copyText } from '@/lib/clipboard';
+import McpEntryRows from './McpEntryRows.vue';
+import McpConfigImport from './McpConfigImport.vue';
+import type { McpConfig } from '@/lib/mcp-config';
+import { entry, entries, entryValues } from '@/lib/mcp-form';
 const localImport = ref(false), hasLocalResources = !!window.zelosDesktop?.resources;
 const props = defineProps<{ embedded?: boolean; filter?: string }>();
+const emit = defineEmits<{ editingChange: [value: boolean] }>();
+const managerRoot = ref<HTMLElement>(), editorHeading = ref<HTMLElement>();
 
 type Server = {
   id: string;
@@ -54,28 +59,31 @@ const empty = () => ({
   workspaceId: "",
   transport: "http",
   url: "",
-  command: "npx",
-  args: '["-y", "package-name@version"]',
-  secrets: "{}", apiKey: "",
-  exposure:'deferred',description:'',cwd:'',credentialValues:'{}',
+  command: "",
+  args: [entry()], headers: entries(), env: entries(), apiKey: "",
+  exposure:'deferred',description:'',cwd:'',credentialValues:entries(),
   clientId: '', clientSecret: '', scope: '',
   clientRegistration: 'dcr', clientMetadataUrl: '',
   timeout: 60,
   replace: true,
 });
 const form = ref(empty());
+const configMode = ref<'form' | 'json'>('form');
+const canSave = computed(() => !!form.value.name.trim() && (!form.value.replace || !!(form.value.transport === 'http' ? form.value.url.trim() : form.value.command.trim())));
+let listScrollTop = 0;
+watch(editing, async value => {
+  const viewport = managerRoot.value?.closest<HTMLElement>('[data-reka-scroll-area-viewport]');
+  if (value) listScrollTop = viewport?.scrollTop || 0;
+  emit('editingChange', value);
+  await nextTick();
+  if (viewport) viewport.scrollTop = value ? 0 : listScrollTop;
+  if (value) editorHeading.value?.focus({ preventScroll: true });
+});
 const visibleItems = computed(() =>
   items.value.filter((item) =>
     `${item.name} ${item.endpoint}`
       .toLowerCase()
       .includes((props.filter || "").trim().toLowerCase()),
-  ),
-);
-const workspaces = computed(() =>
-  zelos.workspaces.filter(
-    (space) =>
-      canUseWorkspace(space) &&
-      (form.value.target==='auto'||space.execution_target===form.value.target),
   ),
 );
 let epoch = 0,
@@ -92,6 +100,7 @@ function reset() {
   deleting.value = null;
   selected.value = null;
   form.value = empty();
+  configMode.value = 'form';
   busy.value = "";
   error.value = "";
   notice.value = "";
@@ -121,6 +130,7 @@ async function load() {
 }
 function open(item?: Server) {
   if (!zelos.requireLogin()) return;
+  configMode.value = 'form';
   selected.value = item || null;
   form.value = {
     ...empty(),
@@ -130,14 +140,14 @@ function open(item?: Server) {
           target: item.target,
           workspaceId: item.workspaceId || "",
           transport: item.transport,
-          url:item.transport==='http'?item.endpoint:'', command:item.transport==='stdio'?item.endpoint:'npx',
+          url:item.transport==='http'?item.endpoint:'', command:item.transport==='stdio'?item.endpoint:'',
           timeout: item.timeoutMs / 1000,
           exposure:item.exposure||'deferred',description:item.description||'',cwd:item.cwd||'',
           clientRegistration: item.oauth?.clientRegistration || 'dcr',
           clientMetadataUrl: item.oauth?.clientMetadataUrl || '',
           replace: false,
         }
-      : {}),
+      : { transport: 'stdio' }),
   };
   error.value = "";
   editing.value = true;
@@ -145,7 +155,7 @@ function open(item?: Server) {
 function addPreset(preset?: { name: string; url: string }) {
   if (!zelos.requireLogin() || busy.value) return false;
   open();
-  if (preset) Object.assign(form.value, preset);
+  if (preset) Object.assign(form.value, preset, { transport: 'http' });
   return true;
 }
 function importLocal(value: any) {
@@ -153,29 +163,13 @@ function importLocal(value: any) {
   const connection = value.connection;
   Object.assign(form.value, { name: value.name, transport: connection.transport,
     target: connection.transport === 'stdio' ? 'desktop' : 'cloud', url: connection.url || '', command: connection.command || 'npx',
-    args: JSON.stringify(connection.args || [], null, 2), secrets: JSON.stringify(connection.headers || connection.env || {}, null, 2),
+    args: connection.args?.length ? connection.args.map((value: string) => entry(value)) : [entry()], headers: entries(connection.headers), env: entries(connection.env),
+    cwd: connection.cwd || '', description: connection.description || '', exposure: connection.exposure || 'deferred', credentialValues: entries(connection.credentialValues),
     clientId: connection.oauth?.clientId || '', clientSecret: connection.oauth?.clientSecret || '', scope: connection.oauth?.scope || '',
     clientRegistration: connection.oauth?.clientRegistration || 'dcr', clientMetadataUrl: connection.oauth?.clientMetadataUrl || '' });
   localImport.value = false;
 }
 defineExpose({ addPreset });
-function json(value: string, array = false) {
-  const data = JSON.parse(value || (array ? "[]" : "{}"));
-  if (
-    array
-      ? !Array.isArray(data) || data.some((v: unknown) => typeof v !== "string")
-      : !data ||
-        Array.isArray(data) ||
-        typeof data !== "object" ||
-        Object.values(data).some((v) => typeof v !== "string")
-  )
-    throw Error(
-      array
-        ? "启动参数需要 JSON 字符串数组"
-        : "请求头或环境变量需要 JSON 对象，值为字符串",
-    );
-  return data;
-}
 async function action(
   key: string,
   fn: (signal: AbortSignal) => Promise<unknown>,
@@ -214,14 +208,16 @@ function save() {
   void action(
     "save",
     async (signal) => {
-      const value = form.value,
-        connection = value.replace
+      const value = form.value;
+      const headers = value.replace && value.transport === 'http' ? entryValues(value.headers, '请求头', true) : {};
+      if (value.apiKey.trim() && Object.keys(headers).some(key => key.toLowerCase() === 'authorization')) throw Error('访问令牌与 Authorization 请求头请只填写一处。');
+      const connection = value.replace
           ? value.transport === "http"
             ? {
                 transport: "http",
                 url: value.url.trim(),
-                headers: {...json(value.secrets),...(value.apiKey.trim()?{Authorization:`Bearer ${value.apiKey.trim()}`}:{})},
-                exposure:value.exposure,description:value.description,credentialValues:json(value.credentialValues),
+                headers: {...headers,...(value.apiKey.trim()?{Authorization:`Bearer ${value.apiKey.trim()}`}:{})},
+                exposure:value.exposure,description:value.description,credentialValues:entryValues(value.credentialValues,'凭据变量'),
                 ...(value.clientId.trim() || value.clientSecret || value.scope.trim() || value.clientRegistration === 'cimd' ? { oauth: {
                   ...(value.clientRegistration === 'cimd' ? { clientRegistration:'cimd',clientMetadataUrl:value.clientMetadataUrl.trim() } : {
                     ...(value.clientId.trim() ? { clientId: value.clientId.trim() } : {}),
@@ -233,9 +229,9 @@ function save() {
             : {
                 transport: "stdio",
                 command: value.command.trim(),
-                args: value.args.trim().startsWith('[')?json(value.args,true):value.args.split('\n').map(v=>v.trim()).filter(Boolean),
-                env: json(value.secrets),
-                exposure:value.exposure,description:value.description,credentialValues:json(value.credentialValues),...(value.cwd.trim()?{cwd:value.cwd.trim()}:{}),
+                args: value.args.map(row => row.value).filter(value => value !== ''),
+                env: entryValues(value.env,'环境变量'),
+                exposure:value.exposure,description:value.description,credentialValues:entryValues(value.credentialValues,'凭据变量'),...(value.cwd.trim()?{cwd:value.cwd.trim()}:{}),
               }
           : undefined;
       const saved = await api<Server>(selected.value ? `/mcp/${selected.value.id}` : "/mcp", {
@@ -255,6 +251,22 @@ function save() {
     },
     "已连接，后续对话可直接使用。",
   );
+}
+function saveJson(config: McpConfig) {
+  void action('save', async signal => {
+    const saved = await api<Server>(selected.value ? `/mcp/${selected.value.id}` : '/mcp', {
+      method: selected.value ? 'PATCH' : 'POST', signal,
+      body: JSON.stringify({
+        name: config.name, connection: config.connection,
+        target: config.target ?? form.value.target,
+        workspaceId: config.connection.transport === 'stdio' ? form.value.workspaceId || null : null,
+        timeoutMs: config.timeoutMs ?? form.value.timeout * 1000,
+        ...(selected.value ? { version: selected.value.version } : {}),
+      }),
+    });
+    editing.value = false; selected.value = null;
+    if (config.enabled) await api(`/mcp/${saved.id}/connect`, { method: 'POST', signal, body: JSON.stringify({ version: saved.version }) });
+  }, config.enabled ? '已连接，后续对话可直接使用。' : '配置已保存，保持停用。');
 }
 function probe(item: Server) {
   void action(
@@ -316,11 +328,12 @@ function setExposure(item:Server, name:string, value:string) {
   const policy = { ...item.toolExposure }; if(value === 'deferred') delete policy[name]; else policy[name] = value;
   void action(item.id, signal=>api(`/mcp/${item.id}/tools`, {method:'PATCH',body:JSON.stringify({version:item.version,toolExposure:policy}),signal}), '工具策略已更新，将在下一轮加载时生效。');
 }
-watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.value)form.value.target=transport==='stdio'&&window.zelosDesktop?'desktop':'auto';});
+watch(()=>form.value.transport, (transport)=>{if(transport==='http')form.value.workspaceId='';});
 </script>
 
 <template>
-  <div class="mcp-settings" :class="{'mcp-embedded':embedded}">
+  <div ref="managerRoot" class="mcp-settings" :class="{'mcp-embedded':embedded}">
+    <template v-if="!editing">
     <header v-if="!embedded" class="mcp-heading"><div><h2>连接器</h2><p>连接一次，在所有工作空间使用。</p></div><Button @click="open()"><Icon name="Plus" :size="15"/>添加连接器</Button></header>
     <div v-if="hasLocalResources" class="mcp-import"><button :disabled="!!busy" @click="localImport=!localImport"><Icon name="FolderOpen" :size="14"/>从本机导入</button></div>
     <LocalResources v-if="localImport" kind="mcp" @select="importLocal"/>
@@ -328,25 +341,57 @@ watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.v
     <div v-if="loading&&!items.length" class="mcp-empty">正在读取连接器…</div>
     <div v-else-if="!items.length" class="mcp-empty"><Icon name="Plug" :size="26"/><h3>连接常用工具</h3><p>添加服务地址或本地程序，交给 Zelos 使用。</p><Button variant="outline" @click="open()">添加连接器</Button></div>
     <article v-for="item in visibleItems" :key="item.id" class="mcp-card" :aria-busy="busy===item.id">
-      <div class="mcp-card-top"><span class="mcp-service-icon"><Icon name="Plug" :size="19"/></span><div class="mcp-service-name"><h3>{{item.name}}</h3><p v-if="item.description">{{item.description}}</p></div><span class="mcp-state" :class="{enabled:item.enabled,failed:item.error}"><i/>{{busy===item.id?'连接中':item.error?'连接异常':item.enabled?'已连接':'未连接'}}</span></div>
+      <div class="mcp-card-top"><span class="mcp-service-icon"><Icon name="Plug" :size="19"/></span><div class="mcp-service-name"><h3>{{item.name}}</h3><p v-if="item.description">{{item.description}}</p></div><span class="mcp-state" :class="{enabled:item.enabled,failed:item.error}"><i/>{{busy===item.id?'处理中':item.error?'连接异常':item.enabled?'已连接':'未连接'}}</span></div>
       <p v-if="item.error" class="form-error">{{item.error}}</p><McpLogin :server="item" :disabled="!!busy" @refresh="load"/>
-      <footer class="mcp-card-actions"><button class="mcp-tools-toggle" :aria-expanded="expanded===item.id" @click="expanded=expanded===item.id?'':item.id;query=''"><Icon name="Wrench" :size="14"/>{{item.tools.length}} 个工具<Icon name="ChevronDown" :size="12"/></button><div class="mcp-actions"><Button v-if="!item.extensionTaskId" variant="ghost" size="sm" :disabled="!!busy" @click="open(item)">设置</Button><Button v-if="!item.extensionTaskId" variant="ghost" size="sm" :disabled="!!busy" @click="deleting=item">移除</Button><Button v-if="busy===item.id" variant="outline" size="sm" @click="cancel">取消</Button><Button v-else-if="!item.extensionTaskId" variant="outline" size="sm" :disabled="!!busy" @click="toggle(item)">{{item.enabled?'停用':item.error?'重新连接':'连接'}}</Button></div></footer>
+      <footer class="mcp-card-actions">
+        <button class="mcp-tools-toggle" :aria-expanded="expanded===item.id" @click="expanded=expanded===item.id?'':item.id;query=''"><Icon name="Wrench" :size="14"/>{{item.tools.length}} 个工具<Icon name="ChevronDown" :size="12"/></button>
+        <div class="mcp-actions" role="group" :aria-label="item.name+' 操作'">
+          <template v-if="!item.extensionTaskId">
+            <Button class="mcp-action mcp-configure" variant="outline" size="sm" :aria-label="'设置 '+item.name" :disabled="!!busy" @click="open(item)"><Icon name="Settings" :size="14"/>设置</Button>
+            <Button class="mcp-action mcp-remove" variant="ghost" size="icon-sm" title="移除" :aria-label="'移除 '+item.name" :disabled="!!busy" @click="deleting=item"><Icon name="Trash2" :size="15"/></Button>
+            <Button v-if="item.error" class="mcp-action" variant="ghost" size="icon-sm" title="重新连接" :aria-label="'重新连接 '+item.name" :disabled="!!busy" @click="probe(item)"><Icon name="RefreshCw" :size="15"/></Button>
+            <span class="mcp-action-divider" aria-hidden="true"/>
+            <Switch class="mcp-enabled" :model-value="item.enabled" :disabled="!!busy" :aria-label="'启用 '+item.name" :title="item.enabled?'停用':'启用'" @update:model-value="toggle(item)"/>
+          </template>
+          <Button v-if="busy===item.id" class="mcp-cancel" variant="ghost" size="sm" @click="cancel"><Icon name="LoaderCircle" :size="14" class="mcp-spin"/>取消</Button>
+        </div>
+      </footer>
       <div v-if="expanded===item.id" class="mcp-tool-list"><Input v-if="item.tools.length>8" v-model="query" placeholder="搜索工具"/><p v-if="!item.tools.length" class="settings-hint">连接后显示可用工具。</p><article v-for="tool in tools(item)" :key="tool.name" class="mcp-tool-description"><b>{{tool.name}}</b><p>{{tool.description}}</p></article>
         <details class="mcp-oauth-options"><summary>开发者详情</summary><code class="mcp-endpoint">{{item.endpoint}}</code><p>上次连接：{{formatDate(item.checkedAt)}}</p><Button size="sm" variant="ghost" :disabled="!!busy" @click="probe(item)">重新连接并刷新工具</Button><details v-if="item.oauth?.clientRegistration==='cimd'"><summary>OAuth 元数据</summary><Button size="sm" @click="copyClientDocument(item)">复制 JSON</Button><pre>{{clientDocument(item)}}</pre></details><details v-for="tool in tools(item)" :key="tool.name"><summary>{{tool.name}}</summary><pre>{{JSON.stringify(tool.inputSchema,null,2)}}</pre><SettingsSelect :model-value="item.toolExposure?.[tool.name]||item.exposure||'deferred'" :options="exposureOptions" :label="tool.name+' 调用方式'" :disabled="!!busy||!!item.extensionTaskId" @update:model-value="value=>setExposure(item,tool.name,value)"/></details></details>
       </div>
     </article>
-    <Dialog :open="editing" @update:open="value=>{if(!busy)editing=value;}"><DialogContent class="mcp-dialog"><DialogTitle>{{selected?'连接器设置':'添加连接器'}}</DialogTitle><DialogDescription>配置保存在账号中，所有工作空间均可使用。</DialogDescription>
-      <form class="mcp-form" @submit.prevent="save"><label>名称<Input v-model="form.name" required maxlength="60" placeholder="例如：文档工具"/></label>
-        <label v-if="selected" class="mcp-replace"><input v-model="form.replace" type="checkbox"/>修改连接地址或凭据<span>未修改时保留已保存的连接参数</span></label>
-        <template v-if="form.replace"><label>连接类型<SettingsSelect v-model="form.transport" label="连接类型" :options="[{value:'http',label:'服务地址'},{value:'stdio',label:'启动程序'}]"/></label><template v-if="form.transport==='http'"><label>服务地址<Input v-model="form.url" type="url" required placeholder="https://example.com/mcp"/></label><label>访问密钥 <small>可选</small><Input v-model="form.apiKey" type="password" autocomplete="new-password" placeholder="服务需要 Bearer 密钥时填写"/></label></template><template v-else><label>启动程序<Input v-model="form.command" required placeholder="npx、node 或程序路径"/></label><label>启动参数<textarea v-model="form.args" rows="3" spellcheck="false" placeholder="每行一项，也可粘贴 JSON 数组"/></label></template></template>
-        <details class="mcp-oauth-options"><summary>高级连接设置</summary><label>运行环境<SettingsSelect v-model="form.target" label="运行环境" :options="[{value:'auto',label:'自动'},{value:'desktop',label:'本地'},{value:'cloud',label:'云端'}]" @update:model-value="form.workspaceId=''"/></label><label v-if="form.transport==='stdio'">固定工作目录 <small>可选</small><SettingsSelect v-model="form.workspaceId" label="固定工作目录" :options="[{value:'',label:'自动，无需绑定目录'},...workspaces.map(space=>({value:space.id,label:space.name}))]"/></label><p class="settings-hint">仅依赖特定目录的程序需要固定目录。本地程序由桌面版运行；云端程序使用隔离环境。</p>
-          <template v-if="form.replace"><label>{{form.transport==='http'?'自定义请求头':'环境变量'}}<textarea v-model="form.secrets" rows="3" spellcheck="false" placeholder="JSON 对象，可选"/></label><label v-if="form.transport==='stdio'">启动子目录<Input v-model="form.cwd" placeholder="留空使用默认目录"/></label><label>说明<Input v-model="form.description"/></label>
-          <details v-if="form.transport==='http'"><summary>OAuth 客户端</summary><p class="settings-hint">默认自动完成服务支持的登录流程。仅固定客户端需要填写。</p><SettingsSelect v-model="form.clientRegistration" label="OAuth 注册方式" :options="[{value:'dcr',label:'自动 / 固定客户端'},{value:'cimd',label:'客户端元数据文档'}]"/><label v-if="form.clientRegistration==='cimd'">元数据地址<Input v-model="form.clientMetadataUrl" type="url" required/></label><template v-else><label>Client ID<Input v-model="form.clientId"/></label><label>Client Secret<Input v-model="form.clientSecret" type="password" autocomplete="new-password"/></label></template><label>授权范围<Input v-model="form.scope"/></label></details>
-          <details><summary>开发者参数</summary><label>工具调用方式<SettingsSelect v-model="form.exposure" label="工具调用方式" :options="exposureOptions"/></label><label>凭据变量 JSON<textarea v-model="form.credentialValues" rows="3" autocomplete="off"/></label></details></template>
-          <label>无响应超时（秒）<Input v-model.number="form.timeout" type="number" min="1" max="2147468" required/></label><p class="settings-hint">收到进度会重新计时，不限制总执行时间。</p>
-        </details><p v-if="error" class="form-error" role="alert">{{error}}</p><div class="mcp-form-actions"><Button type="button" variant="outline" :disabled="!!busy" @click="editing=false">取消</Button><Button type="submit" :disabled="!!busy">{{busy==='save'?'正在连接…':'保存并连接'}}</Button></div>
-      </form></DialogContent></Dialog>
-    <Dialog :open="!!deleting" @update:open="value=>{if(!value&&!busy)deleting=null;}"><DialogContent><DialogTitle>移除 {{deleting?.name}}？</DialogTitle><DialogDescription>移除账号中的连接配置。外部服务和文件保留。</DialogDescription><div class="mcp-form-actions"><Button variant="outline" :disabled="!!busy" @click="deleting=null">取消</Button><Button :disabled="!!busy" @click="deleting&&remove(deleting)">移除</Button></div></DialogContent></Dialog>
+    </template>
+    <section v-else class="mcp-editor" aria-label="MCP 连接设置">
+      <button type="button" class="mcp-back" :disabled="!!busy" @click="editing=false"><Icon name="ArrowLeft" :size="14"/>返回连接器</button>
+      <h2 ref="editorHeading" tabindex="-1">{{selected?'连接器设置':'连接至自定义 MCP'}}</h2>
+      <div class="mcp-config-method" role="group" aria-label="配置方式"><button type="button" :aria-pressed="configMode==='form'" :disabled="!!busy" @click="configMode='form';error=''">手动填写</button><button type="button" :aria-pressed="configMode==='json'" :disabled="!!busy" @click="configMode='json';error=''">JSON / 文件</button></div>
+      <McpConfigImport v-show="configMode==='json'" :disabled="!!busy" :name="form.name" :error="error" @save="saveJson" @cancel="editing=false"/>
+      <form v-show="configMode==='form'" class="mcp-form" @submit.prevent="save">
+        <fieldset :disabled="!!busy">
+          <section class="mcp-field-group">
+            <label for="mcp-name">名称<Input id="mcp-name" v-model="form.name" required maxlength="60" placeholder="为连接器起个名称"/></label>
+            <div v-if="form.replace" class="mcp-type-row"><span id="mcp-type-label">类型</span><div class="mcp-type-switch" role="group" aria-labelledby="mcp-type-label"><button v-for="kind in [{id:'stdio',label:'STDIO'},{id:'http',label:'流式 HTTP'}]" :key="kind.id" type="button" :aria-pressed="form.transport===kind.id" @click="form.transport=kind.id">{{kind.label}}</button></div></div>
+            <div v-else class="mcp-saved-connection"><div><span>{{form.transport==='http'?'流式 HTTP':'STDIO'}}</span><code>{{selected?.endpoint}}</code></div><button type="button" @click="form.replace=true">修改连接参数</button></div>
+          </section>
+          <template v-if="form.replace">
+            <section v-if="form.transport==='http'" class="mcp-field-group">
+              <label for="mcp-url">URL<Input id="mcp-url" v-model="form.url" type="url" required placeholder="https://example.com/mcp" spellcheck="false"/></label>
+              <label for="mcp-token"><span>访问令牌 <small>可选</small></span><Input id="mcp-token" v-model="form.apiKey" type="password" autocomplete="new-password" placeholder="Bearer Token"/></label>
+              <div class="mcp-field"><span>请求头 <small>可选</small></span><McpEntryRows v-model="form.headers" label="请求头" pairs secret/></div>
+            </section>
+            <section v-else class="mcp-field-group">
+              <label for="mcp-command">命令（command）<Input id="mcp-command" v-model="form.command" required placeholder="npx、uvx、node 或可执行程序路径" spellcheck="false"/></label>
+              <div class="mcp-field"><span>参数（args） <small>可选</small></span><McpEntryRows v-model="form.args" label="参数" :limit="80" placeholder="例如 @playwright/mcp@latest"/></div>
+              <div class="mcp-field"><span>环境变量 <small>可选</small></span><McpEntryRows v-model="form.env" label="环境变量" pairs secret/></div>
+              <label for="mcp-cwd"><span>工作目录 <small>可选</small></span><Input id="mcp-cwd" v-model="form.cwd" placeholder="留空跟随任务，或填写子目录，如 tools/mcp"/></label>
+            </section>
+          </template>
+        </fieldset>
+        <p v-if="error" class="form-error" role="alert">{{error}}</p>
+        <div class="mcp-form-actions"><Button type="button" variant="outline" :disabled="!!busy" @click="editing=false">取消</Button><Button type="submit" :disabled="!!busy||!canSave">{{busy==='save'?'正在连接…':'保存并连接'}}</Button></div>
+      </form>
+    </section>
+    <Dialog :open="!!deleting" @update:open="value=>{if(!value&&!busy)deleting=null;}"><DialogContent><DialogTitle>移除 {{deleting?.name}}？</DialogTitle><DialogDescription>移除账号中的连接配置。外部服务和文件保留。</DialogDescription><div class="mcp-form-actions"><Button variant="outline" :disabled="!!busy" @click="deleting=null">取消</Button><Button variant="destructive" :disabled="!!busy" @click="deleting&&remove(deleting)">移除</Button></div></DialogContent></Dialog>
   </div>
 </template>
 <style scoped>
@@ -412,7 +457,6 @@ watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.v
 .mcp-card .mcp-service-icon { width:34px; height:34px; border-radius:8px; border:0; }
 .mcp-card .mcp-service-name h3 { font-size:13px; }
 .mcp-card .mcp-service-name p { margin-top:3px; font-size:11px; }
-.mcp-card .mcp-actions button { height:27px; padding:0 9px; font-size:11px; }
 .mcp-service-icon,
 .mcp-empty-icon {
   display: grid;
@@ -465,6 +509,7 @@ watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.v
 .mcp-card-actions {
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 }
 .mcp-tools-toggle {
   display: flex;
@@ -479,6 +524,14 @@ watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.v
   margin-left: auto;
   gap: 4px;
 }
+.mcp-action { color:var(--wb-secondary); }
+.mcp-action:hover:not(:disabled) { color:var(--wb-text); background:var(--wb-hover); }
+.mcp-configure { height:28px; gap:5px; padding:0 8px; border-color:var(--wb-line); background:var(--wb-canvas); font-size:12px; box-shadow:none; }
+.mcp-remove:hover:not(:disabled) { color:var(--z-danger); background:var(--z-danger-soft); }
+.mcp-action-divider { width:1px; height:14px; margin:0 9px 0 5px; background:var(--wb-line); }
+.mcp-enabled { margin-right:6px; }
+:deep(.mcp-enabled[aria-checked=true] [data-slot="switch-thumb"]) { background:var(--wb-canvas) !important; }
+.mcp-cancel { color:var(--wb-secondary); }
 .mcp-progress {
   display: flex;
   align-items: center;
@@ -555,54 +608,42 @@ watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.v
   font-size: 12px;
   margin-bottom: 15px;
 }
-.mcp-dialog {
-  max-width: 540px !important;
-  max-height: 90vh;
-  overflow: auto;
-}
+.mcp-editor { max-width:700px; margin:0 auto; }
+.mcp-back { display:inline-flex; align-items:center; gap:6px; margin-bottom:18px; font-size:12px; color:var(--wb-tertiary); }
+.mcp-back:hover:not(:disabled) { color:var(--wb-text); }
+.mcp-editor h2 { font-size:20px; font-weight:600; letter-spacing:-.4px; margin:0 0 18px; outline:none; }
+.mcp-config-method { display:inline-flex; gap:3px; padding:3px; margin-bottom:16px; border-radius:8px; background:var(--wb-panel); }
+.mcp-config-method button { padding:6px 12px; border-radius:6px; color:var(--wb-tertiary); font-size:12px; }
+.mcp-config-method button[aria-pressed=true] { color:var(--wb-text); background:var(--wb-canvas); box-shadow:0 1px 3px #0000000a; }
+.mcp-config-method button:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:2px; }
 .mcp-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-top: 6px;
+  gap: 12px;
 }
+.mcp-form fieldset { display:grid; gap:10px; min-width:0; border:0; }
+.mcp-field-group { border:1px solid var(--wb-line); border-radius:12px; padding:0 14px; background:var(--wb-canvas); min-width:0; }
+.mcp-field-group > * { padding:13px 0; }
+.mcp-field-group > * + * { border-top:1px solid var(--wb-line); }
+.mcp-type-row,.mcp-saved-connection { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; }
+.mcp-type-switch { display:flex; gap:3px; padding:3px; background:var(--wb-panel); border-radius:8px; }
+.mcp-type-switch button { padding:5px 9px; border-radius:6px; font-size:11px; color:var(--wb-tertiary); }
+.mcp-type-switch button[aria-pressed=true] { color:var(--wb-text); background:var(--wb-canvas); box-shadow:0 1px 3px #0000000a; }
+.mcp-saved-connection > div { min-width:0; display:grid; gap:5px; }
+.mcp-saved-connection code { color:var(--wb-tertiary); font-size:11px; overflow-wrap:anywhere; }
+.mcp-saved-connection > button { flex:none; color:var(--wb-secondary); text-decoration:underline; text-underline-offset:3px; font-size:11px; }
+.mcp-field { display:grid; gap:8px; min-width:0; font-size:12px; }
+.mcp-form small { margin-left:4px; font-size:11px; font-weight:400; color:var(--wb-tertiary); }
+.mcp-back:focus-visible,.mcp-type-switch button:focus-visible,.mcp-saved-connection > button:focus-visible { outline:2px solid var(--wb-secondary); outline-offset:2px; border-radius:5px; }
 .mcp-form label {
   display: flex;
   flex-direction: column;
   gap: 7px;
   font-size: 12px;
 }
-.mcp-form select,
-.mcp-form textarea {
-  border: 1px solid var(--wb-line);
-  border-radius: 8px;
-  padding: 9px 11px;
-  background: var(--wb-canvas);
-  color: var(--wb-text);
-  width: 100%;
-  font: inherit;
-}
-.mcp-form textarea {
-  font-family: monospace;
-  resize: vertical;
-}
-.mcp-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
 .mcp-form-actions {
   justify-content: flex-end;
   margin-top: 6px;
-}
-.mcp-form .mcp-replace {
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.mcp-replace span {
-  font-size: 11px;
-  color: var(--wb-tertiary);
 }
 .mcp-spin {
   animation: mcp-spin 1.2s linear infinite;
@@ -618,18 +659,11 @@ watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.v
   }
 }
 @media (max-width: 600px) {
-  .mcp-form-grid {
-    grid-template-columns: 1fr;
-  }
   .mcp-state {
     font-size: 10px;
   }
   .mcp-card {
     padding: 14px;
-  }
-  .mcp-actions {
-    width: 100%;
-    justify-content: flex-end;
   }
   .mcp-heading {
     align-items: flex-start;
@@ -641,4 +675,4 @@ watch(()=>form.value.transport, (transport)=>{if(form.value.replace&&!selected.v
 }
 </style>
 
-<style scoped>.mcp-import{display:flex;justify-content:flex-end;margin-bottom:12px}.mcp-import button{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--wb-secondary)}.mcp-tool-description{padding:10px 0;border-bottom:1px solid var(--wb-line);font-size:12px}.mcp-tool-description p{font-size:11px;line-height:1.7;margin-top:4px;color:var(--wb-secondary)}.mcp-form small{color:var(--wb-tertiary);font-weight:400}.mcp-oauth-options[open]{display:grid;gap:12px}.mcp-service-name p{max-height:3.4em;overflow:hidden}.mcp-dialog{max-height:85dvh;overflow:auto}</style>
+<style scoped>.mcp-import{display:flex;justify-content:flex-end;margin-bottom:12px}.mcp-import button{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--wb-secondary)}.mcp-tool-description{padding:10px 0;border-bottom:1px solid var(--wb-line);font-size:12px}.mcp-tool-description p{font-size:11px;line-height:1.7;margin-top:4px;color:var(--wb-secondary)}.mcp-oauth-options[open]{display:grid;gap:12px}.mcp-service-name p{max-height:3.4em;overflow:hidden}</style>

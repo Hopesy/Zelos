@@ -19,12 +19,13 @@ export function commandInvocation(text: string) {
 }
 export function completionToken(text: string, caret: number) {
   const before = text.slice(0, caret);
-  if (/^\/[^\s]*$/.test(before) && !text.slice(caret).match(/^\S/)) return { kind: 'command' as const, query: before.slice(1), start: 0, end: caret };
-  const match = /(?:^|\s)@(?:"([^"\n]*)|([^\s@"<>]*))$/.exec(before);
+  const slash = /^\/([^\s/]*)$/.exec(before);
+  if (slash && !text.slice(caret).match(/^\S/)) return { kind: 'command' as const, query: slash[1]!, start: 0, end: caret };
+  const match = /(?:^|\s)([$@])(?:"([^"\n]*)|([^\s$@"<>]*))$/.exec(before);
   if (!match) return null;
-  const at = match.index + match[0].indexOf('@');
+  const at = match.index + match[0].indexOf(match[1]!);
   if (text[caret] && !/[\s"]/.test(text[caret]!)) return null;
-  return { kind: 'file' as const, query: match[1] ?? match[2] ?? '', start: at, end: caret + (text[caret] === '"' ? 1 : 0) };
+  return { kind: match[1] === '$' ? 'skill' as const : 'mcp' as const, query: match[2] ?? match[3] ?? '', start: at, end: caret + (text[caret] === '"' ? 1 : 0) };
 }
 export function commandMatches(commands: ComposerCommand[], query: string) {
   const needle = query.toLocaleLowerCase();

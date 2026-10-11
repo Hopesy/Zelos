@@ -8,8 +8,8 @@ ALTER TABLE skills ADD COLUMN IF NOT EXISTS package_files jsonb NOT NULL DEFAULT
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS agent_state jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE models ADD COLUMN IF NOT EXISTS options jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS thinking_level text CHECK(thinking_level IN ('low','medium','high','xhigh','max'));
-UPDATE tasks t SET thinking_level=COALESCE((SELECT m.options->>'thinkingLevel' FROM models m WHERE m.user_id=t.owner_id AND m.options->>'thinkingLevel' IN ('low','medium','high','xhigh','max')), 'high') WHERE t.thinking_level IS NULL;
-ALTER TABLE tasks ALTER COLUMN thinking_level SET DEFAULT 'high';
+UPDATE tasks t SET thinking_level=COALESCE((SELECT m.options->>'thinkingLevel' FROM models m WHERE m.user_id=t.owner_id AND m.options->>'thinkingLevel' IN ('low','medium','high','xhigh','max')), 'max') WHERE t.thinking_level IS NULL;
+ALTER TABLE tasks ALTER COLUMN thinking_level SET DEFAULT 'max';
 ALTER TABLE tasks ALTER COLUMN thinking_level SET NOT NULL;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS resource_refresh jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS file_checkpoint_operation jsonb NOT NULL DEFAULT '{}';

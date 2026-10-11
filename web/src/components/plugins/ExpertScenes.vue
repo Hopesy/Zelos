@@ -3,24 +3,28 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import {api} from '@/lib/api';
-import type {TaskScene} from '@/lib/task-scenes';
+import {browseTaskScenes, type TaskScene} from '@/lib/task-scenes';
 import SceneFavoriteButton from '@/components/composer/SceneFavoriteButton.vue';
 type WorkScene={id:string;name:string;icon:string;color:string;description:string;deliverables:string[];artwork:string};
-const catalog=ref<WorkScene[]>([]);
-async function loadScenes(){const current=epoch;try{const values=await api<TaskScene[]>('/task-scenes');if(current!==epoch)return;catalog.value=values.map(s=>({id:s.id,name:s.name,icon:s.icon,color:({office:'#4a8a78',code:'#497cab',design:'#9a70a4'})[s.mode],description:s.guidance,deliverables:s.templates.slice(0,3).map(t=>t.title),artwork:({drawings:'drawings',data:'analysis',finance:'analysis',research:'research',slides:'presentation'} as Record<string,string>)[s.id]||(s.mode==='code'?'development':s.mode==='design'?'product':'writing')}));}catch(e){if(current===epoch)error.value=(e as Error).message;}}
+const catalog=ref<TaskScene[]>([]);
+async function loadScenes(){const current=epoch;try{const values=await api<TaskScene[]>('/task-scenes');if(current!==epoch)return;catalog.value=values;}catch(e){if(current===epoch)error.value=(e as Error).message;}}
 import SceneArtwork from "./SceneArtwork.vue";
 const zelos = useZelos(),
   router = useRouter();
 const search = ref(""),
   onlyFavorites = ref(false),
   error = ref("");
-const scenes = computed(() =>
-  catalog.value.filter((scene) =>
-    (search.value.trim()||onlyFavorites.value||zelos.sceneFavorites.includes(scene.id)||['drawings','documents','finance','data','slides','research','development','web-development','web-design','branding'].includes(scene.id)) && (!onlyFavorites.value || zelos.sceneFavorites.includes(scene.id)) && (scene.name + scene.description + scene.deliverables.join(" "))
-      .toLowerCase()
-      .includes(search.value.trim().toLowerCase()),
-  ).sort((a,b) => Number(zelos.sceneFavorites.includes(b.id)) - Number(zelos.sceneFavorites.includes(a.id))),
-);
+const scenes = computed<WorkScene[]>(() => browseTaskScenes(catalog.value, zelos.sceneFavorites, {
+  query: search.value,
+  onlyFavorites: onlyFavorites.value,
+}).map(s => ({
+  id: s.id, name: s.name, icon: s.icon,
+  color: ({office:'#4a8a78',code:'#497cab',design:'#9a70a4'})[s.mode],
+  description: s.guidance,
+  deliverables: s.templates.slice(0,3).map(t => t.title),
+  artwork: ({drawings:'drawings',data:'analysis',finance:'analysis',research:'research',slides:'presentation'} as Record<string,string>)[s.id]
+    || (s.mode === 'code' ? 'development' : s.mode === 'design' ? 'product' : 'writing'),
+})));
 let epoch = 0;
 watch(
   () => zelos.user?.id,

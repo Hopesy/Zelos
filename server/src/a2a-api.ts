@@ -1,0 +1,75 @@
+import { Body, Controller, Delete, Get, Inject, Param, Post, Req, Res, BadRequestException, NotFoundException } from '@nestjs/common';
+import { TaskNotFoundError } from '@a2a-js/sdk/errors';
+import type { FastifyReply } from 'fastify';
+import { z } from 'zod';
+import { AgentCard } from '@a2a-js/sdk';
+import { JsonRpcTransportHandler, ServerCallContext, validateVersion } from '@a2a-js/sdk/server';
+import { Public, type Request } from './auth.js';
+import { A2AAuth } from './a2a-auth.js';
+import { A2AService } from './a2a-service.js';
+import { createReadStream } from 'node:fs';
+import { once } from 'node:events';
+
+@Controller()
+export class A2AController {
+  constructor(@Inject(A2AService) private service:A2AService,@Inject(A2AAuth) private auth:A2AAuth){}
+  @Get('.well-known/agent-card.json') @Public()
+  async card(){return AgentCard.toJSON(await this.service.getAgentCard());}
+  @Get('api/a2a/credentials') credentials(@Req() req:Request){return this.auth.list(req.user.id);}
+  @Post('api/a2a/credentials') credential(@Req() req:Request,@Body() body:unknown){
+    const value=z.object({name:z.string().trim().min(1).max(80),permissionMode:z.enum(['default','full']).default('default')}).strict().safeParse(body);
+    if(!value.success)throw new BadRequestException('请提供凭证名称和有效权限');
+    return this.auth.create(req.user.id,value.data.name,value.data.permissionMode);
+  }
+  @Delete('api/a2a/credentials/:id') revoke(@Req() req:Request,@Param('id') id:string){return this.auth.revoke(req.user.id,id);}
+  @Post('api/a2a/files') @Public()
+  async upload(@Req() req:Request){
+    const who=await this.auth.authenticate(req.headers.authorization);
+    const file=await req.file({limits:{fileSize:this.service.uploadBytes,files:1,fields:0}});
+    if(!file)throw new BadRequestException('请选择文件');
+    const bytes=await file.toBuffer();
+    if(file.file.truncated)throw new BadRequestException('文件超过上传限制');
+    return this.service.upload(who.owner_id,file.filename,bytes);
+  }
+  @Get('api/a2a/files/:id') @Public()
+  async download(@Req() req:Request,@Res() reply:FastifyReply,@Param('id') id:string){
+    const who=await this.auth.authenticate(req.headers.authorization),file=await this.service.file(who.owner_id,id).catch(error=>{if(error instanceof TaskNotFoundError)throw new NotFoundException('文件不存在');throw error;});
+    reply.header('Content-Type',file.mime||'application/octet-stream').header('Content-Length',file.size)
+      .header('Cache-Control','private, no-store').header('Content-Disposition',`attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+    return reply.send(createReadStream(file.path));
+  }
+  @Post('api/a2a') @Public()
+  async rpc(@Req() req:Request,@Res() reply:FastifyReply,@Body() body:Record<string,unknown>){
+    const who=await this.auth.authenticate(req.headers.authorization),controller=new AbortController();
+    const closed=()=>controller.abort();reply.raw.once('close',closed);
+    const context=new ServerCallContext({user:{isAuthenticated:true,userName:who.owner_id},
+      requestedVersion:String(req.headers['a2a-version']||'0.3'),state:new Map<string,unknown>([['principal',who],['signal',controller.signal]])});
+    reply.header('A2A-Version','1.0').header('Cache-Control','no-store');
+    try{
+      let result:Awaited<ReturnType<JsonRpcTransportHandler['handle']>>;
+      try{validateVersion(context.requestedVersion,await this.service.getAgentCard(),'JSONRPC');result=await new JsonRpcTransportHandler(this.service).handle(body,context);}
+      catch(error){return reply.code(200).send({jsonrpc:'2.0',id:body?.id??null,error:JsonRpcTransportHandler.mapToJSONRPCError(error)});}
+      if(!(Symbol.asyncIterator in result))return reply.code(200).send(result);
+      // Read the first event before committing SSE headers, so malformed
+      // submissions still return a regular JSON-RPC error response.
+      const first=await result.next();
+      if(first.done)return reply.code(200).send({jsonrpc:'2.0',id:body?.id??null,error:{code:-32603,message:'Empty task stream'}});
+      if('error' in first.value)return reply.code(200).send(first.value);
+      reply.hijack();reply.raw.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform',
+        'Connection':'keep-alive','X-Accel-Buffering':'no','A2A-Version':'1.0'});
+      const heartbeat=setInterval(()=>{if(!controller.signal.aborted)reply.raw.write(': heartbeat\n\n');},15000);
+      try{
+        let event:IteratorResult<typeof first.value,void>=first;
+        while(!event.done&&!controller.signal.aborted){
+          if(!reply.raw.write(`data: ${JSON.stringify(event.value)}\n\n`))await once(reply.raw,'drain',{signal:controller.signal});
+          event=await result.next();
+        }
+      }catch(error){
+        if(!controller.signal.aborted&&!reply.raw.destroyed)reply.raw.write(`data: ${JSON.stringify({jsonrpc:'2.0',id:body?.id??null,error:JsonRpcTransportHandler.mapToJSONRPCError(error)})}\n\n`);
+      }
+      finally{clearInterval(heartbeat);await result.return();if(!reply.raw.destroyed)reply.raw.end();}
+    }catch(error){
+      if(!controller.signal.aborted&&!reply.raw.headersSent)return reply.code(200).send({jsonrpc:'2.0',id:body?.id??null,error:JsonRpcTransportHandler.mapToJSONRPCError(error)});
+    }finally{reply.raw.off('close',closed);}
+  }
+}

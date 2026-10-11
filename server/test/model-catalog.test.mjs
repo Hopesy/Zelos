@@ -24,7 +24,7 @@ test('model catalog discovery, persistence and actual per-turn model selection',
     const user = register.json(), db=app.get(Database);
     await t.test('legacy single-model rows are preserved, and lists deduplicate with a valid default',async()=>{
       const defaults = await save({});
-      assert.equal(defaults.options.thinkingLevel,'high');
+      assert.equal(defaults.options.thinkingLevel,'max');
       assert.equal(defaults.options.reasoning,true);
       await db.query('UPDATE models SET model_ids=NULL WHERE user_id=$1',[user.id]);
       assert.deepEqual((await api('GET','/models')).json().modelIds,['deepseek-v4.1-flash']);
@@ -124,7 +124,7 @@ test('model catalog discovery, persistence and actual per-turn model selection',
       for (const retired of ['off','minimal']) {
         await db.query("UPDATE models SET options=options || $2::jsonb WHERE user_id=$1",[user.id,JSON.stringify({reasoning:retired!=='off',thinkingLevel:retired})]);
         const restored=(await api('GET','/models')).json();
-        assert.equal(restored.options.thinkingLevel,'high');
+        assert.equal(restored.options.thinkingLevel,'max');
         assert.equal(restored.options.reasoning,true);
         assert.equal(restored.options.contextWindow,64000);
         assert.equal((await api('PATCH','/models/thinking',{thinkingLevel:retired})).statusCode,400);
