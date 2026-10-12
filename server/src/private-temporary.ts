@@ -1,5 +1,5 @@
 import {mkdtempSync,writeFileSync} from 'node:fs';
-import {readdir,lstat,readFile,rm} from 'node:fs/promises';
+import {readdir,lstat,readFile,rm} from './guarded-fs.mjs';
 import {tmpdir} from 'node:os';
 import {join,resolve,relative,isAbsolute} from 'node:path';
 const marker='.zelos-owner.json';

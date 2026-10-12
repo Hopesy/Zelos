@@ -12,6 +12,7 @@ import { compileWorkspaceResources, readWorkspaceResources, resourceSource } fro
 import { SkillPackagesService } from './skill-packages.js';
 import { syncLocalSkills, skillPrompt } from './local-skills.js';
 import { sceneExecutionContext, type SceneContext } from './task-scenes.js';
+import { isolatedSubtask, type SubtaskScope } from './subtask-workspace.js';
 
 @Injectable()
 export class AgentResources {
@@ -49,12 +50,12 @@ export class AgentResources {
       ] },
     };
   }
-  async snapshot(task: { id: string; owner_id: string; workspace_id?: string | null }, runId: string, signal?: AbortSignal) {
+  async snapshot(task: SubtaskScope & { id: string; owner_id: string; workspace_id?: string | null }, runId: string, signal?: AbortSignal) {
     const workspace = await requireActiveWorkspace(this.db, task.owner_id, task.workspace_id);
     const desktop = workspace?.execution_target === "desktop";
     const raw = desktop
       ? await this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, workspaceId: task.workspace_id!, runId, tool: "workspace_resources", args: {}, deadline: Date.now() + 30000 }, signal)
-      : await this.workspaces.withFrozenFiles(task, () => readWorkspaceResources(path => workspacePath(taskWorkspaceRoot(this.config.dataDir, task), path), signal, this.config.localRuntime ? this.config.home : undefined));
+      : await this.workspaces.withFrozenFiles(task, () => readWorkspaceResources(path => workspacePath(taskWorkspaceRoot(this.config.dataDir, isolatedSubtask(task)?{...task,subtask_spec:null}:task), path), signal, this.config.localRuntime ? this.config.home : undefined));
     return compileWorkspaceResources(raw, desktop ? "desktop" : "cloud");
   }
 }

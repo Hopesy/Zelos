@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {constants} from 'node:fs';
-import {mkdir,open,lstat,realpath,readdir,readFile,rename,unlink,rmdir,chmod} from 'node:fs/promises';
+import {mkdir,open,lstat,realpath,readdir,readFile,rename,unlink,rmdir,chmod} from './guarded-fs.mjs';
 import {dirname,join,relative,resolve,isAbsolute,sep} from 'node:path';
 import {workspacePath} from './workspace.js';
 

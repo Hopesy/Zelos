@@ -14,6 +14,7 @@ const emit = defineEmits<{
   "update:modelValue": [value: string];
   dismissPreview: [];
   keydown: [event: KeyboardEvent];
+  composing: [value: boolean];
 }>();
 const input = ref<HTMLTextAreaElement | null>(null);
 const previewText = computed(() =>
@@ -52,6 +53,8 @@ defineExpose({ focus: () => input.value?.focus() });
         emit('dismissPreview');
         emit('update:modelValue', ($event.target as HTMLTextAreaElement).value);
       "
+      @compositionstart="emit('composing', true)"
+      @compositionend="emit('composing', false)"
       @keydown="
         emit('dismissPreview');
         emit('keydown', $event);

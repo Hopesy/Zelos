@@ -1,4 +1,4 @@
-import { access, lstat, mkdir, open, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
+import { access, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -31,6 +31,7 @@ import { contextRequest, searchWorkspaceContext, readWorkspaceContext } from '..
 import {FileCheckpoints} from '../file-checkpoints.js';
 import {LocalPlugins} from './plugins.js';
 import {executionIdentity,runtimeShellSchema} from '../execution-identity.js';
+import { prepareSubtaskWorkspace } from '../subtask-workspace.js';
 
 // Pin this helper to the same installed SDK as the tools: drive/file URL/@/Unicode
 // path semantics must be resolved on the execution OS, never on the cloud server.
@@ -39,7 +40,7 @@ const { resolveToCwd } = await import(pathToFileURL(join(sdkDist, "core/tools/pa
 const { detectSupportedImageMimeTypeFromFile } = await import(pathToFileURL(join(sdkDist, "utils/mime.js")).href);
 const sha = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const text = (value: unknown) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }], details: {} });
-export type LocalGrant = { id: string; root: string; name: string };
+export type LocalGrant = { id: string; root: string; name: string; parentRoot?: string };
 type Approval = (call: DeviceCall, grant: LocalGrant, signal: AbortSignal) => Promise<boolean>;
 type Receipt = { digest: string; status: string; result?: any; error?: { message: string; code: string } };
 
@@ -50,6 +51,19 @@ export class LocalExecutor {
   private mcpClosures = new Set<Promise<void>>();
   private active = new Map<string, { digest: string; controller: AbortController; result: Promise<Receipt> }>();
   private scheduler = new ToolScheduler();
+  private scopedSchedulers = new Map<string, { scheduler: ToolScheduler; pending: number }>();
+  private scopedRoots = new Map<string, Promise<string>>();
+  private async executionGrant(call: DeviceCall): Promise<LocalGrant | undefined> {
+    const grant=this.grants.get(call.workspaceId);
+    if(!grant || !call.subtaskInputs)return grant;
+    const key=JSON.stringify([grant.root,call.taskId,call.subtaskInputs]);
+    let prepared=this.scopedRoots.get(key);
+    if(!prepared){prepared=prepareSubtaskWorkspace(grant.root,call.taskId,call.subtaskInputs);this.scopedRoots.set(key,prepared);void prepared.catch(()=>this.scopedRoots.delete(key));}
+    const root=await prepared;
+    if(this.grants.get(grant.id)?.root!==grant.root)throw Error('本机目录授权已撤销');
+    return {...grant,root,parentRoot:grant.root};
+  }
+  private validGrant(grant:LocalGrant){return this.grants.get(grant.id)?.root===(grant.parentRoot||grant.root);}
   private versions = new Map<string, string>();
   private grants = new Map<string, LocalGrant>();
   private documents: LocalDocuments;
@@ -95,11 +109,11 @@ export class LocalExecutor {
       if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error('命令日志读取请求过多'); }
       try {
         if (call.deadline !== null && Date.now() >= call.deadline) throw Error('命令日志读取已过期');
-        const grant = this.grants.get(call.workspaceId); if (!grant) throw Error('本机目录授权已撤销');
+        const grant = await this.executionGrant(call); if (!grant) throw Error('本机目录授权已撤销');
         const root = await this.path(grant, '.');
         const result = await this.commandLogs.request(call, root, async () => {
           if (call.deadline !== null && Date.now() >= call.deadline) throw Error('命令日志读取已过期');
-          if (this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+          if (!this.validGrant(grant)) throw Error('本机目录授权已撤销');
           await this.path(grant, '.');
         });
         return { digest: signature, status: 'completed', result };
@@ -119,12 +133,12 @@ export class LocalExecutor {
       if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error("预览请求过多"); }
       try {
         if (call.deadline !== null && Date.now() >= call.deadline) throw Error("预览请求已过期");
-        const grant = this.grants.get(call.workspaceId); if (!grant) throw Error("本机目录授权已撤销");
+        const grant = await this.executionGrant(call); if (!grant) throw Error("本机目录授权已撤销");
         await this.path(grant, ".");
         if (call.tool === 'preview_snapshot' || call.tool === 'preview_resource') {
           const snapshots = new LocalSnapshots(this.stateDir), root = await this.path(grant, '.');
           const guard = async (path: string) => {
-            if (this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+            if (!this.validGrant(grant)) throw Error('本机目录授权已撤销');
             return this.path(grant, path, true);
           };
           if (call.tool === 'preview_snapshot') {
@@ -146,7 +160,7 @@ export class LocalExecutor {
       finally { this.previewReadCount--; }
     }
     if(['plugin_reply','plugin_close','plugin_poll'].includes(call.tool)){
-      const grant=this.grants.get(call.workspaceId);if(!grant)throw Error('Workspace authorization revoked');
+      const grant=await this.executionGrant(call);if(!grant)throw Error('Workspace authorization revoked');
       const controller=new AbortController(),result=(async()=>{
         try{return {digest:signature,status:'completed',result:await this.plugins.execute(call,await this.path(grant,'.'),controller.signal,update)};}
         catch(error:any){return {digest:signature,status:'failed',error:{code:'EXECUTION_UNCERTAIN',message:error.message}};}
@@ -182,7 +196,7 @@ export class LocalExecutor {
       try {
         if (call.deadline !== null && Date.now() >= call.deadline) controller.abort();
         controller.signal.throwIfAborted();
-        const grant = accountGrant || this.grants.get(call.workspaceId);
+        const grant = accountGrant || await this.executionGrant(call);
         if (!grant) throw Error("此工作空间尚未在本机授权或授权已撤销");
         await persist({ digest: signature, status: "started" });
         const result = await this.invoke(call, grant, controller.signal, update, () => { effectStarted = true; });
@@ -197,7 +211,12 @@ export class LocalExecutor {
     };
     // User context selection remains responsive during a long command. Its
     // reader checks versions and never mutates workspace files.
-    const pending = ['workspace_context','plugin_rpc'].includes(call.tool) ? operation() : this.scheduler.run(isReadOnlyTool(call.tool), operation);
+    const scoped=call.subtaskInputs ? this.scopedSchedulers.get(call.taskId)||{scheduler:new ToolScheduler(),pending:0}:undefined;
+    if(scoped){scoped.pending++;this.scopedSchedulers.set(call.taskId,scoped);}
+    const scheduled = () => scoped ? scoped.scheduler.run(isReadOnlyTool(call.tool),operation) : operation();
+    const pending = (['workspace_context','plugin_rpc'].includes(call.tool) ? scheduled() : this.scheduler.run(!!scoped||isReadOnlyTool(call.tool), scheduled)).finally(()=>{
+      if(scoped && --scoped.pending===0)this.scopedSchedulers.delete(call.taskId);
+    });
     this.active.set(call.id, { digest: signature, controller, result: pending });
     try { return await pending; } finally {
       this.active.delete(call.id);
@@ -208,6 +227,7 @@ export class LocalExecutor {
     if (root.toLowerCase() !== resolve(grant.root).toLowerCase()) throw Error("授权目录位置已变化，请重新选择目录");
     const rel = relative(root, path);
     if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel) || rel.includes(":")) throw Error("文件路径超出本机授权目录");
+    if(write && grant.parentRoot && (rel.split(sep)[0].toLowerCase()==='input'||rel==='subtask-inputs.json')) throw Error('子任务输入副本和来源记录只读');
     let current = root;
     for (const part of rel.split(sep).filter(Boolean)) {
       if (process.platform === "win32" && (/[. ]$/.test(part) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part))) throw Error("不支持该 Windows 文件路径");
@@ -234,6 +254,7 @@ export class LocalExecutor {
     }
     if (['mcp_request', 'mcp_auth', 'mcp_catalog'].includes(call.tool)) {
       const connection = mcpConnection.parse(args.connection), operation = mcpOperation.parse(args.operation);
+      if(call.subtaskInputs && connection.transport==='stdio' && connection.cwd) await this.path(grant,connection.cwd);
       if (typeof args.serverId !== "string" || !/^[a-f0-9-]{36}$/.test(args.serverId) || !Number.isInteger(args.version) || args.version < 1) throw Error("MCP 服务标识无效");
       if (!Number.isInteger(args.timeoutMs) || args.timeoutMs < 1000 || args.timeoutMs > 2147468647) throw Error("MCP 超时配置无效");
       if (call.tool === 'mcp_auth') {
@@ -257,7 +278,7 @@ export class LocalExecutor {
       const command = `MCP：${String(args.name).slice(0, 60)}\n${action}\n${connection.transport === "stdio" ? `启动程序：${connection.command}\n参数：${JSON.stringify(connection.args)}` : `地址：${connection.url}`}`;
       if (!await this.approve({ ...call, args: { command } }, grant, signal)) throw Error("用户拒绝本次 MCP 操作，不能绕过许可重试");
       signal.throwIfAborted();
-      if (!call.accountScope && this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
+      if (!call.accountScope && !this.validGrant(grant)) throw Error("本机目录授权已撤销");
       if (operation.action === "call") markEffect();
       try {
         const result = await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || ''])));
@@ -272,7 +293,7 @@ export class LocalExecutor {
       const input = contextRequest.parse(args);
       const scoped = async (path: string) => {
         signal.throwIfAborted();
-        if (this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+        if (!this.validGrant(grant)) throw Error('本机目录授权已撤销');
         return guard(path);
       };
       if (input.action === 'search') return searchWorkspaceContext(scoped, input.query, signal);
@@ -288,7 +309,7 @@ export class LocalExecutor {
       const parent = containing[0] || grant;
       const ancestry = { cwd: root, boundary: parent.root, resourceGuard: async (path: string) => {
         signal.throwIfAborted();
-        if (this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+        if (!this.validGrant(grant)) throw Error('本机目录授权已撤销');
         const authorized = [...this.grants.values()].find(candidate => {
           const rel = relative(resolve(candidate.root), resolve(path));
           return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel);
@@ -299,7 +320,7 @@ export class LocalExecutor {
         return checked;
       }, guard: async (path: string) => {
         signal.throwIfAborted();
-        if (this.grants.get(parent.id)?.root !== parent.root || this.grants.get(grant.id)?.root !== grant.root) throw Error('本机目录授权已撤销');
+        if (this.grants.get(parent.id)?.root !== parent.root || !this.validGrant(grant)) throw Error('本机目录授权已撤销');
         return this.path(parent, path);
       } };
       return readWorkspaceResources(path => guard(path), signal, this.options.userHome, ancestry, this.options.userAgentsHome);
@@ -359,7 +380,7 @@ export class LocalExecutor {
       const source = await snapshots.get(grant.id, root, relativePath(path), args.hash) ?? await bytes(path);
       if (source.length > 20 * 1024 * 1024 || sha(source) !== args.hash) throw Error("所选成果版本不可用，请重新登记文件");
       const result = await renderOfficePage(this.office, this.documents, { bytes: source, name: basename(path) }, args.page, signal, `preview:${grant.id}`);
-      if (this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
+      if (!this.validGrant(grant)) throw Error("本机目录授权已撤销");
       signal.throwIfAborted();
       return result;
     }
@@ -369,7 +390,7 @@ export class LocalExecutor {
       const schema = previewTool?.parameters || localDocumentTools.find(tool => tool.name === "render_artifact")!.parameters;
       if (!Boolean(Check(schema, args))) throw Error("预览工具参数不符合 schema");
       const previewGuard = async (path: string) => {
-        if (this.grants.get(grant.id)?.root !== grant.root) throw Error("本机目录授权已撤销");
+        if (!this.validGrant(grant)) throw Error("本机目录授权已撤销");
         return this.path(grant, path);
       };
       if (call.tool === "start_preview" || htmlRender) {
@@ -561,18 +582,16 @@ export class LocalExecutor {
       prepared.path = path;
       if (["write", "edit"].includes(call.tool) && relative(root, path).split(sep)[0]?.toLowerCase() === ".zelos-input") throw Error("任务输入副本只读");
     }
-    // Shell calls exclude other operations, so their task-scoped temporary
-    // environment cannot race another call. Logs remain local.
-    const oldTemp = [process.env.TMPDIR, process.env.TEMP, process.env.TMP];
-    let result: any;
-    try {
-      if (["bash", "powershell"].includes(call.tool)) {
-        await mkdir(logRoot, { recursive: true });
-        process.env.TMPDIR = process.env.TEMP = process.env.TMP = logRoot;
-      }
-      result = await tool.execute(call.id, prepared, signal, update as any, { cwd: root } as any);
-    } finally {
-      ["TMPDIR", "TEMP", "TMP"].forEach((key, index) => { if (oldTemp[index] === undefined) delete process.env[key]; else process.env[key] = oldTemp[index]; });
+    // Commands receive a per-process temp environment in LocalCommandLogs.
+    // Never mutate this worker's process.env while independent tasks overlap.
+    let result: any = await tool.execute(call.id, prepared, signal, update as any, { cwd: root } as any);
+    if (["bash", "powershell"].includes(call.tool) && result.details?.fullOutputPath) {
+      const source=result.details.fullOutputPath;
+      await mkdir(logRoot,{recursive:true});
+      const target=join(logRoot,basename(source));await copyFile(source,target);
+      result.details.fullOutputPath=target;
+      for(const block of result.content||[])if(block.type==='text')block.text=block.text.replaceAll(source,target);
+      if(result.structuredContent?.full_output_path)result.structuredContent.full_output_path=target;
     }
     if (readBytes) result.details = { ...result.details, zelosRead: readResultMetadata(readBytes, readImage, prepared) };
     if (call.tool === 'ls') result.details = { ...result.details, zelosEntries: entries };

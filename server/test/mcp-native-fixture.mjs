@@ -34,6 +34,7 @@ createInterface({ input: process.stdin }).on('line', line => {
     }
     if (name === 'inspect') result = { structuredContent: { pid: process.pid, count: ++count, inheritedProvider: !!process.env.AGENT_API_KEY, configured: !!process.env.MCP_CONFIGURED, cwd: process.cwd() } };
     else if (name === 'content' && args.kind === 'structured') result = { structuredContent: { value: 42 } };
+    else if (name === 'content' && args.kind === 'image-geometry') result = { content: [{ type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' }], structuredContent: { renderedRegion: { min: [-4, -9], max: [218, 306] }, width: 1600, height: 2263, warnings: ['font fallback'] } };
     else if (name === 'content' && args.kind === 'image') result = { content: [{ type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' }, { type: 'resource', resource: { uri: 'file:///fixture', text: 'embedded text' } }, { type: 'resource_link', name: 'report', uri: 'https://example.com/report' }] };
     else if (name === 'content' && args.kind === 'long') result = { content: [{ type: 'text', text: 'x'.repeat(100020) }] };
     else result = { content: [{ type: 'text', text: name }], ...(args.kind === 'error' ? { isError: true } : {}) };

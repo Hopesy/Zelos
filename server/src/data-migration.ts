@@ -1,4 +1,4 @@
-import { readFile, writeFile, readdir, lstat, cp } from 'node:fs/promises';
+import { readFile, writeFile, readdir, lstat, cp } from './guarded-fs.mjs';
 import { createHash } from 'node:crypto';
 import { join, relative, isAbsolute, resolve } from 'node:path';
 import { createRequire } from 'node:module';

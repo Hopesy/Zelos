@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, Post, Query, Req } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { lstat } from 'node:fs/promises';
+import { lstat } from './guarded-fs.mjs';
 import { z } from 'zod';
 import { Config } from './config.js';
 import { Database } from './database.js';

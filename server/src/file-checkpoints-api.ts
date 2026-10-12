@@ -1,5 +1,5 @@
 import {BadRequestException,Body,ConflictException,Controller,Get,Inject,Injectable,Param,Post,Req,type OnApplicationBootstrap,type OnModuleDestroy} from '@nestjs/common';
-import {randomUUID} from 'node:crypto';import {mkdir} from 'node:fs/promises';import {resolve} from 'node:path';import {z} from 'zod';
+import {randomUUID} from 'node:crypto';import {mkdir} from './guarded-fs.mjs';import {resolve} from 'node:path';import {z} from 'zod';
 import {Database} from './database.js';import {Config} from './config.js';import {TasksService} from './tasks.js';import {WorkspacesService} from './workspaces.js';import {DeviceExecution} from './device-execution.js';import {taskWorkspaceRoot} from './workspace-catalog.js';import {FileCheckpoints} from './file-checkpoints.js';import {requireActiveWorkspace} from './workspace-lifecycle.js';
 import {permissionDigest} from './tool-permissions.js';
 

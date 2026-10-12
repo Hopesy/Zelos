@@ -5,17 +5,20 @@
 ## 发布材料
 
 - `compose.cloud.yml`：独立的云端发布入口，单 app、PostgreSQL 17、Caddy HTTPS，已包含工具执行环境接入；数据和浏览器 profile 使用持久卷。
+- `compose.cloud.isolated.yml`：显式叠加到云端入口，应用移除 Docker socket，由独立执行服务接管全部执行；包含初始化、只读数据审计和健康检查。
 - 根目录 `compose.yaml`：从源码构建应用的独立入口，同样包含工具执行环境接入，自行配置 HTTPS 反向代理。两份配置按部署方式选用，无需叠加。
 - `deploy/cloud.env.example`：环境配置模板，复制到仓库之外的受限文件。不要提交实际密钥。
-- `scripts/cloud-preflight.mjs`：只读检查，默认校验配置；`--host` 另外检查当前 Docker 端点、rootless、cgroup 和镜像存在性。
+- `scripts/cloud-preflight.mjs`：只读检查，默认校验配置；`--isolated` 校验完整隔离配置的实际合并结果；`--host` 另外检查当前 Docker 端点、rootless、cgroup、镜像及隔离数据卷。
 - `Dockerfile` / `sandbox/Dockerfile`：应用镜像与执行镜像。发布后记录 registry 的不可变 `@sha256:` 摘要，不能填写开发标签。
 - `scripts/verify-production.mjs`：在隔离的本机 Docker 资源中验证生产镜像、数据库、工作目录和备份恢复。它不部署实际云主机。
 
-本次本地镜像标签是 `zelos-app:assistant-20261009` 和 `zelos-runtime:0.1.0`，不是已上传到镜像仓库的发布版本。Git push 不会自动执行本目录的部署。
+版本标签通过 GitHub Actions 构建和验证两类镜像及 Windows 安装包，全部通过后发布到 GHCR / GitHub Release。具体步骤见 [版本打包与发布](../docs/releases.md)。普通分支 push 不发布版本，也不自动部署或重启现有服务。
 
 ## 主机准备
 
 使用专用 Linux 用户及其 rootless Docker daemon。Compose 和应用启动的执行容器必须使用同一个 daemon，否则无法正确定位数据卷。不要复用存放其他业务的 Docker socket。
+
+正式 Compose 默认使用 `ZELOS_SANDBOX_RUNTIME=runsc`。需在该 daemon 注册 gVisor，并完成 [沙盒安全边界](../docs/sandbox-security.md) 中的主机和功能验收；缺少运行时会报错，不自动降级。完整隔离配置可移除 Web/API 的 Docker socket；宿主解析器隔离和磁盘硬配额仍有待进一步收敛，不能仅凭预检通过就开放任意不可信用户执行代码。
 
 rootless Docker 应通过用户级 systemd 服务开机启动，并启用 linger；资源配额需要 cgroup v2、systemd 及对应 controller delegation。80/443 的绑定还需要按主机策略配置 privileged-port 支持。具体设置遵循 [Docker rootless 文档](https://docs.docker.com/engine/security/rootless/tips/)；发行版差异见 [故障排查](https://docs.docker.com/engine/security/rootless/troubleshoot/)。
 
@@ -25,11 +28,13 @@ rootless Docker 应通过用户级 systemd 服务开机启动，并启用 linger
 
 ## 配置与启动
 
-1. 构建、验证、推送应用及 runtime 镜像；在目标 daemon 拉取四个指定摘要的镜像。保存应用版本、runtime 摘要和备份编号。
-2. 将模板复制为仓库外的 `cloud.env`，权限设为仅部署用户可读。数据库密码使用至少 24 位 URL-safe 随机字符串，`ENCRYPTION_KEY` 使用随机 32 字节的 Base64。保存加密密钥到独立的受控备份位置。
-3. 在仓库根目录执行以下命令。示例路径须替换为真实配置位置，当前 Docker client 必须指向该配置的专用 rootless socket。
+1. 下载对应 GitHub Release 的部署包与清单，核对 SHA-256 后解压。保存应用版本、清单和备份编号。部署包只包含使用成品镜像所需的配置、脚本和文档；源码构建文件仍在 Git 仓库中。
+2. 首次部署将模板复制为仓库外的 `cloud.env`，权限设为仅部署用户可读。数据库密码使用至少 24 位 URL-safe 随机字符串，`ENCRYPTION_KEY` 使用随机 32 字节的 Base64。保存加密密钥到独立的受控备份位置。升级沿用已有配置及密钥。
+3. 在解压目录执行以下命令。示例路径须替换为真实配置位置，当前 Docker client 必须指向该配置的专用 rootless socket。拉取成功后才更新镜像地址，拉取命令不会重启服务。
 
 ```sh
+export DOCKER_HOST=unix:///run/user/1000/docker.sock
+node scripts/pull-release.mjs release-manifest.json --env /secure/zelos/cloud.env
 node scripts/cloud-preflight.mjs /secure/zelos/cloud.env --host
 docker compose --env-file /secure/zelos/cloud.env -f compose.cloud.yml up -d db
 ```
@@ -45,6 +50,36 @@ docker compose --env-file /secure/zelos/cloud.env -f compose.cloud.yml ps
 检查 HTTPS、`/api/health`，并在登录后检查 `/api/assistant/health` 的 dispatcher、积压事件和失效租约。HTTP 健康不等于助手调度正常。桌面版通过既有服务连接设置或 `ZELOS_SERVER_URL=https://实际域名` 连接远端；不要用 `scripts/launch.mjs --desktop` 的本机开发服务冒充远端服务。
 
 并发数和环境容量控制同时运行的资源数量。超出容量的工作排队，不按累计 token、模型轮数或任务总时长截断。模型供应商自身的请求限制仍会如实报错。
+
+## 启用独立执行服务
+
+使用 Docker Compose 2.24.4 或更新版本，在同一部署目录将 `compose.cloud.isolated.yml` 叠加到 `compose.cloud.yml`。它通过 `!override` 替换应用挂载、通过 `!reset` 移除 socket 补充组；仅添加一个 broker 环境变量不足以完成隔离。发布包包含两份 Compose 文件。
+
+先在测试数据卷和正式 Linux 隔离主机完成业务验收，再安排生产维护窗口。旧部署迁移必须停止派发、等待任务完成，停止 app，并确认旧任务、插件、MCP 和浏览器容器均已停止；不要让旧路径和独立服务同时写入同一卷。保留备份及原部署配置。
+
+在原 `cloud.env` 补充两项配置：
+
+- `ZELOS_SANDBOX_BROKER_TOKEN`：独立随机令牌，用 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` 生成，不复用数据库密码或加密密钥。
+- `ZELOS_EXECUTION_DATA_VOLUME`：原 app 的 `/app/data` 所用卷的**实际名称**，例如原 Compose 项目生成的 `zelos_cloud-data`。通过原 app 的挂载信息核对；不要在迁移时创建空卷来替代它。首次全新部署才使用 `docker volume create <已选定的名称>` 创建空卷。卷必须是无 driver options 的普通 local named volume。
+
+保持原 Compose 项目名不变（必要时设置 `COMPOSE_PROJECT_NAME`），否则数据库和证书可能选中另一组卷。以下命令从部署包根目录执行：
+
+```sh
+export DOCKER_HOST=unix:///run/user/1000/docker.sock
+export COMPOSE_FILE=compose.cloud.yml:compose.cloud.isolated.yml
+node scripts/cloud-preflight.mjs /secure/zelos/cloud.env --isolated --host
+docker compose --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-init
+docker compose --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-audit
+docker compose --env-file /secure/zelos/cloud.env up -d execution
+docker compose --env-file /secure/zelos/cloud.env ps
+docker compose --env-file /secure/zelos/cloud.env up -d app edge
+```
+
+`execution-init` 仅将业务卷和 IPC 卷的根目录设置为 UID/GID 1000、权限 0700，不递归修改已有文件。`execution-audit` 以只读方式检查可供任务写入的目录，拒绝符号链接、硬链接和特殊文件；发现问题应先处理并重新审计，不会自动删除数据。扫描必须在写入者停止后进行，不能当作在线快照或解析器安全检查。
+
+执行服务没有网络接口、数据库连接配置或模型密钥，只接专用 Docker socket、业务卷和私有 IPC 卷。应用挂载 IPC 为只读；健康检查使用令牌访问私有 socket，并确认完整执行能力，日志不打印令牌。执行服务未就绪时 app 不会启动；启动后失联也不会降级到本机 Docker。预检会检查合并后的挂载、补充组、运行时和数据卷身份，避免 Compose 合并意外保留旧权限。
+
+完整模式启用后的升级继续使用两份 Compose 文件，并使用 `cloud-preflight --isolated --host`。回退前同样等待任务结束，先停止 app 和 execution，再恢复原配置与挂载；保留业务卷，不自动重放失败或状态不明的命令。
 
 ## 腾讯云邮件
 

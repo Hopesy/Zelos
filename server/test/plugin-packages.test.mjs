@@ -1,8 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm,cp} from 'node:fs/promises';import {join,resolve,relative,isAbsolute} from 'node:path';import {tmpdir} from 'node:os';import {randomUUID,createHash} from 'node:crypto';import {createServer} from 'node:http';import {spawn} from 'node:child_process';import {setTimeout as delay} from 'node:timers/promises';
 import {pluginFixture} from './plugin-fixture.mjs';
 import {fileURLToPath} from 'node:url';
-import {execFileSync} from 'node:child_process';
-if(process.platform==='win32'&&!process.env.PLUGIN_GIT_PROXY)try{const proxy=new URL(execFileSync('git',['config','--get','http.proxy'],{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore']}).trim());if(['127.0.0.1','localhost'].includes(proxy.hostname)){proxy.hostname='host.docker.internal';process.env.PLUGIN_GIT_PROXY=proxy.href;}}catch{}
 test('cloud and local installed extensions use actual SDK tools, inline UI, ownership and reload boundaries',{timeout:240000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-plugin-packages-')),requests=[];
  const remote=createServer(async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);requests.push(body);const results=body.messages.filter(message=>message.role==='tool'),name=results.length<2?(results.length?'finish_task':'fixture_tool'):null,args=results.length?{outcome:'completed',summary:'插件工具完成',checks:[{label:'实际结果',passed:true,evidence:'工具返回已写入文件'}]}:{text:'PLUGIN_SAVED',nested:true};

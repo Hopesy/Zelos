@@ -1,11 +1,12 @@
 import {Inject,Injectable,NotFoundException} from '@nestjs/common';
-import {mkdir,realpath} from 'node:fs/promises';import {resolve} from 'node:path';import {execFile} from 'node:child_process';import {promisify} from 'node:util';import {randomUUID,createHash} from 'node:crypto';
+import {mkdir,realpath} from './guarded-fs.mjs';import {resolve} from 'node:path';import {randomUUID,createHash} from 'node:crypto';
 import {Database} from './database.js';import {Config} from './config.js';import {WorkspacesService} from './workspaces.js';import {DeviceExecution} from './device-execution.js';import {taskWorkspaceRoot} from './workspace-catalog.js';import {PluginProcess,type PluginRequest} from './plugin-process.js';
 import {pluginFetch} from './plugin-fetch.js';
 import {sweepPrivateTemporary} from './private-temporary.js';
 import {AccountPackageStore,type PackageChange} from './plugin-account-store.js';
+import {sandboxIsolation} from './sandbox-policy.mjs';
+import {executionDocker,managedExecution} from './managed-execution.mjs';
 export {pluginSource} from './plugin-source.js';
-const exec=promisify(execFile);
 type Slot={key:string;owner:string;workspace:string;signature:string;process?:PluginProcess;request:PluginRequest;catalog:any;owners:Set<string>;busy:number;closing:boolean;close:()=>Promise<void>};
 export type PluginConnection={catalog:any;request:PluginRequest;signature:string;reload:()=>Promise<void>;stageReload:()=>Promise<PluginConnection>;activate:()=>Promise<void>;commit:()=>void;release:()=>Promise<void>};
 @Injectable()
@@ -17,7 +18,7 @@ export class PluginPackages {
   await sweepPrivateTemporary();
   await this.accounts.start();
   await this.db.query(`UPDATE workspace_catalog SET plugin_operation=plugin_operation||'{"status":"interrupted","error":"插件操作因服务重启中断；原已启用版本保留，请核对后重试"}'::jsonb WHERE plugin_operation->>'status'='running'`);
-  try{const result=await exec('docker',['ps','-aq','--filter','label=zelos.plugin='+this.namespace],{windowsHide:true,timeout:3000});const ids=result.stdout.trim().split(/\s+/).filter(id=>/^[a-f0-9]{12,64}$/.test(id));if(ids.length)await exec('docker',['rm','-f',...ids],{windowsHide:true,timeout:10000});}catch{}
+  try{const result=await executionDocker(['ps','-aq','--filter','label=zelos.plugin='+this.namespace],{windowsHide:true,timeout:3000});const ids=result.stdout.trim().split(/\s+/).filter(id=>/^[a-f0-9]{12,64}$/.test(id));if(ids.length)await executionDocker(['rm','-f',...ids],{windowsHide:true,timeout:10000});}catch{}
  }
  async onModuleDestroy(){await this.accounts.stop();await Promise.allSettled([...this.sessions.values()].map(slot=>slot.close()));}
  private directory(task:any){return resolve(this.config.dataDir,'plugins',task.owner_id,'_account');}
@@ -25,12 +26,13 @@ export class PluginPackages {
   const root=taskWorkspaceRoot(this.config.dataDir,task),directory=this.directory(task);await mkdir(root,{recursive:true});await mkdir(directory,{recursive:true});
   if(await realpath(root)!==root||await realpath(directory)!==directory)throw Error('插件目录不能是符号链接');
   const input=resolve(root,'input');await mkdir(input,{recursive:true});
-  const name='zelos-plugin-'+randomUUID(),mount=await this.workspaces.mount(root,'/work',install),storage=await this.workspaces.mount(directory,'/account-plugins',!install),inputs=await this.workspaces.mount(input,'/work/input',true);
+  if(install&&(!/^[a-f0-9-]{36}$/.test(task.id)||!/^[a-f0-9-]{36}$/.test(task.revision)))throw Error('插件安装版本无效');
+  const installRoot=install?resolve(directory,task.id,task.revision):directory;await mkdir(installRoot,{recursive:true});if(await realpath(installRoot)!==installRoot)throw Error('插件安装目录不能是链接');
+  const name='zelos-plugin-'+randomUUID(),mount=await this.workspaces.mount(root,'/work',install),storage=await this.workspaces.mount(installRoot,install?`/account-plugins/${task.id}/${task.revision}`:'/account-plugins',!install),inputs=await this.workspaces.mount(input,'/work/input',true);
   const personal=resolve(this.config.dataDir,'plugins',task.owner_id,'_personal');await mkdir(personal,{recursive:true});if(await realpath(personal)!==personal)throw Error('个人插件目录不能是符号链接');
   const inherited=install?[]:['--mount',await this.workspaces.mount(personal,'/personal-plugins',true)];
-  const network:string[]=[];if(install&&process.env.PLUGIN_GIT_PROXY){const proxy=new URL(process.env.PLUGIN_GIT_PROXY);if(!['http:','https:'].includes(proxy.protocol)||proxy.username||proxy.password)throw Error('插件安装代理需使用无内嵌凭据的 HTTP(S) 地址');network.push('-e','GIT_CONFIG_COUNT=1','-e','GIT_CONFIG_KEY_0=http.proxy','-e','GIT_CONFIG_VALUE_0='+proxy.href);}
-  return new PluginProcess('docker',['run','--rm','-i','--name',name,'--label','zelos.plugin='+this.namespace,'--network',install?'bridge':'none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','128','--memory','768m','--cpus','1',
-   '--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',mount,'--mount',storage,'--mount',inputs,...inherited,...network,'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0','/opt/zelos/plugin-worker.mjs'],undefined,undefined,async()=>{await exec('docker',['rm','-f',name],{windowsHide:true,timeout:10000}).catch(()=>{});});
+  return new PluginProcess('docker',['run','--rm','-i','--name',name,'--label','zelos.plugin='+this.namespace,...sandboxIsolation('plugin'),
+   '--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',mount,'--mount',storage,'--mount',inputs,...inherited,...(install?['-e','ZELOS_INSTALLER_NETWORK=1']:[]),'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0','/opt/zelos/plugin-worker.mjs'],undefined,undefined,async()=>{await executionDocker(['rm','-f',name],{windowsHide:true,timeout:10000}).catch(error=>{if(managedExecution())throw error;});},install);
  }
  private async legacyWorkspace(owner:string,id?:string){if(id&&!await this.db.one('SELECT id FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[id,owner]))throw new NotFoundException('工作空间不存在');}
  async list(owner:string,workspace?:string){await this.legacyWorkspace(owner,workspace);return this.accounts.list(owner);}

@@ -1,7 +1,7 @@
 import { Inject,Injectable,type OnApplicationBootstrap } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {storedThinkingLevel} from './session-model.js';
-import { open,mkdir,lstat } from 'node:fs/promises';
+import { open,mkdir,lstat } from './guarded-fs.mjs';
 import {resolve} from 'node:path';
 import {SessionManager,type AgentSession} from '@earendil-works/pi-coding-agent';
 import { Database,type Sql } from './database.js';

@@ -5,6 +5,7 @@ import { Database } from './database.js';
 import { logRedactor } from './log-redactor.js';
 import { Config } from './config.js';
 import { DeviceExecution, DeviceExecutionError } from './device-execution.js';
+import { isolatedSubtask, type SubtaskScope } from './subtask-workspace.js';
 
 export type CommandOutput = { channel: 'stdout' | 'stderr' | 'combined'; data: string };
 export type CommandOutputSink = (output: CommandOutput) => Promise<void>;
@@ -67,10 +68,10 @@ export class CommandLogs implements OnApplicationBootstrap {
     const id = key(taskId, runId, callId), row = await this.db.one('SELECT id,status,source FROM command_logs WHERE id=$1 AND task_id=$2', [id, taskId]);
     return row ? { url: `/tasks/${taskId}/command-logs/${id}`, status: row.status, source: row.source } : null;
   }
-  async attachLocal(task: { id: string; owner_id: string; workspace_id: string }, runId: string, callId: string, tool: string, args: unknown, secrets: string[],runtimeShell?:RuntimeShell) {
+  async attachLocal(task: SubtaskScope & { id: string; owner_id: string; workspace_id: string }, runId: string, callId: string, tool: string, args: unknown, secrets: string[],runtimeShell?:RuntimeShell) {
     const target = await this.devices.target(task.owner_id, task.workspace_id), id = key(task.id, runId, callId);
     const context = { owner: task.owner_id, workspace: task.workspace_id, device: target.device_id,
-      digest: executionIdentity({taskId:task.id,runId,workspaceId:task.workspace_id,tool,args,runtimeShell}), secrets };
+      digest: executionIdentity({taskId:task.id,runId,workspaceId:task.workspace_id,tool,args,runtimeShell,...(isolatedSubtask(task)?{subtaskInputs:task.subtask_spec?.inputFiles||[]}:{})}), secrets };
     await this.db.query("INSERT INTO command_logs(id,task_id,run_id,call_id,status,source,local_context) VALUES($1,$2,$3,$4,'local','desktop',$5) ON CONFLICT(id) DO NOTHING",
       [id, task.id, runId, callId, this.config.encrypt(JSON.stringify(context))]);
   }

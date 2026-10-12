@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Controller, Get, Post, Param, Query, Req, Res, Inject, Injectable } from '@nestjs/common';
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, writeFile, rm, open, rename } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm, open, rename } from './guarded-fs.mjs';
 import { join } from 'node:path';
 import { SessionManager, type FileEntry } from '@earendil-works/pi-coding-agent';
 import { z } from 'zod';

@@ -4,7 +4,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { Worker } from "node:worker_threads";
-import { lstat } from "node:fs/promises";
+import { lstat } from "./guarded-fs.mjs";
 import type { DocumentContent } from "./documents.js";
 @Injectable()
 export class OcrService {

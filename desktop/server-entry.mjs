@@ -1,6 +1,16 @@
 // Runs with the bundled Node runtime, never Electron's Node ABI.
 import './dist/bootstrap.js';
 import { createApp } from './dist/app.js';
+import releaseRuntime from './release-runtime.cjs';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+const serviceDirectory = dirname(fileURLToPath(import.meta.url));
+const release = releaseRuntime.loadRelease(serviceDirectory, JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version);
+if (release) {
+  process.env.SANDBOX_IMAGE = releaseRuntime.releaseImage(release, process.env.SANDBOX_IMAGE);
+  process.env.ZELOS_VERSION = release.version;
+}
 
 let app;
 let closing = false;
@@ -21,6 +31,14 @@ try {
     await app.listen(0, '127.0.0.1');
     const address = app.getHttpServer().address();
     process.send?.({ type: 'ready', port: address.port });
+    if (release && process.env.ZELOS_SMOKE_TEST !== '1') {
+      // Downloads belong to the local backend, not a desktop connected to a remote service.
+      // Ordinary chat and the window do not wait for the optional Docker environment.
+      void releaseRuntime.ensureRuntimeImage({ image: process.env.SANDBOX_IMAGE,
+        expectedSource: release.runtimeSource,
+        log: message => console.log(message),
+      }).catch(error => console.warn(`执行环境尚未就绪：${error.message}`));
+    }
   }
 } catch (error) {
   console.error(error);

@@ -1,4 +1,4 @@
-import { createReadStream } from "node:fs";
+import { createReadStream } from './guarded-fs.mjs';
 import { createInterface } from "node:readline";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { Database } from "./database.js";

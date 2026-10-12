@@ -4,7 +4,7 @@ import CloudWorkspaceMark from './CloudWorkspaceMark.vue';
 import {
   Workflow, ListTodo, SquareCheckBig, SquarePen, CalendarClock, Activity, ListTree, NotebookPen, CircleCheck, CircleX, CirclePause,
   Archive, ArchiveRestore, Cpu, RotateCcw,
-  Pin, PanelLeftClose, PanelRight, PanelRightOpen, PanelRightClose, Minimize2, Table,
+  Pin, PinOff, PanelLeftClose, PanelRight, PanelRightOpen, PanelRightClose, Minimize2, Table,
   GitBranch, GitCommitHorizontal, Bookmark, Layers, Wrench,
   MessageCircleQuestion,
   PanelsTopLeft,
@@ -110,7 +110,7 @@ const icons = {
   CloudWorkspace: CloudWorkspaceMark,
   Workflow, ListTodo, SquareCheckBig, SquarePen, CalendarClock, Activity, ListTree, NotebookPen, CircleCheck, CircleX, CirclePause,
   Archive, ArchiveRestore, Cpu, RotateCcw,
-  Pin, PanelLeftClose, PanelRight, PanelRightOpen, PanelRightClose, Minimize2, Table,
+  Pin, PinOff, PanelLeftClose, PanelRight, PanelRightOpen, PanelRightClose, Minimize2, Table,
   GitBranch, GitCommitHorizontal, Bookmark, Layers, Wrench,
   MessageCircleQuestion,
   PanelsTopLeft,

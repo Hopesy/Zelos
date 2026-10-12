@@ -1,8 +1,10 @@
 # Zelos
 
-Vue 工作空间 + NestJS/Fastify 单体后端，Pi SDK 嵌入同一个进程。前后端源码独立，生产部署只有一个业务应用，不需要额外 Agent Worker 或 Redis。
+Vue 工作空间 + NestJS/Fastify 单体后端，Pi SDK 嵌入同一个进程。前后端源码独立，生产部署只有一个业务应用，不需要额外 Agent Worker 或 Redis。正式云端部署中，Docker 容器就是 Zelos 的服务端和执行环境：任务、账号、模型配置、工作空间和沙箱都由云端服务负责；桌面端是连接服务的客户端壳，不是云端服务本身。
 
 Windows Electron 测试版：安装包位于 `release/`，执行 `npm run desktop:dist` 构建。双击启动内置服务，也支持连接云端；账号初始化、数据位置和测试方法见 [桌面版说明](desktop/README.md)。
+
+桌面端支持两种部署模式。云端模式只连接远端 Zelos 根地址，关闭桌面不会停止云端任务；内置模式在 PC 上启动同一套服务端和本机执行环境，数据保存在本机，不需要连接云端。两种模式的账号、任务、模型配置和工作空间彼此独立，切换不会自动迁移数据。
 
 已支持「云端 Agent 循环 + 本机工具执行」：桌面选择并授权本机目录，通过同一后端的 WSS 通道运行 Pi 原生文件、搜索和命令工具。执行位置、权限、断线恢复、成果传输和当前范围见 [本机执行器说明](web/docs/LOCAL-EXECUTOR.md)。
 
@@ -16,14 +18,14 @@ Windows 可双击根目录 `start.cmd`，选择桌面版（默认）或网页版
 
 启动器会等待服务就绪、复用已运行的开发服务，退出时只关闭本次启动的进程；启动日志位于 `~/.zelos/logs/launch-*.log`。已有打包版桌面窗口需先退出，再启动开发桌面。依赖缺失时，先运行 `npm ci` 和 `npm run setup`。
 
-`start.cmd` / `npm run launch` 会检查云端执行环境：Windows 上自动后台启动已安装的 Docker Desktop，通过源码指纹检查默认执行镜像；镜像缺失、没有源码标记或 `sandbox/` 内容改变时自动增量构建，未变化时复用。手动 `npm run sandbox:build` 使用同一源码标记。Docker 不随 Zelos 退出而关闭。引擎启动或镜像构建失败会明确显示原因，应用仍可使用本机目录工具；自定义 `SANDBOX_IMAGE` 需要预先准备。
+`start.cmd` / `npm run launch` 复用已有后端时不准备本机执行镜像。启动源码后端时检查镜像指纹，缺失或过期时提示显式运行 `npm run sandbox:build`，也可增加 `--build-runtime`，不再自动开始耗时编译。设置 `ZELOS_RELEASE_MANIFEST` 后按发布清单拉取固定摘要的镜像。Windows 可后台启动已安装的 Docker Desktop，Docker 不随 Zelos 退出而关闭。正式发版、CAD 依赖打包和部署步骤见 [版本打包与发布](docs/releases.md)。
 
 ```powershell
 npm run setup
 npm run dev
 ```
 
-打开 http://127.0.0.1:5173/ 。前端将 `/api` 代理到 3000 端口。开发环境的 PGlite 数据库和本机目录工具不依赖 Docker；云端代码执行、预览和文档转换需要 Docker。上面的 `npm run dev` 只启动前后端，需要自动准备执行环境时请使用 `npm run launch`。
+打开 http://127.0.0.1:5173/ 。前端将 `/api` 代理到 3000 端口。开发环境的 PGlite 数据库和本机目录工具不依赖 Docker；云端代码执行、预览和文档转换需要 Docker。上面的 `npm run dev` 只启动前后端；执行镜像通过发布清单拉取或显式开发构建准备。
 
 1. 点击左下角「登录」，首次运行会创建第一个账号；后续公开注册默认关闭。
 2. 在「设置 → 模型」填写接口协议、API 地址、模型 ID 和 API Key，保存后点击「测试连接」。支持 OpenAI Chat Completions、Responses 兼容接口与 Anthropic Messages。连接测试实际调用模型，通常最多 64 输出 token；Responses 最多 1024 token（包含推理），等待上限 90 秒，可能产生少量模型费用。

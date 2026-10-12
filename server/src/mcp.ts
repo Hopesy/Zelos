@@ -18,7 +18,7 @@ import {
 } from "@nestjs/common";
 import { randomUUID, createHash } from "node:crypto";
 import { join,posix } from "node:path";
-import {mkdir} from 'node:fs/promises';
+import {mkdir} from './guarded-fs.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {WorkspacesService} from './workspaces.js';
@@ -567,7 +567,9 @@ export class McpService implements OnModuleDestroy {
       let container:Parameters<McpRuntime['request']>[0]['container'];
       if(row.target==='cloud'&&connection.transport==='stdio'){
         const taskBound = connection.command === documentMcpCommand;
-        const root=row.workspace_id||taskBound?taskWorkspaceRoot(this.config.dataDir,{id:context.id,owner_id:owner,workspace_id:row.workspace_id}):join(this.config.dataDir,'connectors',owner,row.id);await mkdir(root,{recursive:true});
+        const scope=await this.db.one('SELECT parent_task_id,subtask_spec,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2',[context.id,owner]);
+        if(scope?.subtask_spec?.workspace==='isolated' && row.workspace_id!==scope.workspace_id)throw Error('独立子任务不能使用其他目录的连接器');
+        const root=row.workspace_id||taskBound?taskWorkspaceRoot(this.config.dataDir,{...scope,id:context.id,owner_id:owner,workspace_id:row.workspace_id}):join(this.config.dataDir,'connectors',owner,row.id);await mkdir(root,{recursive:true});
         const cwd=posix.resolve('/work',connection.cwd||'.');if(cwd!=='/work'&&!cwd.startsWith('/work/'))throw Error('云端 MCP 启动目录必须位于所选工作空间');
         const input=join(root,'input');await mkdir(input,{recursive:true});
         container={image:process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0',mounts:[await this.workspaces.mount(root,'/work',false),await this.workspaces.mount(input,'/work/input',true)],cwd,namespace:this.namespace()};
@@ -634,7 +636,8 @@ export class McpService implements OnModuleDestroy {
           code: operation.action === 'call' ? "EXECUTION_UNCERTAIN" : 'MCP_ERROR',
         });
       if (row.target === 'cloud' && connection.transport === 'stdio' && connection.command === documentMcpCommand && operation.action === 'call') {
-        const root = taskWorkspaceRoot(this.config.dataDir, { id: context.id, owner_id: owner, workspace_id: row.workspace_id });
+        const scope=await this.db.one('SELECT parent_task_id,subtask_spec FROM tasks WHERE id=$1 AND owner_id=$2',[context.id,owner]);
+        const root = taskWorkspaceRoot(this.config.dataDir, { ...scope,id: context.id, owner_id: owner, workspace_id: row.workspace_id });
         result = await saveDocumentImages(result, context.callId || id, relative => workspacePath(root, relative));
       }
       return redactMcp(result, connection, [accessToken || '']);

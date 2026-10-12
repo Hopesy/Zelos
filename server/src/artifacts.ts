@@ -15,7 +15,7 @@ import {
 } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream } from './guarded-fs.mjs';
 import {
   copyFile,
   lstat,
@@ -24,7 +24,7 @@ import {
   readFile,
   rm,
   writeFile,
-} from "node:fs/promises";
+} from "./guarded-fs.mjs";
 import { extname, resolve } from "node:path";
 import { z } from "zod";
 import { Public, type Request } from "./auth.js";
@@ -36,6 +36,7 @@ import { TasksService } from "./tasks.js";
 import { taskWorkspaceRoot } from "./workspace-catalog.js";
 import { workspacePath } from "./workspace.js";
 import { DeviceExecution } from "./device-execution.js";
+import { shareOrigin } from './share-origin.js';
 
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -57,26 +58,6 @@ function parsed<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
   if (!result.success) throw new BadRequestException("参数无效");
   return result.data;
-}
-function shareOrigin() {
-  try {
-    const url = new URL(process.env.PUBLIC_APP_URL || "");
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.pathname !== "/" ||
-      url.search ||
-      url.hash ||
-      /^(localhost|127\.|\[|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
-        url.hostname,
-      )
-    )
-      return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
 }
 
 @Injectable()

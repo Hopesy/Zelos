@@ -10,6 +10,7 @@ import executionModule from '../desktop/execution.cjs';
 import { officeInputs } from '../server/test/office-model.mjs';
 import officeRuntimeModule from '../desktop/office-runtime.cjs';
 import {verifyPi} from '../server/scripts/verify-pi.mjs';
+import releaseRuntime from '../server/release-runtime.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const exe = resolve(process.argv[2] || join(root, 'release', 'win-unpacked', 'Zelos.exe'));
@@ -97,6 +98,12 @@ try {
   const expected=await verifyPi(join(root,'server')),packaged=await verifyPi(service,{reference:expected.version});
   assert.equal(JSON.parse(await readFile(join(service,'pi-runtime.json'),'utf8')).version,packaged.version);
   checked('Packaged Pi SDK matches the source lockfile and all host adapter entry points');
+  if (process.env.ZELOS_RELEASE_MANIFEST) {
+    const expectedRelease = releaseRuntime.validateRelease(JSON.parse(await readFile(process.env.ZELOS_RELEASE_MANIFEST, 'utf8')));
+    const packagedRelease = releaseRuntime.loadRelease(service, JSON.parse(await readFile(join(service, 'package.json'), 'utf8')).version);
+    assert.deepEqual(packagedRelease, expectedRelease);
+    checked('Desktop release manifest matches the tested images and package version');
+  }
   const names = await readdir(service);
   assert.ok(!names.includes('.env') && !names.includes('data') && !names.includes('.encryption-key'));
   const bundled = spawnSync(join(resources, 'runtime', 'node.exe'), ['--input-type=module', '-e',
@@ -106,6 +113,13 @@ try {
   checked('Bundled Node, native canvas, Pi SDK and PGlite load without system dependencies');
   const pluginRoot=join(profile,'package-install');await mkdir(pluginRoot,{recursive:true});
   const pluginEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^(path|node_options|node_path)$/i.test(name)));pluginEnv.PATH=join(process.env.SystemRoot||'C:/Windows','System32');
+  const documents = spawnSync(join(resources, 'runtime', 'node.exe'), ['--input-type=module', '-'], {
+    cwd: service, encoding: 'utf8', windowsHide: true, timeout: 60000,
+    input: `const cadFixture = Buffer.from('${(await readFile(join(root, 'scripts/test/fixtures/release-probe.dwg'))).toString('base64')}', 'base64');\n` + await readFile(join(root, 'scripts/desktop-document-probe.mjs'), 'utf8'),
+    env: { ...pluginEnv, ZELOS_DOCUMENT_PROBE_ROOT: join(profile, 'document-connectors') },
+  });
+  assert.equal(documents.status, 0, documents.stderr); assert.match(documents.stdout, /packaged-documents-passed/);
+  checked('Packaged CAD converter reads a Unicode DWG without a system SDK; PDF and CAD MCP render real pages');
   const pluginCheck=spawnSync(join(resources,'runtime','node.exe'),['--input-type=module','-e',`
     import {PluginProcess} from './dist/plugin-process.js';
     const root=${JSON.stringify(pluginRoot)},worker=PluginProcess.local(root,true);

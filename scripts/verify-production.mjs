@@ -8,6 +8,7 @@ const suffix = randomUUID().slice(0, 8),
   network = `zelos-verify-${suffix}`;
 const appImage = process.env.VERIFY_APP_IMAGE || 'zelos-app:0.1.0';
 const runtimeImage = process.env.VERIFY_RUNTIME_IMAGE || 'zelos-runtime:0.1.0';
+const postgresImage = process.env.VERIFY_POSTGRES_IMAGE || 'postgres:17-bookworm';
 const database = `${network}-db`,
   application = `${network}-app`;
 const dataVolume = `${network}-data`,
@@ -52,7 +53,7 @@ async function wait(check, description) {
 const resources = [];
 try {
   await docker(["image", "inspect", appImage]);
-  await docker(["image", "inspect", "postgres:17-bookworm"]);
+  await docker(["image", "inspect", postgresImage]);
   await docker(["network", "create", network]);
   resources.push(["network", "rm", network]);
   for (const volume of [dataVolume, archiveVolume, restoredVolume]) {
@@ -86,7 +87,7 @@ try {
     "POSTGRES_USER=zelos",
     "-e",
     `POSTGRES_PASSWORD=${password}`,
-    "postgres:17-bookworm",
+    postgresImage,
   ]);
   resources.push(["rm", "-fv", database]);
   await wait(

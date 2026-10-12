@@ -26,6 +26,9 @@ test('CAD MCP opens and renders Unicode workspace/file paths without widening ro
   const documentId=opened.structuredContent.documentId;assert.ok(documentId);
   const image=await call('dwg.render_view',{documentId,target:{kind:'model'},format:'png',width:1200,height:900,background:'white'});
   assert.equal(image.isError,false);assert.ok(image.content.some(part=>part.type==='image'&&part.data.length>100));
+  const geometry=JSON.parse(image.content.find(part=>part.type==='text').text);
+  assert.deepEqual(geometry.renderedRegion,image.structuredContent.renderedRegion);
+  assert.ok(geometry.renderedRegion.min.length===2&&geometry.width===1200);
   const outside=await call('dwg.open_file',{rootUri:pathToFileURL(root).href,relativePath:'../outside.dwg'});
   assert.equal(outside.isError,true,'source root isolation remains enforced');
   await call('dwg.close_file',{documentId});

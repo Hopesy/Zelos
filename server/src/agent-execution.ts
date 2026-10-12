@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { lstat } from "node:fs/promises";
+import { lstat } from "./guarded-fs.mjs";
 import { Type } from "typebox";
 import {
   defineTool,

@@ -3,7 +3,7 @@ import {
   BadRequestException,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile } from "./guarded-fs.mjs";
 import { extname } from "node:path";
 import { Worker } from "node:worker_threads";
 

@@ -1,4 +1,4 @@
-import {mkdir,readFile,writeFile,realpath,cp,rm,lstat} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,realpath,cp,rm,lstat} from './guarded-fs.mjs';
 import {execFileSync} from 'node:child_process';
 import {resolve,relative,isAbsolute,basename,extname} from 'node:path';
 import {DefaultPackageManager,SettingsManager} from '@earendil-works/pi-coding-agent';
@@ -27,13 +27,21 @@ export async function packageLocalRoot(cwd,path){
 
 /** Explicit installer credentials live only for this operation. No workspace
  * npmrc or command settings are inherited, and secrets never enter argv. */
-export async function installPackage(message){
+export async function installPackage(message,proxy){
  const cwd=resolve(message.cwd),directory=resolve(message.directory),options=message.installation||{},settings=SettingsManager.inMemory(message.npmCommand?{npmCommand:message.npmCommand}:{});
  await mkdir(directory,{recursive:true});
  const saved={...process.env},previousCwd=process.cwd();let credentialFile,source=message.source,localSource;
  const secrets=[options.token,options.token&&Buffer.from(`${options.username||'oauth2'}:${options.token}`).toString('base64')].filter(Boolean);
  try{
   Object.assign(process.env,{HOME:directory,USERPROFILE:directory,npm_config_cache:resolve(directory,'cache'),npm_config_ignore_scripts:'true',npm_config_omit:'dev',GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:resolve(directory,'empty-gitconfig')});
+  if(proxy){
+   // With no container network, npm/Git use a loopback proxy whose pipe broker
+   // validates and pins public destinations. No Docker socket is exposed.
+   Object.assign(process.env,{HTTP_PROXY:proxy,HTTPS_PROXY:proxy,http_proxy:proxy,https_proxy:proxy,NO_PROXY:'',no_proxy:'',npm_config_proxy:proxy,npm_config_https_proxy:proxy,npm_config_noproxy:'',GIT_ALLOW_PROTOCOL:'https:http'});
+   const count=Number(process.env.GIT_CONFIG_COUNT||0);process.env.GIT_CONFIG_COUNT=String(count+2);
+   process.env[`GIT_CONFIG_KEY_${count}`]='http.proxy';process.env[`GIT_CONFIG_VALUE_${count}`]=proxy;
+   process.env[`GIT_CONFIG_KEY_${count+1}`]='http.noProxy';process.env[`GIT_CONFIG_VALUE_${count+1}`]='';
+  }
   if(process.platform==='win32'){
    const count=Number(process.env.GIT_CONFIG_COUNT||0);process.env.GIT_CONFIG_COUNT=String(count+1);process.env[`GIT_CONFIG_KEY_${count}`]='core.longpaths';process.env[`GIT_CONFIG_VALUE_${count}`]='true';
   }

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -27,7 +28,8 @@ test('actual Pi continues the original permitted call and preserves durable appr
   let mode = 'allow', requests = [], effects = [];
   const remote = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
-    requests.push(JSON.parse(raw));
+    const payload = JSON.parse(raw); if (answerTitleRequest(payload, res)) return;
+    requests.push(payload);
     const count = requests.filter(request => request.tools?.some(tool => tool.function.name === 'mcp__z_fixture__action')).length;
     let delta = { role: 'assistant', content: '处理完成' };
     const call = (name, args, id) => ({ role: 'assistant', tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });

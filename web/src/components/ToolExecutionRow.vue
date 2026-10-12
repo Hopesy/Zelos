@@ -3,7 +3,6 @@ import { computed, ref, inject, watch } from "vue";
 import {extensionDisplayKey} from '@/lib/extension-presentation';
 import AgentQuestion from './AgentQuestion.vue';
 import ToolResult from './ToolResult.vue';
-import AgentSubtasks from './AgentSubtasks.vue';
 import { toolApprovalContext } from '@/lib/tool-approval';
 import type { AgentToolView, Diagnostic } from "@/lib/agent-types";
 import { toolIcon, toolStatus } from '@/lib/agent-tools';
@@ -133,7 +132,7 @@ function display(value?: Diagnostic) {
     </button>
     <pre v-if="(tool.done?.presentation||tool.presentation)?.text && !expanded" class="plugin-tool-card">{{(tool.done?.presentation||tool.presentation)!.text}}</pre>
     <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
-    <AgentSubtasks v-if="tool.name==='delegate_tasks'&&approvalContext" :task-id="approvalContext.taskId.value" :call-id="tool.id.slice((tool.runId||'').length+1)" :running="running&&!tool.done" :read-only="approvalContext.subtaskReadOnly?.value??approvalContext.readOnly.value"/>
+    <button v-if="tool.name==='delegate_tasks' && approvalContext?.showSubtasks" type="button" class="subtasks-link" @click="approvalContext.showSubtasks"><Icon name="PanelRightOpen" :size="13" />查看子任务进度</button>
     <div
       :id="`tool-detail-${tool.id}`"
       class="tool-detail-collapse"
@@ -270,6 +269,7 @@ function display(value?: Diagnostic) {
 </template>
 <style scoped src="./ToolExecutionRow.css"></style>
 <style scoped>
+.subtasks-link { display:flex; align-items:center; gap:6px; padding:6px 12px 10px; font-size:11px; color:var(--wb-secondary); }.subtasks-link:hover { color:var(--wb-text); }
 .plugin-tool-card{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--font-mono,monospace);padding:8px 12px;margin:0}.self-framed{padding:0}
 .tool-children { margin: 0 10px 8px 22px; padding-left: 12px; border-left: 1px solid var(--wb-line); }
 .tool-children-toggle { display: flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--wb-secondary); font-size: 11px; }

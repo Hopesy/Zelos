@@ -1,7 +1,7 @@
 import { BadRequestException, Controller, Get, Inject, Injectable, Param, Query, Req, Res, ServiceUnavailableException } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile } from "./guarded-fs.mjs";
 import { extname, join } from "node:path";
 import { z } from "zod";
 import { Public, type Request } from "./auth.js";

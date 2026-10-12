@@ -2,7 +2,9 @@ import { activeFrameBlock, frameTool, type TimelineEntry, type MessageFrame } fr
 import type { AgentToolView } from './agent-types.ts';
 export type ReplySegment = { key: string; tools?: AgentToolView[]; frame?: MessageFrame; text?: string; notice?: boolean; custom?: string };
 export function toolNeedsAttention(tool: AgentToolView): boolean {
-  return !!(tool.awaitingApproval || tool.done?.error || tool.children?.some(toolNeedsAttention));
+  // A failed attempt is history. Only an outstanding decision needs to escape
+  // the collapsed process; the task's terminal error owns recovery actions.
+  return !!(tool.awaitingApproval || tool.children?.some(toolNeedsAttention));
 }
 export function replySegments(parts: TimelineEntry[], tools: Map<string, AgentToolView>, options: { hideThinking?: boolean; attentionOnly?: boolean; excludeAttention?: boolean } = {}) {
   const result: ReplySegment[] = [];
@@ -24,7 +26,7 @@ export function replySegments(parts: TimelineEntry[], tools: Map<string, AgentTo
       // This is a projection only: source frames, order and transcript remain intact.
       else if (!options.attentionOnly && !(options.hideThinking && block.type === 'thinking')) result.push({ key: frame.id + ':' + block.index, frame: { ...frame, activeBlockIndex: activeFrameBlock(frame), blocks: [block] } });
     }
-    if ((!frame.blocks.length && !options.hideThinking && !options.attentionOnly) || (!options.excludeAttention && (frame.incomplete || frame.truncated || frame.recovering))) result.push({ key: frame.id + ':notice', frame: { ...frame, blocks: [] }, notice: true });
+    if (!options.attentionOnly && ((!frame.blocks.length && !options.hideThinking) || frame.incomplete || frame.truncated || frame.recovering)) result.push({ key: frame.id + ':notice', frame: { ...frame, blocks: [] }, notice: true });
   }
   return result;
 }

@@ -27,15 +27,28 @@ test('task management persists owner-scoped names and reversible archives withou
     await writeFile(path,'retained artifact');
     await db.query("INSERT INTO files(id,owner_id,task_id,name,path,size,mime,kind) VALUES($1,$2,$3,'retained.txt',$4,17,'text/plain','artifact')",[fileId,owner,id,path]);
     await t.test('rename validation and cross-account access are enforced',async()=>{
-      for(const body of [{},{title:' '},{title:'x'.repeat(201)},{title:'ok',status:'running'},{archived:'true'}]) {
+      for(const body of [{},{title:' '},{title:'x'.repeat(201)},{title:'ok',status:'running'},{archived:'true'},{pinned:'true'}]) {
         assert.equal((await api('PATCH',`/tasks/${id}`,body)).statusCode,400);
       }
-      for(const body of [{title:'Wrong owner'},{archived:true}]) assert.equal((await api('PATCH',`/tasks/${id}`,body,otherCookie)).statusCode,404);
+      for(const body of [{title:'Wrong owner'},{archived:true},{pinned:true}]) assert.equal((await api('PATCH',`/tasks/${id}`,body,otherCookie)).statusCode,404);
       assert.equal((await api('DELETE',`/tasks/${id}`,undefined,otherCookie)).statusCode,404);
       assert.equal((await api('PATCH',`/tasks/${id}`,{title:'No auth'},'')).statusCode,401);
       const renamed=await api('PATCH',`/tasks/${id}`,{title:'  New task name  '});
       assert.equal(renamed.statusCode,200,renamed.body);assert.equal(renamed.json().title,'New task name');
       assert.equal(renamed.json().prompt,'Original prompt');assert.equal(renamed.json().output,'Saved answer');
+    });
+    await t.test('pin persists in list and detail, is idempotent, and unpin preserves execution and project order',async()=>{
+      const newer=randomUUID();
+      await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status) VALUES($1,$2,$3,'Newer','Newer','completed')",[newer,owner,workspace]);
+      const pin=await api('PATCH',`/tasks/${id}`,{pinned:true});
+      assert.equal(pin.statusCode,200,pin.body);assert.ok(pin.json().pinned_at);
+      assert.equal((await api('PATCH',`/tasks/${id}`,{pinned:true})).json().pinned_at,pin.json().pinned_at);
+      assert.equal((await api('GET','/tasks')).json()[0].id,id);
+      const detail=(await api('GET',`/tasks/${id}`)).json();
+      assert.equal(detail.pinned_at,pin.json().pinned_at);assert.equal(detail.status,'completed');assert.equal(detail.agent_state.tokens,42);
+      assert.equal((await db.one('SELECT pinned_at FROM workspace_catalog WHERE id=$1',[workspace])).pinned_at,null);
+      assert.equal((await api('PATCH',`/tasks/${id}`,{pinned:false})).json().pinned_at,null);
+      assert.equal((await api('GET','/tasks')).json()[0].id,newer);
     });
     await t.test('archive and restore preserve the conversation, artifacts and stable archive timestamp',async()=>{
       const response=await api('PATCH',`/tasks/${id}`,{archived:true});

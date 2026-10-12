@@ -1,4 +1,4 @@
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm} from './guarded-fs.mjs';
 import {tmpdir} from 'node:os';
 import {join,resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';

@@ -7,7 +7,7 @@ import { JsonRpcTransportHandler, ServerCallContext, validateVersion } from '@a2
 import { Public, type Request } from './auth.js';
 import { A2AAuth } from './a2a-auth.js';
 import { A2AService } from './a2a-service.js';
-import { createReadStream } from 'node:fs';
+import { createReadStream } from './guarded-fs.mjs';
 import { once } from 'node:events';
 
 @Controller()

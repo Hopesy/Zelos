@@ -12,6 +12,10 @@ import { consumeRunnerOutput } from './runner-output.js';
 import type { CommandOutputSink } from './command-logs.js';
 import { executionTimeoutMs } from './execution-timing.js';
 import { createRequire } from 'node:module';
+import { sandboxIsolation } from './sandbox-policy.mjs';
+import { SandboxBrokerClient } from './sandbox-broker-client.mjs';
+import { managedExecution } from './managed-execution.mjs';
+import type { Readable, Writable } from 'node:stream';
 const runtimeHome = createRequire(import.meta.url)('../runtime-home.cjs');
 const exec = promisify(execFile);
 export interface SandboxFile {
@@ -21,19 +25,24 @@ export interface SandboxFile {
 export interface SandboxStatus {
   available: boolean;
   image: string;
-  reason?: "docker-missing" | "docker-offline" | "image-missing";
+  reason?: "docker-missing" | "docker-offline" | "image-missing" | "broker-unavailable";
   message?: string;
   setupHint?: string;
 }
 @Injectable()
 export class SandboxService {
   private active = new Set<string>();
+  // Opt-in only. Existing desktop/cloud deployments retain their current path.
+  private readonly broker = process.env.ZELOS_SANDBOX_BROKER_SOCKET || managedExecution()
+    ? new SandboxBrokerClient(process.env.ZELOS_SANDBOX_BROKER_SOCKET, process.env.ZELOS_SANDBOX_BROKER_TOKEN) : undefined;
+  private brokerProcesses = new Set<ReturnType<SandboxBrokerClient['spawn']>>();
   private readonly image = process.env.SANDBOX_IMAGE || "zelos-runtime:0.1.0";
   private readonly namespace = createHash("sha256")
     .update(runtimeHome.layout().dataDir)
     .digest("hex")
     .slice(0, 20);
   async onApplicationBootstrap() {
+    if (this.broker) return;
     try {
       const output = await exec(
         "docker",
@@ -53,7 +62,15 @@ export class SandboxService {
       /* Docker is optional; status reports availability. */
     }
   }
-  async status(): Promise<SandboxStatus> {
+  async status(scope: 'transient' | 'workspace' = 'transient'): Promise<SandboxStatus> {
+    if (this.broker && (scope === 'transient' || managedExecution())) {
+      try {
+        const status = await this.broker.status() as SandboxStatus & { managed?: boolean };
+        if (managedExecution() && !status.managed) throw Error('执行服务尚未启用完整执行模式');
+        return status;
+      }
+      catch { return { available: false, image: this.image, reason: 'broker-unavailable', message: '独立执行服务暂不可用', setupHint: '请检查执行服务连接；不会切换到其他执行方式或重放任务' }; }
+    }
     try {
       await exec("docker", ["version", "--format", "{{.Server.Version}}"], {
         timeout: 3000, maxBuffer: 10000, windowsHide: true,
@@ -123,7 +140,7 @@ export class SandboxService {
     this.active.add(name);
     try {
       return await new Promise((resolve, reject) => {
-        const args = [
+        const args = this.broker ? [] : [
           "run",
           "--rm",
           "--interactive",
@@ -131,21 +148,7 @@ export class SandboxService {
           name,
           "--label",
           "zelos.runtime=" + this.namespace,
-          "--network",
-          "none",
-          "--read-only",
-          "--cap-drop",
-          "ALL",
-          "--security-opt",
-          "no-new-privileges",
-          "--pids-limit",
-          "128",
-          "--memory",
-          "768m",
-          "--memory-swap",
-          "768m",
-          "--cpus",
-          "1",
+          ...sandboxIsolation('transient'),
           "--ulimit",
           "nofile=256:256",
           "--tmpfs",
@@ -154,7 +157,9 @@ export class SandboxService {
           "/tmp:rw,size=192m,uid=1000,gid=1000,mode=1777",
           this.image,
         ];
-        const child = spawn("docker", args, {
+        const brokerChild = this.broker?.spawn();
+        if (brokerChild) this.brokerProcesses.add(brokerChild);
+        const child: { stdin: Writable; stdout: Readable; stderr: Readable; kill(): unknown; on(event: string, listener: (...args: any[]) => void): unknown } = brokerChild || spawn("docker", args, {
           stdio: ["pipe", "pipe", "pipe"],
           windowsHide: true,
         });
@@ -170,11 +175,12 @@ export class SandboxService {
           child.stdin.destroy();
           child.kill();
           child.stdout.destroy();
-          const cleanup = exec("docker", ["rm", "-f", name], {
+          const cleanup = brokerChild ? brokerChild.dispose().finally(() => this.brokerProcesses.delete(brokerChild)) : exec("docker", ["rm", "-f", name], {
             timeout: 10000,
             windowsHide: true,
           }).catch(() => {});
-          void Promise.allSettled([reading, cleanup]).then(() => {
+          void Promise.allSettled([reading, cleanup]).then(([, recovered]) => {
+              if (brokerChild && recovered.status === 'rejected') error = new ServiceUnavailableException('独立执行服务未确认容器回收，请检查服务状态；任务未自动重放');
               error ? reject(error) : resolve(result);
             });
         };
@@ -185,8 +191,8 @@ export class SandboxService {
           timeoutMs,
         );
         signal?.addEventListener("abort", abort, { once: true });
-        child.on("error", () =>
-          finish(new ServiceUnavailableException("无法启动隔离环境")),
+        child.on("error", (error: Error) =>
+          finish(new ServiceUnavailableException(brokerChild ? error.message : "无法启动隔离环境")),
         );
         child.stdin.on("error", () => {});
         child.stderr.on("data", (data) => {
@@ -263,6 +269,7 @@ export class SandboxService {
     }
   }
   async onApplicationShutdown() {
+    if (this.broker) { await Promise.allSettled([...this.brokerProcesses].map(child => child.dispose())); return; }
     await Promise.all(
       [...this.active].map((name) =>
         exec("docker", ["rm", "-f", name], {

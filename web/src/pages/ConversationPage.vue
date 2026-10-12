@@ -67,7 +67,7 @@ const contextBusy = ref(false);
 const listedTask = computed(() => zelos.tasks.find(item => item.id===task.value?.id));
 watch(listedTask, value => {
   if (task.value && value) {
-    task.value.title=value.title;task.value.archived_at=value.archived_at;
+    task.value.title=value.title;task.value.archived_at=value.archived_at;task.value.pinned_at=value.pinned_at;
     if ((value.conversation_view_id || null) !== (task.value.conversation_view_id || null)) void load(true);
   }
 }, {flush:'sync'});
@@ -93,7 +93,9 @@ const artifacts = useArtifacts(),
 const artifactState = computed(() =>
   artifacts.session(conversationId.value),
 );
-watch(()=>[conversationId.value,zelos.accountEpoch],()=>{recordsOpen.value=false;shareFile.value=null;});
+const subtaskProgress = ref({ total: 0, completed: 0, active: 0, waiting: 0 });
+const hasSubtasks = computed(() => !task.value?.readOnly && !!task.value?.events.some(event => event.type === 'subtask' || ['tool_start', 'tool_end'].includes(event.type) && event.data.name === 'delegate_tasks'));
+watch(()=>[conversationId.value,zelos.accountEpoch],()=>{recordsOpen.value=false;shareFile.value=null;subtaskProgress.value={total:0,completed:0,active:0,waiting:0};});
 const resourceErrors=computed(()=>{
   const latest=task.value?.events.filter(event=>event.type==='resources_ready').at(-1);
   return latest?.data?.diagnostics?.filter((item:any)=>item.severity!=='warning')||[];
@@ -170,6 +172,11 @@ async function restoreBranchDraft(append = false) {
 const cancelling = ref(false), resuming = ref(false);
 let resumeKey = crypto.randomUUID();
 let inputSubmission: { taskId: string; prompt: string; mode: 'steer' | 'followUp'; key: string; fileIds: string[]; choicesKey?: string } | undefined;
+let controlEpoch = 0;
+watch(() => [conversationId.value, zelos.accountEpoch], () => {
+  controlEpoch++; pending.value = false; cancelling.value = false; resuming.value = false;
+  inputSubmission = undefined; resumeKey = crypto.randomUUID();
+});
 let source: EventSource | undefined,
   generation = 0;
 let detailRequest: AbortController | undefined;
@@ -231,11 +238,12 @@ watch(() => [route.query.file, task.value?.id, task.value?.files, zelos.accountE
   const key = `${zelos.accountEpoch}:${current?.id}:${id}`;
   if (current?.id === conversationId.value && file && key !== requestedArtifact) { requestedArtifact = key; artifacts.open(current.id, file); }
 }, { flush: 'post' });
-const tools = computed(() => agentTools(task.value?.events || [], task.value?.agent_state ? [task.value.agent_state] : []));
+const tools = computed(() => agentTools(task.value?.events || [], task.value?.agent_state && ['running', 'waiting'].includes(task.value.status) ? [task.value.agent_state] : []));
 provide(toolApprovalContext, {
   taskId: computed(() => task.value?.id || ''),
   readOnly: computed(() => !!task.value?.readOnly || !!inactiveWorkspace.value || contextBusy.value || !canAnswer.value),
   subtaskReadOnly: computed(() => !!task.value?.readOnly || !!inactiveWorkspace.value || contextBusy.value),
+  showSubtasks: () => artifactPanel.value?.subtasks(),
   answered: () => { void load(true); },
 });
 const inlineApproval = computed(() => [...tools.value.values()].some(tool => tool.approval?.id === task.value?.agent_state?.question?.id));
@@ -424,6 +432,8 @@ async function send(
   }
   pending.value = true;
   let accepted = false;
+  const epoch = controlEpoch;
+  const stillCurrent = () => epoch === controlEpoch;
   const choicesKey = JSON.stringify(options?.resourceChoices || []);
   try {
     if (props.assistant) {
@@ -431,7 +441,7 @@ async function send(
       if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds) || inputSubmission.choicesKey !== choicesKey)
         inputSubmission = { taskId, prompt, mode: 'followUp', fileIds: [...fileIds], key: crypto.randomUUID(), choicesKey };
       await post('/assistant/messages', { prompt, fileIds, resourceChoices: options?.resourceChoices, idempotencyKey: inputSubmission.key, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel });
-      accepted = true; inputSubmission = undefined;
+      accepted = true; if (!stillCurrent()) return; inputSubmission = undefined;
       if (!running.value) await load(true);
     } else if (task.value.status === 'running') {
       if (options?.scene) throw Error('请等待当前执行结束后再切换场景');
@@ -440,37 +450,39 @@ async function send(
         inputSubmission = { taskId, prompt, mode, fileIds: [...fileIds], key: crypto.randomUUID(), choicesKey };
       await post(`/tasks/${taskId}/steer`, { prompt, mode, fileIds, resourceChoices: options?.resourceChoices, idempotencyKey: inputSubmission.key, extensionCommand: options?.extensionCommand });
       accepted = true;
+      if (!stillCurrent()) return;
       inputSubmission = undefined;
     } else {
       await post(`/tasks/${task.value.id}/messages`, {
         prompt, fileIds, resourceChoices: options?.resourceChoices, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel, extensionCommand: options?.extensionCommand, scene: options?.scene,
       });
       accepted = true;
+      if (!stillCurrent()) return;
       await load(true);
     }
   } catch (e) {
-    zelos.fail(e);
+    if (stillCurrent()) zelos.fail(e);
   } finally {
-    pending.value = false;
+    if (stillCurrent()) pending.value = false;
     done(accepted);
   }
 }
 async function cancel() {
   if (!task.value || cancelling.value || !canPause.value) return;
-  const id = task.value.id, current = generation;
+  const id = task.value.id, current = generation, epoch = controlEpoch;
   cancelling.value = true;
   try {
     await post(`/tasks/${id}/cancel`);
     if (current === generation && task.value?.id === id) await load(true);
   } catch (e) {
-    zelos.fail(e);
+    if (epoch === controlEpoch) zelos.fail(e);
   } finally {
-    cancelling.value = false;
+    if (epoch === controlEpoch) cancelling.value = false;
   }
 }
 async function resume() {
   if (!task.value || !canResume.value || pending.value || contextBusy.value || cancelling.value) return;
-  const id = task.value.id, current = generation, epoch = zelos.accountEpoch;
+  const id = task.value.id, current = generation, epoch = zelos.accountEpoch, controls = controlEpoch;
   pending.value = true;
   resuming.value = true;
   try {
@@ -480,8 +492,7 @@ async function resume() {
   } catch (e) {
     if (current === generation && epoch === zelos.accountEpoch && task.value?.id === id) zelos.fail(e);
   } finally {
-    resuming.value = false;
-    pending.value = false;
+    if (controls === controlEpoch) { resuming.value = false; pending.value = false; }
   }
 }
 async function copy(text: string) {
@@ -587,14 +598,15 @@ onBeforeUnmount(() => {
           ref="artifactToggle"
           type="button"
           class="icon-button artifact-toggle"
-          :title="`${artifactState.open ? '收起' : '展开'}成果面板 · Ctrl+Shift+B`"
-          :aria-label="`${artifactState.open ? '收起' : '展开'}成果面板`"
+          :title="`${artifactState.open ? '收起' : '展开'}${hasSubtasks ? '任务与成果' : '成果'}面板 · Ctrl+Shift+B`"
+          :aria-label="`${artifactState.open ? '收起' : '展开'}${hasSubtasks ? '任务与成果' : '成果'}面板`"
           :aria-expanded="artifactState.open"
           :aria-controls="`artifact-panel-${conversationId}`"
           :disabled="!task"
           @click="artifactPanel?.toggle()"
         >
           <Icon :name="artifactState.open ? 'PanelRightClose' : 'PanelRightOpen'" :size="18" />
+          <span v-if="hasSubtasks && subtaskProgress.total" class="subtask-count" :class="{ waiting: subtaskProgress.waiting }" :title="subtaskProgress.waiting ? '有子任务等待答复' : '已完成的子任务'">{{ subtaskProgress.completed }}/{{ subtaskProgress.total }}</span>
         </button>
       </header>
       <ConversationLoading v-if="loading" />
@@ -728,7 +740,7 @@ onBeforeUnmount(() => {
                 <Icon :name="resuming ? 'LoaderCircle' : 'Play'" :size="14" :class="{ 'resume-spinner': resuming }" />{{ resuming ? '正在继续…' : '继续执行' }}
               </button>
             </div>
-            <div v-else-if="task.error || resumable" class="inline-error" role="alert">
+            <div v-else-if="resumable || (task.error && !canPause)" class="inline-error" role="alert">
               {{ task.error || '任务尚未完成'
               }}<Button
                 v-if="canResume"
@@ -804,6 +816,10 @@ onBeforeUnmount(() => {
       ref="artifactPanel"
       :task-id="task.id"
       :read-only="task.readOnly"
+      :has-subtasks="hasSubtasks"
+      :running="running"
+      :subtask-revision="String(task.events.filter(event => event.type === 'subtask').at(-1)?.id || '') + ':' + task.status"
+      @subtask-progress="subtaskProgress = $event"
       @share="shareFile = $event"
       @attach="attach"
       @collapsed="focusArtifactToggle"
@@ -820,7 +836,8 @@ onBeforeUnmount(() => {
   </Modal>
 </template>
 <style scoped>
-.artifact-toggle { margin-left: 4px; flex: none; }
+.artifact-toggle { margin-left: 4px; flex: none; width:auto; gap:5px; padding-inline:7px; }
+.subtask-count { font-size:10px; color:var(--wb-tertiary); font-variant-numeric:tabular-nums; }.subtask-count.waiting { color:var(--wb-brand); }
 .artifact-toggle[aria-expanded="true"] { background: var(--wb-selected); color: var(--wb-text); }
 .artifact-toggle:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
 .assistant-welcome { padding: 9vh 0 6vh; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }.assistant-welcome h2 { font-size: 23px; font-weight: 550; letter-spacing: -.5px; }.assistant-welcome p { max-width: 360px; font-size: 13px; line-height: 1.8; color: var(--wb-tertiary); }

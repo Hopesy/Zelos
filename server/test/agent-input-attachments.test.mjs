@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -24,7 +25,8 @@ test('queued attachments reach the actual Pi provider with durable identity and 
   let respond = async () => ({ role: 'assistant', content: '处理完成' });
   const remote = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
-    const request = JSON.parse(raw); requests.push(request);
+    const request = JSON.parse(raw); if (answerTitleRequest(request, res)) return;
+    requests.push(request);
     const delta = await respond(request, res, requests.length);
     if (res.destroyed) return;
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });

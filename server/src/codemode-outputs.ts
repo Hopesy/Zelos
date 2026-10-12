@@ -1,5 +1,5 @@
 import {Inject,Injectable,NotFoundException} from '@nestjs/common';
-import {mkdir,lstat,readFile,writeFile,rename,copyFile,unlink,readdir,open} from 'node:fs/promises';
+import {mkdir,lstat,readFile,writeFile,rename,copyFile,unlink,readdir,open} from './guarded-fs.mjs';
 import {basename,dirname,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomUUID} from 'node:crypto';

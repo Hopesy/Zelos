@@ -1,6 +1,6 @@
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { parseCodemodeSource } from '@earendil-works/pi-codemode/source';
-import { lstat, readFile, unlink } from 'node:fs/promises';
+import { lstat, readFile, unlink } from './guarded-fs.mjs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 
@@ -35,7 +35,7 @@ export function desktopCodemode(tool: ToolDefinition, saveOutput: (text: string)
         if(durableOutput)replacement=await durableOutput(id,path);
         else if(stat.size<=20*1024*1024)replacement=await saveOutput(await readFile(path,'utf8'));
         else {
-          const {open}=await import('node:fs/promises'),handle=await open(path,'r'),decoder=new TextDecoder();const pages:string[]=[];
+          const {open}=await import('./guarded-fs.mjs'),handle=await open(path,'r'),decoder=new TextDecoder();const pages:string[]=[];
           try{let index=0;const buffer=Buffer.alloc(8*1024*1024);for(;;){const {bytesRead}=await handle.read(buffer);if(!bytesRead)break;pages.push(`第 ${++index} 部分：${await saveOutput(decoder.decode(buffer.subarray(0,bytesRead),{stream:true}))}`);}const tail=decoder.decode();if(tail)pages.push(await saveOutput(tail));}
           finally{await handle.close();}replacement=pages.join('\n');
         }

@@ -5,7 +5,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { randomUUID, createHash } from "node:crypto";
-import { mkdir, writeFile, rm, readFile, lstat } from "node:fs/promises";
+import { isolatedSubtask, subtaskDirectory } from './subtask-workspace.js';
+import { mkdir, writeFile, rm, readFile, lstat } from "./guarded-fs.mjs";
 import { resolve, basename } from "node:path";
 import { resourceAccess } from "./access.js";
 import { Database } from "./database.js";
@@ -55,11 +56,11 @@ export class FilesService {
       throw new BadRequestException(`文件不能超过 ${Math.floor(maxBytes/1024/1024)} MB`);
     if (options.projectId)
       await this.projects.get(owner, options.projectId, "write");
-    const task = options.taskId ? await this.db.one("SELECT id,owner_id,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2", [options.taskId, owner]) : null;
+    const task = options.taskId ? await this.db.one("SELECT id,owner_id,workspace_id,parent_task_id,subtask_spec FROM tasks WHERE id=$1 AND owner_id=$2", [options.taskId, owner]) : null;
     if (options.taskId && !task) throw new NotFoundException("任务不存在");
     const candidate = (options.relativePath || name).replaceAll("\\", "/");
     const relativePath = task && ["artifact", "workspace"].includes(options.kind || "") && candidate.length <= 240 && !candidate.split("/").some(p => !p || p === "." || p === ".." || /[:\x00-\x1f]/.test(p)) ? candidate : null;
-    const artifactKey = relativePath ? createHash("sha256").update(JSON.stringify([owner, task.workspace_id || task.id, relativePath])).digest("hex") : null;
+    const artifactKey = relativePath ? createHash("sha256").update(JSON.stringify([owner, task.workspace_id || task.id, isolatedSubtask(task)?`${subtaskDirectory(task.id)}/${relativePath}`:relativePath])).digest("hex") : null;
     const contentHash = createHash("sha256").update(buffer).digest("hex");
     const clean =
       basename(name.replaceAll("\\", "/"))
@@ -102,7 +103,8 @@ export class FilesService {
     const parsed = z.object({ path: z.string().min(1).max(240), name: z.string().min(1).max(180), size: z.number().int().min(0).max(128 * 1024 * 1024), hash: z.string().regex(/^[a-f0-9]{64}$/) }).parse(info);
     if (parsed.path.split(/[\\/]/).some(p => !p || p === "." || p === ".." || /[:\x00-\x1f]/.test(p))) throw new BadRequestException("本机成果路径无效");
     const target = await this.devices.target(task.owner_id, task.workspace_id);
-    const key = createHash("sha256").update(JSON.stringify([task.owner_id, task.workspace_id, parsed.path])).digest("hex");
+    const scopedPath=isolatedSubtask(task)?`${subtaskDirectory(task.id)}/${parsed.path}`:parsed.path;
+    const key = createHash("sha256").update(JSON.stringify([task.owner_id, task.workspace_id, scopedPath])).digest("hex");
     return this.db.transaction(async tx => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [task.owner_id]);
       // Deduplicate only the latest revision. Returning an older matching hash
@@ -146,15 +148,16 @@ export class FilesService {
   async location(owner: string, id: string) {
     const file = await this.get(owner, id);
     const result = { name: file.name, size: file.size, version: file.version, contentHash: file.content_hash, workspacePath: null as string | null };
-    if (file.device_id) return { ...result, deviceId: file.device_id, workspaceId: file.execution_workspace_id, relativePath: file.relative_path };
+    const task = file.task_id ? await this.db.one("SELECT id,owner_id,workspace_id,parent_task_id,subtask_spec FROM tasks WHERE id=$1", [file.task_id]) : undefined;
+    const prefix=task&&isolatedSubtask(task)?subtaskDirectory(task.id)+'/':'';
+    if (file.device_id) return { ...result, deviceId: file.device_id, workspaceId: file.execution_workspace_id, relativePath: prefix+file.relative_path };
     if (process.env.NODE_ENV !== "desktop" || !file.relative_path || !file.task_id) return result;
-    const task = await this.db.one("SELECT id,owner_id,workspace_id FROM tasks WHERE id=$1", [file.task_id]);
     if (!task) return result;
     try {
       const path = await workspacePath(taskWorkspaceRoot(this.config.dataDir, task), file.relative_path);
       const stat = await lstat(path);
       if (stat.isFile() && stat.size === file.size && createHash("sha256").update(await readFile(path)).digest("hex") === file.content_hash)
-        result.workspacePath = ["workspaces", task.owner_id, task.workspace_id || task.id, file.relative_path].join("/");
+        result.workspacePath = ["workspaces", task.owner_id, task.workspace_id || task.id, prefix+file.relative_path].join("/");
     } catch { /* Historical versions and removed workspace files use the saved snapshot. */ }
     return result;
   }

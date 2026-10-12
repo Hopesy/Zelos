@@ -10,6 +10,8 @@ import { parseWwwAuthenticate } from '@earendil-works/pi-mcp/oauth';
 import { mcpToolDigest } from './mcp-catalog.js';
 import { redactMcp,resolveMcpConnection } from './mcp-schema.js';
 import { resolveDocumentMcp } from './document-mcp-command.mjs';
+import { sandboxIsolation } from './sandbox-policy.mjs';
+import { executionProcess } from './managed-execution.mjs';
 
 let client, clientClosing, controller, configuration, dispatcher, guardedFetch, catalog;
 let catalogRevision = 0, initialized = false, closing = false;
@@ -43,12 +45,13 @@ async function connect(signal) {
   catalog = undefined;
   const { cwd, timeoutMs,container } = configuration;
   const connection = container ? configuration.connection : resolveDocumentMcp(configuration.connection, cwd);
+  const containerProcess = container ? executionProcess(['run','--rm','-i','--name',container.name,'--label','zelos.mcp='+container.namespace,...sandboxIsolation('mcp'),'--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777',...container.mounts.flatMap(mount=>['--mount',mount]),'--workdir',container.cwd,'--entrypoint','node',container.image,'/opt/zelos/mcp-command.mjs']) : undefined;
   const transport = connection.transport === "http"
     ? new StreamableHttpTransport({ url: connection.url, headers: connection.headers, fetch: guardedFetch, maxMessageBytes,
         authProvider: { token: async () => accessToken, onUnauthorized: async ({ response }) => { throw new McpAuthRequiredError(response); } } })
     : new StdioTransport({
-        command: container?'docker':connection.command,
-        args:container?['run','--rm','-i','--name',container.name,'--label','zelos.mcp='+container.namespace,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','128','--memory','768m','--cpus','1','--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777',...container.mounts.flatMap(mount=>['--mount',mount]),'--workdir',container.cwd,'--entrypoint','node',container.image,'/opt/zelos/mcp-command.mjs']:connection.args,
+        command: containerProcess?.command || connection.command,
+        args: containerProcess?.args || connection.args,
         cwd:container?undefined:connection.cwd?resolve(cwd,connection.cwd):cwd,
         env: container?process.env:{ ...process.env, ...connection.env }, inheritEnv: false,
         maxMessageBytes, closeTimeoutMs: 750,onStderr:chunk=>{transportLog=(transportLog+chunk).slice(-8000);if(activeRequest)send({type:'log',id:activeRequest,result:{level:'stderr',text:chunk.slice(-4000)}});},
@@ -185,8 +188,14 @@ process.on("message", async (message) => {
               result: { content: text ? [{ type: "text", text: text.slice(0, 4000) }] : [], details: { progress, total } },
             }),
           });
+          const modelContent = toLlmContent(raw);
+          // Image-only replies may carry their coordinates and warnings solely
+          // in structuredContent (e.g. CAD renderedRegion). PI's fallback only
+          // covers empty content, so preserve this evidence beside the image.
+          if (raw.structuredContent !== undefined && !modelContent.some(part => part.type === 'text' && part.text.trim()))
+            modelContent.push({ type: 'text', text: JSON.stringify(raw.structuredContent, null, 2) });
           let remaining = 100000, truncated = false;
-          const content = toLlmContent(raw).map((part) => {
+          const content = modelContent.map((part) => {
             if (part.type !== "text") return part;
             const text = part.text.slice(0, remaining);
             remaining -= text.length;

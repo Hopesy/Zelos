@@ -37,6 +37,7 @@ import { userCommand } from './agent-user-command.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { permissionDigest } from './tool-permissions.js';
 import type { Delegation } from './agent-subtasks.js';
+import { subtaskDirectory } from './subtask-workspace.js';
 import type {SessionEntryHost} from './extension-session-replacement.js';
 import { AssistantStore, isAssistantMain, requireOrdinaryConversation } from './assistant-store.js';
 import { conversationSnapshot } from './conversation-tree.js';
@@ -48,7 +49,7 @@ import { modelSecrets } from './model-headers.js';
 import { initialConversationTitle } from './session-title.js';
 
 const columns =
-  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,conversation_view_id,parent_task_id,parent_tool_call_id,kind,assistant_id,assistant_version";
+  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,pinned_at,conversation_view_id,parent_task_id,parent_tool_call_id,subtask_spec,kind,assistant_id,assistant_version";
 @Injectable()
 export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -121,7 +122,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           'archived_at',w.archived_at,'deleted_at',w.deleted_at
         ) END AS workspace
         FROM tasks LEFT JOIN workspace_catalog w ON w.id=tasks.workspace_id AND w.owner_id=tasks.owner_id
-        WHERE tasks.parent_task_id IS NULL AND tasks.kind='task' AND ${resourceAccess("tasks", "$1")} ORDER BY tasks.created DESC LIMIT 500`,
+        WHERE tasks.parent_task_id IS NULL AND tasks.kind='task' AND ${resourceAccess("tasks", "$1")} ORDER BY tasks.pinned_at DESC NULLS LAST,tasks.created DESC LIMIT 500`,
       [owner],
     );
   }
@@ -621,7 +622,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       return { ok: true };
     }));
   }
-  async update(owner: string, id: string, value: { title?: string; archived?: boolean }) {
+  async update(owner: string, id: string, value: { title?: string; archived?: boolean; pinned?: boolean }) {
     const current=await this.get(owner,id,true);requireOrdinaryConversation(current);
     return this.db.transaction(async tx=>{
     await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
@@ -635,8 +636,10 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       `UPDATE tasks SET title=COALESCE($3,title),title_source=CASE WHEN $3::text IS NULL THEN title_source ELSE 'manual' END,
        archived_at=CASE WHEN $4::boolean IS NULL THEN archived_at
          WHEN $4 THEN COALESCE(archived_at,now()) ELSE NULL END,
+       pinned_at=CASE WHEN $5::boolean IS NULL THEN pinned_at
+         WHEN $5 THEN COALESCE(pinned_at,now()) ELSE NULL END,
        updated=now() WHERE id=$1 AND owner_id=$2 RETURNING ${columns}`,
-      [id, owner, value.title ?? null, value.archived ?? null],
+      [id, owner, value.title ?? null, value.archived ?? null, value.pinned ?? null],
     )).rows[0];
     if (!task) throw new NotFoundException('任务不存在');
     return { ...task, readOnly: false };
@@ -685,7 +688,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.get(owner,id);
     return this.db.rows(`SELECT id,title,parent_tool_call_id,status,error,permission_mode,created,updated,
       left(output,1200) AS output,agent_state->'question' AS question,
-      agent_state->>'phase' AS phase,
+      agent_state->>'phase' AS phase,agent_state->'tools' AS tools,agent_state->'steps' AS steps,
       (SELECT COALESCE(sum(input_tokens+output_tokens+cache_tokens),0)::text FROM usage_entries WHERE resource_id=tasks.id AND kind='tokens') AS tokens
       FROM tasks WHERE parent_task_id=$1 ORDER BY created,subtask_index`, [id]);
   }
@@ -693,8 +696,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     const cancellation=new AbortController();
     signal=AbortSignal.any([signal,cancellation.signal]);
     if (parent.parent_task_id || !parent.workspace_id) throw Error('当前会话不能创建子任务');
-    if (request.mode === 'parallel' && parent.permission_mode !== 'plan' && request.tasks.some(task=>!task.readOnly))
-      throw Error('并行子任务必须全部设为 readOnly；修改工作空间请使用 sequential');
+    if (request.mode === 'parallel' && parent.permission_mode !== 'plan' && request.tasks.some(task=>!task.readOnly && task.workspace!=='isolated'))
+      throw Error('并行写入需要 workspace=isolated；共享目录写入请使用 sequential');
+    for (const spec of request.tasks) {
+      if (spec.inputFiles?.length && spec.workspace!=='isolated') throw Error('inputFiles 仅用于独立子任务目录');
+      for (const path of spec.inputFiles||[]) if (path.replaceAll('\\','/').split('/').some(part=>!part||part==='.'||part==='..'||/[:\x00-\x1f]/.test(part)) || path.replaceAll('\\','/').startsWith('.zelos-tasks/')) throw Error('子任务输入必须是父工作空间内的普通文件路径');
+    }
     signal.throwIfAborted();
     const children = await this.db.transaction(async tx=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[parent.owner_id]);
@@ -716,6 +723,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,spec.prompt,parent.model,parent.thinking_level,mode,
             JSON.stringify(parent.file_ids||[]),parent.id,callId,index,JSON.stringify({mode:request.mode,...spec}),parent.model_provider||null])).rows[0];
         await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,spec.prompt]);
+        await tx.query("UPDATE tasks SET agent_state=jsonb_build_object('resourceChoices',COALESCE((SELECT agent_state->'resourceChoices' FROM tasks WHERE id=$2),'[]'::jsonb)) WHERE id=$1",[id,parent.id]);
         await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask',$2),($3,'state',$4)",
           [parent.id,JSON.stringify({taskId:id,callId,title:spec.title,status:'queued'}),id,JSON.stringify({status:'queued'})]);
         rows.push(child);
@@ -751,7 +759,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       try {await done;} finally {signal.removeEventListener('abort',abort);this.active.delete(child.id);}
     };
     try {
-      // Model requests may overlap; each parallel child is strictly read-only.
+      // Parallel writes have distinct execution roots; shared roots remain read-only.
       // This is a worker count, not a model-turn/token/task-count budget.
       const results=await Promise.allSettled(Array.from({length:request.mode==='parallel'?Math.min(3,children.length):1},async()=>{
         try {while(next<children.length) {signal.throwIfAborted();await run(children[next++]);}}
@@ -760,9 +768,10 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       const failed=results.find(result=>result.status==='rejected');
       if(failed?.status==='rejected')throw failed.reason;
       signal.throwIfAborted();
-      return await this.db.rows(`SELECT id,title,status,error,output,agent_state->'checks' AS checks,
+      const resultsWithFiles = await this.db.rows(`SELECT id,title,status,error,output,subtask_spec,agent_state->'checks' AS checks,
         (SELECT jsonb_agg(jsonb_build_object('id',f.id,'name',f.name)) FROM files f WHERE f.task_id=tasks.id AND f.kind='artifact') AS files
         FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2 ORDER BY subtask_index`,[parent.id,callId]);
+      return resultsWithFiles.map(({subtask_spec,...child})=>({...child,...(subtask_spec?.workspace==='isolated'?{directory:subtaskDirectory(child.id)}:{})}));
     } finally {
       if(signal.aborted || this.closing) for(const child of children)await this.cancel(parent.owner_id,child.id);
     }

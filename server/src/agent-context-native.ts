@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { findPackageJSON } from 'node:module';
-import { copyFile, open } from 'node:fs/promises';
+import { copyFile, open } from './guarded-fs.mjs';
 import { constants } from 'node:fs';
 import { readSessionJsonl, sessionFileHash } from './session-jsonl.js';
 import { dirname, join } from 'node:path';

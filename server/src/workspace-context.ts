@@ -1,4 +1,4 @@
-import { lstat, open, readdir } from 'node:fs/promises';
+import { lstat, open, readdir } from './guarded-fs.mjs';
 import { basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';

@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
-import { readFile } from "node:fs/promises";
+import { readFile } from "./guarded-fs.mjs";
 import { ServicesService } from "./services.js";
 import { remoteJson, remoteRequest } from "./http.js";
 

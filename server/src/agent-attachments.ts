@@ -1,4 +1,4 @@
-import { copyFile } from 'node:fs/promises';
+import { copyFile } from './guarded-fs.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import type { FilesService } from './files.js';
 import type { DeviceExecution } from './device-execution.js';

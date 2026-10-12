@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, lstat } from "node:fs/promises";
+import { readFile, writeFile, mkdir, lstat } from "./guarded-fs.mjs";
 import { resolve, dirname } from "node:path";
 import { createBackup, inspectBackup, restoreBackup } from "./backup.js";
 import { runtimeConfiguration } from './bootstrap.js';

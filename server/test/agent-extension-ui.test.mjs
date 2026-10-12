@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -12,7 +13,8 @@ test('native extension prompts persist, resume, expire and bind to the current r
   let requests = [], handler = async () => {}, commandHandler = async () => {}, commandEnabled = true, completionSuffix = 'one';
   const remote = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
-    requests.push(JSON.parse(raw));
+    const payload = JSON.parse(raw); if (answerTitleRequest(payload, res)) return;
+    requests.push(payload);
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta: { role: 'assistant', content: '插件交互完成' }, finish_reason: 'stop' }], usage: { prompt_tokens: 40, completion_tokens: 10, total_tokens: 50 } })}\n\ndata: [DONE]\n\n`);
   });

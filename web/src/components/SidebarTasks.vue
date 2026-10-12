@@ -6,11 +6,16 @@ import { taskDirectories, type TaskDirectory as Group } from '@/lib/task-directo
 import { canUseWorkspace } from '@/lib/workspaces';
 import { statusLabel } from '@/lib/api';
 import WorkspaceDirectory from './workspaces/WorkspaceDirectory.vue';
+import TaskActions from './TaskActions.vue';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 const zelos = useZelos(), route = useRoute(), router = useRouter();
 const expanded = ref(new Set<string>()), paths = ref<Record<string, string>>({});
 const view = ref('active');
+const taskMenus = new Map<string, InstanceType<typeof TaskActions>>();
+function bindMenu(id:string, instance:unknown) {
+  if (instance) taskMenus.set(id,instance as InstanceType<typeof TaskActions>); else taskMenus.delete(id);
+}
 const groups = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,view.value));
 const archivedCount = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,'archived').length);
 const activeCount = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,'active').length);
@@ -61,11 +66,13 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
       <button v-if="canCreate(group)" class="directory-new" :aria-label="'在' + group.name + '中新建聊天'" title="新聊天" @click="create(group)"><Icon name="Plus" :size="13" /></button>
     </div>
     <div v-show="expanded.has(group.id)" :id="'directory-' + group.id" class="directory-tasks">
-      <div v-for="task in group.tasks" :key="task.id" class="directory-task-row" :class="{active:route.params.id===task.id}">
+      <div v-for="task in group.tasks" :key="task.id" class="directory-task-row" :class="{active:route.params.id===task.id}" @contextmenu.prevent="taskMenus.get(task.id)?.openMenu()">
         <RouterLink :to="'/task/' + task.id" class="side-task directory-task" :title="task.title">
           <span class="task-name">{{ task.title }}</span>
+          <Icon v-if="task.pinned_at" name="Pin" :size="11" class="task-pin" aria-label="已置顶" />
           <span v-if="task.status === 'running' || task.status === 'queued'" class="task-running" :class="{ queued: task.status === 'queued' }" :aria-label="statusLabel(task.status)" :title="statusLabel(task.status)" />
         </RouterLink>
+        <TaskActions :ref="instance=>bindMenu(task.id,instance)" :task="task" class="sidebar-session-actions" />
       </div>
     </div>
     <p v-if="expanded.has(group.id) && !group.tasks.length" class="directory-empty">暂无聊天记录</p>
@@ -92,9 +99,12 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 .directory-empty { padding:7px 12px 7px 40px; font-size:11px; color:var(--wb-tertiary); }
 .task-filter { display:grid; place-items:center; width:24px; height:24px; border-radius:5px; }.task-filter:hover,.task-filter[data-state="open"] { background:var(--wb-hover); color:var(--wb-text); }.task-list-empty { padding:5px 12px 12px; color:var(--wb-tertiary); font-size:11px; }.task-filter:focus-visible { outline:2px solid var(--wb-brand); outline-offset:1px; }
 .task-name { flex: 1; min-width: 0; }
+.task-pin { flex-shrink: 0; color: var(--wb-tertiary); }
+.sidebar-session-actions { opacity: 0; }
+.directory-task-row:hover .sidebar-session-actions,.directory-task-row:focus-within .sidebar-session-actions,.sidebar-session-actions:has([data-state="open"]) { opacity: 1; }
 .task-running { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--z-success); animation: task-breathe 1.8s ease-in-out infinite; }
 .task-running.queued { background: var(--wb-tertiary); animation: none; }
 @keyframes task-breathe { 50% { opacity: .35; } }
-@media (hover: none) { .directory-new { opacity: 1; } }
+@media (hover: none) { .directory-new,.sidebar-session-actions { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .directory-chevron { transition: none; } .task-running { animation: none; } }
 </style>

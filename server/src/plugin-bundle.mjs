@@ -1,4 +1,4 @@
-import {mkdir,readdir,readFile,writeFile,lstat,realpath} from 'node:fs/promises';
+import {mkdir,readdir,readFile,writeFile,lstat,realpath} from './guarded-fs.mjs';
 import {resolve,relative,dirname,basename,isAbsolute} from 'node:path';
 
 // Transfer source files, never platform-specific dependencies or credentials.

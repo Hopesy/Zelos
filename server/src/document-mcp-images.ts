@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from './guarded-fs.mjs';
 import { dirname } from 'node:path';
 
 /** Preserve the exact MCP image bytes for downstream crops, exports and audits. */

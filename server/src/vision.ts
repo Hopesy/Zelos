@@ -1,4 +1,4 @@
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile } from "./guarded-fs.mjs";
 import { imageSize } from "image-size";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 

@@ -4,6 +4,7 @@ export const router = createRouter({
   routes: [
     { path: "/workspaces", component: () => import("./pages/WorkspacesPage.vue") },
     { path: "/devices", redirect: "/workspaces" },
+    { path: "/share/conversation/:token", component: () => import("./pages/SharedConversationPage.vue") },
     { path: "/share/:token", component: () => import("./pages/SharedArtifactPage.vue") },
     {path:"/tools",component:()=>import("./pages/ToolsPage.vue")},
     { path: "/", component: () => import("./pages/HomePage.vue") },

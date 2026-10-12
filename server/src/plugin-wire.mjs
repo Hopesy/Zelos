@@ -3,6 +3,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 const chunkSize=192*1024;
+export const wireLimits=Object.freeze({maxMessageBytes:128*1024*1024,maxBufferedBytes:256*1024*1024,maxAttachments:8});
 /** Fail before publishing an event instead of silently dropping live values. */
 export function assertEventData(value){
  if(value===undefined)return;
@@ -17,6 +18,7 @@ export function assertEventData(value){
  * come from a peer. Length, order and digest are verified before JSON parsing. */
 function* wireFrames(value){
  const json=JSON.stringify(value);
+ if(Buffer.byteLength(json)>wireLimits.maxMessageBytes)throw Error('插件消息超过单次传输容量，请将大型内容保存为文件后传递路径；会话记录未截断');
  if(Buffer.byteLength(json)<=chunkSize){yield json;return;}
  const bytes=Buffer.from(json),id=randomUUID();yield JSON.stringify({wire:'start',id,length:bytes.length});
  for(let offset=0;offset<bytes.length;offset+=chunkSize)yield JSON.stringify({wire:'chunk',id,offset,data:bytes.subarray(offset,offset+chunkSize).toString('base64')});
@@ -25,13 +27,19 @@ function* wireFrames(value){
 export function sendWire(value,write){for(const frame of wireFrames(value))write(frame);}
 export async function sendWireAsync(value,write){for(const frame of wireFrames(value))await write(frame);}
 export class WireReceiver{
- constructor(directory){this.directory=directory;this.attachments=new Map();this.closed=false;}
+ constructor(directory,limits={}){
+  this.directory=directory;this.attachments=new Map();this.closed=false;this.limits={...wireLimits,...limits};
+  for(const key of Object.keys(wireLimits))if(!Number.isSafeInteger(this.limits[key])||this.limits[key]<1||this.limits[key]>wireLimits[key])throw Error('Invalid plugin transport limits');
+ }
  receive(message){
   if(!message?.wire)return message;
   if(this.closed)throw Error('插件消息接收器已关闭');
   if(!/^[a-f0-9-]{36}$/.test(message.id||''))throw Error('插件附件标识无效');
   if(message.wire==='start'){
    if(this.attachments.has(message.id)||!Number.isSafeInteger(message.length)||message.length<1)throw Error('插件附件声明无效');
+   const reserved=[...this.attachments.values()].reduce((sum,state)=>sum+state.length,0);
+   if(message.length>this.limits.maxMessageBytes||reserved+message.length>this.limits.maxBufferedBytes||this.attachments.size>=this.limits.maxAttachments)
+    throw Error('插件传输超出容量，已拒绝附件；会话记录未截断');
    if(!this.directory)this.directory=mkdtempSync(join(tmpdir(),'zelos-plugin-wire-'));
    mkdirSync(this.directory,{recursive:true,mode:0o700});
    const path=join(this.directory,message.id);this.attachments.set(message.id,{path,fd:openSync(path,'wx',0o600),length:message.length,size:0,hash:createHash('sha256')});return;

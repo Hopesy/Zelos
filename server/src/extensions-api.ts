@@ -12,7 +12,7 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
-import { createReadStream } from "node:fs";
+import { createReadStream } from './guarded-fs.mjs';
 import { extname } from "node:path";
 import { z } from "zod";
 import type { Request } from "./auth.js";

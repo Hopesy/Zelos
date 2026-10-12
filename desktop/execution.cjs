@@ -103,6 +103,8 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     for (const [name, value] of Object.entries(process.env)) if (/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|TMPDIR|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|PROGRAMDATA|HOME|LANG|LC_.+)$/i.test(name)) env[name] = value;
     env.NO_COLOR = '1';
     env.PI_CODING_AGENT_DIR = join(development ? staged : service, 'executor-tools');
+    const cad = join(env.PI_CODING_AGENT_DIR, 'cad', 'zelos-cad.exe');
+    if (existsSync(cad)) env.TERMINAL_CAD_CONVERTER = cad;
     env.PI_OFFLINE = '1';
     const stateDir = join(dataRoot, 'executor', registered.id); await mkdir(stateDir, { recursive: true });
     if (generation !== attempt) throw Error('本机连接已取消');

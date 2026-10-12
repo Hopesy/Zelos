@@ -11,6 +11,7 @@ import { runtimeSourceHash, runtimeSourceLabel, runtimeBuildArgs } from './runti
 import { prepareDesktopShell } from './prepare-desktop-shell.mjs';
 import runtimeHome from '../server/runtime-home.cjs';
 import { homedir } from 'node:os';
+import releaseRuntime from '../server/release-runtime.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const apiUrl = 'http://127.0.0.1:3000';
@@ -83,7 +84,9 @@ async function ready(url, kind) {
       return data.ok === true && data.service === 'Zelos';
     }
     const html = await response.text();
-    return html.includes('<title>Zelos') && html.includes('/@vite/client');
+    // A locally published container serves the built UI on the same address.
+    // Reuse it too, instead of treating its occupied port as a broken Vite server.
+    return html.includes('<title>Zelos') && (html.includes('/@vite/client') || /<script[^>]+src=["']\/assets\//.test(html));
   } catch { return false; }
 }
 
@@ -103,13 +106,19 @@ async function ensureService(name, port, url, kind, args, options) {
   throw Error(entry ? `${name} 启动超时，请查看 ${entry.logPath}` : `端口 ${port} 未提供可用的 Zelos 服务，请关闭占用它的程序后重试。`);
 }
 
-async function ensureCloudRuntime() {
+async function ensureCloudRuntime(buildFromSource = false) {
   const envFile = runtimeHome.layout().envFile;
   const settings = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
   const env = { ...process.env };
   for (const key of ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'])
     if (env[key] === undefined && settings[key] !== undefined) env[key] = settings[key];
-  const image = process.env.SANDBOX_IMAGE || settings.SANDBOX_IMAGE || 'zelos-runtime:0.1.0';
+  const manifestPath = process.env.ZELOS_RELEASE_MANIFEST;
+  const release = manifestPath ? releaseRuntime.validateRelease(JSON.parse(readFileSync(manifestPath, 'utf8')),
+    JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version) : null;
+  const configuredImage = process.env.SANDBOX_IMAGE || settings.SANDBOX_IMAGE;
+  const image = release ? releaseRuntime.releaseImage(release, configuredImage) : configuredImage || 'zelos-runtime:0.1.0';
+  process.env.SANDBOX_IMAGE = image;
+  if (release) process.env.ZELOS_VERSION = release.version;
   const docker = args => exec('docker', args, { env, windowsHide: true, timeout: 5000, maxBuffer: 16_384 });
   const engineReady = async () => {
     try { return Boolean((await docker(['version', '--format', '{{.Server.Version}}'])).stdout.trim()); }
@@ -141,6 +150,15 @@ async function ensureCloudRuntime() {
     }
     if (!ready) throw Error(stopping ? '启动已取消' : 'Docker 启动超时，请在 Docker Desktop 中检查引擎状态。');
   }
+  if (releaseRuntime.digestPattern.test(image)) {
+    await releaseRuntime.ensureRuntimeImage({ image,
+      expectedSource: release?.runtimeSource,
+      docker: async args => (await exec('docker', args, { env, windowsHide: true, timeout: args[0] === 'pull' ? 30 * 60000 : 15000, maxBuffer: 4 * 1024 * 1024 })).stdout,
+      log: console.log,
+    });
+    return;
+  }
+  if (release) throw Error('发布模式的执行镜像必须使用固定摘要');
   let available = false, labels = {};
   try {
     labels = JSON.parse((await docker(['image', 'inspect', image, '--format', '{{json .Config.Labels}}'])).stdout) || {};
@@ -149,6 +167,11 @@ async function ensureCloudRuntime() {
   if (image !== 'zelos-runtime:0.1.0' && !available) throw Error(`配置的执行镜像 ${image} 不可用，请先准备该镜像。`);
   const sourceHash = image === 'zelos-runtime:0.1.0' ? await runtimeSourceHash() : null;
   if (sourceHash && (!available || labels[runtimeSourceLabel] !== sourceHash)) {
+    if (!buildFromSource) {
+      // Do not let a new source backend execute against an incompatible old image.
+      process.env.SANDBOX_IMAGE = `zelos-runtime:source-${sourceHash}`;
+      throw Error('开发执行镜像缺失或与源码不一致，请执行 npm run sandbox:build；也可使用 --build-runtime 显式构建。');
+    }
     console.log(available ? '执行镜像需要更新，正在按当前源码增量构建…' : '首次启动：构建云端执行镜像，下载依赖可能需要几分钟…');
     const build = start('sandbox', 'docker', runtimeBuildArgs(image, sourceHash), { env });
     const notice = setInterval(() => console.log(`正在准备云端执行镜像；进度见 ${build.logPath}`), 15_000);
@@ -239,9 +262,12 @@ async function desktop() {
 }
 
 async function main() {
-  const argument = process.argv[2];
+  const args = process.argv.slice(2), buildFromSource = args.includes('--build-runtime');
+  const modes = args.filter(value => value !== '--build-runtime');
+  if (modes.length > 1 || args.filter(value => value === '--build-runtime').length > 1) throw Error('启动参数重复');
+  const argument = modes[0];
   if (['--help', '-h'].includes(argument)) {
-    console.log('交互启动：npm run launch 或双击 start.cmd\n直接启动：npm run launch -- --desktop / --web');
+    console.log('交互启动：npm run launch 或双击 start.cmd\n直接启动：npm run launch -- --desktop / --web\n开发构建：增加 --build-runtime；发布镜像由 ZELOS_RELEASE_MANIFEST 指定并按摘要拉取');
     return;
   }
   if (argument && !['--desktop', '--web'].includes(argument)) throw Error('可用参数：--desktop、--web、--help');
@@ -255,7 +281,7 @@ async function main() {
   const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
   console.log(`\n运行目录：${configuration.home}\n账号与任务：${configuration.dataDir}`);
   await ensureSearchTools();
-  await ensureCloudRuntime().catch(error => {
+  if (buildFromSource || !await ready(`${apiUrl}/api/health`, 'server')) await ensureCloudRuntime(buildFromSource).catch(error => {
     if (stopping) throw error;
     console.warn(`云端执行环境未就绪：${error.message}`);
     console.warn('应用将继续启动；云端代码执行暂不可用，本机目录工具仍可使用。');

@@ -1,4 +1,4 @@
-import { lstat } from "node:fs/promises";
+import { lstat } from "./guarded-fs.mjs";
 import { resolve, relative, sep } from "node:path";
 /** All exposed tools resolve beneath one task directory. No built-in shell or extension loading. */
 export async function workspacePath(root: string, input: string) {

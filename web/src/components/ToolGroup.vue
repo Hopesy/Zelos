@@ -7,7 +7,7 @@ import { toolNeedsAttention } from '@/lib/reply-content';
 const props = defineProps<{ tools: AgentToolView[]; running: boolean }>();
 const expanded = ref(false), inspected = ref(new Set<string>());
 const needsAttention = (tool: AgentToolView) => toolNeedsAttention(tool) || tool.children?.some(child => !child.done && props.running);
-const completed = computed(() => props.tools.filter(tool => tool.done && !needsAttention(tool)));
+const completed = computed(() => props.tools.filter(tool => (tool.done || !props.running) && !needsAttention(tool)));
 const summary = computed(() => {
   const types = new Map<string, { name: string; label: string; count: number }>();
   for (const tool of completed.value) {
@@ -17,7 +17,7 @@ const summary = computed(() => {
   }
   return [...types.values()];
 });
-const summaryLabel = computed(() => `已完成 ${completed.value.length} 项工具调用：` + summary.value.map(tool => tool.label + (tool.count > 1 ? ` × ${tool.count}` : '')).join('、'));
+const summaryLabel = computed(() => `${completed.value.length} 项工具调用` + (completed.value.some(tool => tool.done?.error) ? '（包含失败记录）' : '') + '：' + summary.value.map(tool => tool.label + (tool.count > 1 ? ` × ${tool.count}` : '')).join('、'));
 function inspect(event: MouseEvent, id: string) {
   const target = event.target as HTMLElement;
   const row = target.closest('.tool-row');
@@ -35,7 +35,7 @@ function inspect(event: MouseEvent, id: string) {
       </span>
       <small v-if="summary.length > 1">{{ completed.length }} 项</small><Icon name="ChevronRight" :size="12" :class="{ rotated: expanded }" />
     </button>
-    <div v-for="tool in tools" :key="tool.id" v-show="expanded || !tool.done || needsAttention(tool) || inspected.has(tool.id)" @click="inspect($event, tool.id)">
+    <div v-for="tool in tools" :key="tool.id" v-show="expanded || (!tool.done && running) || needsAttention(tool) || inspected.has(tool.id)" @click="inspect($event, tool.id)">
       <ToolExecutionRow :tool="tool" :running="running" />
     </div>
   </div>

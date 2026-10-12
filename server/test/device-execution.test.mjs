@@ -19,7 +19,10 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
   let modelCalls = 0, toolNames = [], skillRequests = [], renderRequests = [], resourceRequests = [], imageRequests = [], skillGate, releaseSkill;
   const model = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
-    const body = JSON.parse(raw); modelCalls++; toolNames = body.tools.map(t => t.function.name);
+    const body = JSON.parse(raw);
+    // Title/summary requests intentionally have no tool catalog.
+    if(!body.tools){res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',content:'本机验收'},finish_reason:'stop'}]})}\n\ndata: [DONE]\n\n`);return;}
+    modelCalls++; toolNames = body.tools.map(t => t.function.name);
     const called = body.messages.flatMap(m => m.tool_calls || []).map(c => c.function.name);
     const allText = JSON.stringify(body.messages);
     const imageTask = allText.includes('视觉附件验收'); if (imageTask) imageRequests.push(body);
@@ -345,7 +348,8 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       assert.ok(!inputs.some(text => text.includes('Manual-updated-84')));
       await api('PATCH', '/skill-packages/' + installed.data.id, { enabled: false });
       const { SkillPackagesService } = await import('../dist/skill-packages.js');
-      assert.equal((await app.get(SkillPackagesService).forTask(user.data.id, join(dir, 'disabled-snapshot'), randomUUID())).skills.length, 0);
+      const remaining=(await app.get(SkillPackagesService).forTask(user.data.id, join(dir, 'disabled-snapshot'), randomUUID())).skills;
+      assert.ok(!remaining.some(skill=>['local-review','manual-review'].includes(skill.name)),'disabled user packages must be absent; scenario skills remain available');
     });
     await t.test('revoked directory grants do not fall back to a cloud path', async () => {
       const freshPreview = { id: randomUUID(), taskId: task.id, runId: 'revoke-preview', workspaceId, tool: 'start_preview', args: { path: 'site' } };

@@ -5,7 +5,7 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { randomUUID, createHash } from "node:crypto";
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from './guarded-fs.mjs';
 import { join } from 'node:path';
 import { Config } from './config.js';
 import { projectAccess } from "./access.js";

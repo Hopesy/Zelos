@@ -13,7 +13,7 @@ import {
   rename,
   stat,
   unlink,
-} from "node:fs/promises";
+} from "./guarded-fs.mjs";
 import { basename, resolve } from "node:path";
 import { Config } from "./config.js";
 import { resourceAccess } from "./access.js";

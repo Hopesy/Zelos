@@ -1,4 +1,4 @@
-import { readFile, lstat } from "node:fs/promises";
+import { readFile, lstat } from "./guarded-fs.mjs";
 
 export function redactDiagnosticText(text: string, secrets: string[] = []) {
   for (const secret of secrets.filter(Boolean)) text = text.replaceAll(secret, '[REDACTED]');

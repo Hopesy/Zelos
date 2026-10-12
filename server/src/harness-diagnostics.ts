@@ -1,5 +1,5 @@
 import type {AgentSession} from '@earendil-works/pi-coding-agent';
-import {readFile} from 'node:fs/promises';
+import {readFile} from './guarded-fs.mjs';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 const sdkDirectory=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));

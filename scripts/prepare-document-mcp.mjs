@@ -18,9 +18,13 @@ await new Promise((done, reject) => {
     env: { ...process.env, DWG_MCP_CACHE_DIR: join(packageRoot, '.native') },
   });
   let error = ''; child.stderr.on('data', value => { error += value; process.stderr.write(value); });
-  const timer = setTimeout(() => { child.kill(); reject(Error('CAD 连接器下载超时，请重试')); }, 180000);
-  child.once('error', value => { clearTimeout(timer); reject(value); });
-  child.once('exit', code => { clearTimeout(timer); code === 0 ? done() : reject(Error(error || `CAD 连接器准备失败：${code}`)); });
+  // The release archive can take several minutes on a fresh Docker build.
+  // This bounds provisioning only; it is unrelated to Agent execution limits.
+  const notice = setInterval(() => process.stderr.write('正在下载并准备 CAD 连接器…\n'), 30000);
+  const clear = () => { clearTimeout(timer); clearInterval(notice); };
+  const timer = setTimeout(() => { child.kill(); clear(); reject(Error('CAD 连接器下载超时，请检查 GitHub 连接后重试')); }, 15 * 60000);
+  child.once('error', value => { clear(); reject(value); });
+  child.once('exit', code => { clear(); code === 0 ? done() : reject(Error(error || `CAD 连接器准备失败：${code}`)); });
 });
 // v0.2.3's Windows worker imports libiconv-2.dll but the release omits it.
 // Ship a pinned UCRT library beside the worker, without depending on host Git.

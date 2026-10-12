@@ -16,6 +16,7 @@ import {sendWire,WireReceiver,assertEventData} from './plugin-wire.mjs';
 import {pluginCapabilities} from './plugin-capabilities-worker.mjs';
 import {installPackage,packageLocalRoot} from './plugin-install-worker.mjs';
 import {trackMutation} from './plugin-mutations.mjs';
+import {networkProxy} from './network-proxy.mjs';
 // The loader is internal in Pi 1.0.2. Resolve it against the pinned installed
 // SDK, exactly as the native tool path adapter does, never a second SDK copy.
 const sdkDirectory=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
@@ -24,6 +25,7 @@ const {loadPromptTemplates}=await import(pathToFileURL(resolve(sdkDirectory,'cor
 const {takeOverStdout}=await import(pathToFileURL(resolve(sdkDirectory,'core/output-guard.js')).href);
 const output=process.stdout.write.bind(process.stdout),send=value=>sendWire(value,line=>output('\x1eZELOS'+line+'\n'));
 const receiver=new WireReceiver(process.env.ZELOS_PLUGIN_WIRE_DIR);delete process.env.ZELOS_PLUGIN_WIRE_DIR;
+let installerProxy;
 // Also tells the native package manager to detach child stdin. Inheriting the
 // RPC input pipe can stall npm on Windows, and must never consume host frames.
 takeOverStdout();
@@ -200,8 +202,14 @@ async function perform(message){
  if(message.type==='lifecycle'&&message.name==='shutdown'){const lifetime=lifetimes.get(message.snapshot?.sessionId);if(lifetime)lifetime.valid=false;disposeWidgets();lifetimes.delete(message.snapshot?.sessionId);releaseHistory(message.snapshot?.historyKey);return;}
  if(message.type==='install'){
   root=resolve(message.cwd);agentDir=resolve(message.directory);await mkdir(agentDir,{recursive:true});
-  const installed=await installPackage(message),found=await resources(agentDir);
-  return {source:message.source,...installed,resources:Object.fromEntries(Object.entries(found.paths).map(([key,paths])=>[key,paths.map(path=>relative(found.boundary,path).replaceAll('\\','/'))]))};
+  if(process.env.ZELOS_INSTALLER_NETWORK==='1'){
+   if(installerProxy)throw Error('安装进程已在执行另一项安装');
+   installerProxy=await networkProxy(value=>send({type:'installer-network',value}));
+  }
+  try{
+   const installed=await installPackage(message,installerProxy?`http://127.0.0.1:${installerProxy.port}`:undefined),found=await resources(agentDir);
+   return {source:message.source,...installed,resources:Object.fromEntries(Object.entries(found.paths).map(([key,paths])=>[key,paths.map(path=>relative(found.boundary,path).replaceAll('\\','/'))]))};
+  }finally{const proxy=installerProxy;installerProxy=undefined;await proxy?.close();}
  }
  if(message.type==='load'){
   clearToolPresentation();
@@ -247,6 +255,7 @@ async function perform(message){
 const lines=createInterface({input:process.stdin});lines.on('line',line=>{
  let message;try{message=receiver.receive(JSON.parse(line));if(!message)return;}catch(error){process.stderr.write(String(error.message));receiver.close();process.exitCode=1;lines.close();return;}
  if(message.type==='cancel'){controllers.get(message.target)?.abort(Error('插件调用已取消'));return;}
+ if(message.type==='installer-network'){installerProxy?.receive(message.value);return;}
  if(message.type==='reply'){const pending=replies.get(message.id);if(pending){replies.delete(message.id);message.error?pending.reject(Error(message.error)):pending.resolve(message.value);}return;}
  if(typeof message.callId!=='string')return;
  const controller=new AbortController(),owner={callId:message.callId,snapshot:message.snapshot||{},effects:[],active:true,controller,completed:false,replacement:message.type==='callback'&&!message.setup&&!message.callbackArgs};controllers.set(message.callId,controller);

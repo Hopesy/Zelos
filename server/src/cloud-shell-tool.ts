@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { createHash } from 'node:crypto';
-import { mkdir, realpath } from 'node:fs/promises';
+import { mkdir, realpath } from './guarded-fs.mjs';
 import { resolve, sep } from 'node:path';
 import { createBashToolDefinition, type ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { workspacePath } from './workspace.js';

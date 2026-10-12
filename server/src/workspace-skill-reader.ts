@@ -1,4 +1,4 @@
-import { lstat, open, readdir } from 'node:fs/promises';
+import { lstat, open, readdir } from './guarded-fs.mjs';
 import { basename, posix, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import ignore, { type Ignore } from 'ignore';

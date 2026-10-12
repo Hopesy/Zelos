@@ -43,9 +43,10 @@ export class LocalCommandLogs {
       this.active.add(call.id);
       try {
         await this.save(paths.manifest, manifest);
+        const temporary=join(this.stateDir,'logs',call.taskId);await mkdir(temporary,{recursive:true});
         options.signal?.throwIfAborted();
         markEffect();
-        const result = await base.exec(command, cwd, { ...options, signal: AbortSignal.any([controller.signal, ...(options.signal ? [options.signal] : [])]),
+        const result = await base.exec(command, cwd, { ...options, env:{...(options.env||process.env),TMPDIR:temporary,TEMP:temporary,TMP:temporary}, signal: AbortSignal.any([controller.signal, ...(options.signal ? [options.signal] : [])]),
           onData: data => {
             if (failure) return;
             try {

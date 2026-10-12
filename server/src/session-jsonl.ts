@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { open,copyFile,rename,unlink } from 'node:fs/promises';
+import { open,copyFile,rename,unlink } from './guarded-fs.mjs';
 import {randomUUID} from 'node:crypto';
 
 /** Parse incrementally: total history size does not impose a maintenance cap.

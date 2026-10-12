@@ -11,7 +11,7 @@ import {
   Post,
   Req,
 } from "@nestjs/common";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "./guarded-fs.mjs";
 import { resolve, relative, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { loadSkills, loadSkillsFromDir, type Skill } from "@earendil-works/pi-coding-agent";

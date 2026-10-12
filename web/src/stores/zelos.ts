@@ -13,6 +13,7 @@ export interface Task {
   parent_task_id?: string | null;
   conversation_view_id?: string | null;
   archived_at?: string | null;
+  pinned_at?: string | null;
   scene_context?: SceneContext | null;
   workspace?: Workspace | null;
   workspace_id?: string | null;
@@ -532,7 +533,7 @@ export const useZelos = defineStore("zelos", {
       if (i < 0) this.tasks.unshift(task);
       else this.tasks[i] = { ...this.tasks[i], ...task };
     },
-    async updateTask(id: string, value: { title?: string; archived?: boolean }) {
+    async updateTask(id: string, value: { title?: string; archived?: boolean; pinned?: boolean }) {
       const epoch = this.accountEpoch;
       this.taskRevision++;
       const task = await patch<Task>(`/tasks/${id}`, value);

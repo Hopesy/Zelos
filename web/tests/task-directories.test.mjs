@@ -13,3 +13,13 @@ test('directory lifecycle controls all conversations together and pins sort whol
   assert.equal(taskDirectories(tasks,workspaces,'active').some(group=>group.id==='pinned'),false);
   assert.equal(taskDirectories(tasks,workspaces,'archived')[0].tasks.length,2);
 });
+test('conversation pins sort within their own directory and unpin returns to date order',()=>{
+  const workspaces=[{id:'a',name:'A'},{id:'b',name:'B'}];
+  const tasks=[{id:'new',workspace_id:'a',created:'2026-10-12'},{id:'old',workspace_id:'a',created:'2026-10-01',pinned_at:'2026-10-12'},
+    {id:'elsewhere',workspace_id:'b',created:'2026-10-02',pinned_at:'2026-10-13'}];
+  const groups=taskDirectories(tasks,workspaces,'active');
+  assert.deepEqual(groups.map(group=>group.id),['a','b']);assert.deepEqual(groups[0].tasks.map(task=>task.id),['old','new']);
+  tasks[1].pinned_at=null;
+  assert.deepEqual(taskDirectories(tasks,workspaces,'active')[0].tasks.map(task=>task.id),['new','old']);
+  assert.deepEqual(tasks.map(task=>task.id),['new','old','elsewhere']);
+});

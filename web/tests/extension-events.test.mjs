@@ -18,6 +18,25 @@ test('plugin notices and session status survive idle runs; explicit removal clea
   events.push({ id: '5', type: 'extension_status', data: { runId: 'new', key: 'task', message: '' } });
   assert.equal(extensionNotices(events, 'new', true).length, 2);
 });
+test('resume clears stale errors including legacy cancellation without deleting drafts or event history', () => {
+  const events=[
+    {type:'execution',data:{runId:'old'}},
+    {type:'extension_error',data:{message:'读取失败'}},
+    {type:'extension_error',data:{message:'任务已停止'}},
+    {type:'extension_draft',data:{text:'保留我的草稿'}},
+    {type:'extension_status',data:{runId:'old',key:'work',message:'旧进度'}},
+    {type:'state',data:{status:'cancelled'}},
+  ];
+  assert.deepEqual(extensionNotices(events,'old').map(n=>n.message),['读取失败','保留我的草稿','旧进度']);
+  events.push({type:'state',data:{status:'queued'}},{type:'execution',data:{runId:'new'}},{type:'extension_error',data:{runId:'new',message:'当前插件需重新登录'}});
+  const snapshot=structuredClone(events);
+  assert.deepEqual(extensionNotices(events,'new',true).map(n=>n.message),['保留我的草稿','当前插件需重新登录']);
+  assert.deepEqual(events,snapshot);
+});
+test('a new execution clears unscoped errors even when queued state was omitted', () => {
+  const events=[{type:'execution',data:{runId:'a'}},{type:'extension_error',data:{message:'旧错误'}},{type:'execution',data:{runId:'b'}}];
+  assert.deepEqual(extensionNotices(events,'b',true),[]);
+});
 
 test('nested tools retain one owning row, child permissions and changes, including after reload', () => {
   const events = [

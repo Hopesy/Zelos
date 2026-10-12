@@ -23,6 +23,8 @@ export const useArtifacts = defineStore("artifacts", () => {
       );
       if (saved && typeof saved.open === "boolean") {
         state.open = saved.open;
+        state.section = saved.section === 'subtasks' ? 'subtasks' : 'artifacts';
+        state.manualRun = typeof saved.manualRun === 'string' ? saved.manualRun : null;
         state.pinned = Boolean(saved.pinned);
         state.width = Math.max(340, Math.min(1000, Number(saved.width) || 440));
         state.active = typeof saved.active === "string" ? saved.active : "";
@@ -52,6 +54,8 @@ export const useArtifacts = defineStore("artifacts", () => {
             id,
             {
               open: s.open,
+              section: s.section,
+              manualRun: s.manualRun,
               pinned: s.pinned,
               width: s.width,
               active: s.active,
@@ -115,6 +119,7 @@ export const useArtifacts = defineStore("artifacts", () => {
         title: entry.change.path.split("/").pop() || entry.change.path,
       });
     state.active = key;
+    state.section = 'artifacts';
     state.open = true;
     state.manualRun = state.runId;
   }

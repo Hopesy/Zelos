@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile } from './guarded-fs.mjs';
 import { createAgentSession, SessionManager, type AgentSession, type CreateAgentSessionOptions, type Extension, type ResourceLoader, type SessionEntry } from '@earendil-works/pi-coding-agent';
 type UsageEntry = Extract<SessionEntry, {type:'usage'}>;
 import type { NativeExtensionOptions, NativeToolMetadata } from './agent-native-extensions.js';

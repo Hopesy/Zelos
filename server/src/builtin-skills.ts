@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir } from './guarded-fs.mjs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { skillPackageSchema, validateSkillFiles, type PackageFile } from './skill-bundle.js';

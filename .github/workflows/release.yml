@@ -1,0 +1,224 @@
+name: Release Zelos
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build (for example v0.2.0)
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      revision: ${{ steps.meta.outputs.revision }}
+      tag: ${{ steps.meta.outputs.tag }}
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      CANDIDATE: build-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm --prefix server ci
+      - id: meta
+        run: node scripts/release-metadata.mjs > release-metadata.json
+      - name: Reject replacing an already published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-release-draft.mjs
+      - name: Test release contracts and build the server
+        run: |
+          npm run test:release
+          npm --prefix server run build
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the Linux execution image (including CAD)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: sandbox/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
+          labels: |
+            io.zelos.runtime-source=${{ steps.meta.outputs.source }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.revision }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=runtime-amd64
+          cache-to: type=gha,mode=max,scope=runtime-amd64
+      - name: Verify PDF, CAD, Python, Office and browser offline
+        env:
+          VERIFY_RUNTIME_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
+        run: node scripts/verify-release-images.mjs
+      - name: Verify sandbox boundaries and installer egress
+        env:
+          SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
+        run: node --test server/test/browser-network.test.mjs server/test/installer-network.test.mjs server/test/plugin-wire.test.mjs server/test/sandbox-security.verify.mjs
+      - name: Verify optional independent execution and existing sandbox behavior
+        env:
+          SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
+        run: node --test --test-concurrency=1 server/test/sandbox-broker.test.mjs server/test/sandbox-broker.verify.mjs server/test/sandbox.verify.mjs
+      - name: Push the tested runtime candidate
+        id: runtime
+        env:
+          IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
+        run: |
+          docker push "$IMAGE"
+          ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
+      - name: Build the application pinned to that runtime
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
+          build-args: |
+            ZELOS_VERSION=${{ steps.meta.outputs.version }}
+            ZELOS_REVISION=${{ steps.meta.outputs.revision }}
+            ZELOS_RUNTIME_IMAGE=${{ steps.meta.outputs.runtime }}@${{ steps.runtime.outputs.digest }}
+          cache-from: type=gha,scope=app-amd64
+          cache-to: type=gha,mode=max,scope=app-amd64
+      - name: Verify all execution roles without a Docker socket in the application
+        env:
+          VERIFY_APP_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
+          SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}@${{ steps.runtime.outputs.digest }}
+        run: node scripts/verify-managed-execution.mjs
+      - name: Pull and record infrastructure image digests
+        id: infrastructure
+        run: |
+          docker pull postgres:17-bookworm
+          docker pull caddy:2
+          postgres=$(docker image inspect --format '{{index .RepoDigests 0}}' postgres:17-bookworm)
+          caddy=$(docker image inspect --format '{{index .RepoDigests 0}}' caddy:2)
+          echo "postgres=${postgres##*@}" >> "$GITHUB_OUTPUT"
+          echo "caddy=${caddy##*@}" >> "$GITHUB_OUTPUT"
+          echo "VERIFY_POSTGRES_IMAGE=$postgres" >> "$GITHUB_ENV"
+          docker run --rm -e ZELOS_DOMAIN=release.zelos.test -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+      - name: Verify application search and production persistence
+        env:
+          VERIFY_APP_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
+          VERIFY_RUNTIME_IMAGE: ${{ steps.meta.outputs.runtime }}@${{ steps.runtime.outputs.digest }}
+        run: |
+          node scripts/verify-release-images.mjs
+          node scripts/verify-production.mjs
+      - name: Push the tested app and create the release manifest
+        env:
+          IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
+          RUNTIME_DIGEST: ${{ steps.runtime.outputs.digest }}
+          POSTGRES_DIGEST: ${{ steps.infrastructure.outputs.postgres }}
+          CADDY_DIGEST: ${{ steps.infrastructure.outputs.caddy }}
+        run: |
+          docker push "$IMAGE"
+          ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          export APP_DIGEST="${ref##*@}"
+          node scripts/create-release-manifest.mjs release-metadata.json release/release-manifest.json
+          node scripts/create-release-bundle.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-images
+          path: |
+            release/release-manifest.json
+            release/zelos-deploy.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  desktop:
+    needs: images
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      ZELOS_RELEASE_MANIFEST: ${{ github.workspace }}/release-input/release-manifest.json
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.images.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            web/package-lock.json
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-images
+          path: release-input
+      - run: npm ci
+      - run: npm run setup
+      - run: npm run test:release
+      - run: npm --prefix web test
+      - run: npm run desktop:dist
+      - run: npm run desktop:verify
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-desktop
+          path: release/Zelos-*-win-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [images, desktop]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ needs.images.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.images.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: node scripts/check-release-draft.mjs
+      - name: Promote verified images and publish all assets together
+        run: node scripts/publish-release.mjs

@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {mkdtemp,mkdir,readFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join,relative,resolve,isAbsolute} from 'node:path';import {randomUUID} from 'node:crypto';import {setTimeout as delay} from 'node:timers/promises';import {spawn} from 'node:child_process';import {once} from 'node:events';
+import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join,relative,resolve,isAbsolute} from 'node:path';import {randomUUID} from 'node:crypto';import {setTimeout as delay} from 'node:timers/promises';import {spawn} from 'node:child_process';import {once} from 'node:events';
 
 test('delegated tasks use real Pi sessions, inline permissions, isolated context and cancellation',{timeout:120000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-subtasks-')),requests=[],parallel=[];let activeParallel=0,maxParallel=0;
@@ -7,6 +7,10 @@ test('delegated tasks use real Pi sessions, inline permissions, isolated context
   const user=body.messages.find(m=>m.role==='user')?.content,initial=typeof user==='string'?user:JSON.stringify(user),tools=body.messages.filter(m=>m.role==='tool');
   const respond=(name,args,text)=>{if(res.destroyed)return;const delta=name?{role:'assistant',tool_calls:[{index:0,id:randomUUID(),type:'function',function:{name,arguments:JSON.stringify(args)}}]}:{role:'assistant',content:text};res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta,finish_reason:name?'tool_calls':'stop'}],usage:{prompt_tokens:50,completion_tokens:10,total_tokens:60}})}\n\ndata: [DONE]\n\n`);};
   const finish=()=>respond('finish_task',{outcome:'completed',summary:'已核验子任务结果',checks:[{label:'实际执行',passed:true,evidence:'工具结果已返回'}]});
+  if(initial.includes('PARENT_ISOLATED')){
+   if(!tools.length)return respond('delegate_tasks',{mode:'parallel',tasks:['A','B'].map(label=>({title:'识别 '+label,prompt:'CHILD_ISOLATED_'+label,workspace:'isolated',inputFiles:['source.pdf']}))});
+   if(tools.length===1)return finish();return respond(null,null,'独立识别成果已核验。');
+  }
   if(initial.includes('PARENT_SEQUENTIAL')){
    if(!tools.length)return respond('delegate_tasks',{mode:'sequential',tasks:[{title:'生成文件',prompt:'CHILD_WRITE'},{title:'核对要求',prompt:'CHILD_QUESTION',readOnly:true}]});
    if(tools.length===1)return finish();return respond(null,null,'父任务已汇总两个子任务结果。');
@@ -25,6 +29,11 @@ test('delegated tasks use real Pi sessions, inline permissions, isolated context
   }
   assert.ok(!body.tools.some(tool=>tool.function.name==='delegate_tasks'),'child must not recursively delegate');
   assert.doesNotMatch(JSON.stringify(body),/PARENT_PRIVATE/,'child must not inherit the parent conversation');
+  if(initial.includes('CHILD_ISOLATED')){
+   if(!tools.length){activeParallel++;maxParallel=Math.max(maxParallel,activeParallel);parallel.push(()=>{activeParallel--;respond('read',{path:'input/source.pdf'});});if(parallel.length===2)for(const done of parallel.splice(0))done();return;}
+   if(tools.length===1){assert.match(JSON.stringify(tools[0]),/drawing fixture/);return respond('write',{path:'result.json',content:JSON.stringify({source:initial})});}
+   if(tools.length===2){assert.doesNotMatch(JSON.stringify(tools[1]),/error|失败/i);return finish();}return respond(null,null,'已交付独立成果。');
+  }
   if(initial.includes('CHILD_WRITE')){if(!tools.length)return respond('write',{path:'child.txt',content:'written by child'});if(tools.length===1)return finish();return respond(null,null,'文件已写入并核验。');}
   if(initial.includes('CHILD_QUESTION')){if(!tools.length)return respond('ask_user',{title:'子任务需要确认的颜色？',options:['蓝色','绿色']});return respond(null,null,'已收到颜色选择。');}
   if(initial.includes('CHILD_PARALLEL')){
@@ -72,6 +81,17 @@ test('delegated tasks use real Pi sessions, inline permissions, isolated context
   });
   await t.test('readonly child model requests actually overlap and stay isolated',async()=>{
    const parent=(await api('POST','/tasks',{prompt:'PARENT_PARALLEL PARENT_PRIVATE',permissionMode:'full'},201)).json(),done=await settled(parent.id);assert.equal(done.status,'completed',done.error||done.agent_state?.summary);assert.equal(maxParallel,2);assert.ok((await children(parent.id)).every(child=>child.permission_mode==='plan'));
+  });
+  for(const target of ['cloud','local'])await t.test(target+' writable children overlap with independent files and inherited resource selections',async()=>{
+   const workspaceId=target==='local'?workspace.id:(await db.one("SELECT id FROM workspace_catalog WHERE owner_id=$1 AND is_default=true",[owner])).id;
+   const root=target==='local'?local:taskWorkspaceRoot(process.env.DATA_DIR,{id:randomUUID(),owner_id:owner,workspace_id:workspaceId});await mkdir(root,{recursive:true});await writeFile(join(root,'source.pdf'),'drawing fixture');
+   const parent=(await api('POST','/tasks',{prompt:'PARENT_ISOLATED PARENT_PRIVATE',permissionMode:'full',workspaceId,scene:{id:'documents'},resourceChoices:[]},201)).json(),done=await settled(parent.id);
+   assert.equal(done.status,'completed',done.error||done.agent_state?.summary);const list=await db.rows('SELECT * FROM tasks WHERE parent_task_id=$1 ORDER BY subtask_index',[parent.id]);assert.equal(list.length,2);assert.equal(maxParallel,2);
+   for(const child of list){assert.equal(child.status,'completed');assert.equal(child.permission_mode,'full');assert.deepEqual(child.scene_context,parent.scene_context);assert.deepEqual(child.agent_state.resourceChoices,[]);const result=JSON.parse(await readFile(join(root,'.zelos-tasks',child.id,'result.json'),'utf8'));assert.match(result.source,new RegExp('CHILD_ISOLATED_'+(child.subtask_index===0?'A':'B')));const inputs=JSON.parse(await readFile(join(root,'.zelos-tasks',child.id,'subtask-inputs.json'),'utf8'));assert.equal(inputs.files[0].source,'source.pdf');assert.match(inputs.files[0].sha256,/^[a-f0-9]{64}$/);}
+   assert.equal(await readFile(join(root,'source.pdf'),'utf8'),'drawing fixture');await assert.rejects(readFile(join(root,'result.json')),{code:'ENOENT'});
+   const artifacts=await db.rows("SELECT * FROM files WHERE task_id IN (SELECT id FROM tasks WHERE parent_task_id=$1) AND kind='artifact' AND relative_path='result.json'",[parent.id]);assert.equal(artifacts.length,2);assert.equal(new Set(artifacts.map(file=>file.artifact_key)).size,2);assert.ok(artifacts.every(file=>file.version===1));
+   if(target==='local'){const {FilesService}=await import('../dist/files.js');for(const file of artifacts){const location=await app.get(FilesService).location(owner,file.id);assert.equal(location.relativePath,`.zelos-tasks/${file.task_id}/result.json`);assert.equal(JSON.parse((await app.get(FilesService).bytes(owner,file.id)).toString()).source.includes('CHILD_ISOLATED'),true);}}
+   const result=done.events.find(event=>event.type==='tool_end'&&event.data.name==='delegate_tasks');assert.match(JSON.stringify(result),/\.zelos-tasks/);
   });
   await t.test('cancelling the parent cancels active and undispatched children',async()=>{
    const parent=(await api('POST','/tasks',{prompt:'PARENT_CANCEL',permissionMode:'full'},201)).json();await wait(()=>requests.some(body=>JSON.stringify(body.messages).includes('CHILD_SLOW')));

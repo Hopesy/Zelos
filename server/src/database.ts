@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS task_tool_permissions (
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS file_ids jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS scene_context jsonb;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS pinned_at timestamptz;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'manual';
 UPDATE tasks SET source='schedule' WHERE schedule_id IS NOT NULL AND source='manual';
 CREATE TABLE IF NOT EXISTS messages (
@@ -132,6 +133,12 @@ CREATE TABLE IF NOT EXISTS artifact_shares (
  token_hash text NOT NULL UNIQUE, token_encrypted text NOT NULL,
  name text NOT NULL, size integer NOT NULL, path text NOT NULL, version integer NOT NULL,
  created timestamptz NOT NULL DEFAULT now(), expires timestamptz NOT NULL, revoked timestamptz);
+CREATE TABLE IF NOT EXISTS conversation_shares (
+ id text PRIMARY KEY, task_id text NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+ owner_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ token_hash text NOT NULL UNIQUE, token_encrypted text NOT NULL, snapshot jsonb NOT NULL,
+ created timestamptz NOT NULL DEFAULT now(), expires timestamptz NOT NULL, revoked timestamptz);
+CREATE INDEX IF NOT EXISTS conversation_share_task ON conversation_shares(task_id,owner_id,created DESC);
 `;
 
 @Injectable()

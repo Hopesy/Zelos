@@ -4,6 +4,8 @@ import {sendWire,WireReceiver} from './plugin-wire.mjs';
 import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {privateTemporary} from './private-temporary.js';
+import {BrowserNetwork} from './browser-network.js';
+import {executionSpawn} from './managed-execution.mjs';
 
 export type PluginRequest=(message:any,signal?:AbortSignal,host?:(request:any)=>Promise<any>)=>Promise<any>;
 /** Private framed pipe, never a TCP listener. Extension stdout is redirected
@@ -14,10 +16,12 @@ export class PluginProcess {
  private contexts=new Map<string,NonNullable<Parameters<PluginRequest>[2]>>();
  private stopped=false;private buffer='';private errorText='';private exited:Promise<void>;private closing?:Promise<void>;
  private wireDirectory=privateTemporary('plugin-wire');private receiver=new WireReceiver(join(this.wireDirectory,'host'));
+ private installerNetwork?:BrowserNetwork;
  get closed(){return this.stopped;}
- constructor(command:string,args:string[],cwd?:string,env?:NodeJS.ProcessEnv,private cleanup?:()=>Promise<void>){
+ constructor(command:string,args:string[],cwd?:string,env?:NodeJS.ProcessEnv,private cleanup?:()=>Promise<void>,installerNetwork=false){
   if(command===process.execPath)env={...env,ZELOS_PLUGIN_WIRE_DIR:join(this.wireDirectory,'worker')};
-  this.child=spawn(command,args,{cwd,env,stdio:['pipe','pipe','pipe'],windowsHide:true,detached:process.platform!=='win32'&&command===process.execPath});
+  this.child=command==='docker'?executionSpawn(args,{cwd,env}):spawn(command,args,{cwd,env,stdio:['pipe','pipe','pipe'],windowsHide:true,detached:process.platform!=='win32'&&command===process.execPath});
+  if(installerNetwork)this.installerNetwork=new BrowserNetwork(value=>!this.stopped&&this.send({type:'installer-network',value}),resume=>this.child.stdin.once('drain',resume),async()=>!this.stopped);
   this.exited=new Promise(done=>this.child.once('close',()=>done()));
   this.child.stdin.on('error',error=>{this.fail(error);void this.close();});
   this.child.stdout.setEncoding('utf8');this.child.stdout.on('data',(chunk:string)=>{
@@ -26,7 +30,7 @@ export class PluginProcess {
    if(Buffer.byteLength(this.buffer)>1024*1024){this.fail(Error('插件传输帧损坏，已保留会话内容，请重新加载插件'));void this.close();}
   });
   this.child.stderr.on('data',chunk=>{this.errorText=(this.errorText+String(chunk)).slice(-2000);});
-  this.child.once('error',error=>this.fail(error));this.child.once('close',()=>{this.stopped=true;this.fail(Error('插件进程已退出，未自动重放调用。'+this.errorText));});
+  this.child.once('error',error=>this.fail(error));this.child.once('close',()=>{this.stopped=true;this.installerNetwork?.close();this.fail(Error('插件进程已退出，未自动重放调用。'+this.errorText));});
  }
  static local(cwd:string,install=false){
   const env:NodeJS.ProcessEnv={PI_OFFLINE:'1',npm_config_ignore_scripts:'true',npm_config_audit:'false',npm_config_fund:'false',GIT_TERMINAL_PROMPT:'0',ELECTRON_RUN_AS_NODE:'1'};
@@ -45,8 +49,12 @@ export class PluginProcess {
   return new PluginProcess(process.execPath,[fileURLToPath(new URL('./plugin-worker.mjs',import.meta.url))],cwd,env);
  }
  private fail(error:Error){for(const entry of this.pending.values()){entry.cleanup();entry.reject(error);}this.pending.clear();}
- private send(message:any){if(this.stopped)throw Error('插件进程已关闭');sendWire(message,(line:string)=>this.child.stdin.write(line+'\n'));}
+ private send(message:any){if(this.stopped)throw Error('插件进程已关闭');let writable=true;sendWire(message,(line:string)=>{writable=this.child.stdin.write(line+'\n')&&writable;});return writable;}
  private receive(message:any){
+  if(message.type==='installer-network'){
+   if(!this.installerNetwork){this.fail(Error('此执行进程无安装网络权限'));void this.close();return;}
+   void this.installerNetwork.receive(message.value).catch(error=>{this.fail(error);void this.close();});return;
+  }
   const entry=this.pending.get(message.callId);
   if(message.type==='host'){
    const host=entry?.host||this.contexts.get(message.contextKey);
@@ -65,6 +73,7 @@ export class PluginProcess {
   if(signal?.aborted){this.pending.delete(callId);cleanup();reject(signal.reason||Error('插件调用已取消'));return;}try{this.send({...message,callId});}catch(error){this.pending.delete(callId);cleanup();reject(error);}
  });
  close(){return this.closing||=(async()=>{
+  this.installerNetwork?.close();
   if(!this.stopped){this.stopped=true;this.fail(Error('插件执行已停止，未自动重放'));this.child.stdin.destroy();
    if(this.child.pid&&process.platform==='win32'){const killer=spawn('taskkill',['/PID',String(this.child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});killer.on('error',()=>this.child.kill());}
    else if(this.child.pid){try{process.kill(-this.child.pid,'SIGKILL');}catch{this.child.kill('SIGKILL');}}

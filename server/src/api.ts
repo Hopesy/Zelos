@@ -15,7 +15,7 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
-import { createReadStream } from "node:fs";
+import { createReadStream } from './guarded-fs.mjs';
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AuthService, Public, type Request } from "./auth.js";
@@ -141,7 +141,7 @@ export class ApiController {
   ) {}
   @Public() @Get("health") async health() {
     await this.db.query("SELECT 1");
-    return { ok: true, service: "Zelos", version: "0.1.0" };
+    return { ok: true, service: "Zelos", version: process.env.ZELOS_VERSION || "0.1.0" };
   }
   @Public() @Get("auth/status") status() {
     return this.auth.status();
@@ -347,8 +347,8 @@ export class ApiController {
   }
   @Get('tasks/:id/subtasks') subtasks(@Req() req: Request, @Param('id') id: string) { return this.tasks.subtasks(req.user.id,id); }
   @Patch("tasks/:id") editTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
-    const value = parse(z.object({ title: str(200).optional(), archived: z.boolean().optional() })
-      .strict().refine(value => value.title !== undefined || value.archived !== undefined, '请选择要修改的任务信息'), body);
+    const value = parse(z.object({ title: str(200).optional(), archived: z.boolean().optional(), pinned: z.boolean().optional() })
+      .strict().refine(value => value.title !== undefined || value.archived !== undefined || value.pinned !== undefined, '请选择要修改的任务信息'), body);
     return this.tasks.update(req.user.id, id, value);
   }
   @Post("tasks/:id/messages") followup(

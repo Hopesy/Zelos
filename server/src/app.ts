@@ -63,6 +63,7 @@ import { CommandLogs } from './command-logs.js';
 import { CommandLogsController } from './command-logs-api.js';
 import { ComposerContextController } from './composer-context-api.js';
 import { ConversationArchive, ConversationArchiveController } from './conversation-archive.js';
+import { ConversationShares, ConversationSharesController } from './conversation-shares.js';
 import { ExtensionHost } from './extension-host.js';
 import { ExtensionHostController,PluginReadinessController } from './extension-host-api.js';
 import {FileCheckpointService,FileCheckpointsController} from './file-checkpoints-api.js';
@@ -96,6 +97,7 @@ import { A2AAuth } from './a2a-auth.js';
     ExtensionHostController,
     PluginReadinessController,
     ConversationArchiveController,
+    ConversationSharesController,
     ComposerContextController,
     CommandLogsController,
     ToolResultsController,
@@ -131,6 +133,7 @@ import { A2AAuth } from './a2a-auth.js';
     ModelAccounts,
     ExtensionHost,
     ConversationArchive,
+    ConversationShares,
     CommandLogs,
     ToolResults,
     AgentResourceRefresh,

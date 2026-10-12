@@ -12,7 +12,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { mkdir, readdir, lstat, copyFile, rm, open, rename, unlink } from "node:fs/promises";
+import { mkdir, readdir, lstat, copyFile, rm, open, rename, unlink } from "./guarded-fs.mjs";
 import { resolve, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { requireActiveWorkspace } from "./workspace-lifecycle.js";

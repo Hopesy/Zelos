@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { randomUUID,createHash } from 'node:crypto';
-import { lstat,readFile } from 'node:fs/promises';
+import { lstat,readFile } from './guarded-fs.mjs';
 import { CronExpressionParser } from 'cron-parser';
 import { z } from 'zod';
 import { Database, type Sql } from './database.js';

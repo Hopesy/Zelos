@@ -5,11 +5,11 @@ import {
   Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { mkdir, realpath, lstat } from "node:fs/promises";
+import { mkdir, realpath, lstat } from "./guarded-fs.mjs";
 import { resolve, relative, sep, posix } from "node:path";
 import { createHash } from "node:crypto";
-import { execFile, spawn } from "node:child_process";
-import { promisify } from "node:util";
+import { executionDocker, executionSpawn, managedExecution } from './managed-execution.mjs';
+import { logicalMount, relativeExecutionPath } from './execution-layout.mjs';
 import { Config } from "./config.js";
 import { workspacePath } from "./workspace.js";
 import { remoteRequest } from "./http.js";
@@ -20,9 +20,10 @@ import type { CommandOutputSink } from './command-logs.js';
 import { executionTimeoutMs } from './execution-timing.js';
 import { Database } from './database.js';
 import { RuntimeCapacity } from './runtime-capacity.js';
-const exec = promisify(execFile);
+import { isolatedSubtask } from './subtask-workspace.js';
+import { sandboxIsolation, sandboxPolicyIdentity, sandboxPolicyLabel } from './sandbox-policy.mjs';
 const docker = (args: string[], timeout = 15000) =>
-  exec("docker", args, {
+  executionDocker(args, {
     timeout,
     maxBuffer: 8 * 1024 * 1024,
     windowsHide: true,
@@ -65,7 +66,7 @@ export class WorkspacesService {
       for(const id of ids){
         const inspected=JSON.parse((await docker(['inspect',id])).stdout)[0],name=String(inspected.Name||'').replace(/^\//,'');
         const registered=await this.db?.one('SELECT * FROM cloud_environments WHERE name=$1',[name]);
-        if(!registered||registered.busy||!inspected.State.Running||inspected.HostConfig.NetworkMode!=='none'||!inspected.HostConfig.ReadonlyRootfs||inspected.Image!==registered.image){
+        if(!registered||registered.busy||!inspected.State.Running||inspected.HostConfig.NetworkMode!=='none'||!inspected.HostConfig.ReadonlyRootfs||inspected.Image!==registered.image||inspected.Config.User!=='1000:1000'||inspected.Config.Labels?.[sandboxPolicyLabel]!==sandboxPolicyIdentity()||(process.env.ZELOS_SANDBOX_RUNTIME&&inspected.HostConfig.Runtime!==process.env.ZELOS_SANDBOX_RUNTIME)){
           await docker(['rm','-f',id]);
           if(registered)await this.db!.query("UPDATE cloud_environments SET state='sleeping',busy=false,preview_port=NULL,updated=now() WHERE name=$1",[name]);
           continue;
@@ -90,9 +91,14 @@ export class WorkspacesService {
       || (task.workspace_id && !/^[a-f0-9-]{36}$/.test(task.workspace_id))
     )
       throw new BadRequestException("工作空间标识无效");
-    return `zelos-work-${this.namespace}-${task.workspace_id || task.id}`;
+    return `zelos-work-${this.namespace}-${isolatedSubtask(task) ? task.id : task.workspace_id || task.id}`;
   }
   async mount(root: string, target = '/work', readOnly = false) {
+    if (managedExecution()) {
+      const path = relativeExecutionPath(this.config.dataDir, root);
+      if (!path) throw new BadRequestException('执行目录不在允许的数据范围内');
+      return logicalMount(path, target, readOnly);
+    }
     if (/[\n\r,]/.test(root))
       throw new BadRequestException("工作空间路径包含不支持的字符");
     if (process.env.HOSTNAME) {
@@ -142,7 +148,8 @@ export class WorkspacesService {
       }
       await this.capacity.acquire(name,signal);
       try{
-      const status = await this.sandbox.status();
+      // Only all-mode workspaces depend on the independent service.
+      const status = await this.sandbox.status('workspace');
       if (!status.available) throw new ServiceUnavailableException(`${status.message} ${status.setupHint}`);
       const base = taskWorkspaceRoot(this.config.dataDir, task);
       await mkdir(base, { recursive: true });
@@ -165,21 +172,7 @@ export class WorkspacesService {
             name,
             "--label",
             `zelos.workspace=${this.namespace}`,
-            "--network",
-            "none",
-            "--read-only",
-            "--cap-drop",
-            "ALL",
-            "--security-opt",
-            "no-new-privileges",
-            "--pids-limit",
-            "256",
-            "--memory",
-            "1024m",
-            "--memory-swap",
-            "1024m",
-            "--cpus",
-            "2",
+            ...sandboxIsolation('workspace'),
             "--ulimit",
             "fsize=134217728:134217728",
             "--tmpfs",
@@ -232,8 +225,7 @@ export class WorkspacesService {
       await this.db?.query('UPDATE cloud_environments SET busy=true,updated=now() WHERE name=$1',[state.name]);
       signal?.throwIfAborted();
       return await new Promise<any>((done, reject) => {
-        const child = spawn(
-          "docker",
+        const child = executionSpawn(
           ["exec", "-i", state.name, "node", "/opt/zelos/runner.mjs"],
           { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] },
         );
@@ -242,6 +234,7 @@ export class WorkspacesService {
           received = 0,
           requests = 0;
         let reading: Promise<void> = Promise.resolve();
+        let pendingResult: any;
         const network = new AbortController();
         const finish = (error?: Error, value?: any) => {
           if (finished) return;
@@ -339,7 +332,10 @@ export class WorkspacesService {
                       );
                   });
               } else if (message.type === "progress") update?.(message);
-              else if (message.type === "result") finish(undefined, message);
+              else if (message.type === "result") {
+                if (managedExecution()) pendingResult = message;
+                else finish(undefined, message);
+              }
               else if (message.type === "error")
                 finish(
                   new BadRequestException(
@@ -350,8 +346,13 @@ export class WorkspacesService {
         }, onOutput);
         void reading.catch(error => finish(new BadRequestException(error.message || '工作空间输出协议无效')));
         child.stderr.resume();
-        child.on("close", () => {
-          void reading.catch(() => {}).then(() => { if (!finished) finish(new BadRequestException("工作空间进程已退出")); });
+        child.on("close", code => {
+          void reading.catch(() => {}).then(() => {
+            if (!finished) {
+              if (managedExecution() && code === 0 && pendingResult) finish(undefined, pendingResult);
+              else finish(new BadRequestException("工作空间进程已退出或执行确认失败，未重放任务"));
+            }
+          });
         });
         if (signal?.aborted) abort();
         child.stdin.write(

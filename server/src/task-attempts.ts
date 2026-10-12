@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { lstat } from 'node:fs/promises';
+import { lstat } from './guarded-fs.mjs';
 import { SessionManager } from '@earendil-works/pi-coding-agent';
 import { Database, ExecutionLeaseLost, type ExecutionFence, type Sql } from './database.js';
 import { AssistantStore, isAssistantMain } from './assistant-store.js';

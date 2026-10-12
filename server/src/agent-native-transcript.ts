@@ -2,7 +2,7 @@ import type { SessionManager } from '@earendil-works/pi-coding-agent';
 import type { Database } from './database.js';
 import { navigationPresentation } from './conversation-presentation.js';
 import {createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {readFile} from './guarded-fs.mjs';
 import type {FilesService} from './files.js';
 
 export async function nativeImageFile(db:Database,files:FilesService,task:any,messageId:string,index:number,part:any,existingFileId?:string){

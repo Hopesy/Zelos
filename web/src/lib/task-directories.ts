@@ -14,6 +14,8 @@ export function taskDirectories(tasks: Task[], workspaces: Workspace[], view: st
     }
     groups.get(id)!.tasks.push(task);
   }
+  for (const group of groups.values()) group.tasks.sort((a,b) => Number(!!b.pinned_at)-Number(!!a.pinned_at)
+    || (b.pinned_at || '').localeCompare(a.pinned_at || '') || (b.created || '').localeCompare(a.created || ''));
   return [...groups.values()].sort((a,b) => Number(!!b.workspace?.pinned_at)-Number(!!a.workspace?.pinned_at)
     || (b.workspace?.pinned_at || '').localeCompare(a.workspace?.pinned_at || ''));
 }

@@ -1,6 +1,6 @@
 import { defaultContextWindow } from "./agent-policy.js";
 import { ModelRuntime, type AgentSession, type SessionManager } from "@earendil-works/pi-coding-agent";
-import { mkdir } from "node:fs/promises";
+import { mkdir } from "./guarded-fs.mjs";
 import { resolve } from "node:path";
 import type { ModelConfig } from "./models.js";
 import { literalModelHeaders } from "./model-headers.js";

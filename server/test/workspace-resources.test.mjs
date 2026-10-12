@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -76,7 +77,9 @@ test('Pi receives native workspace context and templates; metadata remains isola
   const f = await fixture(t); let requests = [], release, reached;
   const arrived = new Promise(done => reached = done), gate = new Promise(done => release = done);
   const model = createServer(async (req, res) => {
-    let raw = ''; for await (const chunk of req) raw += chunk; requests.push(JSON.parse(raw));
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    const payload = JSON.parse(raw); if (answerTitleRequest(payload, res)) return;
+    requests.push(payload);
     if (requests.length === 1) { reached(); await gate; }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta: { role: 'assistant', content: '已根据规范完成文字答复' }, finish_reason: 'stop' }], usage: { prompt_tokens: 60, completion_tokens: 10, total_tokens: 70 } })}\n\ndata: [DONE]\n\n`);

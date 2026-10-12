@@ -1,7 +1,7 @@
 // CPU-intensive parsing stays off the HTTP / Agent event loop. This is a worker
 // thread in the same application, not a separately deployed service.
 import { parentPort, workerData } from "node:worker_threads";
-import { readFile } from "node:fs/promises";
+import { readFile } from "./guarded-fs.mjs";
 import { createRequire } from "node:module";
 import { dirname, join, posix } from "node:path";
 

@@ -44,6 +44,10 @@ test('official MCP transports preserve discovery, results, isolation and uncerta
       const structured = await call('content', { kind: 'structured' });
       assert.deepEqual(JSON.parse(structured.content[0].text), { value: 42 });
       assert.deepEqual(structured.structuredContent, { value: 42 });
+      assert.equal(structured.content.length, 1, 'structured-only text is not duplicated');
+      const geometry = await call('content', { kind: 'image-geometry' });
+      assert.equal(geometry.content[0].type, 'image');
+      assert.deepEqual(JSON.parse(geometry.content[1].text), geometry.structuredContent, 'model receives image geometry and render warnings');
       const image = await call('content', { kind: 'image' });
       assert.deepEqual(image.content[0], { type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' });
       assert.equal(image.content[1].text, 'embedded text'); assert.match(image.content[2].text, /https:\/\/example.com\/report/);

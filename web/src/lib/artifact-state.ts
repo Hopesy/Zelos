@@ -15,6 +15,7 @@ export type ArtifactSession = {
   tabs: ArtifactTab[];
   active: string;
   open: boolean;
+  section: 'artifacts' | 'subtasks';
   fullscreen: boolean;
   width: number;
   pinned: boolean;
@@ -33,6 +34,7 @@ export function freshArtifacts(): ArtifactSession {
     tabs: [],
     active: "",
     open: false,
+    section: 'artifacts',
     fullscreen: false,
     width: 440,
     pinned: false,
@@ -88,7 +90,7 @@ export function openArtifact(
   else state.tabs.push({ key, kind: "file", fileId: file.id, title: file.name, followLatest });
   state.active = key;
   state.open = true;
-  if (manual) state.manualRun = state.runId;
+  if (manual) { state.manualRun = state.runId; state.section = 'artifacts'; }
 }
 export function applyArtifactEvent(
   state: ArtifactSession,
@@ -145,5 +147,5 @@ export function openProject(state: ArtifactSession, manual = true) {
   if (!state.tabs.some(tab => tab.key === key)) state.tabs.push({ key, kind: 'project', title: '网站预览' });
   state.active = key;
   state.open = true;
-  if (manual) state.manualRun = state.runId;
+  if (manual) { state.manualRun = state.runId; state.section = 'artifacts'; }
 }

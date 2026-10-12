@@ -30,7 +30,7 @@ app.whenReady().then(async () => {
   const entries = readFileSync(jsonlPath, 'utf8').trim().split('\n').map(line => JSON.parse(line));
   assert.ok(JSON.stringify(entries).includes('ORIGINAL_USER_A')); assert.ok(!JSON.stringify(entries).includes('ORIGINAL_USER_B'));
   checks.push('The export command validates its format, clears only after success and produces a real JSONL download containing the selected branch.');
-  await click('.page-topbar [title="任务管理"]'); await wait("document.querySelector('.task-actions-menu')"); await snapshot('export-menu');
+  await click('.page-topbar [title="会话菜单"]'); await wait("document.querySelector('.task-actions-menu')"); await snapshot('export-menu');
   await textClick('.task-actions-menu [role=menuitem]', '导出会话'); await wait("document.querySelector('.conversation-export-dialog')");
   const htmlPath = await downloaded(() => click('.conversation-export-options button:first-child'));
   await wait("!document.querySelector('.conversation-export-dialog')");

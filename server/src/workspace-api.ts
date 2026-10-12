@@ -25,7 +25,7 @@ import { LocalSnapshots } from './executor/snapshots.js';
 import { capturePreview, previewPath, type PreviewManifest } from './executor/project-preview.js';
 import { taskWorkspaceRoot } from './workspace-catalog.js';
 import { workspacePath } from './workspace.js';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from './guarded-fs.mjs';
 import { join, relative, isAbsolute } from 'node:path';
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");

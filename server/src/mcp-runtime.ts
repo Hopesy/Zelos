@@ -1,6 +1,6 @@
-import { spawn, execFile, type ChildProcess } from "node:child_process";
-import {promisify} from 'node:util';
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { spawn, type ChildProcess } from "node:child_process";
+import {executionDocker, managedExecution} from './managed-execution.mjs';
+import { mkdir, mkdtemp, rm } from "./guarded-fs.mjs";
 import { join, relative, resolve } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { nodeWorkerArgs } from './node-worker.js';
@@ -90,7 +90,7 @@ export class McpRuntime {
     this.stop(session.child);
     return (session.closing = (async () => {
       await session.exited;
-      if(session.containerName)await promisify(execFile)('docker',['rm','-f',session.containerName],{windowsHide:true,timeout:10000}).catch(()=>{});
+      if(session.containerName)await executionDocker(['rm','-f',session.containerName],{windowsHide:true,timeout:10000}).catch(error=>{if(managedExecution())throw error;});
       const rel = relative(session.root, session.directory);
       if (rel.startsWith("session-") && !rel.includes(".."))
         await rm(session.directory, {
@@ -136,8 +136,12 @@ export class McpRuntime {
       "TMP",
       "TMPDIR",
       "LANG",
+      "ZELOS_SANDBOX_RUNTIME",
     ])
       if (process.env[key]) env[key] = process.env[key];
+    // Only the trusted host transport gets service credentials. The MCP
+    // program receives its explicitly configured env through bootstrap stdin.
+    if (input.container && managedExecution()) for (const key of ['ZELOS_SANDBOX_BROKER_MODE', 'ZELOS_SANDBOX_BROKER_SOCKET', 'ZELOS_SANDBOX_BROKER_TOKEN']) env[key] = process.env[key];
     if (process.env.NODE_ENV === "test") {
       env.NODE_ENV = "test";
       env.ZELOS_TEST_ALLOW_LOOPBACK = process.env.ZELOS_TEST_ALLOW_LOOPBACK;

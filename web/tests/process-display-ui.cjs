@@ -16,7 +16,8 @@ app.whenReady().then(async()=>{
  assert.equal(await evaluate('document.querySelectorAll(".reasoning-block").length'),0);
  assert.equal(await evaluate('document.querySelectorAll(".tool-group-summary").length'),1);
  assert.match(await evaluate('document.querySelector(".tool-group-summary").getAttribute("aria-label")'),/3 项/);
- await snap('concise-running');await click('.tool-group-summary');await click('.tool-row');
+ assert.equal(await evaluate('document.querySelector(".reply-process").open'),false);
+ await snap('concise-running');await click('.reply-process > summary');await click('.tool-group-summary');await click('.tool-row');
  await evaluate('window.inspected=document.querySelector(".tool-record.expanded");window.paragraph=document.querySelector(".tool-output");void 0');
  for(let n=0;n<12;n++)await evaluate('audit.state.parts[2].frame.blocks[0].text+="更新";void 0');
  assert.equal(await evaluate('document.querySelector(".tool-record.expanded")===window.inspected&&document.querySelector(".tool-output")===window.paragraph'),true);
@@ -26,7 +27,7 @@ app.whenReady().then(async()=>{
  await click('.process-display-toggle');assert.equal(await evaluate('document.querySelectorAll(".reasoning-block").length'),0);
  await evaluate('audit.waiting();void 0');await wait('document.querySelector(".tool-permission")');
  assert.equal(await evaluate('document.querySelectorAll(".tool-permission").length'),1);
- await click('.reply-process > summary');assert.equal(await evaluate('document.querySelector(".reply-process").open'),false);
+ assert.equal(await evaluate('document.querySelector(".reply-process").open'),false);
  assert.equal(await evaluate('document.querySelector(".tool-permission").checkVisibility()'),true);
  assert.match(await evaluate('document.querySelector(".tool-permission").innerText'),/总是允许/);
  await snap('collapsed-permission');
@@ -35,8 +36,9 @@ app.whenReady().then(async()=>{
  await click('.reply-process > summary');await click('.reply-process > summary');await click('.process-display-toggle');
  assert.equal(await evaluate('document.querySelector(".agent-question textarea")===window.question&&window.question.value==="保留这段答复"'),true);
  await evaluate('audit.state.tools[2].done={error:true,summary:"图纸读取失败",output:{text:"文件不存在"}};void 0');await click('.reply-process > summary');
- assert.equal(await evaluate('[...document.querySelectorAll(".tool-record.failed")].filter(e=>e.checkVisibility()).length'),1);
- checks.push('Collapsed processes retain exactly one visible permission/error; toggling modes preserves question drafts.');
+ assert.equal(await evaluate('[...document.querySelectorAll(".tool-record.failed")].filter(e=>e.checkVisibility()).length'),0);
+ assert.equal(await evaluate('document.querySelectorAll(".reply-process .tool-record.failed").length'),1);
+ checks.push('Collapsed processes retain actionable permissions; failures stay in history and toggling modes preserves question drafts.');
  await load();await evaluate('audit.finish();void 0');await wait('!document.querySelector(".reply-process").open');
  assert.match(await evaluate('document.querySelector(".assistant-message > .reply-content").innerText'),/已生成成果/);await snap('completed');
  await click('#settings-toggle');await evaluate('document.querySelector("#personalization-process-display").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true,cancelable:true}));void 0');await wait('document.querySelector("[role=option]")');

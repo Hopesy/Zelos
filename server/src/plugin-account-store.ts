@@ -1,5 +1,5 @@
 import {BadRequestException,ConflictException,NotFoundException} from '@nestjs/common';
-import {mkdir,readFile,rm,realpath} from 'node:fs/promises';
+import {mkdir,readFile,rm,realpath} from './guarded-fs.mjs';
 import {resolve,relative,isAbsolute} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import type {Database} from './database.js';
@@ -95,7 +95,7 @@ export class AccountPackageStore {
    if(host.execution_target==='desktop')metadata=await this.invoke(row.owner_id,host,'plugin_install',{id:row.id,revision:row.revision,source,installation:{...installation,development:false},npmCommand,bundle,ensure},signal);
    else{
     await mkdir(directory,{recursive:true});let process:PluginProcess|undefined,installed=false;
-    try{process=await this.cloud({id:row.id,owner_id:row.owner_id,workspace_id:'_account'},true);metadata=await process.request({type:'install',cwd:'/work',directory:'/account-plugins/'+row.id+'/'+row.revision,source,installation:{...installation,development:false},npmCommand,bundle},signal);installed=true;}
+    try{process=await this.cloud({id:row.id,revision:row.revision,owner_id:row.owner_id,workspace_id:'_account'},true);metadata=await process.request({type:'install',cwd:'/work',directory:'/account-plugins/'+row.id+'/'+row.revision,source,installation:{...installation,development:false},npmCommand,bundle},signal);installed=true;}
     finally{await process?.close();if(!installed)await this.removeDirectory(this.base(row.owner_id),row.id,row.revision);}
    }
    signal.throwIfAborted();

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -89,7 +90,8 @@ test('real Pi uses native cloud files, preserves versions across followups and b
   ];
   const remote = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
-    seen.push(JSON.parse(raw));
+    const payload = JSON.parse(raw); if (answerTitleRequest(payload, res)) return;
+    seen.push(payload);
     const [name, args] = mode === 'failure' ? ['write', { path: 'uncertain.txt', content: 'once only' }] : script[step] || [];
     step++;
     const delta = name ? { role: 'assistant', tool_calls: [{ index: 0, id: randomUUID(), type: 'function', function: { name, arguments: JSON.stringify(args) } }] } : { role: 'assistant', content: '原生文件操作已完成。' };

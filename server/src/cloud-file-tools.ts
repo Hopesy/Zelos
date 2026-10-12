@@ -1,6 +1,6 @@
 import './executor/tool-runtime.js';
 import { createHash } from 'node:crypto';
-import { access, lstat, mkdir, open, readdir, realpath } from 'node:fs/promises';
+import { access, lstat, mkdir, open, readdir, realpath } from './guarded-fs.mjs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createLsToolDefinition, createFindToolDefinition, createGrepToolDefinition, defineTool, type ToolDefinition } from '@earendil-works/pi-coding-agent';
@@ -10,10 +10,12 @@ import { bufferSnapshot, fileDifference } from './agent-observation.js';
 import { workspacePath } from './workspace.js';
 import { windowsGlob } from './executor/find.js';
 import { readResultMetadata } from './tool-summary.js';
+import { managedExecution } from './managed-execution.mjs';
+import { isolatedFileTool } from './isolated-file-tools.mjs';
 
 const sdkDist = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
 const { resolveToCwd } = await import(pathToFileURL(join(sdkDist, 'core/tools/path-utils.js')).href);
-const { detectSupportedImageMimeTypeFromFile } = await import(pathToFileURL(join(sdkDist, 'utils/mime.js')).href);
+const { detectSupportedImageMimeType } = await import(pathToFileURL(join(sdkDist, 'utils/mime.js')).href);
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const canonical = (path: string) => process.platform === 'win32' ? path.toLowerCase() : path;
 type Host = {
@@ -81,6 +83,7 @@ export class CloudFileTools {
       if (['write', 'edit'].includes(definition.name) && prepared.path === root) throw Error('写入目标必须是文件');
       const key = (path: string) => canonical(path);
       let modified = false, saved: { id: string } | undefined, readBytes: Buffer | undefined, readImage = false, entries = 0;
+      let detected: { path: string; bytes: Buffer } | undefined;
       const requireVersion = (path: string, bytes: Buffer) => {
         if (this.known(host.taskId).get(key(path)) !== hash(bytes)) throw Error('文件尚未读取或已被其他程序修改，请重新 read 后再修改');
       };
@@ -125,13 +128,13 @@ export class CloudFileTools {
       const operations = {
         access: async (path: string) => { signal?.throwIfAborted(); await access(await guard(path, false, definition.name === 'read')); },
         readFile: async (path: string) => {
-          const bytes = await read(path, signal);
+          const bytes = detected?.path === path ? detected.bytes : await read(path, signal);
           if (definition.name === 'read') readBytes = bytes;
           if (definition.name === 'edit') requireVersion(path, bytes);
           else this.known(host.taskId).set(key(path), hash(bytes));
           return bytes;
         },
-        detectImageMimeType: async (path: string) => { const mime = await detectSupportedImageMimeTypeFromFile(await guard(path, false, definition.name === 'read')); readImage = !!mime; return mime; },
+        detectImageMimeType: async (path: string) => { detected = { path, bytes: await read(path, signal) }; const mime = detectSupportedImageMimeType(detected.bytes); readImage = !!mime; return mime; },
         writeFile: write,
         mkdir: async (path: string) => { signal?.throwIfAborted(); await mkdir(await guard(path, true), { recursive: true }); },
       };
@@ -153,7 +156,9 @@ export class CloudFileTools {
         // shell commands. Task-private logs retain their guarded physical path.
         const relativePath = relative(root, prepared.path);
         const input = !relativePath.startsWith('..') && !relativePath.includes(':') ? { ...prepared, path: relativePath || '.' } : prepared;
-        const result = await tool.execute(id, input, signal, update, { ...ctx, cwd: root });
+        const result = managedExecution() && ['grep', 'find'].includes(definition.name)
+          ? await isolatedFileTool(root, definition.name, input, signal)
+          : await tool.execute(id, input, signal, update, { ...ctx, cwd: root });
         if (readBytes) result.details = { ...result.details, zelosRead: readResultMetadata(readBytes, readImage, prepared) };
         if (definition.name === 'ls') result.details = { ...result.details, zelosEntries: entries };
         if (definition.name === 'write') result.details = { ...result.details, zelosWriteBytes: Buffer.byteLength(prepared.content, 'utf8') };

@@ -1,9 +1,9 @@
 import {BadRequestException,ConflictException,Controller,Get,Post,Body,Req,Res,Inject,Injectable} from '@nestjs/common';
-import {spawn,execFile,type ChildProcessWithoutNullStreams} from 'node:child_process';
-import {promisify} from 'node:util';
+import type {ChildProcessWithoutNullStreams} from 'node:child_process';
+import {executionDocker,executionSpawn} from './managed-execution.mjs';
 import {createInterface} from 'node:readline';
 import {randomUUID,createHash} from 'node:crypto';
-import {mkdir,realpath,readFile} from 'node:fs/promises';
+import {mkdir,realpath,readFile} from './guarded-fs.mjs';
 import {resolve} from 'node:path';
 import {z} from 'zod';
 import {defineTool} from '@earendil-works/pi-coding-agent';
@@ -16,8 +16,8 @@ import {AuthService} from './auth.js';
 import {remoteUrl} from './http.js';
 import {BrowserNetwork} from './browser-network.js';
 import {RuntimeCapacity} from './runtime-capacity.js';
-const exec=promisify(execFile);
-const docker=(args:string[])=>exec('docker',args,{windowsHide:true,timeout:30000,maxBuffer:1024*1024});
+import {sandboxIsolation} from './sandbox-policy.mjs';
+const docker=(args:string[])=>executionDocker(args,{windowsHide:true,timeout:30000,maxBuffer:1024*1024});
 const actionSchema=z.object({action:z.enum(['observe','screenshot','navigate','click','type','key','scroll','upload','download']),url:z.string().max(8000).optional(),target:z.string().regex(/^\d{1,3}$/).optional(),text:z.string().max(20000).optional(),key:z.enum(['Enter','Tab','Shift+Tab','Backspace','Escape','ArrowDown','ArrowUp']).optional(),delta:z.number().min(-8000).max(8000).optional(),x:z.number().min(0).max(1280).optional(),y:z.number().min(0).max(800).optional(),fileId:z.uuid().optional(),downloadId:z.uuid().optional(),observation:z.uuid().optional()}).strict();
 type Runtime={name:string;assistantId:string;grant:number;child:ChildProcessWithoutNullStreams;pending:Map<string,{resolve:(v:any)=>void;reject:(e:Error)=>void;timer:NodeJS.Timeout}>;network:BrowserNetwork;observation?:string;lastUsed:number};
 @Injectable()
@@ -88,7 +88,7 @@ export class AssistantBrowser {
       const mount=await this.workspaces.mount(path,'/profile');
       const downloadPath=resolve(this.config.dataDir,'browser-downloads',a.owner_id);await mkdir(downloadPath,{recursive:true,mode:0o700});if(await realpath(downloadPath)!==downloadPath)throw new BadRequestException('Invalid download directory');
       const downloadMount=await this.workspaces.mount(downloadPath,'/downloads');
-      const child=spawn('docker',['run','--rm','-i','--name',name,'--label',`zelos.browser=${namespace}`,'--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','256','--memory','1024m','--memory-swap','1024m','--cpus','2','--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',downloadMount,'--mount',mount,'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0','/opt/zelos/browser.mjs'],{windowsHide:true,stdio:['pipe','pipe','pipe']});
+      const child=executionSpawn(['run','--rm','-i','--name',name,'--label',`zelos.browser=${namespace}`,...sandboxIsolation('browser'),'--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',downloadMount,'--mount',mount,'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0','/opt/zelos/browser.mjs'],{windowsHide:true,stdio:['pipe','pipe','pipe']});
       const runtime:Runtime={name,assistantId:a.id,grant:a.authorization_version,child,pending:new Map(),network:new BrowserNetwork(value=>!child.stdin.destroyed&&child.stdin.write(JSON.stringify(value)+'\n'),resume=>child.stdin.once('drain',resume),async()=>{const authority=await this.db.one('SELECT a.state,a.authorization_version,b.mode FROM assistants a JOIN assistant_browsers b ON b.assistant_id=a.id WHERE a.id=$1',[a.id]);return !!authority&&authority.authorization_version===a.authorization_version&&(authority.state==='active'||authority.mode==='human');}),lastUsed:Date.now()};this.runtimes.set(a.id,runtime);
       await new Promise<void>((ready,reject)=>{
         const timeout=setTimeout(()=>reject(new Error('云端浏览器启动超时')),30000);

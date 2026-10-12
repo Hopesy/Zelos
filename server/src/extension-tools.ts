@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "./guarded-fs.mjs";
 import { resolve } from "node:path";
 import { Type } from "typebox";
 import { defineTool } from "@earendil-works/pi-coding-agent";

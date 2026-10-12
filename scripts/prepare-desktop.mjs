@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {verifyPi} from '../server/scripts/verify-pi.mjs';
 import { prepareDesktopIcons } from './prepare-desktop-icons.mjs';
+import release from '../server/release-runtime.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stage = join(root, 'desktop', '.stage');
@@ -37,6 +38,15 @@ await cp(join(root, 'server', 'dist'), join(service, 'dist'), { recursive: true,
 await copyFile(join(root, 'desktop', 'server-entry.mjs'), join(service, 'desktop-entry.mjs'));
 await copyFile(join(root, 'server', 'runtime-home.cjs'), join(service, 'runtime-home.cjs'));
 await copyFile(join(root, 'server', 'local-resources.cjs'), join(service, 'local-resources.cjs'));
+await copyFile(join(root, 'server', 'release-runtime.cjs'), join(service, 'release-runtime.cjs'));
+const releaseFile = process.env.ZELOS_RELEASE_MANIFEST;
+if (releaseFile) {
+  const version = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version;
+  const manifest = release.validateRelease(JSON.parse(await readFile(resolve(releaseFile), 'utf8')), version);
+  const piVersion = JSON.parse(await readFile(join(service, 'package.json'), 'utf8')).dependencies['@earendil-works/pi-coding-agent'];
+  if (manifest.piVersion !== piVersion) throw Error('Release Pi SDK does not match the desktop');
+  await writeFile(join(service, 'release-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+} else await rm(join(service, 'release-manifest.json'), { force: true });
 await copyFile(process.execPath, join(runtime, 'node.exe'));
 const documentMcp = spawnSync(process.execPath, [join(root, 'scripts/prepare-document-mcp.mjs'), service], { stdio: 'inherit', windowsHide: true });
 if (documentMcp.status !== 0) throw Error('Failed to prepare document connectors');
@@ -46,6 +56,14 @@ await cp(join(dirname(process.execPath),'node_modules','npm'),join(runtime,'node
 await copyFile(join(dirname(process.execPath),'npm.cmd'),join(runtime,'npm.cmd'));
 await writeFile(join(service,'pi-runtime.json'),JSON.stringify(await verifyPi(service),null,2));
 await import('./prepare-executor-tools.mjs');
+const cad = join(service, 'executor-tools', 'cad');
+await clean(cad);
+const cadBuild = spawnSync('dotnet', ['publish', join(root, 'skills/terminal-strip/scripts/cad_native/CadConverter.csproj'),
+  '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-p:RestoreLockedMode=true', '-o', cad],
+  { stdio: 'inherit', windowsHide: true });
+if (cadBuild.status !== 0) throw Error('CAD packaging requires .NET SDK 10 on the build machine');
+const cadCheck = spawnSync(join(cad, 'zelos-cad.exe'), [], { encoding: 'utf8', windowsHide: true });
+if (cadCheck.status !== 2 || !cadCheck.stderr.includes('Usage: zelos-cad ')) throw Error('Packaged CAD converter failed to start');
 await writeFile(join(runtime, 'version.txt'), `${process.version} (${process.platform}-${process.arch})\n`);
 // Ship the exact Node release's third-party license notices beside its binary.
 if (!await stat(join(runtime, 'LICENSE.txt')).catch(() => false) || previous !== hash) {

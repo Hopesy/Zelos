@@ -5,7 +5,7 @@ import { LATEST_PROTOCOL_VERSION, type JsonRpcMessage, type McpTransport,
   type McpTransportMessageListener, type McpTransportErrorListener, type McpTransportCloseListener, type Tool,
 } from '@earendil-works/pi-mcp';
 import { join } from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile } from './guarded-fs.mjs';
 import { fileURLToPath } from 'node:url';
 import { codemodePresentation } from './agent-codemode.js';
 import { mcpDefinitionKey } from './mcp-catalog.js';

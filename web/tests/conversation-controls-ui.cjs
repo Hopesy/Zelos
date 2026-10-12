@@ -27,23 +27,25 @@ app.whenReady().then(async()=>{
  assert.equal(await evaluate("document.querySelector('.message-turn:not(.user-turn)')===window.initialReply"),true);
  assert.equal(await evaluate("document.querySelector('.bottom-composer .composer')===window.initialComposer&&document.querySelector('.send-button')===window.initialButton&&document.querySelector('.composer-textarea')===window.initialInput"),true);
  assert.equal(await evaluate("document.querySelector('.composer-textarea').value"),'保留这条草稿');
- assert.equal(await evaluate("document.querySelector('.send-button').getAttribute('aria-label')"),'暂停执行');
+ assert.equal(await evaluate("document.querySelector('.send-button').getAttribute('aria-label')"),'发送补充');
  assert.equal(await evaluate("document.querySelector('.send-button').disabled"),false);
  checks.push('Approving the actual tool question resumes a new execution run within one existing reply and composer, preserving the draft.');
  await evaluate("window.cancelRequests=0;window.messageRequests=0;window.rejectCancel=true;const fetchOriginal=window.fetch;window.fetch=async(input,options)=>{const url=String(input);if(url.endsWith('/cancel')){window.cancelRequests++;await new Promise(r=>setTimeout(r,350));if(window.rejectCancel){window.rejectCancel=false;return new Response(JSON.stringify({message:'暂停失败，请重试'}),{status:503,headers:{'Content-Type':'application/json'}});}}if(url.endsWith('/messages')&&options?.method==='POST')window.messageRequests++;return fetchOriginal(input,options);};void 0");
  await evaluate("document.querySelector('.composer-textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));void 0");
  assert.equal(await evaluate('window.cancelRequests+window.messageRequests'),0);
+ await draft('');
  await snap('running-one-reply');
  await click('.send-button');await wait("document.querySelector('.send-button')?.disabled");await click('.send-button');
  await wait("document.querySelector('.send-button')?.getAttribute('aria-label')==='暂停执行'&&!document.querySelector('.send-button').disabled");
- assert.equal(await evaluate('window.cancelRequests'),1);assert.equal(await evaluate("document.querySelector('.composer-textarea').value"),'保留这条草稿');
+ assert.equal(await evaluate('window.cancelRequests'),1);assert.equal(await evaluate("document.querySelector('.composer-textarea').value"),'');
  await click('.send-button');await wait("document.querySelector('.send-button')?.getAttribute('aria-label')==='发送任务'");
  assert.equal(await evaluate('window.cancelRequests'),2);
  assert.equal(await evaluate("document.querySelector('.send-button')===window.initialButton&&document.querySelector('.composer-textarea')===window.initialInput"),true);
- assert.equal(await evaluate("document.querySelector('.composer-textarea').value"),'保留这条草稿');
- assert.equal(await evaluate("document.querySelector('.send-button').disabled"),false);
+ assert.equal(await evaluate("document.querySelector('.composer-textarea').value"),'');
+ assert.equal(await evaluate("document.querySelector('.send-button').disabled"),true);
+ await draft('保留这条草稿');
  await snap('paused-draft-preserved');
- checks.push('Enter during execution does not send or pause; pause disables duplicate clicks, recovers after a request failure, and restores the send button without losing the draft.');
+ checks.push('Drafts offer sending; an empty draft offers pause. Pause disables duplicate clicks and recovers after a request failure.');
  // Sending through the production composer requires a configured model in its store.
  // The fixture server replaces model execution, so mark only the isolated page's model as configured.
  await evaluate("{const root=document.querySelector('#app').__vue_app__;const pinia=root.config.globalProperties.$pinia;pinia._s.get('zelos').modelConfig.configured=true;}void 0");

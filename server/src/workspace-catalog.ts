@@ -14,17 +14,18 @@ import {
   Req,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "./guarded-fs.mjs";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
 import type { Request } from "./auth.js";
 import { workspacePath } from "./workspace.js";
+import { isolatedSubtask, subtaskDirectory, type SubtaskScope } from './subtask-workspace.js';
 import { DeviceExecution } from "./device-execution.js";
 import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-lifecycle.js";
 
-export type WorkspaceScope = {
+export type WorkspaceScope = SubtaskScope & {
   id: string;
   owner_id: string;
   workspace_id?: string | null;
@@ -35,6 +36,7 @@ export function taskWorkspaceRoot(dataDir: string, task: WorkspaceScope) {
     "workspaces",
     task.owner_id,
     task.workspace_id || task.id,
+    ...(isolatedSubtask(task) ? [subtaskDirectory(task.id)] : []),
   );
 }
 const nameSchema = z.string().trim().min(1).max(80);

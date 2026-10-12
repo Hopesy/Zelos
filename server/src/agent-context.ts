@@ -3,7 +3,7 @@ import { agentPolicy, conversationRuntimeSettings } from './agent-policy.js';
 import { AgentRecovery, type RecoveryState } from './agent-recovery.js';
 import { BadRequestException, ConflictException, Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { open, rename, unlink,stat } from 'node:fs/promises';
+import { open, rename, unlink,stat } from './guarded-fs.mjs';
 import { relative, resolve } from 'node:path';
 import { createAgentSession, createExtensionRuntime, SessionManager, SettingsManager, parseSessionEntries, type AgentSession, type ResourceLoader } from '@earendil-works/pi-coding-agent';
 import { Database, type Sql } from './database.js';

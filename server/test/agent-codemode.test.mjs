@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -12,7 +13,8 @@ test('real Pi codemode preserves nested permissions, cancellation, results and p
   let requests = [], effects = [], code = '', blocked = false, slow = false;
   const remote = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
-    requests.push(JSON.parse(raw));
+    const payload = JSON.parse(raw); if (answerTitleRequest(payload, res)) return;
+    requests.push(payload);
     const count = requests.length;
     const call = (name, args, id) => ({ role: 'assistant', tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
     const delta = count === 1 ? call('codemode', { code }, 'script') : count === 2 ? call('finish_task', {

@@ -7,6 +7,7 @@ import { useZelos, type Task } from '@/stores/zelos';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import FileCheckpoints from './FileCheckpoints.vue';
+import ConversationShareDialog from './ConversationShareDialog.vue';
 const emit = defineEmits<{history: []; resources: []; records: []}>();
 const props = defineProps<{ task: Task; details?: boolean; contextBusy?: boolean }>();
 const displayTitle = computed(() => props.task.kind === 'assistant_main' ? cloudWorkspace.name : props.task.title);
@@ -19,7 +20,7 @@ const exportBlocked = computed(() => ['queued','running','waiting'].includes(pro
 let exportRequest: AbortController | undefined;
 watch(() => [zelos.accountEpoch, props.task.id], () => exportRequest?.abort());
 onScopeDispose(() => exportRequest?.abort());
-watch(() => zelos.accountEpoch, () => { menuOpen.value=false;action.value=null;checkpointsOpen.value=false;error.value='';busy.value=false; });
+watch(() => [zelos.accountEpoch,props.task.id], () => { menuOpen.value=false;action.value=null;checkpointsOpen.value=false;shareOpen.value=false;error.value='';busy.value=false; });
 function show(kind: 'rename' | 'delete') { name.value=props.task.title;error.value='';action.value=kind;menuOpen.value=false; }
 function close(open: boolean) { if (!open && !busy.value) action.value=null; }
 function focusInput(event: Event) {
@@ -29,6 +30,7 @@ function focusInput(event: Event) {
 }
 const input = ref<HTMLInputElement>();
 const checkpointsOpen=ref(false);
+const shareOpen=ref(false);
 const exportOpen = ref(false);
 const exportTrigger = ref<HTMLButtonElement>();
 const exportError = ref('');
@@ -36,6 +38,7 @@ watch(() => [zelos.accountEpoch, props.task.id], () => { exportOpen.value = fals
 function showExport() { if (busy.value) return; menuOpen.value = false; exportError.value = ''; exportOpen.value = true; }
 function exportFocus(event: Event) { event.preventDefault(); (props.details ? exportTrigger.value : trigger.value)?.focus({ preventScroll: true }); }
 const trigger = ref<HTMLButtonElement>();
+defineExpose({ openMenu: () => { if (!busy.value && !props.task.readOnly) menuOpen.value=true; } });
 function returnFocus(event: Event) { event.preventDefault();trigger.value?.focus({preventScroll:true}); }
 async function exportConversation(format: 'html' | 'jsonl') {
   if (busy.value || exportBlocked.value) return;
@@ -55,6 +58,14 @@ async function archive() {
   } catch(e) { if (epoch===zelos.accountEpoch) zelos.fail(e); }
   finally { if (epoch===zelos.accountEpoch) busy.value=false; }
 }
+async function pin() {
+  if (busy.value) return;
+  const epoch=zelos.accountEpoch,id=props.task.id;
+  busy.value=true;menuOpen.value=false;
+  try { await zelos.updateTask(id,{pinned:!props.task.pinned_at}); }
+  catch(e) { if (epoch===zelos.accountEpoch) zelos.fail(e); }
+  finally { if (epoch===zelos.accountEpoch && id===props.task.id) busy.value=false; }
+}
 async function confirm() {
   if (busy.value || !action.value || (action.value==='rename' && !name.value.trim())) return;
   const epoch=zelos.accountEpoch,id=props.task.id,kind=action.value;
@@ -64,7 +75,7 @@ async function confirm() {
     else await zelos.deleteTask(id);
     if (epoch!==zelos.accountEpoch) return;
     action.value=null;
-    zelos.notify(kind==='rename' ? '任务名称已更新' : '任务已删除');
+    zelos.notify(kind==='rename' ? '会话名称已更新' : '会话已删除');
     if (kind==='delete' && route.params.id===id) await router.push('/');
   } catch(e) { if (epoch===zelos.accountEpoch) error.value=(e as Error).message; }
   finally { if (epoch===zelos.accountEpoch) busy.value=false; }
@@ -74,16 +85,18 @@ async function confirm() {
   <span v-if="!task.readOnly" class="task-actions">
     <button v-if="details" ref="exportTrigger" type="button" class="task-export-trigger" aria-label="导出会话" title="导出会话" :disabled="busy" @click="showExport"><Icon name="Download" :size="16" /><span>导出</span></button>
     <DropdownMenu v-model:open="menuOpen">
-      <DropdownMenuTrigger as-child><button ref="trigger" type="button" class="task-actions-trigger" :aria-label="`任务管理：${displayTitle}`" title="任务管理" :disabled="busy"><Icon :name="busy ? 'LoaderCircle' : 'Ellipsis'" :size="16" /></button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" class="task-actions-menu" @close-auto-focus="event => { if (action || exportOpen) event.preventDefault(); }">
+      <DropdownMenuTrigger as-child><button ref="trigger" type="button" class="task-actions-trigger" :aria-label="`会话菜单：${displayTitle}`" title="会话菜单" :disabled="busy"><Icon :name="busy ? 'LoaderCircle' : 'Ellipsis'" :size="16" /></button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" class="task-actions-menu" @close-auto-focus="event => { if (action || exportOpen || shareOpen) event.preventDefault(); }">
+        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="pin"><Icon :name="task.pinned_at ? 'PinOff' : 'Pin'" :size="14" />{{ task.pinned_at ? '取消置顶' : '置顶' }}</DropdownMenuItem>
         <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="show('rename')"><Icon name="Pencil" :size="14" />重命名</DropdownMenuItem>
-        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
-        <DropdownMenuSeparator />
+        <DropdownMenuItem @select="shareOpen=true;menuOpen=false"><Icon name="Share2" :size="14" />分享</DropdownMenuItem>
+        <DropdownMenuItem v-if="details && task.kind !== 'assistant_main'" @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
+        <DropdownMenuSeparator v-if="details" />
         <DropdownMenuItem v-if="details && task.kind !== 'assistant_main'" @select="emit('history')"><Icon name="GitBranch" :size="14" />会话历史</DropdownMenuItem>
         <DropdownMenuItem v-if="details" @select="emit('records')"><Icon name="NotebookPen" :size="14" />执行记录</DropdownMenuItem>
         <DropdownMenuItem v-if="details" @select="emit('resources')"><Icon name="Files" :size="14" />加载详情</DropdownMenuItem>
-        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="checkpointsOpen=true;menuOpen=false"><Icon name="History" :size="14" />文件检查点</DropdownMenuItem>
-        <DropdownMenuItem @select="showExport"><Icon name="Download" :size="14" />导出会话</DropdownMenuItem>
+        <DropdownMenuItem v-if="details && task.kind !== 'assistant_main'" @select="checkpointsOpen=true;menuOpen=false"><Icon name="History" :size="14" />文件检查点</DropdownMenuItem>
+        <DropdownMenuItem v-if="details" @select="showExport"><Icon name="Download" :size="14" />导出会话</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem v-if="task.kind !== 'assistant_main'" variant="destructive" :disabled="!!deletionBlocked" @select="show('delete')"><Icon name="Trash2" :size="14" />删除</DropdownMenuItem>
         <p v-if="deletionBlocked" class="task-delete-hint">{{ deletionBlocked }}</p>
@@ -91,10 +104,10 @@ async function confirm() {
     </DropdownMenu>
     <Dialog :open="!!action" @update:open="close">
       <DialogContent v-if="action" class="task-management-dialog" :show-close-button="!busy" @open-auto-focus="focusInput" @close-auto-focus="returnFocus">
-        <DialogTitle>{{ action==='rename' ? '重命名任务' : '删除任务' }}</DialogTitle>
-        <DialogDescription>{{ action==='rename' ? '给任务起一个便于查找的名字。' : '这条对话和执行记录将永久删除，工作空间中的文件会保留。' }}</DialogDescription>
+        <DialogTitle>{{ action==='rename' ? '重命名会话' : '删除会话' }}</DialogTitle>
+        <DialogDescription>{{ action==='rename' ? '给会话起一个便于查找的名字。' : '这条对话和执行记录将永久删除，分享链接同时失效，工作空间中的文件会保留。' }}</DialogDescription>
         <form @submit.prevent="confirm">
-          <label v-if="action==='rename'" class="task-rename-label">任务名称<input ref="input" v-model="name" maxlength="200" :disabled="busy" autocomplete="off" /></label>
+          <label v-if="action==='rename'" class="task-rename-label">会话名称<input ref="input" v-model="name" maxlength="200" :disabled="busy" autocomplete="off" /></label>
           <p v-else class="task-delete-name">{{ task.title }}</p>
           <p v-if="error" role="alert" class="form-error">{{ error }}</p>
           <div class="task-management-buttons"><Button type="button" variant="outline" :disabled="busy" @click="action=null">取消</Button><Button type="submit" :variant="action==='delete' ? 'destructive' : 'default'" :disabled="busy || (action==='rename' && (!name.trim() || name.trim()===task.title))">{{ busy ? '处理中…' : action==='rename' ? '保存' : '删除' }}</Button></div>
@@ -114,6 +127,7 @@ async function confirm() {
       </DialogContent>
     </Dialog>
     <FileCheckpoints v-if="checkpointsOpen" v-model:open="checkpointsOpen" :task="task"/>
+    <ConversationShareDialog v-if="shareOpen" :task="task" @close="shareOpen=false;trigger?.focus({preventScroll:true})" />
   </span>
 </template>
 <style scoped>
