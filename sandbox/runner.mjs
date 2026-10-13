@@ -7,6 +7,8 @@ import {
   readFile,
   lstat,
   realpath,
+  mkdtemp,
+  rm,
 } from "node:fs/promises";
 import { openSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -206,8 +208,9 @@ async function run(config) {
       input,
     ]);
   } else if (config.kind === "review") {
-    const folder = safePath(config.outputDir);
-    await mkdir(folder, { recursive: true });
+    // Diagnostic images never enter /work or its artifact discovery.
+    const folder = await mkdtemp('/tmp/zelos-inspect-');
+    try {
     const pages = Array.isArray(config.pages) ? config.pages : [1];
     if (
       pages.length > 5 ||
@@ -346,15 +349,19 @@ async function run(config) {
           "已渲染所选页面；渲染成功不代表排版正确，请查看实际图片，发现问题后修改源文件并重新渲染。",
       };
     }
+    const files = [];
+    let imageBytes = 0;
+    for (const name of (await readdir(folder)).filter(name=>name.endsWith('.png'))) {
+      const bytes = await readFile(resolve(folder, name));
+      if ((imageBytes += bytes.length) > 20 * 1024 * 1024) throw Error('Review images exceed 20 MB');
+      files.push({name,data:bytes.toString('base64')});
+    }
     await send({
       type: "result",
       result,
-      files: await artifacts(
-        (await readdir(folder))
-          .filter((n) => n.endsWith(".png"))
-          .map((n) => config.outputDir + "/" + n),
-      ),
+      files,
     });
+    } finally { await rm(folder, {recursive:true,force:true}); }
     return;
   } else if (config.kind === "install" && config.persistent) {
     if (

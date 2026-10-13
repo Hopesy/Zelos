@@ -106,29 +106,29 @@ export class WorkspaceCatalog {
       if (!row) throw new NotFoundException("工作空间不存在");
       if (row.version !== version) throw new ConflictException("工作空间已被修改，请刷新后重试");
       if (action === "pin") {
-        if (row.deleted_at) throw new ConflictException("请先从回收站恢复工作空间");
+        if (row.deleted_at) throw new ConflictException("请先恢复已移除的工作空间");
         return (await tx.query(`UPDATE workspace_catalog SET pinned_at=CASE WHEN $3 THEN COALESCE(pinned_at,now()) ELSE NULL END,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner, pinned])).rows[0];
       }
       if (row.is_default && (action === "archive" || action === "trash"))
-        throw new ConflictException("默认工作空间始终保留，不能归档或移入回收站");
+        throw new ConflictException("默认工作空间始终保留，不能归档或移除");
       if (action === "rename") {
-        if (row.deleted_at) throw new ConflictException("请先从回收站恢复工作空间");
+        if (row.deleted_at) throw new ConflictException("请先恢复已移除的工作空间");
         return (await tx.query(`UPDATE workspace_catalog SET name=$3,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner, name])).rows[0];
       }
       if (action === "restore") {
         if (row.deleted_at) {
           const count = (await tx.query("SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL AND is_default=false", [owner])).rows[0];
-          if (Number(count.n) >= 100) throw new ConflictException("自建工作空间已达 100 个，请先将不用的工作空间移入回收站");
+          if (Number(count.n) >= 100) throw new ConflictException("自建工作空间已达 100 个，请先移除不再显示的工作空间");
         }
         // Restoring a record never enables a schedule or recreates revoked device grants.
         return (await tx.query(`UPDATE workspace_catalog SET archived_at=NULL,deleted_at=NULL,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner])).rows[0];
       }
-      if (row.deleted_at) throw new ConflictException("工作空间已在回收站");
+      if (row.deleted_at) throw new ConflictException("工作空间已移除");
       if((await tx.query("SELECT id FROM workspace_catalog WHERE id=$1 AND plugin_operation->>'status'='running'",[id])).rows.length)throw new ConflictException('正在更新工作空间插件，请等待完成后再操作');
       const tasks = (await tx.query("SELECT count(*) AS n FROM tasks WHERE workspace_id=$1 AND (status IN ('queued','running') OR file_checkpoint_operation->>'status'='running' OR COALESCE(agent_state->'contextOperation'->>'status','') IN ('running','cancelling','prepared'))", [id])).rows[0];
       const jobs = (await tx.query("SELECT count(*) AS n FROM integration_jobs WHERE (request->>'workspaceId'=$1 OR task_id IN (SELECT id FROM tasks WHERE workspace_id=$1)) AND status IN ('queued','running')", [id])).rows[0];
       if (Number(tasks.n) || Number(jobs.n)) throw new ConflictException(`还有 ${tasks.n} 个任务、${jobs.n} 个工具作业正在执行或排队，请先停止或等待完成`);
-      const reason = action === "archive" ? "工作空间已归档，恢复后请手动启用定时任务" : "工作空间已移入回收站，恢复后请手动启用定时任务";
+      const reason = action === "archive" ? "工作空间已归档，恢复后请手动启用定时任务" : "工作空间已移除，恢复后请手动启用定时任务";
       await tx.query("UPDATE schedules SET enabled=false,waiting_for_device=false,last_error=$2 WHERE workspace_id=$1 AND enabled=true", [id, reason]);
       const column = action === "archive" ? "archived_at" : "deleted_at";
       return (await tx.query(`UPDATE workspace_catalog SET ${column}=now(),updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [id, owner])).rows[0];

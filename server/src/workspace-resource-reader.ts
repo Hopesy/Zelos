@@ -7,6 +7,7 @@ import type { ResourceSnapshot } from './workspace-resources.js';
 import { discoverWorkspaceSkills, skillIgnore } from './workspace-skill-reader.js';
 import ignore from 'ignore';
 import { resourceSettings, canonicalResourcePath, type PromptRoot } from './workspace-resource-settings.js';
+import { readWorkspaceMcp } from './workspace-mcp-reader.js';
 
 export const contextCandidates = ['AGENTS.override.md', 'AGENTS.md', 'AGENTS.MD', 'CLAUDE.md', 'CLAUDE.MD'];
 export const promptFilename = /^[\p{L}\p{N}_-]{1,64}\.md$/u;
@@ -23,6 +24,18 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
   let total = 0;
   const warn = (path: string, message: string) => { if (snapshot.diagnostics.length < 40) snapshot.diagnostics.push({ path: path.slice(0, 240), message }); };
   const baseGuard = async (path: string) => {
+    if (path === '$USER_CLAUDE_CONFIG') {
+      if (!userHome) throw Error('个人资源目录未启用');
+      const root = dirname(userAgentsHome);
+      if (canonical(await realpath(root)) !== canonical(root)) throw Error('个人配置目录位置已变化');
+      return workspacePath(root, '.claude.json');
+    }
+    if (path.startsWith('$USER_CLAUDE/')) {
+      if (!userHome) throw Error('个人资源目录未启用');
+      const root = join(dirname(userAgentsHome), '.claude');
+      if (canonical(await realpath(root)) !== canonical(root)) throw Error('个人技能目录位置已变化');
+      return workspacePath(root, path.slice('$USER_CLAUDE/'.length));
+    }
     if (path.startsWith('$USER_AGENTS/')) {
       if (!userHome) throw Error('个人资源目录未启用');
       const root = userAgentsHome;
@@ -49,7 +62,7 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
       const rel = relative(cwd, path).split(sep).join('/');
       return rel ? guard(rel) : ancestry ? ancestry.guard(path) : dirname(await guard('AGENTS.md'));
     }
-    for (const root of userHome ? [userHome, userAgentsHome] : []) if (inside(root, path)) {
+    for (const root of userHome ? [userHome, userAgentsHome, join(dirname(userAgentsHome), '.claude')] : []) if (inside(root, path)) {
       if (canonical(await realpath(root)) !== canonical(root)) throw Error('个人资源目录位置已变化');
       const rel = relative(root, path).split(sep).join('/');
       return rel ? workspacePath(root, rel) : root;
@@ -62,6 +75,22 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
   const guarded = settings.guard;
   snapshot.settings = settings.versions;
   snapshot.runtimeSettings = settings.runtimeSettings;
+  const projectMcpRoots: {path:string;scope:'project'}[] = [];
+  for (let directory = cwd;; directory = dirname(directory)) {
+    const prefix = relative(cwd, directory).split(sep).join('/');
+    for (const name of ['.zelos/mcp.json', '.mcp.json']) projectMcpRoots.push({path:prefix ? prefix + '/' + name : name,scope:'project'});
+    if (!ancestry || canonical(directory) === canonical(ancestry.boundary) || dirname(directory) === directory || projectMcpRoots.length >= 128) break;
+    if (!inside(ancestry.boundary, dirname(directory))) break;
+  }
+  snapshot.mcp = await readWorkspaceMcp(guarded, [
+    {path:'.zelos/mcp.local.json',scope:'local'},
+    ...(userHome ? [{path:'$USER_CLAUDE_CONFIG',scope:'local' as const,project:cwd,optionalServers:true}] : []),
+    ...settings.roots.mcp.filter(root=>root.scope==='project'),
+    ...projectMcpRoots,
+    ...settings.roots.mcp.filter(root=>root.scope==='user'),
+    ...(userHome ? [{path:'$ZELOS_HOME/mcp.json',scope:'user' as const}] : []),
+    ...(userHome ? [{path:'$USER_CLAUDE_CONFIG',scope:'user' as const,optionalServers:true}] : []),
+  ], snapshot.diagnostics, signal, ancestry ? process.env : {});
   const read = async (path: string, max: number) => {
     signal?.throwIfAborted(); let identity: string | undefined;
     try {
@@ -161,13 +190,15 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
   // Pi discovers one project-or-user file for each system prompt slot. A broken
   // project file is diagnosed, rather than silently selecting a user fallback.
   for (const [name, key] of [['SYSTEM.md', 'systemPrompt'], ['APPEND_SYSTEM.md', 'appendSystemPrompt']] as const) {
-    let projectExists = false;
-    try { await lstat(await guarded('.pi/' + name)); projectExists = true; }
-    catch (error: any) { if (error.code !== 'ENOENT') { projectExists = true; warn('.pi/' + name, '无法读取系统提示词，请检查路径与权限'); } }
-    const selected = projectExists ? '.pi/' + name : userHome ? '$ZELOS_HOME/' + name : undefined;
+    let selected: string | undefined;
+    for (const prefix of ['.zelos/', '.pi/']) {
+      try { await lstat(await guarded(prefix + name)); selected = prefix + name; break; }
+      catch (error: any) { if (error.code !== 'ENOENT') { selected = prefix + name; warn(selected, '无法读取系统提示词，请检查路径与权限'); break; } }
+    }
+    selected ||= userHome ? '$ZELOS_HOME/' + name : undefined;
     if (selected) snapshot[key] = await read(selected, 32 * 1024);
   }
-  const promptRoots: PromptRoot[] = [...settings.roots.prompts, { ...settings.automatic('prompts', '.pi/prompts', 'project'), mode: 'auto' },
+  const promptRoots: PromptRoot[] = [...settings.roots.prompts, { ...settings.automatic('prompts', '.zelos/prompts', 'project'), mode: 'auto' }, { ...settings.automatic('prompts', '.pi/prompts', 'project'), mode: 'auto' },
     ...(userHome ? [{ ...settings.automatic('prompts', '$ZELOS_HOME/prompts', 'user'), mode: 'auto' as const }] : [])];
   const promptSeen = new Set<string>(), promptRanks = new Map<string, number>();
   const prompt = async (path: string, root: PromptRoot) => {
@@ -204,13 +235,13 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
     catch (error: any) { signal?.throwIfAborted(); if (error.code !== 'ENOENT' || root.mode !== 'auto') warn(root.path, '无法读取模板目录或文件，请检查权限、编码或符号链接'); }
   }
   snapshot.templates.sort((a, b) => promptRanks.get(a.path)! - promptRanks.get(b.path)!);
-  const skillRoots = [...settings.roots.skills, { ...settings.automatic('skills', '.pi/skills', 'project'), mode: 'pi' as const }];
+  const skillRoots = [...settings.roots.skills];
   for (const entry of [...directories].reverse()) {
-    skillRoots.push({ ...settings.automatic('skills', entry.prefix + '.agents/skills', 'project'), mode: 'agents' });
+    for (const folder of ['.zelos', '.claude', '.agents', '.pi']) skillRoots.push({ ...settings.automatic('skills', entry.prefix + folder + '/skills', 'project'), mode: folder === '.agents' ? 'agents' : 'pi' });
     try { await lstat(await guarded(entry.prefix + '.git')); break; }
     catch (error: any) { signal?.throwIfAborted(); if (error.code !== 'ENOENT') { warn(entry.prefix + '.git', '无法确定技能继承边界，请检查目录权限'); break; } }
   }
-  if (userHome) skillRoots.push({ ...settings.automatic('skills', '$ZELOS_HOME/skills', 'user'), mode: 'pi' }, { ...settings.automatic('skills', '$USER_AGENTS/skills', 'user'), mode: 'agents' });
+  if (userHome) skillRoots.push({ ...settings.automatic('skills', '$ZELOS_HOME/skills', 'user'), mode: 'pi' }, { ...settings.automatic('skills', '$USER_CLAUDE/skills', 'user'), mode: 'pi' }, { ...settings.automatic('skills', '$USER_AGENTS/skills', 'user'), mode: 'agents' });
   snapshot.skills = await discoverWorkspaceSkills(guarded, skillRoots, snapshot.diagnostics, signal);
   if (ancestry) await ancestry.guard(ancestry.cwd);
   signal?.throwIfAborted(); return snapshot;

@@ -244,6 +244,7 @@ export class McpService implements OnModuleDestroy {
       target: row.target,
       workspaceId: row.workspace_id,
       extensionTaskId:row.extension_task_id,extensionActive:row.extension_active,
+      configSource:row.extension_path?.startsWith('<workspace-mcp:')?row.extension_path.slice(15,-1):undefined,
       transport: row.transport,
       endpoint:
         connection.transport === "http" ? connection.url : connection.command,
@@ -297,7 +298,7 @@ export class McpService implements OnModuleDestroy {
   }
   async save(owner: string, body: any, id?: string) {
     const old = id ? await this.row(owner, id) : undefined;
-    if(old?.extension_task_id)throw new BadRequestException('该连接由插件管理，请在插件中更改配置');
+    if(old?.extension_task_id)throw new BadRequestException('该连接由资源管理，请在源配置文件或插件中更改配置');
     const version = old
       ? parse(versionSchema, { version: body?.version }).version
       : 0;
@@ -372,7 +373,7 @@ export class McpService implements OnModuleDestroy {
         body,
       ),
       row = await this.row(owner, id);
-    if(row.extension_task_id)throw new BadRequestException('该连接由插件管理，请在插件中更改配置');
+    if(row.extension_task_id)throw new BadRequestException('该连接由资源管理，请在源配置文件或插件中更改配置');
     if (value.enabled) {
       await requireActiveWorkspace(this.db, owner, row.workspace_id);
       if (!row.checked_at || row.error)
@@ -389,7 +390,7 @@ export class McpService implements OnModuleDestroy {
   async remove(owner: string, id: string, body: unknown) {
     const { version } = parse(versionSchema, body);
     const row = await this.row(owner, id);
-    if(row.extension_task_id)throw new BadRequestException('该连接由插件管理，请在插件中更改配置');
+    if(row.extension_task_id)throw new BadRequestException('该连接由资源管理，请在源配置文件或插件中更改配置');
     if (
       !(await this.db.one(
         "DELETE FROM mcp_servers WHERE id=$1 AND owner_id=$2 AND version=$3 RETURNING id",
@@ -403,7 +404,7 @@ export class McpService implements OnModuleDestroy {
   async setToolExposure(owner: string, id: string, body: unknown) {
     const value = parse(z.object({ version: z.number().int().positive(), toolExposure: mcpToolExposure }).strict(), body);
     const row = await this.row(owner, id);
-    if(row.extension_task_id)throw new BadRequestException('该连接由插件管理，请在插件中更改配置');
+    if(row.extension_task_id)throw new BadRequestException('该连接由资源管理，请在源配置文件或插件中更改配置');
     const names = new Set(row.catalog.map((tool: any) => tool.name));
     if (Object.keys(value.toolExposure).some(name => !name.includes('*')&&!names.has(name))) throw new BadRequestException('工具目录已变化，请刷新后重新选择工具');
     const changed = await this.db.one('UPDATE mcp_servers SET tool_exposure=$4,tool_exposure_order=$5,version=version+1,updated=now() WHERE id=$1 AND owner_id=$2 AND version=$3 RETURNING *',
@@ -451,7 +452,8 @@ export class McpService implements OnModuleDestroy {
       [owner,taskId||null],
     );
     const selected=new Map<string,any>();
-    for(const row of candidates){const previous=selected.get(row.name);if(!previous||row.extension_task_id)selected.set(row.name,row);}
+    const priority=(row:any)=>row.extension_path?.startsWith('<workspace-mcp:')?2:row.extension_task_id?1:0;
+    for(const row of candidates){const key=row.name.replaceAll('-','_'),previous=selected.get(key);if(!previous||priority(row)>priority(previous))selected.set(key,row);}
     const rows=[...selected.values()].filter(row=>row.enabled);
     return rows.map(row => {
       const connection=JSON.parse(this.config.decrypt(row.connection));row={...row,target:row.target==='auto'?(row.transport==='http'?'cloud':row.directory_target||current?.execution_target||'cloud'):row.target,registered_name:row.extension_task_id?row.name:undefined,exposure:connection.exposure||'deferred',description:connection.description,tool_exposure:orderedMcpExposure(row)};
@@ -464,16 +466,16 @@ export class McpService implements OnModuleDestroy {
   }
   private extensionChanges=new Map<string,Promise<any>>();
 
-  async syncExtensions(task:any,registrations:any[],runId:string,signal?:AbortSignal,warning?:(message:string)=>Promise<void>,discover=true){
+  async syncExtensions(task:any,registrations:any[],runId:string,signal?:AbortSignal,warning?:(message:string)=>Promise<void>,discover=true,source:'plugin'|'file'='plugin'){
     const key=task.owner_id+':'+task.id,previous=this.extensionChanges.get(key)||Promise.resolve();
-    const next=previous.catch(()=>{}).then(()=>{signal?.throwIfAborted();return this.syncExtensionSnapshot(task,registrations,runId,signal,warning,discover);});this.extensionChanges.set(key,next);
+    const next=previous.catch(()=>{}).then(()=>{signal?.throwIfAborted();return this.syncExtensionSnapshot(task,registrations,runId,signal,warning,discover,source);});this.extensionChanges.set(key,next);
     try{return await next;}finally{if(this.extensionChanges.get(key)===next)this.extensionChanges.delete(key);}
   }
-  private async syncExtensionSnapshot(task:any,registrations:any[],runId:string,signal?:AbortSignal,warning?:(message:string)=>Promise<void>,discover=true){
+  private async syncExtensionSnapshot(task:any,registrations:any[],runId:string,signal?:AbortSignal,warning?:(message:string)=>Promise<void>,discover=true,source:'plugin'|'file'='plugin'){
     const workspace=await requireActiveWorkspace(this.db,task.owner_id,task.workspace_id);
     const values=registrations.map(entry=>mcpRegistration(task,entry,workspace?.execution_target==='desktop'?'desktop':'cloud'));
     const names=new Set<string>();for(const value of values){const key=value.name.replaceAll('-','_');if(names.has(key)||key.startsWith('z_'))throw Error('插件 MCP 命名空间冲突：'+value.name);names.add(key);}
-    const previous=await this.db.rows('SELECT * FROM mcp_servers WHERE owner_id=$1 AND extension_task_id=$2',[task.owner_id,task.id]);
+    const previous=(await this.db.rows('SELECT * FROM mcp_servers WHERE owner_id=$1 AND extension_task_id=$2',[task.owner_id,task.id])).filter(row=>row.extension_path?.startsWith('<workspace-mcp:')===(source==='file'));
     const removed=previous.filter(row=>!values.some(value=>value.id===row.id));
     const changed:any[]=[];
     // Validate the entire snapshot before replacing any current registration.

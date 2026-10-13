@@ -81,7 +81,7 @@ export function navigationPresentation(taskId: string, manager: SessionManager, 
       runs.add(currentRun);
       const stopReason = entry.type === 'message' && entry.message.role === 'assistant' ? entry.message.stopReason : undefined;
       event('message_frame', { id: messageId, role, customType, runId: currentRun, startedAt: originalFrames.get(messageId)?.startedAt || startedAt,
-        blocks, final: true, version: originalFrames.get(messageId)?.version||1, stopReason, entryId:entry.id,contextStatus:contributions.get(entry.id),incomplete: ['length', 'error', 'aborted'].includes(stopReason || ''),
+        blocks, final: true, responsePhase: originalFrames.get(messageId)?.responsePhase, version: originalFrames.get(messageId)?.version||1, stopReason, entryId:entry.id,contextStatus:contributions.get(entry.id),incomplete: ['length', 'error', 'aborted'].includes(stopReason || ''),
         ...(['error','length'].includes(stopReason||'') && retried.has(toolKey(currentRun, messageId)) ? { retryStatus: retried.get(toolKey(currentRun, messageId)) } : {}) }, at);
       // Frames retain thinking and calls even if a legacy DB row has only text.
       if (text && role === 'assistant' && previous) messages.push({ id: messageId, role, content: text, created: at });

@@ -11,14 +11,15 @@ import {harnessSettingsSchema,mergeHarnessSettings,type HarnessSettings} from '.
 const sdkDist = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
 const { resolvePath } = await import(pathToFileURL(join(sdkDist, 'utils/paths.js')).href);
 const entries = z.array(z.string().min(1).max(4096)).max(512).default([]);
-const schema = harnessSettingsSchema.partial().extend({ skills: entries, prompts: entries }).strip();
+const schema = harnessSettingsSchema.partial().extend({ skills: entries, prompts: entries, mcp: entries }).strip();
 const posix = (path: string) => path.split(sep).join('/');
 export const canonicalResourcePath = (path: string) => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path);
 const patternEntry = (value: string) => /^[!+-]/.test(value) || /[*?]/.test(value);
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 type Diagnostic = { path: string; message: string; severity?: 'warning' | 'error' };
 type Guard = (path: string) => Promise<string>;
-type Settings = { skills: string[]; prompts: string[]; valid: boolean } & HarnessSettings;
+type Settings = { skills: string[]; prompts: string[]; mcp: string[]; valid: boolean } & HarnessSettings;
+type SettingsPath = '.zelos/settings.local.json' | '.zelos/settings.json' | '.pi/settings.json' | '$ZELOS_HOME/settings.json';
 export type PromptRoot = Pick<SkillRoot, 'path' | 'enabled' | 'rank'> & { mode: 'file' | 'directory' | 'auto' };
 
 // Keep Pi's selection semantics separate from discovery: plain globs only
@@ -46,8 +47,8 @@ export function resourceEnabled(path: string, values: string[], base: string, au
 export async function resourceSettings(options: { guard: Guard; authorize: Guard; cwd: string; userHome?: string; userAgentsHome: string; diagnostics: Diagnostic[]; signal?: AbortSignal }) {
   const { signal, diagnostics } = options;
   const report = (path: string, message: string) => { if (diagnostics.length < 40) diagnostics.push({ path: path.slice(0, 240), message }); };
-  const versions: { path: '.pi/settings.json' | '$ZELOS_HOME/settings.json'; hash: string }[] = [];
-  const settings = async (path: '.pi/settings.json' | '$ZELOS_HOME/settings.json'): Promise<Settings> => {
+  const versions: { path: SettingsPath; hash: string }[] = [];
+  const settings = async (path: SettingsPath): Promise<Settings> => {
     try {
       const bytes = await readSkillBytes(options.guard, path, 64 * 1024, signal);
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
@@ -58,13 +59,16 @@ export async function resourceSettings(options: { guard: Guard; authorize: Guard
       return { ...value, valid: true };
     } catch (error: any) {
       signal?.throwIfAborted();
-      if (error.code === 'ENOENT') return { skills: [], prompts: [], valid: true };
-      report(path, '无法读取资源配置，请检查 JSON 格式、skills/prompts 字符串列表及文件权限');
-      return { skills: [], prompts: [], valid: false };
+      if (error.code === 'ENOENT') return { skills: [], prompts: [], mcp: [], valid: true };
+      report(path, '无法读取资源配置，请检查 JSON 格式、skills/prompts/mcp 字符串列表及文件权限');
+      return { skills: [], prompts: [], mcp: [], valid: false };
     }
   };
-  const project = await settings('.pi/settings.json');
-  const user = options.userHome ? await settings('$ZELOS_HOME/settings.json') : { skills: [], prompts: [], valid: true };
+  const configs: { path: SettingsPath; scope: 'project' | 'user'; base: string; config: Settings }[] = [];
+  for (const path of ['.zelos/settings.local.json', '.zelos/settings.json', '.pi/settings.json', ...(options.userHome ? ['$ZELOS_HOME/settings.json'] : [])] as SettingsPath[]) {
+    const scope = path.startsWith('$') ? 'user' : 'project';
+    configs.push({ path, scope, base: scope === 'user' ? options.userHome! : join(options.cwd, dirname(path)), config: await settings(path) });
+  }
   const aliases = new Map<string, string>();
   const guard: Guard = async path => {
     const match = /^(\$(?:PROJECT|USER)_RESOURCES\/[a-f0-9]{16}\/[^/]+)(?:\/(.*))?$/.exec(path);
@@ -74,13 +78,10 @@ export async function resourceSettings(options: { guard: Guard; authorize: Guard
     const target = match[2] ? await workspacePath(root, match[2]) : root;
     return options.authorize(target);
   };
-  const roots: { skills: SkillRoot[]; prompts: PromptRoot[] } = { skills: [], prompts: [] };
-  for (const scope of ['project', 'user'] as const) {
-    if (scope === 'user' && !options.userHome) continue;
-    const config = scope === 'project' ? project : user, base = scope === 'project' ? join(options.cwd, '.pi') : options.userHome!;
-    for (const type of ['skills', 'prompts'] as const) for (const [index, value] of config[type].entries()) {
+  const roots: { skills: SkillRoot[]; prompts: PromptRoot[]; mcp: { path: string; scope: 'project' | 'user' }[] } = { skills: [], prompts: [], mcp: [] };
+  for (const { scope, config, base, path: configPath } of configs) {
+    for (const type of ['skills', 'prompts', 'mcp'] as const) for (const [index, value] of (type === 'mcp' ? [...config[type].entries()].reverse() : config[type].entries())) {
       if (patternEntry(value)) continue;
-      const configPath = scope === 'project' ? '.pi/settings.json' : '$ZELOS_HOME/settings.json';
       try {
         signal?.throwIfAborted();
         if (!value.trim() || /[\x00-\x1f]/.test(value)) throw Error();
@@ -95,16 +96,21 @@ export async function resourceSettings(options: { guard: Guard; authorize: Guard
         const path = alias + (info.isFile() ? '/' + basename(absolute) : '');
         const common = { path, rank: scope === 'project' ? 0 : 2, enabled: async (candidate: string) => resourceEnabled(await guard(candidate), config[type], base) };
         if (type === 'skills') roots.skills.push({ ...common, mode: info.isFile() ? 'file' : 'pi' });
-        else roots.prompts.push({ ...common, mode: info.isFile() ? 'file' : 'directory' });
+        else if (type === 'prompts') roots.prompts.push({ ...common, mode: info.isFile() ? 'file' : 'directory' });
+        else { if (!info.isFile()) throw Error(); roots.mcp.push({ path, scope }); }
       } catch {
         signal?.throwIfAborted(); report(configPath, `${type} 第 ${index + 1} 项路径不存在、未授权或不是普通文件/目录`);
       }
     }
   }
   const automatic = (type: 'skills' | 'prompts', path: string, scope: 'project' | 'user') => {
-    const config = scope === 'project' ? project : user;
-    return { path, rank: scope === 'project' ? 1 : 3, enabled: async (candidate: string) => config.valid && resourceEnabled(await guard(candidate), config[type], dirname(await guard(path)), true) };
+    const sources = configs.filter(value => value.scope === scope);
+    return { path, rank: scope === 'project' ? 1 : 3, enabled: async (candidate: string) => {
+      for (const {config} of sources) if (!config.valid || !resourceEnabled(await guard(candidate), config[type], dirname(await guard(path)), true)) return false;
+      return true;
+    } };
   };
-  const runtime=(value:Settings)=>{const {skills,prompts,valid,...settings}=value;return settings;};
-  return { guard, roots, automatic, versions, runtimeSettings:mergeHarnessSettings(runtime(user),runtime(project)) };
+  const runtime=(value:Settings)=>{const {skills,prompts,mcp,valid,...settings}=value;return settings;};
+  const runtimeSettings = [...configs].reverse().reduce((current, value) => mergeHarnessSettings(current, runtime(value.config)), {} as HarnessSettings);
+  return { guard, roots, automatic, versions, runtimeSettings };
 }

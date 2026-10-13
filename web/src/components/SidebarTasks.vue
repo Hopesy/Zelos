@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuRad
 
 const zelos = useZelos(), route = useRoute(), router = useRouter();
 const expanded = ref(new Set<string>()), paths = ref<Record<string, string>>({});
-const view = ref('active');
+const view = ref<'active'|'archived'|'archived-tasks'>('active');
 const taskMenus = new Map<string, InstanceType<typeof TaskActions>>();
 function bindMenu(id:string, instance:unknown) {
   if (instance) taskMenus.set(id,instance as InstanceType<typeof TaskActions>); else taskMenus.delete(id);
@@ -19,6 +19,7 @@ function bindMenu(id:string, instance:unknown) {
 const groups = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,view.value));
 const archivedCount = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,'archived').length);
 const activeCount = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,'active').length);
+const archivedTaskCount = computed(() => zelos.tasks.filter(task => !!task.archived_at).length);
 watch(() => zelos.user?.id, () => { expanded.value.clear(); paths.value = {}; view.value='active'; });
 watch(() => [zelos.user?.id, zelos.workspaces.filter(space => space.execution_target === 'desktop').map(space => space.id).join(',')], async () => {
   paths.value = {};
@@ -44,17 +45,17 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 
 <template>
   <div class="task-label">
-    <span>{{ view==='archived' ? '已归档项目' : '任务' }} ({{ groups.length }})</span>
+    <span>{{ view==='archived' ? '已归档项目' : view==='archived-tasks' ? '已归档会话' : '任务' }} ({{ groups.length }})</span>
     <DropdownMenu>
-      <DropdownMenuTrigger as-child><button type="button" class="task-filter" aria-label="筛选项目" :title="view==='archived' ? '已归档项目' : '当前项目'"><Icon :name="view==='archived' ? 'Archive' : 'ListFilter'" :size="14" /></button></DropdownMenuTrigger>
+      <DropdownMenuTrigger as-child><button type="button" class="task-filter" aria-label="筛选项目" :title="view==='archived' ? '已归档项目' : view==='archived-tasks' ? '已归档会话' : '当前项目'"><Icon :name="view==='archived' || view==='archived-tasks' ? 'Archive' : 'ListFilter'" :size="14" /></button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup v-model="view"><DropdownMenuRadioItem value="active"><Icon name="Folder" :size="14" />当前项目 <small>{{ activeCount }}</small></DropdownMenuRadioItem><DropdownMenuRadioItem value="archived"><Icon name="Archive" :size="14" />已归档项目 <small>{{ archivedCount }}</small></DropdownMenuRadioItem></DropdownMenuRadioGroup>
-        <DropdownMenuItem @select="router.push('/workspaces')"><Icon name="Trash2" :size="14" />管理工作空间与回收站</DropdownMenuItem>
+        <DropdownMenuRadioGroup v-model="view"><DropdownMenuRadioItem value="active"><Icon name="Folder" :size="14" />当前项目 <small>{{ activeCount }}</small></DropdownMenuRadioItem><DropdownMenuRadioItem value="archived"><Icon name="Archive" :size="14" />已归档项目 <small>{{ archivedCount }}</small></DropdownMenuRadioItem><DropdownMenuRadioItem value="archived-tasks"><Icon name="ArchiveRestore" :size="14" />已归档会话 <small>{{ archivedTaskCount }}</small></DropdownMenuRadioItem></DropdownMenuRadioGroup>
+        <DropdownMenuItem @select="router.push('/workspaces')"><Icon name="Folder" :size="14" />管理工作空间</DropdownMenuItem>
         <DropdownMenuSeparator /><DropdownMenuItem @select="zelos.openSearch('任务')"><Icon name="Search" :size="14" />搜索任务</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   </div>
-  <p v-if="!groups.length" class="task-list-empty">{{ view==='archived' ? '暂无已归档项目' : '暂无当前项目' }}</p>
+  <p v-if="!groups.length" class="task-list-empty">{{ view==='archived' ? '暂无已归档项目' : view==='archived-tasks' ? '暂无已归档会话' : '暂无当前项目' }}</p>
   <section v-for="group in groups" :key="group.id" class="task-directory">
     <WorkspaceDirectory v-if="group.workspace" :workspace="group.workspace" :count="group.tasks.length" :expanded="expanded.has(group.id)" :path="paths[group.id]" @toggle="toggle(group.id)" @create="create(group)" />
     <div v-else class="directory-heading">
@@ -82,7 +83,7 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 <style scoped>
 .task-directory { margin-bottom: 10px; }
 .directory-heading { display: flex; align-items: center; gap: 2px; padding: 0 5px; }
-.directory-toggle { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; height: 31px; color: var(--wb-secondary); text-align: left; font-size: 12px; border-radius: 6px; padding: 0 4px; }
+.directory-toggle { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; height: 31px; color: var(--wb-secondary); text-align: left; font-size: 13px; border-radius: 6px; padding: 0 4px; }
 .directory-toggle:hover { color: var(--wb-text); background: var(--wb-hover); }
 .directory-toggle :deep(svg) { flex-shrink: 0; }
 .directory-toggle > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,7 +95,7 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 .directory-new:hover { background: var(--wb-selected); color: var(--wb-text); }
 .directory-task-row { display:flex; align-items:center; margin:1px 5px; border-radius:6px; padding-right:3px; }
 .directory-task-row:hover,.directory-task-row:focus-within,.directory-task-row.active { background:var(--wb-selected); }
-.directory-task { flex:1; padding:6px 4px 6px 31px; gap:8px; color:var(--wb-secondary); font-size:12px; min-width:0; background:transparent; }
+.directory-task { flex:1; padding:6px 4px 6px 31px; gap:8px; color:var(--wb-secondary); font-size:13px; min-width:0; background:transparent; }
 .directory-task-row.active .directory-task { color:var(--wb-text); }
 .directory-empty { padding:7px 12px 7px 40px; font-size:11px; color:var(--wb-tertiary); }
 .task-filter { display:grid; place-items:center; width:24px; height:24px; border-radius:5px; }.task-filter:hover,.task-filter[data-state="open"] { background:var(--wb-hover); color:var(--wb-text); }.task-list-empty { padding:5px 12px 12px; color:var(--wb-tertiary); font-size:11px; }.task-filter:focus-visible { outline:2px solid var(--wb-brand); outline-offset:1px; }

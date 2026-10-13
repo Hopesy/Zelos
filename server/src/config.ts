@@ -11,7 +11,7 @@ export class Config {
   readonly dataDir: string = runtimeHome.layout().dataDir;
   readonly localRuntime = process.env.ZELOS_LAUNCHER === '1' || process.env.NODE_ENV === 'desktop';
   readonly databaseUrl = process.env.DATABASE_URL || "";
-  readonly port = Number(process.env.PORT || 3000);
+  readonly port = Number(process.env.PORT || 3100);
   readonly host = process.env.HOST || "127.0.0.1";
   readonly production = process.env.NODE_ENV === "production";
   readonly origins = (

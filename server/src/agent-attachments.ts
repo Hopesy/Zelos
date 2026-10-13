@@ -29,7 +29,7 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
       if (desktop) {
         if (file.device_id) path = file.relative_path;
         else {
-          path = `.zelos-input/${id}-${file.name.replace(/[<>:"|?*\\/]/g, '_')}`;
+          path = `.zelos/inputs/${id}-${file.name.replace(/[<>:"|?*\\/]/g, '_')}`;
           if (materialize) {
             const buffer = await files.bytes(task.owner_id, id, signal);
             await devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, runId: 'input-transfer',

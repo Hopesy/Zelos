@@ -84,7 +84,7 @@ export async function discoverWorkspaceSkills(guard: Guard, roots: SkillRoot[], 
       if (depth > 32) throw Error('技能参考目录过深');
       for (const entry of await list(directory)) {
         // Dependency installations and VCS internals are not portable resources.
-        if (['.git', 'node_modules', '.zelos-input'].includes(entry.name)) continue;
+        if (['.git', 'node_modules', '.zelos', '.zelos-input', '.zelos-review', '.zelos-preview'].includes(entry.name)) continue;
         const child = at(directory, entry.name);
         if (entry.isSymbolicLink()) throw Error('技能参考文件不能使用符号链接');
         if (entry.isDirectory()) { await collect(child, depth + 1); continue; }

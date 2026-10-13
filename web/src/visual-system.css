@@ -14,18 +14,19 @@
   --wb-disabled: #a2a8b1;
   --wb-canvas: #fff;
   --wb-surface: #fff;
-  --wb-input: var(--wb-panel);
+  --wb-input: #fff;
   --wb-panel: #f7f8fa;
-  --wb-sidebar: #f5f6f8;
+  --wb-sidebar: #f2f2f2;
   --wb-hover: #edf0f4;
-  --wb-selected: #e7eaf0;
+  --wb-selected: #e6e6e6;
   --wb-line: #e5e7eb;
   --z-border-strong: #d5d9e0;
   --z-hover-soft: #fafbfc;
   --z-link: #1d4ed8;
   --z-accent-soft: #edf4ff;
   --z-accent-line: #b6cdf7;
-  --z-focus-ring: #2563eb1a;
+  --z-focus-line: #b8b8b8;
+  --z-focus-ring: #0000001a;
   --z-success: #587461;
   --z-success-soft: #edf3ee;
   --z-scene-text: #196858;
@@ -61,6 +62,7 @@
   --z-link: #8ab4ff;
   --z-accent-soft: #243047;
   --z-accent-line: #405a83;
+  --z-focus-line: var(--z-accent-line);
   --z-focus-ring: #8ab4ff1a;
   --ring: #8ab4ff50;
   --z-success: #9aaf9f;
@@ -80,6 +82,9 @@ body {
 }
 select:focus-visible {
   outline-color: var(--wb-brand);
+}
+:root:not(.dark) :is([data-slot="input"], [data-slot="textarea"]) {
+  --ring: #73737340;
 }
 .nav-item.selected > svg,
 .settings-nav-group > button.active > svg {
@@ -221,7 +226,7 @@ select:focus-visible {
     box-shadow 180ms;
 }
 .conversation-page .composer-card:focus-within {
-  border-color: var(--z-accent-line);
+  border-color: var(--z-focus-line);
   box-shadow: 0 0 0 2px var(--z-focus-ring), 0 3px 18px #00000007;
 }
 .conversation-page .composer.embedded.compact .composer-card {

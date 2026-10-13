@@ -87,7 +87,7 @@ test('isolated browser: real Chromium, network broker, takeover, profiles and fi
     await t.test('cloud shell cannot read the browser profile; metadata and private networks are rejected',async()=>{
       const {publicAddress,remoteUrl}=await import('../dist/http.js');assert.equal(publicAddress('169.254.169.254'),false);assert.equal(publicAddress('10.0.0.1'),false);assert.equal(publicAddress('::ffff:127.0.0.1'),false);
       await assert.rejects(browser.act(owner,{action:'navigate',url:'file:///profile/Default/Cookies',observation:observation.observation},undefined,task));
-      process.env.ZELOS_TEST_ALLOW_LOOPBACK='false';assert.throws(()=>remoteUrl('http://localhost:3000'));
+      process.env.ZELOS_TEST_ALLOW_LOOPBACK='false';assert.throws(()=>remoteUrl('http://localhost:3100'));
       const result=await workspaces.run(task,{kind:'code',language:'shell',code:'test ! -e /profile && test ! -e /downloads && test ! -e /app/data/browser-profiles'});assert.equal(result.result.exitCode,0);
       await workspaces.stopTask(task);
     });

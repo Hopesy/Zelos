@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, inject, reactive } from "vue";
+import { computed, inject } from "vue";
 import {extensionDisplayKey} from '@/lib/extension-presentation';
 import MarkdownText from "@/components/MarkdownText.vue";
 import ToolExecutionRow from "@/components/ToolExecutionRow.vue";
 import { activeFrameBlock, frameTool, type MessageFrame } from "@/lib/message-frames";
 import type { AgentToolView } from "@/lib/agent-types";
+import { useReplyPreference } from '@/lib/reply-disclosure';
 const props = defineProps<{
   frame: MessageFrame;
   running?: boolean;
@@ -17,10 +18,13 @@ const activeBlock = computed(() =>
     : undefined,
 );
 const display=inject(extensionDisplayKey,undefined);
-const expandedReasoning = reactive(new Set<number>());
+const reasoningPreference = useReplyPreference<number[]>(() => 'reasoning:' + props.frame.id + ':' + props.frame.blocks[0]?.index, []);
+const expandedReasoning = computed(() => new Set(reasoningPreference.value));
 function toggleReasoning(index: number, event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open) expandedReasoning.add(index);
-  else expandedReasoning.delete(index);
+  const next = new Set(reasoningPreference.value);
+  if ((event.currentTarget as HTMLDetailsElement).open) next.add(index);
+  else next.delete(index);
+  reasoningPreference.value = [...next];
 }
 </script>
 <template>
@@ -41,6 +45,7 @@ function toggleReasoning(index: number, event: Event) {
       <details
         v-else-if="block.type === 'thinking'"
         class="reasoning-block"
+        :open="expandedReasoning.has(block.index)"
         @toggle="toggleReasoning(block.index, $event)"
         :class="{
           'is-thinking': activeBlock === block.index && !block.unavailable,

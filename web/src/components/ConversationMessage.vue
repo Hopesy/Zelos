@@ -9,6 +9,7 @@ import { copyText } from '@/lib/clipboard';
 import ReplyContent from './ReplyContent.vue';
 import ResponseProgress from './ResponseProgress.vue';
 import { splitReply } from '@/lib/reply-content';
+import { provideReplyDisclosure } from '@/lib/reply-disclosure';
 import type { ResponseTiming } from '@/lib/response-timing';
 import MessageAttachments from './MessageAttachments.vue';
 import AgentRecoveryNotice from './AgentRecoveryNotice.vue';
@@ -45,15 +46,18 @@ const emit = defineEmits<{
   ];
 }>();
 const zelos = useZelos();
-const split = computed(() => splitReply(props.parts || []));
+provideReplyDisclosure();
 const active = computed(() => !!props.running || props.timing?.status === 'waiting');
+const split = computed(() => splitReply(props.parts || [], !active.value));
+const delivering = computed(() => !active.value || split.value.answer.length > 0);
 // A new timing object arrives with each stream event. Derive only the default;
 // once the reader toggles this answer, preserve their choice through completion.
 const processPreference = ref<boolean | null>(null);
 const detailPreference = ref<boolean | null>(null);
 const detailedProcess = computed(() => detailPreference.value ?? zelos.settings.processDisplay === 'detailed');
+function toggleDetail() { detailPreference.value = !detailedProcess.value; if (delivering.value) processPreference.value = true; }
 watch(() => zelos.settings.processDisplay, () => { detailPreference.value = null; });
-const processOpen = computed(() => processPreference.value ?? (detailedProcess.value && active.value));
+const processOpen = computed(() => processPreference.value ?? false);
 const progressLabel = computed(() => {
   if (props.timing?.status === 'waiting') return '等待你的授权或补充';
   if (props.timing?.status === 'queued') return '正在准备';
@@ -61,8 +65,6 @@ const progressLabel = computed(() => {
   if (props.phase === 'compacting') return '正在整理上下文';
   if (props.phase === 'verifying') return '正在检查结果';
   if (props.directCommand) return [...props.tools.values()].some(tool => props.parts?.some(part => part.tool?.id === tool.id) && tool.awaitingApproval) ? '等待命令授权' : '正在执行命令';
-  const tool = [...props.tools.values()].reverse().find(tool => tool.runId === props.frame?.runId && !tool.done);
-  if (tool) return tool.awaitingApproval ? '等待工具授权' : tool.label;
   return props.frame?.blocks.at(-1)?.type === 'thinking' ? '正在思考' : '正在生成回复';
 });
 const editing = ref(false),
@@ -107,7 +109,8 @@ function replay(action: "edit" | "regenerate") {
 }
 async function copy() {
   try {
-    await copyText(props.message.content);
+    const answer = split.value.answer.map(part => part.frame ? part.frame.blocks.filter(block => block.type === 'text').map(block => block.text || '').join('') : part.message.content).join('\n\n');
+    await copyText(props.message.role === 'assistant' && answer.trim() ? answer : props.message.content);
     copied.value = true;
     clearTimeout(copyTimer);
     copyTimer = setTimeout(() => {
@@ -198,20 +201,25 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
       <div v-else class="message-author"><BrandMark :size="23" />Zelos</div>
       <AgentRecoveryNotice :recovery="recovery" :running="recoveryRunning ?? running" />
       <template v-if="parts">
-        <div v-if="split.process.length" class="reply-process-shell">
-          <details class="reply-process" :open="processOpen" @click.capture="processPreference = processOpen">
-            <summary @click.prevent="processPreference = !processOpen"><ResponseProgress :timing="timing" :running="active" :label="progressLabel" /><Icon name="ChevronRight" :size="12" /></summary>
-            <ReplyContent :parts="split.process" :tools="tools" :running="running" :hide-thinking="!detailedProcess" exclude-attention />
-          </details>
-          <button type="button" class="process-display-toggle" :aria-pressed="detailedProcess" :aria-label="detailedProcess ? '切换简洁过程' : '查看详细过程'" @click="detailPreference = !detailedProcess; processPreference = detailedProcess">{{ detailedProcess ? '简洁' : '详细' }}</button>
-          <ReplyContent class="process-attention" :parts="split.process" :tools="tools" :running="running" attention-only />
+        <div class="reply-process-shell">
+          <div v-if="timing || split.process.length" class="reply-process-heading">
+            <button v-if="delivering && split.process.length" type="button" class="reply-process-trigger" :aria-expanded="processOpen" :aria-controls="`reply-history-${message.id}`" @click="processPreference = !processOpen">
+              <ResponseProgress :timing="timing" total /><Icon name="ChevronRight" :size="12" :class="{ rotated: processOpen }" />
+            </button>
+            <ResponseProgress v-else :timing="timing" total />
+            <button v-if="split.process.length" type="button" class="process-display-toggle" :aria-pressed="detailedProcess" :aria-label="detailedProcess ? '切换到简洁过程' : '切换到详细过程'" @click="toggleDetail">{{ detailedProcess ? '简洁过程' : '详细过程' }}</button>
+          </div>
+          <div v-if="delivering && split.process.length" :id="`reply-history-${message.id}`" class="reply-process">
+            <ReplyContent v-if="processOpen" :parts="split.process" :tools="tools" :running="running" :hide-thinking="!detailedProcess" exclude-attention />
+          </div>
+          <ReplyContent v-else-if="!delivering" :parts="parts" :tools="tools" :running="running" :live="active" :label="progressLabel" :hide-thinking="!detailedProcess" exclude-attention />
+          <ReplyContent class="process-attention" :parts="parts" :tools="tools" :running="running" attention-only />
         </div>
-        <ResponseProgress v-else :timing="timing" :running="active" :label="progressLabel" />
-        <ReplyContent :parts="split.answer" :tools="tools" :running="running" />
+        <ReplyContent v-if="delivering" :parts="split.answer" :tools="tools" :running="running" />
       </template>
       <MessageBlocks v-else-if="frame" :frame="frame" :running="running" :tools="tools" />
       <MarkdownText v-else :text="message.content" />
-      <slot />
+      <slot :delivering="delivering" :active="active" />
       <div v-if="!active && message.content.trim()" class="message-actions" role="group" aria-label="回答操作">
         <button
           type="button"
@@ -244,18 +252,16 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 <style scoped>
 .command-author { color:var(--wb-secondary); font-size:12px; }
 .user-turn > .message-attachments { justify-content: flex-end; }
-.reply-process { margin: 2px 0 8px; }
-.reply-process-shell { position: relative; }
-.process-display-toggle { position: absolute; top: 1px; right: 0; border-radius: 5px; padding: 3px 7px; color: var(--wb-tertiary); font-size: 11px; line-height: 20px; }
+.reply-process { margin: 0 0 8px; }
+.reply-process-heading { position:sticky; top:0; z-index:2; display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin:2px 0 8px; min-height:32px; padding:2px 0; background:var(--wb-canvas); }
+.reply-process-trigger { display:inline-flex; align-items:center; gap:6px; min-height:28px; border-radius:5px; color:var(--wb-secondary); text-align:left; }
+.reply-process-trigger > svg { opacity:.65; transition:transform 160ms ease; }
+.reply-process-trigger > svg.rotated { transform:rotate(90deg); }
+.reply-process-trigger:hover > svg { opacity:1; }
+.process-display-toggle { border-radius:5px; padding:3px 6px; color:var(--wb-tertiary); font-size:11px; line-height:20px; white-space:nowrap; }
 .process-display-toggle:hover { color: var(--wb-text); background: var(--wb-hover); }
-.process-display-toggle:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
-.reply-process > summary { max-width: calc(100% - 50px); }
-.reply-process > summary { display: flex; align-items: center; gap: 7px; width: fit-content; list-style: none; cursor: pointer; color: var(--wb-tertiary); }
-.reply-process > summary::-webkit-details-marker { display: none; }
-.reply-process > summary > svg { opacity: 0; transition: opacity 140ms ease, transform 160ms; }
-.reply-process > summary:hover > svg, .reply-process > summary:focus-visible > svg { opacity: 1; }
-.reply-process[open] > summary > svg { transform: rotate(90deg); }
-.reply-process > .reply-content { margin-top: 6px; }
+.process-display-toggle:focus-visible, .reply-process-trigger:focus-visible { outline:2px solid var(--wb-tertiary); outline-offset:2px; }
+@media(prefers-reduced-motion:reduce) { .reply-process-trigger > svg { transition:none; } }
 .input-delivery-status { margin-top: 6px; text-align: right; font-size: 10px; color: var(--wb-tertiary); }
 .user-turn {
   margin-bottom: 22px;

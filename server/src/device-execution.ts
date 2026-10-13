@@ -72,7 +72,7 @@ export class DeviceExecution implements OnModuleDestroy {
       const found = (await tx.query("SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL", [device, owner])).rows[0];
       if (!found) throw new NotFoundException("设备不存在或授权已撤销");
       const count = (await tx.query("SELECT count(*) AS n FROM workspace_catalog WHERE owner_id=$1 AND deleted_at IS NULL AND is_default=false", [owner])).rows[0];
-      if (Number(count.n) >= 100) throw new BadRequestException("自建工作空间已达 100 个，请先将不用的工作空间移入回收站");
+      if (Number(count.n) >= 100) throw new BadRequestException("自建工作空间已达 100 个，请先移除不再显示的工作空间");
       return (await tx.query("INSERT INTO workspace_catalog(id,owner_id,name,execution_target,device_id) VALUES($1,$2,$3,'desktop',$4) RETURNING id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version", [value.id, owner, value.name, device])).rows[0];
     });
   }
@@ -169,7 +169,7 @@ export class DeviceExecution implements OnModuleDestroy {
       if (data.type !== "result") return;
       // Persist before resolving to the Agent. Reconnects replay the same call ID;
       // the local durable receipt is authoritative about execution, not the socket.
-      void (previewReads.has(pending.call.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','plugin_rpc','plugin_reply','plugin_close'].includes(pending.call.tool) ? Promise.resolve() : this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [data.id, data.error ? "failed" : "completed", JSON.stringify(data)]))
+      void (previewReads.has(pending.call.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','workspace_resources','plugin_rpc','plugin_reply','plugin_close'].includes(pending.call.tool) ? Promise.resolve() : this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [data.id, data.error ? "failed" : "completed", JSON.stringify(data)]))
         .then(() => data.error ? pending.reject(Object.assign(new DeviceExecutionError(String(data.error.message).slice(0, 200000), data.error.code || "TOOL_ERROR"), { authChallenge: data.error.authChallenge })) : pending.resolve(data.result))
         .catch(() => pending.reject(new DeviceExecutionError("本机结果保存失败，执行状态未知，请先核对文件", "EXECUTION_UNCERTAIN")));
     });
@@ -190,7 +190,7 @@ export class DeviceExecution implements OnModuleDestroy {
       if(!target)throw new DeviceExecutionError('请打开桌面版以使用本地连接器');
     }else target = await this.target(owner, input.workspaceId);
     if (!this.online(target.device_id)) throw new DeviceExecutionError("本地执行环境未就绪，请检查本地文件夹后继续");
-    const ephemeral = previewReads.has(input.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','plugin_rpc','plugin_reply','plugin_close'].includes(input.tool);
+    const ephemeral = previewReads.has(input.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','workspace_resources','plugin_rpc','plugin_reply','plugin_close'].includes(input.tool);
     const deadline = input.deadline === undefined ? ephemeral ? Date.now() + 30000 : null : input.deadline;
     if (!validExecutionDeadline(deadline)) throw new DeviceExecutionError('本机调用截止时间无效', 'TOOL_ERROR');
     const socket = this.sockets.get(target.device_id)!;

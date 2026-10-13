@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 export type PermissionMode = "default" | "full" | "plan";
 export const permissionTools: Record<string, string> = {
+  connect_workspace_mcp: '连接配置文件中的 MCP 服务（可能启动本机进程或访问远程服务）',
   cloud_browser:'使用云端浏览器（可能访问账号内容或修改网页数据）',
   model_complete: '插件调用模型',
   model_classify: '调用分类模型',
@@ -21,6 +22,7 @@ export const permissionTools: Record<string, string> = {
 // Persistent only within this conversation; MCP grants are specific to one
 // server/tool, never all connected services.
 export function permissionScope(name: string, args: any) {
+  if (name === 'connect_workspace_mcp') return 'always:' + permissionDigest({tool:name,workspace:args.workspace,version:args.version});
   return "always:" + (name==='bash'&&args.shellRuntime?permissionDigest({tool:name,shellRuntime:args.shellRuntime}):['model_complete','model_classify','model_generate_images'].includes(name) ? permissionDigest({tool:name,provider:args.provider,model:args.model}) : name === 'run_plugin' ? permissionDigest({tool:name,packages:args.packages,workspace:args.workspace}) : name === "mcp_call" ? permissionDigest({ serverId: args.serverId, tool: args.tool, ...(args.definitionKey ? { definitionKey: args.definitionKey } : {}) })
     : ['list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource'].includes(name)
       ? permissionDigest({ tool: name, server: args.server || '*' }) : name);

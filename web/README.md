@@ -13,7 +13,7 @@ Zelos 是面向云端 Agent 的工作空间。Vue 前端已接入真实账号、
 
 ## 启动
 
-需要 Node.js 24+。推荐在根目录运行 `npm run dev`，同时启动前后端。单独启动前端时仍需运行 3000 端口的后端：
+需要 Node.js 24+。推荐在根目录运行 `npm run dev`，同时启动前后端。单独启动前端时仍需运行 3100 端口的后端：
 
 ```powershell
 cd C:\Users\zhouh\Desktop\Zelos\web

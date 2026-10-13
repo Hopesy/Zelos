@@ -90,7 +90,7 @@ async function confirm() {
         <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="pin"><Icon :name="task.pinned_at ? 'PinOff' : 'Pin'" :size="14" />{{ task.pinned_at ? '取消置顶' : '置顶' }}</DropdownMenuItem>
         <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="show('rename')"><Icon name="Pencil" :size="14" />重命名</DropdownMenuItem>
         <DropdownMenuItem @select="shareOpen=true;menuOpen=false"><Icon name="Share2" :size="14" />分享</DropdownMenuItem>
-        <DropdownMenuItem v-if="details && task.kind !== 'assistant_main'" @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
+        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" @select="archive"><Icon :name="task.archived_at ? 'ArchiveRestore' : 'Archive'" :size="14" />{{ task.archived_at ? '取消归档' : '归档' }}</DropdownMenuItem>
         <DropdownMenuSeparator v-if="details" />
         <DropdownMenuItem v-if="details && task.kind !== 'assistant_main'" @select="emit('history')"><Icon name="GitBranch" :size="14" />会话历史</DropdownMenuItem>
         <DropdownMenuItem v-if="details" @select="emit('records')"><Icon name="NotebookPen" :size="14" />执行记录</DropdownMenuItem>
@@ -98,19 +98,19 @@ async function confirm() {
         <DropdownMenuItem v-if="details && task.kind !== 'assistant_main'" @select="checkpointsOpen=true;menuOpen=false"><Icon name="History" :size="14" />文件检查点</DropdownMenuItem>
         <DropdownMenuItem v-if="details" @select="showExport"><Icon name="Download" :size="14" />导出会话</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" variant="destructive" :disabled="!!deletionBlocked" @select="show('delete')"><Icon name="Trash2" :size="14" />删除</DropdownMenuItem>
+        <DropdownMenuItem v-if="task.kind !== 'assistant_main'" variant="destructive" :disabled="!!deletionBlocked" @select="show('delete')"><Icon name="Trash2" :size="14" />永久删除</DropdownMenuItem>
         <p v-if="deletionBlocked" class="task-delete-hint">{{ deletionBlocked }}</p>
       </DropdownMenuContent>
     </DropdownMenu>
     <Dialog :open="!!action" @update:open="close">
       <DialogContent v-if="action" class="task-management-dialog" :show-close-button="!busy" @open-auto-focus="focusInput" @close-auto-focus="returnFocus">
-        <DialogTitle>{{ action==='rename' ? '重命名会话' : '删除会话' }}</DialogTitle>
-        <DialogDescription>{{ action==='rename' ? '给会话起一个便于查找的名字。' : '这条对话和执行记录将永久删除，分享链接同时失效，工作空间中的文件会保留。' }}</DialogDescription>
+        <DialogTitle>{{ action==='rename' ? '重命名会话' : '永久删除会话' }}</DialogTitle>
+        <DialogDescription>{{ action==='rename' ? '给会话起一个便于查找的名字。' : '这条会话、全部子智能体任务、消息和执行记录将永久删除，分享链接同时失效。此操作无法撤销，工作空间中的文件会保留。' }}</DialogDescription>
         <form @submit.prevent="confirm">
           <label v-if="action==='rename'" class="task-rename-label">会话名称<input ref="input" v-model="name" maxlength="200" :disabled="busy" autocomplete="off" /></label>
           <p v-else class="task-delete-name">{{ task.title }}</p>
           <p v-if="error" role="alert" class="form-error">{{ error }}</p>
-          <div class="task-management-buttons"><Button type="button" variant="outline" :disabled="busy" @click="action=null">取消</Button><Button type="submit" :variant="action==='delete' ? 'destructive' : 'default'" :disabled="busy || (action==='rename' && (!name.trim() || name.trim()===task.title))">{{ busy ? '处理中…' : action==='rename' ? '保存' : '删除' }}</Button></div>
+          <div class="task-management-buttons"><Button type="button" variant="outline" :disabled="busy" @click="action=null">取消</Button><Button type="submit" :variant="action==='delete' ? 'destructive' : 'default'" :disabled="busy || (action==='rename' && (!name.trim() || name.trim()===task.title))">{{ busy ? '处理中…' : action==='rename' ? '保存' : '永久删除' }}</Button></div>
         </form>
       </DialogContent>
     </Dialog>

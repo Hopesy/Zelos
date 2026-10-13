@@ -3,10 +3,14 @@ export type TaskDirectory = { id: string; name: string; workspace?: Workspace; t
 export function taskDirectories(tasks: Task[], workspaces: Workspace[], view: string): TaskDirectory[] {
   const spaces = new Map(workspaces.map(space => [space.id, space]));
   for (const task of tasks) if (task.workspace_id && task.workspace && !spaces.has(task.workspace_id)) spaces.set(task.workspace_id, task.workspace);
-  const visible = (space: Workspace) => !space.deleted_at && (view === 'archived' ? !!space.archived_at : !space.archived_at);
+  const visible = (space: Workspace) => view === 'archived-tasks'
+    ? !space.deleted_at
+    : !space.deleted_at && (view === 'archived' ? !!space.archived_at : !space.archived_at);
+  const taskVisible = (task: Task) => view === 'archived-tasks' ? !!task.archived_at : view === 'archived' ? true : !task.archived_at;
   const groups = new Map<string, TaskDirectory>();
   for (const space of spaces.values()) if (visible(space)) groups.set(space.id, {id:space.id,name:space.name,workspace:space,tasks:[]});
   for (const task of tasks) {
+    if (!taskVisible(task)) continue;
     const id = task.workspace_id || 'legacy';
     if (!groups.has(id)) {
       if (spaces.has(id) || view === 'archived') continue;

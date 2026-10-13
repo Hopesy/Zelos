@@ -3,20 +3,23 @@ import { ref, watch, onBeforeUnmount } from 'vue';
 import { api } from '@/lib/api';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import CommandLog from './CommandLog.vue';
+import { useReplyPreference } from '@/lib/reply-disclosure';
 type Part = { type: string; index: number; text?: string; truncated?: boolean; totalCharacters?: number; url?: string; uri?: string; name?: string; size?: number };
 type Manifest = { parts: Part[]; nextOffset: number | null; totalParts: number; hasStructured: boolean; characters: number; sourceTruncated?: boolean; commandLog?: { url: string; status: string; source?: string } };
 type Page = { text: string; offset: number; nextOffset: number | null; totalCharacters: number };
 const props = defineProps<{ url: string }>();
-const manifest = ref<Manifest>(), page = ref<Page>(), view = ref('content'), busy = ref(false), error = ref('');
+const manifest = useReplyPreference<Manifest | undefined>(() => 'result-manifest:' + props.url, undefined);
+const page = ref<Page>(), busy = ref(false), error = ref('');
+const view = useReplyPreference(() => 'result-view:' + props.url, 'content');
 const selectedImage = ref<Part | null>(null);
 let generation = 0, request: AbortController | undefined;
 async function load(offset = 0, append = false) {
   request?.abort(); request = new AbortController(); const current = ++generation;
   busy.value = true; error.value = '';
   try {
-    const value = await api<Manifest & Page>(props.url + `?view=${view.value}&offset=${offset}`, { signal: request.signal });
+    const value = await api<Manifest & Page>(props.url + `?view=${view.value === 'log' ? 'content' : view.value}&offset=${offset}`, { signal: request.signal });
     if (current !== generation) return;
-    if (view.value === 'content') manifest.value = { ...value, parts: append ? [...(manifest.value?.parts || []), ...value.parts] : value.parts };
+    if (view.value === 'content' || view.value === 'log') manifest.value = { ...value, parts: append ? [...(manifest.value?.parts || []), ...value.parts] : value.parts };
     else page.value = value;
   } catch (e) { if (current === generation) error.value = (e as Error).message; }
   finally { if (current === generation) busy.value = false; }
@@ -27,7 +30,7 @@ function displayText(text?: string) {
   try { const value = JSON.parse(text); return value && typeof value === 'object' ? JSON.stringify(value, null, 2) : text; }
   catch { return text; }
 }
-watch(() => props.url, () => { manifest.value = undefined; page.value = undefined; view.value = 'content'; void load(); }, { immediate: true });
+watch(() => props.url, () => { page.value = undefined; void load(); }, { immediate: true });
 onBeforeUnmount(() => { ++generation; request?.abort(); });
 </script>
 <template>

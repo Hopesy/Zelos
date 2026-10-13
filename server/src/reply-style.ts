@@ -5,7 +5,7 @@ const styles: Record<string, string> = {
   detailed: '详细：充分解释背景、原因和步骤，适时给出具体示例，避免无意义重复。',
   creative: '创意：在适合的任务中提供新颖的表达和多种思路，保持事实准确。',
 };
-export const progressUpdateInstruction = '执行过程保持简洁：较长任务开始时用一两句话说明要做什么，之后只在阶段有实质进展、发现影响结果的问题或需要用户操作时更新。常规读取、搜索、工具调用和成功重试无需逐条播报；没有新信息时不要重复说明正在执行。不要在进度说明中展开内部推理。最终回答直接给出成果、必要的核验结果及尚未解决的问题；用户明确要求详细过程时按其要求提供。';
+export const progressUpdateInstruction = '多步任务以正文与工具交替推进：开始时用一两句话说明下一步，在关键结果、方向变化或需要用户决策时补充有用的进度正文，再继续工具调用。界面自动显示当前步骤和工具记录，常规读取、搜索、调用及成功重试不必逐条播报；不要输出内部推理、虚构检查结果或重复状态。文件登记只表示工作文件已产生，present_files 用于选择交付成果；完成必要检查与 finish_task 后，再输出交付正文。最终回答直接说明结果、使用方式、实际核验和未解决的问题，不重复工具日志或内部文件 ID。只读问答可以直接回答，用户明确要求详细过程时按其要求提供。';
 
 /** Only known OpenAI Responses endpoints support this parameter reliably.
  * Third-party compatible endpoints keep their payloads untouched. */

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useZelos } from "@/stores/zelos";
+import { useRouter } from "vue-router";
 import { asset } from "@/lib/assets";
 import { copyText } from '@/lib/clipboard';
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/popover";
 
 const zelos = useZelos();
+const router = useRouter();
 const open = ref(false);
 function settings(tab: string) {
   open.value = false;
@@ -18,6 +20,10 @@ function settings(tab: string) {
 function showPanel(panel: NonNullable<typeof zelos.accountPanel>) {
   open.value = false;
   zelos.accountPanel = panel;
+}
+function openWorkspaces() {
+  open.value = false;
+  void router.push('/workspaces');
 }
 async function copyId() {
   try {
@@ -75,6 +81,9 @@ async function copyId() {
         <div class="account-menu-separator" />
         <button class="account-menu-item" @click="settings('models')">
           <Icon name="Package" :size="16" />模型配置
+        </button>
+        <button class="account-menu-item" @click="openWorkspaces">
+          <Icon name="Folder" :size="16" />空间管理
         </button>
         <button class="account-menu-item" @click="settings('plan')">
           <Icon name="ChartNoAxesCombined" :size="16" />用量与记录

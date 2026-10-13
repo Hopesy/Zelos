@@ -21,19 +21,19 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 10px;
+  padding: 5px 2px;
   text-align: left;
-  min-height: 45px;
+  min-height: 30px;
 }
 .tool-symbol {
-  width: 26px;
-  height: 26px;
+  width: 18px;
+  height: 20px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
   border-radius: 7px;
   color: var(--wb-secondary);
-  background: var(--wb-panel);
+  background: transparent;
 }
 .working .tool-symbol {
   background: var(--wb-canvas);
@@ -122,7 +122,7 @@
   grid-template-rows: 0fr;
   transition: grid-template-rows 240ms var(--wb-ease-out);
 }
-.expanded .tool-detail-collapse {
+.expanded > .tool-detail-collapse {
   grid-template-rows: 1fr;
 }
 .tool-detail-inner {
@@ -132,6 +132,13 @@
 .tool-detail {
   padding: 0 11px 11px;
 }
+.tool-file-link { display:flex; align-items:center; gap:5px; max-width:100%; margin:0 0 5px 30px; color:var(--wb-secondary); font-size:11px; overflow-wrap:anywhere; text-align:left; }
+.tool-file-link:hover { text-decoration:underline; color:var(--wb-text); }
+.tool-command { display:flex; align-items:flex-start; gap:8px; margin:8px 0; padding:8px 10px; border-radius:6px; background:var(--wb-panel); }
+.tool-command code { flex:1; white-space:pre-wrap; overflow-wrap:anywhere; min-width:0; font:12px/1.7 var(--z-mono); }
+.tool-command button { padding:3px; flex-shrink:0; color:var(--wb-secondary); }
+.diff-lines code .diff-line-number { width:38px; text-align:right; padding-right:8px; font-size:10px; }
+.tool-output,.diff-lines { overscroll-behavior:contain; }
 .tool-tabs {
   display: flex;
   gap: 3px;

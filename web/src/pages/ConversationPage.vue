@@ -13,6 +13,8 @@ import CloudAssistantEntry from '@/components/CloudAssistantEntry.vue';
 import MarkdownText from "@/components/MarkdownText.vue";
 import ArtifactPanel from "@/components/artifacts/ArtifactPanel.vue";
 import ArtifactCards from "@/components/artifacts/ArtifactCards.vue";
+import WorkingFiles from '@/components/artifacts/WorkingFiles.vue';
+import { replyFilesKey } from '@/lib/reply-files';
 import ArtifactShareDialog from "@/components/artifacts/ArtifactShareDialog.vue";
 import { useArtifacts } from "@/stores/artifacts";
 import TaskJobs from "@/components/TaskJobs.vue";
@@ -239,6 +241,20 @@ watch(() => [route.query.file, task.value?.id, task.value?.files, zelos.accountE
   if (current?.id === conversationId.value && file && key !== requestedArtifact) { requestedArtifact = key; artifacts.open(current.id, file); }
 }, { flush: 'post' });
 const tools = computed(() => agentTools(task.value?.events || [], task.value?.agent_state && ['running', 'waiting'].includes(task.value.status) ? [task.value.agent_state] : []));
+function fileAtPath(path: string) {
+  const normalized = path.replaceAll('\\', '/').replace(/^\.\//, '');
+  const matches = artifactState.value.files.filter(file => {
+    const relative = file.relative_path?.replaceAll('\\', '/');
+    return relative && (normalized === relative || normalized.endsWith('/' + relative));
+  });
+  // Never open an unrelated same-basename file from a different directory.
+  const keys = new Set(matches.map(file => file.artifact_key || file.relative_path));
+  return keys.size === 1 ? matches.sort((a,b) => (b.version || 1) - (a.version || 1))[0] : undefined;
+}
+provide(replyFilesKey, {
+  available: path => !!fileAtPath(path),
+  open: path => { const file = fileAtPath(path); if (file && task.value) artifacts.open(task.value.id, file); },
+});
 provide(toolApprovalContext, {
   taskId: computed(() => task.value?.id || ''),
   readOnly: computed(() => !!task.value?.readOnly || !!inactiveWorkspace.value || contextBusy.value || !canAnswer.value),
@@ -630,6 +646,7 @@ onBeforeUnmount(() => {
               :key="id"
             >
               <ConversationMessage
+                v-slot="{ delivering, active }"
                 :tools="tools"
                 :message="message"
                 :frame="frame"
@@ -664,7 +681,8 @@ onBeforeUnmount(() => {
                 :busy="replayingMessage === message.id"
                 @replay="replayMessage"
               >
-                <ArtifactCards v-if="message.role === 'assistant'" :files="deliveries.get(id)?.files || []" :changes="deliveries.get(id)?.changes || 0" :project-preview="deliveries.get(id)?.projectPreview" @project="artifactPanel?.project()" @open="artifacts.open(task.id, $event)" @share="shareFile = $event" @overview="artifactPanel?.overview('overview')" @changes="artifactPanel?.overview('changes')" />
+                <WorkingFiles v-if="message.role === 'assistant' && (!delivering || active)" :files="deliveries.get(id)?.workingFiles.length || 0" :changes="deliveries.get(id)?.changes || 0" :preview="deliveries.get(id)?.projectPreview" @files="artifactPanel?.overview('overview')" @changes="artifactPanel?.overview('changes')" @preview="artifactPanel?.project()" />
+                <ArtifactCards v-else-if="message.role === 'assistant'" :files="deliveries.get(id)?.files || []" :changes="deliveries.get(id)?.changes || 0" :project-preview="deliveries.get(id)?.projectPreview" @project="artifactPanel?.project()" @open="artifacts.open(task.id, $event)" @share="shareFile = $event" @overview="artifactPanel?.overview('overview')" @changes="artifactPanel?.overview('changes')" />
                 <AgentRunDetails
                   v-if="executions.responses.has(id)"
                   :task-id="task.readOnly?undefined:task.id"
@@ -786,6 +804,7 @@ onBeforeUnmount(() => {
           :project-id="task.project_id"
           :workspace-id="task.workspace_id"
           :workspace="currentWorkspace"
+          defer-workspace-prompt
           :permission-mode="task.permission_mode"
           :running="canPause"
           :accepts-input="assistant || task.status === 'running' && !/^\s*!{1,2}(?![!])/.test(task.prompt)"

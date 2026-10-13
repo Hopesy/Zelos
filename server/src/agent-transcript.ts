@@ -10,7 +10,7 @@ export class AgentTranscript {
   private states = new Map<string, { id: string; lastAt: number; snapshotAt: number; previous?: any; version: number; startedAt: number }>();
   private prepares = new Set<string>();
   constructor(private runId: string, private secrets: string[], private emit: (type: string, data: any) => void,
-    private present?: (message:any,frame:any)=>void) {}
+    private present?: (message:any,frame:any)=>void, private readyToAnswer?: () => boolean) {}
   get messageId() { return this.id; }
   get failedMessageId() { return this.failedId; }
   toolId(id:string){return `${this.states.get('assistant')?.id||this.runId}:${id}`;}
@@ -45,7 +45,12 @@ export class AgentTranscript {
       if (part.type === 'image') return [{index,type:'image',mimeType:part.mimeType,pending:true}];
       return [];
     });
-    const frame = { id: this.id, runId: this.runId, startedAt: state.startedAt, role: message.role, customType: message.role === "custom" ? String(message.customType || "扩展消息").slice(0, 100) : undefined,
+    // Only a message begun after the host's verification checkpoint can be
+    // presented as a final answer while it streams. message_end closes one
+    // model message, not the tool loop. A new call revokes this classification.
+    const responsePhase = message.role === 'assistant' && !parts.some((part:any) => part.type === 'toolCall') &&
+      (state.previous ? state.previous.responsePhase === 'final' : this.readyToAnswer?.()) ? 'final' : 'commentary';
+    const frame = { id: this.id, runId: this.runId, startedAt: state.startedAt, role: message.role, responsePhase, customType: message.role === "custom" ? String(message.customType || "扩展消息").slice(0, 100) : undefined,
       blocks, final, stopReason: final ? message.stopReason : undefined, incomplete: final && ["length", "error", "aborted"].includes(message.stopReason), truncated: false };
     // The live transport carries deltas, never a cumulative output budget.
     // Periodic and final snapshots are authoritative recovery points for replay.

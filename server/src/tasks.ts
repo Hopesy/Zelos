@@ -648,27 +648,39 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   async remove(owner: string, id: string) {
     const task = await this.get(owner, id, true);
     requireOrdinaryConversation(task);
-    const children=await this.db.rows('SELECT id FROM tasks WHERE parent_task_id=$1',[id]);
+    const descendants=await this.db.rows(`WITH RECURSIVE descendants AS (
+      SELECT id FROM tasks WHERE id=$1
+      UNION ALL
+      SELECT child.id FROM tasks child JOIN descendants parent ON child.parent_task_id=parent.id
+    ) SELECT id FROM descendants WHERE id<>$1`,[id]);
     if (["queued", "running"].includes(task.status))
       throw new BadRequestException("请先停止任务再删除");
-    if (
-      await this.db.one(
-        "SELECT id FROM integration_jobs WHERE task_id=$1 AND status IN ('queued','running') LIMIT 1",
-        [id],
-      )
-    )
-      throw new BadRequestException("请先停止对话中的后台作业再删除任务");
     await this.db.transaction(async tx => {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [owner]);
-      await requireContextIdle(tx,id);
-      const current = (await tx.query('SELECT status FROM tasks WHERE id=$1 AND owner_id=$2 FOR UPDATE', [id,owner])).rows[0];
+      const tree = (await tx.query(`WITH RECURSIVE tree AS (
+        SELECT * FROM tasks WHERE id=$1 AND owner_id=$2
+        UNION ALL
+        SELECT child.* FROM tasks child JOIN tree parent ON child.parent_task_id=parent.id
+      ) SELECT id,status,file_checkpoint_operation,agent_state FROM tree`, [id,owner])).rows;
+      const current = tree.find(row => row.id === id);
       if (!current || ['queued','running'].includes(current.status)) throw new ConflictException('任务状态已变化，请先停止任务再删除');
+      const active = tree.find(row => ['queued','running'].includes(row.status)
+        || row.file_checkpoint_operation?.status === 'running'
+        || ['running','cancelling','prepared'].includes(row.agent_state?.contextOperation?.status || ''));
+      if (active) throw new BadRequestException('请先停止任务及其子智能体任务，再永久删除');
+      for (const row of tree) await requireContextIdle(tx,row.id);
+      const job = await tx.query(`WITH RECURSIVE tree AS (
+        SELECT id FROM tasks WHERE id=$1 AND owner_id=$2
+        UNION ALL
+        SELECT child.id FROM tasks child JOIN tree parent ON child.parent_task_id=parent.id
+      ) SELECT j.id FROM integration_jobs j JOIN tree ON tree.id=j.task_id WHERE j.status IN ('queued','running') LIMIT 1`, [id,owner]);
+      if (job.rows.length) throw new BadRequestException('请先停止任务及其子智能体任务中的后台作业再永久删除');
       const removed = await tx.query("DELETE FROM tasks WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING id", [id,owner]);
       if (!removed.rows.length) throw new ConflictException('任务状态已变化，请先停止任务再删除');
     });
     if (!task.workspace_id) await this.workspaces.stopTask(task);
     await this.agent.releaseSession(id);
-    for(const child of children)await this.agent.releaseSession(child.id);
+    for(const child of descendants)await this.agent.releaseSession(child.id);
     return { ok: true };
   }
   async event(id: string, type: string, data: any) {

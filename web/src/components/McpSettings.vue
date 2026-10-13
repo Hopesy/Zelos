@@ -26,7 +26,7 @@ type Server = {
   name: string;
   target: string;
   workspaceId: string | null;
-  extensionTaskId?:string;extensionActive?:boolean;
+  extensionTaskId?:string;extensionActive?:boolean;configSource?:string;
   workspaceOverrides?:{workspaceId:string;settings:{enabled?:boolean;exposure?:string;toolExposure?:Record<string,string>}}[];
   transport: string;
   endpoint: string;
@@ -343,6 +343,7 @@ watch(()=>form.value.transport, (transport)=>{if(transport==='http')form.value.w
     <article v-for="item in visibleItems" :key="item.id" class="mcp-card" :aria-busy="busy===item.id">
       <div class="mcp-card-top"><span class="mcp-service-icon"><Icon name="Plug" :size="19"/></span><div class="mcp-service-name"><h3>{{item.name}}</h3><p v-if="item.description">{{item.description}}</p></div><span class="mcp-state" :class="{enabled:item.enabled,failed:item.error}"><i/>{{busy===item.id?'处理中':item.error?'连接异常':item.enabled?'已连接':'未连接'}}</span></div>
       <p v-if="item.error" class="form-error">{{item.error}}</p><McpLogin :server="item" :disabled="!!busy" @refresh="load"/>
+      <p v-if="item.configSource" class="settings-hint">配置来源：{{item.configSource === '$USER_CLAUDE_CONFIG' ? '~/.claude.json' : item.configSource}}。请在源文件中修改，下次回答自动重新加载。</p>
       <footer class="mcp-card-actions">
         <button class="mcp-tools-toggle" :aria-expanded="expanded===item.id" @click="expanded=expanded===item.id?'':item.id;query=''"><Icon name="Wrench" :size="14"/>{{item.tools.length}} 个工具<Icon name="ChevronDown" :size="12"/></button>
         <div class="mcp-actions" role="group" :aria-label="item.name+' 操作'">

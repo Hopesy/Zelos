@@ -25,7 +25,7 @@ npm run setup
 npm run dev
 ```
 
-打开 http://127.0.0.1:5173/ 。前端将 `/api` 代理到 3000 端口。开发环境的 PGlite 数据库和本机目录工具不依赖 Docker；云端代码执行、预览和文档转换需要 Docker。上面的 `npm run dev` 只启动前后端；执行镜像通过发布清单拉取或显式开发构建准备。
+打开 http://127.0.0.1:5173/ 。前端将 `/api` 代理到 3100 端口。开发环境的 PGlite 数据库和本机目录工具不依赖 Docker；云端代码执行、预览和文档转换需要 Docker。上面的 `npm run dev` 只启动前后端；执行镜像通过发布清单拉取或显式开发构建准备。
 
 1. 点击左下角「登录」，首次运行会创建第一个账号；后续公开注册默认关闭。
 2. 在「设置 → 模型」填写接口协议、API 地址、模型 ID 和 API Key，保存后点击「测试连接」。支持 OpenAI Chat Completions、Responses 兼容接口与 Anthropic Messages。连接测试实际调用模型，通常最多 64 输出 token；Responses 最多 1024 token（包含推理），等待上限 90 秒，可能产生少量模型费用。
@@ -39,7 +39,7 @@ npm run build
 npm start
 ```
 
-构建后的单个后端同时提供网页和 API：http://127.0.0.1:3000/ 。这是本地生产构建预览；正式生产设置 `NODE_ENV=production` 后必须配置标准 PostgreSQL，并通过 HTTPS 访问。
+构建后的单个后端同时提供网页和 API：http://127.0.0.1:3100/ 。这是本地生产构建预览；正式生产设置 `NODE_ENV=production` 后必须配置标准 PostgreSQL，并通过 HTTPS 访问。
 
 ## 已实现
 
@@ -77,7 +77,7 @@ Compose 保留两个独立入口：`compose.yaml` 从源码构建应用，包含
 1. 在 Linux 上准备专用 rootless Docker daemon。将根目录 `.env.example` 复制为 `.env`，设置随机数据库密码、`ENCRYPTION_KEY`、真实 HTTPS 域名和 `DOCKER_SOCKET`；`DOCKER_GID` 使用 socket 在容器内的组 ID，通常为 `0`。
 2. 生成加密密钥：`node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`。将当前 Docker 客户端指向同一个 daemon，例如 `export DOCKER_HOST=unix:///run/user/1000/docker.sock`，其中路径须与 `.env` 的 `DOCKER_SOCKET` 一致。
 3. 先执行 `npm run sandbox:build` 构建默认执行镜像，再执行 `docker compose up -d --build`。若设置了自定义 `SANDBOX_IMAGE`，需先在同一 daemon 中准备该镜像。
-4. 将 HTTPS 反向代理转发到 `127.0.0.1:3000`，关闭 `/api/tasks/*/events` 的代理缓冲；流式连接超时至少 15 分钟。`WEB_ORIGINS` 填完整 HTTPS origin，不带路径。
+4. 将 HTTPS 反向代理转发到 `127.0.0.1:3100`，关闭 `/api/tasks/*/events` 的代理缓冲；流式连接超时至少 15 分钟。`WEB_ORIGINS` 填完整 HTTPS origin，不带路径。
 5. 第一次对外开放前完成初始账号创建。公开注册保持关闭。
 
 只运行 **一个 app 副本**。队列和定时器在此进程内运行，尚未实现跨实例租约。进程重启会将遗留 `running` 任务标记为 `interrupted`，由用户决定重新运行，避免自动重复副作用。

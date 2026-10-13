@@ -1,6 +1,24 @@
 import { activeFrameBlock, frameTool, type TimelineEntry, type MessageFrame } from './message-frames.ts';
 import type { AgentToolView } from './agent-types.ts';
 export type ReplySegment = { key: string; tools?: AgentToolView[]; frame?: MessageFrame; text?: string; notice?: boolean; custom?: string };
+export type ActivitySegment = ReplySegment & { reasoning?: MessageFrame[]; activity?: boolean; items?: ReplySegment[] };
+
+/** Prose is an immutable boundary between adjacent activities. Keep reasoning
+ * in the projection even in concise mode so thinking → tool has one identity. */
+export function activitySegments(parts: TimelineEntry[], tools: Map<string, AgentToolView>, options: { attentionOnly?: boolean; excludeAttention?: boolean } = {}) {
+  const result: ActivitySegment[] = [];
+  for (const segment of replySegments(parts, tools, options)) {
+    const reasoning = segment.frame?.blocks.length === 1 && segment.frame.blocks[0]?.type === 'thinking';
+    if (segment.tools || reasoning) {
+      let group = result.at(-1);
+      if (!group?.activity) { group = { key: 'activity:' + segment.key, activity: true, tools: [], reasoning: [], items: [] }; result.push(group); }
+      group.items!.push(segment);
+      if (segment.tools) group.tools!.push(...segment.tools);
+      if (reasoning) group.reasoning!.push(segment.frame!);
+    } else if (segment.text?.trim() || segment.frame?.blocks.some(block => block.type !== 'text' || block.text?.trim()) || segment.notice || segment.custom) result.push(segment);
+  }
+  return result;
+}
 export function toolNeedsAttention(tool: AgentToolView): boolean {
   // A failed attempt is history. Only an outstanding decision needs to escape
   // the collapsed process; the task's terminal error owns recovery actions.
@@ -33,17 +51,21 @@ export function replySegments(parts: TimelineEntry[], tools: Map<string, AgentTo
 
 /** A model message ending is not an entire response ending. Keep the final
  * text separate from tool-loop commentary, without parsing prose for intent. */
-export function splitReply(parts: TimelineEntry[]) {
+export function splitReply(parts: TimelineEntry[], settled = true) {
   const last = parts.at(-1);
-  if (!last || last.tool || last.message.role !== 'assistant' || last.frame?.incomplete || last.frame?.blocks.some(block => block.type === 'toolCall')) return { process: parts, answer: [] as TimelineEntry[] };
+  // Message completion is never sufficient to classify a streaming answer.
+  // New servers mark the post-verification message; old sessions wait until
+  // the execution has actually settled.
+  if (!settled && last?.frame?.responsePhase !== 'final') return { process: parts, answer: [] as TimelineEntry[] };
+  if (!last || last.tool || last.message.role !== 'assistant' || last.frame?.incomplete && !settled || last.frame?.blocks.some(block => block.type === 'toolCall')) return { process: parts, answer: [] as TimelineEntry[] };
   const text = last.persisted && last.message.content.trim() && !last.frame?.presentation ? last.message.content : last.frame?.blocks.filter(block => block.type === 'text').map(block => block.text || '').join('') || last.message.content;
-  if (!text.trim()) return { process: parts, answer: [] as TimelineEntry[] };
+  if (!text.trim() && !last.frame?.blocks.some(block => block.type === 'image')) return { process: parts, answer: [] as TimelineEntry[] };
   const process = parts.slice(0, -1);
   if (last.frame) {
     const frame = { ...last.frame, activeBlockIndex: activeFrameBlock(last.frame) };
-    const blocks = last.frame.blocks.filter(block => block.type !== 'text');
+    const blocks = last.frame.blocks.filter(block => block.type === 'thinking');
     if (blocks.length) process.push({ ...last, frame: { ...frame, blocks, incomplete: false, truncated: false } });
-    return { process, answer: [{ ...last, frame: { ...frame, blocks: [{ index: last.frame.blocks.find(block => block.type === 'text')?.index || 0, type: 'text' as const, text }] } }] };
+    return { process, answer: [{ ...last, frame: { ...frame, blocks: last.frame.blocks.filter(block => block.type !== 'thinking') } }] };
   }
   return { process, answer: [last] };
 }

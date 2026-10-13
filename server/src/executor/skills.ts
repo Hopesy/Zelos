@@ -5,6 +5,7 @@ import { skillPackageSchema, validateSkillFiles, skillChecksum } from "../skill-
 import type { DeviceCall } from "../device-execution.js";
 import { z } from 'zod';
 import { discoveredSkillSchema } from '../workspace-skill-snapshot.js';
+import { skillCacheDirectory } from '../workspace-internals.js';
 
 type Guard = (path: string, write?: boolean) => Promise<string>;
 type PinnedSkill = { name: string; checksum: string; path: string; files: { path: string; hash: string; size: number }[] };
@@ -41,8 +42,8 @@ export class LocalSkills {
     validateSkillFiles(bundle.files, bundle.entryPath);
     const checksum = skillChecksum(bundle.files);
     if (checksum !== call.args.checksum) throw Error("技能包校验失败");
-    const path = `.zelos-input/skills/${call.runId}/${automatic ? 'discovered-' + hash(bundle.name + '\0' + bundle.entryPath) : bundle.name}`;
     const skills = await this.load(call), previous = skills.find(skill => skill.name === bundle.name);
+    const path = previous?.path || `${skillCacheDirectory}/${call.runId}/${automatic ? 'discovered-' + hash(bundle.name + '\0' + bundle.entryPath) : bundle.name}`;
     if (previous && previous.checksum !== checksum) throw Error("运行中的技能版本已固定，不能覆盖");
     const pinned: PinnedSkill = { name: bundle.name, checksum, path, files: bundle.files.map(file => { const bytes = Buffer.from(file.data, "base64"); return { path: file.path, hash: hash(bytes), size: bytes.length }; }) };
     const target = await guard(path, true);

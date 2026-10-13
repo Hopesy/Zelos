@@ -41,6 +41,12 @@ export function localAgentTools(devices: DeviceExecution, files: FilesService, t
           halt(message); throw new DeviceExecutionError(message, "EXECUTION_UNCERTAIN");
         }
         delete result.localChanges;
+        // Review images are transient model input, never workspace deliverables.
+        if (result.review) {
+          await emit("artifact_review", { ...result.review, runId, executionTarget: "desktop", files: [] });
+          delete result.review;
+          delete result.localFiles;
+        }
         if (result.localFiles) {
           try {
             const saved = [];

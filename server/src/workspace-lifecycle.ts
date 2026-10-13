@@ -21,7 +21,7 @@ export async function requireActiveWorkspace(sql: Sql, owner: string, id?: strin
   if((await sql.query("SELECT owner_id FROM pi_package_state WHERE owner_id=$1 AND operation->>'status'='running'",[owner])).rows.length)throw new ConflictException('正在更新扩展包，请等待完成后再执行');
   if(row.plugin_operation?.status==='running')throw new ConflictException('正在更新工作空间插件，请等待完成后再执行');
   if((await sql.query("SELECT id FROM workspace_catalog WHERE owner_id=$1 AND plugin_operation->>'status'='running' AND plugin_operation->>'scope'='personal' LIMIT 1",[owner])).rows.length)throw new ConflictException('正在更新个人插件，请等待完成后再执行');
-  if (row.deleted_at) throw new ConflictException("工作空间已在回收站，请先恢复后再执行");
+  if (row.deleted_at) throw new ConflictException("工作空间已移除，请先恢复后再执行");
   if (row.archived_at) throw new ConflictException("工作空间已归档，请先恢复使用后再执行");
   return row;
 }

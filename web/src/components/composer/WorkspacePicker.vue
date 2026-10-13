@@ -59,7 +59,10 @@ watch(() => [props.open, selected.value?.execution_target, zelos.user?.id], asyn
   } catch { /* Connection errors are handled by the task and account surfaces. */ }
 });
 const connection = (space?: Workspace | null) => workspaceConnection(space || undefined, zelos.executionStatus);
-const unavailable = computed(() => selected.value && !canUseWorkspace(selected.value) ? workspaceState(selected.value) : !connection(selected.value).online ? connection(selected.value).label : '');
+// A locked picker represents an existing conversation. Its original local
+// directory remains part of the session history and should not be presented as
+// a setup error while the user is only reading that history.
+const unavailable = computed(() => props.locked ? '' : selected.value && !canUseWorkspace(selected.value) ? workspaceState(selected.value) : !connection(selected.value).online ? connection(selected.value).label : '');
 const spaceTitle = (space?: Workspace | null) => space ? [space.name, space.execution_target === 'desktop' ? '本机目录' : '云端工作空间', localPaths.value[space.id]].filter(Boolean).join('\n') : label.value;
 const filtered = computed(() =>
   zelos.workspaces.filter((space) =>

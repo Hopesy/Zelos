@@ -111,7 +111,7 @@ try {
     "--network",
     network,
     "-p",
-    "127.0.0.1::3000",
+    "127.0.0.1::3100",
     "-v",
     `${dataVolume}:/app/data`,
     "-v",
@@ -130,7 +130,7 @@ try {
     appImage,
   ]);
   resources.push(["rm", "-fv", application]);
-  let base = "http://" + (await docker(["port", application, "3000/tcp"]));
+  let base = "http://" + (await docker(["port", application, "3100/tcp"]));
   await wait(
     () => fetch(base + "/api/health").then((r) => r.ok),
     "Application",
@@ -266,7 +266,7 @@ try {
   assert.equal(preview.occurrences.length, 5);
   await docker(["restart", application]);
   // Docker can assign a different ephemeral host port after restarting.
-  base = "http://" + (await docker(["port", application, "3000/tcp"]));
+  base = "http://" + (await docker(["port", application, "3100/tcp"]));
   await wait(
     () => fetch(base + "/api/health").then((r) => r.ok),
     "Application restart",
@@ -330,7 +330,7 @@ try {
     "--network",
     network,
     "-p",
-    "127.0.0.1::3000",
+    "127.0.0.1::3100",
     "-v",
     `${restoredVolume}:/app/data`,
     "-e",
@@ -343,7 +343,7 @@ try {
     appImage,
   ]);
   resources.push(["rm", "-fv", restoredApp]);
-  base = "http://" + (await docker(["port", restoredApp, "3000/tcp"]));
+  base = "http://" + (await docker(["port", restoredApp, "3100/tcp"]));
   await wait(
     () => fetch(base + "/api/health").then((r) => r.ok),
     "Restored app",

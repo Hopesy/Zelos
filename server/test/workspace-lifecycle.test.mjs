@@ -86,7 +86,7 @@ test('workspace lifecycle protects execution, schedules and retained history', {
       const jobId=randomUUID(); await db.query("INSERT INTO integration_jobs(id,owner_id,kind,request) VALUES($1,$2,'pdf',$3)",[jobId,owner,JSON.stringify({workspaceId:local.id})]);
       assert.equal((await changes(local,'trash')).statusCode,409); await db.query("UPDATE integration_jobs SET status='failed' WHERE id=$1",[jobId]);
       local=success(await changes(local,'trash')); assert.equal(local.device_id,device.id);
-      await assert.rejects(app.get(JobsService).retry(owner,jobId),/回收站/);
+      await assert.rejects(app.get(JobsService).retry(owner,jobId),/已移除/);
       await devices.revokeWorkspace(owner,device.id,local.id);
       local=success(await changes(local,'restore')); assert.equal(local.device_id,null);
       await assert.rejects(devices.target(owner,local.id),/撤销/);

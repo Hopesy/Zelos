@@ -37,8 +37,9 @@ test('PDF rendering produces real local PNGs, explicit page coverage and vision 
   const request = call('render_artifact', { path: 'source.pdf', pages: [2, 5, 2], includeImages: true });
   const result = ok(await executor.execute(request));
   assert.equal(result.review.totalPages, 7); assert.deepEqual(result.review.renderedPages, [2, 5]);
-  assert.equal(result.localFiles.length, 2); assert.equal(result.content.filter(block => block.type === 'image').length, 2);
-  for (const file of result.localFiles) { const data = await readFile(join(root, file.path)); assert.equal(data.subarray(1, 4).toString(), 'PNG'); assert.equal(data.length, file.size); }
+  assert.equal(result.localFiles, undefined); assert.equal(result.content.filter(block => block.type === 'image').length, 2);
+  for (const image of result.content.filter(block => block.type === 'image')) assert.equal(Buffer.from(image.data, 'base64').subarray(1, 4).toString(), 'PNG');
+  assert.deepEqual(await readdir(root), ['source.pdf']);
   assert.deepEqual((await executor.execute(request)).result, JSON.parse(JSON.stringify(result)));
   const textOnly = ok(await executor.execute(call('render_artifact', { path: 'source.pdf' })));
   assert.ok(!textOnly.content.some(block => block.type === 'image')); assert.equal(textOnly.review.visualInput, false);
@@ -59,7 +60,7 @@ test('real LibreOffice converts all three document families and renders actual p
     assert.deepEqual(await readFile(join(root, args.path)), original);
     const extracted = ok(await executor.execute(call('read_file', { path: converted.localFile.path })));
     assert.match(JSON.stringify(extracted), /12800/);
-    if (kind === 'docx' && process.env.ZELOS_RENDER_PROOF) await writeFile(process.env.ZELOS_RENDER_PROOF, await readFile(join(root, result.localFiles[0].path)));
+    if (kind === 'docx' && process.env.ZELOS_RENDER_PROOF) await writeFile(process.env.ZELOS_RENDER_PROOF, Buffer.from(result.content.find(block => block.type === 'image').data, 'base64'));
   }
   assert.deepEqual(await readdir(join(state, 'office-jobs')), []);
   assert.deepEqual(await readdir(join(state, 'document-inputs')), []);

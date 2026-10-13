@@ -217,7 +217,7 @@ test('resource refresh waits for responses, preserves queues, reloads actual res
       assert.doesNotMatch(messages, /RESOURCE_RULE_RESTART/);
       await follow(localTask.id, '/skill:auto-refresh local invocation');
       assert.match(JSON.stringify(requests.at(-1).messages), /AUTO_SKILL_BODY_LOCAL_TWO/);
-      assert.match(JSON.stringify(requests.at(-1).messages), /\.zelos-input/);
+      assert.match(JSON.stringify(requests.at(-1).messages), /\.zelos(?:\/|\\\\)cache/);
       await follow(localTask.id, '/review project'); assert.match(JSON.stringify(requests.at(-1).messages), /RESOURCE_TEMPLATE_LOCAL_TWO project/);
       await follow(localTask.id, '/personal personal'); assert.match(JSON.stringify(requests.at(-1).messages), /PERSONAL_ONLY_TEMPLATE personal/);
       await follow(localTask.id, '/configured "local words"'); assert.match(JSON.stringify(dialogueMessages(requests.at(-1).messages).at(-1)), /CONFIGURED_PROMPT_LOCAL_TWO local words/);

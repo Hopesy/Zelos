@@ -33,6 +33,40 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     configQueue = job; return job;
   };
   const saveAccount = current => updateConfig(config => { config[current.key] = { id: current.id, grants: current.grants }; });
+  async function savedAccount(config, key, ownerId) {
+    const saved = config[key], suffix = '|' + ownerId;
+    const loopback = value => /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(value);
+    if (!loopback(key.slice(0, -suffix.length))) return saved;
+    const candidates = Object.entries(config).filter(([entryKey, value]) =>
+      entryKey.endsWith(suffix) && loopback(entryKey.slice(0, -suffix.length)) && value?.id && Array.isArray(value.grants));
+    if (!candidates.some(([entryKey, value]) => entryKey !== key && value.grants.length)) return saved;
+    // A local frontend/API port change must not forget existing directory grants.
+    // Match the current server's account, live device and workspace bindings;
+    // unrelated servers, transferred folders and revoked grants cannot qualify.
+    const [devices, spaces] = await Promise.all([request('/devices'), request('/workspaces')]);
+    const accounts = new Map();
+    for (const [, value] of candidates) {
+      if (!devices.some(device => device.id === value.id && !device.revoked)) continue;
+      let candidate = accounts.get(value.id);
+      if (!candidate) accounts.set(value.id, candidate = { id: value.id, grants: new Map(), conflicts: new Set() });
+      for (const grant of value.grants) {
+        if (!grant?.root || !spaces.some(space => space.id === grant.id && space.execution_target === 'desktop' && space.device_id === value.id)) continue;
+        const previous = candidate.grants.get(grant.id);
+        if (previous && resolve(previous.root).toLowerCase() !== resolve(grant.root).toLowerCase()) candidate.conflicts.add(grant.id);
+        candidate.grants.set(grant.id, grant);
+      }
+    }
+    const available = [...accounts.values()].map(candidate => ({ id: candidate.id,
+      grants: [...candidate.grants.values()].filter(grant => !candidate.conflicts.has(grant.id)),
+    })).filter(candidate => candidate.grants.length).sort((a, b) => b.grants.length - a.grants.length);
+    const current = available.find(candidate => candidate.id === saved?.id);
+    // Keep an established current device; do not guess between equally suitable histories.
+    const restored = current || (available[0]?.grants.length > (available[1]?.grants.length || 0) ? available[0] : undefined);
+    if (!restored) return saved;
+    if (restored.id !== saved?.id || restored.grants.length !== saved?.grants?.length)
+      log(`Restored ${restored.grants.length} local workspace bindings after a local service address change`);
+    return restored;
+  }
   const status = () => ({ online, phase, error: lastError, ownerId: account?.ownerId, deviceId: account?.id, workspaceIds: account?.grants.map(grant => grant.id) || [], workspaces: account?.grants.map(grant => ({ id: grant.id, name: grant.name, path: grant.root })) || [], lastConnected, activeCalls });
   async function ready(current) {
     if (child === current && online) return;
@@ -77,7 +111,8 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     const stoppingGeneration = generation + 1;
     await stop();
     if (generation !== stoppingGeneration) throw Error('本机连接已取消');
-    const attempt = ++generation, config = await load(); let saved = config[key];
+    const attempt = ++generation, config = await load();
+    let saved = await savedAccount(config, key, user.id);
     if (generation !== attempt) throw Error('本机连接已取消');
     phase = 'connecting';
     if (!saved && !allowNew) { phase = 'unconfigured'; return status(); }
@@ -153,7 +188,7 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     if (workspaceId !== undefined) {
       if (typeof workspaceId !== 'string' || !/^[a-f0-9-]{36}$/i.test(workspaceId)) throw Error('本地空间无效');
       existing = await request('/workspaces/' + workspaceId);
-      if (existing.execution_target !== 'desktop' || existing.archived_at || existing.deleted_at) throw Error('请先恢复本地空间后选择文件夹');
+      if (existing.execution_target !== 'desktop' || existing.archived_at) throw Error('请先恢复本地空间后选择文件夹');
     }
     const selected = newName !== undefined
       ? { canceled:false, filePaths:[await storage.createWorkspace(newName)] }
@@ -164,9 +199,28 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     await connect(true);
     const currentAccount = account, currentGeneration = generation;
     if (!currentAccount || currentAccount.key !== selectedOrigin + '|' + user.id) throw Error('账号已变化，请重新选择目录');
-    const grant = { id: existing?.id || randomUUID(), name: existing?.name || (basename(root) || root).slice(0, 80), root };
-    const workspace = existing
-      ? await request(`/devices/${currentAccount.id}/workspaces/${existing.id}/attach`, {}, 'POST')
+    // Reuse a historical workspace when the user selects the same local
+    // directory again. Removing a workspace only hides it from the catalog;
+    // the saved device grant lets us match the directory without creating a
+    // duplicate workspace or losing its sessions and artifacts.
+    const spaces = await request('/workspaces');
+    const normalizeRoot = value => resolve(value).replace(/[\\/]+$/, '').toLowerCase();
+    const sameRoot = (left, right) => normalizeRoot(left) === normalizeRoot(right);
+    let matched = existing ? spaces.find(space => space.id === existing.id) || existing : undefined;
+    if (!matched) {
+      for (const savedGrant of currentAccount.grants) {
+        if (!savedGrant?.root || !sameRoot(savedGrant.root, root)) continue;
+        const candidate = spaces.find(space => space.id === savedGrant.id && space.device_id === currentAccount.id && space.execution_target === 'desktop');
+        if (candidate) { matched = candidate; break; }
+      }
+    }
+    if (matched?.archived_at) throw Error('该目录对应的工作空间已归档，请先恢复后再选择文件夹');
+    if (matched?.deleted_at) {
+      matched = await request(`/workspaces/${matched.id}/restore`, { version: matched.version }, 'POST');
+    }
+    const grant = { id: matched?.id || randomUUID(), name: matched?.name || (basename(root) || root).slice(0, 80), root };
+    const workspace = matched
+      ? await request(`/devices/${currentAccount.id}/workspaces/${matched.id}/attach`, {}, 'POST')
       : await request(`/devices/${currentAccount.id}/workspaces`, { id: grant.id, name: grant.name }, 'POST');
     if (account !== currentAccount || generation !== currentGeneration) throw Error('本机连接已变化，请重新授权目录');
     currentAccount.grants = [...currentAccount.grants.filter(value => value.id !== grant.id), grant]; await saveAccount(currentAccount);

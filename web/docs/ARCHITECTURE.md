@@ -21,7 +21,7 @@ flowchart LR
 
 ## 运行方式
 
-开发时 Vite 5173 与 API 3000 分别运行，`npm run dev` 统一启动。生产静态构建由 Fastify 提供，与 API 使用同一域名和镜像。模型调用、任务领取、SSE 和调度器都在同一个 Node 进程中。
+开发时 Vite 5173 与 API 3100 分别运行，`npm run dev` 统一启动。生产静态构建由 Fastify 提供，与 API 使用同一域名和镜像。模型调用、任务领取、SSE 和调度器都在同一个 Node 进程中。
 
 业务数据和事件使用 SQL 保存。开发默认 PGlite，生产由 `DATABASE_URL` 连接 PostgreSQL。PGlite 与外部 PostgreSQL 不是同一份数据，切换连接需要单独迁移。数据库 schema 由 `database.ts` 的幂等 DDL 初始化；后续正式演进应添加带版本的迁移。
 

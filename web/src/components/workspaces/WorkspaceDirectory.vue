@@ -19,7 +19,7 @@ const items = computed(() => [
   { action: 'trash', label: '移除项目', icon: 'Trash2', disabled: !!props.workspace.is_default },
 ]);
 const title = computed(() => action.value === 'rename' ? '编辑项目' : action.value === 'archive' ? '归档项目' : '移除项目');
-const description = computed(() => action.value === 'rename' ? '修改工作目录的显示名称。' : `${action.value === 'archive' ? '归档后可在“已归档项目”中恢复。' : '项目将移入工作空间回收站，可随时恢复。'}文件和聊天记录会保留，关联的定时任务会暂停。`);
+const description = computed(() => action.value === 'rename' ? '修改工作目录的显示名称。' : `${action.value === 'archive' ? '归档后可在“已归档项目”中恢复。' : '项目将从当前工作空间列表中隐藏。下次重新选择同一个本地项目目录时可以恢复。'}文件和聊天记录会保留，关联的定时任务会暂停。`);
 watch(() => zelos.accountEpoch, () => { menuOpen.value=false;action.value=null;busy.value=false;error.value=''; });
 function focusInput(event: Event) { if (action.value === 'rename') { event.preventDefault();input.value?.focus();input.value?.select(); } }
 function returnFocus(event: Event) { event.preventDefault();heading.value?.focus({preventScroll:true}); }
@@ -44,7 +44,7 @@ async function confirm() {
     await zelos.changeWorkspace(props.workspace.id,kind,name.value.trim());
     if (epoch !== zelos.accountEpoch) return;
     action.value=null;
-    zelos.notify(kind === 'rename' ? '项目名称已更新' : kind === 'archive' ? '项目已归档' : '项目已移入工作空间回收站');
+    zelos.notify(kind === 'rename' ? '项目名称已更新' : kind === 'archive' ? '项目已归档' : '项目已移除，数据仍会保留');
   } catch(e) { if (epoch === zelos.accountEpoch) error.value=(e as Error).message; }
   finally { if (epoch === zelos.accountEpoch) busy.value=false; }
 }

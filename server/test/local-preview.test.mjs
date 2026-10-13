@@ -78,10 +78,12 @@ test('real desktop Chromium renders two viewports, reports errors and cancels wi
   await writeFile(join(f.root, 'dist/app.js'), 'document.querySelector("#proof").textContent="本机脚本已执行"; document.title="JS proof";');
   const started = await f.execute('start_preview', { path: 'dist' });
   const result = await f.execute('inspect_preview', { includeImages: true });
-  assert.equal(result.review.passed, true, JSON.stringify(result.review)); assert.equal(result.localFiles.length, 2); assert.equal(result.content.filter(b => b.type === 'image').length, 2);
+  assert.equal(result.review.passed, true, JSON.stringify(result.review)); assert.equal(result.localFiles, undefined); assert.equal(result.content.filter(b => b.type === 'image').length, 2);
   assert.deepEqual(result.review.viewports.map(p => [p.width, p.height, p.title]), [[1440,900,'JS proof'],[390,844,'JS proof']]);
-  for (const file of result.localFiles) { const bytes = await readFile(join(f.root, file.path)); assert.equal(bytes.subarray(1,4).toString(), 'PNG'); assert.ok(bytes.length > 3000); }
-  if (process.env.ZELOS_PREVIEW_PROOF) { await mkdir(process.env.ZELOS_PREVIEW_PROOF, { recursive: true }); for (const file of result.localFiles) await writeFile(join(process.env.ZELOS_PREVIEW_PROOF, file.name), await readFile(join(f.root, file.path))); }
+  const images = result.content.filter(block => block.type === 'image');
+  for (const image of images) { const bytes = Buffer.from(image.data, 'base64'); assert.equal(bytes.subarray(1,4).toString(), 'PNG'); assert.ok(bytes.length > 3000); }
+  assert.ok(!(await readdir(f.root)).some(name=>name === '.zelos-review' || name === '.zelos-preview'));
+  if (process.env.ZELOS_PREVIEW_PROOF) { await mkdir(process.env.ZELOS_PREVIEW_PROOF, { recursive: true }); for (const [index, image] of images.entries()) await writeFile(join(process.env.ZELOS_PREVIEW_PROOF, index === 0 ? 'desktop.png' : 'mobile.png'), Buffer.from(image.data, 'base64')); }
   const oneShot = await f.execute('render_artifact', { path: 'dist/index.html' }); assert.equal(oneShot.review.visualInput, false); assert.ok(!oneShot.content.some(b => b.type === 'image'));
   assert.equal((await f.execute('preview_status')).previewId, started.preview.previewId, 'one-shot rendering preserves running preview');
   // Build a real Vue app with Vite, including CSS and an imported JS chunk.

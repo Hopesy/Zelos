@@ -163,9 +163,9 @@ test('local artifact snapshots survive edits, deletion and restart without weake
   const readOld = await restarted.execute(call('export_file', { path: old.path, hash: old.hash }));
   assert.equal(readOld.error, undefined, readOld.error?.message);
   assert.equal(Buffer.from(readOld.result.base64, 'base64').toString(), 'first\n');
-  const staged = await restarted.execute(call('stage_file', { source: old.path, hash: old.hash, path: '.zelos-input/jobs/old.txt' }));
+  const staged = await restarted.execute(call('stage_file', { source: old.path, hash: old.hash, path: '.zelos/inputs/jobs/old.txt' }));
   assert.equal(staged.error, undefined, staged.error?.message);
-  assert.equal(await readFile(join(root, '.zelos-input/jobs/old.txt'), 'utf8'), 'first\n');
+  assert.equal(await readFile(join(root, '.zelos/inputs/jobs/old.txt'), 'utf8'), 'first\n');
   assert.ok((await restarted.execute(call('stage_file', { source: old.path, hash: old.hash, path: 'overwrite.txt' }))).error);
   assert.ok((await restarted.execute(call('stage_file', { source: '../outside.txt', hash: old.hash, path: '.zelos-input/jobs/bad.txt' }))).error);
   assert.ok((await restarted.execute(call('export_file', { path: 'different.txt', hash: old.hash }))).error);

@@ -118,7 +118,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
         return done;
       }
       const first=await run(upload.id);
-      const path=`.zelos-input/${upload.id}-attached.png`;
+      const path=`.zelos/inputs/${upload.id}-attached.png`;
       const info=await devices.call(user.data.id,{id:randomUUID(),taskId:first.id,runId:'fixture-image',workspaceId,tool:'snapshot_file',args:{path}});
       const local=await files.registerLocal({...first,owner_id:user.data.id,workspace_id:workspaceId},info);
       assert.equal((await files.get(user.data.id,local.id)).path,'');

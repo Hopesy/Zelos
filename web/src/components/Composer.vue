@@ -39,6 +39,8 @@ const props = withDefaults(
     initial?: string;
     embedded?: boolean;
     project?: boolean;
+    /** Existing conversations can be viewed without re-authorizing their local workspace. */
+    deferWorkspacePrompt?: boolean;
     projectId?: string;
     disabled?: boolean;
     running?: boolean;
@@ -283,9 +285,10 @@ watch(() => [resourceScene.value?.id, props.taskId, workspaceId.value, zelos.acc
   resourceLoading.value = false;
 }, {immediate:true});
 onScopeDispose(()=>{sceneResourceEpoch++;});
-const workspaceError = computed(() => props.cloudOnly && zelos.authenticated && (!selectedWorkspace.value || selectedWorkspace.value.execution_target === 'desktop') ? '请选择或新建一个云端工作空间。' : workspaceId.value && !selectedWorkspace.value ? '所选工作空间不可用，请重新选择。' : workspaceIssue(selectedWorkspace.value || undefined, zelos.executionStatus));
-const missingLocalFolder = computed(() => needsLocalFolder(selectedWorkspace.value || undefined, zelos.executionStatus));
-const localRetry = computed(() => selectedWorkspace.value?.execution_target === 'desktop' && ['error', 'disconnected', 'revoked'].includes(zelos.executionStatus?.phase || ''));
+const workspacePromptDeferred = computed(() => !!props.deferWorkspacePrompt && !prompt.value.trim());
+const workspaceError = computed(() => workspacePromptDeferred.value ? '' : props.cloudOnly && zelos.authenticated && (!selectedWorkspace.value || selectedWorkspace.value.execution_target === 'desktop') ? '请选择或新建一个云端工作空间。' : workspaceId.value && !selectedWorkspace.value ? '所选工作空间不可用，请重新选择。' : workspaceIssue(selectedWorkspace.value || undefined, zelos.executionStatus));
+const missingLocalFolder = computed(() => !workspacePromptDeferred.value && needsLocalFolder(selectedWorkspace.value || undefined, zelos.executionStatus));
+const localRetry = computed(() => !workspacePromptDeferred.value && selectedWorkspace.value?.execution_target === 'desktop' && ['error', 'disconnected', 'revoked'].includes(zelos.executionStatus?.phase || ''));
 async function prepareLocalFolder() {
   try { await zelos.chooseLocalWorkspace(workspaceId.value); }
   catch (error) { zelos.fail(error); }

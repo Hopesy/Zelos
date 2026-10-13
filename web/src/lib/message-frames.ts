@@ -1,7 +1,7 @@
 import type { AgentToolView, Diagnostic } from './agent-types.ts';
 import { isInternalTool, toolKey, toolLabel } from './agent-tools.ts';
 export type MessageBlock = { index: number; type: 'text' | 'thinking' | 'toolCall' | 'image'; text?: string; id?: string; name?: string; input?: Diagnostic; unavailable?: boolean; truncated?: boolean; fileId?:string; mimeType?:string; pending?:boolean; error?:string };
-export type MessageFrame = { id: string; runId: string; startedAt: number; role: string; customType?: string; blocks: MessageBlock[]; final: boolean; stopReason?: string; incomplete?: boolean; truncated?: boolean; version?: number; recovering?: boolean; activeBlockIndex?: number | null; retryStatus?: string;
+export type MessageFrame = { id: string; runId: string; startedAt: number; role: string; customType?: string; blocks: MessageBlock[]; final: boolean; responsePhase?: 'commentary' | 'final'; stopReason?: string; incomplete?: boolean; truncated?: boolean; version?: number; recovering?: boolean; activeBlockIndex?: number | null; retryStatus?: string;
  entryId?:string;contextStatus?:string;presentation?:{version:number;blocks:MessageBlock[];card?:{title:string;text?:string;expanded?:string}};card?:{title:string;text?:string;expanded?:string} };
 // Presentation fragments must keep the original streaming position even when
 // they contain only a reasoning block from an earlier part of the message.

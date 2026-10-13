@@ -5,12 +5,12 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3100:3100"
     environment:
       DATABASE_URL: postgresql://zelos:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/zelos
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a 32-byte base64 ENCRYPTION_KEY in .env}
       WEB_ORIGINS: ${WEB_ORIGINS:?Set your HTTPS application origin}
-      A2A_PUBLIC_URL: ${A2A_PUBLIC_URL:-http://127.0.0.1:3000}
+      A2A_PUBLIC_URL: ${A2A_PUBLIC_URL:-http://127.0.0.1:3100}
       A2A_MAX_FILE_MB: ${A2A_MAX_FILE_MB:-128}
       AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-2}
       DOCKER_HOST: unix:///var/run/docker.sock

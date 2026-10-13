@@ -138,7 +138,7 @@ export class ExtensionTools {
         execute: async (id, args, signal) => {
           const input = await readFile(await workspacePath(root, args.path));
           if (input.length > 20 * 1024 * 1024) throw Error("文件超过 20 MB");
-          const outputDir = ".zelos-review/" + randomUUID(),
+          const outputDir = "review-" + randomUUID(),
             files = [{ name: args.path, data: input.toString("base64") }];
           let total = input.length;
           for (const path of [...new Set(args.files || [])].filter(
@@ -160,22 +160,13 @@ export class ExtensionTools {
             signal,
             undefined, sink,
           ));
-          const saved = [],
-            images = [];
+          const images = [];
           for (const file of output.files) {
-            saved.push(
-              await save(
-                file.name,
-                Buffer.from(file.data, "base64"),
-                signal,
-                id,
-              ),
-            );
             if (visionEnabled())
               images.push(
                 (
                   await visionImage(
-                    await workspacePath(root, file.name),
+                    Buffer.from(file.data, "base64"),
                     signal,
                     {preserve:true},
                   )
@@ -186,7 +177,7 @@ export class ExtensionTools {
             source: args.path,
             sha256: createHash("sha256").update(input).digest("hex"),
             ...output.result,
-            files: saved,
+            files: [],
             visualInput: visionEnabled(),
           };
           await emit("artifact_review", review);
@@ -215,25 +206,16 @@ export class ExtensionTools {
         execute: async (id, _args, signal) => {
           const output = await this.workspaces.inspect(
               task,
-              ".zelos-review/" + randomUUID(),
+              "review-" + randomUUID(),
               signal,
             ),
-            files = [],
             images = [];
           for (const file of output.files) {
-            files.push(
-              await save(
-                file.name,
-                Buffer.from(file.data, "base64"),
-                signal,
-                id,
-              ),
-            );
             if (visionEnabled())
               images.push(
                 (
                   await visionImage(
-                    await workspacePath(root, file.name),
+                    Buffer.from(file.data, "base64"),
                     signal,
                     {preserve:true},
                   )
@@ -243,7 +225,7 @@ export class ExtensionTools {
           const review = {
             source: "workspace-preview",
             ...output.result,
-            files,
+            files: [],
             visualInput: visionEnabled(),
           };
           await emit("artifact_review", review);

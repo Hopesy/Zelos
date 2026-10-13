@@ -1,3 +1,4 @@
+import { isReviewArtifact } from './workspace-internals.js';
 import { createHash, randomUUID } from "node:crypto";
 import { lstat } from "./guarded-fs.mjs";
 import { Type } from "typebox";
@@ -343,6 +344,7 @@ export class AgentExecution {
           const verified: { id: string; name: string; size: number }[] = [];
           const localVersions = new Set<string>();
           for (const file of files) {
+            if (isReviewArtifact(file.relative_path || file.path || "")) continue;
             if (file.device_id && localVersions.has(file.artifact_key)) continue;
             if (file.device_id) localVersions.add(file.artifact_key);
             try {

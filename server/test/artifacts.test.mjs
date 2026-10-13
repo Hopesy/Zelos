@@ -52,7 +52,7 @@ test('artifact paths, immutable versions, authenticated workspace access and rev
       assert.equal((await req('/shared/not-a-real-token')).status, 404);
     });
     await t.test('local-only sharing stays unavailable instead of returning localhost links', async () => {
-      process.env.PUBLIC_APP_URL = 'http://127.0.0.1:3000';
+      process.env.PUBLIC_APP_URL = 'http://127.0.0.1:3100';
       assert.equal((await req(`/files/${first.id}/shares`, cookie)).data.available, false);
       assert.equal((await req(`/files/${first.id}/shares`, cookie, 'POST', { days: 7, publish: true })).status, 400);
     });

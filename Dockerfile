@@ -19,7 +19,7 @@ RUN node /tmp/prepare-linux-tools.mjs /out
 
 FROM node:24-bookworm-slim
 LABEL io.zelos.harness-schema="1"
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/app/data WEB_DIST=/app/web
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3100 DATA_DIR=/app/data WEB_DIST=/app/web
 ARG DEBIAN_MIRROR=deb.debian.org
 RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends ca-certificates fonts-wqy-zenhei ripgrep && rm -rf /var/lib/apt/lists/*
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
@@ -40,6 +40,6 @@ ARG ZELOS_RUNTIME_IMAGE=zelos-runtime:0.1.0
 LABEL org.opencontainers.image.version=$ZELOS_VERSION org.opencontainers.image.revision=$ZELOS_REVISION org.opencontainers.image.source="https://github.com/Hopesy/Zelos"
 ENV ZELOS_VERSION=$ZELOS_VERSION SANDBOX_IMAGE=$ZELOS_RUNTIME_IMAGE
 USER node
-EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+EXPOSE 3100
+HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:3100/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 CMD ["node", "dist/main.js"]

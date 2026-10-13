@@ -41,6 +41,9 @@ function log(message) {
 let win, backend, origin, stopping = false, stopped = false;
 const windowAppearance = createWindowAppearance(() => win, nativeTheme);
 const settings = runtimeHome.readSettings(dataRoot).desktop || {};
+// With no explicit server address, the desktop owns and starts its bundled
+// backend. ZELOS_SERVER_URL and a saved serverUrl intentionally opt into a
+// separately managed service.
 const localMode = !(process.env.ZELOS_SERVER_URL || settings.serverUrl);
 let startupError = '';
 const persistSettings = value => runtimeHome.writeSettings(dataRoot, current => {

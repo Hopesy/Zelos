@@ -14,8 +14,9 @@ import { homedir } from 'node:os';
 import releaseRuntime from '../server/release-runtime.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const apiUrl = 'http://127.0.0.1:3000';
+const apiUrl = 'http://127.0.0.1:3100';
 const webUrl = 'http://127.0.0.1:5173';
+const containerName = process.env.ZELOS_CONTAINER_NAME || 'zelos-app';
 const owned = [];
 const exec = promisify(execFile);
 let stopping = false, shuttingDown;
@@ -104,6 +105,22 @@ async function ensureService(name, port, url, kind, args, options) {
   }
   if (stopping) throw Error('启动已取消');
   throw Error(entry ? `${name} 启动超时，请查看 ${entry.logPath}` : `端口 ${port} 未提供可用的 Zelos 服务，请关闭占用它的程序后重试。`);
+}
+
+async function ensureContainerBackend() {
+  const docker = args => exec('docker', args, { windowsHide: true, timeout: 15_000, maxBuffer: 16_384 });
+  try { await docker(['version', '--format', '{{.Server.Version}}']); }
+  catch (error) { throw Error(`Docker 后端不可用，请启动 Docker Desktop 后重试：${error.message}`); }
+  let inspected;
+  try { inspected = (await docker(['inspect', '--format', '{{.State.Status}}', containerName])).stdout.trim(); }
+  catch { throw Error(`未找到后端容器 ${containerName}。请先启动 Zelos Docker 后端，或设置 ZELOS_CONTAINER_NAME。`); }
+  if (inspected !== 'running') await docker(['start', containerName]);
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (await ready(`${apiUrl}/api/health`, 'server')) return;
+    await delay(700);
+  }
+  throw Error(`容器 ${containerName} 已启动，但 ${apiUrl}/api/health 未就绪`);
 }
 
 async function ensureCloudRuntime(buildFromSource = false) {
@@ -233,7 +250,8 @@ async function ensureSearchTools() {
 }
 
 async function desktop() {
-  const env = { ...process.env, ZELOS_SERVER_URL: webUrl, ZELOS_DEV_NODE: process.execPath };
+  await ensureContainerBackend();
+  const env = { ...process.env, ZELOS_SERVER_URL: apiUrl, ZELOS_DEV_NODE: process.execPath };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ZELOS_SMOKE_TEST;
   const executable = await prepareDesktopShell();
@@ -281,17 +299,19 @@ async function main() {
   const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
   console.log(`\n运行目录：${configuration.home}\n账号与任务：${configuration.dataDir}`);
   await ensureSearchTools();
-  if (buildFromSource || !await ready(`${apiUrl}/api/health`, 'server')) await ensureCloudRuntime(buildFromSource).catch(error => {
-    if (stopping) throw error;
-    console.warn(`云端执行环境未就绪：${error.message}`);
-    console.warn('应用将继续启动；云端代码执行暂不可用，本机目录工具仍可使用。');
-  });
-  await ensureService('server', 3000, `${apiUrl}/api/health`, 'server', ['--import', 'tsx', 'src/main.ts'], {
-    cwd: join(root, 'server'), env: { ...process.env, HOST: '127.0.0.1', PORT: '3000', ZELOS_LAUNCHER: '1' },
-  });
-  await ensureService('web', 5173, webUrl, 'web', ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--strictPort'], { cwd: join(root, 'web') });
   if (mode === 'desktop') await desktop();
   else {
+    if (buildFromSource || !await ready(`${apiUrl}/api/health`, 'server')) await ensureCloudRuntime(buildFromSource).catch(error => {
+      if (stopping) throw error;
+      console.warn(`云端执行环境未就绪：${error.message}`);
+      console.warn('应用将继续启动；云端代码执行暂不可用，本机目录工具仍可使用。');
+    });
+    await ensureService('server', 3100, `${apiUrl}/api/health`, 'server', ['--import', 'tsx', 'src/main.ts'], {
+      cwd: join(root, 'server'), env: { ...process.env, HOST: '127.0.0.1', PORT: '3100', ZELOS_LAUNCHER: '1' },
+    });
+    await ensureService('web', 5173, webUrl, 'web', ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--strictPort'], { cwd: join(root, 'web') });
+  }
+  if (mode !== 'desktop') {
     console.log(`\n网页版已就绪：${webUrl}\n按 Ctrl+C 停止本次启动的服务。`);
     while (!stopping) { for (const entry of owned) assertRunning(entry); await delay(1000); }
   }

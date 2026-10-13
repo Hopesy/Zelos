@@ -26,6 +26,8 @@ export type ArtifactSession = {
   runId: string;
   expandedPaths: string[];
   projectAvailable: boolean;
+  pendingFileIds: string[];
+  deliveryReady: boolean;
 };
 export function freshArtifacts(): ArtifactSession {
   return {
@@ -45,17 +47,22 @@ export function freshArtifacts(): ArtifactSession {
     runId: "",
     expandedPaths: [],
     projectAvailable: false,
+    pendingFileIds: [],
+    deliveryReady: false,
   };
 }
 export function latestArtifacts(files: StoredFile[]) {
   const map = new Map<string, StoredFile>();
-  for (const file of files.filter((f) => f.kind === "artifact")) {
+  for (const file of files.filter((f) => f.kind === "artifact" && !isReviewFile(f))) {
     const key = file.artifact_key || file.id,
       previous = map.get(key);
     if (!previous || (file.version || 1) >= (previous.version || 1))
       map.set(key, file);
   }
   return [...map.values()];
+}
+export function isReviewFile(file: StoredFile) {
+  return /(?:^|\/)(?:\.zelos-review|\.zelos-preview)\//i.test((file.relative_path || file.artifact_key || '').replaceAll('\\', '/'));
 }
 export function addArtifact(state: ArtifactSession, file: StoredFile) {
   const index = state.files.findIndex((f) => f.id === file.id);
@@ -105,16 +112,24 @@ export function applyArtifactEvent(
       "artifact_present",
       "registered",
       "workspace_preview",
+      "message_frame",
+      "message_patch",
+      "state",
     ].includes(event.type)
   )
     return;
+  if (['message_frame','message_patch'].includes(event.type) && !(event.data.responsePhase === 'final' && event.data.blocks?.some((block:any) => block.type === 'text' && (block.text || block.append)))) return;
   if (state.seen.includes(String(event.id))) return;
   state.seen.push(String(event.id));
-  if (event.type === "execution") state.runId = event.data.runId || state.runId;
+  if (event.type === "execution" && event.data.runId && event.data.runId !== state.runId) {
+    state.runId = event.data.runId;
+    state.pendingFileIds = [];
+    state.deliveryReady = false;
+  }
+  if ((['message_frame','message_patch'].includes(event.type) && event.data.runId === state.runId) || (event.type === 'state' && event.data.status === 'completed')) state.deliveryReady = true;
   if (event.type === "workspace_preview") {
     state.projectAvailable = true;
     const key = 'project:' + (event.data.runId || state.runId || 'legacy');
-    if (live && !state.presentedRuns.includes(key) && state.manualRun !== state.runId) openProject(state, false);
     if (!state.presentedRuns.includes(key)) state.presentedRuns.push(key);
   }
   if (event.type === "artifact") {
@@ -130,16 +145,21 @@ export function applyArtifactEvent(
   if (event.type === "artifact_present") {
     const runId = event.data.runId || state.runId || "legacy";
     const already = state.presentedRuns.includes(runId);
-    const files = (event.data.fileIds || [])
-      .map((id: string) => state.files.find((f) => f.id === id))
-      .filter(Boolean) as StoredFile[];
-    // A replay registers deliveries but cannot reopen a deliberately collapsed panel.
-    if (live && !already && state.manualRun !== state.runId && files.length) {
-      for (const file of files.slice().reverse())
-        openArtifact(state, file, false);
-      if (state.presentedRuns.includes('project:' + runId) && files.some(file => /\.html?$/i.test(file.name))) openProject(state, false);
-    }
-    if (!already) state.presentedRuns.push(runId);
+    if (runId === state.runId) state.pendingFileIds = [...new Set([...state.pendingFileIds, ...(event.data.fileIds || [])])];
+    // Replay records previous presentation without opening anything.
+    if (!live && !already) state.presentedRuns.push(runId);
+  }
+  const runId = state.runId || 'legacy';
+  if (live && state.deliveryReady && !state.presentedRuns.includes(runId)) {
+    const file = state.pendingFileIds.map(id => state.files.find(file => file.id === id && !isReviewFile(file))).find(Boolean);
+    const project = state.presentedRuns.includes('project:' + runId);
+    if (!file && !project) return;
+    state.presentedRuns.push(runId);
+    if (state.manualRun === state.runId || state.pinned) return;
+    // Open one primary deliverable once, after final output begins. All other
+    // files remain available in the cards/overview without stealing focus.
+    if (project) openProject(state, false);
+    else if (file) openArtifact(state, file, false);
   }
 }
 export function openProject(state: ArtifactSession, manual = true) {

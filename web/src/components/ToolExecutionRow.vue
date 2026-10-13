@@ -7,12 +7,22 @@ import { toolApprovalContext } from '@/lib/tool-approval';
 import type { AgentToolView, Diagnostic } from "@/lib/agent-types";
 import { toolIcon, toolStatus } from '@/lib/agent-tools';
 import { toolNeedsAttention } from '@/lib/reply-content';
-const props = defineProps<{ tool: AgentToolView; running: boolean }>();
+import { useReplyPreference } from '@/lib/reply-disclosure';
+import { replyFilesKey } from '@/lib/reply-files';
+import { copyText } from '@/lib/clipboard';
+import ActivityLabel from './ActivityLabel.vue';
+const props = defineProps<{ tool: AgentToolView; running: boolean; active?: boolean; activityLabel?: string; activityIcon?: string }>();
 const approvalContext = inject(toolApprovalContext, undefined);
-const expanded = ref(false),
-  childrenExpanded = ref(false),
-  mounted = ref(false),
-  tab = ref("output");
+const files = inject(replyFilesKey, undefined);
+const expanded = useReplyPreference(() => 'tool:' + props.tool.id, false);
+const childrenExpanded = useReplyPreference(() => 'children:' + props.tool.id, false);
+const tab = useReplyPreference(() => 'tab:' + props.tool.id, '');
+const mounted = ref(expanded.value);
+watch(expanded, value => { if (value) mounted.value = true; });
+const filePath = computed(() => String(props.tool.args?.path || props.tool.changes?.[0]?.path || ''));
+const command = computed(() => String(props.tool.args?.command || ''));
+const copyState = ref('');
+async function copyCommand() { try { await copyText(command.value); copyState.value = '已复制'; } catch { copyState.value = '复制失败'; } }
 const extensionDisplay=inject(extensionDisplayKey,undefined);
 watch(()=>extensionDisplay?.value.toolsExpanded,value=>{if(value!==undefined){expanded.value=value;if(value)mounted.value=true;}},{immediate:true});
 const detail = computed(() =>
@@ -36,6 +46,12 @@ const nativeDiff = computed(() => {
     return typeof diff === "string" ? diff.split("\n").slice(0, 500) : [];
   } catch { return []; }
 });
+watch(() => !!(props.tool.changes?.length || nativeDiff.value.length), value => { if (!tab.value) tab.value = value ? 'changes' : props.tool.done ? 'output' : ''; }, { immediate: true });
+const selectedTab = computed({ get: () => tab.value || 'output', set: value => { tab.value = value; } });
+const numberedChanges = computed(() => props.tool.changes?.map(change => {
+  let oldLine = change.oldStart || 1, newLine = change.newStart || 1;
+  return { ...change, lines: change.lines.map(line => ({ ...line, oldLine: line.kind === 'add' ? '' : oldLine++, newLine: line.kind === 'remove' ? '' : newLine++ })) };
+}));
 const changeStats = computed(() => ({
   added:
     props.tool.changes?.reduce(
@@ -68,7 +84,7 @@ function navigateTab(event: KeyboardEvent, index: number) {
             : -1;
   if (next < 0) return;
   event.preventDefault();
-  tab.value = tabs.value[next]![0]!;
+  selectedTab.value = tabs.value[next]![0]!;
   (event.currentTarget as HTMLElement).parentElement
     ?.querySelectorAll<HTMLButtonElement>("[role=tab]")
     [next]?.focus();
@@ -112,11 +128,11 @@ function display(value?: Diagnostic) {
         expanded = !expanded;
       "
     >
-      <span class="tool-symbol"><Icon :name="toolIcon(tool.name)" :size="16" /></span>
+      <span class="tool-symbol"><Icon :name="activityIcon || toolIcon(tool.name)" :size="16" /></span>
       <span class="tool-copy"
-        ><b>{{ tool.label }}</b
+        ><b><ActivityLabel :text="activityLabel || tool.label" :active="active" :identity="tool.id" /></b
         ><code v-if="detail" :title="detail">{{ detail }}</code
-        ><span v-if="resultSummary" class="tool-result-summary" :title="resultSummary">{{ resultSummary }}</span></span
+        ><span v-if="resultSummary && expanded" class="tool-result-summary" :title="resultSummary">{{ resultSummary }}</span></span
       >
       <span
         v-if="changeStats.added || changeStats.removed"
@@ -127,9 +143,10 @@ function display(value?: Diagnostic) {
         ></span
       >
       <span class="tool-state" :aria-label="status.label" :title="status.label"
-        ><Icon v-if="status.icon" :name="status.icon" :size="12" />{{ status.text }}</span
+        ><Icon v-if="status.icon && status.phase !== 'working'" :name="status.icon" :size="12" />{{ status.text }}</span
       ><Icon name="ChevronRight" :size="12" class="tool-chevron" />
     </button>
+    <button v-if="filePath && files?.available(filePath)" class="tool-file-link" @click="files?.open(filePath)"><Icon name="FileCode" :size="12" />{{ filePath }}<Icon name="PanelRightOpen" :size="12" /></button>
     <pre v-if="(tool.done?.presentation||tool.presentation)?.text && !expanded" class="plugin-tool-card">{{(tool.done?.presentation||tool.presentation)!.text}}</pre>
     <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
     <button v-if="tool.name==='delegate_tasks' && approvalContext?.showSubtasks" type="button" class="subtasks-link" @click="approvalContext.showSubtasks"><Icon name="PanelRightOpen" :size="13" />查看子任务进度</button>
@@ -141,6 +158,7 @@ function display(value?: Diagnostic) {
     >
       <div class="tool-detail-inner">
         <div v-if="mounted" class="tool-detail">
+          <div v-if="command" class="tool-command"><code>{{ command }}</code><button @click="copyCommand" :aria-label="copyState || '复制命令'" :title="copyState || '复制命令'"><Icon :name="copyState === '已复制' ? 'Check' : 'Copy'" :size="13" /></button></div>
           <pre v-if="(tool.done?.presentation||tool.presentation)" class="plugin-tool-card" :class="{'self-framed':(tool.done?.presentation||tool.presentation)!.shell==='self'}">{{[(tool.done?.presentation||tool.presentation)!.title,(tool.done?.presentation||tool.presentation)!.expanded||(tool.done?.presentation||tool.presentation)!.text].filter(Boolean).join('\n')}}</pre>
           <p v-if="tool.approvalAnswer" class="tool-approval-record">许可记录 · {{ tool.approvalAnswer }}</p>
           <div
@@ -154,10 +172,10 @@ function display(value?: Diagnostic) {
               role="tab"
               :id="`tool-tab-${tool.id}-${item[0]}`"
               :aria-controls="`tool-panel-${tool.id}`"
-              :tabindex="tab === item[0] ? 0 : -1"
-              :aria-selected="tab === item[0]"
-              :class="{ selected: tab === item[0] }"
-              @click="tab = item[0]!"
+              :tabindex="selectedTab === item[0] ? 0 : -1"
+              :aria-selected="selectedTab === item[0]"
+              :class="{ selected: selectedTab === item[0] }"
+              @click="selectedTab = item[0]!"
               @keydown="navigateTab($event, index)"
             >
               {{ item[1] }}
@@ -165,11 +183,11 @@ function display(value?: Diagnostic) {
             <span v-if="tool.executionTarget" class="tool-location">执行位置 · {{ tool.executionTarget === 'desktop' ? '本地' : '云端' }}</span>
           </div>
           <div
-            v-if="tab === 'changes'"
+            v-if="selectedTab === 'changes'"
             class="diff-list"
             role="tabpanel"
             :id="`tool-panel-${tool.id}`"
-            :aria-labelledby="`tool-tab-${tool.id}-${tab}`"
+            :aria-labelledby="`tool-tab-${tool.id}-${selectedTab}`"
             tabindex="0"
           >
             <article v-if="nativeDiff.length" class="file-diff">
@@ -180,7 +198,7 @@ function display(value?: Diagnostic) {
               <p v-if="nativeDiff.length === 500" class="detail-notice">差异显示前 500 行。</p>
             </article>
             <article
-              v-for="(change, index) in tool.changes"
+              v-for="(change, index) in numberedChanges"
               :key="index"
               class="file-diff"
             >
@@ -208,7 +226,7 @@ function display(value?: Diagnostic) {
                   v-for="(line, n) in change.lines"
                   :key="n"
                   :class="`diff-${line.kind}`"
-                  ><span aria-hidden="true">{{
+                  ><span class="diff-line-number" aria-hidden="true">{{ line.oldLine }}</span><span class="diff-line-number" aria-hidden="true">{{ line.newLine }}</span><span aria-hidden="true">{{
                     line.kind === "add"
                       ? "+"
                       : line.kind === "remove"
@@ -227,13 +245,13 @@ function display(value?: Diagnostic) {
             v-else
             role="tabpanel"
             :id="`tool-panel-${tool.id}`"
-            :aria-labelledby="`tool-tab-${tool.id}-${tab}`"
+            :aria-labelledby="`tool-tab-${tool.id}-${selectedTab}`"
             tabindex="0"
           >
-            <ToolResult v-if="tab==='output' && tool.result" :url="tool.result.url" />
+            <ToolResult v-if="selectedTab==='output' && tool.result" :url="tool.result.url" />
             <pre v-else class="tool-output">{{
               display(
-                tab === "input"
+                selectedTab === "input"
                   ? tool.input || {
                       text: JSON.stringify(tool.args || {}, null, 2),
                     }
@@ -241,13 +259,13 @@ function display(value?: Diagnostic) {
               )
             }}</pre>
             <p
-              v-if="(tab === 'input' || !tool.result) && (tab === 'input' ? tool.input : output)?.truncated"
+              v-if="(selectedTab === 'input' || !tool.result) && (selectedTab === 'input' ? tool.input : output)?.truncated"
               class="detail-notice"
             >
-              {{ (tab === 'input' ? tool.input : output)?.tail ? '内容较长，当前显示最新的日志片段。' : '内容较长，当前显示截取的日志。' }}
+              {{ (selectedTab === 'input' ? tool.input : output)?.tail ? '内容较长，当前显示最新的日志片段。' : '内容较长，当前显示截取的日志。' }}
             </p>
             <p
-              v-if="!tool.done && !tool.progress && tab === 'output'"
+              v-if="!tool.done && !tool.progress && selectedTab === 'output'"
               class="detail-notice"
             >
               工具运行中；支持流式日志的工具将在这里实时更新。

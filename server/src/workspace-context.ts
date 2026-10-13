@@ -8,7 +8,7 @@ export const contextRequest = z.discriminatedUnion('action', [
   z.object({ action: z.literal('search'), query: z.string().max(200) }).strict(),
   z.object({ action: z.literal('attach'), path }).strict(),
 ]);
-const excluded = new Set(['.git', 'node_modules', '.venv', '__pycache__', '.cache', '.zelos-input']);
+const excluded = new Set(['.git', 'node_modules', '.venv', '__pycache__', '.cache', '.zelos', '.zelos-input', '.zelos-review', '.zelos-preview']);
 
 /** Metadata-only filename discovery. Never follow links or execute a shell. */
 export async function searchWorkspaceContext(guard: (path: string) => Promise<string>, query: string, signal: AbortSignal) {

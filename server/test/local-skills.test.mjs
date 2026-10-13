@@ -62,7 +62,7 @@ test('invalid paths, encodings, hash and junctions are rejected without escaping
   }
   assert.match((await executor.execute(call('install_skill', { ...bundle(), checksum: 'wrong' }))).error.message, /校验失败/);
   const outside = join(dir, 'outside'); await mkdir(outside);
-  await symlink(outside, join(root, '.zelos-input'), process.platform === 'win32' ? 'junction' : 'dir');
+  await symlink(outside, join(root, '.zelos'), process.platform === 'win32' ? 'junction' : 'dir');
   assert.match((await executor.execute(call('install_skill', bundle()))).error.message, /链接|联接/);
 });
 test('skill scripts still require native command approval and run only on acceptance', async t => {

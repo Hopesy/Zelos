@@ -8,6 +8,7 @@ type Operation = { id: string; status: string; error?: string; changed?: boolean
 type Source = 'user' | 'project' | 'ancestor' | 'builtin';
 type Rule = { path: string; source?: Source };
 type Resources = { version: string; skillVersion?: string; scannedAt: string;
+  mcp?: { name: string; path: string; scope: 'local' | 'project' | 'user'; enabled: boolean }[];
   agents: Rule[]; systemFiles?: Rule[]; prompts: { name: string; description?: string; source?: Source }[]; skills?: { name: string; native: boolean; path?: string; source?: Source }[];
   diagnostics: { path: string; message: string; severity?: 'warning' | 'error' }[] };
 type Snapshot = { resources: Resources | null; operation: Operation | null; readOnly: boolean };
@@ -66,19 +67,24 @@ onBeforeUnmount(() => { ++scope; ++read; clearInterval(timer); });
 <template>
   <Dialog v-model:open="open">
     <DialogContent class="resources-popover" aria-label="会话加载详情">
-      <DialogTitle>会话加载详情</DialogTitle><DialogDescription>工作指令、技能和模板在每次新回答时自动更新。以下信息用于排查加载问题。</DialogDescription>
+      <DialogTitle>会话加载详情</DialogTitle><DialogDescription>工作指令、技能、模板和 MCP 配置在每次新回答时自动更新，可在这里查看来源和加载问题。</DialogDescription>
       <div v-if="resources" class="resources-list">
         <section><h4><Icon name="FileText" :size="14" />规范与系统提示词<span>{{ rules.length }}</span></h4>
           <div v-for="item in rules" :key="item.path" class="resource-item resource-source"><span>{{ ruleLabel(item) }}</span><small>{{ sourceLabel(item.source || (item.path.startsWith('$ZELOS_HOME/') ? 'user' : 'project')) }}</small></div>
           <p v-if="!rules.length" class="resources-empty">暂无项目规范</p>
         </section>
         <section><h4><Icon name="Puzzle" :size="14" />技能<span>{{ resources.skills?.length || 0 }}</span></h4>
-          <div v-for="item in resources.skills" :key="item.name" class="resource-item resource-source" :title="item.path"><span>{{ item.name }}</span></div>
+          <div v-for="item in resources.skills" :key="item.name" class="resource-item resource-source" :title="item.path"><span>{{ item.name }}</span><small>{{ sourceLabel(item.source) }}</small></div>
           <p v-if="!resources.skills?.length" class="resources-empty">暂无已启用技能</p>
         </section>
         <section><h4><Icon name="Terminal" :size="14" />提示词<span>{{ resources.prompts.length }}</span></h4>
           <div v-for="item in resources.prompts" :key="item.name" class="resource-item resource-source" :title="item.description"><span>/{{ item.name }}</span><small>{{ sourceLabel(item.source) }}</small></div>
           <p v-if="!resources.prompts.length" class="resources-empty">暂无提示词模板</p>
+        </section>
+        <section><h4><Icon name="Plug" :size="14" />MCP 文件配置<span>{{ resources.mcp?.length || 0 }}</span></h4>
+          <div v-for="item in resources.mcp" :key="item.name" class="resource-item resource-source" :title="item.path"><span>{{ item.name }}<small class="resource-path">{{ item.path === '$USER_CLAUDE_CONFIG' ? '~/.claude.json' : item.path }}</small></span><small>{{ !item.enabled ? '已禁用' : item.scope === 'local' ? '项目私有' : sourceLabel(item.scope) }}</small></div>
+          <p v-if="!resources.mcp?.length" class="resources-empty">暂无 MCP 文件配置</p>
+          <p v-else class="resources-empty">配置已发现；实际连接状态可在连接器中查看。</p>
         </section>
       </div>
       <p v-else class="resources-empty">{{ loading ? '正在读取资源…' : '开始对话或刷新后，可查看已加载的资源。' }}</p>
@@ -95,6 +101,7 @@ onBeforeUnmount(() => { ++scope; ++read; clearInterval(timer); });
   </Dialog>
 </template>
 <style scoped>
+.resource-path { display:block; overflow-wrap:anywhere; opacity:.7; margin-top:3px; }
 .resources-trigger { position:relative; display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; flex:none; border-radius:7px; color:var(--wb-secondary); transition:background .15s,color .15s; }
 .resources-trigger:hover,.resources-trigger[data-state="open"] { background:var(--wb-panel); color:var(--wb-text); }
 .resources-dot { position:absolute; right:3px; top:3px; width:5px; height:5px; border-radius:50%; background:#d97706; }

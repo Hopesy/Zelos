@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { api } from '@/lib/api';
+import { useReplyPreference } from '@/lib/reply-disclosure';
 type Page = { status: string; error?: string; streams: Record<string, { characters: number }>; text: string; offset: number; nextOffset: number | null };
 const props = defineProps<{ url: string; source?: string }>();
 const channels = computed(() => props.source === 'desktop' ? [['combined','命令输出']] : [['stdout','标准输出'],['stderr','错误输出']]);
-const channel = ref(props.source === 'desktop' ? 'combined' : 'stdout'), page = ref<Page>(), busy = ref(false), error = ref(''), history = ref<number[]>([]);
+const channel = useReplyPreference(() => 'log-channel:' + props.url, props.source === 'desktop' ? 'combined' : 'stdout');
+const page = ref<Page>(), busy = ref(false), error = ref(''), history = ref<number[]>([]);
 const characters = computed(() => page.value?.streams[channel.value]?.characters || 0);
 let request: AbortController | undefined, generation = 0;
 async function load(offset = 0, direction: 'next' | 'previous' | 'refresh' = 'refresh') {

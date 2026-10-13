@@ -1,3 +1,4 @@
+import { isInternalInput, isInputTransferPath } from '../workspace-internals.js';
 import { access, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -128,8 +129,8 @@ export class LocalExecutor {
         && (typeof call.args?.serverId === "string" && call.args?.taskOnly !== true || key.endsWith(`:${call.taskId}`)));
       return { digest: signature, status: "completed", result: text("MCP 会话已关闭") };
     }
-    const ephemeral = previewReads.has(call.tool) || ['mcp_auth', 'mcp_catalog', 'workspace_context'].includes(call.tool);
-    if (ephemeral && !['office_preview', 'mcp_auth', 'mcp_catalog', 'workspace_context'].includes(call.tool)) {
+    const ephemeral = previewReads.has(call.tool) || ['mcp_auth', 'mcp_catalog', 'workspace_context', 'workspace_resources'].includes(call.tool);
+    if (ephemeral && !['office_preview', 'mcp_auth', 'mcp_catalog', 'workspace_context', 'workspace_resources'].includes(call.tool)) {
       if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error("预览请求过多"); }
       try {
         if (call.deadline !== null && Date.now() >= call.deadline) throw Error("预览请求已过期");
@@ -222,11 +223,22 @@ export class LocalExecutor {
       this.active.delete(call.id);
     }
   }
-  async path(grant: LocalGrant, input: string, write = false) {
+  async path(grant: LocalGrant, input: string, write = false): Promise<string> {
     const root = await realpath(grant.root), path = resolveToCwd(input, root);
     if (root.toLowerCase() !== resolve(grant.root).toLowerCase()) throw Error("授权目录位置已变化，请重新选择目录");
     const rel = relative(root, path);
     if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel) || rel.includes(":")) throw Error("文件路径超出本机授权目录");
+    // A migrated legacy input root keeps historical file-tool references valid.
+    // Existing legacy roots are left in place until an explicit migration.
+    const parts = rel.split(sep);
+    if (parts[0]?.toLowerCase() === '.zelos-input') {
+      try { await lstat(join(root, parts[0])); }
+      catch (error: any) {
+        if (error.code !== 'ENOENT') throw error;
+        const mapped = parts[1]?.toLowerCase() === 'skills' ? join('.zelos', 'cache', 'skills', ...parts.slice(2)) : join('.zelos', 'inputs', ...parts.slice(1));
+        return this.path(grant, mapped, write);
+      }
+    }
     if(write && grant.parentRoot && (rel.split(sep)[0].toLowerCase()==='input'||rel==='subtask-inputs.json')) throw Error('子任务输入副本和来源记录只读');
     let current = root;
     for (const part of rel.split(sep).filter(Boolean)) {
@@ -255,7 +267,7 @@ export class LocalExecutor {
     if (['mcp_request', 'mcp_auth', 'mcp_catalog'].includes(call.tool)) {
       const connection = mcpConnection.parse(args.connection), operation = mcpOperation.parse(args.operation);
       if(call.subtaskInputs && connection.transport==='stdio' && connection.cwd) await this.path(grant,connection.cwd);
-      if (typeof args.serverId !== "string" || !/^[a-f0-9-]{36}$/.test(args.serverId) || !Number.isInteger(args.version) || args.version < 1) throw Error("MCP 服务标识无效");
+      if (typeof args.serverId !== "string" || !/^(?:[a-f0-9-]{36}|[a-f0-9]{64})$/.test(args.serverId) || !Number.isInteger(args.version) || args.version < 1) throw Error("MCP 服务标识无效");
       if (!Number.isInteger(args.timeoutMs) || args.timeoutMs < 1000 || args.timeoutMs > 2147468647) throw Error("MCP 超时配置无效");
       if (call.tool === 'mcp_auth') {
         if (operation.action !== 'oauth' || call.authorized !== true) throw Error('MCP 登录尚未授权');
@@ -409,20 +421,17 @@ export class LocalExecutor {
         update(text("正在本机截取桌面和手机页面…"));
         const result = await this.previews.inspect(key, grant.id, signal);
         if (result.pages.length !== 2) throw Error("网页渲染未返回两个视口");
-        const localFiles = [], images: any[] = [];
+        const images: any[] = [];
         for (let index = 0; index < result.pages.length; index++) {
           const page = result.pages[index]!, buffer = Buffer.from(page.base64, "base64");
           if (buffer.length > 8 * 1024 * 1024 || buffer.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw Error("网页截图无效或超过 8 MiB");
-          const path = await this.path(grant, `.zelos-review/${call.id}/${index === 0 ? "desktop" : "mobile"}.png`, true);
-          await mkdir(await this.path(grant, dirname(path), true), { recursive: true });
-          await guardedWrite(path, buffer); localFiles.push(await inspect(path));
           if (args.includeImages === true) images.push({ type: "text", text: `${page.name} ${page.width}×${page.height}` }, { type: "image", mimeType: "image/png", data: page.base64 });
         }
         const review = { source: htmlRender ? args.path : "workspace-preview", previewId: result.previewId, resources: result.resources,
           viewports: result.pages.map(({ base64, ...page }) => page), errors: result.errors, rendered: true,
           passed: !result.errors.length && result.pages.every(page => !page.overflow), visualInput: args.includeImages === true,
           notice: `已截取桌面和手机的首屏；未检查滚动区域和交互流程。${args.includeImages === true ? "请查看截图核对布局；诊断通过不等于视觉质量通过。" : "当前模型未开启视觉，不能宣称看过页面。"} 外部网络资源不加载，静态构建资源请使用相对路径。` };
-        return { content: [...text(review).content, ...images], details: {}, review, localFiles, localChanges };
+        return { content: [...text(review).content, ...images], details: {}, review };
       } finally { if (htmlRender) this.previews.stop(key); }
     }
     if (["stat_file", "snapshot_file", "export_file"].includes(call.tool)) {
@@ -444,7 +453,7 @@ export class LocalExecutor {
       return info;
     }
     if (["import_file", "stage_file"].includes(call.tool)) {
-      if (typeof args.path !== "string" || !args.path.startsWith(".zelos-input/")) throw Error("输入文件路径无效");
+      if (typeof args.path !== "string" || !isInputTransferPath(args.path)) throw Error("输入文件路径无效");
       const path = await this.path(grant, args.path, true);
       let buffer: Buffer;
       if (call.tool === "stage_file") {
@@ -465,7 +474,7 @@ export class LocalExecutor {
         for (const entry of await readdir(await this.path(grant, prefix || "."), { withFileTypes: true })) {
           signal.throwIfAborted();
           if (++visited > 1000) { truncated = true; break; }
-          if (entry.isSymbolicLink() || [".git", "node_modules", ".zelos-input"].includes(entry.name)) continue;
+          if (entry.isSymbolicLink() || [".git", "node_modules", ".zelos", ".zelos-input", ".zelos-review", ".zelos-preview"].includes(entry.name)) continue;
           const path = prefix ? prefix + "/" + entry.name : entry.name;
           const info = await lstat(await this.path(grant, path));
           entries.push({ path, name: entry.name, directory: info.isDirectory(), size: info.isDirectory() ? undefined : info.size });
@@ -485,7 +494,7 @@ export class LocalExecutor {
         if (call.tool === "convert_document") {
           const outputPath: string = await this.path(grant, args.outputPath, true); target = outputPath;
           if (extname(outputPath).toLowerCase() !== "." + args.format) throw Error("输出路径扩展名必须与目标格式一致");
-          if (relative(root, outputPath).split(sep)[0]?.toLowerCase() === ".zelos-input" || outputPath.toLowerCase() === sourcePath.toLowerCase()) throw Error("请使用原稿和只读输入目录以外的输出路径");
+          if (isInternalInput(relative(root, outputPath)) || outputPath.toLowerCase() === sourcePath.toLowerCase()) throw Error("请使用原稿和只读输入目录以外的输出路径");
           try { const current = await bytes(outputPath); if (this.versions.get(versionKey(outputPath)) !== sha(current)) throw Error("输出文件尚未读取或已变化，请先读取目标文件版本"); } catch (error: any) { if (error.code !== "ENOENT") throw error; }
         }
         update(text(call.tool === "render_artifact" ? "正在本机渲染文档页面…" : "正在本机转换文档…"));
@@ -500,23 +509,21 @@ export class LocalExecutor {
         const { rendered } = await this.documents.execute("render_pdf", { pages: args.pages }, signal, { bytes: converted, name: "document.pdf" });
         if (!rendered) throw Error("页面渲染没有返回结果");
         if (sha(await bytes(sourcePath)) !== sourceHash) throw Error("原稿在渲染期间发生变化，请重新渲染");
-        const outputDir = `.zelos-review/${call.id}`, localFiles = [], images: any[] = [];
+        const images: any[] = [];
         for (const page of rendered.pages) {
           signal.throwIfAborted();
-          const path = await this.path(grant, `${outputDir}/page-${String(page.page).padStart(4, "0")}.png`, true), buffer = Buffer.from(page.bytes);
-          await mkdir(await this.path(grant, dirname(path), true), { recursive: true });
-          await guardedWrite(path, buffer); localFiles.push(await inspect(path));
+          const buffer = Buffer.from(page.bytes);
           if (args.includeImages === true) images.push({ type: "text", text: `第 ${page.page} 页，${page.width}×${page.height}` }, { type: "image", mimeType: "image/png", data: buffer.toString("base64") });
         }
         const review = { source: args.path, sha256: sourceHash, totalPages: rendered.totalPages, renderedPages: rendered.pages.map(page => page.page), passed: true, rendered: true, visualInput: args.includeImages === true,
           notice: `已渲染 ${rendered.pages.length}/${rendered.totalPages} 页。渲染成功不等于排版质量通过；${args.includeImages === true ? "请查看图片核对文字、重叠、裁切和布局。" : "当前模型未开启视觉，只能确认渲染和文件结构，不能声称看过页面。"} Office 排版由 LibreOffice 生成，可能与 Microsoft Office 不同。` };
-        return { content: [...text(review).content, ...images], details: {}, review, localFiles, localChanges };
+        return { content: [...text(review).content, ...images], details: {}, review };
       }
       const format = localDocumentFormats[call.tool];
       const path = await this.path(grant, args.path, !!format);
       if (format) {
         if (extname(path).toLowerCase() !== "." + format) throw Error(`输出路径必须以 .${format} 结尾`);
-        if (relative(root, path).split(sep)[0]?.toLowerCase() === ".zelos-input") throw Error("任务输入副本只读，请使用新的输出路径");
+        if (isInternalInput(relative(root, path))) throw Error("任务输入副本只读，请使用新的输出路径");
         update(text("正在本机生成文档…"));
         const { bytes: buffer } = await this.documents.execute(call.tool, args, signal);
         if (!buffer || buffer.length > 20 * 1024 * 1024) throw Error("文档生成失败或超过 20 MiB");
@@ -580,7 +587,7 @@ export class LocalExecutor {
     } else {
       const path = call.tool === "read" ? await readPath(prepared.path) : await this.path(grant, prepared.path || ".", call.tool === "write");
       prepared.path = path;
-      if (["write", "edit"].includes(call.tool) && relative(root, path).split(sep)[0]?.toLowerCase() === ".zelos-input") throw Error("任务输入副本只读");
+      if (["write", "edit"].includes(call.tool) && isInternalInput(relative(root, path))) throw Error("任务输入副本只读");
     }
     // Commands receive a per-process temp environment in LocalCommandLogs.
     // Never mutate this worker's process.env while independent tasks overlap.
