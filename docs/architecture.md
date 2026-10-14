@@ -193,9 +193,9 @@ Claude 参考为同目录下 `cc-recovered-main`，自述 2.1.88 Recovered，含
 | 日期/范围 | 已有证据 | 限制 |
 | --- | --- | --- |
 | 2026-10-09 Pi harness | F01–F36、B01–B04、R01–R03 已记录整改；配置、输入队列、分支投影、原生恢复、模型选择、插件桥接、媒体和回执补强。报告：[validation.json](../web/qa/pi-harness-context-2026-10-09/validation.json)；覆盖索引：[coverage.json](../web/qa/pi-harness-full-2026-10-06/coverage.json) | 当时后端 723 项含 6 跳过，Docker 和受影响路径另补跑；不代表所有插件/供应商组合。旧“仍待修复”定位表已被整改结果取代 |
-| 2026-10-09 常驻助手 | 事项/唤醒/授权/重启/浏览器和备份有本地验证；真实模型小任务及长历史副本压缩记录保留在 `logs/assistant-*`、`logs/pi-chat-lifecycle-*` | 副本能压缩回复不证明原任务已完成；独立云主机、正式回调、登录/MFA 与本机 Office 等仍需实际验收 |
+| 2026-10-09 常驻助手 | 事项/唤醒/授权/重启/浏览器和备份有本地验证；真实模型小任务及长历史副本压缩记录曾写入仓库 `logs`，本地旧日志已于 2026-10-14 清理 | 保留历史结论，不再提供这些本地日志；副本能压缩回复不证明原任务已完成，独立云主机、正式回调、登录/MFA 与本机 Office 等仍需实际验收 |
 | 2026-10-11 A2A 与文档工具 | `a2a.test.mjs`、`a2a-harness.test.mjs` 使用官方客户端和真实 Pi；PDF/CAD MCP 有实际程序样本记录 | 协议和工具链通过不代表整工程准确性 |
 | 2026-10-12 桌面图纸 | 曾对 2 PDF/5 DWG 预检，筛出 4 份端子图；首次委派被停止，旧目录保留 | 未完成交付，不能作为多图纸成功样本 |
 | 2026-10-13 多 Agent | [真实 Pi 协作测试](../server/test/agent-coordination.test.mjs)、[合同/恢复测试](../server/test/agent-coordination-contract.test.mjs) 合计 6 项通过，前后端构建通过 | 受控模型响应；真实 PDF/DWG、生产镜像、当前桌面完整流程待验收 |
 
-当前代码入口：`tasks.ts` 调度/生命周期；`agent-coordination.ts` 消息/通知；`agent-subtasks.ts` 工具合同；`agent.ts` / `agent-resources.ts` 会话与资源；`agent-inputs.ts` / `agent-checkpoint.ts` 投递和事实恢复；`subtask-workspace.ts` 输入快照；`a2a-contract.ts` / `a2a-service.ts` 外部合同；`files.ts` 成果。Pi 升级先核对安装版本和 source map，使用 `scripts/verify-pi-runtime.mjs` 与 harness 审查脚本，不能仅依据旧参考仓库版本判定缺功能。
+当前代码入口：`tasks.ts` 调度/生命周期；`agent-coordination.ts` 消息/通知；`agent-subtasks.ts` 工具合同；`agent.ts` / `agent-resources.ts` 会话与资源；`agent-inputs.ts` / `agent-checkpoint.ts` 投递和事实恢复；`subtask-workspace.ts` 输入快照；`a2a-contract.ts` / `a2a-service.ts` 外部合同；`files.ts` 成果。Pi 升级先核对安装版本和 source map，使用 `scripts/verify-pi-runtime.mjs` 并按改动选择现有 harness 合同测试；固定日期的旧报告生成器已清理，不能仅依据旧参考仓库版本判定缺功能。

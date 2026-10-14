@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import runtime from '../runtime-home.cjs';
 import resources from '../local-resources.cjs';
-import { createStorage } from '../../desktop/storage.cjs';
+import { createStorage } from '../../desktop/main/storage.cjs';
 const directory = await mkdtemp(join(tmpdir(), 'zelos-runtime-ui-')), home = join(directory, 'home'), personal = join(directory, 'personal');
 Object.assign(process.env, { ZELOS_HOME: home, DATA_DIR: join(home, 'data'), DATABASE_URL: '', NODE_ENV: 'desktop', ALLOW_REGISTRATION: 'true', AGENT_MODEL: '', AGENT_API_KEY: '', WEB_DIST: join(directory, 'web'), PI_OFFLINE: '1' });
 runtime.initializeHome();

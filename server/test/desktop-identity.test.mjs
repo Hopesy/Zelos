@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ensureSourceIdentity } from '../../desktop/windows-identity.cjs';
+import { ensureSourceIdentity } from '../../desktop/main/windows-identity.cjs';
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'zelos-identity-'));

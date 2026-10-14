@@ -1,12 +1,12 @@
 const {app,BrowserWindow,ipcMain,nativeTheme}=require('electron');
 const {readFileSync,mkdirSync,writeFileSync}=require('node:fs');
 const {join}=require('node:path'),assert=require('node:assert/strict');
-const {createWindowAppearance}=require('../../desktop/window-appearance.cjs');
+const {createWindowAppearance}=require('../../desktop/main/window-appearance.cjs');
 const output=join(__dirname,'../qa/account-shell-2026-10-08');mkdirSync(output,{recursive:true});
 app.setPath('userData',join(__dirname,'../../desktop/.qa/account-shell-profile'));app.disableHardwareAcceleration();
 app.whenReady().then(async()=>{
  const runtime=JSON.parse(readFileSync(process.argv[2],'utf8')),checks=[],errors=[],overlays=[];
- const win=new BrowserWindow({width:1220,height:900,show:false,titleBarStyle:'hidden',titleBarOverlay:{color:'#f3f3f3',symbolColor:'#555555',height:30},webPreferences:{offscreen:true,preload:join(__dirname,'../../desktop/preload.cjs'),sandbox:true,contextIsolation:true,backgroundThrottling:false}});
+ const win=new BrowserWindow({width:1220,height:900,show:false,titleBarStyle:'hidden',titleBarOverlay:{color:'#f3f3f3',symbolColor:'#555555',height:30},webPreferences:{offscreen:true,preload:join(__dirname,'../../desktop/renderer/preload.cjs'),sandbox:true,contextIsolation:true,backgroundThrottling:false}});
  const setOverlay=win.setTitleBarOverlay.bind(win);win.setTitleBarOverlay=value=>{overlays.push(value);setOverlay(value);};
  const appearance=createWindowAppearance(()=>win,nativeTheme);
  for(const [channel,action]of [['appearance:theme','setTheme'],['appearance:modal','setModalOpen']])ipcMain.handle(channel,(event,value)=>{assert.equal(event.sender,win.webContents);assert.equal(event.senderFrame,win.webContents.mainFrame);appearance[action](value);});

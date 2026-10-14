@@ -143,7 +143,7 @@
 
 本次探针基于真实 SDK 与 PluginProcess/AgentSessions/AgentExecution 适配器，使用模拟模型流和内存数据库替身；**没有真实供应商请求、用户业务数据库操作或桌面修改**。它复现的是原生/宿主边界行为，不等同于已完成上述所有产品端到端验收。运行结果中的 assertion 通过意味着差异被确认存在，不意味着修复完成。
 
-复现命令：`node scripts/audit-pi-harness-inventory.mjs`、`node scripts/audit-pi-harness-coverage.mjs`，以及在 server 目录运行 `node test/pi-harness-audit.probe.mjs`。本次只增加/更新这些审查文件及 JSON 证据，未修改业务实现、重启应用或推送 Git。
+当时通过 SDK inventory、coverage 生成器，以及 server 目录的 `node test/pi-harness-audit.probe.mjs` 记录证据。固定日期的 inventory/coverage 生成器已于 2026-10-14 清理，历史 JSON、执行命令和源码哈希保留原始含义，不作为今天可直接重跑的入口。当时只增加/更新审查文件及 JSON 证据，未修改业务实现、重启应用或推送 Git。
 
 ### 后续完成标准
 

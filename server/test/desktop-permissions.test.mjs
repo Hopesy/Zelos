@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { installWindowPermissions } = createRequire(import.meta.url)('../../desktop/permissions.cjs');
+const { installWindowPermissions } = createRequire(import.meta.url)('../../desktop/main/permissions.cjs');
 
 test('desktop copy grants only application main-frame writes and preserves microphone consent', async () => {
   let request, check, prompts = 0;

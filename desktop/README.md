@@ -1,5 +1,21 @@
 # Zelos Windows 桌面测试包
 
+## 目录结构
+
+```text
+desktop/
+  main.cjs               Electron 主入口
+  login-startup.cjs      Windows 开机启动入口，保留固定位置
+  main/                  连接、窗口、权限、通知和存储模块
+  renderer/              preload、连接恢复页和加载页
+  runtime/               本机执行器、Office、内置服务入口和依赖清单
+  assets/                应用图标
+  electron-builder.yml   安装包配置
+  .stage/                可重建的打包与本机工具缓存，不提交 Git
+```
+
+`.stage/service/executor-tools` 也供源码开发中的 rg/fd 使用，因此保留当前缓存。`desktop/.qa` 是验证脚本按需生成的临时环境，已清理旧内容；真实账号、任务和桌面日志仍在用户配置目录中。新增桌面模块按职责放入对应子目录，并同步打包清单与引用。
+
 ## 使用
 
 运行 `release/Zelos-0.1.0-win-x64-setup.exe` 安装。安装仅针对当前 Windows 用户，可选择安装位置，并创建桌面与开始菜单快捷方式。也可直接运行 `release/win-unpacked/Zelos.exe`；免安装目录需要完整保留，不能单独复制 EXE。

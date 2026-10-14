@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { resolve, join } from 'node:path';
 import { loginItemOptions, launch } from '../../desktop/login-startup.cjs';
-import { createGeneralPreferences } from '../../desktop/general-preferences.cjs';
+import { createGeneralPreferences } from '../../desktop/main/general-preferences.cjs';
 
 test('source desktop login item includes its bootstrap and Node, reads the exact registration, and can be disabled', {skip:process.platform!=='win32'}, async()=>{
   const root=resolve('source with spaces'), node=join(root,'Node Runtime','node.exe'), executable=join(root,'electron.exe');
   const loginItem=loginItemOptions({packaged:false,executable,node,root});
   assert.equal(loginItem.path,executable);
-  assert.deepEqual(loginItem.args,['"'+join(root,'desktop','login-startup.cjs')+'"','"'+node+'"']);
+  assert.deepEqual(loginItem.args,[join(root,'desktop','login-startup.cjs'),node]);
   let current={openAtLogin:false}, saved;
   const service=createGeneralPreferences({
     app:{isPackaged:false,setLoginItemSettings(value){assert.equal(value.name,'com.zelos.desktop');assert.deepEqual(value.args,loginItem.args);saved=value;current={openAtLogin:value.openAtLogin,launchItems:[{name:value.name,enabled:value.enabled}]};},getLoginItemSettings(value){assert.deepEqual(value,{path:executable,args:loginItem.args});return current;}},

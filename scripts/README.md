@@ -1,0 +1,22 @@
+# 脚本入口
+
+运行命令优先使用根 `package.json` 的 npm scripts。此目录保留启动、构建、发布、可重复验证和 Skill 工具；固定日期的旧审查生成器、固定夹具的临时 UI 启动器与一次性旧目录迁移脚本已清理。
+
+| 用途 | 保留入口 |
+| --- | --- |
+| 开发与启动 | `dev.mjs`、`launch.mjs`、`start.mjs` |
+| 沙箱镜像 | `build-runtime.mjs`、`runtime-image.mjs` |
+| 桌面准备 | `prepare-desktop*.mjs`、`prepare-executor-tools.mjs` |
+| 工具依赖 | `prepare-document-mcp.mjs`、`prepare-cad-windows.mjs`、`set-executable-manifest.ps1`、`prepare-linux-tools.mjs` |
+| 发布部署 | `release-*.mjs`、`create-release-*.mjs`、`check-release-draft.mjs`、`publish-release.mjs`、`pull-release.mjs`、`cloud-preflight.mjs` |
+| Pi 合同 | `verify-pi-runtime.mjs`、`audit-pi-tools.mjs` |
+| 环境验证 | `verify-desktop.mjs`、`verify-production.mjs`、`verify-managed-execution.mjs`、`verify-release-images.mjs` 及配套 probe/fixture |
+| 按需真实验证 | `verify-cloud-long-task.mjs`、`verify-cloud-tool-skills.mjs`、`verify-web-live.mjs`；按脚本显式参数使用，不在普通构建中调用真实模型 |
+| Skill 与静态资产 | `package-terminal-skill.mjs`、`verify-terminal-recognition.mjs`、`prepare-fonts.py` |
+| 脚本与 Skill 检查 | 统一在 `test/`，包括发布检查、固定夹具和 Python Skill 检查 |
+
+`prepare-linux-tools.mjs` 由 Dockerfile 调用，release 脚本由 GitHub Actions 调用；未出现在 npm scripts 中不等于没有用途。当前用户目录迁移由 `server/runtime-home.cjs` 和服务启动过程负责。
+
+临时脚本和执行结果放在忽略目录中，完成后清理；不要把某次真实运行的状态、端口或账号固化为长期入口。仓库 `logs/` 和 `desktop/.qa/` 旧内容已清理，后续验证可按需重新生成；它们与 `~/.zelos` 的正式账号数据、任务和运行日志不同。
+
+`web/qa` 的历史 JSON 中保留当时执行命令和源码哈希，即使一次性生成器已删除，也不改写历史记录。这些记录不表示当前分支已经重新验证。

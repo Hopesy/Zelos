@@ -1,12 +1,14 @@
 const { resolve, join } = require('node:path');
 
-// Electron's Windows login-item API accepts command-line fragments, including quotes.
+// Windows shell APIs take a command-line string; Electron's login-item API takes
+// raw argv values and performs its own escaping. Never pass quoted argv there.
 const quote = value => '"' + value.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1') + '"';
+const windowsCommandLine = args => args.map(quote).join(' ');
 function loginItemOptions({ packaged, executable, node, root }) {
   return {
     path: executable,
     name: 'com.zelos.desktop',
-    args: packaged ? [] : [quote(join(root, 'desktop', 'login-startup.cjs')), quote(node)],
+    args: packaged ? [] : [join(root, 'desktop', 'login-startup.cjs'), node],
   };
 }
 function launch({ node, root, spawn, env }) {
@@ -31,4 +33,4 @@ if (require.main === module || (process.versions.electron && process.argv[1] && 
     .catch(error => dialog.showErrorBox('Zelos 启动失败', error.message))
     .finally(() => app.quit());
 }
-module.exports = { loginItemOptions, launch };
+module.exports = { loginItemOptions, launch, windowsCommandLine };

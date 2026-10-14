@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
-const { createExecution } = createRequire(import.meta.url)('../../desktop/execution.cjs');
+const { createExecution } = createRequire(import.meta.url)('../../desktop/runtime/execution.cjs');
 
 test('device management isolates owners, retains names and reconciles actual desktop grants and reconnects', { timeout: 60000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-device-management-')), root = join(dir, 'authorized'), resources = join(dir, 'resources'), profile = join(dir, 'desktop');

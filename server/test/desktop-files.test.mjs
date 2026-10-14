@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-const { prepareFile, performFileAction, cleanName } = createRequire(import.meta.url)('../../desktop/file-actions.cjs');
+const { prepareFile, performFileAction, cleanName } = createRequire(import.meta.url)('../../desktop/main/file-actions.cjs');
 test('desktop resolves exact local revisions and downloads cloud revisions before reveal', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'zelos-file-bridge-')), id = randomUUID(), owner = randomUUID(), task = randomUUID(), bytes = Buffer.from('Snapshot version one');
   const contentHash = createHash('sha256').update(bytes).digest('hex'), path = join(dataRoot, 'data', 'workspaces', owner, task, 'report.txt');

@@ -14,7 +14,7 @@ app.whenReady().then(async()=>{
  ipcMain.handle('execution:status',()=>status());
  ipcMain.handle('connection:status',()=>({mode:'cloud',origin:runtime.origin,configuredMode:'cloud',configuredUrl:runtime.origin,locked:false,environmentUrl:'',pendingRestart:false}));
  ipcMain.handle('execution:chooseWorkspace',(_event,id)=>{chosen.push(id);if(cancel)return null;granted.push(id);return {...runtime.missing,online:true};});
- const win=new BrowserWindow({width:1320,height:900,show:false,webPreferences:{offscreen:true,sandbox:true,contextIsolation:true,backgroundThrottling:false,preload:join(__dirname,'../../desktop/preload.cjs')}});
+ const win=new BrowserWindow({width:1320,height:900,show:false,webPreferences:{offscreen:true,sandbox:true,contextIsolation:true,backgroundThrottling:false,preload:join(__dirname,'../../desktop/renderer/preload.cjs')}});
  const errors=[],checks=[];
  win.webContents.on('console-message',e=>{if(e.level==='error')errors.push(e.message)});
  const evaluate=code=>win.webContents.executeJavaScript(code);

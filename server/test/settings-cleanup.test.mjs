@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { replyStyleInstruction } from '../dist/reply-style.js';
-import { createGeneralPreferences, validate } from '../../desktop/general-preferences.cjs';
+import { createGeneralPreferences, validate } from '../../desktop/main/general-preferences.cjs';
 
 test('desktop settings apply actual power, login and proxy APIs and roll back failed saves', async () => {
   let stored, openAtLogin = false, proxyValue, blocker = 0;

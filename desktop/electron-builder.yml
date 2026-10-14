@@ -7,23 +7,23 @@ directories:
 files:
   - server/runtime-home.cjs
   - desktop/main.cjs
-  - desktop/permissions.cjs
-  - desktop/preload.cjs
-  - desktop/file-actions.cjs
-  - desktop/execution.cjs
-  - desktop/preview-renderer.cjs
-  - desktop/connection.cjs
-  - desktop/general-preferences.cjs
-  - desktop/window-appearance.cjs
+  - desktop/main/permissions.cjs
+  - desktop/renderer/preload.cjs
+  - desktop/main/file-actions.cjs
+  - desktop/runtime/execution.cjs
+  - desktop/main/preview-renderer.cjs
+  - desktop/main/connection.cjs
+  - desktop/main/general-preferences.cjs
+  - desktop/main/window-appearance.cjs
   - desktop/login-startup.cjs
-  - desktop/windows-identity.cjs
-  - desktop/storage.cjs
-  - desktop/notifications.cjs
-  - desktop/connection.html
-  - desktop/connection-page.js
-  - desktop/office-runtime.cjs
-  - desktop/office-runtime.json
-  - desktop/loading.html
+  - desktop/main/windows-identity.cjs
+  - desktop/main/storage.cjs
+  - desktop/main/notifications.cjs
+  - desktop/renderer/connection.html
+  - desktop/renderer/connection-page.js
+  - desktop/runtime/office-runtime.cjs
+  - desktop/runtime/office-runtime.json
+  - desktop/renderer/loading.html
   - desktop/assets/icon.png
   - desktop/assets/icon.ico
   - package.json

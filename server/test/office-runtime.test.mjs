@@ -4,7 +4,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import runtime from '../../desktop/office-runtime.cjs';
+import runtime from '../../desktop/runtime/office-runtime.cjs';
 
 test('on-demand engine refuses corrupt downloads and cancels one shared installation without activation', { skip: process.platform !== 'win32' }, async t => {
   const original = globalThis.fetch, root = await mkdtemp(join(tmpdir(), 'zelos-engine-'));

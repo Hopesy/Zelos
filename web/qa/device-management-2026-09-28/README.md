@@ -25,14 +25,7 @@
 
 恢复页已做真实窗口检查。新版 `/devices` 的完整交互验收尚未完成：Edge 对本机测试地址返回 `ERR_BLOCKED_BY_CLIENT`，桌面捕获随后遇到窗口最小化及前台进程识别错误。没有绕过浏览器拦截，也没有把 API 测试记成 UI 测试。
 
-可复现的隔离 UI 入口（先构建，分别在两个终端启动）：
-
-```powershell
-node server/test/artifacts-ui-server.mjs --local
-./node_modules/electron/dist/electron.exe scripts/device-ui-fixture.cjs
-```
-
-第二条仅把第一条创建的合成测试账号会话放入新 Electron profile，然后启动真实桌面主进程；不改产品登录流程。测试时从左下角进入设备页，核对云端地址、在线设备、目录和改名弹窗；撤销/重连的真实效果已由集成测试覆盖。
+当时使用隔离 API 夹具、合成测试账号和独立 Electron profile 检查云端地址、在线设备、目录和改名弹窗。该轮固定端口的临时桌面启动器已于 2026-10-14 清理，本段保留历史结果；当前桌面验证使用 `npm run desktop:verify`，需先准备相应构建与测试环境。撤销/重连的真实效果由当时的集成测试覆盖。
 
 ## 最终记录
 

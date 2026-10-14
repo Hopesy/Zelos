@@ -6,8 +6,8 @@ import { join, resolve, relative, isAbsolute } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
-const { createExecution } = createRequire(import.meta.url)('../../desktop/execution.cjs');
-const { createStorage } = createRequire(import.meta.url)('../../desktop/storage.cjs');
+const { createExecution } = createRequire(import.meta.url)('../../desktop/runtime/execution.cjs');
+const { createStorage } = createRequire(import.meta.url)('../../desktop/main/storage.cjs');
 
 test('local spaces attach to the selected current folder, preserve history and block unsafe handover', {timeout:60000}, async()=>{
   const dir=await mkdtemp(join(tmpdir(),'zelos-local-space-'));

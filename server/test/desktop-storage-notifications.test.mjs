@@ -5,8 +5,8 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { createStorage, workspaceName } from '../../desktop/storage.cjs';
-import { createNotifications } from '../../desktop/notifications.cjs';
+import { createStorage, workspaceName } from '../../desktop/main/storage.cjs';
+import { createNotifications } from '../../desktop/main/notifications.cjs';
 
 test('storage reports real usage and changes only the destination of newly created spaces', async t => {
   const home = await mkdtemp(join(tmpdir(), 'zelos-storage-'));

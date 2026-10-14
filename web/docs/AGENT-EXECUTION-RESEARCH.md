@@ -43,7 +43,7 @@ Agent 在云端，并不要求整个工作文件夹先上传。可以把 Agent �
 - `server/src/agent.ts` 在后端调用 `createAgentSession()`，注册自定义工具，并使用后端文件系统。工具尚未按设备路由。
 - `server/src/workspace-catalog.ts` 的文件夹导入接收文件并写入服务器生成的工作空间；这是一份副本，不是本机目录的实时挂载。
 - `desktop/main.cjs` 默认启动本地服务，也支持通过 `ZELOS_SERVER_URL` 或 `desktop.json` 的 `serverUrl` 指向远端服务。将服务地址改到云端，并不会自动赋予云端读取本机文件的能力。
-- `desktop/preload.cjs` 仅提供有限的桌面信息和成果文件操作，没有通用的文件系统、Shell 或任意 IPC 能力。
+- `desktop/renderer/preload.cjs` 仅提供有限的桌面信息和成果文件操作，没有通用的文件系统、Shell 或任意 IPC 能力。
 
 ## 建议架构
 

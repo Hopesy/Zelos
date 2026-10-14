@@ -93,7 +93,7 @@ skills/prompts 规则：普通路径增加来源，普通 glob 筛选显式来�
 
 MCP 图片保存原字节、路径与 SHA256，不重绘坐标。`terminal-strip` 优先用 MCP 查看文字、整页/布局/局部，已有渲染器回退；JSON/Excel、坐标与业务校验继续由 Skill 脚本处理。文本检索零命中不能排除端子图，裁剪不能冒充整页，PDF 旋转/CAD 世界坐标须保留映射。已知方向切片保留完整业务列并重叠，分组依据实际表头。
 
-2026-10-11 曾使用真实 PDF/DWG 程序验证元数据、文字、渲染、裁剪、中文路径和目录边界。入口 `server/test/document-mcp.test.mjs`，可选 `ZELOS_TEST_DOCUMENT_DWG` / `ZELOS_TEST_DOCUMENT_CLOUD=1`；证据在 `logs/document-mcp-20261011/`。本机长 Bash 脚本改走标准输入防 Windows 参数截断；恢复先注册 MCP 再恢复当前可用工具。这些是工具链证据，不是整工程识别准确性。
+2026-10-11 曾使用真实 PDF/DWG 程序验证元数据、文字、渲染、裁剪、中文路径和目录边界。入口 `server/test/document-mcp.test.mjs`，可选 `ZELOS_TEST_DOCUMENT_DWG` / `ZELOS_TEST_DOCUMENT_CLOUD=1`；当时仓库 logs 中的本地证据已于 2026-10-14 清理，测试入口保留。本机长 Bash 脚本改走标准输入防 Windows 参数截断；恢复先注册 MCP 再恢复当前可用工具。这些历史结果属于工具链验证，不代表整工程识别准确性。
 
 若迁入自有 fork，保留许可证与对应源码/版本、发布固定校验包、同步 server/sandbox 依赖及命令解析，按真实 tools/list 更新目录并验证取消、大图片、隔离与并行；不要只改静态工具名。用户关闭/删除状态须保持。
 

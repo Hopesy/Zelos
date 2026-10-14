@@ -6,9 +6,9 @@ import { randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
-import executionModule from '../desktop/execution.cjs';
+import executionModule from '../desktop/runtime/execution.cjs';
 import { officeInputs } from '../server/test/office-model.mjs';
-import officeRuntimeModule from '../desktop/office-runtime.cjs';
+import officeRuntimeModule from '../desktop/runtime/office-runtime.cjs';
 import {verifyPi} from '../server/scripts/verify-pi.mjs';
 import releaseRuntime from '../server/release-runtime.cjs';
 

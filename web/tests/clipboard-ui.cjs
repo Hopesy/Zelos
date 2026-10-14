@@ -2,7 +2,7 @@ const {app,BrowserWindow,clipboard,ClipboardItem}=require('electron');
 const {readFileSync,writeFileSync,mkdirSync}=require('node:fs');
 const {join}=require('node:path');
 const assert=require('node:assert/strict');
-const {installWindowPermissions}=require('../../desktop/permissions.cjs');
+const {installWindowPermissions}=require('../../desktop/main/permissions.cjs');
 const output=join(__dirname,'../qa/clipboard-2026-09-30');mkdirSync(output,{recursive:true});
 app.setPath('userData',join(__dirname,'../../desktop/.qa/clipboard-profile'));
 let win,saved,lastCopied;

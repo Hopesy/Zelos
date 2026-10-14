@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-const {createExecution}=createRequire(import.meta.url)('../../desktop/execution.cjs');
+const {createExecution}=createRequire(import.meta.url)('../../desktop/runtime/execution.cjs');
 test('open folder resolves the signed-in account grant without starting an executor', async () => {
   const directory=await mkdtemp(join(tmpdir(),'zelos-open-workspace-')),root=join(directory,'project'),id=randomUUID(),device=randomUUID();
   await mkdir(root);

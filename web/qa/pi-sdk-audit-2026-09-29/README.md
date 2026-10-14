@@ -19,9 +19,10 @@
 ```powershell
 npm --prefix server run build
 node server/test/pi-sdk-mechanisms.probe.mjs
-node scripts/audit-pi-runtime-parity.mjs 'C:\Users\zhouh\Downloads\pi-main\pi-main'
 node server/test/pi-article-contracts.probe.mjs
 ```
+
+2026-10-14 清理说明：固定写入本目录的源码快照对比生成器已删除，`source-parity.json` 保留为当时的结果；需要重新对比时应针对当前 SDK 与源码重新核对，不能覆盖历史报告。
 
 既有设备测试必须在 `server` 目录运行，因为执行器路径使用相对 `dist/executor/worker.js`：
 

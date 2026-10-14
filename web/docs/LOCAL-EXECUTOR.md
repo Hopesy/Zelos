@@ -51,7 +51,7 @@ Agent 会话、模型请求、任务状态、上下文压缩和执行策略保�
 
 目录校验和内容哈希不能替代操作系统沙箱，也不能完全消除其他进程在检查与写入之间改动文件的竞争。跨进程对抗式文件系统隔离尚未实现。
 
-`rg`、`fd` 的来源、版本、SHA-256 记录在 `desktop/executor-tools.json`，构建时校验并携带许可文件；运行时关闭自动下载。Windows PowerShell 直接使用系统版本。`bash` 需要用户已安装的 Git Bash / 可用 Bash，不随包安装完整 Shell。
+`rg`、`fd` 的来源、版本、SHA-256 记录在 `desktop/runtime/executor-tools.json`，构建时校验并携带许可文件；运行时关闭自动下载。Windows PowerShell 直接使用系统版本。`bash` 需要用户已安装的 Git Bash / 可用 Bash，不随包安装完整 Shell。
 
 ## 连接与恢复
 
@@ -115,7 +115,7 @@ Agent 会话、模型请求、任务状态、上下文压缩和执行策略保�
 
 ## Office 转换与页面检查
 
-桌面「设置 → 通用 → 本机文档引擎」提供下载、进度、取消和重试。固定 LibreOffice 26.2.6 Windows x64 官方 MSI（约 356 MiB），清单及官方 SHA-256 在 `desktop/office-runtime.json`。下载完成先核对大小和哈希，再用 Windows Installer `/a` 管理解压到 Zelos 数据目录，保留原有许可证，不做 `/i` 系统安装、不改默认文件关联。建议预留 2 GB；解压阶段需等待结束，退出时会等待当前解压回收。引擎不进入主安装包，首次下载安装后可离线使用；也可使用系统已安装的 LibreOffice。原生确认框只允许下载安装固定清单里的版本，不接受网页传入 URL 或命令。
+桌面「设置 → 通用 → 本机文档引擎」提供下载、进度、取消和重试。固定 LibreOffice 26.2.6 Windows x64 官方 MSI（约 356 MiB），清单及官方 SHA-256 在 `desktop/runtime/office-runtime.json`。下载完成先核对大小和哈希，再用 Windows Installer `/a` 管理解压到 Zelos 数据目录，保留原有许可证，不做 `/i` 系统安装、不改默认文件关联。建议预留 2 GB；解压阶段需等待结束，退出时会等待当前解压回收。引擎不进入主安装包，首次下载安装后可离线使用；也可使用系统已安装的 LibreOffice。原生确认框只允许下载安装固定清单里的版本，不接受网页传入 URL 或命令。
 
 `convert_document` 支持 DOCX/ODT、XLSX/ODS、PPTX/ODP 同类格式导出为 DOCX/XLSX/PPTX 或 PDF；必须指定 `outputPath`，禁止写回源文件和只读输入目录。已有输出仍需先读取当前版本。输入先做压缩包边界检查（2000 条目、40 MiB 展开大小），不接受宏、嵌入对象或需要加载的外部资源；旧 DOC/XLS/PPT、加密文件和 PDF 转可编辑 Office 不在当前范围。每次使用独立配置目录，关闭宏及活跃内容、不更新 Writer/Calc 链接，超时 90 秒；取消只终止该调用的进程树，不按进程名结束用户已有的 Office。
 

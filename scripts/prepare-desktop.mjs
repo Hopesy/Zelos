@@ -35,7 +35,7 @@ if (previous !== hash || !await stat(join(service, 'node_modules')).catch(() => 
 }
 await clean(join(service, 'dist'));
 await cp(join(root, 'server', 'dist'), join(service, 'dist'), { recursive: true, filter: path => !path.endsWith('.map') });
-await copyFile(join(root, 'desktop', 'server-entry.mjs'), join(service, 'desktop-entry.mjs'));
+await copyFile(join(root, 'desktop', 'runtime', 'server-entry.mjs'), join(service, 'desktop-entry.mjs'));
 await copyFile(join(root, 'server', 'runtime-home.cjs'), join(service, 'runtime-home.cjs'));
 await copyFile(join(root, 'server', 'local-resources.cjs'), join(service, 'local-resources.cjs'));
 await copyFile(join(root, 'server', 'release-runtime.cjs'), join(service, 'release-runtime.cjs'));

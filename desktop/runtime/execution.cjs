@@ -129,7 +129,7 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     if (generation !== attempt) throw Error('本机连接已取消');
     account = { key, ownerId: user.id, id: registered.id, grants: (saved?.grants || []).filter(grant => spaces.some(space => space.id === grant.id && space.device_id === registered.id)) };
     await saveAccount(account);
-    const staged = join(resources, 'service'), service = development?.service || (existsSync(join(staged, 'dist/executor/worker.js')) ? staged : resolve(__dirname, '../server'));
+    const staged = join(resources, 'service'), service = development?.service || (existsSync(join(staged, 'dist/executor/worker.js')) ? staged : resolve(__dirname, '../../server'));
     const runtime = development?.node || join(resources, 'runtime/node.exe');
     if (!existsSync(runtime)) throw Error('请先构建桌面运行环境：npm run desktop:prepare');
     // Allow only ordinary local OS/process settings into tools. Cloud/model

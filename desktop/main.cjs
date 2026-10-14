@@ -1,17 +1,17 @@
 const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain, session, powerSaveBlocker, Notification } = require('electron');
-const { createStorage } = require('./storage.cjs');
-const { createNotifications } = require('./notifications.cjs');
-const { createGeneralPreferences } = require('./general-preferences.cjs');
-const { createWindowAppearance } = require('./window-appearance.cjs');
-const { loginItemOptions } = require('./login-startup.cjs');
-const { ensureSourceIdentity } = require('./windows-identity.cjs');
-const { createPreviewRenderer } = require('./preview-renderer.cjs');
-const { installWindowPermissions } = require('./permissions.cjs');
-const { cloudUrl, testConnection, createConnectionSettings } = require('./connection.cjs');
+const { createStorage } = require('./main/storage.cjs');
+const { createNotifications } = require('./main/notifications.cjs');
+const { createGeneralPreferences } = require('./main/general-preferences.cjs');
+const { createWindowAppearance } = require('./main/window-appearance.cjs');
+const { loginItemOptions, windowsCommandLine } = require('./login-startup.cjs');
+const { ensureSourceIdentity } = require('./main/windows-identity.cjs');
+const { createPreviewRenderer } = require('./main/preview-renderer.cjs');
+const { installWindowPermissions } = require('./main/permissions.cjs');
+const { cloudUrl, testConnection, createConnectionSettings } = require('./main/connection.cjs');
 const { pathToFileURL } = require('node:url');
-const { prepareFile, performFileAction } = require('./file-actions.cjs');
-const { createExecution } = require('./execution.cjs');
-const { createOfficeRuntime } = require('./office-runtime.cjs');
+const { prepareFile, performFileAction } = require('./main/file-actions.cjs');
+const { createExecution } = require('./runtime/execution.cjs');
+const { createOfficeRuntime } = require('./runtime/office-runtime.cjs');
 const { spawn } = require('node:child_process');
 const { join, resolve, dirname } = require('node:path');
 const { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync } = require('node:fs');
@@ -159,7 +159,7 @@ const connection = createConnectionSettings({ settings, save: persistSettings, e
   }, restart: async () => { app.relaunch(); setImmediate(() => app.quit()); },
 });
 for (const name of ['status', 'test', 'save', 'restart']) ipcMain.handle('connection:' + name, async (event, input) => {
-  const frame = event.senderFrame, file = pathToFileURL(join(__dirname, 'connection.html')).href;
+  const frame = event.senderFrame, file = pathToFileURL(join(__dirname, 'renderer', 'connection.html')).href;
   if (!win || event.sender !== win.webContents || frame !== win.webContents.mainFrame || !(frame.url === file || (origin && new URL(frame.url).origin === origin))) throw Error('无法在此页面修改服务连接');
   const result = await connection[name](input);
   return name === 'status' ? { ...result, startupError } : result;
@@ -177,7 +177,7 @@ function startBackend() {
     Object.assign(env, {
       NODE_ENV: 'desktop', HOST: '127.0.0.1', PORT: '0', DATABASE_URL: '',
       DATA_DIR: join(dataRoot, 'data'), WEB_DIST: webRoot, WEB_ORIGINS: 'http://127.0.0.1',
-      ZELOS_OFFICE_ROOT: join(dataRoot, 'office-engine', require('./office-runtime.json').version),
+      ZELOS_OFFICE_ROOT: join(dataRoot, 'office-engine', require('./runtime/office-runtime.json').version),
       ALLOW_REGISTRATION: 'false', NO_COLOR: '1',
     });
     backend = spawn(runtime, [join(service, 'desktop-entry.mjs')], {
@@ -219,7 +219,7 @@ async function showFailure(error) {
   startupError = error.message;
   if (development && process.connected) process.send({ type: 'zelos-launcher-error', message: error.message });
   await execution.stop();
-  if (win && !win.isDestroyed()) { await win.loadFile(join(__dirname, 'connection.html')); win.show(); }
+  if (win && !win.isDestroyed()) { await win.loadFile(join(__dirname, 'renderer', 'connection.html')); win.show(); }
 }
 function openExternal(url) {
   try {
@@ -237,7 +237,7 @@ function createWindow() {
     backgroundColor: '#fafafa', icon: windowIcon,
     titleBarStyle: 'hidden', titleBarOverlay: { color: '#f3f3f3', symbolColor: '#555555', height: 30 },
     webPreferences: {
-      preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true,
+      preload: join(__dirname, 'renderer', 'preload.cjs'), contextIsolation: true, sandbox: true,
       nodeIntegration: false, webSecurity: true, spellcheck: false,
       additionalArguments: localMode ? ['--zelos-local'] : [],
     },
@@ -291,7 +291,7 @@ function createWindow() {
     windowAppearance.setModalOpen(false);
     if (!stopping) void showFailure(new Error(`页面进程退出（${detail.reason}），请重新启动应用。`));
   });
-  return win.loadFile(join(__dirname, 'loading.html'));
+  return win.loadFile(join(__dirname, 'renderer', 'loading.html'));
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -322,7 +322,7 @@ else {
     if (development && loginItem && !process.env.ZELOS_SMOKE_TEST && !process.env.ZELOS_USER_DATA && !process.env.ZELOS_HOME) {
       try {
         const identity = ensureSourceIdentity({ shell, appData: app.getPath('appData'), home: dataRoot,
-          root: resolve(__dirname, '..'), executable: process.execPath, args: loginItem.args.join(' '), icon: windowIcon, appId });
+          root: resolve(__dirname, '..'), executable: process.execPath, args: windowsCommandLine(loginItem.args), icon: windowIcon, appId });
         if (identity.changed) log('Windows application shortcut updated' + (identity.backup ? `; previous shortcut backed up: ${identity.backup}` : ''));
       } catch (error) { log(`Windows application shortcut: ${error.message}`); }
     }
@@ -333,7 +333,7 @@ else {
       window.setAppDetails({
         appId, appIconPath: packaged ? process.execPath : windowIcon, appIconIndex: 0,
         ...(loginItem ? {
-          relaunchCommand: ['"' + process.execPath + '"', ...loginItem.args].join(' '),
+          relaunchCommand: windowsCommandLine([process.execPath, ...loginItem.args]),
           relaunchDisplayName: 'Zelos',
         } : {}),
       });
