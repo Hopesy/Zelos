@@ -59,6 +59,7 @@ export type ExecutionState = {
   inputHandled?: boolean;
   verificationNeeded?: boolean;
   delegationRuns?: string[];
+  coordinationWait?: boolean;
 };
 
 export class ToolExecutionUncertainError extends Error {
@@ -75,6 +76,7 @@ const text = (value: unknown) => ({
 });
 const mutations = new Set([
   "delegate_tasks",
+  "spawn_agents", "send_agent_message", "ack_agent_message",
   "mcp_call",
   "write_file",
   "write", "edit", "bash", "powershell", "publish_file",
@@ -167,6 +169,7 @@ export class AgentExecution {
     this.abort();
   }
   invalidateVerification() {
+    this.state.coordinationWait = undefined;
     this.state.inputHandled = undefined;
     this.state.termination = undefined;
     this.state.outcome = undefined;
@@ -182,6 +185,19 @@ export class AgentExecution {
     return this.halted;
   }
   get needsVerification() { return Boolean(this.state.verificationNeeded || this.task.kind !== 'assistant_main' && this.state.steps.some(step => step.status !== "completed")); }
+  async waitForCoordination(summary: string) {
+    this.invalidateVerification();
+    this.state.outcome='waiting';
+    this.state.coordinationWait=true;
+    this.state.phase='coordinating';
+    this.state.summary=summary;
+    await this.save();
+  }
+  async coordinatingChildren() {
+    return this.db.rows(`SELECT c.id,c.status FROM tasks c JOIN tasks p ON p.id=c.parent_task_id AND p.coordination_id=c.coordination_id
+      WHERE p.id=$1 AND c.subtask_spec->>'background'='true' AND c.status<>'completed'
+      AND NOT EXISTS(SELECT 1 FROM tasks r WHERE r.coordination_id=c.coordination_id AND r.subtask_spec->>'retryOf'=c.id)`,[this.task.id]);
+  }
   async requestExtensionInput(question: Omit<NonNullable<ExecutionState['question']>, 'id' | 'kind'>, signal: AbortSignal) {
     signal.throwIfAborted();
     if (!this.waitForPermission) throw Error('当前运行环境不支持插件交互');
@@ -391,10 +407,10 @@ export class AgentExecution {
       execute: (id, args, signal, update, ctx) => (fileLock ? (run:()=>Promise<any>)=>this.scheduler.run(readOnly,run) : (run:()=>Promise<any>)=>run())(async () => {
         await this.assertAuthorized?.();
         signal?.throwIfAborted();
-        if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks','start_background_task','steer_background_task','stop_background_task','record_work_observation','cancel_followup'].includes(tool.name))
+        if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks','spawn_agents','wait_for_agents','send_agent_message','ack_agent_message','start_background_task','steer_background_task','stop_background_task','record_work_observation','cancel_followup'].includes(tool.name))
           throw Error('当前为只读计划模式，仅允许读取、检索和分析。请先向用户说明方案，由用户退出计划模式后再修改文件、运行命令或调用外部服务。');
         if (this.state.outcome === "waiting")
-          return text("已保存待回答的问题，暂停执行直到用户答复。");
+          return text(this.state.coordinationWait ? "已保存协作问题，等待主任务消息后继续。" : "已保存待回答的问题，暂停执行直到用户答复。");
         if (this.halted) throw Error(this.halted);
         this.state.tools++;
         const digest = createHash("sha256")
@@ -497,7 +513,7 @@ export class AgentExecution {
           runId: this.state.runId,
         };
         if (effectful) this.state.verificationNeeded = true;
-        if(tool.name==='delegate_tasks')this.state.delegationRuns=[...new Set([...(this.state.delegationRuns||[]),this.state.runId])];
+        if(['delegate_tasks','spawn_agents'].includes(tool.name))this.state.delegationRuns=[...new Set([...(this.state.delegationRuns||[]),this.state.runId])];
         if (
           !["finish_task", "get_media_job", "get_task_state", "update_plan", "present_files"].includes(tool.name)
         )
@@ -589,13 +605,18 @@ export class AgentExecution {
     } };
   }
   private unfinishedSubtasks() {
-    return this.state.delegationRuns?.length ? this.db.rows(`SELECT child.id FROM tasks child WHERE child.parent_task_id=$1 AND child.status<>'completed'
-      AND EXISTS(SELECT 1 FROM events e WHERE e.task_id=$1 AND e.type='tool_receipt' AND e.data->>'runId'=ANY($2::text[])
-        AND (e.data->>'callId'=child.parent_tool_call_id OR e.data->>'key'='delegate_tasks:'||child.parent_tool_call_id)) LIMIT 1`,[this.task.id,this.state.delegationRuns]) : Promise.resolve([]);
+    return this.db.rows(`SELECT child.id FROM tasks child WHERE child.parent_task_id=$1 AND child.status<>'completed'
+      AND NOT EXISTS(SELECT 1 FROM tasks r WHERE r.coordination_id=child.coordination_id AND r.subtask_spec->>'retryOf'=child.id)
+      AND (child.subtask_spec->>'background'='true' AND child.coordination_id=(SELECT coordination_id FROM tasks WHERE id=$1) OR EXISTS(SELECT 1 FROM events e WHERE e.task_id=$1 AND e.type='tool_receipt' AND e.data->>'runId'=ANY($2::text[])
+        AND (e.data->>'callId'=child.parent_tool_call_id OR e.data->>'key'='delegate_tasks:'||child.parent_tool_call_id))) LIMIT 1`,[this.task.id,this.state.delegationRuns||[]]);
   }
   async finish(hasAnswer: boolean) {
     hasAnswer ||= !!this.state.inputHandled;
     if (this.halted) throw Error(this.halted);
+    const coordinating = await this.coordinatingChildren();
+    if (!this.state.question && !this.state.responseIncomplete && !this.state.contextRecoveryFailed && coordinating.some(child=>['queued','running','waiting'].includes(child.status))) {
+      await this.waitForCoordination('子任务正在执行或等待信息，收到问题或结果后继续协调');
+    }
     if (this.state.outcome !== "waiting") {
       if((await this.unfinishedSubtasks()).length){this.invalidateVerification();this.state.outcome='blocked';this.state.summary='仍有子任务未完成，请核对子任务结果后继续';}
       const unresolved = await this.db.rows("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1", [this.task.id]);
@@ -629,7 +650,7 @@ export class AgentExecution {
         this.state.summary = this.task.kind === 'assistant_main' ? '已完成本轮答复，等待后续消息或后台事件' : "已完成答复";
       }
     }
-    this.state.phase = this.state.outcome;
+    this.state.phase = this.state.outcome==='waiting'&&this.state.coordinationWait ? 'coordinating' : this.state.outcome;
     await this.save();
     return this.state;
   }

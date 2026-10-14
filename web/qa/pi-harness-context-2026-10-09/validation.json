@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "recordedAt": "2026-10-09T18:26:06.194535+08:00",
-  "review": "docs/pi-harness-context-audit-2026-10-09.md",
+  "review": "docs/architecture.md",
   "remediationIDs": [
     "F01",
     "F02",

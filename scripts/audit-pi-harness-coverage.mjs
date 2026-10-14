@@ -76,7 +76,7 @@ const reviewed={
 };
 for(const [surface,[names,reference]]of Object.entries(reviewed))for(const name of names.split(' ')){
  if(!coverage[surface]?.[name])throw Error(`Unknown reviewed declaration: ${surface}.${name}`);
- coverage[surface][name]={status:'mapped',reference,review:'docs/pi-harness-context-audit-2026-10-09.md'};
+ coverage[surface][name]={status:'mapped',reference,review:'docs/architecture.md'};
 }
 const reconciled={
  ExtensionContext:'server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs',
@@ -93,7 +93,7 @@ const reconciled={
  builtInExtensions:'server/src/agent-native-extensions.ts; server/test/harness-dynamic-mcp.test.mjs; server/test/agent-codemode.test.mjs',
 };
 for(const [surface,reference]of Object.entries(reconciled))for(const [name,value]of Object.entries(coverage[surface]))if(['missing','partial'].includes(value.status)){
- coverage[surface][name]={status:'mapped',reference,review:'docs/pi-harness-context-audit-2026-10-09.md'};
+ coverage[surface][name]={status:'mapped',reference,review:'docs/architecture.md'};
 }
 coverage.ThinkingBudgetsSettings.minimal={status:'product-boundary',reference:'User-selected effort controls begin at low; numeric low/medium/high budgets are supported by harness-settings.ts.'};
 for(const name of ['autoResize','blockImages'])coverage.ImageSettings[name]={status:'mapped',reference:'server/src/agent-attachments.ts; server/src/harness-settings.ts; server/test/agent-input-attachments.test.mjs'};
@@ -106,6 +106,6 @@ for(const [surface,names] of Object.entries(expected)) {
   const missing=names.filter(name=>!coverage[surface]?.[name]),extra=Object.keys(coverage[surface]||{}).filter(name=>!names.includes(name));
   if(missing.length||extra.length)throw Error(`${surface}: unclassified=${missing} unknown=${extra}`);
 }
-const result={basis:inventory.sdkVersion,reviewedAt:'2026-10-09',meaning:'Every inventoried declaration has an explicit source disposition. This file is not a test score; current fixes and actual execution evidence are in the linked review.',review:'docs/pi-harness-context-audit-2026-10-09.md',sdkSourceSignatures:inventory.sources,sourceSignatures,coverage};
+const result={basis:inventory.sdkVersion,reviewedAt:'2026-10-09',meaning:'Every inventoried declaration has an explicit source disposition. This file is not a test score; current fixes and actual execution evidence are in the linked review.',review:'docs/architecture.md',sdkSourceSignatures:inventory.sources,sourceSignatures,coverage};
 const output=new URL('coverage.json',directory);await writeFile(output,JSON.stringify(result,null,2)+'\n');
 console.log(JSON.stringify({surfaces:Object.keys(expected).length,classifiedDeclarations:Object.values(expected).reduce((sum,names)=>sum+names.length,0),unclassified:0,output:fileURLToPath(output)},null,2));

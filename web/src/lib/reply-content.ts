@@ -65,7 +65,16 @@ export function splitReply(parts: TimelineEntry[], settled = true) {
     const frame = { ...last.frame, activeBlockIndex: activeFrameBlock(last.frame) };
     const blocks = last.frame.blocks.filter(block => block.type === 'thinking');
     if (blocks.length) process.push({ ...last, frame: { ...frame, blocks, incomplete: false, truncated: false } });
-    return { process, answer: [{ ...last, frame: { ...frame, blocks: last.frame.blocks.filter(block => block.type !== 'thinking') } }] };
+    let answerBlocks = last.frame.blocks.filter(block => block.type !== 'thinking');
+    // Saved answers may outlive an empty or truncated streaming snapshot. Use
+    // their complete text without discarding images or overriding a deliberate
+    // presentation projection, and leave the source transcript untouched.
+    if (last.persisted && last.message.content.trim() && !last.frame.presentation && answerBlocks.filter(block => block.type === 'text').map(block => block.text || '').join('') !== text) {
+      const firstText = answerBlocks.find(block => block.type === 'text');
+      const savedText = { index: firstText?.index ?? Math.max(-1, ...last.frame.blocks.map(block => block.index)) + 1, type: 'text' as const, text };
+      answerBlocks = firstText ? answerBlocks.flatMap(block => block.type !== 'text' ? [block] : block === firstText ? [savedText] : []) : [savedText, ...answerBlocks];
+    }
+    return { process, answer: [{ ...last, frame: { ...frame, blocks: answerBlocks } }] };
   }
   return { process, answer: [last] };
 }

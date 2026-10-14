@@ -26,7 +26,7 @@ export class TaskAttempts {
   constructor(@Inject(Database) private db:Database, @Inject(AssistantStore) private assistants:AssistantStore,
     @Inject(ActivityService) private activity:ActivityService = new ActivityService(db)) {}
   async claim(tx:Sql, task:any):Promise<ExecutionFence|undefined> {
-    if(!task.assistant_id)return;
+    if(!task.assistant_id&&!task.coordination_id)return;
     const current=(await tx.query('UPDATE tasks SET execution_epoch=execution_epoch+1 WHERE id=$1 RETURNING execution_epoch',[task.id])).rows[0];
     const id=randomUUID();
     await tx.query(`INSERT INTO task_attempts(id,task_id,epoch,worker_id,lease_until)
@@ -56,7 +56,7 @@ export class TaskAttempts {
   }
   async recover(executing:ReadonlySet<string>=new Set(),startup=false) {
     const candidates=await this.db.rows(`SELECT t.id,t.owner_id FROM tasks t
-      WHERE t.assistant_id IS NOT NULL AND (t.status='interrupted' AND t.agent_state->>'restartPending'='true'
+      WHERE (t.assistant_id IS NOT NULL OR t.coordination_id IS NOT NULL) AND (t.status='interrupted' AND t.agent_state->>'restartPending'='true'
       OR t.status='running' AND ($1 OR EXISTS(SELECT 1 FROM task_attempts a WHERE a.task_id=t.id AND a.state='active' AND a.lease_until<=clock_timestamp())))`,[startup]);
     for(const candidate of candidates){
       if(executing.has(candidate.id))continue; // A lost lease never permits concurrent JSONL writers.
@@ -79,6 +79,7 @@ export class TaskAttempts {
   }
   private async classify(tx:Sql,task:any):Promise<{status:string;reason:string}> {
     if(task.stop_requested_at)return {status:'cancelled',reason:'任务已由用户停止，未自动恢复'};
+    if(task.coordination_id&&!task.assistant_id)return {status:'interrupted',reason:'执行进程中断，已保留消息、输入快照和成果；核对未确认操作后继续，不自动重放识别或工具副作用'};
     try{await this.assistants.assertActive(tx,task);}catch{return {status:'cancelled',reason:'助手已暂停或授权已撤销，未自动恢复'};}
     if(task.agent_state?.question)return {status:'waiting',reason:'等待处理原来的问题，已有授权请求保持不变'};
     const blocked=(reason:string)=>({status:'blocked',reason});

@@ -54,6 +54,7 @@ const tables = [
   "assistant_external_events",
   "cloud_environments",
   "task_attempts",
+  "agent_messages",
   "mcp_servers",
   "mcp_oauth",
   "mcp_workspace_overrides",
@@ -268,7 +269,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
+  for (const table of ["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   for (const name of ['auth_email_codes','auth_email_sends','a2a_credentials','a2a_tasks','a2a_messages','a2a_uploads','conversation_shares']) {
     if (!Object.hasOwn(bundle.rows,name) && !bundle.schema.some((c:any) => c.table_name === name)) bundle.rows[name] = [];
@@ -354,7 +355,7 @@ export async function restoreBackup(
       assistant_events: { sequence: 1 }, task_attempts: { snapshot: {} },
       schedules: { last_error: null, last_attempt: null, workspace_id: null, waiting_for_device: false },
       assistants: { memory_version: 1 }, assistant_wakeups: { responsibility_id: null },
-      tasks: { trigger_event_id: null, assistant_observation: null, responsibility_id: null, responsibility_version: null, execution_epoch: 0, stop_requested_at: null, instruction_version: 1, kind: "task", assistant_id: null, assistant_version: null, agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
+      tasks: { coordination_id: null, trigger_event_id: null, assistant_observation: null, responsibility_id: null, responsibility_version: null, execution_epoch: 0, stop_requested_at: null, instruction_version: 1, kind: "task", assistant_id: null, assistant_version: null, agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
       files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null, device_id: null, execution_workspace_id: null },
       workspace_catalog: { execution_target: 'cloud', device_id: null,plugin_operation:{},plugin_runtime:{},runtime_settings:{},instructions:'' },
       projects:{legacy_document_id:null},
@@ -375,7 +376,7 @@ export async function restoreBackup(
       if (column.table_name.startsWith('auth_email_') && !bundle.rows[column.table_name].length) continue;
       if (column.table_name.startsWith('a2a_') && !bundle.rows[column.table_name].length && !bundle.schema.some((c:any)=>c.table_name===column.table_name)) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {

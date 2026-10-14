@@ -29,7 +29,7 @@ export function responseTimings(events: Event[]) {
       if (status === 'queued') {
         // A follow-up creates a new answer. Automatic re-queuing, an approval,
         // or an explicit resume belongs to the existing answer.
-        if (!current || (!continuing && !['queued', 'running'].includes(current.status))) {
+        if (!current || (!continuing && event.data?.source!=='coordination' && !['queued', 'running'].includes(current.status))) {
           if (current && current.endedAt == null) {
             current.endedAt = at;
             current.status = 'interrupted';

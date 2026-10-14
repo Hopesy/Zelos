@@ -12,13 +12,13 @@
 - `Dockerfile` / `sandbox/Dockerfile`：应用镜像与执行镜像。发布后记录 registry 的不可变 `@sha256:` 摘要，不能填写开发标签。
 - `scripts/verify-production.mjs`：在隔离的本机 Docker 资源中验证生产镜像、数据库、工作目录和备份恢复。它不部署实际云主机。
 
-版本标签通过 GitHub Actions 构建和验证两类镜像及 Windows 安装包，全部通过后发布到 GHCR / GitHub Release。具体步骤见 [版本打包与发布](../docs/releases.md)。普通分支 push 不发布版本，也不自动部署或重启现有服务。
+版本标签通过 GitHub Actions 构建和验证两类镜像及 Windows 安装包，全部通过后发布到 GHCR / GitHub Release。具体步骤见 [版本打包与发布](../docs/operations.md)。普通分支 push 不发布版本，也不自动部署或重启现有服务。
 
 ## 主机准备
 
 使用专用 Linux 用户及其 rootless Docker daemon。Compose 和应用启动的执行容器必须使用同一个 daemon，否则无法正确定位数据卷。不要复用存放其他业务的 Docker socket。
 
-正式 Compose 默认使用 `ZELOS_SANDBOX_RUNTIME=runsc`。需在该 daemon 注册 gVisor，并完成 [沙盒安全边界](../docs/sandbox-security.md) 中的主机和功能验收；缺少运行时会报错，不自动降级。完整隔离配置可移除 Web/API 的 Docker socket；宿主解析器隔离和磁盘硬配额仍有待进一步收敛，不能仅凭预检通过就开放任意不可信用户执行代码。
+正式 Compose 默认使用 `ZELOS_SANDBOX_RUNTIME=runsc`。需在该 daemon 注册 gVisor，并完成 [沙盒安全边界](../docs/operations.md) 中的主机和功能验收；缺少运行时会报错，不自动降级。完整隔离配置可移除 Web/API 的 Docker socket；宿主解析器隔离和磁盘硬配额仍有待进一步收敛，不能仅凭预检通过就开放任意不可信用户执行代码。
 
 rootless Docker 应通过用户级 systemd 服务开机启动，并启用 linger；资源配额需要 cgroup v2、systemd 及对应 controller delegation。80/443 的绑定还需要按主机策略配置 privileged-port 支持。具体设置遵循 [Docker rootless 文档](https://docs.docker.com/engine/security/rootless/tips/)；发行版差异见 [故障排查](https://docs.docker.com/engine/security/rootless/troubleshoot/)。
 

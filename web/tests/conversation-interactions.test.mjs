@@ -1,7 +1,8 @@
-import './helpers/vue-dom.mjs';
+import {real} from './helpers/vue-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const {createApp,h,reactive,nextTick,ref,provide}=await import('vue');
+for(const component of ['MessageBlocks.vue','ActivityLabel.vue','ResponseProgress.vue','WorkingFiles.vue'])real.add(component);
+const {createApp,h,reactive,nextTick,ref,provide,computed}=await import('vue');
 const {createPinia}=await import('pinia');
 const {createRouter,createMemoryHistory}=await import('vue-router');
 const {useZelos}=await import('../src/stores/zelos.ts');
@@ -10,7 +11,11 @@ const {default:Composer}=await import('../src/components/Composer.vue');
 const {default:Textarea}=await import('../src/components/ui/textarea/Textarea.vue');
 const {default:ConversationMessage}=await import('../src/components/ConversationMessage.vue');
 const {default:ArtifactPanel}=await import('../src/components/artifacts/ArtifactPanel.vue');
+const {default:WorkingFiles}=await import('../src/components/artifacts/WorkingFiles.vue');
+const {default:ToolExecutionRow}=await import('../src/components/ToolExecutionRow.vue');
 const {toolApprovalContext}=await import('../src/lib/tool-approval.ts');
+const {replyFilesKey}=await import('../src/lib/reply-files.ts');
+const {extensionDisplayKey,extensionDisplay}=await import('../src/lib/extension-presentation.ts');
 const settle=async()=>{await nextTick();await new Promise(resolve=>setTimeout(resolve,0));await nextTick();};
 let children=[],requests=[],fetchFailure=false;
 globalThis.fetch=async(url,options={})=>{
@@ -69,19 +74,84 @@ test('late submission callbacks do not clear a new conversation draft',async()=>
   } finally {view.unmount();}
 });
 
-test('concise replies collapse all process by default, keep permissions visible and preserve failure details',async()=>{
+test('live replies retain commentary, collapse tool details, and preserve disclosure through final output',async()=>{
   const frame={id:'frame',runId:'run',startedAt:1,role:'assistant',final:true,blocks:[{index:0,type:'text',text:'一大段过程说明'},{index:1,type:'toolCall',id:'failed',name:'read'},{index:2,type:'toolCall',id:'permission',name:'write'}]};
   const tools=new Map([['run:failed',{id:'run:failed',runId:'run',name:'read',label:'读取文件',done:{error:true,output:{text:'文件不存在'}}}],['run:permission',{id:'run:permission',runId:'run',name:'write',label:'写入文件',awaitingApproval:true,approval:{id:'q',title:'需要授权',kind:'permission',options:[]}}]]);
   const props=reactive({message:{id:'reply',role:'assistant',content:''},parts:[{message:{id:'frame',role:'assistant',content:''},frame,persisted:false,time:1}],frame,tools,running:true,timing:{startedAt:1,status:'running'}});
   const view=await mount(ConversationMessage,props,{provide(){provide(toolApprovalContext,{taskId:ref('test'),readOnly:ref(false),answered(){}});}});
   try {
-    assert.equal(view.host.querySelector('.reply-process').open,false);
+    assert.equal(view.host.querySelector('.reply-process-trigger'),null);
+    assert.match(view.host.textContent,/一大段过程说明/);
+    assert.equal(view.host.querySelector('.tool-group-summary').getAttribute('aria-expanded'),'false');
+    assert.ok(view.host.querySelector('.tool-group-summary .activity-light'),'the current activity has its shimmer layer');
     assert.equal(view.host.querySelectorAll('.process-attention .tool-record').length,1);
     assert.equal(view.host.querySelector('.process-attention .tool-record.failed'),null);
-    assert.ok(view.host.querySelector('.reply-process .tool-record.failed'));
-    view.host.querySelector('.process-display-toggle').click();await settle();assert.equal(view.host.querySelector('.reply-process').open,true);
-    view.host.querySelector('.process-display-toggle').click();await settle();assert.equal(view.host.querySelector('.reply-process').open,false);
-    props.running=false;props.timing.status='cancelled';await settle();assert.equal(view.host.querySelector('.reply-process').open,false);
+    view.host.querySelector('.tool-group-summary').click();await settle();
+    view.host.querySelector('.tool-record.failed .tool-row').click();await settle();
+    assert.match(view.host.querySelector('.tool-record.failed .tool-output').textContent,/文件不存在/);
+    view.host.querySelector('.tool-record.failed [role=tab][id$="-input"]').click();await settle();
+    const answer={id:'answer',runId:'run',startedAt:2,role:'assistant',final:false,responsePhase:'final',blocks:[{index:0,type:'text',text:'最终答复'}]};
+    props.parts.push({message:{id:'answer',role:'assistant',content:'最终答复'},frame:answer,persisted:false,time:2});props.frame=answer;await settle();
+    assert.equal(view.host.querySelector('.reply-process-trigger').getAttribute('aria-expanded'),'false');
+    assert.equal(view.host.querySelector('.reply-process .tool-record'),null);
+    assert.match(view.host.textContent,/最终答复/);assert.doesNotMatch(view.host.textContent,/一大段过程说明/);
+    assert.equal(view.host.querySelectorAll('.process-attention .tool-record').length,1);
+    view.host.querySelector('.reply-process-trigger').click();await settle();
+    assert.equal(view.host.querySelector('.reply-process .tool-record.failed .tool-row').getAttribute('aria-expanded'),'true');
+    assert.equal(view.host.querySelector('.reply-process .tool-record.failed [role=tab][id$="-input"]').getAttribute('aria-selected'),'true');
+    view.host.querySelector('.process-display-toggle').click();await settle();
+    assert.equal(view.host.querySelector('.process-display-toggle').getAttribute('aria-pressed'),'true');
+    assert.ok(view.host.querySelector('.reply-process-heading .process-display-toggle'));
+    assert.equal(view.host.querySelector('.reply-process .tool-group-summary').getAttribute('aria-expanded'),'true');
+    props.running=false;props.timing={startedAt:1,endedAt:5001,status:'completed'};await settle();
+    assert.match(view.host.querySelector('[role=timer]').textContent,/总用时.*5 秒/);
+    assert.equal(view.host.querySelector('.activity-light'),null);
+    view.host.querySelector('.reply-process-trigger').click();await settle();
+    view.host.querySelector('.process-display-toggle').click();await settle();
+    assert.equal(view.host.querySelector('.reply-process-trigger').getAttribute('aria-expanded'),'true');
+    assert.equal(view.host.querySelector('.process-display-toggle').getAttribute('aria-pressed'),'false');
+    assert.match(view.host.querySelector('.reply-process').textContent,/一大段过程说明/);
+  } finally {view.unmount();}
+});
+
+test('working files expose only available actions and file links use the supplied path resolver',async()=>{
+  const actions=[],props=reactive({files:2,changes:1,preview:true,onFiles:()=>actions.push('files'),onChanges:()=>actions.push('changes'),onPreview:()=>actions.push('preview')});
+  const view=await mount(WorkingFiles,props);
+  try {
+    for(const button of view.host.querySelectorAll('button'))button.click();
+    assert.deepEqual(actions,['changes','files','preview']);
+    props.files=0;props.changes=0;props.preview=false;await settle();assert.equal(view.host.querySelector('.working-files'),null);
+  } finally {view.unmount();}
+  const opened=[],rowProps=reactive({tool:{id:'r:edit',name:'edit',label:'编辑文件',args:{path:'src/index.html'},done:{}},running:false});
+  const row=await mount(ToolExecutionRow,rowProps,{provide(){provide(replyFilesKey,{available:path=>path==='src/index.html',open:path=>opened.push(path)});}});
+  try {
+    row.host.querySelector('.tool-file-link').click();assert.deepEqual(opened,['src/index.html']);
+    rowProps.tool.args.path='other/index.html';await settle();assert.equal(row.host.querySelector('.tool-file-link'),null);
+  } finally {row.unmount();}
+});
+
+test('a completed single delegated tool keeps its selected details when detailed mode adds a group',async()=>{
+  const call={id:'call',runId:'run',startedAt:1,role:'assistant',final:true,blocks:[{index:0,type:'toolCall',id:'delegate',name:'delegate_tasks'}]},
+    answer={id:'answer',runId:'run',startedAt:2,role:'assistant',responsePhase:'final',final:true,blocks:[{index:0,type:'text',text:'完成'}]};
+  const props=reactive({message:{id:'answer',role:'assistant',content:'完成'},parts:[call,answer].map(frame=>({message:{id:frame.id,role:'assistant',content:frame.id==='answer'?'完成':''},frame,persisted:true,time:frame.startedAt})),frame:answer,
+    tools:new Map([['run:delegate',{id:'run:delegate',runId:'run',name:'delegate_tasks',label:'委派任务',args:{tasks:[{title:'A'},{title:'B'}]},done:{output:{text:'两项完成'}}}]]),running:false,timing:{startedAt:1,endedAt:15001,status:'completed'}});
+  const events=ref([]),display=computed(()=>extensionDisplay(events.value,'run'));
+  assert.equal(display.value.toolsExpanded,undefined);
+  const view=await mount(ConversationMessage,props,{provide(){provide(extensionDisplayKey,display);provide(toolApprovalContext,{taskId:ref('test'),readOnly:ref(false),answered(){},showSubtasks(){}});}});
+  try {
+    view.host.querySelector('.reply-process-trigger').click();await settle();
+    view.host.querySelector('.reply-process .tool-row').click();await settle();
+    view.host.querySelector('.reply-process [role=tab][id$="-input"]').click();await settle();
+    view.host.querySelector('.reply-process-trigger').click();await settle();
+    view.host.querySelector('.reply-process-trigger').click();await settle();
+    assert.equal(view.host.querySelector('.reply-process .tool-row').getAttribute('aria-expanded'),'true');
+    assert.match(view.host.querySelector('.reply-process [role=tab][aria-selected=true]').textContent,/参数/);
+    view.host.querySelector('.process-display-toggle').click();await settle();
+    assert.equal(view.host.querySelector('.reply-process .tool-group-summary').getAttribute('aria-expanded'),'false');
+    view.host.querySelector('.reply-process .tool-group-summary').click();await settle();
+    assert.equal(view.host.querySelector('.reply-process .tool-group-summary').getAttribute('aria-expanded'),'true');
+    assert.equal(view.host.querySelector('.reply-process .tool-row')?.getAttribute('aria-expanded'),'true');
+    assert.match(view.host.querySelector('.reply-process [role=tab][aria-selected=true]').textContent,/参数/);
   } finally {view.unmount();}
 });
 

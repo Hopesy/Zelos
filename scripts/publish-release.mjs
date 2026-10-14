@@ -25,7 +25,7 @@ for (const key of ['runtime', 'app']) {
   await exec('docker', ['buildx', 'imagetools', 'create', '--tag', `${repository}:${manifest.version}`, image]);
 }
 if (!draft) {
-  const notes = `Zelos ${manifest.version}\n\n- Linux amd64 application and execution images are pinned in release-manifest.json.\n- CAD, PDF, Office, browser and file search checks passed before publication.\n- Windows x64 installer includes Node, PDF/CAD connectors and the CAD converter.\n- Deployment instructions: docs/releases.md in zelos-deploy.zip.\n- This installer is not code signed; automatic desktop upgrades are not enabled.\n`;
+  const notes = `Zelos ${manifest.version}\n\n- Linux amd64 application and execution images are pinned in release-manifest.json.\n- CAD, PDF, Office, browser and file search checks passed before publication.\n- Windows x64 installer includes Node, PDF/CAD connectors and the CAD converter.\n- Deployment instructions: docs/operations.md in zelos-deploy.zip.\n- This installer is not code signed; automatic desktop upgrades are not enabled.\n`;
   await writeFile('release/notes.txt', notes);
   await exec('gh', ['release', 'create', tag, '--verify-tag', '--draft', '--title', `Zelos ${manifest.version}`, '--notes-file', 'release/notes.txt',
     ...(manifest.version.includes('-') ? ['--prerelease'] : [])]);

@@ -57,9 +57,9 @@ export class LocalExecutor {
   private async executionGrant(call: DeviceCall): Promise<LocalGrant | undefined> {
     const grant=this.grants.get(call.workspaceId);
     if(!grant || !call.subtaskInputs)return grant;
-    const key=JSON.stringify([grant.root,call.taskId,call.subtaskInputs]);
+    const key=JSON.stringify([grant.root,call.taskId,call.subtaskInputs,call.subtaskRetryOf]);
     let prepared=this.scopedRoots.get(key);
-    if(!prepared){prepared=prepareSubtaskWorkspace(grant.root,call.taskId,call.subtaskInputs);this.scopedRoots.set(key,prepared);void prepared.catch(()=>this.scopedRoots.delete(key));}
+    if(!prepared){prepared=prepareSubtaskWorkspace(grant.root,call.taskId,call.subtaskInputs,undefined,call.subtaskRetryOf);this.scopedRoots.set(key,prepared);void prepared.catch(()=>this.scopedRoots.delete(key));}
     const root=await prepared;
     if(this.grants.get(grant.id)?.root!==grant.root)throw Error('本机目录授权已撤销');
     return {...grant,root,parentRoot:grant.root};

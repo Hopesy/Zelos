@@ -59,6 +59,7 @@ function toggleDetail() { detailPreference.value = !detailedProcess.value; if (d
 watch(() => zelos.settings.processDisplay, () => { detailPreference.value = null; });
 const processOpen = computed(() => processPreference.value ?? false);
 const progressLabel = computed(() => {
+  if (props.phase === 'coordinating') return '等待子任务消息与结果';
   if (props.timing?.status === 'waiting') return '等待你的授权或补充';
   if (props.timing?.status === 'queued') return '正在准备';
   if (props.phase === 'retrying') return '正在恢复模型连接';

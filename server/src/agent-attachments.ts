@@ -27,7 +27,7 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
       checkAttachmentTarget(file, task.workspace_id, desktop);
       let path: string;
       if (desktop) {
-        if (file.device_id) path = file.relative_path;
+        if (file.device_id && !task.parent_task_id) path = file.relative_path;
         else {
           path = `.zelos/inputs/${id}-${file.name.replace(/[<>:"|?*\\/]/g, '_')}`;
           if (materialize) {

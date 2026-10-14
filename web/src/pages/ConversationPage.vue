@@ -96,7 +96,7 @@ const artifactState = computed(() =>
   artifacts.session(conversationId.value),
 );
 const subtaskProgress = ref({ total: 0, completed: 0, active: 0, waiting: 0 });
-const hasSubtasks = computed(() => !task.value?.readOnly && !!task.value?.events.some(event => event.type === 'subtask' || ['tool_start', 'tool_end'].includes(event.type) && event.data.name === 'delegate_tasks'));
+const hasSubtasks = computed(() => !task.value?.readOnly && !!task.value?.events.some(event => event.type === 'subtask' || ['tool_start', 'tool_end'].includes(event.type) && ['delegate_tasks','spawn_agents'].includes(event.data.name)));
 watch(()=>[conversationId.value,zelos.accountEpoch],()=>{recordsOpen.value=false;shareFile.value=null;subtaskProgress.value={total:0,completed:0,active:0,waiting:0};});
 const resourceErrors=computed(()=>{
   const latest=task.value?.events.filter(event=>event.type==='resources_ready').at(-1);
@@ -185,7 +185,7 @@ let detailRequest: AbortController | undefined;
 let closeEventBatch: (() => void) | undefined;
 let lastEventId = 0n;
 const running = computed(
-  () => !!task.value && ["queued", "running"].includes(task.value.status),
+  () => !!task.value && (["queued", "running"].includes(task.value.status) || task.value.status==='waiting'&&task.value.agent_state?.phase==='coordinating'),
 );
 const canPause = computed(() => running.value || task.value?.status === 'waiting');
 const canAnswer = computed(() => !!task.value?.agent_state?.question && (
@@ -588,7 +588,7 @@ onBeforeUnmount(() => {
       <header class="page-topbar">
         <Icon :name="assistant ? cloudWorkspace.icon : 'MessageCirclePlus'" /><b>{{ assistant ? cloudWorkspace.name : conversationTitle }}</b
         ><span v-if="task" class="task-status" :data-status="assistantPaused ? 'cancelled' : task.status">{{
-          assistantPaused ? '已暂停' : assistant && task.status === 'completed' ? '等待新消息' : statusLabel(task.status)
+          assistantPaused ? '已暂停' : assistant && task.status === 'completed' ? '等待新消息' : task.status === 'waiting' && task.agent_state?.phase === 'coordinating' ? '等待子任务' : statusLabel(task.status)
         }}</span>
         <div class="flex-1" />
         <slot name="assistant-actions" />

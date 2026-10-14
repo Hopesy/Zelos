@@ -20,5 +20,7 @@ test('reused sessions refresh reply preference without stacking hooks or changin
   applyModelOutputPolicy(session,'concise');
   let result=await session.agent.onPayload(payload,model);assert.equal(result.text.verbosity,'low');assert.equal(result.max_output_tokens,5904);assert.equal(result.custom,'retained');
   applyModelOutputPolicy(session,'default');result=await session.agent.onPayload(payload,model);assert.equal(result.text,undefined);assert.equal(calls,2);assert.equal(result.reasoning.effort,'xhigh');
-  assert.match(progressUpdateInstruction,/常规读取、搜索、工具调用和成功重试无需逐条播报/);
+  assert.match(progressUpdateInstruction,/正文与工具交替推进/);
+  assert.match(progressUpdateInstruction,/常规读取、搜索、.*成功重试(?:不必|无需)逐条播报/);
+  assert.match(progressUpdateInstruction,/完成必要检查与 finish_task 后，再输出交付正文/);
 });

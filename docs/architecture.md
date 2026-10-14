@@ -1,0 +1,201 @@
+# Agent 架构与 A2A 合同
+
+更新：2026-10-14。当前基线：一个 Zelos 应用、Pi 1.0.2、多 Agent 项目执行第一阶段已实现。真实图纸项目验收与 XDTerminal 项目级迁移待完成，统一见 [TODO](TODO.md)。
+
+## 1. 系统边界
+
+Vue 工作空间与 Electron 共享 NestJS/Fastify API。Pi `AgentSession` 嵌入服务进程，不另建一套模型主循环。生产使用 PostgreSQL；本地开发和内置服务支持 PGlite。普通任务、常驻云端助手和项目主 Agent 共用会话、权限、文件、模型、工具、输入 outbox 与执行回执能力。
+
+一个 Agent 是独立任务和模型会话，不是另一套 Zelos 桌面。当前保持单应用实例写入数据库和原生会话；执行租约用于隔离失效回调，不表示已经支持多副本 worker 集群。执行器可位于云端容器或已授权的桌面目录；可选独立执行服务的职责见 [运行部署](operations.md)。
+
+```mermaid
+flowchart TB
+    X[XDTerminal：项目与原件] --> A[A2A]
+    D[桌面或网页：内置图纸场景] --> M
+    A --> M[项目主 Agent：预检与协调]
+    M --> T[任务调度、持久消息、执行回执]
+    T --> C1[子 Agent：原图 A 全部页/视图]
+    T --> C2[子 Agent：原图 B 全部页/视图]
+    C1 --> F[独立目录、检查记录、成果引用]
+    C2 --> F
+    F --> M
+    M --> O[项目汇总与 A2A 成果]
+    O --> R[XDTerminal：校验、复核与业务采纳]
+```
+
+主 Agent 负责业务预检、分类、任务范围、必要参考材料和汇总；子 Agent 执行场景 Skill 并交付；宿主代码负责授权、调度、持久化、取消、消息和文件归属。XDTerminal 管理业务项目、原件与转换资产、人工复核及入库。
+
+## 2. 常驻助手与项目协调器
+
+常驻助手使用 `assistant_main` 固定主对话，后台任务有自己的会话。事项（responsibility）、实际执行任务、周期/单次跟进、证据工作记录和长期偏好分别持久保存，不能把一段聊天或连接成功当成已经开始持续监控。
+
+现有 `assistant-store.ts`、`assistant-work.ts`、`assistant-tools.ts`、`assistant-subscriptions.ts` 实现事项、跟进、幂等事件与工作记录；`assistant-browser.ts` 管理持久浏览器、观察与用户接管。暂停助手、停止一个任务、取消未来跟进和撤销授权是不同动作，按版本/墓碑阻止旧事件启动新工作。浏览器 profile 可保留，但网站登录/MFA 和有效期仍取决于网站。
+
+图纸项目协调器是有限范围的项目任务，由 `coordination_id` 标识本轮运行；不会默认变成长驻 Teams，也不自由领取其他项目工作。项目主任务与常驻助手共用一个预留协调槽，子任务受全局 `AGENT_CONCURRENCY` 和每个父任务最多 3 个活动 worker 的约束。云端环境容量是另一约束，增加模型并发不等于增加可用容器。
+
+## 3. 派发、上下文与输入
+
+`spawn_agents` 异步保存并立即返回子 taskId；主 Agent 可以继续工作、调用 `wait_for_agents`，或结束本轮正文，由消息唤醒下一轮。`delegate_tasks` 保留同步兼容，等待整组后返回数组；已建立的异步项目不混用共享目录同步委派。
+
+```json
+{
+  "mode": "parallel",
+  "tasks": [
+    {
+      "title": "识别原图 A",
+      "prompt": "读取预检索引，处理原图 A 全部页与视图，按场景 Skill 校验交付。",
+      "workspace": "isolated",
+      "inputFiles": ["drawings/A.pdf", "preflight/project-preflight.json"]
+    },
+    {
+      "title": "识别原图 B",
+      "prompt": "处理明确附加的原图 B，保留来源身份并报告待复核项。",
+      "workspace": "isolated",
+      "inputFileIds": ["父任务显式附件的完整 UUID"]
+    }
+  ]
+}
+```
+
+每次派发 1–100 项，异步项必须 `workspace=isolated`。`wait_for_agents({"timeoutMs":30000})` 最多等待 30 秒状态变化；这是单次等待，不是图纸任务总时限。
+
+| 内容 | 当前行为 |
+| --- | --- |
+| 会话与历史 | 子任务使用独立 Pi SessionManager / session_path，不复制父对话；背景通过 prompt 和明确材料传递 |
+| 模型、权限与资源 | 继承模型、思考等级、场景和资源选择；只读子任务降为 plan；在自身上下文加载 Skill/MCP |
+| `inputFiles` | 父目录内明确的普通文件，复制到子目录 `input/`；保留相对路径，记录大小和 SHA256 |
+| `inputFileIds` | 父任务显式附件的子集；不默认继承父附件全集或项目近期文件 |
+| 目录 | `.zelos-tasks/<taskId>/`；无工作区 A2A 子任务使用主任务根下的子目录；资源继续用 `.zelos` |
+| 工具、图片与产物 | 每个子任务独立回执、MCP 会话和结果；主 Agent 按摘要及引用读取，不全量接收图片和日志 |
+
+一份原始 PDF/DWG 及全部同源页/视图属于一个子任务，是场景和 Skill 的当前要求。**服务端尚未用固定原图清单强制检查漏图、重复派发和错误拆页**，对应 TODO PAR-01/PAR-02。目录分离与宿主附件筛选不是对完全权限 Shell 的操作系统隔离承诺。
+
+## 4. 通信与生命周期
+
+只允许同一项目运行内直属父子通信，不允许兄弟互发或递归委派。
+
+| 接口/消息 | 语义 |
+| --- | --- |
+| `send_agent_message` / information | 传补充业务事实，可唤醒协调等待的接收方 |
+| question | 子任务 `to=parent` 请求业务澄清，保存后挂起当前子任务 |
+| answer | 主任务回复子任务，`requestId` 必须关联该子任务发来的 question messageId |
+| progress | 被动保存，下一轮读取，不单独触发模型执行 |
+| delivery / failure | 宿主根据子任务终态生成，携带检查、摘要、目录及成果引用，恢复时补齐缺失通知 |
+| `ack_agent_message` | 接收方确认已处理；只能确认已经进入本会话的消息，不表示业务交付通过 |
+
+`agent_messages` 与接收方 `agent_input` 事件在同一事务写入；sender + operation_key 相同且内容一致时返回同一 messageId，内容冲突拒绝。消息带项目身份、源/目标 taskId、关联问题和发送 epoch；外部资料和子任务结果仍是有来源的数据，不提升为用户授权或系统规则。
+
+投递复用 `agent-inputs.ts` 的持久 outbox，经 Pi 原生 API 在安全边界消费，通过 JSONL 与 `input_delivered` 对账。**已保存、已注入会话、已确认处理、执行已完成**是四个不同事实。未答问题的完整线程、长历史分页和更多崩溃窗口验证仍在 TODO COM-01–COM-03。
+
+主任务有活动子任务时进入 `waiting + phase=coordinating`，保持可唤醒；未被新补跑替代的失败任务阻止项目完成。权限或用户信息问题继续走宿主 `questionId` 答复，主 Agent 的业务回复不替代授权。
+
+取消项目先关闭主任务派发，再停止子任务，避免迟到结果重新唤醒。主任务运行失败也停止未完成子任务，保留已有成果。消息不会复活终态任务。
+
+## 5. 恢复、补跑与上下文压缩
+
+协作任务使用 task_attempts 租约和 execution_epoch 隔离旧执行者。服务重启保留排队任务和消息，运行中断标为 `interrupted`，不自动重放结果不明的工具。排队子任务能否继续受主任务状态约束；主任务中断不等于整个项目可无条件自动恢复。
+
+活动项目用 `retryOf` 补跑失败、阻塞、取消或中断的子任务。新建 taskId 和目录，保持输入清单；目录输入从上一轮校验后的副本读取，附件维持原 ID。上一任务存在未确认工具操作、快照缺失或损坏时，不能冒充同一份输入重跑。同一旧任务只有一个后继尝试，继续补跑引用最新失败尝试。终态 A2A 通过新关联 Task 处理；自动选图复用旧成果及新汇总版本仍待实现。
+
+Pi JSONL 保存原始条目、分支、压缩、context_edit 和用量；有效模型上下文由 SDK 当前叶子投影生成，桌面历史显示不等于全部发送给模型。宿主检查点在构造上下文前核对消费记录，补充目标、计划、成果版本、工具回执、当前子任务及近期消息状态。可用 `get_task_state` / `wait_for_agents` 查询更多事实；截短列表不能视作全部任务。
+
+每个 Agent 单独压缩。原图、页/布局、区域、原始识别响应及合并进度仍应由 Skill 写入可回读文件。模型摘要不能覆盖已发生的副作用或代替完整覆盖清单。保留单次输出/上下文物理边界，不新增累计 token、模型轮次或工具次数配额；认证错误、磁盘故障、无进展和不确定操作不能无限自动重试。
+
+## 6. 文件交付合同
+
+单图沿用 `skills/terminal-strip` 的 JSON Schema 与 Excel 结构，主要文件为 `terminal-result.json`、`terminal-result.xlsx`、`manifest.json`、`layout.json`、`crop-manifest.json`、`review-queue.json`、`validation-report.json`、`recognition-report.md`，以及所需页图、局部证据和原始响应。
+
+Skill `verify_delivery` 核对文件、页码/尺寸/路径、源哈希、JSON/Excel 一致性与报告引用，生成 `delivery-manifest.json`；可生成归档，涉及连接拓扑时使用 `--require-connectivity`。`scripts/verify-terminal-recognition.mjs` 可在模型结束后独立检查。格式和证据校验通过不等于逐行视觉识别准确，模糊和未转录区域必须明确报告。
+
+子任务成果保持自己的 taskId、路径、哈希与版本，同名文件不覆盖。主任务可展示当前运行已完成直属子任务的已登记成果；A2A 项目列表排除被补跑替代的旧尝试。具体展示时机见 [界面规范](interface.md)。
+
+**当前没有服务端强制的项目原图覆盖合同和逐图业务验收门槛。** 通用完成保护与可选 resultSchema 不能证明全部原图都已识别；完整项目 Schema、有效交付判定和终态后新汇总见 TODO DEL-01–DEL-04。
+
+## 7. A2A 外部接口
+
+A2A 为外部协议边界，采用 `@a2a-js/sdk`、协议 1.0；Pi 稳定 RPC 是 stdio JSONL，不是 A2A；ACP 的编辑器协议及 Pi 实验 Server/Client 也不替代本合同。能力声明与实际加载场景不同：请求中的 `scene` 才选择 Skill。
+
+| 入口 | 行为 |
+| --- | --- |
+| `GET /.well-known/agent-card.json` | 公开能力发现，无账号数据 |
+| `POST /api/a2a` | Bearer 服务凭证与 `A2A-Version: 1.0`；JSON-RPC / SSE |
+| `POST /api/a2a/files` | multipart 上传，取得本服务文件 ID 和 URL |
+| `GET /api/a2a/files/:id` | 按账号和 A2A 主子任务关系授权下载 |
+| `/api/a2a/credentials` | 原有账号 Cookie 创建/列出/撤销服务凭证；令牌明文只返回一次 |
+
+支持 `SendMessage`、`SendStreamingMessage`、`GetTask`、`ListTasks`、`CancelTask`、`SubscribeToTask`；不支持的方法明确返回协议错误，不声明 push notification 能力。凭证属于账号，权限由创建时的 `default/full` 固定，请求不能提升权限。模型密钥保留在账号服务，不由 XDTerminal 提交。
+
+以下示例文件 ID 需替换为上传结果：
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "project-1",
+  "method": "SendMessage",
+  "params": {
+    "message": {
+      "messageId": "project-1-submit-v1",
+      "role": "ROLE_USER",
+      "parts": [
+        {"text": "预检这批原始图纸，按原件并行识别，逐图核验后汇总。"},
+        {"data": {
+          "type": "zelos.task.v1",
+          "executionMode": "project",
+          "scene": {"id": "drawings", "templateId": "recognize"},
+          "fileIds": ["上传返回的 UUID"],
+          "batchId": "project-1"
+        }}
+      ]
+    },
+    "configuration": {"returnImmediately": true, "historyLength": 0}
+  }
+}
+```
+
+`zelos.task.v1` 是标准 Data Part 中的业务约定。`executionMode` 为 `single`（默认）或 `project`；另支持 `scene`、`fileIds`、`model`、`thinkingLevel`（low/medium/high/xhigh/max）、`batchId`、`externalTaskId`、`input`、`resultSchema`、`resultFile`、`questionId`。未知字段拒绝，单任务最多 100 个文件。普通资料 Data Part 不具有配置权限。
+
+输入 URL 必须来自本服务上传，不接受任意外链、Windows 路径或内嵌 base64。messageId 按账号去重，同内容重投返回原任务，同 ID 不同内容拒绝；任务、消息去重和 A2A 映射一起提交。及时保存返回的 taskId/contextId。
+
+resultFile 默认 `structured-result.json`，须为单个 JSON 文件名；resultSchema 支持 draft-07 / 2020-12 本地引用，不加载外部 `$ref`，不执行异步验证，不以 format 注解替代业务校验。只检查主任务的约定文件，不误取子任务同名 JSON。缺文件或 Schema 不符映射 FAILED，并保留实际执行记录。
+
+| 状态与动作 | 当前合同 |
+| --- | --- |
+| 内部协调等待 | `waiting + coordinating` 投影 WORKING；GetTask/ListTasks 使用一致规则 |
+| 用户问题 | 主/子任务问题投影 INPUT_REQUIRED；`status.message.metadata.question` 含 id 和对应 taskId |
+| 答复 | 向项目 taskId 提交文本及 `{"type":"zelos.task.v1","questionId":"原问题ID"}`，服务路由到子任务；不能混入文件/模型配置 |
+| 子任务与成果 | metadata 含 projectRunId、children 状态/phase/checks/retryOf/supersededBy；artifacts 含 sourceTaskId、哈希、大小、版本 |
+| 查询 | GetTask result 是 Task；historyLength=0 不返回聊天；ListTasks 默认 50、最多 100，可过滤状态/contextId/时间，产物需 includeArtifacts |
+| 取消与断线 | CancelTask 等实际停止后返回终态；网络断开不取消工作 |
+| 终态与复核 | 终态快照不可变。新 messageId、不带旧 taskId，使用原 contextId 和 referenceTaskIds 创建新关联任务；不复制全部历史 |
+
+备份包含协作与 A2A 数据；恢复后服务凭证撤销，重新签发。服务状态、子任务状态、业务结果状态的版本化细化仍见 TODO。
+
+## 8. XDTerminal 当前差距
+
+截至 2026-10-13 的本地源码核对，XDTerminal 的独立 A2A 调用已经接入；图纸库和目录预检主要按页建立 Job。`library-submissions.mjs` / `imports.mjs` 拆页，`zelos-delivery.mjs` 将 primary PDF 设为唯一输出范围，`remote_result.py` 校验恰好覆盖对应页数和来源哈希。三页 PDF 经该入口会成为三个 Job，不能只改远端提示词就强制输出整份原件。
+
+需要同步改 source task 到 pages/layouts、libraryPageId/page_jobs 的映射、重试与业务复核。当前接收器主要下载核心 JSON/Excel/manifest/layout/页图，完整证据与原始响应自动同步仍待完成。跨原图关系应保存证据附表，不能臆造电气关系。
+
+参考代码位于用户本地 `C:/Users/zhouh/Desktop/XDTerminal`；本轮 Zelos 改造没有更新该仓库。历史核对发现单图 Schema/核心合并脚本兼容，但并非承诺两仓库今后永远相同；版本升级需按内容重新核对。接入任务见 TODO INT-01/INT-02。
+
+## 9. 源码参考及采用的决策
+
+2026-10-13 读取的 Codex 源码目录为 `C:/Users/zhouh/Desktop/参考源码/codex-main`，无 Git 元数据，workspace version=0.0.0，不能映射正式发布版。V1/V2 并存，V2 默认开关不代表所有宿主启用。关键位置为 `codex-rs/core/src/agent`、`tools/handlers` 和 features：创建/等待分离、QueueOnly/TriggerTurn、独立会话、任务树与驻留管理可参考；不照搬完整父历史 fork、共享 cwd、内存邮箱或 best-effort 通知。
+
+Claude 参考为同目录下 `cc-recovered-main`，自述 2.1.88 Recovered，含 shim/stub，不是官方完整源码。`src/tools/AgentTool`、SendMessage 和 team/任务模块区分普通子 Agent、Teams 和受控 fork：普通子 Agent 默认从委派说明开始；Teams 一轮结束可 idle，正文不自动等于向 leader 汇报。文件邮箱不是数据库业务回执。Zelos 采用独立上下文和生命周期区分，可靠交付继续由宿主保证。
+
+资源加载的 Claude 对照归入 [资源与工具](resources.md)；Codex UI 的实际观察归入 [界面规范](interface.md)。以上研究是特定快照证据，不宣称当前发布产品行为全部相同。
+
+## 10. 验证记录与代码入口
+
+历史结论不能当作当前分支全量验收。此处保留主要证据，详细测试不按次数累加为功能覆盖率。
+
+| 日期/范围 | 已有证据 | 限制 |
+| --- | --- | --- |
+| 2026-10-09 Pi harness | F01–F36、B01–B04、R01–R03 已记录整改；配置、输入队列、分支投影、原生恢复、模型选择、插件桥接、媒体和回执补强。报告：[validation.json](../web/qa/pi-harness-context-2026-10-09/validation.json)；覆盖索引：[coverage.json](../web/qa/pi-harness-full-2026-10-06/coverage.json) | 当时后端 723 项含 6 跳过，Docker 和受影响路径另补跑；不代表所有插件/供应商组合。旧“仍待修复”定位表已被整改结果取代 |
+| 2026-10-09 常驻助手 | 事项/唤醒/授权/重启/浏览器和备份有本地验证；真实模型小任务及长历史副本压缩记录保留在 `logs/assistant-*`、`logs/pi-chat-lifecycle-*` | 副本能压缩回复不证明原任务已完成；独立云主机、正式回调、登录/MFA 与本机 Office 等仍需实际验收 |
+| 2026-10-11 A2A 与文档工具 | `a2a.test.mjs`、`a2a-harness.test.mjs` 使用官方客户端和真实 Pi；PDF/CAD MCP 有实际程序样本记录 | 协议和工具链通过不代表整工程准确性 |
+| 2026-10-12 桌面图纸 | 曾对 2 PDF/5 DWG 预检，筛出 4 份端子图；首次委派被停止，旧目录保留 | 未完成交付，不能作为多图纸成功样本 |
+| 2026-10-13 多 Agent | [真实 Pi 协作测试](../server/test/agent-coordination.test.mjs)、[合同/恢复测试](../server/test/agent-coordination-contract.test.mjs) 合计 6 项通过，前后端构建通过 | 受控模型响应；真实 PDF/DWG、生产镜像、当前桌面完整流程待验收 |
+
+当前代码入口：`tasks.ts` 调度/生命周期；`agent-coordination.ts` 消息/通知；`agent-subtasks.ts` 工具合同；`agent.ts` / `agent-resources.ts` 会话与资源；`agent-inputs.ts` / `agent-checkpoint.ts` 投递和事实恢复；`subtask-workspace.ts` 输入快照；`a2a-contract.ts` / `a2a-service.ts` 外部合同；`files.ts` 成果。Pi 升级先核对安装版本和 source map，使用 `scripts/verify-pi-runtime.mjs` 与 harness 审查脚本，不能仅依据旧参考仓库版本判定缺功能。

@@ -169,6 +169,24 @@ test('persisted full answers remain copyable when loading older truncated presen
   assert.equal(split.process[0].frame.blocks[0].type,'thinking');
 });
 
+test('persisted final text restores empty and truncated frames while retaining image blocks and source data', () => {
+  for (const blocks of [[],[{index:0,type:'text',text:'Partial',truncated:true}],[{index:0,type:'thinking',text:'Reasoning'},{index:1,type:'text',text:'Partial',truncated:true},{index:2,type:'image',fileId:'image'},{index:3,type:'text',text:' tail'}]]) {
+    const part={message:{id:'saved',role:'assistant',content:'Complete saved answer'},persisted:true,time:1,frame:{id:'saved',runId:'r',startedAt:1,role:'assistant',final:true,truncated:true,blocks}};
+    const source=structuredClone(part),split=splitReply([part]);
+    assert.equal(split.answer[0].frame.blocks.filter(block=>block.type==='text').map(block=>block.text).join(''),'Complete saved answer');
+    assert.deepEqual(split.answer[0].frame.blocks.filter(block=>block.type==='image'),blocks.filter(block=>block.type==='image'));
+    assert.deepEqual(part,source);
+  }
+});
+
+test('final images and deliberate presentation text are preserved instead of replaced by raw saved content', () => {
+  const blocks=[{index:0,type:'text',text:'Presented answer'},{index:1,type:'image',fileId:'image'}];
+  const part={message:{id:'saved',role:'assistant',content:'Raw provider content'},persisted:true,time:1,frame:{id:'saved',runId:'r',startedAt:1,role:'assistant',final:true,blocks,presentation:{version:1,blocks}}};
+  assert.deepEqual(splitReply([part]).answer[0].frame.blocks,blocks);
+  const imageOnly={...part,message:{...part.message,content:''},frame:{...part.frame,blocks:[blocks[1]]}};
+  assert.deepEqual(splitReply([imageOnly]).answer[0].frame.blocks,[blocks[1]]);
+});
+
 test('consecutive tool calls share a stable group, while commentary and the final answer retain their order', () => {
   const one=frame('one',200,'Reading',true);one.data.blocks.push({index:1,type:'toolCall',id:'a',name:'read'});
   const two=frame('two',300,'',true);two.data.blocks=[{index:0,type:'toolCall',id:'b',name:'read'}];

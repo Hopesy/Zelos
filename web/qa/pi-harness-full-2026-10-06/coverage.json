@@ -2,7 +2,7 @@
   "basis": "1.0.2",
   "reviewedAt": "2026-10-09",
   "meaning": "Every inventoried declaration has an explicit source disposition. This file is not a test score; current fixes and actual execution evidence are in the linked review.",
-  "review": "docs/pi-harness-context-audit-2026-10-09.md",
+  "review": "docs/architecture.md",
   "sdkSourceSignatures": {
     "core/extensions/types.d.ts": "abd9e9be0bf21b4c35621fe90b79af75c85b774e8b254b515d699785fda5962a",
     "core/session-manager.d.ts": "2288b69c82272311dc877da61ff2057bb04df49038ddef7eef6c8753c09f5313",
@@ -98,112 +98,112 @@
       "on": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerTool": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerFlag": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getFlag": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerMessageRenderer": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerMarkdownTransformer": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerEntryRenderer": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerToolRenderer": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "sendMessage": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "sendUserMessage": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "exec": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getSettings": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setModel": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getMcpServers": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "events": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerProvider": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "unregisterProvider": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerMcpServer": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "unregisterMcpServer": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerVirtualModel": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "unregisterVirtualModel": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerShortcut": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       }
     },
     "ExtensionUIContext": {
@@ -250,42 +250,42 @@
       "setWidget": {
         "status": "mapped",
         "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "addAutocompleteProvider": {
         "status": "mapped",
         "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setWorkingVisible": {
         "status": "mapped",
         "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setWorkingIndicator": {
         "status": "mapped",
         "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setHiddenThinkingLabel": {
         "status": "mapped",
         "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setTitle": {
         "status": "mapped",
         "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getToolsExpanded": {
         "status": "mapped",
         "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setToolsExpanded": {
         "status": "mapped",
         "reference": "server/src/agent-extension-ui.ts; server/src/extension-host.ts; web/tests/extension-presentation.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "onTerminalInput": {
         "status": "product-boundary",
@@ -368,37 +368,37 @@
       "ui": {
         "status": "mapped",
         "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "hasUI": {
         "status": "mapped",
         "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "modelRegistry": {
         "status": "mapped",
         "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "scopedModels": {
         "status": "mapped",
         "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "isIdle": {
         "status": "mapped",
         "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "signal": {
         "status": "mapped",
         "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "shutdown": {
         "status": "mapped",
         "reference": "server/src/plugin-worker.mjs; server/src/plugin-bridge.ts; server/test/pi-sdk-bridge-parity.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "mode": {
         "status": "product-boundary",
@@ -413,7 +413,7 @@
       "tools": {
         "status": "mapped",
         "reference": "server/src/plugin-worker.mjs; server/test/pi-sdk-advanced.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "executeTool": {
         "status": "mapped",
@@ -582,27 +582,27 @@
       "executionMode": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "execute": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "renderShell": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "renderCall": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "renderResult": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/plugin-sdk-preparation.ts; server/src/plugin-presentation-worker.mjs; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       }
     },
     "ModelRegistry": {
@@ -617,122 +617,122 @@
       "refresh": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getError": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getAll": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "findOfType": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "hasConfiguredAuth": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getProviderAuthStatus": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getProvider": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "stream": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "streamSimple": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "complete": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getModelsOfType": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getAvailableOfType": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getModelOfType": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "classify": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "generateImages": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getProviderDisplayName": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "isUsingOAuth": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerProvider": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "unregisterProvider": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "registerVirtualModel": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "unregisterVirtualModel": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getRegisteredProviderConfig": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getRegisteredNativeProvider": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getRegisteredProviderIds": {
         "status": "mapped",
         "reference": "server/src/plugin-models.ts; server/src/plugin-bridge.ts; server/test/harness-session-models.test.mjs; server/test/harness-maintenance-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getApiKeyAndHeaders": {
         "status": "product-boundary",
@@ -1027,32 +1027,32 @@
       "sendCustomMessage": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "sendUserMessage": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setModel": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "cycleModel": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "getSessionStats": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "cacheWarmingStatus": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setCacheWarmingMode": {
         "status": "mapped",
@@ -1061,17 +1061,17 @@
       "routedModel": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "scopedModels": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "setScopedModels": {
         "status": "mapped",
         "reference": "server/src/agent-sessions.ts; server/src/harness-diagnostics.ts; server/src/session-model.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "summarizeForBugReport": {
         "status": "product-boundary",
@@ -1114,102 +1114,102 @@
       "compaction": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "branchSummary": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "retry": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "images": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "packages": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "extensions": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "codemode": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "markdown": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "modelThinkingLevels": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "transport": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "showCacheMissNotices": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "shellPath": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "shellCommandPrefix": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "npmCommand": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "enabledModels": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "defaultTools": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "thinkingBudgets": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "httpProxy": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "httpIdleTimeoutMs": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "websocketConnectTimeoutMs": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/harness-live-settings.ts; server/src/agent-policy.ts; server/test/harness-audit-regressions.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "lastChangelogVersion": {
         "status": "product-boundary",
@@ -1328,24 +1328,24 @@
       "reserveTokens": {
         "status": "mapped",
         "reference": "server/src/agent-context.ts; server/src/agent-policy.ts; server/test/agent-context.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "keepRecentTokens": {
         "status": "mapped",
         "reference": "server/src/agent-context.ts; server/src/agent-policy.ts; server/test/agent-context.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "modelOverrides": {
         "status": "mapped",
         "reference": "server/src/agent-context.ts; server/src/agent-policy.ts; server/test/agent-context.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       }
     },
     "BranchSummarySettings": {
       "reserveTokens": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/summary-preparation.ts; server/test/conversation-tree.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "skipPrompt": {
         "status": "product-boundary",
@@ -1364,34 +1364,34 @@
       "baseDelayMs": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "maxAgentDelayMs": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "provider": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       }
     },
     "ProviderRetrySettings": {
       "timeoutMs": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "maxRetries": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "maxRetryDelayMs": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent-policy.ts; server/test/agent.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       }
     },
     "ImageSettings": {
@@ -1412,56 +1412,56 @@
       "low": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent.ts",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "medium": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent.ts",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "high": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent.ts",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       }
     },
     "CodemodeSettings": {
       "mode": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent-native-extensions.ts; server/test/agent-codemode.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "inlineBudget": {
         "status": "mapped",
         "reference": "server/src/harness-settings.ts; server/src/agent-native-extensions.ts; server/test/agent-codemode.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       }
     },
     "extensionEvents": {
       "session_start": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "session_shutdown": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "mcp_servers_change": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "agent_before_settle": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "turn_end": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/src/agent-sessions.ts; server/test/harness-event-contract.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "project_trust": {
         "status": "product-boundary",
@@ -1470,12 +1470,12 @@
       "before_provider_request": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-provider-bridge.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "before_provider_headers": {
         "status": "mapped",
         "reference": "server/src/plugin-bridge.ts; server/test/harness-event-contract.test.mjs; server/test/harness-provider-bridge.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "resources_discover": {
         "status": "mapped",
@@ -1682,12 +1682,12 @@
       "session": {
         "status": "mapped",
         "reference": "server/src/session-model.ts; server/src/harness-diagnostics.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "scoped-models": {
         "status": "mapped",
         "reference": "server/src/session-model.ts; server/src/harness-diagnostics.ts; server/test/harness-session-models.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "share": {
         "status": "product-boundary",
@@ -1714,12 +1714,12 @@
       "mcp": {
         "status": "mapped",
         "reference": "server/src/agent-native-extensions.ts; server/test/harness-dynamic-mcp.test.mjs; server/test/agent-codemode.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "codemode": {
         "status": "mapped",
         "reference": "server/src/agent-native-extensions.ts; server/test/harness-dynamic-mcp.test.mjs; server/test/agent-codemode.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       },
       "tool-search": {
         "status": "mapped",
@@ -1728,7 +1728,7 @@
       "llama.cpp": {
         "status": "mapped",
         "reference": "server/src/llama-native.ts; server/test/harness-llama.test.mjs",
-        "review": "docs/pi-harness-context-audit-2026-10-09.md"
+        "review": "docs/architecture.md"
       }
     }
   }

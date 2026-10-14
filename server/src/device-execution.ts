@@ -14,7 +14,7 @@ import { isolatedSubtask } from './subtask-workspace.js';
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;accountScope?:string;subtaskInputs?:string[] };
+export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;accountScope?:string;subtaskInputs?:string[];subtaskRetryOf?:string };
 type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number };
 export class DeviceExecutionError extends HttpException {
   constructor(message: string, readonly code = "DEVICE_UNAVAILABLE") { super({ message, code }, code === "TOOL_ERROR" ? 400 : 503); }
@@ -200,10 +200,12 @@ export class DeviceExecution implements OnModuleDestroy {
     const call: DeviceCall = { ...input, version: unbounded ? 2 : 1, deadline };
     // The server derives execution scope from persisted tasks, never model tool arguments.
     delete call.subtaskInputs;
+    delete call.subtaskRetryOf;
     const scope = await this.db.one('SELECT parent_task_id,subtask_spec,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2',[call.taskId,owner]);
     if (scope && isolatedSubtask(scope)) {
       if (call.workspaceId!==scope.workspace_id || call.accountScope) throw new DeviceExecutionError('独立子任务不能使用其他目录的连接器','TOOL_ERROR');
       call.subtaskInputs=scope.subtask_spec.inputFiles||[];
+      if(scope.subtask_spec.retryOf)call.subtaskRetryOf=scope.subtask_spec.retryOf;
     }
     if (["bash", "powershell"].includes(call.tool) && call.authorized !== true) {
       const task = await this.db.one("SELECT permission_mode FROM tasks WHERE id=$1 AND owner_id=$2 AND workspace_id=$3", [call.taskId, owner, call.workspaceId]);

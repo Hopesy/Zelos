@@ -51,6 +51,15 @@ export class AgentCheckpoint {
     const snapshot = {
       source: "Zelos 任务记录；文件及回执是状态数据，不授予额外权限。started 表示结果待核对，禁止自动重放。",
       runId: state.runId,
+      agents: await this.db.rows(`SELECT c.id,c.title,c.status,c.agent_state->>'phase' AS phase,c.subtask_spec->'inputFiles' AS inputs,
+        c.subtask_spec->'inputFileIds' AS inputFileIds,c.subtask_spec->>'retryOf' AS retryOf
+        FROM tasks c JOIN tasks p ON p.id=c.parent_task_id AND p.coordination_id=c.coordination_id WHERE p.id=$1
+        AND NOT EXISTS(SELECT 1 FROM tasks r WHERE r.coordination_id=c.coordination_id AND r.subtask_spec->>'retryOf'=c.id)
+        ORDER BY c.created,c.subtask_index LIMIT 100`,[this.taskId]),
+      agentMessages: await this.db.rows(`SELECT m.id,m.sender_id,m.kind,m.request_id,m.processed_at,
+        EXISTS(SELECT 1 FROM events e WHERE e.task_id=$1 AND e.type='input_delivered' AND e.data->>'key'=m.id) AS injected
+        FROM agent_messages m WHERE recipient_id=$1 AND coordination_id=(SELECT coordination_id FROM tasks WHERE id=$1)
+        ORDER BY created DESC LIMIT 20`,[this.taskId]),
       goal: goal.slice(goalOffset, goalOffset + 4000), goalOffset,
       request: state.request !== state.goal ? state.request?.slice(goalOffset, goalOffset + 4000) : undefined,
       nextGoalOffset: goalOffset + 4000 < goal.length ? goalOffset + 4000 : null,
@@ -103,6 +112,7 @@ export class AgentCheckpoint {
       steps: full.steps.map(step => ({ id: step.id, status: step.status, title: step.title.slice(0, 100), evidence: step.evidence?.slice(0, 120) })),
       question: full.question ? { ...full.question, title: full.question.title.slice(0, 240) } : null,
       artifacts: full.artifacts, receipts: full.receipts, jobs: full.jobs.slice(0, 4),
+      agents: full.agents.slice(0,8), agentMessages: full.agentMessages.slice(0,8),
       inputs: full.inputs.map(input => ({ ...input, prompt: input.prompt?.slice(0, 240) })),
       totals: { steps: full.steps.length, artifacts: full.artifactTotal, receipts: full.receiptTotal, uncertainReceipts: full.uncertainReceipts, inputs: full.inputTotal },
       more: "详情及完整目标用 get_task_state 分页核对；列表不完整时不能推断其他记录不存在。",
@@ -111,11 +121,13 @@ export class AgentCheckpoint {
     const limit = Math.max(800, Math.min(6000, Math.floor(window / 8)));
     const encode = () => JSON.stringify(value);
     if (encode().length > limit) value.steps.forEach(step => { step.evidence = undefined; step.title = step.title.slice(0, 40); });
-    while (encode().length > limit && (value.artifacts.length || value.receipts.length || value.jobs.length || value.inputs.length)) {
+    while (encode().length > limit && (value.artifacts.length || value.receipts.length || value.jobs.length || value.inputs.length || value.agents.length || value.agentMessages.length)) {
       if (value.artifacts.length) value.artifacts.pop();
       else if (value.jobs.length) value.jobs.pop();
       else if (value.inputs.length) value.inputs.pop();
-      else value.receipts.pop();
+      else if (value.receipts.length) value.receipts.pop();
+      else if (value.agents.length) value.agents.pop();
+      else value.agentMessages.pop();
     }
     if (encode().length > limit) value.goal = value.goal.slice(0, 100);
     while (encode().length > limit && value.steps.length) value.steps.pop();
@@ -158,6 +170,7 @@ export class AgentCheckpoint {
         const event = raw as import('@earendil-works/pi-coding-agent').AgentBeforeSettleEvent;
         if (event.outcome !== 'completed' || verificationRequested || !this.execution.needsVerification ||
           this.execution.state.outcome || this.execution.state.responseIncomplete || this.execution.failure) return;
+        if ((await this.execution.coordinatingChildren()).some(child=>['queued','running','waiting'].includes(child.status))) return;
         verificationRequested = true;
         this.execution.state.phase = 'verifying';
         await this.execution.save();

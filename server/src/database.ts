@@ -15,6 +15,7 @@ import { finishDataMigration } from './data-migration.js';
 import { assistantSchema } from './assistant-schema.js';
 import { authEmailSchema } from './auth-email-schema.js';
 import { a2aSchema } from './a2a-schema.js';
+import { coordinationSchema } from './agent-coordination.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export type ExecutionFence = { id: string; taskId: string; owner: string; epoch: number };
@@ -201,8 +202,8 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
         const version=await this.one('SELECT version FROM harness_schema WHERE id=1');
         if(Number(version?.version)>1)throw new Error('数据库由更新版本的 Zelos 创建，当前版本不能写入；请使用匹配版本或恢复升级前备份');
       }
-      if (this.pg) await this.pg.query(schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema);
-      else await this.local!.exec(schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema);
+      if (this.pg) await this.pg.query(schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema + coordinationSchema);
+      else await this.local!.exec(schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema + coordinationSchema);
       await this.query('CREATE TABLE IF NOT EXISTS harness_schema (id integer PRIMARY KEY CHECK(id=1),version integer NOT NULL)');
       await this.query('INSERT INTO harness_schema(id,version) VALUES(1,1) ON CONFLICT(id) DO NOTHING');
       await finishDataMigration(this);

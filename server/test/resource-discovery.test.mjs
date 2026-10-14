@@ -10,8 +10,14 @@ import { SkillPackagesService } from '../dist/skill-packages.js';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { localSkillExpander } from '../dist/local-skills.js';
 import { workspacePath } from '../dist/workspace.js';
+import { builtinSkillNames } from '../dist/builtin-skills.js';
 
 const skill = (name, body = name, manual = false) => `---\n${name ? 'name: ' + name + '\n' : ''}description: Inspect ${name || 'fallback'}\n${manual ? 'disable-model-invocation: true\n' : ''}---\n${body}`;
+function discoveredSkills(loaded) {
+  assert.deepEqual(loaded.bundles.filter(item => item.builtin).map(item => item.name).sort(), [...builtinSkillNames].sort());
+  for (const name of builtinSkillNames) assert.equal(loaded.skills.filter(item => item.name === name).length, 1);
+  return loaded.skills.filter(item => !builtinSkillNames.includes(item.name));
+}
 async function fixture(t) {
   const base = await mkdtemp(join(tmpdir(), 'zelos-discovery-')), root = join(base, 'repo'), home = join(base, '.zelos'), outputs = join(base, 'outputs');
   await mkdir(root); await mkdir(home); await mkdir(outputs);
@@ -25,7 +31,7 @@ async function fixture(t) {
   return { base, root, home, outputs, write, packages, compiled, native, executors };
 }
 
-test('skill discovery and name precedence match the installed DefaultResourceLoader, including Pi/agents markdown rules and inherited Git boundary', async t => {
+test('skill discovery preserves Pi/agents markdown rules with Zelos directory precedence and inherited Git boundary', async t => {
   const f = await fixture(t);
   await f.write('repo/.git/HEAD', 'ref: refs/heads/main\n');
   await f.write('repo/apps/work/.pi/skills/flat.md', skill('flat-pi'));
@@ -42,7 +48,9 @@ test('skill discovery and name precedence match the installed DefaultResourceLoa
   const actual = await f.packages.forTask('test', f.outputs, randomUUID(), resources.discoveredSkills), expected = (await f.native(cwd)).getSkills().skills.filter(skill => skill.filePath.startsWith(f.base));
   // The fixture's sibling .agents is our explicit personal root; Pi's actual
   // OS home is outside this isolated fixture and is deliberately not copied.
-  assert.deepEqual(actual.skills.filter(item => item.name !== 'user-agents').map(item => item.name), expected.map(item => item.name));
+  const selected = discoveredSkills(actual).filter(item => item.name !== 'user-agents').map(item => item.name);
+  assert.deepEqual([...selected].sort(), expected.map(item => item.name).sort());
+  assert.deepEqual(selected, ['fallback', 'agents-markdown', 'flat-pi', 'priority', 'repo-skill']);
   assert.equal(actual.skills.find(item => item.name === 'fallback').disableModelInvocation, true);
   assert.match(await readFile(actual.skills.find(item => item.name === 'priority').filePath, 'utf8'), /PROJECT_FIRST/);
   assert.ok(actual.diagnostics.some(item => item.path.startsWith('../') && item.message.includes('同名技能')));
@@ -67,7 +75,9 @@ test('ignore files, nested rule prefixes and root SKILL.md short-circuit match n
   await f.write('repo/.agents/skills/outer/valid/nested/SKILL.md', skill('nested-not-discovered'));
   await f.write('repo/.pi/prompts/.ignore', 'ignored.md\n'); await f.write('repo/.pi/prompts/ignored.md', 'SKIP'); await f.write('repo/.pi/prompts/visible.md', 'KEEP');
   const resources = await f.compiled(), loader = await f.native(f.root), snapshot = await f.packages.forTask('test', f.outputs, randomUUID(), resources.discoveredSkills);
-  assert.deepEqual(snapshot.skills.map(item => item.name), loader.getSkills().skills.filter(item => item.filePath.startsWith(f.base)).map(item => item.name));
+  const selected = discoveredSkills(snapshot).map(item => item.name);
+  assert.deepEqual([...selected].sort(), loader.getSkills().skills.filter(item => item.filePath.startsWith(f.base)).map(item => item.name).sort());
+  assert.deepEqual(selected, ['valid', 'top']);
   assert.deepEqual(resources.prompts.map(item => item.name), ['visible']);
   const valid = snapshot.skills.find(item => item.name === 'valid'); assert.ok(valid);
   await f.write('repo/.agents/skills/outer/valid/references/note.txt', 'REFERENCE_CHANGED');

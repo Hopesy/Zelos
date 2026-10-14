@@ -157,7 +157,7 @@ export class FilesService {
       const path = await workspacePath(taskWorkspaceRoot(this.config.dataDir, task), file.relative_path);
       const stat = await lstat(path);
       if (stat.isFile() && stat.size === file.size && createHash("sha256").update(await readFile(path)).digest("hex") === file.content_hash)
-        result.workspacePath = ["workspaces", task.owner_id, task.workspace_id || task.id, prefix+file.relative_path].join("/");
+        result.workspacePath = ["workspaces", task.owner_id, task.workspace_id || (isolatedSubtask(task) ? task.parent_task_id : task.id), prefix+file.relative_path].join("/");
     } catch { /* Historical versions and removed workspace files use the saved snapshot. */ }
     return result;
   }

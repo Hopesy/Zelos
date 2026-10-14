@@ -35,6 +35,42 @@ test('final message survives stream throttling and presentation limits', () => {
   assert.equal(events.at(-1).data.final, true); assert.equal(events.at(-1).data.blocks[0].text.length, 140000); assert.equal(events.at(-1).data.truncated, false);
 });
 
+test('streamed answers wait for host verification and return to progress when another tool starts', async t => {
+  const { messageFrames } = await import('../../web/src/lib/message-frames.ts');
+  let now = 1700000000000, verified = false;
+  t.mock.method(Date, 'now', () => now);
+  const events = [], transcript = new AgentTranscript('verified-answer', [], (type, data) => events.push({ type, data }), undefined, () => verified);
+  const observe = (type, content, stopReason) => {
+    now += 110;
+    transcript.observe({ type, message: { role: 'assistant', content, ...(stopReason ? { stopReason } : {}) } });
+    return messageFrames(events).get(transcript.messageId);
+  };
+
+  observe('message_start', [{ type: 'text', text: 'Checking the result.' }]);
+  const progress = observe('message_end', [{ type: 'text', text: 'Checking the result.' }], 'stop');
+  assert.equal(progress.final, true, 'the model message has ended');
+  assert.equal(progress.responsePhase, 'commentary', 'ending a message does not finish the tool loop');
+
+  observe('message_start', [{ type: 'text', text: 'Recording verification.' }]);
+  verified = true; // The host accepts finish_task while the existing progress message is still open.
+  assert.equal(observe('message_end', [{ type: 'text', text: 'Verification recorded.' }], 'stop').responsePhase, 'commentary');
+
+  const answer = observe('message_start', []);
+  assert.equal(answer.final, false);
+  assert.equal(answer.responsePhase, 'final', 'the UI can show an answer before its stream ends');
+  const streaming = observe('message_update', [{ type: 'text', text: 'The deliverable is ready.' }]);
+  assert.equal(streaming.responsePhase, 'final');
+  assert.equal(streaming.blocks[0].text, 'The deliverable is ready.');
+  assert.equal(observe('message_end', [{ type: 'text', text: 'The deliverable is ready.' }], 'stop').responsePhase, 'final');
+
+  observe('message_start', [{ type: 'text', text: 'Checking one more detail.' }]);
+  const withTool = [{ type: 'text', text: 'Checking one more detail.' }, { type: 'toolCall', id: 'read-again', name: 'read', arguments: { path: 'result.txt' } }];
+  const resumed = observe('message_update', withTool);
+  assert.equal(resumed.responsePhase, 'commentary', 'a new call must reopen progress instead of keeping the answer classification');
+  assert.equal(resumed.blocks[1].type, 'toolCall');
+  assert.equal(observe('message_end', withTool, 'toolUse').responsePhase, 'commentary');
+});
+
 test('long live replies keep updating via deltas, recover from snapshots, and never starve the answer', async t => {
   const { messageFrames, conversationTurns } = await import('../../web/src/lib/message-frames.ts');
   let now = 1700000000000;

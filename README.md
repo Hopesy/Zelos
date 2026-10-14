@@ -1,5 +1,7 @@
 # Zelos
 
+项目文档统一从 [文档索引](docs/README.md) 进入。下一步多 Agent 的并行、通信、文件交付与 XDTerminal 接入统一跟踪在 [开发 TODO](docs/TODO.md)。
+
 Vue 工作空间 + NestJS/Fastify 单体后端，Pi SDK 嵌入同一个进程。前后端源码独立，生产部署只有一个业务应用，不需要额外 Agent Worker 或 Redis。正式云端部署中，Docker 容器就是 Zelos 的服务端和执行环境：任务、账号、模型配置、工作空间和沙箱都由云端服务负责；桌面端是连接服务的客户端壳，不是云端服务本身。
 
 Windows Electron 测试版：安装包位于 `release/`，执行 `npm run desktop:dist` 构建。双击启动内置服务，也支持连接云端；账号初始化、数据位置和测试方法见 [桌面版说明](desktop/README.md)。
@@ -14,11 +16,11 @@ Windows Electron 测试版：安装包位于 `release/`，执行 `npm run deskto
 
 需要 Node.js 24+。在项目根目录运行：
 
-Windows 可双击根目录 `start.cmd`，选择桌面版（默认）或网页版。也可运行 `npm run launch`；直接启动桌面版使用 `npm run desktop:dev`。启动器加载当前源码，运行配置和数据统一保存到 `%USERPROFILE%/.zelos`。首次升级自动复制唯一一份旧数据并保留原目录。页面修改自动更新，后端和 Electron 主进程修改后需重新启动。目录布局、加载优先级与迁移说明见 [运行配置](docs/runtime-configuration.md)。
+Windows 可双击根目录 `start.cmd`，选择桌面版（默认）或网页版。也可运行 `npm run launch`；直接启动桌面版使用 `npm run desktop:dev`。启动器加载当前源码，运行配置和数据统一保存到 `%USERPROFILE%/.zelos`。首次升级自动复制唯一一份旧数据并保留原目录。页面修改自动更新，后端和 Electron 主进程修改后需重新启动。目录布局、加载优先级与迁移说明见 [运行配置](docs/operations.md)。
 
 启动器会等待服务就绪、复用已运行的开发服务，退出时只关闭本次启动的进程；启动日志位于 `~/.zelos/logs/launch-*.log`。已有打包版桌面窗口需先退出，再启动开发桌面。依赖缺失时，先运行 `npm ci` 和 `npm run setup`。
 
-`start.cmd` / `npm run launch` 复用已有后端时不准备本机执行镜像。启动源码后端时检查镜像指纹，缺失或过期时提示显式运行 `npm run sandbox:build`，也可增加 `--build-runtime`，不再自动开始耗时编译。设置 `ZELOS_RELEASE_MANIFEST` 后按发布清单拉取固定摘要的镜像。Windows 可后台启动已安装的 Docker Desktop，Docker 不随 Zelos 退出而关闭。正式发版、CAD 依赖打包和部署步骤见 [版本打包与发布](docs/releases.md)。
+`start.cmd` / `npm run launch` 复用已有后端时不准备本机执行镜像。启动源码后端时检查镜像指纹，缺失或过期时提示显式运行 `npm run sandbox:build`，也可增加 `--build-runtime`，不再自动开始耗时编译。设置 `ZELOS_RELEASE_MANIFEST` 后按发布清单拉取固定摘要的镜像。Windows 可后台启动已安装的 Docker Desktop，Docker 不随 Zelos 退出而关闭。正式发版、CAD 依赖打包和部署步骤见 [版本打包与发布](docs/operations.md)。
 
 ```powershell
 npm run setup
@@ -58,13 +60,13 @@ npm start
 - 提示词技能/专家模板的保存、启用和停用；原生技能包按运行同步到本机，固定版本、参考文件读取和脚本逐次授权；账号记录导出。
 - 本机 Office 同类格式转换/PDF 导出、PDF 与 Office 分页截图；文档引擎在桌面设置中按需下载，执行面板记录实际渲染页码。
 
-Pi 当前开放 26 个受限工具，开启图片理解后增加 `view_image`。新增原生技能包、真实图片输入、持久编程工作空间、公共 npm 依赖安装、公开仓库源码导入、本地 Git、隔离预览与成果渲染检查。任务可读取附加资料、项目最近 20 份文件和本任务最近 20 份成果；代码在 Docker 中执行。工具详情包含输入、输出、增量日志、文件写入差异及历次执行。还支持历史消息编辑后分支重跑，以及 Agent 提问、保存等待和答复后继续。
+Pi 工具按当前权限、资源选择和执行环境提供，支持原生技能包、视觉输入、持久工作空间、依赖安装、源码导入、Git、预览及成果检查。顶层任务可按当前规则读取附加资料和项目近期文件；子任务仅注入显式输入，不默认继承全部父附件或项目近期文件。工具详情包含输入、输出、增量日志、文件差异及历次执行；支持消息编辑后分支重跑、提问、等待和答复后继续。当前合同见 [Agent 架构](docs/architecture.md)。
 
 文档支持文字提取，PDF / 图片 / 音视频可直接预览。扫描 PDF、PNG 和 JPEG 可进行本地中英文 OCR；Office 转换使用隔离环境内的 LibreOffice。Excel 预览不重算公式，复杂 Office 排版转换可能有差异。单文件上限 20 MB，更多限制见 [文档处理说明](web/docs/DOCUMENTS.md)。
 
 用量页只展示模型返回的 Token 用量、趋势和调用明细，支持模型及日期筛选，每页 10 条。不再统计其他用量、记录账号操作或设置月任务额度；团队协作入口与相关接口已移除。
 
-按当前要求暂缓第三方互联：OAuth、连接器、邮箱及消息渠道。搜索和图片/音视频模型配置保留，配置有效凭据后才能使用；已验证接口协议，尚未调用真实收费供应商。记忆建议由 Agent 在任务中提出，不扫描历史记录，未经确认不会长期保存。付费套餐/积分和浏览器内完整备份恢复界面尚未实现；完整备份通过管理员命令使用。详细状态见 [功能完成清单](web/docs/IMPLEMENTATION-STATUS.md)。
+MCP 通用接入、文件配置和 PDF/CAD 连接器已实现，实际能力取决于配置、权限与执行环境。云端助手具备事项、跟进、事件订阅和浏览器接管；正式回调、目标网站登录及独立云主机仍需实际验收。不同供应商和具体业务连接器不能由一次协议测试一概认定可用。完整备份仍通过管理员命令使用，当前边界统一见 [开发 TODO](docs/TODO.md)。
 
 新增工具的配置、限制和隔离环境部署见 [工具与团队说明](web/docs/EXTENSIONS.md)。本地启用代码、浏览器和文档转换时，启动 Docker 并执行 `npm run sandbox:build`；普通对话、Office 生成、PDF 与 OCR 不需要此镜像。
 
@@ -80,7 +82,7 @@ Compose 保留两个独立入口：`compose.yaml` 从源码构建应用，包含
 4. 将 HTTPS 反向代理转发到 `127.0.0.1:3100`，关闭 `/api/tasks/*/events` 的代理缓冲；流式连接超时至少 15 分钟。`WEB_ORIGINS` 填完整 HTTPS origin，不带路径。
 5. 第一次对外开放前完成初始账号创建。公开注册保持关闭。
 
-只运行 **一个 app 副本**。队列和定时器在此进程内运行，尚未实现跨实例租约。进程重启会将遗留 `running` 任务标记为 `interrupted`，由用户决定重新运行，避免自动重复副作用。
+只运行 **一个 app 副本**。队列和定时器在此进程内运行；已有执行租约用于隔离失效执行者，不代表支持多个应用竞争写同一原生会话。协作任务运行中断保留现场、不自动重放未知副作用；常驻助手按自己的恢复规则核对，详见 [Agent 架构](docs/architecture.md)。
 
 使用 `npm run backup -- create|verify|restore <归档路径>` 进行完整加密备份，需先停止应用并显式指定环境。具体命令、Compose 恢复流程及容量限制见 [备份与恢复](web/docs/BACKUP.md)。PGlite 是开发用独立数据库；切换 `DATABASE_URL` 不会自动迁移其数据。生产模式使用 Secure Cookie，纯 HTTP 无法维持登录。
 
@@ -91,7 +93,7 @@ npm test
 npm run build
 ```
 
-当前自动测试：前端 7 项、后端 96 项通过（计数含父测试），含 Responses 原生流式、工具回传、追问和错误脱敏。真实运行环境检查：`npm run test:sandbox` 7 项、`npm run test:workspaces` 9 项、`npm run test:render` 3 项通过。构建 `zelos-app:0.1.0` 并拉取 `postgres:17-bookworm` 后，可运行 `npm run test:production`，使用自动清理的临时环境检查镜像启动、任务工作空间卷挂载、PDF/OCR、搜索、通知、调度预览、重启持久化与完整加密备份恢复。已在本机 Docker 完成；正式云域名与 HTTPS 尚未部署。
+测试命令用于按改动选择验证范围，历史计数不代表当前分支全量通过率。2026-10-13 多 Agent 定向验证已通过，使用真实 Pi 会话和受控模型响应；真实图纸项目与生产环境仍待验收。证据日期和边界见 [架构文档](docs/architecture.md#10-验证记录与代码入口)。镜像、持久化和备份等检查可通过 `npm run test:production` 等专项入口运行，不应以本机 Docker 结果替代正式云主机验收。
 
 后端集成测试使用临时数据库与本地模型协议服务器，**实际执行 Pi SDK**，覆盖 OpenAI Chat Completions、Responses 与 Anthropic Messages 三种协议，以及鉴权、归属校验、上传下载、工具生成文件、流式事件重放、追问、停止、错误、定时去重、重启中断和密码更新。不会调用收费模型。前端测试检查旧数据备份、服务端身份、提交失败、退出清理和异步账号切换。
 
@@ -109,7 +111,7 @@ Office 流程验收：在独立测试环境发送包含「Office 成果验收」
 
 ## 代码位置
 
-独立 Agent 服务、A2A / ACP / PI 自有协议区别，以及 XDTerminal 的接入约定见 [A2A 与 XDTerminal 集成文档](docs/a2a-xdterminal-integration.md)。
+架构决策、主子 Agent 通信与上下文、A2A/XDTerminal 合同及 Codex/Claude 研究结论已合并到 [Agent 架构与 A2A](docs/architecture.md)。后续工作只在 [TODO](docs/TODO.md) 维护，运行配置、资源加载与界面规范从 [文档索引](docs/README.md) 进入。
 
 界面视觉规范与组件分工见 [Zelos 视觉规范](web/docs/VISUAL-SYSTEM.md)，包含 sinos 风格标记、本地苹方、聊天与工具展示、动效及设计 token。
 
@@ -128,4 +130,4 @@ Office 流程验收：在独立测试环境发送包含「Office 成果验收」
 
 Agent 执行与恢复说明见 [Agent 文档](web/docs/AGENT.md)，新增能力、实际测试与尚未完成项见 [Agent 能力扩展验收](web/qa/AGENT-EXPANSION-VERIFY.md)。可运行 `npm run test:workspaces` 和 `npm run test:render` 检查真实 Docker 环境。
 
-MCP 通用工具接入已于 2026-09-29 实现，支持云端远程服务与本机执行器。OAuth 和具体业务连接器仍暂缓；范围与使用见 [MCP 工具接入](web/docs/MCP.md)。
+MCP 的当前配置、来源优先级、连接授权和 PDF/CAD 工具规则见 [资源与工具](docs/resources.md)；历史专项说明保留在 web/docs，不作为当前版本的完成声明。

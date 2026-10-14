@@ -7,6 +7,7 @@ import { RequestMalformedError } from '@a2a-js/sdk/errors';
 export const contractType='zelos.task.v1';
 export const taskOptions=z.object({
   type:z.literal(contractType),
+  executionMode:z.enum(['single','project']).default('single'),
   scene:z.object({id:z.string().min(1).max(80),templateId:z.string().min(1).max(80).optional()}).strict().optional(),
   fileIds:z.array(z.uuid()).max(100).default([]),
   model:z.string().min(1).max(200).optional(),

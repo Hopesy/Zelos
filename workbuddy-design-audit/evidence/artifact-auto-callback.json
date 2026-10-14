@@ -1,8 +1,0 @@
-[
-  {
-    "file": "/renderer/assets/desktop-sdk-setup-Bf87qV1W.js",
-    "line": 10869,
-    "match": "const handleMediaArtifactCreated =",
-    "context": "andedFileTreeForSession(sessionId, latest.cwd).catch((error) => {\n\t\t\t\tconsole.error(`[App] Failed to refresh expanded file tree after ${reason}:`, error);\n\t\t\t});\n\t\t}, 300);\n\t}, [currentConversationRef, refreshExpandedFileTreeForSession]);\n\tconst handleMediaArtifactCreated = (0, import_react.useCallback)((sessionId) => {\n\t\tscheduleWorkspaceFileTreeRefresh(sessionId, \"media artifact created\");\n\t}, [scheduleWorkspaceFileTreeRefresh]);\n\t(0, import_react.useEffect)(() => () => {\n\t\tif (workspaceFileTreeRefreshTimerRef.current) clearTimeout(workspaceFileTreeRefreshTimerRef.current);\n\t}, []);\n\tconst [browserRefreshToken, setBrowserRefreshToken] = (0, import_react.useState)(0);\n\tconst handleOpenInternalBrowser = (0, import_react.useCallback)((url, options) => {\n\t\tsetShowDe"
-  }
-]

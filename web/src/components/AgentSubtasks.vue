@@ -8,7 +8,10 @@ const emit = defineEmits<{ progress: [value: { total: number; completed: number;
 const items = ref<Subtask[]>([]), error = ref(''), loading = ref(false), stopping = ref(new Set<string>());
 let timer: ReturnType<typeof setTimeout> | undefined, controller: AbortController | undefined, request = 0;
 const groups = computed(() => subtaskGroups(items.value));
-const visibleGroups = computed(() => groups.value.filter((group, index) => group.active || index === groups.value.length - 1));
+const visibleGroups = computed(() => {
+  const latestScope = items.value.at(-1)?.coordination_id;
+  return groups.value.filter((group, index) => group.active || index === groups.value.length - 1 || latestScope && group.items.some(child => child.coordination_id === latestScope && !child.superseded_by));
+});
 const history = computed(() => groups.value.filter(group => !visibleGroups.value.includes(group)));
 const progress = computed(() => subtaskProgress(visibleGroups.value.flatMap(group => group.items)));
 watch([progress, groups], () => emit('progress', { ...progress.value, active: items.value.filter(activeSubtask).length, batchId: groups.value.at(-1)?.id || '' }), { immediate: true });
@@ -47,7 +50,7 @@ onBeforeUnmount(() => { request++; controller?.abort(); clearTimeout(timer); });
       <div><strong>子任务</strong><span v-if="progress.total">{{ progress.completed }} / {{ progress.total }} 已完成</span></div>
       <progress v-if="progress.total" :value="progress.completed" :max="progress.total" aria-label="已完成的子任务" />
       <p v-if="progress.total" class="subtasks-counts">
-        <span v-if="progress.running">{{ progress.running }} 执行中</span><span v-if="progress.queued">{{ progress.queued }} 等待执行</span><span v-if="progress.waiting">{{ progress.waiting }} 等待答复</span><span v-if="progress.failed">{{ progress.failed }} 需要处理</span><span v-if="progress.stopped">{{ progress.stopped }} 已停止</span>
+        <span v-if="progress.running">{{ progress.running }} 执行中</span><span v-if="progress.queued">{{ progress.queued }} 等待执行</span><span v-if="progress.coordinating">{{ progress.coordinating }} 等待主任务答复</span><span v-if="progress.waiting">{{ progress.waiting }} 等待你的答复</span><span v-if="progress.failed">{{ progress.failed }} 需要处理</span><span v-if="progress.stopped">{{ progress.stopped }} 已停止</span>
       </p>
     </header>
     <p v-if="!items.length && !error" class="subtasks-empty">{{ loading || running ? '正在准备子任务…' : '暂无子任务' }}</p>

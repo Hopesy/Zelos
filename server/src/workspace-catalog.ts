@@ -35,7 +35,7 @@ export function taskWorkspaceRoot(dataDir: string, task: WorkspaceScope) {
     dataDir,
     "workspaces",
     task.owner_id,
-    task.workspace_id || task.id,
+    task.workspace_id || (isolatedSubtask(task) ? task.parent_task_id! : task.id),
     ...(isolatedSubtask(task) ? [subtaskDirectory(task.id)] : []),
   );
 }

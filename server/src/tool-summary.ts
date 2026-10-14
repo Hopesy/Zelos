@@ -20,8 +20,9 @@ export function toolResultSummary(name: string, raw: unknown, isError = false): 
   const texts = content.filter(part => part.type === 'text' && typeof part.text === 'string').map(part => part.text as string);
   const truncated = truncation.truncated === true;
   const suffix = truncated ? ' · 输出已截取' : '';
-  if(name==='delegate_tasks'){
+  if(name==='delegate_tasks'||name==='spawn_agents'){
     const subtasks=object(details.subtasks);
+    if(name==='spawn_agents'&&count(subtasks.total))return `已派发 ${subtasks.total} 个子任务`;
     if(count(subtasks.total)&&count(subtasks.completed))return `${subtasks.completed}/${subtasks.total} 个子任务完成`;
   }
   if (name === 'bash' || name === 'powershell') {

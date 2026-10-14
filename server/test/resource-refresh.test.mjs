@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dialogueMessages } from './model-context.mjs';
+import { builtinSkillNames } from '../dist/builtin-skills.js';
 
 test('resource refresh waits for responses, preserves queues, reloads actual resources, and recovers durably', { timeout: process.env.RESOURCE_REFRESH_UI ? 300000 : 180000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-resource-refresh-')), requests = [], holds = [];
@@ -107,9 +108,11 @@ test('resource refresh waits for responses, preserves queues, reloads actual res
         .map(message => typeof message.content === 'string' ? message.content : message.content.filter(part => part.type === 'text').map(part => part.text).join('\n'))
         .filter(text => text.startsWith('REFRESH_SUPPLEMENT'));
       assert.equal(supplements.length, 1, 'The queued message is delivered once with its document path');
-      const attachment = supplements[0].match(/^input\/[^\r\n]+supplement\.txt$/m)?.[0];
-      assert.ok(attachment, 'The model receives a readable document path');
-      assert.equal(await readFile(join(root, attachment), 'utf8'), 'REFRESH_ATTACHED_DOCUMENT');
+      const attachments = supplements[0].split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
+      assert.equal(attachments.length, 1, 'The model receives one structured attachment');
+      const attachment = attachments[0];
+      assert.deepEqual(attachment, { path: `input/${file.id.slice(0, 8)}-supplement.txt`, fileId: file.id, name: 'supplement.txt', bytes: Buffer.byteLength('REFRESH_ATTACHED_DOCUMENT') });
+      assert.equal(await readFile(join(root, attachment.path), 'utf8'), 'REFRESH_ATTACHED_DOCUMENT');
       assert.equal(done.events.filter(event => event.type === 'input_delivered' && event.data.key === key).length, 1);
       await follow(task.id, '/review after-refresh'); assert.match(JSON.stringify(requests.at(-1).messages), /RESOURCE_RULE_THREE/);
       assert.match(JSON.stringify(requests.at(-1).messages), /RESOURCE_SYSTEM_THREE/); assert.match(JSON.stringify(requests.at(-1).messages), /RESOURCE_APPEND_THREE/);
@@ -192,7 +195,9 @@ test('resource refresh waits for responses, preserves queues, reloads actual res
       assert.ok(resolve(autoRoot).startsWith(resolve(directory) + '\\') || resolve(autoRoot).startsWith(resolve(directory) + '/'));
       await rm(autoRoot, { recursive: true });
       await writeFile(join(root, '.pi', 'settings.json'), JSON.stringify({ skills: ['!*'], prompts: ['../.zelos-resources/prompts'] })); await refresh(task.id);
-      const next = await refreshed(task.id); assert.equal(next.operation.changed, true); assert.deepEqual(next.resources.skills, []);
+      const next = await refreshed(task.id); assert.equal(next.operation.changed, true);
+      assert.deepEqual(next.resources.skills.map(item => item.name).sort(), [...builtinSkillNames].sort());
+      assert.ok(next.resources.skills.every(item => item.source === 'builtin' && item.native === true));
       await follow(task.id, 'check removed skill');
       assert.doesNotMatch(JSON.stringify(requests.at(-1).messages.filter(message => ['system', 'developer'].includes(message.role))), /refresh-skill/);
       skill = await install('RESTORED');

@@ -9,6 +9,7 @@ import { readWorkspaceResources, compileWorkspaceResources } from '../dist/works
 import { SkillPackagesService } from '../dist/skill-packages.js';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { workspacePath } from '../dist/workspace.js';
+import { builtinSkillNames } from '../dist/builtin-skills.js';
 
 const definition = (name, source = name) => `---\nname: ${name}\ndescription: ${source}\n---\nBODY_${source}`;
 async function fixture(t) {
@@ -32,6 +33,11 @@ async function fixture(t) {
 }
 const skills = values => values.map(({ name, description }) => ({ name, description }));
 const prompts = values => values.map(({ name, content }) => ({ name, content }));
+function configuredSkills(loaded) {
+  assert.deepEqual(loaded.bundles.filter(item => item.builtin).map(item => item.name).sort(), [...builtinSkillNames].sort());
+  for (const name of builtinSkillNames) assert.equal(loaded.skills.filter(item => item.name === name).length, 1);
+  return loaded.skills.filter(item => !builtinSkillNames.includes(item.name));
+}
 
 test('configured files, recursive prompt directories, overrides and all five precedence levels match the installed Pi loader', async t => {
   const f = await fixture(t);
@@ -61,7 +67,7 @@ test('configured files, recursive prompt directories, overrides and all five pre
   ]) await f.write(path, text);
   const rows = ['user-auto', 'package-only'].map(name => ({ name, package_files: [{ path: 'SKILL.md', data: Buffer.from(definition(name, name === 'user-auto' ? 'PACKAGE_SHADOWED' : 'PACKAGE')).toString('base64') }] }));
   const actual = await f.actual(rows), expected = await f.native();
-  assert.deepEqual(skills(actual.loaded.skills), skills(expected.skills));
+  assert.deepEqual(skills(configuredSkills(actual.loaded)), skills(expected.skills));
   assert.deepEqual(prompts(actual.prompts), prompts(expected.prompts));
   assert.ok(actual.loaded.diagnostics.some(item => item.path === 'package:user-auto'));
   assert.equal(actual.metadata.skills.find(item => item.name === 'user-explicit').source, 'user');
@@ -96,14 +102,17 @@ test('glob filters, exact override order, per-scope rules and ignored explicit f
     await f.write('repo/.pi/settings.json', { skills: configured, prompts: ['prompts/ignored.md'] });
     await f.write('.zelos/settings.json', { skills: ['!drop-user'] });
     const actual = await f.actual(), expected = await f.native();
-    assert.deepEqual(skills(actual.loaded.skills), skills(expected.skills), JSON.stringify(configured));
+    assert.deepEqual(skills(configuredSkills(actual.loaded)), skills(expected.skills), JSON.stringify(configured));
     assert.deepEqual(prompts(actual.prompts), prompts(expected.prompts));
   }
   // An automatic .agents root has its own baseDir, independent of .pi.
   await f.write('repo/.agents/skills/agents-keep/SKILL.md', definition('agents-keep'));
   await f.write('repo/.agents/skills/agents-drop/SKILL.md', definition('agents-drop'));
   await f.write('repo/.pi/settings.json', { skills: ['!agents-*', '+skills/agents-keep'] });
-  assert.deepEqual(skills((await f.actual()).loaded.skills), skills((await f.native()).skills));
+  const selected = configuredSkills((await f.actual()).loaded), expected = (await f.native()).skills;
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  assert.deepEqual(skills([...selected].sort(byName)), skills([...expected].sort(byName)));
+  assert.deepEqual(selected.map(item => item.name), ['agents-keep', 'blocked-auto', 'drop-auto', 'blocked-user', 'keep-user']);
 });
 
 test('absolute and tilde paths reuse existing grants; cloud escape, symlinks, malformed settings and revoked grants never read outside resources', async t => {
@@ -112,7 +121,7 @@ test('absolute and tilde paths reuse existing grants; cloud escape, symlinks, ma
   await f.write('external/prompts/extra.md', 'EXTERNAL_PROMPT');
   await f.write('repo/.pi/skills/default/SKILL.md', definition('default'));
   await f.write('repo/.pi/settings.json', { skills: [join(f.base, 'external/skill')], prompts: [join(f.base, 'external/prompts')] });
-  let value = await f.actual(); assert.deepEqual(value.loaded.skills.map(item => item.name), ['default']); assert.equal(value.metadata.diagnostics.length, 2);
+  let value = await f.actual(); assert.deepEqual(configuredSkills(value.loaded).map(item => item.name), ['default']); assert.equal(value.metadata.diagnostics.length, 2);
   assert.doesNotMatch(JSON.stringify(value), /EXTERNAL_SECRET|EXTERNAL_PROMPT/);
   const primary = { id: randomUUID(), root: f.cwd, name: 'Project' }, external = { id: randomUUID(), root: join(f.base, 'external'), name: 'Shared' };
   const executor = new LocalExecutor(join(f.base, 'state'), [primary, external], async () => { throw Error('Reading resources never asks to run code'); }, { userHome: f.home, userAgentsHome: f.agents }); f.executors.push(executor);
@@ -142,7 +151,7 @@ test('disabled resources are filtered before reading their definitions or refere
   await f.write('repo/.pi/skills/broken/SKILL.md', Buffer.from([0xff, 0xfe]));
   await f.write('repo/.pi/prompts/broken.md', Buffer.from([0xff, 0xfe]));
   await f.write('repo/.pi/settings.json', { skills: ['!broken'], prompts: ['!broken.md'] });
-  const value = await f.actual(); assert.deepEqual(value.metadata.diagnostics, []); assert.equal(value.loaded.skills.length, 0);
+  const value = await f.actual(); assert.deepEqual(value.metadata.diagnostics, []); assert.deepEqual(configuredSkills(value.loaded), []);
   await f.write('repo/.pi/settings.json', { skills: ['!broken', '+skills/broken'], prompts: ['!broken.md', '+prompts/broken.md'] });
   const next = await f.actual(); assert.notEqual(next.metadata.version, value.metadata.version); assert.ok(next.metadata.diagnostics.length >= 2);
   await f.write('repo/.pi/settings.json', { skills: ['!broken', '-skills/broken'], prompts: ['!broken.md', '-prompts/broken.md'] });
