@@ -35,11 +35,15 @@ onBeforeUnmount(() => { ++generation; request?.abort(); });
     <p v-else-if="page?.status==='running'" class="log-notice">命令仍在执行，当前显示已保存的输出。<button type="button" @click="load(page?.offset || 0)">刷新</button></p>
     <p v-if="busy && !page" class="log-notice">正在读取命令日志…</p>
     <template v-if="page && page.status!=='unavailable'">
-      <pre>{{ page.text || '该通道没有输出' }}</pre>
+      <pre><code>{{ page.text || '该通道没有输出' }}</code></pre>
       <div class="log-pagination"><span>{{ page.offset.toLocaleString() }}–{{ (page.offset+page.text.length).toLocaleString() }} / {{ characters.toLocaleString() }} 字符</span><button type="button" :disabled="busy || !history.length" @click="load(history[history.length-1]!, 'previous')">上一段</button><button type="button" :disabled="busy || page.nextOffset===null" @click="load(page.nextOffset!, 'next')">下一段</button></div>
     </template>
   </div>
 </template>
 <style scoped>
 .command-log { min-width:0; }.log-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-bottom:8px; font-size:11px; color:var(--wb-secondary); }.log-toolbar button,.log-toolbar a { display:flex; align-items:center; gap:5px; padding:4px 7px; border-radius:5px; }.log-toolbar button:hover,.log-toolbar a:hover,.log-toolbar [aria-pressed=true] { background:var(--wb-panel); color:var(--wb-text); }.log-toolbar a { margin-left:auto; }pre { max-height:360px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:11px/1.65 var(--font-mono,monospace); margin:0; tab-size:2; }.log-error,.log-notice { font-size:11px; line-height:1.6; margin:6px 0; color:var(--wb-tertiary); }.log-error { color:var(--wb-danger,#c2413c); }.log-notice button,.log-error button { text-decoration:underline; }.log-pagination { display:flex; align-items:center; gap:10px; margin-top:8px; font-size:10px; color:var(--wb-tertiary); }.log-pagination span { margin-right:auto; }.log-pagination button:disabled { opacity:.4; cursor:default; }
+</style>
+<style scoped>
+pre { padding:10px 12px; border:0; border-radius:4px; background:var(--tool-code-bg); color:var(--tool-code-text); font:12px/1.8 var(--z-mono); overscroll-behavior:contain; }
+pre code { font:inherit; }
 </style>

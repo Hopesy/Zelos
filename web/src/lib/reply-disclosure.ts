@@ -1,9 +1,19 @@
 import { computed, inject, provide, reactive, ref, type InjectionKey } from 'vue';
 
-// Owned by the reply, so changing projection (live → history) never discards
-// the reader's open rows or selected tabs. IDs include the run and call ID.
+// Owned by the reply. Result caches survive layout changes; disclosure state
+// can be reset independently when opening the completed execution history.
 const disclosureKey: InjectionKey<Map<string, unknown>> = Symbol('reply-disclosure');
-export function provideReplyDisclosure() { provide(disclosureKey, reactive(new Map<string, unknown>())); }
+export function provideReplyDisclosure() {
+  const state = reactive(new Map<string, unknown>());
+  provide(disclosureKey, state);
+  return {
+    collapse() {
+      for (const key of state.keys()) {
+        if (/^(tool|group|reasoning):/.test(key)) state.set(key, false);
+      }
+    },
+  };
+}
 export function useReplyPreference<T>(key: () => string, initial: T) {
   const state = inject(disclosureKey, undefined);
   const local = ref(initial);

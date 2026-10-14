@@ -95,16 +95,15 @@
   color: var(--wb-tertiary);
 }
 .artifact-delivery-links {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 12px 2px 0;
-  flex-wrap: wrap;
+  display: contents;
 }
 .artifact-delivery-links button {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 30px;
+  padding: 5px 0;
+  white-space: nowrap;
   color: var(--wb-secondary);
   font-size: 12px;
 }

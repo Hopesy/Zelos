@@ -2,8 +2,6 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { useZelos } from '@/stores/zelos';
 import { post } from '@/lib/api';
-import RecoverySettings from './RecoverySettings.vue';
-import EmailVerificationSettings from './EmailVerificationSettings.vue';
 const zelos = useZelos();
 const fields = ref({ current: '', next: '', confirm: '' });
 const visible = ref({ current: false, next: false, confirm: false });
@@ -28,7 +26,7 @@ async function changePassword() {
 </script>
 <template>
   <div class="security-page">
-  <header class="security-page-heading"><h3>安全中心</h3><p>管理登录密码与账号恢复方式。</p></header>
+  <header class="security-page-heading"><h3>安全中心</h3><p>管理当前账号的登录密码。</p></header>
   <template v-if="zelos.authenticated">
     <div class="security-account"><span class="security-icon"><Icon name="User" :size="20" /></span><div><b>{{ zelos.user?.name }}</b><p>{{ zelos.user?.email }}</p></div><span class="account-status"><Icon name="Check" :size="13" />已登录</span></div>
     <section class="security-card">
@@ -41,8 +39,6 @@ async function changePassword() {
         <div class="security-actions"><span>更新后，其他设备需要重新登录。</span><Button type="submit" :disabled="busy || !ready">{{ busy ? '正在更新…' : '更新密码' }}</Button></div>
       </form>
     </section>
-    <EmailVerificationSettings />
-    <RecoverySettings />
   </template>
   <div v-else class="security-guest"><Icon name="ShieldCheck" :size="32" /><p>登录后管理你的账号安全。</p><Button @click="zelos.requestLogin()">登录</Button></div>
   </div>

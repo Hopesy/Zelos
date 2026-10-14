@@ -3,7 +3,7 @@ import type { StoredFile } from "@/stores/zelos";
 import { artifactIcon } from "@/lib/artifact-actions";
 import { fileSize, fileFormat } from "@/lib/files";
 import { computed } from 'vue';
-const props = defineProps<{ files: StoredFile[]; changes: number; projectPreview?: boolean }>();
+const props = defineProps<{ files: StoredFile[]; projectPreview?: boolean }>();
 const primary = computed(() => {
   const featured = props.files.filter(file => /\.(html?|pdf|docx|xlsx|pptx|png|jpe?g|svg|mp4|webm)$/i.test(file.name) && !(props.projectPreview && /\.html?$/i.test(file.name)));
   return featured.length || props.projectPreview ? featured : props.files.slice(0, 1);
@@ -12,13 +12,11 @@ const supporting = computed(() => props.files.filter(file => !primary.value.some
 defineEmits<{
   open: [file: StoredFile];
   share: [file: StoredFile];
-  overview: [];
-  changes: [];
   project: [];
 }>();
 </script>
 <template>
-  <div class="artifact-delivery" v-if="files.length || changes || projectPreview">
+  <div class="artifact-delivery" v-if="files.length || projectPreview">
     <div class="artifact-card-grid" :class="{ single: primary.length + Number(!!projectPreview) === 1 }">
       <div v-if="projectPreview" class="artifact-card">
         <button class="artifact-card-main" @click="$emit('project')">
@@ -62,17 +60,6 @@ defineEmits<{
       <summary><Icon name="Files" :size="14" />{{ supporting.length }} 个附属文件<Icon name="ChevronRight" :size="12" /></summary>
       <button v-for="file in supporting" :key="file.id" @click="$emit('open', file)"><Icon :name="artifactIcon(file.name)" :size="14" /><span>{{ file.relative_path || file.name }}</span><small>{{ fileSize(file.size) }}</small></button>
     </details>
-    <div class="artifact-delivery-links">
-      <button v-if="files.length" @click="$emit('overview')">
-        <Icon name="Files" :size="14" />查看所有产物
-        <span>{{ files.length }}</span
-        ><Icon name="ChevronRight" :size="13" /></button
-      ><button v-if="changes" @click="$emit('changes')">
-        <Icon name="GitBranch" :size="14" />查看所有变更
-        <span>{{ changes }}</span
-        ><Icon name="ChevronRight" :size="13" />
-      </button>
-    </div>
   </div>
 </template>
 <style scoped>

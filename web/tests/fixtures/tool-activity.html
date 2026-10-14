@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>执行过程界面验证</title></head><body><div id="app"></div>
+<script type="module">
+import { createApp, h, provide } from 'vue';
+import ToolGroup from '/src/components/ToolGroup.vue';
+import ToolExecutionRow from '/src/components/ToolExecutionRow.vue';
+import AgentRunDetails from '/src/components/AgentRunDetails.vue';
+import ArtifactCards from '/src/components/artifacts/ArtifactCards.vue';
+import Icon from '/src/components/Icon.vue';
+import MarkdownText from '/src/components/MarkdownText.vue';
+import { provideReplyDisclosure } from '/src/lib/reply-disclosure.ts';
+import { replyFilesKey } from '/src/lib/reply-files.ts';
+import '/src/style.css';
+import '/src/theme.css';
+import '/src/visual-system.css';
+import '/src/markdown.css';
+import '/src/artifacts.css';
+const tool = (id, name, args, output, extra = {}) => ({ id, name, label: name, args, done: { durationMs: 240, output: { text: output } }, ...extra });
+const command = tool('command', 'powershell', { command: 'npm run build\nnpm test', cwd: 'C:\\Projects\\Zelos' }, '', { done: { durationMs: 2400, summary: '退出码 0', output: { text: 'Starting build...\nCompiling...\n✓ 148 modules transformed.\nBuild complete.\nTests: 24 passed, 0 failed.' } } });
+const edit = tool('edit', 'edit', { path: 'web/src/components/ToolExecutionRow.vue' }, 'Updated 2 files.', { changes: [
+  { path: 'web/src/components/ToolExecutionRow.vue', kind: 'modified', beforeBytes: 1842, afterBytes: 1960, oldStart: 24, newStart: 24, lines: [
+    { kind: 'context', text: 'const props = defineProps<Props>();' },
+    { kind: 'remove', text: 'const title = `${tools.length} 次工具调用`;' },
+    { kind: 'add', text: 'const title = computed(() => toolActivitySummary(props.tools));' },
+    { kind: 'add', text: 'const changes = computed(() => toolChanges(props.tool));' },
+    { kind: 'context', text: 'const expanded = ref(false);' },
+  ] },
+  { path: 'web/src/styles/execution-process-with-a-long-file-name-for-responsive-layout.css', kind: 'created', beforeBytes: 0, afterBytes: 148, oldStart: 1, newStart: 1, lines: [
+    { kind: 'add', text: '.tool-detail {' },
+    { kind: 'add', text: '  background: var(--tool-code-bg); color: var(--tool-code-text); border: 1px solid var(--tool-border);' },
+    { kind: 'add', text: '}' },
+  ] },
+] });
+const reads = [tool('read1', 'read', { path: 'web/src/theme.css' }, ':root { --tool-summary: #58677e; }'), tool('read2', 'read', { path: 'web/src/components/ToolGroup.vue' }, '<template>...</template>')];
+const web = tool('web', 'fetch_content', { url: 'https://vuejs.org/guide/essentials/computed.html' }, 'Computed properties track their reactive dependencies.');
+reads[0].done.summary = '处理了 **`theme.css`** 文件';
+const longCommand = tool('long-command', 'bash', { command: 'rg --files --glob "**/*.vue" --glob "!node_modules/**" web/src/components/ToolExecutionRow.vue web/src/components/CompactToolDetails.vue' }, 'web/src/components/ToolExecutionRow.vue');
+const list = tool('list', 'ls', { path: 'web/src/components' }, 'ToolExecutionRow.vue\nCompactToolDetails.vue\nToolFileChanges.vue');
+const formatted = tool('formatted', 'edit', { path: '/three.js' }, 'Updated /three.js');
+const execution = { runs: [{ runId: 'qa-run' }], timing: { startedAt: 1000, endedAt: 7000, status: 'completed' }, usage: { turns: 1, tools: 3, tokens: 2400, retryCount: 0, compactions: 0 }, skillResources: [], documentReviews: [], internalTools: [] };
+const app = createApp({ setup() { provideReplyDisclosure(); provide(replyFilesKey, { available: () => true, open: path => { window.openedFile = path; } });
+  return () => h('main', { class: 'qa-conversation' }, [
+    h('div', { class: 'qa-author' }, 'Zelos'),
+    h(MarkdownText, { text: '我会调整执行过程的摘要和文件编辑块，让操作记录更容易阅读。' }),
+    h(ToolGroup, { tools: [...reads, command, edit, web], running: false, groupId: 'overview' }),
+    h('div', { id: 'command-case' }, h(ToolExecutionRow, { tool: command, running: false })),
+    h('div', { id: 'edit-case' }, h(ToolExecutionRow, { tool: edit, running: false })),
+    h('div', { id: 'web-case' }, h(ToolExecutionRow, { tool: web, running: false })),
+    h('div', { id: 'read-case' }, h(ToolExecutionRow, { tool: reads[0], running: false })),
+    h('div', { id: 'list-case' }, h(ToolExecutionRow, { tool: list, running: false })),
+    h('div', { id: 'formatted-case' }, h(ToolExecutionRow, { tool: formatted, running: false, activityLabel: '编辑了**/three.js**' })),
+    h('div', { id: 'long-command-case' }, h(ToolExecutionRow, { tool: longCommand, running: false })),
+    h(MarkdownText, { text: '现在可以直接看到读取了哪些文件、运行了什么命令，以及每个文件的具体变更。' }),
+    h('div', { id: 'footer-case' }, [
+      h(ArtifactCards, { files: [{ id: 'qa-report', name: '项目说明.pdf', size: 4096 }] }),
+      h(AgentRunDetails, { execution, running: false }, { actions: () => h('div', { class: 'artifact-delivery-links' }, [
+        h('button', { class: 'qa-overview', onClick: () => { window.footerAction = 'overview'; } }, [h(Icon, { name: 'Files', size: 14 }), '查看所有产物', h('span', '1')]),
+        h('button', { class: 'qa-changes', onClick: () => { window.footerAction = 'changes'; } }, [h(Icon, { name: 'GitBranch', size: 14 }), '查看所有变更', h('span', '2')]),
+      ]) }),
+    ]),
+  ]);
+} }); app.component('Icon', Icon); app.mount('#app');
+</script>
+<style>.qa-conversation { width:min(780px,100%); margin:0 auto; padding:36px 24px; }.qa-author { font-size:15px; font-weight:600; margin-bottom:16px; }.qa-conversation > .markdown-text { margin:18px 0; }@media(max-width:600px) { .qa-conversation { padding:24px 12px; } }</style>
+</body></html>

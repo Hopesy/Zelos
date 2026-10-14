@@ -111,49 +111,199 @@
 .account-menu-item > svg:last-child:not(:first-child) {
   color: var(--wb-tertiary);
 }
-.account-login-dialog {
+.account-login-overlay[data-slot="dialog-overlay"] {
+  background: rgba(25, 32, 36, .32) !important;
+  backdrop-filter: blur(7px) !important;
+}
+.dark .account-login-overlay[data-slot="dialog-overlay"] {
+  background: rgba(6, 9, 12, .58) !important;
+}
+.wb-modal.account-login-dialog {
+  --login-glow-sage: #b9dfd2;
+  --login-glow-warm: #f3ddbb;
+  --login-orbit: #45645c;
   width: 440px;
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 32px);
+  padding: 36px;
+  gap: 0;
+  border-radius: 22px;
+  background: var(--wb-canvas);
+  border-color: color-mix(in srgb, var(--wb-canvas) 65%, var(--wb-line));
+  box-shadow: 0 32px 100px #17282124, 0 8px 28px #00000012, inset 0 1px 0 #ffffffc0;
+  isolation: isolate;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 24px;
 }
-.account-login-content {
-  display: grid;
-  gap: 24px;
-  min-width: 0;
-  padding-top: 4px;
-  text-align: center;
+.dark .account-login-dialog {
+  --login-glow-sage: #31584e;
+  --login-glow-warm: #695438;
+  --login-orbit: #a0c2b6;
+  border-color: var(--wb-line);
+  box-shadow: 0 32px 100px #00000066, 0 8px 28px #00000033, inset 0 1px 0 #ffffff0a;
 }
-.account-dialog-logo {
+.account-login-atmosphere {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 260px;
+  z-index: 0;
+  border-radius: 21px 21px 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--login-glow-sage) 16%, transparent), transparent 75%);
+  mask-image: linear-gradient(#000 45%, transparent 100%);
+}
+.account-login-glow {
+  position: absolute;
+  width: 300px;
+  height: 260px;
+  border-radius: 50%;
+  animation: account-login-drift 9s ease-in-out infinite alternate;
+}
+.account-login-glow-sage {
+  top: -125px;
+  right: -45px;
+  background: radial-gradient(ellipse, var(--login-glow-sage), transparent 70%);
+  opacity: .72;
+}
+.account-login-glow-warm {
+  top: -140px;
+  left: -80px;
+  background: radial-gradient(ellipse, var(--login-glow-warm), transparent 70%);
+  opacity: .6;
+  animation-delay: -5s;
+  animation-duration: 12s;
+}
+.account-login-orbits {
+  position: absolute;
+  top: -142px;
+  right: -108px;
+  width: 360px;
+  height: 360px;
+  color: var(--login-orbit);
+}
+.account-login-orbit-line { stroke: currentColor; stroke-width: 1; opacity: .12; }
+.account-login-orbit-dot { fill: currentColor; opacity: .4; }
+.account-login-orbit-dot-faint { opacity: .22; }
+.account-login-orbit-inner, .account-login-orbit-outer {
+  transform-origin: 180px 180px;
+  animation: account-login-orbit 24s linear infinite;
+}
+.account-login-orbit-outer { animation-direction: reverse; animation-duration: 36s; }
+.account-login-content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 26px;
+  min-width: 0;
+  text-align: left;
+}
+.account-login-dialog > [data-slot="dialog-close"] { z-index: 2; }
+.account-login-content > * {
+  animation: account-login-arrive 480ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.account-login-fields { animation-delay: 60ms; }
+.account-login-actions { animation-delay: 110ms; }
+.account-login-note { animation-delay: 150ms; }
+.account-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+  color: var(--wb-text);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -.5px;
+}
+.account-login-logo-tile {
+  display: grid;
+  place-items: center;
   width: 48px;
   height: 48px;
-  margin: 0 auto 14px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--wb-canvas) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wb-canvas) 75%, var(--wb-line));
+  box-shadow: 0 4px 12px #1733290a, inset 0 1px 0 #ffffff70;
 }
-.account-login-intro h2 {
-  font-size: 22px;
-  line-height: 32px;
+.dark .account-login-logo-tile { border-color: var(--wb-line); box-shadow: 0 4px 12px #00000020; }
+.account-dialog-logo {
+  width: 36px;
+  height: 36px;
+}
+.account-login-title {
+  font-size: 26px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -.5px;
   margin: 0;
 }
-.account-login-intro p {
+.account-login-description {
   font-size: 13px;
-  line-height: 20px;
-  color: var(--wb-tertiary);
-  margin: 6px 0 0;
+  line-height: 22px;
+  color: var(--wb-secondary);
+  margin: 8px 0 0;
 }
 .account-login-fields {
   display: grid;
-  gap: 16px;
+  gap: 8px;
   text-align: left;
 }
 .account-login-fields .field-label {
   font-size: 13px;
   line-height: 20px;
-  gap: 8px;
+  color: var(--wb-secondary);
 }
 .account-login-fields input {
-  height: 40px;
+  height: 44px;
+  padding-inline: 13px;
+  border-radius: 10px;
+  background: var(--wb-input);
+  font-size: 14px;
+}
+.account-login-fields .account-password-label { margin-top: 10px; }
+.account-login-fields .email-code-field { margin-top: 10px; }
+.account-password-input { position: relative; }
+.account-password-input input { padding-right: 46px; }
+.account-password-input button {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--wb-tertiary);
+  transition: background 140ms ease, color 140ms ease;
+}
+.account-password-input button:not(:disabled):hover {
+  color: var(--wb-text);
+  background: var(--wb-hover);
+}
+.account-password-input button:focus-visible {
+  outline: 2px solid var(--z-focus-line);
+  outline-offset: 1px;
+}
+.account-login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--z-danger-soft);
+  color: var(--z-danger);
+}
+.account-login-error svg { flex-shrink: 0; margin-top: 3px; }
+.account-login-note {
+  margin: -6px 0 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--wb-tertiary);
 }
 .account-login-actions {
   display: grid;
@@ -169,13 +319,6 @@
   padding: 4px 0;
   font-size: 13px;
   line-height: 20px;
-}
-.account-login-notes {
-  display: grid;
-  gap: 8px;
-}
-.account-login-notes .account-service-note {
-  margin: 0;
 }
 .account-demo-profile {
   display: flex;
@@ -203,10 +346,40 @@
   font-size: 12px;
   color: var(--wb-tertiary);
 }
-.account-login-button {
+.account-login-actions .account-login-button {
   width: 100%;
-  height: 40px;
-  gap: 12px;
+  height: 44px;
+  gap: 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 550;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wb-text) 88%, var(--wb-canvas)), var(--wb-text));
+  color: var(--wb-canvas);
+  box-shadow: 0 2px 4px #00000012, inset 0 1px 0 #ffffff18;
+  transition: background 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+}
+.account-login-actions .account-login-button:not(:disabled):hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wb-text) 78%, var(--wb-canvas)), var(--wb-text));
+  box-shadow: 0 4px 10px #0000001a, inset 0 1px 0 #ffffff18;
+}
+.account-login-button svg:not(.account-login-spinner) { transition: transform 160ms ease; }
+.account-login-button:not(:disabled):hover svg:not(.account-login-spinner) { transform: translateX(3px); }
+.account-login-actions .account-login-button:not(:disabled):active { transform: translateY(1px); }
+.account-login-spinner { animation: account-login-spin 800ms linear infinite; }
+@keyframes account-login-spin { to { transform: rotate(360deg); } }
+@keyframes account-login-orbit { to { transform: rotate(360deg); } }
+@keyframes account-login-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(18px, 24px, 0) scale(1.12); }
+}
+@keyframes account-login-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-login-spinner, .account-login-glow, .account-login-orbit-inner, .account-login-orbit-outer, .account-login-content > * { animation: none; }
+  .account-login-actions .account-login-button, .account-password-input button, .account-login-button svg:not(.account-login-spinner) { transition: none; }
+  .account-login-actions .account-login-button:not(:disabled):active, .account-login-button:not(:disabled):hover svg:not(.account-login-spinner) { transform: none; }
 }
 .account-service-note,
 .account-login-content > .account-service-note {
@@ -305,6 +478,7 @@
   font-size: 12px;
 }
 @media (max-width: 540px) {
+  .wb-modal.account-login-dialog { padding: 30px 24px; }
   .account-menu {
     max-height: calc(100dvh - 108px);
   }

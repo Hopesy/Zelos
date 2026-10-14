@@ -13,7 +13,7 @@ watch(() => active.value && props.recovery?.status === 'waiting', value => {
 onBeforeUnmount(() => clearInterval(timer));
 </script>
 <template>
-  <details v-if="recovery" class="recovery-notice" :class="{ 'is-active': active, 'is-failed': recovery.status === 'failed' }">
+  <details v-if="recovery && recovery.status !== 'completed'" :key="recovery.id" class="recovery-notice" :class="{ 'is-active': active, 'is-failed': recovery.status === 'failed' }">
     <summary :aria-label="label" :title="recovery.error ? '查看连接详情' : label">
       <Icon :name="active ? 'LoaderCircle' : recovery.status === 'failed' ? 'CircleAlert' : recovery.kind === 'compaction' ? 'Minimize2' : recovery.kind === 'branch' ? 'GitBranch' : 'RefreshCw'" :size="13" :class="{ spin: active }" />
       <span role="status">{{ label }}</span><small v-if="recovery.attempt">{{ recovery.status === 'waiting' || recovery.status === 'running' ? `第 ${recovery.attempt}/${recovery.maxAttempts} 次重试` : `重试 ${recovery.attempt} 次` }}</small>

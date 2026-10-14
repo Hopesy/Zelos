@@ -85,7 +85,8 @@ export const useArtifacts = defineStore("artifacts", () => {
   ) {
     const state = session(id);
     state.files = [];
-    state.projectAvailable = events.some(event => event.type === 'workspace_preview');
+    const preview = [...events].reverse().find(event => event.type === 'workspace_preview');
+    state.projectAvailable = !!preview && preview.data.running !== false;
     files.forEach((f) => addArtifact(state, f));
     followArtifactTabs(state);
     events.forEach((event) =>

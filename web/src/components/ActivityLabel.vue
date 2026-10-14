@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
-const props = defineProps<{ text: string; active?: boolean; identity?: string }>();
-const shown = ref(props.text);
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { plainActivityText } from '@/lib/activity-text';
+const props = defineProps<{ text: string; active?: boolean; identity?: string; literal?: boolean }>();
+const label = computed(() => props.literal ? props.text : plainActivityText(props.text));
+const shown = ref(label.value);
 let identity = props.identity, changedAt = 0, timer: ReturnType<typeof setTimeout> | undefined;
-watch(() => [props.text, props.identity, props.active] as const, ([text, key, active]) => {
+watch(() => [label.value, props.identity, props.active] as const, ([text, key, active]) => {
   clearTimeout(timer);
   const commit = () => { shown.value = text; if (identity !== key || !changedAt) changedAt = Date.now(); identity = key; };
   // Same activity may refine its title immediately. Distinct tools dwell long

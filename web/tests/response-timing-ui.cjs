@@ -23,9 +23,9 @@ app.whenReady().then(async()=>{
     return seconds<1?'不到 1 秒':seconds<60?`${seconds} 秒`:`${Math.floor(seconds/60)} 分 ${seconds%60} 秒`;
   };
   await win.loadURL(runtime.fixtureUrl);await wait("document.querySelector('.tool-permission')&&document.querySelector('.response-duration')");
-  assert.equal(await evaluate("document.querySelector('.agent-run-details').open"),false);
+  assert.equal(await evaluate("document.querySelector('.run-details-trigger').getAttribute('aria-expanded')"),'false');
   assert.equal(await evaluate("Boolean(document.querySelector('.agent-run-details').closest('.assistant-message'))"),true);
-  await evaluate("document.querySelector('.agent-run-details').open=true;void 0");
+  await evaluate("document.querySelector('.run-details-trigger').click();void 0");
   assert.match(await evaluate("document.querySelector('.response-duration').textContent"),/等待中/);
   const initial=await duration();await pause(1200);assert.notEqual(await duration(),initial);
   const original=await detail();assert.ok(original.events.every(e=>Number.isFinite(Date.parse(e.created))));
@@ -40,7 +40,7 @@ app.whenReady().then(async()=>{
   assert.equal(await evaluate("Boolean(document.querySelector('.response-duration small'))"),false);
   await pause(1200);assert.equal(await duration(),total);
   await win.reload();await wait("document.querySelector('.response-duration')");assert.equal(await duration(),total);
-  await evaluate("document.querySelector('.agent-run-details').open=true;document.querySelector('.response-duration').scrollIntoView({block:'center'});void 0");
+  await evaluate("document.querySelector('.run-details-trigger').click();document.querySelector('.response-duration').scrollIntoView({block:'center'});void 0");
   win.webContents.invalidate();await pause(400);writeFileSync(join(output,'completed-total.png'),frame);
   checks.push('SSE timer continues across approval runs; final total matches persisted request-to-finish times, freezes, and survives reload.');
   await evaluate("{const store=document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('zelos');store.modelConfig.configured=true;const input=document.querySelector('.composer-textarea');input.value='开始下一次回答';input.dispatchEvent(new Event('input',{bubbles:true}));}void 0");
@@ -50,7 +50,7 @@ app.whenReady().then(async()=>{
   assert.ok(fresh.events.filter(e=>e.type==='state'&&e.data.status==='queued').length>=3);
   await wait("document.querySelectorAll('.assistant-message .agent-run-details').length===2");
   assert.notEqual(await duration(1),total);
-  assert.equal(await evaluate("document.querySelectorAll('.agent-run-details')[1].open"),false);
+  assert.equal(await evaluate("document.querySelectorAll('.run-details-trigger')[1].getAttribute('aria-expanded')"),'false');
   assert.equal(await duration(),total);
   const freshTotal=await duration(1);
   await pause(1200);assert.equal(await duration(),total);assert.notEqual(await duration(1),freshTotal);

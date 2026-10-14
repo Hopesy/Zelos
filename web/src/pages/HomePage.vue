@@ -34,6 +34,11 @@ const modes: { id: SceneMode; icon: string; name: string }[] = [
 const mode = computed<SceneMode>(
   () => modes.find((item) => item.id === zelos.settings.scene)?.id || "office",
 );
+const modeDescription: Record<SceneMode, string> = {
+  office: '整理资料、分析数据，让日常工作更轻松。',
+  code: '描述需求、构建应用，把想法变成可运行的作品。',
+  design: '探索灵感、打磨设计，让创意有形可见。',
+};
 const categories = computed(() =>
   catalog.value.filter((item) => item.mode === mode.value),
 );
@@ -186,6 +191,9 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <section class="home-page">
+    <div class="home-atmosphere" aria-hidden="true">
+      <div class="home-linen-weave" />
+    </div>
     <button class="reward-pill" @click="zelos.openSettings('models')">
       <Icon name="CheckSquare" :size="14" />{{
         zelos.modelConfig.configured
@@ -195,13 +203,23 @@ onBeforeUnmount(() => {
     </button>
     <div class="home-container">
       <div class="home-main">
-        <h1>Zelos, 我帮你</h1>
+        <header class="home-heading">
+          <div class="home-brand"><span class="home-brand-mark"><BrandMark :size="24" /></span><span>Zelos</span></div>
+          <h1>今天想完成什么？</h1>
+          <div class="home-description">
+            <Transition name="home-description" mode="out-in">
+              <p :key="mode">{{ modeDescription[mode] }}</p>
+            </Transition>
+          </div>
+        </header>
         <div
           class="scene-track"
+          :style="{ '--scene-index': modes.findIndex(item => item.id === mode) }"
           role="tablist"
           aria-label="工作场景"
           @keydown="tabs"
         >
+          <span class="scene-indicator" aria-hidden="true" />
           <button
             v-for="item in modes"
             :key="item.id"
@@ -308,7 +326,173 @@ onBeforeUnmount(() => {
   </section>
 </template>
 <style scoped>
-.scene-track { max-width: 100%; height: auto; min-height: 36px; justify-content: center; }
+.home-page {
+  --home-linen-ink: #576775;
+  isolation: isolate;
+}
+:global(.dark) .home-page {
+  --home-linen-ink: #a8bac8;
+}
+.home-atmosphere {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 500px;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  mask-image: linear-gradient(#000 25%, transparent 100%);
+}
+.home-linen-weave {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--home-linen-ink) 7%, transparent) 3px 4px),
+    repeating-linear-gradient(90deg, transparent 0 4px, color-mix(in srgb, var(--home-linen-ink) 5%, transparent) 4px 5px);
+  mask-image: radial-gradient(ellipse at 50% -15%, #000, transparent 75%);
+}
+.home-page > .reward-pill {
+  z-index: 2;
+  right: 18px;
+  background: color-mix(in srgb, var(--wb-canvas) 82%, transparent);
+  border-color: color-mix(in srgb, var(--wb-line) 75%, transparent);
+  color: var(--wb-secondary);
+  box-shadow: 0 2px 8px #00000004;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.home-page > .reward-pill:hover { background: var(--wb-canvas); border-color: var(--z-border-strong); }
+.home-heading {
+  width: 100%;
+  text-align: center;
+  margin-bottom: 26px;
+  animation: home-arrive 520ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.home-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.4px;
+  color: var(--wb-secondary);
+}
+.home-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--wb-line);
+  border-radius: 13px;
+  background: var(--wb-canvas);
+  box-shadow: 0 4px 12px #203c2d08;
+}
+.home-main .home-heading h1 {
+  margin: 0 0 10px;
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -1px;
+  white-space: normal;
+  text-wrap: balance;
+}
+.home-description { min-height: 24px; }
+.home-description p { margin: 0; font-size: 13px; line-height: 24px; color: var(--wb-tertiary); text-wrap: balance; }
+.home-description-enter-active { transition: opacity 200ms ease, transform 200ms ease; }
+.home-description-leave-active { transition: opacity 100ms ease, transform 100ms ease; }
+.home-description-enter-from { opacity: 0; transform: translateY(5px); }
+.home-description-leave-to { opacity: 0; transform: translateY(-4px); }
+.scene-track {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  width: 348px;
+  max-width: 100%;
+  height: 44px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--wb-panel) 85%, var(--wb-canvas));
+  box-shadow: inset 0 0 0 1px var(--wb-line), 0 4px 12px #00000004;
+}
+.home-main .scene-track { margin-bottom: 32px; animation: home-arrive 520ms 60ms cubic-bezier(.22, 1, .36, 1) both; }
+.scene-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 999px;
+  background: var(--wb-text);
+  box-shadow: 0 2px 6px #00000020;
+  transform: translateX(calc(var(--scene-index) * 100%));
+  transition: transform 320ms cubic-bezier(.22, 1, .36, 1), background 160ms ease;
+  pointer-events: none;
+}
+.scene-track > button {
+  position: relative;
+  z-index: 1;
+  justify-content: center;
+  min-width: 0;
+  height: 36px;
+  gap: 6px;
+  padding: 0 10px;
+  font-weight: 500;
+  transition: background 160ms ease, color 180ms ease, transform 160ms ease;
+}
+.scene-track > button.active {
+  background: transparent;
+  color: var(--wb-canvas);
+  font-weight: 500;
+}
+.scene-track > button :deep(svg) {
+  transition: transform 180ms cubic-bezier(.22, 1, .36, 1);
+}
+@media (hover: hover) {
+  .scene-track > button:not(.active):not(:disabled):hover {
+    background: var(--wb-selected);
+    color: var(--wb-text);
+  }
+  .scene-track > button:not(:disabled):hover :deep(svg) {
+    transform: translateY(-1px) scale(1.08);
+  }
+  .scene-track > button.active:not(:disabled):hover {
+    background: color-mix(in srgb, var(--wb-canvas) 12%, transparent);
+  }
+}
+.scene-track > button:not(:disabled):active { transform: scale(.96); }
+.scene-track > button:focus-visible {
+  outline: 2px solid var(--z-focus-line);
+  outline-offset: 3px;
+}
+.scene-track > button:disabled { cursor: default; opacity: .6; }
+.home-input-area :deep(.scene-suggestions) { margin-bottom: 14px; }
+.home-input-area :deep(.suggestion-chip) {
+  background: var(--wb-canvas);
+  height: 34px;
+  font-size: 12px;
+  gap: 6px;
+  box-shadow: 0 2px 6px #00000003;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+@media (hover: hover) {
+  .home-input-area :deep(.suggestion-chip:not(:disabled):hover) {
+    transform: translateY(-2px);
+    border-color: var(--z-border-strong);
+    background: var(--wb-panel);
+    box-shadow: 0 4px 10px #00000008;
+  }
+}
+@keyframes home-arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .home-heading, .home-main .scene-track { animation: none; }
+  .home-description-enter-active, .home-description-leave-active, .home-input-area :deep(.suggestion-chip), .home-page > .reward-pill { transition: none; }
+  .home-input-area :deep(.suggestion-chip:not(:disabled):hover) { transform: none; }
+  .scene-indicator, .scene-track > button, .scene-track > button :deep(svg) { transition: none; }
+  .scene-track > button:not(:disabled):hover :deep(svg), .scene-track > button:not(:disabled):active { transform: none; }
+}
 .scene-loading {
   display: flex;
   gap: 8px;
@@ -369,19 +553,22 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 .home-container {
-  min-height: 720px;
+  position: relative;
+  z-index: 1;
+  height: auto;
+  min-height: 100%;
 }
 .home-main {
   justify-content: flex-start;
-  padding-top: clamp(88px, 14vh, 150px);
-  padding-bottom: 100px;
+  padding-top: clamp(76px, 11vh, 120px);
+  padding-bottom: 72px;
   height: auto;
   min-height: 100%;
 }
 @media (max-height: 800px) {
   .home-main {
-    padding-top: 66px;
-    padding-bottom: 60px;
+    padding-top: 64px;
+    padding-bottom: 48px;
   }
 }
 @media (max-width: 540px) {
@@ -389,11 +576,16 @@ onBeforeUnmount(() => {
     min-height: 100%;
   }
   .home-main {
-    padding-top: 80px;
+    padding-top: 72px;
     padding-bottom: 45px;
   }
-  .scene-track {
-    margin-bottom: 38px;
+  .home-main .scene-track {
+    margin-bottom: 24px;
   }
+  .home-heading { margin-bottom: 22px; }
+  .home-brand { margin-bottom: 16px; }
+  .home-description { min-height: 48px; padding-inline: 8px; }
+  .home-atmosphere { height: 380px; }
+  .home-page > .reward-pill { right: 12px; }
 }
 </style>

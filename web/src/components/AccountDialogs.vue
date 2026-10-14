@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useZelos } from "@/stores/zelos";
 import { asset } from "@/lib/assets";
-import { post } from "@/lib/api";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import EmailCodeInput from './EmailCodeInput.vue';
 const zelos = useZelos();
 const email = ref(""),
@@ -11,22 +11,17 @@ const email = ref(""),
   error = ref(""),
   register = ref(false);
 const creating = computed(() => zelos.setupRequired || register.value);
-const recovering = ref(false),
-  recoveryCode = ref("");
-const emailCode = ref(''), useRecoveryCode = ref(false);
-const emailRecovery = computed(() => recovering.value && zelos.emailRecoveryAvailable && !useRecoveryCode.value);
-const needsEmailCode = computed(() => emailRecovery.value || (creating.value && !recovering.value && zelos.emailVerificationRequired));
-watch([creating,recovering,useRecoveryCode], () => {error.value='';emailCode.value='';recoveryCode.value='';password.value='';});
+const emailCode = ref(''), passwordVisible = ref(false);
+const needsEmailCode = computed(() => creating.value && zelos.emailVerificationRequired);
+watch(creating, () => { error.value = ''; emailCode.value = ''; password.value = ''; passwordVisible.value = false; });
 watch(
   () => zelos.loginOpen,
   () => {
     error.value = "";
     password.value = "";
     register.value = false;
-    recovering.value = false;
-    recoveryCode.value = "";
     emailCode.value = '';
-    useRecoveryCode.value = false;
+    passwordVisible.value = false;
   },
 );
 const panelTitle = computed(
@@ -41,17 +36,6 @@ async function submit() {
   busy.value = true;
   error.value = "";
   try {
-    if (recovering.value) {
-      await post(emailRecovery.value ? '/auth/email-recover' : '/auth/recover', {
-        email: email.value.trim(),
-        code: emailRecovery.value ? emailCode.value : recoveryCode.value,
-        password: password.value,
-      });
-      recovering.value = false;
-      recoveryCode.value = password.value = "";
-      zelos.notify("密码已重设，请使用新密码登录。");
-      return;
-    }
     await zelos.signIn(
       {
         email: email.value.trim(),
@@ -74,95 +58,95 @@ function settings(section: string) {
 }
 </script>
 <template>
-  <Modal
-    v-model:open="zelos.loginOpen"
-    :title="
-      recovering
-        ? '恢复 Zelos 账号'
-        : creating
-          ? '创建 Zelos 账号'
-          : '登录 Zelos'
-    "
-    class="account-login-dialog"
-  >
-    <form class="account-login-content" @submit.prevent="submit">
-      <div class="account-login-intro">
+  <Dialog v-model:open="zelos.loginOpen">
+    <DialogContent class="wb-modal account-login-dialog" overlay-class="account-login-overlay">
+    <div class="account-login-atmosphere" aria-hidden="true">
+      <span class="account-login-glow account-login-glow-sage" />
+      <span class="account-login-glow account-login-glow-warm" />
+      <svg class="account-login-orbits" viewBox="0 0 360 360" fill="none" focusable="false">
+        <circle class="account-login-orbit-line" cx="180" cy="180" r="72" />
+        <circle class="account-login-orbit-line" cx="180" cy="180" r="114" />
+        <circle class="account-login-orbit-line" cx="180" cy="180" r="158" />
+        <g class="account-login-orbit-inner">
+          <circle class="account-login-orbit-dot" cx="252" cy="180" r="3" />
+          <circle class="account-login-orbit-dot account-login-orbit-dot-faint" cx="108" cy="180" r="2" />
+        </g>
+        <g class="account-login-orbit-outer">
+          <circle class="account-login-orbit-dot" cx="180" cy="66" r="4" />
+          <circle class="account-login-orbit-dot account-login-orbit-dot-faint" cx="180" cy="338" r="2.5" />
+        </g>
+      </svg>
+    </div>
+    <form class="account-login-content" :aria-busy="busy" @submit.prevent="submit">
+      <header class="account-login-intro">
+        <div class="account-login-brand">
+        <span class="account-login-logo-tile">
         <img
           :src="asset('zelos-logo')"
-          alt="Zelos"
+          alt=""
           class="account-dialog-logo"
         />
-        <h2>你的 AI 工作伙伴</h2>
-        <p>
+        </span>
+        <span>Zelos</span>
+        </div>
+        <DialogTitle class="account-login-title">{{ creating ? '创建你的账号' : '欢迎回来' }}</DialogTitle>
+        <DialogDescription class="account-login-description">
           {{
-            recovering
-              ? (emailRecovery ? '验证邮箱，设置新的登录密码' : '使用已保存的恢复码重设密码')
-              : creating
-                ? "创建账号，开启你的工作空间"
-                : "登录后继续你的任务与项目"
+            creating
+              ? "开启你的 Zelos 工作空间"
+              : "登录 Zelos，继续你的任务与项目"
           }}
-        </p>
-      </div>
+        </DialogDescription>
+      </header>
       <div class="account-login-fields">
-        <label class="field-label"
-          >邮箱<Input
+        <label class="field-label" for="zelos-login-email">账号邮箱</label>
+        <Input
+            id="zelos-login-email"
             v-model="email"
             type="email"
             autocomplete="username"
-            placeholder="you@example.com"
+            autocapitalize="none"
+            :spellcheck="false"
+            :disabled="busy"
+            placeholder="请输入账号邮箱"
             required
-        /></label>
-        <EmailCodeInput v-if="needsEmailCode" :key="emailRecovery?'recover':'register'" v-model="emailCode" :email="email" :purpose="emailRecovery?'recover':'register'" :disabled="busy"/>
-        <label v-if="recovering && !emailRecovery" class="field-label"
-          >恢复码<Input
-            v-model="recoveryCode"
-            autocomplete="off"
-            placeholder="之前保存的一次性恢复码"
-            required
-            maxlength="100"
-        /></label>
-        <label class="field-label"
-          >{{ recovering ? "新密码" : "密码"
-          }}<Input
+        />
+        <EmailCodeInput v-if="needsEmailCode" v-model="emailCode" :email="email" purpose="register" :disabled="busy"/>
+        <label class="field-label account-password-label" for="zelos-login-password">密码</label>
+        <div class="account-password-input">
+          <Input
+            id="zelos-login-password"
             v-model="password"
-            type="password"
-            :autocomplete="
-              creating || recovering ? 'new-password' : 'current-password'
-            "
-            :placeholder="creating || recovering ? '至少 10 个字符' : '请输入密码'"
-            :minlength="creating || recovering ? 10 : 1"
+            :type="passwordVisible ? 'text' : 'password'"
+            :autocomplete="creating ? 'new-password' : 'current-password'"
+            :placeholder="creating ? '至少 10 个字符' : '请输入密码'"
+            :minlength="creating ? 10 : 1"
             maxlength="128"
+            :disabled="busy"
             required
-        /></label>
-        <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+          />
+          <button type="button" :aria-label="passwordVisible ? '隐藏密码' : '显示密码'" :aria-pressed="passwordVisible" :disabled="busy" @click="passwordVisible = !passwordVisible">
+            <Icon :name="passwordVisible ? 'EyeOff' : 'Eye'" :size="17" />
+          </button>
+        </div>
+        <p v-if="error" class="form-error account-login-error" role="alert"><Icon name="CircleAlert" :size="15" />{{ error }}</p>
       </div>
       <div class="account-login-actions">
         <Button type="submit" class="account-login-button" :disabled="busy"
           >{{
             busy
-              ? "请稍候…"
-              : recovering
-                ? "重设密码"
-                : creating
-                  ? "创建账号并登录"
-                  : "登录"
-          }}<Icon name="ArrowRight" :size="16"
+              ? (creating ? "正在创建…" : "正在登录…")
+              : creating ? "创建账号并登录" : "登录"
+          }}<Icon :name="busy ? 'LoaderCircle' : 'ArrowRight'" :class="{ 'account-login-spinner': busy }" :size="16"
         /></Button>
         <div
-          v-if="
-            !creating ||
-            (!zelos.setupRequired && (zelos.registrationAllowed))
-          "
+          v-if="!zelos.setupRequired && zelos.registrationAllowed"
           class="account-login-links"
         >
           <button
-            v-if="
-              !recovering &&
-              !zelos.setupRequired &&
-              (zelos.registrationAllowed)
-            "
             type="button"
             class="text-link"
+            :disabled="busy"
             @click="register = !register"
           >
             {{
@@ -171,34 +155,12 @@ function settings(section: string) {
                 : "创建新账号"
             }}
           </button>
-          <button
-            v-if="!creating"
-            type="button"
-            class="text-link"
-            @click="
-              recovering = !recovering;
-              password = '';
-              recoveryCode = '';
-              error = '';
-            "
-          >
-            {{ recovering ? "返回登录" : "忘记密码" }}
-          </button>
-          <button v-if="recovering && zelos.emailRecoveryAvailable" type="button" class="text-link" @click="useRecoveryCode=!useRecoveryCode">{{useRecoveryCode?'使用邮箱验证':'使用恢复码'}}</button>
         </div>
       </div>
-      <div class="account-login-notes">
-        <p v-if="recovering && !emailRecovery" class="account-service-note">
-          使用恢复码后，所有旧登录会话会退出。恢复码需提前在设置 →
-          安全中心生成并保存。
-        </p>
-        <p v-else-if="emailRecovery" class="account-service-note">旧账号如未验证邮箱，可使用恢复码，或登录后在安全中心验证。</p>
-        <p class="account-service-note">
-          任务、项目和文件保存在 Zelos 服务端。
-        </p>
-      </div>
+      <p v-if="!creating && !zelos.registrationAllowed" class="account-login-note">使用已配置的内置账号登录</p>
     </form>
-  </Modal>
+    </DialogContent>
+  </Dialog>
   <Modal
     v-model:open="zelos.logoutOpen"
     title="退出登录"

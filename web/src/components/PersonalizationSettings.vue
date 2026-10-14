@@ -20,7 +20,7 @@ const selected = computed(() => styles.find(style => style.id === zelos.settings
     <section class="process-display-panel" aria-label="过程展示设置">
       <div class="reply-style-row">
         <span class="reply-style-icon"><Icon name="ListFilter" :size="18" /></span>
-        <div class="reply-style-copy"><label for="personalization-process-display">过程展示</label><p id="process-display-description">{{ zelos.settings.processDisplay === 'detailed' ? '显示思考入口与完整执行步骤。' : '保留关键进度，合并工具记录，详情按需展开。' }}</p></div>
+        <div class="reply-style-copy"><label for="personalization-process-display">过程展示</label><p id="process-display-description">{{ zelos.settings.processDisplay === 'detailed' ? '按顺序逐条显示思考和工具，内容默认折叠。' : '合并相邻的思考和工具为进度摘要，内容默认折叠。' }}</p></div>
         <AppSelect id="personalization-process-display" v-model="zelos.settings.processDisplay" class="reply-style-select" :options="[{value:'concise',label:'简洁'},{value:'detailed',label:'详细'}]" :disabled="!zelos.authenticated" aria-label="过程展示" aria-describedby="process-display-description" />
       </div>
     </section>

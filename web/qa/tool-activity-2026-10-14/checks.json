@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "colors": {
+    "body": "rgb(36, 38, 42)",
+    "title": "rgb(114, 118, 125)",
+    "code": "rgb(83, 86, 92)",
+    "header": "rgba(0, 0, 0, 0)",
+    "detail": "rgba(0, 0, 0, 0)",
+    "output": "rgb(247, 247, 247)",
+    "outputBorder": "0px"
+  },
+  "errors": [],
+  "checks": [
+    "semantic summaries",
+    "inline commands, file paths and queries",
+    "exact command copying",
+    "adjacent Markdown path markers",
+    "internal output labels and controls",
+    "neutral borderless output",
+    "file diff line numbers",
+    "collapse files",
+    "wrap lines",
+    "result tab",
+    "open file",
+    "full record dialog",
+    "light/dark",
+    "390px overflow"
+  ]
+}

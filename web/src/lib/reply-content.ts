@@ -1,5 +1,6 @@
 import { activeFrameBlock, frameTool, type TimelineEntry, type MessageFrame } from './message-frames.ts';
 import type { AgentToolView } from './agent-types.ts';
+export { isFileOperation, toolActivitySummary } from './tool-activity.ts';
 export type ReplySegment = { key: string; tools?: AgentToolView[]; frame?: MessageFrame; text?: string; notice?: boolean; custom?: string };
 export type ActivitySegment = ReplySegment & { reasoning?: MessageFrame[]; activity?: boolean; items?: ReplySegment[] };
 

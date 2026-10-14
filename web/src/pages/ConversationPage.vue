@@ -682,15 +682,22 @@ onBeforeUnmount(() => {
                 @replay="replayMessage"
               >
                 <WorkingFiles v-if="message.role === 'assistant' && (!delivering || active)" :files="deliveries.get(id)?.workingFiles.length || 0" :changes="deliveries.get(id)?.changes || 0" :preview="deliveries.get(id)?.projectPreview" @files="artifactPanel?.overview('overview')" @changes="artifactPanel?.overview('changes')" @preview="artifactPanel?.project()" />
-                <ArtifactCards v-else-if="message.role === 'assistant'" :files="deliveries.get(id)?.files || []" :changes="deliveries.get(id)?.changes || 0" :project-preview="deliveries.get(id)?.projectPreview" @project="artifactPanel?.project()" @open="artifacts.open(task.id, $event)" @share="shareFile = $event" @overview="artifactPanel?.overview('overview')" @changes="artifactPanel?.overview('changes')" />
+                <ArtifactCards v-else-if="message.role === 'assistant'" :files="deliveries.get(id)?.files || []" :project-preview="deliveries.get(id)?.projectPreview" @project="artifactPanel?.project()" @open="artifacts.open(task.id, $event)" @share="shareFile = $event" />
                 <AgentRunDetails
-                  v-if="executions.responses.has(id)"
+                  v-if="message.role === 'assistant'"
                   :task-id="task.readOnly?undefined:task.id"
-                  :execution="executions.responses.get(id)!"
+                  :execution="executions.responses.get(id)"
                   :running="running && executions.responses.get(id)?.timing === timings.current && executions.responses.get(id)?.state?.runId === task.agent_state?.runId"
                   :queued="task.status === 'queued'"
                   @open-file="openReviewFile"
-                />
+                >
+                  <template v-if="delivering && !active" #actions>
+                    <div v-if="deliveries.get(id)?.files.length || deliveries.get(id)?.changes" class="artifact-delivery-links">
+                      <button v-if="deliveries.get(id)?.files.length" @click="artifactPanel?.overview('overview')"><Icon name="Files" :size="14" />查看所有产物<span>{{ deliveries.get(id)!.files.length }}</span><Icon name="ChevronRight" :size="13" /></button>
+                      <button v-if="deliveries.get(id)?.changes" @click="artifactPanel?.overview('changes')"><Icon name="GitBranch" :size="14" />查看所有变更<span>{{ deliveries.get(id)!.changes }}</span><Icon name="ChevronRight" :size="13" /></button>
+                    </div>
+                  </template>
+                </AgentRunDetails>
               </ConversationMessage>
             </template>
             <div

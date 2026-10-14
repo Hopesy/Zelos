@@ -128,9 +128,21 @@ export function applyArtifactEvent(
   }
   if ((['message_frame','message_patch'].includes(event.type) && event.data.runId === state.runId) || (event.type === 'state' && event.data.status === 'completed')) state.deliveryReady = true;
   if (event.type === "workspace_preview") {
-    state.projectAvailable = true;
-    const key = 'project:' + (event.data.runId || state.runId || 'legacy');
-    if (!state.presentedRuns.includes(key)) state.presentedRuns.push(key);
+    // A successful start is an explicit request to show the website now,
+    // independent of final-answer delivery and earlier manual panel actions.
+    // Stop events and history replay must never open the panel.
+    state.projectAvailable = event.data.running !== false;
+    if (state.projectAvailable) {
+      const previewRun = event.data.runId || state.runId || 'legacy';
+      const key = 'project:' + previewRun;
+      const presentation = `preview:${previewRun}:${event.data.previewId || event.data.port || 'workspace'}`;
+      const first = !state.presentedRuns.includes(presentation);
+      if (!state.presentedRuns.includes(key)) state.presentedRuns.push(key);
+      if (first) state.presentedRuns.push(presentation);
+      // Final delivery must not reopen a preview the reader has since closed.
+      if (!state.presentedRuns.includes(previewRun)) state.presentedRuns.push(previewRun);
+      if (live && first) openProject(state, false);
+    }
   }
   if (event.type === "artifact") {
     const file = event.data as StoredFile;
@@ -152,7 +164,7 @@ export function applyArtifactEvent(
   const runId = state.runId || 'legacy';
   if (live && state.deliveryReady && !state.presentedRuns.includes(runId)) {
     const file = state.pendingFileIds.map(id => state.files.find(file => file.id === id && !isReviewFile(file))).find(Boolean);
-    const project = state.presentedRuns.includes('project:' + runId);
+    const project = state.projectAvailable && state.presentedRuns.includes('project:' + runId);
     if (!file && !project) return;
     state.presentedRuns.push(runId);
     if (state.manualRun === state.runId || state.pinned) return;
@@ -167,5 +179,6 @@ export function openProject(state: ArtifactSession, manual = true) {
   if (!state.tabs.some(tab => tab.key === key)) state.tabs.push({ key, kind: 'project', title: '网站预览' });
   state.active = key;
   state.open = true;
-  if (manual) { state.manualRun = state.runId; state.section = 'artifacts'; }
+  state.section = 'artifacts';
+  if (manual) state.manualRun = state.runId;
 }

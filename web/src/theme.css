@@ -10,6 +10,17 @@
   --wb-secondary: rgba(0, 0, 0, 0.7);
   --wb-tertiary: rgba(0, 0, 0, 0.5);
   --wb-disabled: rgba(0, 0, 0, 0.3);
+  --tool-summary: #72767d;
+  --tool-muted: #767676;
+  --tool-header-bg: #f3f3f3;
+  --tool-code-bg: #f7f7f7;
+  --tool-code-text: #53565c;
+  --tool-border: #e7e7e7;
+  --tool-gutter: #00000003;
+  --tool-add-bg: #e6f4ec;
+  --tool-add-text: #23633e;
+  --tool-remove-bg: #fcebec;
+  --tool-remove-text: #a13743;
   --wb-input: #fff;
   --wb-primary: #1a1a1a;
   --wb-on-primary: #fff;
@@ -52,6 +63,17 @@
   --wb-secondary: rgba(255, 255, 255, 0.7);
   --wb-tertiary: rgba(255, 255, 255, 0.5);
   --wb-disabled: rgba(255, 255, 255, 0.3);
+  --tool-summary: #a0a3a8;
+  --tool-muted: #92959a;
+  --tool-header-bg: #252629;
+  --tool-code-bg: #202123;
+  --tool-code-text: #c7c9cd;
+  --tool-border: #34363a;
+  --tool-gutter: #ffffff03;
+  --tool-add-bg: #203c30;
+  --tool-add-text: #a3dfb9;
+  --tool-remove-bg: #432931;
+  --tool-remove-text: #f2b0b8;
   --wb-input: #25262a;
   --wb-primary: #f5f5f5;
   --wb-on-primary: #1a1a1a;
@@ -483,9 +505,8 @@ select:focus-visible {
 }
 .toast-message {
   position: fixed;
-  top: 48px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(48px + env(safe-area-inset-top, 0px));
+  right: max(20px, env(safe-area-inset-right, 0px));
   z-index: 100;
   display: flex;
   align-items: center;
@@ -495,10 +516,13 @@ select:focus-visible {
   border: 1px solid var(--wb-line);
   border-radius: 10px;
   box-shadow: var(--wb-shadow);
-  max-width: calc(100vw - 32px);
+  max-width: min(420px, calc(100vw - 40px - env(safe-area-inset-right, 0px) - env(safe-area-inset-left, 0px)));
+  overflow-wrap: anywhere;
 }
+.standalone:not(.desktop) .toast-message { top: calc(20px + env(safe-area-inset-top, 0px)); }
 .toast-message svg {
   color: var(--wb-brand);
+  flex-shrink: 0;
 }
 .toast-message.toast-error svg { color: var(--destructive); }
 .toast-message.toast-info svg { color: var(--wb-secondary); }
@@ -506,12 +530,16 @@ select:focus-visible {
 .toast-leave-active {
   transition:
     opacity 0.15s,
-    top 0.15s;
+    transform 0.15s;
 }
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  top: 40px;
+  transform: translate(8px, -4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter-active, .toast-leave-active { transition: none; }
+  .toast-enter-from, .toast-leave-to { transform: none; }
 }
 /* Window shell and navigation */
 .app-shell {

@@ -9,7 +9,7 @@ import ResponseProgress from './ResponseProgress.vue';
 import { extensionDisplayKey } from '@/lib/extension-presentation';
 import type { TimelineEntry } from '@/lib/message-frames';
 import type { AgentToolView } from '@/lib/agent-types';
-const props = defineProps<{ parts: TimelineEntry[]; tools: Map<string, AgentToolView>; running?: boolean; live?: boolean; label?: string; hideThinking?: boolean; attentionOnly?: boolean; excludeAttention?: boolean }>();
+const props = defineProps<{ parts: TimelineEntry[]; tools: Map<string, AgentToolView>; running?: boolean; live?: boolean; label?: string; detailed?: boolean; attentionOnly?: boolean; excludeAttention?: boolean }>();
 const segments = computed(() => activitySegments(props.parts, props.tools, { attentionOnly: props.attentionOnly, excludeAttention: props.excludeAttention }));
 const display = inject(extensionDisplayKey, undefined);
 const liveActivity = computed(() => !!props.live && display?.value.workingVisible !== false);
@@ -18,7 +18,7 @@ const liveActivity = computed(() => !!props.live && display?.value.workingVisibl
   <div class="reply-content">
     <div v-for="(segment, index) in segments" :key="segment.key" :data-reply-item="segment.key">
       <template v-if="attentionOnly && segment.tools"><ToolExecutionRow v-for="tool in segment.tools" :key="tool.id" :tool="tool" :running="!!running" /></template>
-      <ToolGroup v-else-if="segment.activity" :group-id="segment.key" :tools="segment.tools || []" :items="segment.items" :reasoning="segment.reasoning" :tool-map="tools" :detailed="!hideThinking" :running="!!running" :active="liveActivity && index === segments.length - 1" :label="label" />
+      <ToolGroup v-else-if="segment.activity" :group-id="segment.key" :tools="segment.tools || []" :items="segment.items" :reasoning="segment.reasoning" :tool-map="tools" :detailed="detailed" :running="!!running" :active="liveActivity && index === segments.length - 1" :label="label" />
       <aside v-else-if="segment.custom" class="reply-notice"><small>{{ segment.custom }}</small>
         <template v-if="segment.frame?.card"><pre class="portable-card">{{ segment.frame.card.text }}</pre><details v-if="segment.frame.card.expanded && segment.frame.card.expanded !== segment.frame.card.text"><summary>展开详情</summary><pre class="portable-card">{{segment.frame.card.expanded}}</pre></details></template>
         <MessageBlocks v-if="segment.frame" :frame="segment.frame.card?{...segment.frame,blocks:segment.frame.blocks.filter(block=>block.type==='image')}:segment.frame" :running="running" :tools="tools" :show-notice="false" />

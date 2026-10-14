@@ -58,7 +58,7 @@ export function useConversationScroll(viewport: Ref<HTMLElement | null>, content
   function onClick(event: MouseEvent) {
     // Run in capture phase, before <details> or a tool row changes its height.
     // Inspecting an earlier part of a reply is an explicit reading action.
-    const disclosure = (event.target as Element)?.closest?.<HTMLElement>('summary, button[aria-expanded], .process-display-toggle');
+    const disclosure = (event.target as Element)?.closest?.<HTMLElement>('summary, button[aria-expanded]');
     if (disclosure) {
       following = false;
       remember(disclosure);
