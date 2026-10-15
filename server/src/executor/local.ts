@@ -385,13 +385,17 @@ export class LocalExecutor {
       return { path: relativePath(path), name: basename(path), size: buffer.length, hash: sha(buffer) };
     };
     if (call.tool === "office_preview") {
-      if (typeof args.path !== "string" || args.path.length > 240 || !/^[a-f0-9]{64}$/.test(args.hash) || !Number.isInteger(args.page) || args.page < 1 || args.page > 200) throw Error("文档预览参数无效");
+      const mode = args.mode ?? 'page';
+      if (typeof args.path !== "string" || args.path.length > 240 || !/^[a-f0-9]{64}$/.test(args.hash) || !['page','pdf','workbook'].includes(mode) || (mode === 'page' && (!Number.isInteger(args.page) || args.page < 1 || args.page > 200))) throw Error("文档预览参数无效");
       // Preview the registered revision, including an old snapshot after the
       // working file changes or disappears. Never publish preview PNGs as files.
       const path = await this.path(grant, args.path, true);
       const source = await snapshots.get(grant.id, root, relativePath(path), args.hash) ?? await bytes(path);
       if (source.length > 20 * 1024 * 1024 || sha(source) !== args.hash) throw Error("所选成果版本不可用，请重新登记文件");
-      const result = await renderOfficePage(this.office, this.documents, { bytes: source, name: basename(path) }, args.page, signal, `preview:${grant.id}`);
+      const input = { bytes: source, name: basename(path) };
+      const result = mode === 'pdf' ? { pdf:(await this.office.convert(input,'pdf',signal,`preview:${grant.id}`)).toString('base64'),contentHash:args.hash }
+        : mode === 'workbook' ? { ...(await this.documents.execute('preview_spreadsheet',{},signal,input)),contentHash:args.hash }
+          : await renderOfficePage(this.office, this.documents, input, args.page, signal, `preview:${grant.id}`);
       if (!this.validGrant(grant)) throw Error("本机目录授权已撤销");
       signal.throwIfAborted();
       return result;

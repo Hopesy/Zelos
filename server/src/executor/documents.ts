@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { extname, join } from "node:path";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { DocumentContent } from "../documents.js";
+import type { OfficeWorkbook } from '../office-workbook.js';
 
 type Source = { bytes: Buffer; name: string };
 export type RenderedDocument = { totalPages: number; pages: { page: number; bytes: Uint8Array; width: number; height: number }[] };
@@ -12,7 +13,7 @@ export class LocalDocuments {
   private cache = new Map<string, DocumentContent>();
   constructor(private stateDir: string) {}
 
-  async execute(tool: string, args: any, signal: AbortSignal, source?: Source): Promise<{ document?: DocumentContent; bytes?: Buffer; rendered?: RenderedDocument }> {
+  async execute(tool: string, args: any, signal: AbortSignal, source?: Source): Promise<{ document?: DocumentContent; bytes?: Buffer; rendered?: RenderedDocument; workbook?: OfficeWorkbook }> {
     signal.throwIfAborted();
     const key = source && ["read_file", "search_file", "ocr_file"].includes(tool) ? JSON.stringify([tool === "ocr_file" ? "ocr" : "extract", args.language || "chi_sim", extname(source.name).toLowerCase(), createHash("sha256").update(source.bytes).digest("hex")]) : undefined;
     if (key && this.cache.has(key)) {

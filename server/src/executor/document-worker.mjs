@@ -8,6 +8,10 @@ try {
   if (tool === "inspect_office") {
     const { inspectOffice } = await import("./office-inspect.mjs");
     await inspectOffice(path, name.split('.').pop().toLowerCase()); result = {};
+  } else if (tool === 'preview_spreadsheet') {
+    if (!/\.xlsx$/i.test(name)) throw Error('表格视图目前支持 XLSX 文件');
+    const { readOfficeWorkbook } = await import('../office-workbook.js');
+    result = { workbook: await readOfficeWorkbook(path) };
   } else if (tool === "render_pdf") {
     const { renderPdf } = await import("./pdf-render.mjs");
     result = { rendered: await renderPdf(path, args.pages) };

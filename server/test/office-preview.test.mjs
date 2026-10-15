@@ -74,11 +74,14 @@ test('Office previews preserve file versions and permission boundaries through r
       const receiptsBefore=await readdir(join(state,'receipts')), callsBefore=Number((await db.one('SELECT count(*) AS n FROM execution_calls')).n), filesBefore=(await files.list(owner.id)).length;
       const a=valid(result(await api(`/files/${first.id}/layout`))), b=valid(result(await api(`/files/${second.id}/layout`)));
       assert.equal(a.renderer,'device');assert.equal(a.contentHash,sha(saved.docx.bytes));assert.equal(b.contentHash,sha(newBytes));assert.notEqual(a.image,b.image);
+      const firstPdf=await api(`/files/${first.id}/preview-pdf`),secondPdf=await api(`/files/${second.id}/preview-pdf`);
+      for(const response of [firstPdf,secondPdf]){assert.equal(response.statusCode,200,response.body);assert.equal(response.rawPayload.subarray(0,5).toString(),'%PDF-');}
+      assert.notDeepEqual(firstPdf.rawPayload,secondPdf.rawPayload);
       assert.equal((await files.list(owner.id)).length,filesBefore);assert.deepEqual(await readdir(join(root)),[]);
       assert.deepEqual(await readdir(join(state,'receipts')),receiptsBefore);assert.equal(Number((await db.one('SELECT count(*) AS n FROM execution_calls')).n),callsBefore);
       assert.deepEqual(await readdir(join(dir,'data','local-previews')).catch(()=>[]),[]);
-      devices.sockets.get(device.id).terminate(); await delay(50);assert.equal((await api(`/files/${first.id}/layout`)).statusCode,503);
-      await devices.revokeWorkspace(owner.id,device.id,workspace.id);assert.equal((await api(`/files/${first.id}/layout`)).statusCode,404);
+      devices.sockets.get(device.id).terminate(); await delay(50);assert.equal((await api(`/files/${first.id}/layout`)).statusCode,503);assert.equal((await api(`/files/${first.id}/preview-pdf`)).statusCode,503);
+      await devices.revokeWorkspace(owner.id,device.id,workspace.id);assert.equal((await api(`/files/${first.id}/layout`)).statusCode,404);assert.equal((await api(`/files/${first.id}/preview-pdf`)).statusCode,404);
     });
     await t.test('cancellation aborts the active renderer and cannot cache an unfinished result',async()=>{
       const file=await files.put(owner.id,'cancel.docx',saved.docx.bytes), original=previews.office.convert;

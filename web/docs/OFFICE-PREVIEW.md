@@ -1,38 +1,71 @@
-# Office 成果版式预览
+# Office 只读预览
 
-成果侧栏、资料库文件弹窗和分享页面共用 `OfficePreview`。打开 DOCX/XLSX/PPTX/ODT/ODS/ODP 默认进入版式模式，逐页显示 LibreOffice 转换后的实际页面；可切换提取文本、翻页、输入页码和缩放。PPT 默认适合页面，Word/Excel 默认适合宽度；成果栏保留原有全屏、下载、分享和文件位置操作。
+成果侧栏、资料库文件弹窗和分享页面共用 `OfficePreview`。预览不编辑、覆盖或重新保存原始 Office 文件，也不会生成额外成果或会话工具消息。原有全屏、下载、分享和文件位置操作继续由外层面板提供。
 
-Excel 显示打印分页，不是可编辑的单元格网格。LibreOffice 的字体和分页可能与 Microsoft Office 不同；不支持旧 DOC/XLS/PPT、加密文档、宏或需加载外部资源的文档。提取文本沿用原有格式支持，ODF 版式可用不代表 ODF 文本提取也支持。
+| 格式 | 默认视图 | 能力 |
+|---|---|---|
+| DOCX / ODT | 文档 | LibreOffice 转成 PDF，PDF.js 连续滚动、缩放、选字复制、全文搜索、页码跳转、可展开缩略图 |
+| PPTX / ODP | 幻灯片 | PDF 页面与缩略图导航，适合页面、缩放、左右方向键翻页、文字搜索 |
+| XLSX | 表格 | 虚拟滚动、工作表切换、合并单元格、基本格式、当前表搜索、公式栏、选区复制；可切换打印预览 |
+| ODS | 打印预览 | PDF 打印分页，不提供结构化网格 |
+
+表格通过点击选择单元格，Shift + 点击或 Shift + 方向键扩展矩形选区，复制按钮或 Ctrl/Cmd + C 复制 TSV。公式显示工作簿中已保存的结果，缺少结果时显示 `—` 并提示；预览不重新计算公式。图表、图片和复杂打印排版通过打印预览查看。隐藏工作表保留名称与「隐藏表」标记。
+
+文字文档默认适合宽度，幻灯片默认适合页面。PDF.js、worker、CMap、标准字体和 WASM 均随前端部署，不使用外部 Office 在线查看服务。阅读组件按需加载，不执行文档中的脚本、批注动作或表单操作。不能展示 PPT 动画与视频；LibreOffice 的字体与分页可能和 Microsoft Office 有差异。
+
+文本视图继续使用原有提取能力；ODF 可做版式预览不代表支持 ODF 文本提取。旧 DOC/XLS/PPT、加密、宏或包含需加载外部资源的文档不在支持范围内。加载失败时提供重试、文本、打印预览（表格）和原文件下载入口。
 
 ## 执行位置
 
-| 文件来源 | 版式渲染位置 |
+| 文件来源 | 处理方式 |
 |---|---|
-| 本机授权目录的成果 | 服务端通过设备通道发送文件相对路径、版本哈希和页码；本机执行器读取对应快照并转换，仅返回所选 PNG 页面 |
-| 桌面内置服务中的文件 | 复用设置中安装的本机 LibreOffice，桌面主进程为内置服务配置固定引擎目录 |
-| 云端文件或已发布分享快照 | 默认使用已有隔离运行容器；可由部署者显式设置 `ZELOS_OFFICE_ROOT` 使用服务所在机器的引擎 |
+| 本机授权目录的成果 | 服务端通过设备通道发送相对路径、版本哈希及模式；本机执行器读取已登记快照，返回派生 PDF 或结构化工作表数据 |
+| 桌面内置服务中的文件 | PDF 使用设置中安装的本机 LibreOffice；表格由有资源限制的解析工作线程读取 |
+| 云端文件或已发布分享快照 | PDF 默认使用已有隔离运行容器；表格使用服务端解析工作线程 |
 
-本机原文件不会因版式预览上传云端。切换到文本、下载或分享仍沿用原来的显式文件传输行为。预览不要求额外部署预览服务或调用模型。云端容器需构建当前 `sandbox/runner.mjs` 对应的镜像；ODF 支持需要更新镜像。
+本机原始 Office 文件不因默认预览上传到云端，但派生 PDF 或工作表内容会经已有设备连接传回服务端和浏览器。文本、下载和分享仍沿用原来的文件传输行为。预览不调用模型，也不要求部署额外编辑器服务。
 
-`ZELOS_OFFICE_ROOT` 指向包含 `program/soffice.com`（Windows）或 `program/soffice` 的引擎目录，系统已安装的 LibreOffice 也会按原规则查找。桌面端自动填写此值，安装引擎后可直接重试。云端设置该值会选择宿主机进程执行；不设置时保持已有 Docker 隔离路径。
+`ZELOS_OFFICE_ROOT` 指向包含 `program/soffice.com`（Windows）或 `program/soffice` 的引擎目录。桌面端自动设置应用专属引擎路径，也能找到系统安装的 LibreOffice；在「设置 → 通用 → 本机文档引擎」安装后可重试。安装仅解压到 Zelos 数据目录，不改变 Office 文件关联。XLSX 表格视图无需 LibreOffice；打印预览需要。云端显式设置此变量时使用宿主引擎，不设置时使用现有 Docker 隔离路径。
 
-## 版本、授权和资源
+更新后端与桌面执行器后，新 `office_preview` 的 `pdf` / `workbook` 模式才可用于本机文件；旧执行器会收到清晰的升级提示，不会静默上传原文件。
 
-- 依据成果 ID 和内容哈希读取原版本；本机原稿变更或删除后可继续读取已保存的历史快照，绝不拿最新原稿冒充旧版本。
-- 本机设备离线、目录或设备授权撤销会拒绝预览，不回退到服务端读取目录。归档/回收站空间的历史预览仍遵循既有授权。
-- 每次请求检查文件访问权限或分享有效期；转换结束再次检查。分享快照使用独立内容，不依赖原设备在线；撤销/过期后缓存不能继续提供页面。
-- 输入上限 20 MiB；压缩文档先做现有格式、条目、宏和外部资源检查。每次请求一页，页码 1–200，返回完整总页数；超过 200 页明确提示下载查看全文。
-- 页面最长边 1568 像素、PNG 最多 12 MiB。服务最多同时处理 4 个请求；云端容器仍遵循自身 2 个并发上限。
-- 本机版式读取通过设备队列执行，可取消，不写执行回执或 `.zelos-review` 成果，也不改变工作目录文件。页面切换、关闭预览或账号切换会取消旧请求，并阻止迟到结果覆盖当前文件。
-- 复用引擎原有 PDF 内存缓存（最多 4 份/40 MiB）。服务端云端页面缓存最多 40 页/64 MiB Base64 文本、10 分钟有效，仅驻留内存；所有命中仍检查源文件与访问权限。
-- 请求上限 120 秒，原生 Office 子进程上限 90 秒；取消终止本次独立配置目录的进程树并清理临时文件，不关闭用户已有 Office 窗口。
+## 版本、权限与资源限制
+
+- 按成果 ID 和内容哈希读取已保存版本。工作目录原稿变化或被删除后，仍可读取历史快照。
+- 每次请求检查文件访问或分享有效期，转换完成后再次检查。分享撤销、过期、文件删除、目录撤权或设备离线后不再提供相应预览；缓存不能绕过检查。
+- Office 输入与转换后的 PDF 各不超过 20 MiB。解析前进行现有 ZIP、条目、宏和外部资源检查。
+- 表格最多 30 个工作表、每表 10,000 行 / 200 列、共 100,000 个单元格；累计文本约 100 万字符，单元格文字或公式最多 8,000 字符，结构化响应不超过 12 MiB。截断时显示提示，完整内容仍可下载查看。
+- 表格解析工作线程上限 30 秒、老生代内存 384 MiB；取消会终止线程。服务最多同时处理 4 个预览请求，云端转换仍遵守运行容器并发限制。
+- 请求上限 120 秒，原生 LibreOffice 子进程上限 90 秒。取消仅终止本次独立配置目录的进程树并清理临时文件，不关闭用户已有 Office 窗口。
+- 服务端 PDF / 工作表缓存最多 8 份、64 MiB、10 分钟，仅驻留内存，按文件或分享范围、ID、内容哈希和模式区分。原生引擎另保留原有最多 4 份 / 40 MiB PDF 内存缓存。
+- 文件、预览模式、账号切换或关闭预览会取消旧请求；迟到结果不能覆盖当前内容。前端按可见范围渲染表格与 PDF 页面，缩略图延迟绘制。
+- 本机预览不写执行回执或 `.zelos-review` 成果，原工作目录不被修改。
 
 ## 接口与组件
 
-`GET /api/files/:id/layout?page=1` 要求登录且拥有文件读取权限；`GET /api/shared/:token/layout?page=1` 检查公开分享令牌。两者返回所选页码、总页数、尺寸、Base64 PNG、内容哈希和渲染位置，响应禁止 HTTP 缓存。
+| 接口 | 返回值 |
+|---|---|
+| `GET /api/files/:id/preview-pdf` | 需要原文件读取权限的 PDF 字节 |
+| `GET /api/shared/:token/preview-pdf` | 有效分享快照对应的 PDF 字节 |
+| `GET /api/files/:id/workbook` | 需要原文件读取权限的 XLSX 工作表 JSON |
+| `GET /api/shared/:token/workbook` | 有效分享快照对应的 XLSX 工作表 JSON |
 
-`OfficePreviews` 负责访问检查、执行路由、并发、取消和有界缓存；本机内部 `office_preview` 调用复用 `LocalOffice`、`LocalDocuments` 和 `LocalSnapshots`。该内部读取不是新增的 Agent 工具，不会让预览动作形成会话工具消息。
+新接口均设置 `Cache-Control: no-store`、`Referrer-Policy: no-referrer` 和 `X-Content-Type-Options: nosniff`。原 `/layout?page=1` PNG 接口继续保留兼容，仍遵守 1–200 页与原页面缓存限制；新的 PDF 阅读器不受这个 PNG 页码范围限制。
 
-`OfficePreview.vue` 共用版式/文本界面；`createPreviewRequest` 管理取消和迟到结果。主成果面板与 `DocumentDialog` 不再先提取 Office 正文后才显示版式，避免默认上传本机原文件。
+`OfficePreviews` 负责权限、路由、取消和有界缓存；本机内部 `office_preview` 调用复用 `LocalOffice`、`LocalDocuments`、`LocalSnapshots`。`office-workbook.ts` 定义有界只读工作簿格式。前端由 `OfficePreview.vue` 协调 `PdfReader.vue`、`PdfThumbnail.vue`、`SpreadsheetPreview.vue`，`createPreviewRequest` 管理请求生命周期。
 
-验证步骤、截图和真实引擎验收范围见 [本轮验收记录](../qa/office-preview-2026-09-28/README.md)。
+## 验证
+
+```powershell
+npm --prefix server run build
+npm --prefix web run build
+node --test server/test/office-reader.test.mjs
+$env:ZELOS_TEST_OFFICE_ROOT = "$env:USERPROFILE\.zelos\office-engine\26.2.6"
+node --test server/test/office-preview.test.mjs
+node --test web/tests/preview-request.test.mjs web/tests/office-workbook.test.mjs
+node web/tests/office-reader-ui.mjs --production
+```
+
+`office-reader.test.mjs` 使用真实隔离 LibreOffice 转换，需 Docker 和现有 `zelos-runtime` 镜像。`office-preview.test.mjs` 的原生引擎部分在没有引擎时跳过，验证时应明确设置引擎目录。测试数据库、账号与文件均位于隔离临时目录。
+
+UI 验收使用正式构建的实际组件与真实后端，检查 Word 搜索及选字、PPT 缩略图和翻页、3,000 行 XLSX 的格式/公式/虚拟滚动/选区复制数据、移动端深色布局、损坏文件及快速切换。离屏 UI 测试拦截剪贴板写入边界，不修改用户剪贴板。截图生成到忽略目录 `web/.qa/office-reader/`。

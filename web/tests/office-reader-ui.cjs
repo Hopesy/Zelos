@@ -1,0 +1,43 @@
+const {app,BrowserWindow}=require('electron');
+const {mkdirSync,writeFileSync}=require('node:fs');
+const {join}=require('node:path');
+const assert=require('node:assert/strict');
+const output=join(__dirname,'../.qa/office-reader');mkdirSync(output,{recursive:true});
+app.setPath('userData',join(__dirname,'../../desktop/.qa/office-reader'));app.disableHardwareAcceleration();
+app.whenReady().then(async()=>{
+ const win=new BrowserWindow({width:1100,height:850,show:false,webPreferences:{offscreen:true,sandbox:true,contextIsolation:true,backgroundThrottling:false}}),errors=[];
+ win.webContents.on('console-message',e=>{if(e.level==='error'&&!/400 \(Bad Request\)/.test(e.message))errors.push(e.message);});
+ const evaluate=code=>win.webContents.executeJavaScript(code),delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const wait=async code=>{for(let i=0;i<600;i++){if(await evaluate('Boolean('+code+')'))return;await delay(100);}throw Error('Timed out: '+code+'\n'+await evaluate('document.body.innerText'));};
+ const click=selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').click();void 0');
+ const type=(selector,text)=>evaluate('{const input=document.querySelector('+JSON.stringify(selector)+');input.value='+JSON.stringify(text)+';input.dispatchEvent(new Event("input",{bubbles:true}));}void 0');
+ const shot=async name=>{await delay(200);writeFileSync(join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ await win.loadURL(process.argv[2]);
+ await wait('document.querySelector(".pdfViewer canvas") && document.querySelector(".textLayer span")');
+ await shot('word');assert.ok(await evaluate('[...document.querySelectorAll(".textLayer span")].some(e=>e.textContent.includes("项目"))'));
+ await type('.pdf-search input','项目');await wait('document.querySelector(".pdf-search>span")?.textContent.split("/")[1]>0');
+ await evaluate('const selection=getSelection();const range=document.createRange();range.selectNodeContents(document.querySelector(".textLayer"));selection.removeAllRanges();selection.addRange(range);void 0');
+ assert.ok((await evaluate('getSelection().toString()')).length>10);
+ await click('[data-file="pptx"]');await wait('document.querySelectorAll(".pdf-thumbnail").length===3 && document.querySelector(".pdfViewer canvas")');
+ await click('[aria-label="下一页"]');await wait('document.querySelector(".pdf-pagination input").value==="2"');await shot('slides');
+ await click('[data-file="xlsx"]');await wait('document.querySelector(".sheet-cell")');
+ assert.ok(await evaluate('document.querySelectorAll(".sheet-cell").length<500'));
+ assert.equal(await evaluate('document.querySelectorAll("[contenteditable=true]").length'),0);
+ await shot('spreadsheet');
+ await click('[aria-rowindex="3"][aria-colindex="3"]');assert.equal(await evaluate('document.querySelector(".formula-value").textContent'),'=25+12.5');
+ // Capture the clipboard boundary without changing the user's clipboard or
+ // requiring a focused native window in this offscreen rendering test.
+ await evaluate('Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.audit.copied=text;}}});void 0');
+ await click('.sheet-copy');await wait('document.querySelector(".copy-result").textContent==="已复制"');assert.equal(await evaluate('window.audit.copied'),'37.50');
+ await evaluate('document.querySelector('+JSON.stringify('[aria-rowindex="4"][aria-colindex="4"]')+').dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:true}));void 0');
+ await click('.sheet-copy');await wait('window.audit.copied==="37.50\\t12.5%\\n—\\t12.5%"');
+ await type('.sheet-search input','工作项');await click('[aria-label="上一个匹配"]');await wait('document.querySelector(".sheet-cell.current")?.textContent==="工作项 2998"');
+ await type('.sheet-search input','末尾搜索标记');await click('[aria-label="下一个匹配"]');await wait('document.querySelector(".sheet-cell.current")?.textContent==="末尾搜索标记"');
+ assert.ok(await evaluate('document.querySelector(".sheet-scroll").scrollTop>50000'));assert.ok(await evaluate('document.querySelectorAll(".sheet-cell").length<500'));
+ await click('.sheet-tabs button:nth-child(2)');await wait('document.querySelector(".sheet-scroll").getAttribute("aria-label")==="说明"');
+ await evaluate('document.documentElement.classList.add("dark");void 0');win.setContentSize(390,760);await delay(250);await shot('spreadsheet-mobile-dark');assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
+ await click('[data-file="pptx"]');await wait('document.querySelector(".pdfViewer canvas")');await shot('slides-mobile-dark');assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false);
+ await click('[data-file="broken"]');await wait('document.querySelector(".office-error")');assert.match(await evaluate('document.querySelector(".office-error").innerText'),/重试|下载原文件/);
+ await click('[data-file="docx"]');await click('[data-file="xlsx"]');await wait('document.querySelector(".sheet-cell")');await delay(500);assert.equal(await evaluate('!!document.querySelector(".pdf-reader")'),false);
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,checks:['real Word text selection and search','PPT thumbnails and page navigation','XLSX formats, formula, clipboard, virtual scrolling and sheets','mobile dark layouts','broken file fallback and rapid switching'],output}));win.destroy();app.quit();
+}).catch(error=>{console.error(error.stack);app.exit(1)});

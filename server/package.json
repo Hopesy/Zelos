@@ -52,6 +52,7 @@
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "smol-toml": "1.9.0",
+    "ssf": "0.11.2",
     "tencentcloud-sdk-nodejs-ses": "4.1.271",
     "tesseract.js": "7.0.0",
     "tsx": "4.23.15",
