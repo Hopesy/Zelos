@@ -31,6 +31,7 @@ export type ExecutionState = {
   retryCount: number;
   compactions: number;
   recovery?: RecoveryState;
+  projectRecovery?: import('./project-recovery.js').ProjectRecoveryState;
   steps: Step[];
   outcome?: "completed" | "blocked" | "waiting";
   question?: { id: string; title: string; options: string[]; kind?: "permission" | "extension"; tool?: string; digest?: string; scope?: string; callId?: string;
@@ -134,6 +135,7 @@ export class AgentExecution {
       tokens: 0,
       retryCount: 0,
       compactions: 0,
+      projectRecovery: previous?.resume && previous.projectRecovery ? { ...previous.projectRecovery, status: 'running', retryAt: undefined } : undefined,
       steps: previous?.resume ? previous.steps || [] : [],
       goal: previous?.resume && previous.goal ? previous.goal : task.prompt,
       request: task.prompt,

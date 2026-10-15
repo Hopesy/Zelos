@@ -1,3 +1,11 @@
+export function isCoordinatingParent(task?: {
+  status: string; coordination_id?: string | null; parent_task_id?: string | null;
+  agent_state?: { phase?: string; question?: unknown };
+} | null) {
+  return !!task?.coordination_id && !task.parent_task_id && !task.agent_state?.question &&
+    task.agent_state?.phase === 'coordinating' && ['waiting', 'queued'].includes(task.status);
+}
+
 export function composerAction(input: {
   text: string; running?: boolean; acceptsInput?: boolean; stopping?: boolean;
   submitting?: boolean; busy?: boolean; canSend: boolean; resourceLoading?: boolean;

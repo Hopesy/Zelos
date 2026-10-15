@@ -64,6 +64,11 @@ test('delegated tasks use real Pi sessions, inline permissions, isolated context
    const parent=(await api('POST','/tasks',{prompt:'PARENT_SEQUENTIAL PARENT_PRIVATE',permissionMode:'default',workspaceId:target==='local'?workspace.id:undefined,scene:{id:'documents'}},201)).json();
    const pending=await wait(async()=> (await children(parent.id)).find(child=>child.question?.kind==='permission'));
    assert.equal(pending.question.tool,'write');await api('GET',`/tasks/${parent.id}/subtasks`,undefined,404,otherCookie);await api('GET','/tasks/'+pending.id,undefined,404,otherCookie);
+   const longProgress='最初读取输入材料。'.repeat(160)+'最新进展：已完成版面核对，正在识别端子行。';
+   await db.query('UPDATE tasks SET output=$2 WHERE id=$1',[pending.id,longProgress]);
+   const preview=(await children(parent.id)).find(child=>child.id===pending.id);
+   assert.equal(preview.output,longProgress.slice(-1200),'sidebar must retain the latest progress instead of freezing at the first 1200 characters');
+   assert.equal(preview.output_truncated,true);
    await api('POST',`/tasks/${pending.id}/answer`,{questionId:pending.question.id,answer:'允许本次操作'},201);
    const question=await wait(async()=> (await children(parent.id)).find(child=>child.status==='waiting'&&child.question));
    await api('POST',`/tasks/${question.id}/messages`,{prompt:'不能解除只读',permissionMode:'full'},409);
@@ -78,6 +83,25 @@ test('delegated tasks use real Pi sessions, inline permissions, isolated context
    await db.query("UPDATE tasks SET status='running' WHERE id=$1",[parent.id]);
    try{const replay=await tasks.delegate(stored,nativeChildren[0].parent_tool_call_id,{mode:'sequential',tasks:nativeChildren.map(child=>{const {mode,...spec}=child.subtask_spec;return spec;})},new AbortController().signal);assert.equal(replay.length,2);assert.equal(requests.length,before);}
    finally{await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[parent.id]);}
+  });
+  await t.test('subtask process API paginates safe metadata, restores latest activity and enforces parent ownership',async()=>{
+   const parent=await db.one("SELECT id FROM tasks WHERE prompt='PARENT_SEQUENTIAL PARENT_PRIVATE' AND parent_task_id IS NULL ORDER BY created LIMIT 1");
+   const child=(await children(parent.id))[0];
+   const marker=await db.one('SELECT COALESCE(max(id),0) AS id FROM events');
+   for(let n=0;n<205;n++)await tasks.event(child.id,'message_patch',{id:'sidebar-projection',runId:'projection',role:'assistant',blocks:[{index:0,type:'thinking',text:'PRIVATE_REASONING_FIXTURE'}],version:n});
+   await tasks.event(child.id,'tool_start',{id:'projection-call',runId:'projection',name:'read',input:{text:'PRIVATE_ARGUMENT_FIXTURE'},args:{path:'private'}});
+   await tasks.event(child.id,'tool_end',{id:'projection-call',runId:'projection',name:'read',output:{text:'PRIVATE_OUTPUT_FIXTURE'},error:false});
+   const path=`/tasks/${parent.id}/subtasks/${child.id}/activity`;
+   const first=(await api('GET',`${path}?after=${marker.id}`)).json();assert.equal(first.events.length,200);assert.equal(first.hasMore,true);
+   const second=(await api('GET',`${path}?after=${first.cursor}`)).json();assert.equal(second.events.length,7);assert.equal(second.hasMore,false);
+   assert.equal(second.events.at(-1).type,'tool_end');assert.equal(second.events.at(-1).name,'read');
+   const projected=JSON.stringify([first,second]);
+   assert.match(projected,/"args":\{"path":"private"\}/);
+   assert.doesNotMatch(projected,/PRIVATE_|input|output|blocks/);
+   assert.equal((await children(parent.id)).find(row=>row.id===child.id).activity.id,second.cursor);
+   await api('GET',path,undefined,404,otherCookie);
+   await api('GET',`/tasks/${child.id}/subtasks/${parent.id}/activity`,undefined,404);
+   await api('GET',`${path}?after=-1`,undefined,400);
   });
   await t.test('readonly child model requests actually overlap and stay isolated',async()=>{
    const parent=(await api('POST','/tasks',{prompt:'PARENT_PARALLEL PARENT_PRIVATE',permissionMode:'full'},201)).json(),done=await settled(parent.id);assert.equal(done.status,'completed',done.error||done.agent_state?.summary);assert.equal(maxParallel,2);assert.ok((await children(parent.id)).every(child=>child.permission_mode==='plan'));

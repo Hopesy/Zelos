@@ -66,15 +66,15 @@ watch(delivering, (value, previous) => {
     processPreference.value = false;
   }
 });
-const progressLabel = computed(() => {
-  if (props.phase === 'coordinating') return '等待子任务消息与结果';
-  if (props.timing?.status === 'waiting') return '等待你的授权或补充';
-  if (props.timing?.status === 'queued') return '正在准备';
-  if (props.phase === 'retrying') return '正在恢复模型连接';
-  if (props.phase === 'compacting') return '正在整理上下文';
-  if (props.phase === 'verifying') return '正在检查结果';
-  if (props.directCommand) return [...props.tools.values()].some(tool => props.parts?.some(part => part.tool?.id === tool.id) && tool.awaitingApproval) ? '等待命令授权' : '正在执行命令';
-  return props.frame?.blocks.at(-1)?.type === 'thinking' ? '正在思考' : '正在生成回复';
+const progress = computed(() => {
+  if (props.phase === 'coordinating') return { label: '等待子任务消息与结果', icon: 'GitBranch' };
+  if (props.timing?.status === 'waiting') return { label: '等待你的授权或补充', icon: 'MessageCircleQuestion' };
+  if (props.timing?.status === 'queued') return { label: '正在准备', icon: 'Clock' };
+  if (props.phase === 'retrying') return { label: '正在恢复模型连接', icon: 'RefreshCw' };
+  if (props.phase === 'compacting') return { label: '正在整理上下文', icon: 'Layers' };
+  if (props.phase === 'verifying') return { label: '正在检查结果', icon: 'ScanText' };
+  if (props.directCommand) return { label: [...props.tools.values()].some(tool => props.parts?.some(part => part.tool?.id === tool.id) && tool.awaitingApproval) ? '等待命令授权' : '正在执行命令', icon: 'Terminal' };
+  return props.frame?.blocks.at(-1)?.type === 'thinking' ? { label: '正在思考', icon: 'Brain' } : { label: '正在生成回复', icon: 'MessageSquare' };
 });
 const editing = ref(false),
   draft = ref(""),
@@ -220,7 +220,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
           <div v-if="delivering && split.process.length" :id="`reply-history-${message.id}`" class="reply-process">
             <ReplyContent v-if="processOpen" :parts="split.process" :tools="tools" :running="running" :detailed="detailedProcess" exclude-attention />
           </div>
-          <ReplyContent v-else-if="!delivering" :parts="parts" :tools="tools" :running="running" :live="active" :label="progressLabel" :detailed="detailedProcess" exclude-attention />
+          <ReplyContent v-else-if="!delivering" :parts="parts" :tools="tools" :running="running" :live="active" :label="progress.label" :icon="progress.icon" :detailed="detailedProcess" exclude-attention />
           <ReplyContent class="process-attention" :parts="parts" :tools="tools" :running="running" attention-only />
         </div>
         <ReplyContent v-if="delivering" :parts="split.answer" :tools="tools" :running="running" />

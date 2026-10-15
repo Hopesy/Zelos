@@ -4,6 +4,7 @@ import { harnessSettingsSchema, type HarnessSettings } from './harness-settings.
 export const agentPolicySchema = z.object({
   autoCompact: z.boolean().default(true),
   retries: z.number().int().min(0).max(5).default(2),
+  projectRecoveries: z.number().int().min(0).max(5).default(2),
   steeringMode: z.enum(['one-at-a-time', 'all']).default('one-at-a-time'),
   followUpMode: z.enum(['one-at-a-time', 'all']).default('one-at-a-time'),
 });

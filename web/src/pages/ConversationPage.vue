@@ -5,6 +5,7 @@ import { useMediaQuery } from "@vueuse/core";
 import { cloudWorkspace } from '@/config/brand';
 import { useZelos, type Task, type StoredFile } from "@/stores/zelos";
 import { api, post, statusLabel } from "@/lib/api";
+import { isCoordinatingParent } from '@/lib/composer-action';
 import { workspaceState } from "@/lib/workspaces";
 import { useConversationScroll } from "@/lib/conversation-scroll";
 import { useNoticeVisibility } from '@/lib/notification-visibility';
@@ -187,6 +188,7 @@ let lastEventId = 0n;
 const running = computed(
   () => !!task.value && (["queued", "running"].includes(task.value.status) || task.value.status==='waiting'&&task.value.agent_state?.phase==='coordinating'),
 );
+const coordinating = computed(() => isCoordinatingParent(task.value));
 const canPause = computed(() => running.value || task.value?.status === 'waiting');
 const canAnswer = computed(() => !!task.value?.agent_state?.question && (
   ['waiting', 'interrupted'].includes(task.value.status) ||
@@ -411,11 +413,12 @@ function connect(after: string, current = generation) {
       });
       liveText.value = "";
     }
-    if (value.type === "artifact") {
-      if (!task.value.files.some((f) => f.id === value.data.id))
-        task.value.files.push(value.data);
-      if (!zelos.files.some((f) => f.id === value.data.id))
-        zelos.files.unshift(value.data);
+    const registeredFiles: StoredFile[] = value.type === 'artifact' ? [value.data] : value.type === 'subtask_artifacts' ? value.data.files || [] : [];
+    for (const file of registeredFiles) {
+      if (!task.value.files.some((f) => f.id === file.id))
+        task.value.files.push(file);
+      if (!zelos.files.some((f) => f.id === file.id))
+        zelos.files.unshift(file);
     }
     if (value.type === "state") {
       task.value.status = value.data.status;
@@ -442,7 +445,7 @@ async function send(
   done: (success: boolean) => void = () => {},
   options?: { permissionMode: import("@/stores/zelos").PermissionMode; model?: string; thinkingLevel?: string; inputMode?: 'steer' | 'followUp'; extensionCommand?: string; scene?: import('@/lib/task-scenes').SceneSelection; resourceChoices?: import('@/lib/composer-resources').ResourceChoice[] },
 ) {
-  if (!task.value || pending.value || cancelling.value || (!props.assistant && canPause.value && task.value.status !== 'running')) {
+  if (!task.value || pending.value || cancelling.value || (!props.assistant && canPause.value && task.value.status !== 'running' && !coordinating.value)) {
     done(false);
     return;
   }
@@ -459,7 +462,7 @@ async function send(
       await post('/assistant/messages', { prompt, fileIds, resourceChoices: options?.resourceChoices, idempotencyKey: inputSubmission.key, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel });
       accepted = true; if (!stillCurrent()) return; inputSubmission = undefined;
       if (!running.value) await load(true);
-    } else if (task.value.status === 'running') {
+    } else if (task.value.status === 'running' || coordinating.value) {
       if (options?.scene) throw Error('请等待当前执行结束后再切换场景');
       const mode = options?.inputMode || 'steer', taskId = task.value.id;
       if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || inputSubmission.mode !== mode || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds) || inputSubmission.choicesKey !== choicesKey)
@@ -586,7 +589,8 @@ onBeforeUnmount(() => {
       :aria-hidden="artifactOverlay"
     >
       <header class="page-topbar">
-        <Icon :name="assistant ? cloudWorkspace.icon : 'MessageCirclePlus'" /><b>{{ assistant ? cloudWorkspace.name : conversationTitle }}</b
+        <RouterLink v-if="task?.parent_task_id" :to="`/task/${task.parent_task_id}`" class="icon-button" aria-label="返回父任务" title="返回父任务"><Icon name="ArrowLeft" :size="18" /></RouterLink>
+        <Icon v-else :name="assistant ? cloudWorkspace.icon : 'MessageCirclePlus'" /><b>{{ assistant ? cloudWorkspace.name : conversationTitle }}</b
         ><span v-if="task" class="task-status" :data-status="assistantPaused ? 'cancelled' : task.status">{{
           assistantPaused ? '已暂停' : assistant && task.status === 'completed' ? '等待新消息' : task.status === 'waiting' && task.agent_state?.phase === 'coordinating' ? '等待子任务' : statusLabel(task.status)
         }}</span>
@@ -639,7 +643,7 @@ onBeforeUnmount(() => {
           <template v-if="task">
             <div v-if="assistant && !task.messages.length" class="assistant-welcome"><BrandMark :size="36"/><h2>有什么事交给我？</h2><p>这里保留我们的对话。交代新的事情，我会安排工作并把进展带回来。</p></div>
             <div v-if="task.kind === 'assistant_background'" class="conversation-branch-note"><Icon :name="cloudWorkspace.icon" :size="14"/><span>{{ cloudWorkspace.name }}的后台任务</span><RouterLink to="/cloud">返回助理</RouterLink></div>
-            <div v-if="task.parent_task_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14"/><span>独立子任务</span><RouterLink :to="`/task/${task.parent_task_id}`">返回父任务</RouterLink></div>
+            <div v-if="task.parent_task_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14"/><span>独立子任务</span></div>
             <div v-if="task.conversation_view_id" class="conversation-branch-note"><Icon name="GitBranch" :size="14" /><span>当前显示所选分支</span><button @click="branchesPanel?.show()">查看会话树</button><button v-if="draftAvailable" @click="restoreBranchDraft(true)">载入节点消息</button></div>
             <template
               v-for="{id,message,frame,persisted,parts,runId} in timeline"
@@ -753,6 +757,9 @@ onBeforeUnmount(() => {
               :task-id="task.id"
               :refresh-key="task.status"
             />
+            <p v-if="task.status === 'queued' && task.agent_state?.projectRecovery?.status === 'waiting'" class="muted" role="status">
+              模型请求暂时失败，正在等待从断点继续（{{ task.agent_state.projectRecovery.attempt }}/{{ task.agent_state.projectRecovery.maxAttempts }}）。已有成果已保留。
+            </p>
             <div v-if="stopped" class="task-stop-notice">
               <div class="task-stop-caption" role="status">
                 <span class="task-stop-icon" aria-hidden="true"><Icon name="Pause" :size="18" /></span>
@@ -814,10 +821,10 @@ onBeforeUnmount(() => {
           defer-workspace-prompt
           :permission-mode="task.permission_mode"
           :running="canPause"
-          :accepts-input="assistant || task.status === 'running' && !/^\s*!{1,2}(?![!])/.test(task.prompt)"
+          :accepts-input="assistant || coordinating || task.status === 'running' && !/^\s*!{1,2}(?![!])/.test(task.prompt)"
           :stopping="cancelling"
           :disabled="assistantPaused || contextBusy || pending || cancelling || !!inactiveWorkspace"
-          :placeholder="task.status === 'running' && /^\s*!{1,2}(?![!])/.test(task.prompt) ? '命令执行中，可先编辑下一条消息…' : task.status === 'running' ? '补充要求… Enter 发送，Alt+Enter 排入后续' : canPause ? '等待答复，可先编辑下一条消息…' : '继续提问或补充要求…'"
+          :placeholder="coordinating ? '子任务执行中，可补充要求…' : task.status === 'queued' ? '任务排队中，可先编辑下一条消息…' : task.status === 'running' && /^\s*!{1,2}(?![!])/.test(task.prompt) ? '命令执行中，可先编辑下一条消息…' : task.status === 'running' ? '补充要求… Enter 发送，Alt+Enter 排入后续' : canPause ? '等待答复，可先编辑下一条消息…' : '继续提问或补充要求…'"
           @submit="send"
           @thinking-change="task.thinking_level=$event"
           @command="async (name, args, done) => { try { if (name === 'tree') branchesPanel?.show(); else await contextPanel?.compact(args); done(); } catch(error) { done((error as Error).message); } }"

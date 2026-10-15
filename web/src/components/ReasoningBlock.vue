@@ -15,17 +15,17 @@ const thinking = computed(() => !!props.active && !props.block.unavailable);
 watch(thinking, (value, previous) => { if (previous && !value) expanded.value = false; });
 const title = computed(() => props.block.unavailable && !hasContent.value
   ? display?.value.hiddenThinkingLabel || '模型未提供可展示的推理内容'
-  : thinking.value ? '思考中' : '模型思考');
+  : thinking.value ? '正在思考' : '模型思考');
 </script>
 <template>
   <section class="reasoning-block" :class="{ 'is-thinking': thinking }">
     <button v-if="hasContent" type="button" class="reasoning-heading" :aria-expanded="open" :aria-controls="`reasoning-${frameId}-${block.index}`" @click="expanded = !expanded">
-      <Icon name="Sparkles" :size="14" aria-hidden="true" />
+      <Icon name="Brain" :size="14" aria-hidden="true" />
       <ActivityLabel :text="title" :active="thinking" :identity="`${frameId}:${block.index}`" />
       <Icon name="ChevronRight" :size="12" class="reasoning-chevron" :class="{ rotated: open }" aria-hidden="true" />
     </button>
     <div v-else class="reasoning-heading">
-      <Icon name="Sparkles" :size="14" aria-hidden="true" />
+      <Icon name="Brain" :size="14" aria-hidden="true" />
       <ActivityLabel :text="title" :active="thinking" :identity="`${frameId}:${block.index}`" />
     </div>
     <div v-if="open" :id="`reasoning-${frameId}-${block.index}`" class="reasoning-content">

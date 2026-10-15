@@ -1,7 +1,7 @@
 import {real} from './helpers/vue-dom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-for(const component of ['MessageBlocks.vue','ActivityLabel.vue','ResponseProgress.vue','WorkingFiles.vue'])real.add(component);
+for(const component of ['MessageBlocks.vue','ReasoningBlock.vue','ActivityLabel.vue','ResponseProgress.vue','WorkingFiles.vue','ArtifactOverview.vue','SubtaskActivity.vue'])real.add(component);
 const {createApp,h,reactive,nextTick,ref,provide,computed}=await import('vue');
 const {createPinia}=await import('pinia');
 const {createRouter,createMemoryHistory}=await import('vue-router');
@@ -11,18 +11,22 @@ const {default:Composer}=await import('../src/components/Composer.vue');
 const {default:Textarea}=await import('../src/components/ui/textarea/Textarea.vue');
 const {default:ConversationMessage}=await import('../src/components/ConversationMessage.vue');
 const {default:ArtifactPanel}=await import('../src/components/artifacts/ArtifactPanel.vue');
+const {default:ArtifactOverview}=await import('../src/components/artifacts/ArtifactOverview.vue');
+const {freshArtifacts}=await import('../src/lib/artifact-state.ts');
 const {default:WorkingFiles}=await import('../src/components/artifacts/WorkingFiles.vue');
 const {default:ToolExecutionRow}=await import('../src/components/ToolExecutionRow.vue');
 const {toolApprovalContext}=await import('../src/lib/tool-approval.ts');
 const {replyFilesKey}=await import('../src/lib/reply-files.ts');
 const {extensionDisplayKey,extensionDisplay}=await import('../src/lib/extension-presentation.ts');
 const settle=async()=>{await nextTick();await new Promise(resolve=>setTimeout(resolve,0));await nextTick();};
-let children=[],requests=[],fetchFailure=false;
+let children=[],requests=[],fetchFailure=false,workspaceFile;
 globalThis.fetch=async(url,options={})=>{
   requests.push([String(url),options.method||'GET']);
   if(String(url).endsWith('/subtasks')) { if(fetchFailure)throw Error('offline');return Response.json(children); }
+  if(String(url).includes('/activity?')) return Response.json({events:children.flatMap(child=>child.activity?[child.activity]:[]),cursor:'1',hasMore:false});
   if(String(url).endsWith('/extension-editor')) return Response.json({edits:[]});
   if(String(url).endsWith('/mcp'))return Response.json([]);
+  if(String(url).endsWith('/workspace-files'))return Response.json(workspaceFile||{});
   return Response.json({});
 };
 async function mount(component,props,context={}) {
@@ -31,7 +35,8 @@ async function mount(component,props,context={}) {
   const app=createApp({setup(){if(context.provide)context.provide();return()=>h(component,props);}});
   const errors=[];app.config.errorHandler=error=>{errors.push(error);console.error(error.stack);};
   app.use(pinia).use(router);app.component('Textarea',Textarea);
-  for(const name of ['Icon','BrandMark','Button','Input'])app.component(name,{inheritAttrs:false,setup(_,{slots}){return()=>h('span',slots.default?.());}});
+  for(const name of ['BrandMark','Button','Input'])app.component(name,{inheritAttrs:false,setup(_,{slots}){return()=>h('span',slots.default?.());}});
+  app.component('Icon',{props:['name'],setup(props){return()=>h('svg',{'data-icon':props.name});}});
   const host=document.createElement('div');document.body.append(host);app.mount(host);await settle();
   return {host,zelos,pinia,unmount(){app.unmount();host.remove();assert.deepEqual(errors,[]);}};
 }
@@ -116,6 +121,84 @@ test('live replies retain commentary, collapse tool details, and preserve disclo
   } finally {view.unmount();}
 });
 
+test('empty streaming replies have one progress owner and preserve actual recovery notices',async()=>{
+  const frame={id:'empty',runId:'run',startedAt:1,role:'assistant',final:false,blocks:[]};
+  const props=reactive({message:{id:'reply',role:'assistant',content:''},parts:[{message:{id:'empty',role:'assistant',content:''},frame,persisted:false,time:1}],frame,tools:new Map(),running:true,timing:{startedAt:1,status:'running'}});
+  const view=await mount(ConversationMessage,props);
+  try {
+    for(const mode of ['concise','detailed']){
+      view.zelos.settings.processDisplay=mode;await settle();
+      assert.equal(view.host.querySelectorAll('.reply-current-activity .response-progress').length,1);
+      assert.equal(view.host.querySelector('.block-notice'),null);
+      assert.equal(view.host.querySelector('.reply-current-activity .progress-label > span').textContent,'正在生成回复');
+      assert.equal(view.host.querySelector('.reply-current-activity [data-icon]').dataset.icon,'MessageSquare');
+      assert.doesNotMatch(view.host.textContent,/正在组织回复/);
+    }
+    props.frame.recovering=true;await settle();
+    assert.match(view.host.querySelector('.block-notice').textContent,/正在同步最新回复/);
+    props.frame.recovering=false;props.frame.final=true;props.running=false;props.timing={startedAt:1,endedAt:1001,status:'completed'};await settle();
+    assert.equal(view.host.querySelector('.reply-current-activity'),null);
+  } finally {view.unmount();}
+});
+
+test('concise activity switches tool, thinking and reply icons together without retaining historical tool icons',async()=>{
+  const call={id:'calls',runId:'run',startedAt:1,role:'assistant',final:true,blocks:[{index:0,type:'thinking',text:'检查输入'},{index:1,type:'toolCall',id:'read',name:'read'}]};
+  const props=reactive({message:{id:'reply',role:'assistant',content:''},parts:[{message:{id:call.id,role:'assistant',content:''},frame:call,persisted:false,time:1}],frame:call,
+    tools:new Map([['run:read',{id:'run:read',name:'read',label:'读取文件',args:{path:'a.ts'}}]]),running:true,timing:{startedAt:1,status:'running'}});
+  const view=await mount(ConversationMessage,props);
+  const activity=(text,icon)=>{
+    const row=view.host.querySelector('.tool-group-summary');assert.ok(row);
+    assert.equal(row.querySelector('.activity-label > span').textContent,text);
+    assert.equal(row.querySelector('[data-icon]').dataset.icon,icon);
+  };
+  try {
+    activity('正在读取 a.ts','FileText');
+    props.tools.get('run:read').done={};
+    props.frame.blocks.push({index:2,type:'toolCall',id:'command',name:'bash'});
+    props.tools.set('run:command',{id:'run:command',name:'bash',label:'运行 Bash'});await settle();
+    activity('正在运行命令','Terminal');
+    props.tools.get('run:command').done={};
+    const thought={id:'thought',runId:'run',startedAt:2,role:'assistant',final:false,blocks:[{index:0,type:'thinking',text:'继续检查'}]};
+    props.parts.push({message:{id:thought.id,role:'assistant',content:''},frame:thought,persisted:false,time:2});props.frame=thought;await settle();
+    activity('正在思考','Brain');
+    props.phase='retrying';await settle();activity('正在恢复模型连接','RefreshCw');
+    props.phase='compacting';await settle();activity('正在整理上下文','Layers');
+    props.phase=undefined;await settle();activity('正在思考','Brain');
+    const answer={id:'answer',runId:'run',startedAt:3,role:'assistant',final:false,blocks:[{index:0,type:'text',text:'已完成检查'}]};
+    props.parts.push({message:{id:answer.id,role:'assistant',content:''},frame:answer,persisted:false,time:3});props.frame=answer;await settle();
+    assert.equal(view.host.querySelector('.reply-current-activity .progress-label > span').textContent,'正在生成回复');
+    assert.equal(view.host.querySelector('.reply-current-activity [data-icon]').dataset.icon,'MessageSquare');
+    assert.equal(view.host.querySelector('.tool-group-summary [data-icon]').dataset.icon,'Layers');
+    props.frame.responsePhase='final';await settle();
+    assert.equal(view.host.querySelector('.reply-process-trigger').getAttribute('aria-expanded'),'false');
+    assert.equal(view.host.querySelector('.reply-current-activity'),null);
+    view.host.querySelector('.reply-process-trigger').click();await settle();
+    assert.equal(view.host.querySelector('.tool-group-summary [data-icon]').dataset.icon,'Layers');
+    assert.equal(view.host.querySelector('[data-icon="ListChecks"]'),null);
+    view.host.querySelector('.tool-group-summary').click();await settle();
+    assert.equal(view.host.querySelectorAll('.tool-record').length,2);
+  } finally {view.unmount();}
+});
+
+test('nested tool summaries use the current child and a completed single tool yields to reply progress',async()=>{
+  const frame={id:'call',runId:'run',startedAt:1,role:'assistant',final:true,blocks:[{index:0,type:'toolCall',id:'wrapper',name:'codemode'}]};
+  const wrapper={id:'run:wrapper',name:'codemode',label:'组合调用工具',children:[{id:'run:read',name:'read',label:'读取文件',done:{}},{id:'run:web',name:'fetch_content',label:'读取网页',args:{url:'https://example.com/docs'}}]};
+  const props=reactive({message:{id:'reply',role:'assistant',content:''},parts:[{message:{id:frame.id,role:'assistant',content:''},frame,persisted:false,time:1}],frame,tools:new Map([[wrapper.id,wrapper]]),running:true,timing:{startedAt:1,status:'running'}});
+  const view=await mount(ConversationMessage,props);
+  try {
+    const heading=()=>view.host.querySelector('.tool-group-summary');
+    assert.equal(heading().querySelector('[data-icon]').dataset.icon,'Globe');
+    assert.equal(heading().querySelector('.activity-label > span').textContent,'正在浏览 example.com/docs');
+    props.tools.get(wrapper.id).children[1].done={};props.tools.get(wrapper.id).done={};await settle();
+    assert.equal(heading().querySelector('[data-icon]').dataset.icon,'MessageSquare');
+    assert.equal(heading().querySelector('.activity-label > span').textContent,'正在生成回复');
+    props.frame.blocks[0]={index:0,type:'toolCall',id:'read',name:'read'};
+    props.tools.set('run:read',{id:'run:read',name:'read',label:'读取文件',done:{}});await settle();
+    assert.equal(heading().querySelector('[data-icon]').dataset.icon,'MessageSquare');
+    assert.equal(heading().querySelector('.activity-label > span').textContent,'正在生成回复');
+  } finally {view.unmount();}
+});
+
 test('working files expose only available actions and file links use the supplied path resolver',async()=>{
   const actions=[],props=reactive({files:2,changes:1,preview:true,onFiles:()=>actions.push('files'),onChanges:()=>actions.push('changes'),onPreview:()=>actions.push('preview')});
   const view=await mount(WorkingFiles,props);
@@ -158,14 +241,37 @@ test('a completed delegated tool starts collapsed when reopening history or chan
   } finally {view.unmount();}
 });
 
+test('both synchronous and asynchronous delegation link to the subtask sidebar',async()=>{
+  for(const name of ['delegate_tasks','spawn_agents']) {
+    let opened=0;
+    const view=await mount(ToolExecutionRow,{tool:{id:'sidebar-'+name,name,label:'派发子任务',args:{tasks:[{title:'图纸 A'}]},done:{output:{text:'已派发'}}},running:true},
+      {provide(){provide(toolApprovalContext,{taskId:ref('parent'),readOnly:ref(false),answered(){},showSubtasks(){opened++;}});}});
+    try {
+      const link=view.host.querySelector('.subtasks-link');
+      assert.ok(link,`${name} must expose the subtask progress entry`);
+      link.click();await settle();assert.equal(opened,1);
+    } finally {view.unmount();}
+  }
+});
+
 test('subtask sidebar restores current batch, retains history, refreshes progress and respects manual collapse',async()=>{
-  requests=[];fetchFailure=false;children=[{id:'old',title:'历史任务',status:'cancelled',parent_tool_call_id:'previous'},{id:'a',title:'图纸 A',status:'running',parent_tool_call_id:'batch',tools:7},{id:'b',title:'图纸 B',status:'queued',parent_tool_call_id:'batch'}];
+  requests=[];fetchFailure=false;children=[{id:'old',title:'历史任务',status:'cancelled',parent_tool_call_id:'previous'},{id:'a',title:'图纸 A',status:'running',parent_tool_call_id:'batch',tools:7,output:'不应显示的工具输出',activity:{id:'1',type:'tool_start',runId:'r',callId:'read',name:'read'}},{id:'b',title:'图纸 B',status:'queued',parent_tool_call_id:'batch'}];
   const props=reactive({taskId:'sidebar',hasSubtasks:true,running:true,subtaskRevision:'1'});
   const view=await mount(ArtifactPanel,props),store=useArtifacts(view.pinia),state=store.session('sidebar');
   try {
     assert.equal(view.host.querySelectorAll('.subtask-batch article').length,2);
     assert.equal(view.host.querySelector('.subtasks-history').open,false);
     assert.match(view.host.querySelector('.subtasks-summary').textContent,/0 \/ 2/);
+    assert.match(view.host.querySelector('.subtask-current').textContent,/正在执行 读取文件 工具/);
+    assert.doesNotMatch(view.host.textContent,/不应显示的工具输出|次工具调用/);
+    const disclosure=view.host.querySelector('.subtask-process-toggle');assert.equal(disclosure.getAttribute('aria-expanded'),'false');
+    disclosure.click();await settle();assert.equal(disclosure.getAttribute('aria-expanded'),'true');
+    assert.equal(view.host.querySelector('.subtask-process a').getAttribute('href'),'/task/a');
+    children[1].activity={id:'2',type:'message_patch',runId:'r',messageId:'m',block:0,kind:'thinking'};props.subtaskRevision='thinking';await settle();await new Promise(resolve=>setTimeout(resolve,1050));await settle();
+    assert.match(view.host.querySelector('.subtask-current').textContent,/正在思考/);
+    assert.equal(view.host.querySelectorAll('[data-child-id="a"] .subtask-current').length,1);
+    assert.equal(disclosure.getAttribute('aria-expanded'),'true','live updates retain the expanded process');
+    disclosure.click();await settle();
     state.open=true;state.section='subtasks';await settle();
     view.host.querySelector('[aria-label="收起侧边栏"]').click();await settle();
     assert.equal(state.open,false);
@@ -173,7 +279,36 @@ test('subtask sidebar restores current batch, retains history, refreshes progres
     assert.equal(state.open,false,'refresh must not force the sidebar back open');
     assert.match(view.host.querySelector('.subtasks-summary').textContent,/1 \/ 2/);
     assert.ok(view.host.querySelector('.needs-answer'));
+    assert.equal(view.host.querySelector('.subtask-batch article').dataset.childId,'b','active work moves ahead of completed work');
     fetchFailure=true;props.subtaskRevision='3';await settle();assert.equal(view.host.querySelectorAll('.subtask-batch article').length,2);assert.match(view.host.textContent,/进度暂未更新/);
     fetchFailure=false;props.subtaskRevision='4';await settle();assert.doesNotMatch(view.host.textContent,/进度暂未更新/);
   } finally {view.unmount();}
+});
+
+test('same-named child files show their source and can be filtered and opened independently',async()=>{
+  const state=reactive(freshArtifacts()),opened=[];
+  state.files=['A','B'].map(id=>({id,task_id:'child-'+id,task_title:'识别图纸 '+id,name:'result.json',relative_path:'result.json',artifact_key:'child-'+id,kind:'artifact',size:12,created:'2026-10-14'}));
+  const view=await mount(ArtifactOverview,{taskId:'parent',state,inline:true,onFile:file=>opened.push(file.id)});
+  try {
+    const rows=view.host.querySelectorAll('.artifact-overview-file');
+    assert.equal(rows.length,2);assert.match(rows[0].textContent,/来自 识别图纸 A/);assert.match(rows[1].textContent,/来自 识别图纸 B/);
+    const search=view.host.querySelector('[aria-label="查找成果文件"]');search.value='图纸 B';search.dispatchEvent(new Event('input',{bubbles:true}));await settle();
+    assert.equal(view.host.querySelectorAll('.artifact-overview-file').length,1);
+    view.host.querySelector('.artifact-overview-file').click();assert.deepEqual(opened,['B']);
+  } finally {view.unmount();}
+});
+
+test('parent artifact previews never re-register a child relative path in the parent workspace',async()=>{
+  requests=[];
+  const props=reactive({taskId:'parent-preview',revision:'1'}),view=await mount(ArtifactPanel,props),store=useArtifacts(view.pinia);
+  const child={id:'child-file',task_id:'child',name:'result.json',relative_path:'result.json',artifact_key:'child-result',kind:'artifact',size:12,created:'2026-10-14'};
+  try {
+    store.open(props.taskId,child);await settle();await new Promise(resolve=>setTimeout(resolve,450));
+    props.revision='2';await settle();await new Promise(resolve=>setTimeout(resolve,450));
+    assert.deepEqual(requests.filter(([url])=>url.endsWith('/workspace-files')),[]);
+    workspaceFile={...child,id:'parent-file',task_id:props.taskId,artifact_key:'parent-result'};
+    store.open(props.taskId,workspaceFile);await settle();await new Promise(resolve=>setTimeout(resolve,450));await settle();
+    assert.deepEqual(requests.filter(([url])=>url.endsWith('/workspace-files')),[['/api/tasks/parent-preview/workspace-files','POST']]);
+    assert.equal(store.session(props.taskId).files.find(file=>file.id===child.id).task_id,'child');
+  } finally {workspaceFile=undefined;view.unmount();}
 });

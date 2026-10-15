@@ -108,6 +108,7 @@ export function applyArtifactEvent(
     ![
       "execution",
       "artifact",
+      "subtask_artifacts",
       "file_change",
       "artifact_present",
       "registered",
@@ -121,6 +122,10 @@ export function applyArtifactEvent(
   if (['message_frame','message_patch'].includes(event.type) && !(event.data.responsePhase === 'final' && event.data.blocks?.some((block:any) => block.type === 'text' && (block.text || block.append)))) return;
   if (state.seen.includes(String(event.id))) return;
   state.seen.push(String(event.id));
+  if (event.type === 'subtask_artifacts') {
+    for (const file of event.data.files || []) addArtifact(state, file);
+    return;
+  }
   if (event.type === "execution" && event.data.runId && event.data.runId !== state.runId) {
     state.runId = event.data.runId;
     state.pendingFileIds = [];

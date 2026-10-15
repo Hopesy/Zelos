@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseEnv, promisify } from 'node:util';
 import { runtimeSourceHash, runtimeSourceLabel, runtimeBuildArgs } from './runtime-image.mjs';
 import { prepareDesktopShell } from './prepare-desktop-shell.mjs';
+import { verifyBackendBuild } from './verify-backend-build.mjs';
 import runtimeHome from '../server/runtime-home.cjs';
 import { homedir } from 'node:os';
 import releaseRuntime from '../server/release-runtime.cjs';
@@ -251,6 +252,11 @@ async function ensureSearchTools() {
 
 async function desktop() {
   await ensureContainerBackend();
+  try {
+    const build = await verifyBackendBuild({ root, container: containerName });
+    if (build.differences.length) console.warn(`后端容器与本地构建有 ${build.differences.length} 个文件不同。开发测试前请同步完整构建并重启后端；npm run verify:backend 可查看差异。`);
+    else console.log(`已核对后端完整构建：${build.files} 个文件一致。`);
+  } catch (error) { console.warn(`未能核对后端构建：${error.message}。后端使用容器内的版本。`); }
   const env = { ...process.env, ZELOS_SERVER_URL: apiUrl, ZELOS_DEV_NODE: process.execPath };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ZELOS_SMOKE_TEST;
@@ -275,7 +281,7 @@ async function desktop() {
     entry.child.once('exit', exited);
     entry.child.once('error', failed);
   });
-  console.log('\n桌面版已打开，正在使用当前源码。关闭桌面窗口会停止本次启动的服务；复用的服务会保留。');
+  console.log(`\n桌面版已打开。桌面外壳和本机执行器使用当前源码，页面与后端由 ${containerName} 提供。关闭桌面窗口会停止本次启动的服务；复用的服务会保留。`);
   if (!entry.exited) await once(entry.child, 'exit');
 }
 

@@ -89,13 +89,70 @@ test('project coordination contracts: messages, A2A questions, retries, cancella
     assert.deepEqual(await coordination.list(parent.id),[]);
   });
 
-  await t.test('coordinator failure stops queued descendants',async()=>{
-    const parent=await create(),[child]=await dispatch(parent,[{}]);
-    const agent=app.get(AgentService),original=agent.run;
+  await t.test('fenced coordinator failure atomically stops descendants before finishing its attempt',async()=>{
+    const parent=await create(),[queued,running,waiting,completed,previous]=await dispatch(parent,[{},{},{},{},{}]);
+    await state(running.id,'running');await state(waiting.id,'waiting',{phase:'waiting',question:{id:randomUUID()}});
+    await state(completed.id,'completed');
+    await db.query('UPDATE tasks SET coordination_id=$2 WHERE id=$1',[previous.id,randomUUID()]);
+    const agent=app.get(AgentService),original=agent.run,attempts=app.get(TaskAttempts),finish=attempts.finish;
+    const fence=await db.transaction(tx=>attempts.claim(tx,parent));
+    const controller=new AbortController();
+    tasks.active.set(running.id,{controller,done:Promise.resolve(),epoch:0});
     agent.run=async()=>{throw Error('fixture provider unavailable');};
-    try {await tasks.execute(parent,new AbortController());} finally {agent.run=original;}
+    attempts.finish=async(tx,current)=>{
+      assert.equal(controller.signal.aborted,false,'abort must wait for commit');
+      assert.equal((await tx.query('SELECT status FROM tasks WHERE id=$1',[queued.id])).rows[0].status,'cancelled');
+      assert.ok((await tx.query('SELECT stop_requested_at FROM tasks WHERE id=$1',[running.id])).rows[0].stop_requested_at);
+      return finish.call(attempts,tx,current);
+    };
+    try {await db.withExecution(fence,()=>tasks.execute(parent,new AbortController(),undefined,fence));}
+    finally {agent.run=original;attempts.finish=finish;tasks.active.delete(running.id);}
     assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[parent.id])).status,'failed');
-    assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[child.id])).status,'cancelled');
+    for(const child of [queued,waiting]){
+      const row=await db.one('SELECT * FROM tasks WHERE id=$1',[child.id]);
+      assert.equal(row.status,'cancelled');assert.ok(row.stop_requested_at);assert.equal(row.agent_state.question,undefined);
+      assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='state' AND data->>'status'='cancelled'",[child.id])).length,1);
+    }
+    assert.equal(controller.signal.aborted,true);
+    assert.equal((await db.one('SELECT state FROM task_attempts WHERE id=$1',[fence.id])).state,'finished');
+    for(const [child,status] of [[completed,'completed'],[previous,'queued']]){
+      const row=await db.one('SELECT status,stop_requested_at FROM tasks WHERE id=$1',[child.id]);
+      assert.equal(row.status,status);assert.equal(row.stop_requested_at,null);
+    }
+    await state(running.id,'cancelled');await tasks.cancel(owner,previous.id);
+  });
+
+  await t.test('failed final commit does not cancel or abort descendants',async()=>{
+    const parent=await create(),[queued,running]=await dispatch(parent,[{},{}]);await state(running.id,'running');
+    const agent=app.get(AgentService),original=agent.run,attempts=app.get(TaskAttempts),finish=attempts.finish;
+    const fence=await db.transaction(tx=>attempts.claim(tx,parent)),controller=new AbortController();
+    tasks.active.set(running.id,{controller,done:Promise.resolve(),epoch:0});
+    agent.run=async()=>{throw Error('fixture provider unavailable');};
+    attempts.finish=async()=>{throw Error('fixture final commit failed');};
+    try {await assert.rejects(db.withExecution(fence,()=>tasks.execute(parent,new AbortController(),undefined,fence)),/fixture final commit failed/);}
+    finally {agent.run=original;attempts.finish=finish;tasks.active.delete(running.id);}
+    assert.equal(controller.signal.aborted,false);
+    assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[parent.id])).status,'running');
+    assert.equal((await db.one('SELECT state FROM task_attempts WHERE id=$1',[fence.id])).state,'active');
+    for(const [child,status] of [[queued,'queued'],[running,'running']]){
+      const row=await db.one('SELECT status,stop_requested_at FROM tasks WHERE id=$1',[child.id]);
+      assert.equal(row.status,status);assert.equal(row.stop_requested_at,null);
+      assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='state' AND data->>'status'='cancelled'",[child.id])).length,0);
+    }
+    await db.transaction(tx=>finish.call(attempts,tx,fence));
+    await state(parent.id,'failed');await state(running.id,'cancelled');await tasks.cancel(owner,queued.id);
+  });
+
+  await t.test('a stale coordinator attempt cannot stop a newly claimed project',async()=>{
+    const parent=await create(),[child]=await dispatch(parent,[{}]),attempts=app.get(TaskAttempts);
+    const stale=await db.transaction(tx=>attempts.claim(tx,parent));
+    await db.transaction(tx=>attempts.finish(tx,stale));
+    const current=await db.transaction(tx=>attempts.claim(tx,parent));
+    await assert.rejects(db.withExecution(stale,()=>tasks.execute(parent,new AbortController(),undefined,stale)),/失去运行资格/);
+    assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[parent.id])).status,'running');
+    assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[child.id])).status,'queued');
+    assert.equal((await db.one('SELECT stop_requested_at FROM tasks WHERE id=$1',[child.id])).stop_requested_at,null);
+    await db.transaction(tx=>attempts.finish(tx,current));await state(parent.id,'failed');await tasks.cancel(owner,child.id);
   });
 
   await t.test('restart preserves queued children and messages; running attempts become interrupted',async()=>{

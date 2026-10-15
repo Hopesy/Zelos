@@ -14,6 +14,11 @@ const viewPreference = useReplyPreference(() => `result-view:${props.technical ?
 const hasLog = computed(() => !!manifest.value?.commandLog && manifest.value.commandLog.status !== 'unavailable');
 const view = computed(() => viewPreference.value || (hasLog.value && (!props.technical || props.preferLog) ? 'log' : props.initialView || (props.technical ? 'json' : 'content')));
 const selectedImage = ref<Part | null>(null);
+const imageZoom = ref('fit'), imageWidth = ref(0);
+const imageStyle = computed(() => imageZoom.value === 'fit' || !imageWidth.value ? {} : {
+  width: `${imageWidth.value * Number(imageZoom.value) / 100}px`, maxWidth: 'none', maxHeight: 'none',
+});
+watch(selectedImage, () => { imageZoom.value = 'fit'; imageWidth.value = 0; });
 let generation = 0, request: AbortController | undefined;
 async function load(offset = 0, append = false) {
   request?.abort(); request = new AbortController(); const current = ++generation;
@@ -41,7 +46,7 @@ function displayText(text?: string) {
   try { const value = JSON.parse(text); return value && typeof value === 'object' ? JSON.stringify(value, null, 2) : text; }
   catch { return text; }
 }
-watch(() => props.url, () => { page.value = undefined; void load(); }, { immediate: true });
+watch(() => props.url, () => { selectedImage.value = null; page.value = undefined; void load(); }, { immediate: true });
 onBeforeUnmount(() => { ++generation; request?.abort(); });
 </script>
 <template>
@@ -85,8 +90,15 @@ onBeforeUnmount(() => { ++generation; request?.abort(); });
   <Dialog :open="!!selectedImage" @update:open="open=>{if(!open) selectedImage=null}">
     <DialogContent class="tool-result-image-dialog" :aria-describedby="undefined">
       <DialogTitle>工具图片</DialogTitle>
-      <img v-if="selectedImage" :src="selectedImage.url" :alt="selectedImage.name || '工具返回的图片'" />
-      <a v-if="selectedImage" :href="selectedImage.url" download><Icon name="Download" :size="14" />下载原图</a>
+      <div v-if="selectedImage" class="tool-image-toolbar">
+        <select v-model="imageZoom" aria-label="图片缩放" :disabled="!imageWidth">
+          <option value="fit">适合窗口</option><option value="50">50%</option><option value="100">100% · 原始尺寸</option><option value="200">200%</option>
+        </select>
+        <a :href="selectedImage.url" download><Icon name="Download" :size="14" />下载原图</a>
+      </div>
+      <div v-if="selectedImage" class="tool-image-canvas" tabindex="0" aria-label="图片预览，可滚动查看放大的内容">
+        <img :src="selectedImage.url" :alt="selectedImage.name || '工具返回的图片'" :style="imageStyle" @load="imageWidth=($event.target as HTMLImageElement).naturalWidth" />
+      </div>
     </DialogContent>
   </Dialog>
 </template>
@@ -94,7 +106,9 @@ onBeforeUnmount(() => { ++generation; request?.abort(); });
 .result-actions [aria-pressed=true] { background:var(--wb-panel); color:var(--wb-text); }
 .result-format { max-width:100%; padding:4px 7px; border:1px solid var(--wb-line); border-radius:5px; background:var(--wb-panel); color:var(--wb-text); font:inherit; }
 .result-actions button:focus-visible,.result-format:focus-visible { outline:2px solid var(--wb-tertiary); outline-offset:2px; }
-:global(.tool-result-image-dialog) { width:min(900px,calc(100vw - 32px)); max-width:calc(100vw - 32px); max-height:90vh; overflow:auto; background:var(--wb-surface); color:var(--wb-text); }.tool-result-image-dialog img { max-width:100%; max-height:70vh; object-fit:contain; margin:auto; }.tool-result-image-dialog > a { display:flex; justify-content:center; align-items:center; gap:6px; padding:8px; font-size:12px; border:1px solid var(--wb-line); border-radius:7px; }
+:global(.tool-result-image-dialog) { width:min(1200px,calc(100vw - 32px)); max-width:calc(100vw - 32px); max-height:90vh; overflow:hidden; background:var(--wb-surface); color:var(--wb-text); }
+.tool-image-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; color:var(--wb-secondary); }.tool-image-toolbar select { padding:5px 8px; border:1px solid var(--wb-line); border-radius:5px; background:var(--wb-surface); color:inherit; }.tool-image-toolbar a { display:flex; align-items:center; gap:6px; }
+.tool-image-canvas { min-width:0; min-height:0; max-height:65vh; overflow:auto; overscroll-behavior:contain; }.tool-image-canvas img { display:block; max-width:100%; max-height:65vh; width:auto; height:auto; object-fit:contain; margin:auto; }.tool-image-canvas:focus-visible,.tool-image-toolbar select:focus-visible { outline:2px solid var(--wb-tertiary); outline-offset:2px; }
 .tool-result { min-width:0; }.result-actions { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin:0 0 10px; font-size:11px; color:var(--wb-secondary); }.result-actions button,.result-actions a { display:flex; align-items:center; gap:5px; padding:4px 7px; border-radius:5px; }.result-actions button:hover,.result-actions a:hover,.result-actions .active { background:var(--wb-panel); color:var(--wb-text); }.result-download { margin-left:auto; }.result-parts { display:grid; gap:10px; }.result-text { max-height:360px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.8 var(--z-mono); margin:0; tab-size:2; padding:10px 12px; background:var(--tool-code-bg); color:var(--tool-code-text); border:0; border-radius:4px; overscroll-behavior:contain; }.result-image { position:relative; display:block; width:fit-content; max-width:100%; border:1px solid var(--wb-line); border-radius:8px; overflow:hidden; }.result-image img { display:block; max-width:100%; max-height:320px; object-fit:contain; }.result-image span { position:absolute; right:6px; bottom:6px; display:flex; align-items:center; gap:4px; font-size:10px; padding:4px 6px; background:#000a; color:white; border-radius:4px; }.result-file,.result-link { display:flex; align-items:center; gap:7px; font-size:12px; overflow-wrap:anywhere; }.result-file { padding:9px; border:1px solid var(--wb-line); border-radius:7px; }.result-file span { margin-left:auto; font-size:10px; color:var(--wb-tertiary); }.result-notice,.result-error { font-size:11px; line-height:1.6; margin:6px 0; color:var(--wb-tertiary); }.result-error { color:var(--wb-danger,#c2413c); }.result-notice button,.result-error button { text-decoration:underline; }.result-more { font-size:11px; justify-self:start; padding:5px 8px; border:1px solid var(--wb-line); border-radius:5px; }.result-pagination { display:flex; align-items:center; gap:10px; margin-top:8px; font-size:10px; color:var(--wb-tertiary); }.result-pagination span { margin-right:auto; }.result-pagination button:disabled,.result-more:disabled { opacity:.4; cursor:default; }
 .result-text code { font:inherit; }
 </style>

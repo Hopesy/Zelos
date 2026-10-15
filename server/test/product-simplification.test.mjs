@@ -40,7 +40,9 @@ test('simplified product: account connectors, optional local directories, worksp
    shared=(await api('POST','/mcp/'+shared.id+'/connect',{version:shared.version})).data;
    assert.equal(shared.enabled,true);assert.equal(shared.workspaceId,null);assert.ok(shared.tools.length);
    for(const id of [undefined,first.id,second.id])assert.ok((await mcp.available(owner,id)).some(row=>row.id===shared.id));
-   assert.equal((await api('GET','/mcp',undefined,200,other)).data.length,0);
+   const otherConnectors=(await api('GET','/mcp',undefined,200,other)).data;
+   assert.ok(otherConnectors.every(row=>row.id!==shared.id&&row.name!=='Shared'));
+   assert.equal(JSON.stringify(otherConnectors).includes('connector-secret'),false);
    await api('PATCH','/mcp/'+shared.id+'/workspaces/'+first.id,{version:shared.version,settings:{enabled:false}},400);
    assert.equal(JSON.stringify(shared).includes('connector-secret'),false);
   });

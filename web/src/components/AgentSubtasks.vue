@@ -2,7 +2,8 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { api, post } from '@/lib/api';
 import AgentQuestion from './AgentQuestion.vue';
-import { activeSubtask, subtaskGroups, subtaskProgress, subtaskLabel, type Subtask } from '@/lib/subtask-progress';
+import SubtaskActivity from './SubtaskActivity.vue';
+import { activeSubtask, sortedSubtasks, subtaskGroups, subtaskProgress, subtaskLabel, type Subtask } from '@/lib/subtask-progress';
 const props = defineProps<{ taskId: string; running: boolean; enabled?: boolean; readOnly?: boolean; revision?: string }>();
 const emit = defineEmits<{ progress: [value: { total: number; completed: number; active: number; waiting: number; batchId: string }] }>();
 const items = ref<Subtask[]>([]), error = ref(''), loading = ref(false), stopping = ref(new Set<string>());
@@ -13,6 +14,7 @@ const visibleGroups = computed(() => {
   return groups.value.filter((group, index) => group.active || index === groups.value.length - 1 || latestScope && group.items.some(child => child.coordination_id === latestScope && !child.superseded_by));
 });
 const history = computed(() => groups.value.filter(group => !visibleGroups.value.includes(group)));
+const visibleItems = computed(() => sortedSubtasks(visibleGroups.value.flatMap(group => group.items)));
 const progress = computed(() => subtaskProgress(visibleGroups.value.flatMap(group => group.items)));
 watch([progress, groups], () => emit('progress', { ...progress.value, active: items.value.filter(activeSubtask).length, batchId: groups.value.at(-1)?.id || '' }), { immediate: true });
 async function refresh() {
@@ -54,24 +56,23 @@ onBeforeUnmount(() => { request++; controller?.abort(); clearTimeout(timer); });
       </p>
     </header>
     <p v-if="!items.length && !error" class="subtasks-empty">{{ loading || running ? '正在准备子任务…' : '暂无子任务' }}</p>
-    <details v-for="group in history" :key="group.id" class="subtasks-history">
-      <summary>之前的任务 · {{ group.items.length }} 项</summary>
-      <div v-for="child in group.items" :key="child.id" class="subtask-history-row"><RouterLink :to="`/task/${child.id}`">{{ child.title }}</RouterLink><span>{{ subtaskLabel(child) }}</span></div>
-    </details>
-    <div v-for="group in visibleGroups" :key="group.id" class="subtask-batch">
-      <article v-for="child in group.items" :key="child.id" :data-child-id="child.id" :class="{ 'needs-answer': activeSubtask(child) && child.question }">
+    <div class="subtask-batch">
+      <article v-for="child in visibleItems" :key="child.id" :data-child-id="child.id" :class="{ 'needs-answer': activeSubtask(child) && child.question }">
         <div class="subtask-heading">
           <Icon :name="child.status === 'completed' ? 'CircleCheck' : child.status === 'running' ? 'LoaderCircle' : child.status === 'queued' ? 'Clock3' : child.status === 'cancelled' ? 'Pause' : 'CircleAlert'" :class="{ spinning: child.status === 'running' && !child.question }" :size="16" />
           <RouterLink :to="`/task/${child.id}`" :title="child.title">{{ child.title }}</RouterLink>
           <button v-if="!readOnly && activeSubtask(child)" type="button" :disabled="stopping.has(child.id)" :aria-label="`停止子任务：${child.title}`" @click="cancel(child)"><Icon :name="stopping.has(child.id) ? 'LoaderCircle' : 'Square'" :size="12" /></button>
         </div>
-        <div class="subtask-status"><span>{{ subtaskLabel(child) }}</span><span v-if="child.tools">{{ child.tools }} 次工具调用</span><span v-if="child.permission_mode === 'plan'">只读</span></div>
-        <p v-if="activeSubtask(child) && child.steps?.some(step => step.status === 'running')" class="subtask-step">{{ child.steps.find(step => step.status === 'running')?.title }}</p>
+        <div v-if="child.permission_mode === 'plan'" class="subtask-status">只读</div>
+        <SubtaskActivity :parent-id="taskId" :child="child" :enabled="enabled && !readOnly" />
         <AgentQuestion v-if="child.question && activeSubtask(child)" :task-id="child.id" :question="child.question" :read-only="readOnly" @answered="refresh" />
         <p v-else-if="child.error && ['failed', 'blocked', 'interrupted'].includes(child.status)" class="subtask-error">{{ child.error }}</p>
-        <details v-if="child.output" class="subtask-output"><summary>{{ activeSubtask(child) ? '当前输出' : '查看结果' }}</summary><p>{{ child.output }}</p><RouterLink :to="`/task/${child.id}`">打开完整记录</RouterLink></details>
       </article>
     </div>
+    <details v-for="group in history" :key="group.id" class="subtasks-history">
+      <summary>之前的任务 · {{ group.items.length }} 项</summary>
+      <div v-for="child in group.items" :key="child.id" class="subtask-history-row"><RouterLink :to="`/task/${child.id}`">{{ child.title }}</RouterLink><span>{{ subtaskLabel(child) }}</span></div>
+    </details>
     <p v-if="error" class="subtask-error" role="status">进度暂未更新，已有内容已保留。<button type="button" :disabled="loading" @click="refresh">重试</button></p>
   </section>
 </template>
@@ -84,6 +85,6 @@ progress { appearance:none; display:block; width:100%; height:4px; margin:12px 0
 .subtask-batch article { padding:15px 0; border-bottom:1px solid var(--wb-line); }.subtask-batch article:last-child { border-bottom:0; }
 .subtask-heading { display:flex; align-items:flex-start; gap:8px; min-width:0; }.subtask-heading > svg { flex:none; margin-top:2px; color:var(--wb-secondary); }.subtask-heading > a { flex:1; min-width:0; color:var(--wb-text); font-weight:550; line-height:1.7; overflow-wrap:anywhere; text-decoration:none; }.subtask-heading > a:hover { text-decoration:underline; }.subtask-heading button { display:grid; place-items:center; flex:none; width:24px; height:24px; border-radius:5px; color:var(--wb-tertiary); }.subtask-heading button:hover { background:var(--wb-hover); color:var(--wb-text); }
 .subtask-status { display:flex; flex-wrap:wrap; gap:5px 12px; margin:4px 0 0 24px; color:var(--wb-tertiary); font-size:11px; }.needs-answer .subtask-status { color:var(--wb-brand); }.subtask-step { margin:7px 0 0 24px; color:var(--wb-secondary); }
-.subtask-output { margin:7px 0 0 24px; }summary { cursor:pointer; color:var(--wb-secondary); font-size:11px; }details p { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; max-height:200px; overflow:auto; }details a { color:var(--wb-secondary); }.subtask-error { color:var(--wb-danger,#bd5353); overflow-wrap:anywhere; line-height:1.7; }.subtask-error button { margin-left:8px; text-decoration:underline; }
+summary { cursor:pointer; color:var(--wb-secondary); font-size:11px; }details a { color:var(--wb-secondary); }.subtask-error { color:var(--wb-danger,#bd5353); overflow-wrap:anywhere; line-height:1.7; }.subtask-error button { margin-left:8px; text-decoration:underline; }
 .subtasks-history { margin:12px 0; }.subtask-history-row { display:flex; gap:8px; margin:10px 0; color:var(--wb-tertiary); font-size:11px; }.subtask-history-row a { flex:1; min-width:0; overflow-wrap:anywhere; }.subtask-history-row span { flex:none; }.agent-subtasks :deep(.agent-question) { margin:10px 0 0; }.spinning { animation:subtask-spin 1.4s linear infinite; }@keyframes subtask-spin { to { transform:rotate(360deg); } }@media (prefers-reduced-motion:reduce) { .spinning { animation:none; } }
 </style>

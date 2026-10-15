@@ -12,6 +12,7 @@
     "launch": "node scripts/launch.mjs",
     "build": "node scripts/verify-pi-runtime.mjs && npm --prefix web run build && npm --prefix server run build",
     "verify:pi": "node scripts/verify-pi-runtime.mjs",
+    "verify:backend": "node scripts/verify-backend-build.mjs",
     "start": "node scripts/start.mjs",
     "test": "npm --prefix web test && npm --prefix server test",
     "test:pi-tools": "node --test server/test/pi-tool-contract.test.mjs server/test/pi-tool-pipeline.test.mjs",

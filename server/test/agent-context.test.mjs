@@ -125,7 +125,8 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
       assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'race'},owner.cookie)).status,409);
       assert.equal((await api('PATCH',`/tasks/${task.id}/thinking`,{thinkingLevel:'max'},owner.cookie)).status,409);
       assert.equal((await api('POST',`/tasks/${task.id}/resume`,{idempotencyKey:randomUUID()},owner.cookie)).status,409);
-      assert.equal((await api('DELETE',`/tasks/${task.id}`,undefined,owner.cookie)).status,409);
+      const removal=await api('DELETE',`/tasks/${task.id}`,undefined,owner.cookie);assert.equal(removal.status,400,JSON.stringify(removal.data));
+      assert.ok(await db.one('SELECT id FROM tasks WHERE id=$1',[task.id]));
       assert.equal((await api('POST',`/tasks/${task.id}/conversation/fork`,{entryId:task.manager.getBranch().find(e=>e.type==='message').id,prompt:'race',idempotencyKey:randomUUID()},owner.cookie)).status,409);
       assert.equal((await start(task,{...req,idempotencyKey:randomUUID()})).status,409);
       assert.equal((await api('POST',`/workspaces/${space.id}/archive`,{version:space.version},owner.cookie)).status,409);

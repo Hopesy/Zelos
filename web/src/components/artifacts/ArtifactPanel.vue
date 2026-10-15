@@ -78,6 +78,9 @@ function refreshPreview() {
   refreshError.value = '';
   const path = file.value?.relative_path, taskId = props.taskId, session = state.value;
   if (!session.open || props.readOnly || !path || active.value?.followLatest === false) return;
+  // Child deliveries are registered snapshots in a different workspace root.
+  // Re-reading their relative path through the parent can target the wrong file.
+  if (file.value?.task_id && file.value.task_id !== taskId) return;
   const controller = refreshController = new AbortController();
   refreshTimer = setTimeout(async () => {
     try {
@@ -90,7 +93,7 @@ function refreshPreview() {
     }
   }, 400);
 }
-watch([() => props.taskId, () => props.revision, () => state.value.open, () => file.value?.relative_path, () => active.value?.followLatest, () => props.readOnly], refreshPreview, { immediate: true });
+watch([() => props.taskId, () => props.revision, () => state.value.open, () => file.value?.relative_path, () => file.value?.task_id, () => active.value?.followLatest, () => props.readOnly], refreshPreview, { immediate: true });
 const versions = computed(() =>
   file.value?.artifact_key
     ? state.value.files
@@ -306,6 +309,7 @@ onBeforeUnmount(() => {
         <template v-if="file"
           ><ArtifactToolbar
             :file="file"
+            :source-title="file.task_id && file.task_id !== taskId ? file.task_title || '子任务成果' : undefined"
             :versions="versions"
             :read-only="readOnly"
             @share="emit('share', file)"
@@ -313,7 +317,7 @@ onBeforeUnmount(() => {
             @version="open" /></template>
         <div class="artifact-viewer-stage">
         <div v-for="item in fileTabs" :key="item.viewerKey" class="artifact-tab-view" :inert="state.active !== item.tab.key" :aria-hidden="state.active !== item.tab.key">
-          <ArtifactPreview v-if="visited.has(item.viewerKey)" :file="item.file" :task-id="taskId" :revision="revision" :follow-latest="item.tab.followLatest" :active="state.open && state.section === 'artifacts' && state.active === item.tab.key" />
+          <ArtifactPreview v-if="visited.has(item.viewerKey)" :file="item.file" :task-id="item.file.task_id || taskId" :revision="revision" :follow-latest="item.file.task_id && item.file.task_id !== taskId ? false : item.tab.followLatest" :active="state.open && state.section === 'artifacts' && state.active === item.tab.key" />
         </div>
         <div v-if="state.tabs.some(tab => tab.kind === 'project')" class="artifact-tab-view" :inert="active?.kind !== 'project'" :aria-hidden="active?.kind !== 'project'"><ProjectPreview :task-id="taskId" :revision="revision" :active="state.open && state.section === 'artifacts' && active?.kind === 'project'" /></div>
         <template v-if="change"

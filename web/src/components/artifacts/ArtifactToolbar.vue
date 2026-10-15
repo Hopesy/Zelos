@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 const props = defineProps<{
   file: StoredFile;
+  sourceTitle?: string;
   readOnly?: boolean;
   versions: StoredFile[];
 }>();
@@ -34,7 +35,7 @@ async function action(kind: "open" | "reveal" | "save") {
   <div class="artifact-toolbar">
     <div class="artifact-toolbar-name" :title="file.relative_path || file.name">
       <b>{{ file.name }}</b
-      ><small v-if="file.relative_path && file.relative_path !== file.name">{{
+      ><small v-if="sourceTitle">来自 {{ sourceTitle }}</small><small v-if="file.relative_path && file.relative_path !== file.name">{{
         file.relative_path
       }}</small>
     </div>

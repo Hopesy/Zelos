@@ -18,6 +18,11 @@ const retryOptions = Array.from({ length: 6 }, (_, value) => ({ value, label: `$
         <div class="agent-setting-copy"><label for="agent-retries">请求重试</label><p>模型临时不可用时，等待后自动重试。</p></div>
         <AppSelect id="agent-retries" v-model="zelos.settings.agent.retries" class="agent-retry-select" aria-label="请求重试" :disabled="!zelos.authenticated" :options="retryOptions" />
       </div>
+      <div class="agent-setting-row">
+        <span class="agent-setting-icon"><Icon name="GitBranch" :size="19" /></span>
+        <div class="agent-setting-copy"><label for="project-recoveries">项目断点续跑</label><p>主任务或子任务连续请求失败后，核对已有操作，延迟后从原会话继续。关闭请求重试时也停止自动续跑。</p></div>
+        <AppSelect id="project-recoveries" v-model="zelos.settings.agent.projectRecoveries" class="agent-retry-select" aria-label="项目断点续跑" :disabled="!zelos.authenticated || !zelos.settings.agent.retries" :options="retryOptions" />
+      </div>
     </section>
     <p class="settings-hint">自动压缩和请求重试以这里的设置为准，模型及工作目录中的高级参数不会覆盖它们。</p>
     <Button v-if="!zelos.authenticated" class="agent-login" @click="zelos.requestLogin()">登录后设置</Button>

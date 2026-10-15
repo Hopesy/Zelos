@@ -10,6 +10,7 @@ const props = defineProps<{
   running?: boolean;
   tools: Map<string, AgentToolView>;
   showNotice?: boolean;
+  showPending?: boolean;
 }>();
 const activeBlock = computed(() =>
   !props.frame.final && props.running
@@ -21,10 +22,10 @@ const activeBlock = computed(() =>
   <div class="message-blocks" :aria-busy="!frame.final && running">
     <p v-if="['omitted','replaced'].includes(frame.contextStatus||'')" class="block-notice">历史内容 · {{ frame.contextStatus==='replaced'?'已替换':'已移出当前上下文' }}</p>
     <p
-      v-if="!frame.blocks.length && !frame.final && running"
+      v-if="showPending !== false && !frame.blocks.length && !frame.final && running"
       class="block-notice"
     >
-      正在组织回复…
+      正在生成回复
     </p>
     <template v-for="block in frame.blocks" :key="block.index">
       <MarkdownText

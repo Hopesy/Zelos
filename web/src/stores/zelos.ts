@@ -11,6 +11,7 @@ export interface Task {
   kind?: 'task' | 'assistant_main' | 'assistant_background';
   assistant_id?: string | null;
   parent_task_id?: string | null;
+  coordination_id?: string | null;
   conversation_view_id?: string | null;
   archived_at?: string | null;
   pinned_at?: string | null;
@@ -74,6 +75,7 @@ export interface Project {
   created: string;
 }
 export interface StoredFile {
+  task_title?: string | null;
   workspace_id?: string | null;
   device_id?: string | null;
   execution_workspace_id?: string | null;
@@ -126,7 +128,7 @@ const defaults = {
   sandbox: true,
   backup: true,
   maxMode: false,
-  agent: { autoCompact: true, retries: 2, steeringMode:'one-at-a-time', followUpMode:'one-at-a-time' },
+  agent: { autoCompact: true, retries: 2, projectRecoveries: 2, steeringMode:'one-at-a-time', followUpMode:'one-at-a-time' },
 };
 
 export const useZelos = defineStore("zelos", {
@@ -281,6 +283,7 @@ export const useZelos = defineStore("zelos", {
           steeringMode: user.settings.agent?.steeringMode || defaults.agent.steeringMode,
           followUpMode: user.settings.agent?.followUpMode || defaults.agent.followUpMode,
           retries: user.settings.agent?.retries ?? defaults.agent.retries,
+          projectRecoveries: user.settings.agent?.projectRecoveries ?? defaults.agent.projectRecoveries,
         },
         theme: user.settings.theme === "dark" ? "dark" : "light",
         nickname: user.name,
@@ -528,7 +531,7 @@ export const useZelos = defineStore("zelos", {
       this.logoutOpen = true;
     },
     upsertTask(task: Task) {
-      if (task.assistant_id) { this.tasks = this.tasks.filter(item=>item.id!==task.id); return; }
+      if (task.assistant_id || task.parent_task_id) { this.tasks = this.tasks.filter(item=>item.id!==task.id); return; }
       const i = this.tasks.findIndex((t) => t.id === task.id);
       if (i < 0) this.tasks.unshift(task);
       else this.tasks[i] = { ...this.tasks[i], ...task };

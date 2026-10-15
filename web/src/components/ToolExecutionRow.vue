@@ -146,7 +146,7 @@ function display(value?: Diagnostic) {
     </div>
     <pre v-if="!compact && (tool.done?.presentation||tool.presentation)?.text && !expanded" class="plugin-tool-card">{{(tool.done?.presentation||tool.presentation)!.text}}</pre>
     <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
-    <button v-if="tool.name==='delegate_tasks' && approvalContext?.showSubtasks" type="button" class="subtasks-link" @click="approvalContext.showSubtasks"><Icon name="PanelRightOpen" :size="13" />查看子任务进度</button>
+    <button v-if="['delegate_tasks','spawn_agents'].includes(tool.name) && approvalContext?.showSubtasks" type="button" class="subtasks-link" @click="approvalContext.showSubtasks"><Icon name="PanelRightOpen" :size="13" />查看子任务进度</button>
     <div
       :id="`tool-detail-${tool.id}`"
       class="tool-detail-collapse"

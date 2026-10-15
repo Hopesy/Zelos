@@ -346,6 +346,9 @@ export class ApiController {
     return this.tasks.detail(req.user.id, id);
   }
   @Get('tasks/:id/subtasks') subtasks(@Req() req: Request, @Param('id') id: string) { return this.tasks.subtasks(req.user.id,id); }
+  @Get('tasks/:id/subtasks/:childId/activity') subtaskActivity(@Req() req: Request, @Param('id') id: string, @Param('childId') childId: string, @Query('after') after?: string) {
+    return this.tasks.subtaskActivity(req.user.id,id,childId,parse(z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),after || 0));
+  }
   @Patch("tasks/:id") editTask(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
     const value = parse(z.object({ title: str(200).optional(), archived: z.boolean().optional(), pinned: z.boolean().optional() })
       .strict().refine(value => value.title !== undefined || value.archived !== undefined || value.pinned !== undefined, '请选择要修改的任务信息'), body);

@@ -18,8 +18,8 @@ import { taskWorkspaceRoot } from "./workspace-catalog.js";
 import { DeviceExecution } from "./device-execution.js";
 import { z } from "zod";
 
-export const fileColumns =
-  "id,project_id,task_id,name,size,mime,kind,created,search_status,search_error,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id";
+import { fileColumns } from './file-columns.js';
+export { fileColumns } from './file-columns.js';
 @Injectable()
 export class FilesService {
   constructor(

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Database, Sql } from './database.js';
 import { permissionDigest } from './tool-permissions.js';
 import { subtaskDirectory } from './subtask-workspace.js';
+import { fileColumns } from './file-columns.js';
 
 export const coordinationSchema = `
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS coordination_id text;
@@ -32,7 +33,7 @@ export class AgentCoordination {
 
   async list(parentId: string) {
     const rows = await this.db.rows(`SELECT id,title,status,error,coordination_id,subtask_spec,
-      left(output,2000) AS output,agent_state->>'phase' AS phase,agent_state->'checks' AS checks,agent_state->'question' AS question,
+      right(output,2000) AS output,length(output)>2000 AS output_truncated,agent_state->>'phase' AS phase,agent_state->'checks' AS checks,agent_state->'question' AS question,agent_state->'projectRecovery' AS project_recovery,
       (SELECT r.id FROM tasks r WHERE r.coordination_id=tasks.coordination_id AND r.subtask_spec->>'retryOf'=tasks.id) AS superseded_by,
       (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'sha256',f.content_hash,'version',f.version)), '[]'::jsonb)
         FROM files f WHERE f.task_id=tasks.id AND f.kind='artifact') AS files
@@ -102,11 +103,16 @@ export class AgentCoordination {
     if (!parent || parent.stop_requested_at || !['queued','running','waiting','interrupted'].includes(parent.status)) return;
     const current = (await tx.query('SELECT output,error,agent_state,status FROM tasks WHERE id=$1', [child.id])).rows[0];
     if(current?.status!==status)return;
-    const files = (await tx.query("SELECT id,name,content_hash,version FROM files WHERE task_id=$1 AND kind='artifact' ORDER BY created LIMIT 100", [child.id])).rows;
-    await this.enqueue(tx, child, parent, key, status === 'completed' ? 'delivery' : 'failure', JSON.stringify({
+    const artifacts = (await tx.query(`SELECT ${fileColumns} FROM files WHERE task_id=$1 AND kind='artifact' ORDER BY created,version`, [child.id])).rows;
+    const files = artifacts.slice(0,100).map(({id,name,content_hash,version}) => ({id,name,content_hash,version}));
+    const delivery = await this.enqueue(tx, child, parent, key, status === 'completed' ? 'delivery' : 'failure', JSON.stringify({
       taskId: child.id, title: child.title, status, summary: current?.output?.slice(-2000), error: current?.error,
       checks: current?.agent_state?.checks || [], files, directory: subtaskDirectory(child.id),
       notice: '执行状态不是业务验收。核对原图覆盖、verify_delivery 和成果版本后汇总。' }));
+    // Keep the parent overview current without claiming the child's files as
+    // the coordinator's final delivery or changing the reader's selected tab.
+    if (status === 'completed' && !delivery.duplicate && artifacts.length)
+      await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask_artifacts',$2)", [parent.id, JSON.stringify({ taskId: child.id, files: artifacts.map(file => ({...file, task_title: child.title})) })]);
   }
 
   /** Reconcile terminal children after restart/cancellation, including a crash

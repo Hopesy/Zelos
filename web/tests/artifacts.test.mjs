@@ -8,6 +8,22 @@ import { responseArtifacts } from '../src/lib/response-artifacts.ts';
 const file = (id, key = id, version = 1) => ({ id, name: 'index.ts', artifact_key: key, version, kind: 'artifact', size: 12, created: '2026-09-27' });
 const final = (id,runId) => ({id,type:'message_frame',data:{runId,responsePhase:'final',blocks:[{index:0,type:'text',text:'Delivered'}]}});
 
+test('completed child artifacts arrive live without replacing same-named files or changing the parent panel', () => {
+  const state=freshArtifacts();state.runId='parent-run';state.open=true;state.section='subtasks';state.manualRun='parent-run';
+  const children=['A','B'].map(id=>({...file(id,`child-${id}/result.json`),name:'result.json',task_id:`child-${id}`}));
+  const events=children.map((artifact,index)=>({id:String(index+1),type:'subtask_artifacts',data:{taskId:artifact.task_id,files:[artifact]}}));
+  for(const event of [...events,events[0]])applyArtifactEvent(state,event);
+  assert.deepEqual(latestArtifacts(state.files).map(file=>file.id),['A','B']);
+  assert.equal(state.open,true);assert.equal(state.section,'subtasks');assert.equal(state.active,'');assert.deepEqual(state.tabs,[]);
+  const replies=responseArtifacts([{id:'reply',message:{role:'assistant'},runIds:['parent-run']}],[{id:'0',type:'execution',data:{runId:'parent-run'}},...events],state.files);
+  assert.deepEqual(replies.get('reply').files,[],'a child delivery is not a new final delivery by the parent');
+  const replay=freshArtifacts();for(const event of events)applyArtifactEvent(replay,event,false);
+  assert.equal(replay.files.length,2);assert.equal(replay.open,false);
+  setActivePinia(createPinia());const store=useArtifacts();
+  store.hydrate('parent',[children[1]],events,'parent-run');
+  assert.deepEqual(store.session('parent').files.map(file=>file.id),['B'],'history must not resurrect a deleted child artifact');
+});
+
 test('panel toggle opens the overview without selecting a file and returns to it after the last tab closes', () => {
   setActivePinia(createPinia()); const store = useArtifacts(), state = store.session('overview');
   addArtifact(state, file('one'));
@@ -47,11 +63,11 @@ test('website preview belongs to its answer and remains available with no HTML a
   assert.equal(store.session('legacy').projectAvailable,true,'an unowned legacy preview remains available in the task panel');
 });
 
-test('preview delivery opens once, preserves collapse, and stays accessible after tab closure or replay', () => {
+test('explicit website preview opens immediately, preserves collapse, and stays accessible after tab closure or replay', () => {
   setActivePinia(createPinia()); const store=useArtifacts(), state=store.session('website');
   const execution={id:'1',type:'execution',data:{runId:'r1'}}, preview={id:'2',type:'workspace_preview',data:{port:4173}};
   applyArtifactEvent(state,execution); applyArtifactEvent(state,preview);
-  assert.equal(state.open,false);assert.equal(state.active,'');assert.equal(state.projectAvailable,true);
+  assert.equal(state.open,true);assert.equal(state.active,'project:workspace');assert.equal(state.projectAvailable,true);
   applyArtifactEvent(state,final('final','r1'));
   assert.equal(state.active,'project:workspace'); assert.equal(state.open,true); assert.equal(state.projectAvailable,true);
   const html={...file('html'),name:'index.html'};

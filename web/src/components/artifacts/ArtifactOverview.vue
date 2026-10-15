@@ -42,7 +42,7 @@ const zelos = useZelos(),
   folders = computed(() => new Set(props.state.expandedPaths));
 const files = computed(() =>
   latestArtifacts(props.state.files).filter((f) =>
-    (f.relative_path || f.name)
+    [f.relative_path, f.name, f.task_title].filter(Boolean).join(' ')
       .toLowerCase()
       .includes(filter.value.toLowerCase()),
   ),
@@ -130,7 +130,7 @@ async function openPath(
   try {
     const known = [...props.state.files]
       .reverse()
-      .find((f) => f.relative_path === path);
+      .find((f) => f.relative_path === path && (!f.task_id || f.task_id === props.taskId));
     const file =
       props.readOnly && known
         ? known
@@ -214,11 +214,11 @@ async function action(file: StoredFile, kind: "open" | "reveal" | "save") {
         >
           <button
             class="artifact-overview-file"
-            :title="file.relative_path || file.name"
+            :title="[file.task_title, file.relative_path || file.name].filter(Boolean).join(' · ')"
             @click="emit('file', file)"
           >
             <Icon :name="artifactIcon(file.name)" :size="17" /><span
-              >{{ file.name }}<small>{{ fileSize(file.size) }}</small></span
+              >{{ file.name }}<small v-if="file.task_id && file.task_id !== taskId">来自 {{ file.task_title || file.relative_path || '子任务' }}</small><small>{{ fileSize(file.size) }}</small></span
             ></button
           ><DropdownMenu
             ><DropdownMenuTrigger as-child
@@ -272,7 +272,7 @@ async function action(file: StoredFile, kind: "open" | "reveal" | "save") {
           :disabled="
             !entry.directory &&
             readOnly &&
-            !state.files.some((f) => f.relative_path === entry.path)
+            !state.files.some((f) => f.relative_path === entry.path && (!f.task_id || f.task_id === taskId))
           "
           @open="entry.directory ? toggle(entry.path) : openPath(entry.path)"
           @action="openPath(entry.path, $event)"

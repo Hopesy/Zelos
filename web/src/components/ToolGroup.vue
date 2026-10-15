@@ -10,27 +10,42 @@ import { useReplyPreference } from '@/lib/reply-disclosure';
 import { isFileOperation, toolActivitySummary, type ReplySegment } from '@/lib/reply-content';
 import { extensionDisplayKey } from '@/lib/extension-presentation';
 import { plainActivityText } from '@/lib/activity-text';
-const props = defineProps<{ tools: AgentToolView[]; running: boolean; active?: boolean; groupId?: string; items?: ReplySegment[]; reasoning?: MessageFrame[]; detailed?: boolean; label?: string; toolMap?: Map<string, AgentToolView> }>();
+const props = defineProps<{ tools: AgentToolView[]; running: boolean; active?: boolean; groupId?: string; items?: ReplySegment[]; reasoning?: MessageFrame[]; detailed?: boolean; label?: string; icon?: string; toolMap?: Map<string, AgentToolView> }>();
 const expanded = useReplyPreference(() => 'group:' + (props.groupId || props.tools[0]?.id), false);
 const display = inject(extensionDisplayKey, undefined);
 watch(() => display?.value.toolsExpanded, value => { if (props.running && value !== undefined) expanded.value = value; });
 watch(() => props.active, (value, previous) => { if (previous && !value) expanded.value = false; });
 const current = computed(() => {
-  return props.active ? [...props.tools].reverse().find(tool => tool.name !== 'start_background_task' && !tool.done && !tool.awaitingApproval) : undefined;
+  const seen = new Set<string>();
+  function find(tools: AgentToolView[]): AgentToolView | undefined {
+    for (const tool of [...tools].reverse()) {
+      if (seen.has(tool.id) || tool.done || tool.awaitingApproval) continue;
+      seen.add(tool.id);
+      const child = find(tool.children || []);
+      if (child) return child;
+      if (tool.name !== 'start_background_task') return tool;
+    }
+  }
+  return props.active ? find(props.tools) : undefined;
 });
 const ungrouped = computed(() => props.detailed || (!props.tools.length && (props.reasoning?.length || 0) <= 1));
 const single = computed(() => props.tools.length === 1 && !props.reasoning?.length);
-const singleCall = computed(() => single.value && props.tools[0]?.name !== 'codemode');
+const singleCall = computed(() => single.value && props.tools[0]?.name !== 'codemode' && (!props.active || !!current.value));
 const summaryIcon = computed(() => {
-  if (current.value) return toolIcon(current.value.name);
-  if (!props.tools.length) return 'Sparkles';
+  if (!props.tools.length) return 'Brain';
   if (props.tools.every(isFileOperation)) return 'FilePenLine';
   if (props.tools.every(tool => ['bash','powershell','workspace_exec','run_code'].includes(tool.name))) return 'Terminal';
   if (props.tools.every(tool => ['read','read_file','ls','find','grep','search_file'].includes(tool.name))) return 'FileSearch';
-  return props.tools.length === 1 ? toolIcon(props.tools[0]!.name) : 'ListChecks';
+  return props.tools.length === 1 ? toolIcon(props.tools[0]!.name) : 'Layers';
 });
 const summary = computed(() => toolActivitySummary(props.tools, props.running) || '思考过程');
-const title = computed(() => props.active ? (display?.value.workingMessage ? plainActivityText(display.value.workingMessage) : '') || (current.value ? toolActivitySummary([current.value], props.running) : props.tools.some(tool => !tool.done && !tool.awaitingApproval) ? summary.value : plainActivityText(props.label || '正在思考')) : summary.value);
+const heading = computed(() => {
+  if (!props.active) return { text: summary.value, icon: summaryIcon.value };
+  const custom = plainActivityText(display?.value.workingMessage || '');
+  if (custom) return { text: custom, icon: 'Sparkles' };
+  if (current.value) return { text: toolActivitySummary([{ ...current.value, children: undefined }], props.running), icon: toolIcon(current.value.name) };
+  return { text: plainActivityText(props.label || '正在思考'), icon: props.icon || 'Brain' };
+});
 </script>
 <template>
   <div class="tool-group" :data-activity-id="groupId">
@@ -40,13 +55,13 @@ const title = computed(() => props.active ? (display?.value.workingMessage ? pla
         <ToolExecutionRow v-for="tool in item.tools" :key="tool.id" :tool="tool" :running="running" :active="active && !tool.done && !tool.awaitingApproval" />
       </template>
       <template v-if="!items"><ToolExecutionRow v-for="tool in tools" :key="tool.id" :tool="tool" :running="running" :active="active && !tool.done && !tool.awaitingApproval" /></template>
-      <div v-if="active && tools.length && !current && !items?.at(-1)?.frame" class="tool-group-status"><Icon name="Sparkles" :size="14" /><ActivityLabel :text="title" :identity="groupId" active /></div>
+      <div v-if="active && tools.length && !current && !items?.at(-1)?.frame" class="tool-group-status"><Icon :name="heading.icon" :size="14" /><ActivityLabel :text="heading.text" :identity="groupId" active /></div>
     </template>
     <ToolExecutionRow v-else-if="singleCall" :tool="tools[0]!" :running="running" :active="active && !tools[0]!.done" />
     <template v-else>
       <button class="tool-group-summary" :aria-expanded="expanded" @click="expanded = !expanded">
-        <Icon :name="summaryIcon" :size="15" />
-        <ActivityLabel class="group-label" :class="{ settled: !active }" :text="title" :title="title" :identity="current?.id || groupId" :active="active" literal />
+        <Icon :name="heading.icon" :size="15" />
+        <ActivityLabel class="group-label" :class="{ settled: !active }" :text="heading.text" :title="heading.text" :identity="current?.id || groupId" :active="active" literal />
         <Icon name="ChevronRight" :size="12" class="group-chevron" :class="{ rotated: expanded }" />
       </button>
       <div v-if="expanded" class="tool-group-details">

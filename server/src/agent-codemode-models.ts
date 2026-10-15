@@ -62,10 +62,10 @@ export function guardedCodemodeModels(tool: ToolDefinition, host: Host): ToolDef
             if (!value) throw Error('模型调用尚未完成，请先处理授权或核对已有记录');
             for (const block of value.output || []) if (block.type === 'image' && block.fileId) block.data = (await host.readImage(block.fileId)).toString('base64');
             const result = await host.saveResult(id, name, receipt);
-            await host.emit('tool_end', { id, name, parentToolCallId:parentId, runId, durationMs:Date.now()-startedAt, error:!!receipt.isError, summary:receipt.isError ? value.errorMessage : `${label}完成`, output:diagnostic(receipt, [], 64000, true), result, executionTarget:'cloud' });
+            await host.emit('tool_end', { id, name, parentToolCallId:parentId, runId, args: { model: `${model.provider}/${model.id}` }, durationMs:Date.now()-startedAt, error:!!receipt.isError, summary:receipt.isError ? value.errorMessage : `${label}完成`, output:diagnostic(receipt, [], 64000, true), result, executionTarget:'cloud' });
             return value;
           } catch (error) {
-            await host.emit('tool_end', { id, name, parentToolCallId:parentId, runId, durationMs:Date.now()-startedAt, error:true, summary:host.clean(error instanceof Error ? error.message : '模型请求失败'), executionTarget:'cloud' });
+            await host.emit('tool_end', { id, name, parentToolCallId:parentId, runId, args: { model: `${model.provider}/${model.id}` }, durationMs:Date.now()-startedAt, error:true, summary:host.clean(error instanceof Error ? error.message : '模型请求失败'), executionTarget:'cloud' });
             throw error;
           }
         })();

@@ -14,7 +14,7 @@ const task = { id: 'task', owner_id: 'owner', permission_mode: 'full' };
 
 test('retired token budgets are ignored without resetting other saved execution settings', () => {
   const parsed = agentPolicy({autoCompact:false,retries:0,maxTurns:8,maxTools:12,maxTokens:1});
-  assert.deepEqual(parsed,{autoCompact:false,retries:0,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
+  assert.deepEqual(parsed,{autoCompact:false,retries:0,projectRecoveries:2,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
   assert.equal('maxTokens' in agentPolicy({}),false);
 });
 
@@ -99,10 +99,14 @@ test('cloud task barriers and truncated answers use actual Pi scheduling', { tim
   const write = () => tool('write', { path: `${mode}-proof.txt`, content: 'verified content' });
   const finish = () => tool('finish_task', { outcome: 'completed', summary: 'Verified', checks: [{ label: 'fixture', passed: true, evidence: 'successful write' }] });
   const remote = createServer(async (req, res) => {
-    for await (const ignored of req) { /* drain */ }
-    count++;
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    const request = JSON.parse(raw);
+    // Conversation title generation also calls this provider without tools.
+    // Only agent requests advance the execution scenario.
+    const agentRequest = !!request.tools?.length;
+    if (agentRequest) count++;
     let calls, reason = 'stop';
-    if (count === 1) {
+    if (agentRequest && count === 1) {
       if (mode === 'ask-write') calls = [tool('ask_user', { title: 'Choose the destination', options: ['A', 'B'] }), write()];
       if (mode === 'finish-write') calls = [finish(), write()];
       if (mode === 'write-finish') calls = [write(), finish()];
@@ -133,7 +137,7 @@ test('cloud task barriers and truncated answers use actual Pi scheduling', { tim
       throw Error('task timed out');
     };
     await t.test('ask_user is a side-effect barrier for later siblings', async () => {
-      const result = await run('ask-write'); assert.equal(result.status, 'waiting', result.error);
+      const result = await run('ask-write'); assert.equal(result.status, 'waiting', JSON.stringify({error:result.error, events:result.events.filter(e=>['tool_end','question'].includes(e.type))}));
       assert.equal(result.files.length, 0); assert.ok(result.agent_state.question);
       assert.ok(!result.events.some(e => e.type === 'file_change'));
     });

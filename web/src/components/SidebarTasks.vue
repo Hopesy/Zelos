@@ -5,6 +5,7 @@ import { useZelos } from '@/stores/zelos';
 import { taskDirectories, type TaskDirectory as Group } from '@/lib/task-directories';
 import { canUseWorkspace } from '@/lib/workspaces';
 import { statusLabel } from '@/lib/api';
+import { isCoordinatingParent } from '@/lib/composer-action';
 import WorkspaceDirectory from './workspaces/WorkspaceDirectory.vue';
 import TaskActions from './TaskActions.vue';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -71,7 +72,7 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
         <RouterLink :to="'/task/' + task.id" class="side-task directory-task" :title="task.title">
           <span class="task-name">{{ task.title }}</span>
           <Icon v-if="task.pinned_at" name="Pin" :size="11" class="task-pin" aria-label="已置顶" />
-          <span v-if="task.status === 'running' || task.status === 'queued'" class="task-running" :class="{ queued: task.status === 'queued' }" :aria-label="statusLabel(task.status)" :title="statusLabel(task.status)" />
+          <span v-if="task.status === 'running' || task.status === 'queued' || isCoordinatingParent(task)" class="task-running" :class="{ queued: task.status === 'queued' }" :aria-label="isCoordinatingParent(task) ? '子任务执行中' : statusLabel(task.status)" :title="isCoordinatingParent(task) ? '子任务执行中' : statusLabel(task.status)" />
         </RouterLink>
         <TaskActions :ref="instance=>bindMenu(task.id,instance)" :task="task" class="sidebar-session-actions" />
       </div>

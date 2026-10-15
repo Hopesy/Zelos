@@ -8,6 +8,7 @@ export interface ExecutionState {
   retryCount: number;
   compactions: number;
   recovery?: import('./agent-recovery').RecoveryState;
+  projectRecovery?: { attempt: number; maxAttempts: number; status: string; retryAt?: number; error: string };
   contextOperation?: { id: string; kind?: 'tree'; status: string; error?: string };
   policy: { autoCompact?: boolean; retries?: number };
   steps: { id: string; title: string; status: string; evidence?: string }[];

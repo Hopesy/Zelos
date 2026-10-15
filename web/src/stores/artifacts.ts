@@ -92,7 +92,7 @@ export const useArtifacts = defineStore("artifacts", () => {
     events.forEach((event) =>
       applyArtifactEvent(
         state,
-        event.type === "artifact" ? { ...event, type: "registered" } : event,
+        ['artifact', 'subtask_artifacts'].includes(event.type) ? { ...event, type: "registered" } : event,
         false,
       ),
     );

@@ -3,7 +3,7 @@ import { computed, ref, watch, onBeforeUnmount, inject } from 'vue';
 import {extensionDisplayKey} from '@/lib/extension-presentation';
 import ActivityLabel from './ActivityLabel.vue';
 import { responseDuration, formatResponseDuration, type ResponseTiming } from '@/lib/response-timing';
-const props = defineProps<{ timing?: ResponseTiming; running?: boolean; label?: string; settled?: boolean; total?: boolean }>();
+const props = defineProps<{ timing?: ResponseTiming; running?: boolean; label?: string; icon?: string; settled?: boolean; total?: boolean }>();
 const now = ref(Date.now()); let timer: ReturnType<typeof setInterval> | undefined;
 const active = computed(() => !props.total && !props.settled && (!!props.running || props.timing?.status === 'waiting'));
 const display=inject(extensionDisplayKey,undefined);
@@ -18,6 +18,7 @@ const totalLabel = computed(() => !props.timing ? '执行过程' : ticking.value
 <template>
   <span v-if="!active || display?.workingVisible!==false || timing?.status==='waiting'" class="response-progress" :class="{ active, 'total-time': total }" :role="total ? 'timer' : 'status'" :aria-live="total ? 'off' : 'polite'">
     <span v-if="active && indicator" aria-hidden="true">{{customFrame}}</span>
+    <Icon v-else-if="active && icon" :name="display?.workingMessage ? 'Sparkles' : icon" :size="14" />
     <span v-else-if="active" class="progress-dot" aria-hidden="true" />
     <ActivityLabel class="progress-label" :active="active" :text="total ? totalLabel : active ? (timing?.status !== 'waiting' && display?.workingMessage) || label || '正在处理' : timing?.status === 'cancelled' || timing?.status === 'interrupted' ? '已停止' : timing?.status === 'failed' ? '未完成' : '用时'" />
     <span v-if="duration != null" class="progress-time">{{ formatResponseDuration(duration) }}</span>

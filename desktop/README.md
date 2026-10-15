@@ -88,7 +88,7 @@ npm run desktop:verify
 
 `desktop:prepare` 编译前后端，按 server 锁文件安装生产依赖到独立暂存目录，复制当前 Node 运行时和对应许可证，并由现有 Zelos SVG 生成 PNG/ICO。原始 `.env`、数据库和加密密钥均不进入资源包。首次构建需要下载 Electron、NSIS 和依赖。
 
-双击根目录 `start.cmd` 或运行 `npm run launch` 可交互选择桌面版、网页版；`npm run desktop:dev` 直接启动开发桌面。开发模式自动启动或复用本机后端和 Vite，加载当前前端、后端与执行器源码，无需构建安装包。账号和任务与安装版共同使用 `~/.zelos/data`，可用 `ZELOS_HOME` 指定独立测试目录。页面修改自动更新，后端与 Electron 主进程修改后重新启动生效。首次启动会准备 rg/fd；日志在 `~/.zelos/logs/launch-*.log`。关闭窗口只停止本次启动的服务，已有服务会保留。请先退出已打开的打包版窗口。
+双击根目录 `start.cmd` 或运行 `npm run launch` 可交互选择桌面版、网页版；`npm run desktop:dev` 直接启动开发桌面。桌面外壳与本机执行器加载当前源码，页面和后端由 `zelos-app` 容器提供（可用 `ZELOS_CONTAINER_NAME` 指定容器），不会随本地源码修改自动更新。更新容器镜像或同步完整构建并重启后，运行 `npm run verify:backend` 核验全部后端模块与内置技能；只核对 `main.js` 不能确认版本一致。启动器也会提示构建差异。网页版入口使用本机后端与 Vite，前端支持自动更新。实际账号与任务使用所连接后端的数据存储；桌面配置可用 `ZELOS_HOME` 指定独立目录。首次启动会准备 rg/fd；日志在 `~/.zelos/logs/launch-*.log`。关闭窗口只停止本次启动的服务，已有服务会保留。请先退出已打开的打包版窗口。
 
 `desktop:pack` 仅生成免安装目录；已准备的内置桌面环境仍可使用 `npx electron .` 启动。`desktop:verify` 针对打包产物使用隔离测试账号与数据，检查原生依赖、启动/退出、账号、工作空间、上传下载、Pi 工具执行、云端连接和重启持久化；模型使用本地协议夹具，不消耗真实模型额度。可传入安装后的 EXE 再次验收：`node scripts/verify-desktop.mjs "C:\安装目录\Zelos.exe"`。
 
