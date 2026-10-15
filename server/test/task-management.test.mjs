@@ -48,7 +48,27 @@ test('task management persists owner-scoped names and reversible archives withou
       assert.equal(detail.pinned_at,pin.json().pinned_at);assert.equal(detail.status,'completed');assert.equal(detail.agent_state.tokens,42);
       assert.equal((await db.one('SELECT pinned_at FROM workspace_catalog WHERE id=$1',[workspace])).pinned_at,null);
       assert.equal((await api('PATCH',`/tasks/${id}`,{pinned:false})).json().pinned_at,null);
-      assert.equal((await api('GET','/tasks')).json()[0].id,newer);
+      assert.equal((await api('GET','/tasks')).json()[0].id,id,'unpin returns to latest update order');
+    });
+    await t.test('latest activity is ordered before the 500-chat limit and pins remain first',async()=>{
+      const registered=await api('POST','/auth/register',{email:'history-owner@zelos.test',password:'Task-fixture-2026',name:'History'});
+      assert.equal(registered.statusCode,201,registered.body);
+      const historyOwner=registered.json().id,historyCookie=registered.cookies.map(c=>`${c.name}=${c.value}`).join('; ');
+      const rows=Array.from({length:505},(_,index)=>({id:randomUUID(),created:new Date(Date.UTC(2026,9,15,0,index)).toISOString()}));
+      await db.query(`INSERT INTO tasks(id,owner_id,title,prompt,status,created,updated)
+        SELECT r.id,$1,'History','History','completed',r.created,r.created
+        FROM jsonb_to_recordset($2::jsonb) AS r(id uuid,created timestamptz)`,[historyOwner,JSON.stringify(rows)]);
+      const resumed=rows[0].id,pinned=rows[1].id;
+      await db.query("UPDATE tasks SET updated='2026-10-16T00:00:00Z' WHERE id=$1",[resumed]);
+      await db.query("UPDATE tasks SET pinned_at='2026-10-01T00:00:00Z' WHERE id=$1",[pinned]);
+      const response=await api('GET','/tasks',undefined,historyCookie);
+      assert.equal(response.statusCode,200,response.body);
+      const listed=response.json();
+      assert.equal(listed.length,500);
+      assert.deepEqual(listed.slice(0,3).map(task=>task.id),[pinned,resumed,rows.at(-1).id]);
+      assert.equal(new Date(listed[1].updated).toISOString(),'2026-10-16T00:00:00.000Z');
+      assert.ok(listed.every(task=>task.owner_id===historyOwner));
+      assert.ok(!(await api('GET','/tasks')).json().some(task=>task.owner_id===historyOwner));
     });
     await t.test('archive and restore preserve the conversation, artifacts and stable archive timestamp',async()=>{
       const response=await api('PATCH',`/tasks/${id}`,{archived:true});

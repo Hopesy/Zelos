@@ -179,7 +179,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
       <template v-else>
         <div class="user-message"><MarkdownText v-if="userPresentation!==undefined" :text="userPresentation"/><template v-else>{{message.content}}</template></div>
         <MessageAttachments :files="attachments" />
-        <p v-if="inputStatus" class="input-delivery-status">{{ inputStatus }}</p>
+        <p v-if="inputStatus && inputStatus !== '已交付'" class="input-delivery-status">{{ inputStatus }}</p>
         <div
           class="message-actions user-message-actions"
           role="group"
@@ -261,7 +261,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 .command-author { color:var(--wb-secondary); font-size:12px; }
 .user-turn > .message-attachments { justify-content: flex-end; }
 .reply-process { margin: 0 0 8px; }
-.reply-process-heading { position:sticky; top:0; z-index:2; display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin:2px 0 8px; min-height:32px; padding:2px 0; background:var(--wb-canvas); }
+.reply-process-heading { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin:2px 0 8px; min-height:32px; padding:2px 0; }
 .reply-process-trigger { display:inline-flex; align-items:center; gap:6px; min-height:28px; border-radius:5px; color:var(--wb-secondary); text-align:left; }
 .process-chevron { opacity:0; transition:opacity 160ms ease,transform 160ms ease; }
 .process-chevron.rotated { transform:rotate(90deg); }

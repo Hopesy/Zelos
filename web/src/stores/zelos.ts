@@ -26,6 +26,7 @@ export interface Task {
   title: string;
   prompt: string;
   created: string;
+  updated?: string | null;
   status: string;
   output: string;
   error?: string;

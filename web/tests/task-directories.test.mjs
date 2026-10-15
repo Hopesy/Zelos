@@ -6,7 +6,8 @@ test('directory lifecycle controls all conversations together and pins sort whol
   const tasks=[{id:'one',workspace_id:'pinned'},{id:'two',workspace_id:'pinned',archived_at:'old task archive'},{id:'three',workspace_id:'archived'},{id:'four',workspace_id:'removed'},{id:'legacy'}];
   const active=taskDirectories(tasks,workspaces,'active');
   assert.deepEqual(active.map(group=>group.id),['pinned','default','legacy']);
-  assert.deepEqual(active[0].tasks.map(task=>task.id),['one','two']);
+  assert.deepEqual(active[0].tasks.map(task=>task.id),['one']);
+  assert.deepEqual(taskDirectories(tasks,workspaces,'archived-tasks').find(group=>group.id==='pinned').tasks.map(task=>task.id),['two']);
   assert.equal(active[1].tasks.length,0);
   assert.deepEqual(taskDirectories(tasks,workspaces,'archived').map(group=>group.id),['archived']);
   workspaces[1].archived_at='2026-10-05';

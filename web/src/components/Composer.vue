@@ -93,7 +93,7 @@ const zelos = useZelos(),
   composing = ref(false),
   fileInput = ref<HTMLInputElement | null>(null);
 const selectedResources = ref<ResourceChoice[]>([]);
-const sceneResources = ref<ResourceChoice[]>([]), resourceLoading = ref(false), resourceLoadError = ref('');
+const sceneResources = ref<ResourceChoice[]>([]), resourceLoading = ref(false);
 const removedSceneResources = new Set<string>();
 const chosenScene = ref<TaskScene>();
 watch(() => [zelos.accountEpoch, props.taskId, props.workspaceId, zelos.composerDraftKey], () => { selectedResources.value = []; });
@@ -268,7 +268,7 @@ watch(() => [resourceScene.value?.id, props.taskId, workspaceId.value, zelos.acc
   const initial = scene ? sceneResourceChoices(scene) : [];
   selectedResources.value = mergeSceneResources(selectedResources.value, sceneResources.value, initial, removedSceneResources);
   sceneResources.value = initial;
-  resourceLoadError.value = ''; resourceLoading.value = false;
+  resourceLoading.value = false;
   if (!scene || !zelos.authenticated) return;
   resourceLoading.value = true;
   const [skills, mcp] = await Promise.allSettled([
@@ -281,7 +281,6 @@ watch(() => [resourceScene.value?.id, props.taskId, workspaceId.value, zelos.acc
     .filter(item=>item.kind!=='mcp'||connectors.some(connector=>connector.id===item.id));
   selectedResources.value = mergeSceneResources(selectedResources.value, sceneResources.value, next, removedSceneResources);
   sceneResources.value = next;
-  if (skills.status === 'rejected' || mcp.status === 'rejected') resourceLoadError.value = '部分场景资源未能加载，可通过 $ 或 @ 重新选择。';
   resourceLoading.value = false;
 }, {immediate:true});
 onScopeDispose(()=>{sceneResourceEpoch++;});
@@ -465,11 +464,12 @@ defineExpose({
       <div v-if="activeScene || selectedResources.length" class="composer-resource-chips" aria-label="本次指定调用">
         <span v-if="activeScene" class="composer-scene"><Icon :name="activeScene.icon" :size="14" /><b>{{ activeScene.name }}</b><button type="button" :disabled="busy || disabled" :aria-label="'移除场景 '+activeScene.name" @click="clearScene"><Icon name="X" :size="12" /></button></span>
         <span v-for="choice in selectedResources" :key="choice.kind + ':' + choice.id" class="composer-resource-chip" :data-kind="choice.kind" :title="choice.description || choice.name">
-          <Icon :name="choice.kind === 'skill' ? 'WandSparkles' : 'Blocks'" :size="13" /><small>{{ choice.kind === 'skill' ? '$' : '@' }}</small><b>{{ choice.name }}</b>
-          <button type="button" :disabled="busy || disabled" :aria-label="'移除' + (choice.kind === 'skill' ? '技能 ' : 'MCP ') + choice.name" @click="removeResource(choice)"><Icon name="X" :size="12" /></button>
+          <span class="composer-resource-icon" aria-hidden="true"><Icon :name="choice.kind === 'skill' ? 'BookOpen' : 'MCP'" :size="16" /></span>
+          <span class="composer-resource-copy"><b>{{ choice.name }}</b></span>
+          <button type="button" :disabled="busy || disabled" :aria-label="'移除' + (choice.kind === 'skill' ? '技能 ' : 'MCP ') + choice.name" @click="removeResource(choice)"><Icon name="X" :size="10" /></button>
         </span>
       </div>
-      <p v-if="resourceLoading || resourceLoadError" class="composer-resource-status" role="status">{{ resourceLoading ? '正在加载场景资源…' : resourceLoadError }}</p>
+      <p v-if="resourceLoading" class="composer-resource-status" role="status">正在加载场景资源…</p>
       <div v-if="attachments.length" class="composer-attachments">
         <div v-for="file in attachments" :key="file.id" class="attachment-chip">
           <span class="attachment-format">{{ fileFormat(file.name) }}</span
@@ -679,11 +679,15 @@ defineExpose({
 </style>
 
 <style scoped>
-.composer-resource-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px 0}
-.composer-resource-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 5px 4px 8px;border:1px solid var(--wb-line);border-radius:7px;background:var(--wb-panel);color:var(--wb-secondary);font-size:12px}
-.composer-resource-chip b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.composer-resource-chip small{color:var(--wb-tertiary)}
-.composer-resource-chip[data-kind="skill"]{color:var(--z-skill-text)}
-.composer-resource-chip[data-kind="skill"] small{color:inherit}
-.composer-resource-chip[data-kind="skill"] button{color:var(--wb-secondary)}
-.composer-resource-chip button{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:4px}.composer-resource-chip button:hover{background:var(--wb-surface);color:var(--wb-text)}.composer-resource-chip button:focus-visible{outline:2px solid var(--wb-primary)}
+.composer-resource-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 14px 0}
+.composer-resource-chip{--resource-color:#1E4AA8;display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:min(280px,100%);min-height:24px;padding:1px 0;border:0;border-radius:0;background:transparent;color:var(--resource-color);font-size:13px;letter-spacing:0}
+.composer-resource-icon{display:grid;place-items:center;flex:none;width:16px;height:16px;color:var(--resource-color)}
+.composer-resource-copy{display:flex;align-items:center;min-width:0;line-height:1.2}
+.composer-resource-copy b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--resource-color)}
+.composer-resource-chip button{display:grid;place-items:center;flex:none;width:14px;height:18px;padding:0;border-radius:4px;background:transparent;color:var(--wb-secondary);opacity:0;pointer-events:none;transition:opacity 140ms ease}
+.composer-resource-chip:is(:hover,:focus-within) button:not(:disabled){opacity:.55;pointer-events:auto}
+.composer-resource-chip button:hover:not(:disabled),.composer-resource-chip button:focus-visible{opacity:1;pointer-events:auto}
+.composer-resource-chip button:focus-visible{outline:1px solid var(--resource-color);outline-offset:2px}
+@media (hover:none){.composer-resource-chip button:not(:disabled){opacity:.55;pointer-events:auto}}
+@media (prefers-reduced-motion: reduce){.composer-resource-chip button{transition:none}}
 </style>

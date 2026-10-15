@@ -1,4 +1,5 @@
 import type { Task, Workspace } from '../stores/zelos';
+import { compareTaskHistory } from './task-history.ts';
 export type TaskDirectory = { id: string; name: string; workspace?: Workspace; tasks: Task[] };
 export function taskDirectories(tasks: Task[], workspaces: Workspace[], view: string): TaskDirectory[] {
   const spaces = new Map(workspaces.map(space => [space.id, space]));
@@ -18,8 +19,7 @@ export function taskDirectories(tasks: Task[], workspaces: Workspace[], view: st
     }
     groups.get(id)!.tasks.push(task);
   }
-  for (const group of groups.values()) group.tasks.sort((a,b) => Number(!!b.pinned_at)-Number(!!a.pinned_at)
-    || (b.pinned_at || '').localeCompare(a.pinned_at || '') || (b.created || '').localeCompare(a.created || ''));
+  for (const group of groups.values()) group.tasks.sort(compareTaskHistory);
   return [...groups.values()].sort((a,b) => Number(!!b.workspace?.pinned_at)-Number(!!a.workspace?.pinned_at)
     || (b.workspace?.pinned_at || '').localeCompare(a.workspace?.pinned_at || ''));
 }

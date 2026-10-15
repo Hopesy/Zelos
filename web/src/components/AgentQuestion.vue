@@ -52,11 +52,11 @@ async function submit() {
 }
 </script>
 <template>
-  <section ref="element" class="agent-question" :class="{ 'tool-permission': question.kind === 'permission' }">
+  <section ref="element" class="agent-question" :class="{ 'tool-permission': question.kind === 'permission', 'information-question': question.kind !== 'permission' }">
     <div class="question-heading">
-      <Icon name="MessageCircleQuestion" :size="20" /><span
-        >{{ question.kind === 'permission' ? '需要你的操作许可' : question.kind === 'extension' ? '插件需要你的答复' : '需要你补充一点信息' }}</span
-      ><small>{{ remaining === undefined ? '进度已保存' : `${remaining} 秒后关闭` }}</small>
+      <Icon name="MessageCircleQuestion" :size="question.kind === 'permission' ? 20 : 16" /><span
+        >{{ question.kind === 'permission' ? '需要你的操作许可' : question.kind === 'extension' ? '插件答复' : '补充信息' }}</span
+      ><small v-if="remaining !== undefined || question.kind === 'permission'">{{ remaining === undefined ? '进度已保存' : `${remaining} 秒后关闭` }}</small>
     </div>
     <p>{{ question.title }}</p>
     <small v-if="question.kind === 'permission'" class="muted">{{ question.tool === 'mcp_call' ? '总是允许仅限本对话中当前 MCP 服务的当前工具。' : '总是允许：本对话内后续同类工具不再询问。' }}</small>
@@ -71,24 +71,23 @@ async function submit() {
           :disabled="busy"
           @click="answer = option; if (choiceOnly) submit()"
         >
-          {{ question.kind === 'permission' ? option.replace('本次操作', option.startsWith('拒绝') ? '' : '本次') : option }}<Icon v-if="answer === option" name="Check" :size="14" />
+          <span>{{ question.kind === 'permission' ? option.replace('本次操作', option.startsWith('拒绝') ? '' : '本次') : option }}</span><Icon name="Check" :size="14" class="question-option-check" :class="{ visible: answer === option }" />
         </button>
       </div>
-      <textarea
-        v-if="!choiceOnly"
-        v-model="answer"
-        aria-label="答复 Agent"
-        :placeholder="question.placeholder || '选择上面的选项，或直接写下你的答复…'"
-        rows="3"
-        maxlength="8000"
-        :disabled="busy"
-      />
-      <div v-if="!choiceOnly" class="question-footer">
-        <span>答复后将继续当前任务</span
-        ><Button size="sm" :disabled="busy || !answer.trim()" type="submit"
-          >{{ busy ? "正在继续…" : "答复并继续"
-          }}<Icon name="ArrowUp" :size="14"
-        /></Button>
+      <div v-if="!choiceOnly" class="question-reply">
+        <textarea
+          v-model="answer"
+          aria-label="答复 Agent"
+          :placeholder="question.placeholder || (question.options.length ? '选择一项，或输入补充说明…' : '输入补充说明…')"
+          rows="2"
+          maxlength="8000"
+          :disabled="busy"
+        />
+        <div class="question-footer">
+          <Button size="sm" :disabled="busy || !answer.trim()" type="submit"
+            >{{ busy ? "正在继续…" : "答复并继续" }}<Icon :name="busy ? 'LoaderCircle' : 'ArrowUp'" :size="14" />
+          </Button>
+        </div>
       </div>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     </form>
@@ -152,6 +151,9 @@ async function submit() {
   border-color: var(--wb-brand);
   background: color-mix(in srgb, var(--wb-brand) 6%, var(--wb-surface));
 }
+.question-option-check { flex-shrink: 0; visibility: hidden; }
+.question-option-check.visible { visibility: visible; }
+.tool-permission .question-option-check:not(.visible) { display: none; }
 .agent-question textarea {
   display: block;
   resize: vertical;
@@ -173,6 +175,34 @@ async function submit() {
   flex: 1;
   color: var(--wb-tertiary);
   font-size: 11px;
+}
+.agent-question.information-question {
+  width: 100%;
+  max-width: 640px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  background: var(--wb-canvas);
+}
+.information-question .question-heading { gap: 6px; color: var(--wb-secondary); font-size: 12px; line-height: 18px; }
+.information-question .question-heading > svg { color: var(--wb-secondary); }
+.information-question .question-heading small { flex: none; margin-left: auto; width: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
+.agent-question.information-question > p { margin: 8px 0 10px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.information-question .question-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.information-question .question-options:last-child { margin-bottom: 0; }
+.information-question .question-options button { align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 32px; padding: 5px 9px; border-radius: 6px; font-size: 13px; line-height: 20px; background: var(--wb-canvas); }
+.information-question .question-options button > span { min-width: 0; overflow-wrap: anywhere; }
+.information-question .question-options button:hover:not(:disabled):not(.selected) { background: var(--wb-hover); }
+.information-question .question-options button.selected { border-color: var(--z-accent-line); background: var(--z-accent-soft); color: var(--z-link); }
+.information-question .question-reply { padding: 8px; border: 1px solid var(--wb-line); border-radius: 8px; background: var(--wb-input); }
+.information-question textarea { min-height: 40px; max-height: 180px; padding: 0 2px; border: 0; border-radius: 0; outline: none; box-shadow: none; background: transparent; color: var(--wb-text); font-size: 13px; line-height: 20px; resize: vertical; }
+.information-question textarea::placeholder { color: var(--wb-tertiary); }
+.information-question .question-footer { justify-content: flex-end; margin-top: 4px; }
+.information-question .question-footer > button { height: 28px; border-radius: 6px; font-size: 12px; }
+.information-question .form-error { margin-top: 8px; font-size: 12px; }
+@media (max-width: 420px) {
+  .agent-question.information-question { padding: 11px 12px; }
 }
 @keyframes question-in {
   from {

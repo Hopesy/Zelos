@@ -31,7 +31,7 @@ app.whenReady().then(async () => {
   await type('识别图纸 $composer'); await wait("document.querySelector('.completion-list b')?.innerText === 'composer-skill'"); await key('Enter');
   await wait("document.querySelector('.composer-resource-chip')?.innerText.includes('composer-skill')");
   assert.equal(await evaluate("document.querySelector('.composer-textarea').value"), '识别图纸 ');
-  assert.equal(await evaluate("document.querySelector('.composer-resource-chip small').innerText"), '$');
+  assert.equal(await evaluate("document.querySelector('.composer-resource-chip small') === null"), true, 'Resource chips show the icon and name without a type prefix');
   assert.equal((await stats()).requests, initial.requests, 'Selecting must not send a message');
   await type('识别图纸 $composer'); await wait("document.querySelector('.completion-list b')?.innerText === 'composer-skill'"); await key('Tab');
   assert.equal(await evaluate("document.querySelectorAll('.composer-resource-chip').length"), 1);

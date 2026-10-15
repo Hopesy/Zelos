@@ -125,7 +125,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           'archived_at',w.archived_at,'deleted_at',w.deleted_at
         ) END AS workspace
         FROM tasks LEFT JOIN workspace_catalog w ON w.id=tasks.workspace_id AND w.owner_id=tasks.owner_id
-        WHERE tasks.parent_task_id IS NULL AND tasks.kind='task' AND ${resourceAccess("tasks", "$1")} ORDER BY tasks.pinned_at DESC NULLS LAST,tasks.created DESC LIMIT 500`,
+        WHERE tasks.parent_task_id IS NULL AND tasks.kind='task' AND ${resourceAccess("tasks", "$1")} ORDER BY tasks.pinned_at DESC NULLS LAST,tasks.updated DESC,tasks.created DESC,tasks.id DESC LIMIT 500`,
       [owner],
     );
   }

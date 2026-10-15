@@ -221,13 +221,6 @@ select:focus-visible {
   border: 1px solid var(--z-border-strong);
   border-radius: 18px;
   box-shadow: 0 3px 14px #00000005;
-  transition:
-    border-color 180ms,
-    box-shadow 180ms;
-}
-.conversation-page .composer-card:focus-within {
-  border-color: var(--z-focus-line);
-  box-shadow: 0 0 0 2px var(--z-focus-ring), 0 3px 18px #00000007;
 }
 .conversation-page .composer.embedded.compact .composer-card {
   min-height: 106px;
@@ -328,34 +321,34 @@ select:focus-visible {
   min-width: 0;
   flex: 1;
 }
-.conversation-page .agent-question {
+.conversation-page .agent-question.tool-permission {
   border-color: var(--z-border-strong);
   background: var(--wb-canvas);
   padding: 20px;
   border-radius: 14px;
 }
-.conversation-page .question-heading {
+.conversation-page .tool-permission .question-heading {
   color: var(--wb-text);
   font-weight: 500;
 }
-.conversation-page .question-heading > svg {
+.conversation-page .tool-permission .question-heading > svg {
   color: var(--wb-brand);
 }
-.conversation-page .question-heading small {
+.conversation-page .tool-permission .question-heading small {
   font-size: 11px;
 }
-.conversation-page .question-options button,
-.conversation-page .agent-question textarea {
+.conversation-page .tool-permission .question-options button,
+.conversation-page .tool-permission textarea {
   font-size: 13px;
   background: var(--wb-canvas);
   border-radius: 9px;
 }
-.conversation-page .question-options button.selected {
+.conversation-page .tool-permission .question-options button.selected {
   border-color: var(--z-accent-line);
   background: var(--z-accent-soft);
   color: var(--z-link);
 }
-.conversation-page .question-footer > span {
+.conversation-page .tool-permission .question-footer > span {
   font-size: 11px;
 }
 .conversation-page .workspace-preview-card {
@@ -408,17 +401,17 @@ select:focus-visible {
   .conversation-page .page-topbar > b {
     max-width: 44%;
   }
-  .conversation-page .question-heading {
+  .conversation-page .tool-permission .question-heading {
     flex-wrap: wrap;
   }
-  .conversation-page .question-heading small {
+  .conversation-page .tool-permission .question-heading small {
     margin-left: 29px;
     width: 100%;
   }
-  .conversation-page .agent-question {
+  .conversation-page .agent-question.tool-permission {
     padding: 16px;
   }
-  .conversation-page .question-footer {
+  .conversation-page .tool-permission .question-footer {
     align-items: flex-end;
   }
   .conversation-page .model-trigger {

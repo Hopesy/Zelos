@@ -56,6 +56,24 @@ test('conversation reasoning stays isolated through followup, fork, resume and r
       const entries = (await readFile(path, 'utf8')).trim().split('\n').map(JSON.parse);
       assert.equal(entries.filter(entry => entry.type === 'thinking_level_change').at(-1).thinkingLevel, 'xhigh');
     });
+    await t.test('sending continue after an interruption reuses the native session and preserves existing history', async () => {
+      const before = ok(await api('GET', '/tasks/' + first.id));
+      const nativeBefore = await db.one('SELECT session_path FROM tasks WHERE id=$1', [first.id]);
+      await db.query("UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续' WHERE id=$1", [first.id]);
+      ok(await api('POST', `/tasks/${first.id}/messages`, { prompt:'继续' }), 201);
+      const continued = await done(first.id);
+      assert.equal(continued.id,first.id);
+      assert.equal(continued.error,null);
+      assert.equal(continued.messages.filter(message=>message.role==='user').length,before.messages.filter(message=>message.role==='user').length+1);
+      assert.equal(continued.messages.filter(message=>message.role==='user').at(-1).content,'继续');
+      assert.ok(before.messages.every(message=>continued.messages.some(saved=>saved.id===message.id&&saved.content===message.content)));
+      assert.equal((await db.one('SELECT session_path FROM tasks WHERE id=$1',[first.id])).session_path,nativeBefore.session_path);
+      const request = mock.requests.filter(request=>request.input?.messages).at(-1).input;
+      assert.match(JSON.stringify(request.messages),/Reply briefly/);
+      assert.match(JSON.stringify(request.messages),/继续/);
+      assert.equal(effort(),'xhigh');
+      first=continued;
+    });
     await t.test('default changes, branching and resume keep existing conversation choices', async () => {
       ok(await api('PATCH', '/models/thinking', { thinkingLevel: 'low' }));
       await follow(second.id); assert.equal(effort(), 'high');

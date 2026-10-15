@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useIntervalFn } from '@vueuse/core';
 import { useRoute, useRouter } from 'vue-router';
 import { useZelos } from '@/stores/zelos';
 import { taskDirectories, type TaskDirectory as Group } from '@/lib/task-directories';
+import { taskHistoryDate } from '@/lib/task-history';
 import { canUseWorkspace } from '@/lib/workspaces';
 import { statusLabel } from '@/lib/api';
 import { isCoordinatingParent } from '@/lib/composer-action';
@@ -17,7 +19,12 @@ const taskMenus = new Map<string, InstanceType<typeof TaskActions>>();
 function bindMenu(id:string, instance:unknown) {
   if (instance) taskMenus.set(id,instance as InstanceType<typeof TaskActions>); else taskMenus.delete(id);
 }
-const groups = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,view.value));
+const now = ref(new Date());
+useIntervalFn(() => { now.value = new Date(); }, 60_000);
+const groups = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,view.value).map(group => ({
+  ...group,
+  entries: group.tasks.map(task => ({ task, date: taskHistoryDate(task, now.value) })),
+})));
 const archivedCount = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,'archived').length);
 const activeCount = computed(() => taskDirectories(zelos.tasks,zelos.workspaces,'active').length);
 const archivedTaskCount = computed(() => zelos.tasks.filter(task => !!task.archived_at).length);
@@ -68,13 +75,16 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
       <button v-if="canCreate(group)" class="directory-new" :aria-label="'在' + group.name + '中新建聊天'" title="新聊天" @click="create(group)"><Icon name="Plus" :size="13" /></button>
     </div>
     <div v-show="expanded.has(group.id)" :id="'directory-' + group.id" class="directory-tasks">
-      <div v-for="task in group.tasks" :key="task.id" class="directory-task-row" :class="{active:route.params.id===task.id}" @contextmenu.prevent="taskMenus.get(task.id)?.openMenu()">
+      <div v-for="{ task, date } in group.entries" :key="task.id" class="directory-task-row" :class="{active:route.params.id===task.id}" @contextmenu.prevent="taskMenus.get(task.id)?.openMenu()">
         <RouterLink :to="'/task/' + task.id" class="side-task directory-task" :title="task.title">
           <span class="task-name">{{ task.title }}</span>
           <Icon v-if="task.pinned_at" name="Pin" :size="11" class="task-pin" aria-label="已置顶" />
           <span v-if="task.status === 'running' || task.status === 'queued' || isCoordinatingParent(task)" class="task-running" :class="{ queued: task.status === 'queued' }" :aria-label="isCoordinatingParent(task) ? '子任务执行中' : statusLabel(task.status)" :title="isCoordinatingParent(task) ? '子任务执行中' : statusLabel(task.status)" />
         </RouterLink>
-        <TaskActions :ref="instance=>bindMenu(task.id,instance)" :task="task" class="sidebar-session-actions" />
+        <span class="task-meta">
+          <time v-if="date" class="task-date" :datetime="date.datetime" :title="date.title">{{ date.label }}</time>
+          <TaskActions :ref="instance=>bindMenu(task.id,instance)" :task="task" class="sidebar-session-actions" />
+        </span>
       </div>
     </div>
     <p v-if="expanded.has(group.id) && !group.tasks.length" class="directory-empty">暂无聊天记录</p>
@@ -84,7 +94,7 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 <style scoped>
 .task-directory { margin-bottom: 10px; }
 .directory-heading { display: flex; align-items: center; gap: 2px; padding: 0 5px; }
-.directory-toggle { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; height: 31px; color: var(--wb-secondary); text-align: left; font-size: 13px; border-radius: 6px; padding: 0 4px; }
+.directory-toggle { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; height: 31px; color: var(--wb-secondary); text-align: left; font-size: 15px; border-radius: 6px; padding: 0 4px; }
 .directory-toggle:hover { color: var(--wb-text); background: var(--wb-hover); }
 .directory-toggle :deep(svg) { flex-shrink: 0; }
 .directory-toggle > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,19 +104,22 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 .directory-new { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 5px; color: var(--wb-secondary); opacity: 0; }
 .directory-heading:hover .directory-new, .directory-heading:focus-within .directory-new { opacity: 1; }
 .directory-new:hover { background: var(--wb-selected); color: var(--wb-text); }
-.directory-task-row { display:flex; align-items:center; margin:1px 5px; border-radius:6px; padding-right:3px; }
+.directory-task-row { display:flex; align-items:center; margin:1px 5px; border-radius:6px; padding-right:7px; }
 .directory-task-row:hover,.directory-task-row:focus-within,.directory-task-row.active { background:var(--wb-selected); }
-.directory-task { flex:1; padding:6px 4px 6px 31px; gap:8px; color:var(--wb-secondary); font-size:13px; min-width:0; background:transparent; }
+.directory-task { flex:1; padding:6px 4px 6px 31px; gap:6px; color:var(--wb-secondary); font-size:14px; min-width:0; background:transparent; }
 .directory-task-row.active .directory-task { color:var(--wb-text); }
 .directory-empty { padding:7px 12px 7px 40px; font-size:11px; color:var(--wb-tertiary); }
 .task-filter { display:grid; place-items:center; width:24px; height:24px; border-radius:5px; }.task-filter:hover,.task-filter[data-state="open"] { background:var(--wb-hover); color:var(--wb-text); }.task-list-empty { padding:5px 12px 12px; color:var(--wb-tertiary); font-size:11px; }.task-filter:focus-visible { outline:2px solid var(--wb-brand); outline-offset:1px; }
-.task-name { flex: 1; min-width: 0; }
+.directory-task .task-name { flex:1; min-width:0; line-height:20px; text-overflow:clip; }
+.task-meta { position:relative; display:flex; align-items:center; justify-content:flex-end; flex:none; min-width:25px; min-height:25px; margin-left:4px; }
+.task-date { color:var(--wb-tertiary); font-size:11px; line-height:16px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .task-pin { flex-shrink: 0; color: var(--wb-tertiary); }
-.sidebar-session-actions { opacity: 0; }
-.directory-task-row:hover .sidebar-session-actions,.directory-task-row:focus-within .sidebar-session-actions,.sidebar-session-actions:has([data-state="open"]) { opacity: 1; }
+.sidebar-session-actions { position:absolute; inset:0; justify-content:flex-end; opacity:0; pointer-events:none; }
+.directory-task-row:hover .sidebar-session-actions,.directory-task-row:focus-within .sidebar-session-actions,.sidebar-session-actions:has([data-state="open"]) { opacity:1; pointer-events:auto; }
+.directory-task-row:is(:hover,:focus-within) .task-meta:has(.sidebar-session-actions) .task-date,.task-meta:has([data-state="open"]) .task-date { visibility:hidden; }
 .task-running { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--z-success); animation: task-breathe 1.8s ease-in-out infinite; }
 .task-running.queued { background: var(--wb-tertiary); animation: none; }
 @keyframes task-breathe { 50% { opacity: .35; } }
-@media (hover: none) { .directory-new,.sidebar-session-actions { opacity: 1; } }
+@media (hover: none) { .directory-new,.sidebar-session-actions { opacity:1; pointer-events:auto; } .task-meta:has(.sidebar-session-actions) { padding-right:29px; } .directory-task-row:is(:hover,:focus-within) .task-meta .task-date,.task-meta:has([data-state="open"]) .task-date { visibility:visible; } }
 @media (prefers-reduced-motion: reduce) { .directory-chevron { transition: none; } .task-running { animation: none; } }
 </style>

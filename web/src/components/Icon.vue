@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import CloudWorkspaceMark from './CloudWorkspaceMark.vue';
+import McpMark from './McpMark.vue';
 import {
   Workflow, ListTodo, SquareCheckBig, SquarePen, CalendarClock, Activity, ListTree, NotebookPen, CircleCheck, CircleX, CirclePause,
   Archive, ArchiveRestore, Cpu, RotateCcw,
@@ -108,6 +109,7 @@ import {
 } from "lucide-vue-next";
 const icons = {
   CloudWorkspace: CloudWorkspaceMark,
+  MCP: McpMark,
   Workflow, ListTodo, SquareCheckBig, SquarePen, CalendarClock, Activity, ListTree, NotebookPen, CircleCheck, CircleX, CirclePause,
   Archive, ArchiveRestore, Cpu, RotateCcw,
   Pin, PinOff, PanelLeftClose, PanelRight, PanelRightOpen, PanelRightClose, Minimize2, Table,

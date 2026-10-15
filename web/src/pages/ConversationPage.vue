@@ -195,12 +195,6 @@ const canAnswer = computed(() => !!task.value?.agent_state?.question && (
   (task.value.status === 'running' && ['permission', 'extension'].includes(task.value.agent_state.question.kind || ''))
 ));
 const stopped = computed(() => !!task.value && ['cancelled', 'interrupted'].includes(task.value.status));
-const stoppedTitle = computed(() => task.value?.status === 'interrupted' ? '任务已中断' : '任务已停止');
-const stoppedMessage = computed(() => {
-  const reason = task.value?.error?.trim();
-  if (reason && !['任务已停止', '已停止'].includes(reason)) return reason;
-  return canResume.value ? '可以从已有进度继续' : '';
-});
 const resumable = computed(() => !!task.value && ['cancelled', 'interrupted', 'failed', 'blocked'].includes(task.value.status));
 const canResume = computed(() => resumable.value && !task.value?.readOnly && !inactiveWorkspace.value);
 const inputStatus = computed(() => {
@@ -760,19 +754,7 @@ onBeforeUnmount(() => {
             <p v-if="task.status === 'queued' && task.agent_state?.projectRecovery?.status === 'waiting'" class="muted" role="status">
               模型请求暂时失败，正在等待从断点继续（{{ task.agent_state.projectRecovery.attempt }}/{{ task.agent_state.projectRecovery.maxAttempts }}）。已有成果已保留。
             </p>
-            <div v-if="stopped" class="task-stop-notice">
-              <div class="task-stop-caption" role="status">
-                <span class="task-stop-icon" aria-hidden="true"><Icon name="Pause" :size="18" /></span>
-                <div class="task-stop-copy">
-                  <strong>{{ stoppedTitle }}</strong>
-                  <span v-if="stoppedMessage">{{ stoppedMessage }}</span>
-                </div>
-              </div>
-              <button v-if="canResume" type="button" class="task-resume-action" :disabled="pending || contextBusy || cancelling" :aria-busy="resuming" @click="resume">
-                <Icon :name="resuming ? 'LoaderCircle' : 'Play'" :size="14" :class="{ 'resume-spinner': resuming }" />{{ resuming ? '正在继续…' : '继续执行' }}
-              </button>
-            </div>
-            <div v-else-if="resumable || (task.error && !canPause)" class="inline-error" role="alert">
+            <div v-if="!stopped && (resumable || (task.error && !canPause))" class="inline-error" role="alert">
               {{ task.error || '任务尚未完成'
               }}<Button
                 v-if="canResume"
@@ -877,19 +859,6 @@ onBeforeUnmount(() => {
 .resource-load-warning{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--wb-secondary);padding:6px 4px 10px}.resource-load-warning button{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
 .conversation-branch-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 18px; color: var(--wb-tertiary); font-size: 11px; }
 .conversation-branch-note button { color: var(--wb-brand); }
-.task-stop-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin: 20px 0 8px; padding: 14px 16px; border: 1px solid var(--z-border-strong, var(--wb-line)); border-radius: 12px; background: var(--wb-panel); }
-.task-stop-caption { display: flex; align-items: center; flex: 1 1 180px; gap: 12px; min-width: 0; }
-.task-stop-icon { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid var(--wb-line); border-radius: 10px; background: var(--wb-surface); color: var(--wb-text); }
-.task-stop-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
-.task-stop-copy strong { color: var(--wb-text); font-size: 14px; font-weight: 600; line-height: 21px; }
-.task-stop-copy > span { color: var(--wb-secondary); font-size: 12px; line-height: 18px; }
-.task-resume-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; margin-left: auto; border-radius: 8px; padding: 8px 12px; background: var(--wb-primary); color: var(--wb-on-primary); font-size: 13px; font-weight: 500; line-height: 20px; white-space: nowrap; transition: opacity .15s; }
-.task-resume-action:hover:not(:disabled) { opacity: .85; }
-.task-resume-action:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: 2px; }
-.task-resume-action:disabled { opacity: .5; cursor: not-allowed; }
-.resume-spinner { animation: resume-spin 1s linear infinite; }
-@keyframes resume-spin { to { transform: rotate(360deg); } }
-@media(prefers-reduced-motion:reduce) { .resume-spinner { animation: none; } }
 .conversation-scroll-actions { position: relative; flex-shrink: 0; height: 0; z-index: 5; display: flex; justify-content: center; }
 .jump-to-bottom { position: absolute; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--wb-line); border-radius: 99px; background: var(--wb-surface); color: var(--wb-secondary); box-shadow: 0 3px 14px #0000000b; font-size: 11px; transition: color .15s, box-shadow .15s; }
 .jump-to-bottom:hover { color: var(--wb-text); box-shadow: 0 4px 18px #00000014; }
