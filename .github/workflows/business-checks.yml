@@ -17,8 +17,6 @@ jobs:
     timeout-minutes: 90
     env:
       PI_OFFLINE: '1'
-      ZELOS_HOME: ${{ runner.temp }}/zelos-tests
-      ZELOS_USER_DATA: ${{ runner.temp }}/zelos-tests
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -28,6 +26,10 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: ${{ matrix.target }}/package-lock.json
+      - name: Isolate test runtime state
+        run: |
+          echo "ZELOS_HOME=$RUNNER_TEMP/zelos-tests" >> "$GITHUB_ENV"
+          echo "ZELOS_USER_DATA=$RUNNER_TEMP/zelos-tests" >> "$GITHUB_ENV"
       - run: npm ci
         working-directory: ${{ matrix.target }}
       - name: Install desktop test runtime
