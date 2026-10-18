@@ -3,6 +3,8 @@
 **/node_modules/
 **/dist/
 **/data/
+!web/src/data/
+!web/src/data/**
 **/.env
 **/.env.*
 !**/.env.example
