@@ -46,6 +46,7 @@ jobs:
         if: matrix.target == 'server'
         run: |
           npm ci
+          npm --prefix web ci
           node node_modules/electron/install.js
           sudo apt-get update
           sudo apt-get install -y xvfb poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl
