@@ -23,9 +23,9 @@ beforeEach(() => {
 test("retired token budgets are not restored into editable agent settings", () => {
   const store = fresh();
   store.acceptUser({id:'owner',name:'Owner',settings:{agent:{maxTokens:1000,maxTurns:18,maxTools:32,autoCompact:false,retries:0}}});
-  assert.deepEqual(store.settings.agent,{autoCompact:false,retries:0,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
+  assert.deepEqual(store.settings.agent,{autoCompact:false,retries:0,projectRecoveries:2,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
   store.acceptUser({id:'other',name:'Other',settings:{agent:{maxTokens:200000}}});
-  assert.deepEqual(store.settings.agent,{autoCompact:true,retries:2,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
+  assert.deepEqual(store.settings.agent,{autoCompact:true,retries:2,projectRecoveries:2,steeringMode:'one-at-a-time',followUpMode:'one-at-a-time'});
 });
 
 test("enabled model IDs survive refresh, selection reaches task requests, and removed models fall back", async () => {
@@ -74,7 +74,7 @@ test("archiving the selected workspace cannot silently send the draft to a cloud
   await assert.rejects(store.createTask('继续工作',undefined,[],{workspaceId:store.composerWorkspaceId}),/工作空间已归档.*恢复/);
   assert.equal(sent,false);
   store.setWorkspaces([{...store.workspaces[0],archived_at:null,deleted_at:'now'}]);
-  await assert.rejects(store.createTask('继续工作',undefined,[],{workspaceId:'workspace'}),/工作空间回收站.*恢复/);
+  await assert.rejects(store.createTask('继续工作',undefined,[],{workspaceId:'workspace'}),/工作空间已移除.*恢复/);
   assert.equal(sent,false);
   store.setWorkspaces([{...store.workspaces[0],deleted_at:null}]);
   assert.equal(store.composerWorkspaceId,'workspace');

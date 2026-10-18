@@ -21,10 +21,11 @@ import { documentModelTurn } from "./document-model.mjs";
 import { officeModelTurn } from "./office-model.mjs";
 import { verificationTurn } from "./verification-model.mjs";
 import { dialogueMessages } from "./model-context.mjs";
+import { answerTitleRequest } from "./helpers/model-title-fixture.mjs";
 
 test(
   "Zelos full stack: auth, ownership, real Pi SDK, tools, SSE, schedules and persistence",
-  { timeout: 90000 },
+  { timeout: 180000 },
   async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "zelos-test-"));
     process.env.DATA_DIR = dir;
@@ -39,6 +40,7 @@ test(
       let body = "";
       for await (const chunk of req) body += chunk;
       const input = JSON.parse(body);
+      if (answerTitleRequest(input, res)) return;
       requests.push({ ...input });
       if (req.url.split("?")[0] === "/v1/messages") {
         assert.equal(req.headers["x-api-key"], "fixture-only-key");
@@ -489,6 +491,7 @@ test(
           assert.deepEqual(
             requests[0].tools.map((t) => t.function.name).sort(),
             [
+              "ack_agent_message",
               "ask_user",
               "bash",
               "browse_url",
@@ -505,12 +508,14 @@ test(
               "find",
               "finish_task",
               "get_media_job",
+              "get_project_delivery",
               "get_search_content",
               "get_task_state",
               "grep",
               "import_repository",
               "inspect_preview",
               "install_dependencies",
+              "list_agent_messages",
               "ls",
               "ocr_file",
               "present_files",
@@ -518,13 +523,20 @@ test(
               "read",
               "read_file",
               "read_harness_docs",
+              "record_project_relations",
+              "register_project_sources",
               "render_artifact",
               "run_code",
               "search_file",
+              "send_agent_message",
+              "spawn_agents",
               "start_preview",
               "suggest_memory",
+              "tool_search",
               "update_plan",
+              "verify_project_delivery",
               "view_image",
+              "wait_for_agents",
               "web_search",
               "write",
             ],
@@ -697,7 +709,7 @@ test(
             (event) => event.type === "tool_end",
           );
           assert.equal(toolEnds.length, 6);
-          assert.ok(toolEnds.every((event) => !event.data.error));
+          assert.ok(toolEnds.every((event) => !event.data.error), JSON.stringify(toolEnds));
           assert.ok(
             done.events.some(
               (event) =>

@@ -17,8 +17,11 @@ export function documentModelTurn(input) {
             .join("\n")
         : "";
   if (!prompt.includes("资料分析验收")) return null;
-  const path = (ext) =>
-    prompt.match(new RegExp(`input/[^\\n]+\\.${ext}(?=\\n|$)`))?.[0];
+  const attachments = prompt.split('\n').flatMap(line => {
+    try { const entry = JSON.parse(line); return typeof entry.path === 'string' ? [entry] : []; }
+    catch { return []; }
+  });
+  const path = (ext) => attachments.find(entry => entry.path.endsWith('.' + ext))?.path;
   const results = input.messages
     .slice(lastUser + 1)
     .filter((message) => message.role === "tool");

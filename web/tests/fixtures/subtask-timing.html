@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Subtask timing fixture</title>
+<style>body{font:14px system-ui;padding:24px;--wb-secondary:#667085;--wb-tertiary:#667085;--wb-text:#202735;--wb-canvas:#fff}button{font:inherit;border:0;background:none}</style>
+<div id="app"></div><script type="module">
+import {createApp,h,ref} from 'vue';
+import SubtaskActivity from '/src/components/SubtaskActivity.vue';
+import Icon from '/src/components/Icon.vue';
+const initial={id:'child',title:'识别图纸',status:'queued',created:'2026-01-01T00:00:00Z',permission_mode:'full',execution_timing:{elapsedMs:0,runningSince:null}};
+const child=ref(JSON.parse(sessionStorage.getItem('child')||'null')||initial);
+window.updateChild=value=>{child.value={...child.value,...value};sessionStorage.setItem('child',JSON.stringify(child.value));};
+createApp({setup:()=>()=>h(SubtaskActivity,{parentId:'parent',child:child.value,enabled:true})})
+  .component('Icon',Icon).component('RouterLink',{setup:(_,{slots})=>()=>h('a',slots.default?.())}).mount('#app');
+</script></html>

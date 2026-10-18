@@ -123,6 +123,12 @@ export function applyArtifactEvent(
   if (state.seen.includes(String(event.id))) return;
   state.seen.push(String(event.id));
   if (event.type === 'subtask_artifacts') {
+    if(event.data.replace) {
+      state.files=state.files.filter(file=>file.task_id!==event.data.taskId);
+      const selected=new Set((event.data.files||[]).map((file:StoredFile)=>file.id));
+      state.tabs=state.tabs.filter(tab=>tab.kind!=='file'||state.files.some(file=>file.id===tab.fileId)||selected.has(tab.fileId));
+      if(!state.tabs.some(tab=>tab.key===state.active))state.active=state.tabs[0]?.key||'';
+    }
     for (const file of event.data.files || []) addArtifact(state, file);
     return;
   }

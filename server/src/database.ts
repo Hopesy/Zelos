@@ -90,6 +90,7 @@ ALTER TABLE schedules ADD COLUMN IF NOT EXISTS waiting_for_device boolean NOT NU
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS permission_mode text NOT NULL DEFAULT 'default' CHECK(permission_mode IN ('default','full'));
 ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_permission_mode_check;
 ALTER TABLE tasks ADD CONSTRAINT tasks_permission_mode_check CHECK(permission_mode IN ('default','full','plan'));
+ALTER TABLE tasks ALTER COLUMN permission_mode SET DEFAULT 'full';
 CREATE TABLE IF NOT EXISTS task_tool_permissions (
  task_id text NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, name text NOT NULL, digest text NOT NULL,
  allowed boolean NOT NULL, PRIMARY KEY(task_id,name,digest));

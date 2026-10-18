@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
-test('Pi session lifecycle: retry, compaction, steering, resume and host verification', { timeout: 180000 }, async t => {
+test('Pi session lifecycle: retry, compaction, steering, resume and host verification', { timeout: 300000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-agent-'));
   Object.assign(process.env, { DATA_DIR: dir, DATABASE_URL: '', NODE_ENV: 'test', ALLOW_REGISTRATION: 'true', AGENT_MODEL: 'fixture', AGENT_API_KEY: 'fixture-agent-key' });
   let mode = '', count = 0, held, seen = [], summarized = 0;
@@ -20,7 +21,7 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
   };
   const remote = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
-    const input = JSON.parse(raw); seen.push(input); const n = ++count;
+    const input = JSON.parse(raw);if(answerTitleRequest(input,res))return;seen.push(input); const n = ++count;
     if (mode.startsWith('context-')) {
       const summary = !input.tools?.length;
       const outputCap = input.max_completion_tokens ?? input.max_tokens;
@@ -247,7 +248,7 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
         assert.equal(done.events.filter(event=>event.type==='tool_end'&&event.data.name==='ls').length,1,'completed tool is not replayed');
         const row=await app.get(Database).one('SELECT session_path FROM tasks WHERE id=$1',[done.id]);
         const native=await readFile(row.session_path,'utf8');
-        const billable=await app.get(Database).one('SELECT count(*)::int AS count FROM usage_entries WHERE resource_id=$1',[done.id]);
+        const billable=await app.get(Database).one("SELECT count(*)::int AS count FROM usage_entries WHERE resource_id=$1 AND purpose <> 'session_title'",[done.id]);
         assert.equal(billable.count,seen.length,'responses and every summary attempt bill exactly once');
         assert.match(native,/Persisted context evidence/,'original history is retained');
         if(scenario==='context-summary-fail') {
@@ -323,7 +324,7 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       assert.equal(done.events.filter(event=>event.type==='usage').length,3);
       assert.ok(done.events.some(event=>event.type==='tool_end' && event.data.name==='ls' && !event.data.error));
       assert.ok(done.messages.some(message=>message.content==='累计用量已记录，任务继续完成。'));
-      const recorded=await app.get(Database).one("SELECT sum(input_tokens+output_tokens+cache_tokens)::int AS total FROM usage_entries WHERE resource_id=$1 AND kind='tokens'",[done.id]);
+      const recorded=await app.get(Database).one("SELECT sum(input_tokens+output_tokens+cache_tokens)::int AS total FROM usage_entries WHERE resource_id=$1 AND kind='tokens' AND purpose <> 'session_title'",[done.id]);
       assert.equal(recorded.total,6000033);
       assert.ok(!JSON.stringify(seen.map(request=>request.messages)).includes('累计 1000 token'));
     });

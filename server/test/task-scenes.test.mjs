@@ -67,7 +67,7 @@ test('selected scene reaches actual model requests and survives a follow-up', {t
     const drawingSystem=JSON.stringify(seen.at(-1).messages.filter(m=>['system','developer'].includes(m.role)));
     assert.match(drawingSystem,/用户选择的工作场景：图纸识别/);
     assert.match(drawingSystem,/Inspect adaptively/);assert.match(drawingSystem,/runtime.py doctor/);
-    assert.match(drawingSystem,/input\/skills\/[a-f0-9]+\/terminal-strip/);
+    assert.match(drawingSystem,/\.zelos\/runtime\/skills\/[a-f0-9]+\/terminal-strip/);
     assert.doesNotMatch(drawingSystem,/用户选择的工作场景：文档处理/);
     assert.equal((drawingSystem.match(/<skill name=/g)||[]).length,1);
     assert.ok(task.events.some(event=>event.type==='tool_end'&&event.data.name==='read'&&!event.data.error));
@@ -115,7 +115,7 @@ test('task API preserves selected scene and edited text with account-scoped skil
     assert.deepEqual(related.drawings,['terminal-strip']);
     const draft='保留我的原话。请只处理附件第 2 页。',key=randomUUID();
     const created=await api('POST','/tasks',{prompt:draft,scene:{id:'documents',templateId:'markdown-pdf'},idempotencyKey:key});assert.equal(created.statusCode,201,created.body);
-    const task=created.json();assert.equal(task.prompt,draft);assert.equal(task.scene_context.name,'文档处理');assert.equal(task.scene_context.templateId,'markdown-pdf');assert.equal(task.permission_mode,'default');
+    const task=created.json();assert.equal(task.prompt,draft);assert.equal(task.scene_context.name,'文档处理');assert.equal(task.scene_context.templateId,'markdown-pdf');assert.equal(task.permission_mode,'full');
     const projectSkill=join(taskWorkspaceRoot(directory,{...task,owner_id:owner.id}),'.pi','skills','pdf');
     await mkdir(projectSkill,{recursive:true});await writeFile(join(projectSkill,'SKILL.md'),'---\nname: pdf\ndescription: Workspace PDF fixture\n---\nRead only supplied PDFs.');
     const available=await api('GET','/task-scenes/skills?workspaceId='+task.workspace_id);assert.equal(available.statusCode,200,available.body);

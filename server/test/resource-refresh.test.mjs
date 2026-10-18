@@ -10,12 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dialogueMessages } from './model-context.mjs';
 import { builtinSkillNames } from '../dist/builtin-skills.js';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 test('resource refresh waits for responses, preserves queues, reloads actual resources, and recovers durably', { timeout: process.env.RESOURCE_REFRESH_UI ? 300000 : 180000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-resource-refresh-')), requests = [], holds = [];
   let holdNext = false, control, worker;
   const model = createServer(async (req, res) => {
-    let raw = ''; for await (const chunk of req) raw += chunk; requests.push(JSON.parse(raw));
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    const body = JSON.parse(raw); if (answerTitleRequest(body, res)) return; requests.push(body);
     if (holdNext) { holdNext = false; const gate = Promise.withResolvers(); holds.push(gate); res.once('close', gate.resolve); await gate.promise; }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta: { role: 'assistant', content: '已根据当前资源完成回答。' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
@@ -214,7 +216,7 @@ test('resource refresh waits for responses, preserves queues, reloads actual res
       const localTask = (await api('POST', '/tasks', { prompt: '/skill:refresh-skill', workspaceId: local.id }, 201)).data; await finished(localTask.id);
       await writeResources(localRoot, 'LOCAL_TWO'); skill = await install('LOCAL_TWO'); await refresh(localTask.id);
       const next = await refreshed(localTask.id); assert.equal(next.operation.status, 'completed', next.operation.error); assert.equal(next.resources.target, 'desktop');
-      assert.ok(next.resources.diagnostics.some(item => item.severity === 'warning' && item.path === '$ZELOS_HOME/prompts/review.md'), 'A template collision must not fail strict refresh');
+      assert.ok(next.resources.diagnostics.some(item => item.severity === 'warning' && item.path === '.pi/prompts/review.md'), 'A template collision must not fail strict refresh');
       await follow(localTask.id, '/skill:refresh-skill'); const messages = JSON.stringify(requests.at(-1).messages);
       assert.match(messages, /RESOURCE_RULE_LOCAL_TWO/); assert.match(messages, /RESOURCE_SKILL_BODY_LOCAL_TWO/);
       assert.match(messages, /RESOURCE_SYSTEM_LOCAL_TWO/); assert.match(messages, /RESOURCE_APPEND_LOCAL_TWO/); assert.match(messages, /本机工作空间/);
@@ -222,8 +224,8 @@ test('resource refresh waits for responses, preserves queues, reloads actual res
       assert.doesNotMatch(messages, /RESOURCE_RULE_RESTART/);
       await follow(localTask.id, '/skill:auto-refresh local invocation');
       assert.match(JSON.stringify(requests.at(-1).messages), /AUTO_SKILL_BODY_LOCAL_TWO/);
-      assert.match(JSON.stringify(requests.at(-1).messages), /\.zelos(?:\/|\\\\)cache/);
-      await follow(localTask.id, '/review project'); assert.match(JSON.stringify(requests.at(-1).messages), /RESOURCE_TEMPLATE_LOCAL_TWO project/);
+      assert.match(JSON.stringify(requests.at(-1).messages).replaceAll('\\\\', '/'), /desktop-state\/projects\/[a-f0-9]{64}\/skills\//);
+      await follow(localTask.id, '/review project'); assert.match(JSON.stringify(requests.at(-1).messages), /PERSONAL_TEMPLATE project/);
       await follow(localTask.id, '/personal personal'); assert.match(JSON.stringify(requests.at(-1).messages), /PERSONAL_ONLY_TEMPLATE personal/);
       await follow(localTask.id, '/configured "local words"'); assert.match(JSON.stringify(dialogueMessages(requests.at(-1).messages).at(-1)), /CONFIGURED_PROMPT_LOCAL_TWO local words/);
       await follow(localTask.id, '/skill:configured-refresh'); assert.match(JSON.stringify(dialogueMessages(requests.at(-1).messages).at(-1)), /CONFIGURED_BODY_LOCAL_TWO/);

@@ -39,7 +39,7 @@ function configuredSkills(loaded) {
   return loaded.skills.filter(item => !builtinSkillNames.includes(item.name));
 }
 
-test('configured files, recursive prompt directories, overrides and all five precedence levels match the installed Pi loader', async t => {
+test('configured sources retain Pi discovery with documented personal-before-project precedence', async t => {
   const f = await fixture(t);
   await f.write('repo/.pi/settings.json', {
     skills: ['../extra', '../standalone/notes.md', 'skills/disabled/SKILL.md', '!blocked', '+../extra/blocked', '-../extra/blocked', '!skills/disabled'],
@@ -67,8 +67,12 @@ test('configured files, recursive prompt directories, overrides and all five pre
   ]) await f.write(path, text);
   const rows = ['user-auto', 'package-only'].map(name => ({ name, package_files: [{ path: 'SKILL.md', data: Buffer.from(definition(name, name === 'user-auto' ? 'PACKAGE_SHADOWED' : 'PACKAGE')).toString('base64') }] }));
   const actual = await f.actual(rows), expected = await f.native();
-  assert.deepEqual(skills(configuredSkills(actual.loaded)), skills(expected.skills));
-  assert.deepEqual(prompts(actual.prompts), prompts(expected.prompts));
+  const byName=(a,b)=>a.name.localeCompare(b.name);
+  // Zelos intentionally follows Claude's personal > project selection rather
+  // than Pi's project > personal order; discovery/filter membership still agrees.
+  assert.deepEqual(skills(configuredSkills(actual.loaded)).sort(byName), skills(expected.skills).map(item=>item.name==='project-auto'?{...item,description:'USER_EXPLICIT_SHADOWED'}:item).sort(byName));
+  assert.deepEqual(configuredSkills(actual.loaded).slice(0,3).map(item=>item.name),['project-auto','user-explicit','user-auto']);
+  assert.deepEqual(prompts(actual.prompts).sort(byName), prompts(expected.prompts).map(item=>item.name==='default'?{...item,content:'USER_EXPLICIT_SHADOWED'}:item).sort(byName));
   assert.ok(actual.loaded.diagnostics.some(item => item.path === 'package:user-auto'));
   assert.equal(actual.metadata.skills.find(item => item.name === 'user-explicit').source, 'user');
   assert.equal(await readFile(join(actual.loaded.skills.find(item => item.name === 'standalone').baseDir, 'reference.txt'), 'utf8'), 'STANDALONE_REFERENCE');
@@ -102,7 +106,7 @@ test('glob filters, exact override order, per-scope rules and ignored explicit f
     await f.write('repo/.pi/settings.json', { skills: configured, prompts: ['prompts/ignored.md'] });
     await f.write('.zelos/settings.json', { skills: ['!drop-user'] });
     const actual = await f.actual(), expected = await f.native();
-    assert.deepEqual(skills(configuredSkills(actual.loaded)), skills(expected.skills), JSON.stringify(configured));
+    assert.deepEqual(skills(configuredSkills(actual.loaded)).sort((a,b)=>a.name.localeCompare(b.name)), skills(expected.skills).sort((a,b)=>a.name.localeCompare(b.name)), JSON.stringify(configured));
     assert.deepEqual(prompts(actual.prompts), prompts(expected.prompts));
   }
   // An automatic .agents root has its own baseDir, independent of .pi.
@@ -112,7 +116,7 @@ test('glob filters, exact override order, per-scope rules and ignored explicit f
   const selected = configuredSkills((await f.actual()).loaded), expected = (await f.native()).skills;
   const byName = (a, b) => a.name.localeCompare(b.name);
   assert.deepEqual(skills([...selected].sort(byName)), skills([...expected].sort(byName)));
-  assert.deepEqual(selected.map(item => item.name), ['agents-keep', 'blocked-auto', 'drop-auto', 'blocked-user', 'keep-user']);
+  assert.deepEqual(selected.map(item => item.name), ['blocked-user', 'keep-user', 'agents-keep', 'blocked-auto', 'drop-auto']);
 });
 
 test('absolute and tilde paths reuse existing grants; cloud escape, symlinks, malformed settings and revoked grants never read outside resources', async t => {

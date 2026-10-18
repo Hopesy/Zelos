@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { LocalExecutor } from '../dist/executor/local.js';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 const sha = value => createHash('sha256').update(value).digest('hex');
 const shell = process.platform === 'win32' ? 'powershell' : 'bash';
@@ -90,7 +91,8 @@ test('real Pi and WebSocket executor provide on-demand native logs with encrypte
     : "printf 'NATIVE_START 中文🙂\\n'; head -c 2097152 /dev/zero | tr '\\0' L; printf '\\npassword=unlisted-native-secret\\nfixture-local-model-secret\\nNATIVE_END\\n'";
   let requests = 0, cancelNext = false, control;
   const model = createServer(async (req, res) => {
-    for await (const _ of req) { /* consume request */ }
+    let raw='';for await (const chunk of req) raw+=chunk;
+    if(answerTitleRequest(JSON.parse(raw),res))return;
     const n = requests++, name = cancelNext || n === 0 ? shell : n === 1 ? 'finish_task' : '';
     const args = name === shell ? { command: cancelNext ? command('CANCEL_NATIVE\n') + (process.platform === 'win32' ? '; Start-Sleep -Seconds 30' : '; sleep 30') : sourceCommand, timeout: 60 }
       : { outcome: 'completed', summary: '命令执行结束', checks: [{ label: '输出检查', passed: true, evidence: '本机命令返回成功及尾部日志' }] };

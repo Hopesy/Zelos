@@ -8,6 +8,7 @@ export const contractType='zelos.task.v1';
 export const taskOptions=z.object({
   type:z.literal(contractType),
   executionMode:z.enum(['single','project']).default('single'),
+  rerunProject:z.object({taskId:z.uuid(),sourceIds:z.array(z.string().regex(/^sha256:[a-f0-9]{64}$/)).min(1).max(100)}).strict().optional(),
   scene:z.object({id:z.string().min(1).max(80),templateId:z.string().min(1).max(80).optional()}).strict().optional(),
   fileIds:z.array(z.uuid()).max(100).default([]),
   model:z.string().min(1).max(200).optional(),

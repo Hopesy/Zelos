@@ -22,6 +22,7 @@ import { Database } from './database.js';
 import { RuntimeCapacity } from './runtime-capacity.js';
 import { isolatedSubtask } from './subtask-workspace.js';
 import { sandboxIsolation, sandboxPolicyIdentity, sandboxPolicyLabel } from './sandbox-policy.mjs';
+import {executionContext} from './workspace-execution-settings.js';
 const docker = (args: string[], timeout = 15000) =>
   executionDocker(args, {
     timeout,
@@ -356,7 +357,7 @@ export class WorkspacesService {
         });
         if (signal?.aborted) abort();
         child.stdin.write(
-          JSON.stringify({ ...config, persistent: true }) + "\n",
+          JSON.stringify({ ...config, env:{...executionContext.getStore()?.settings.env,...config.env},persistent: true }) + "\n",
         );
       });
     } finally {

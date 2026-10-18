@@ -41,7 +41,7 @@ test('native scene bundles work without an installed skill, source checkout or g
     const task={id:randomUUID(),owner_id:randomUUID(),scene_context:resolveScene({id:'drawings'})};
     const snapshot=target=>({metadata:{target,diagnostics:[],skills:[]},discoveredSkills:[],prompts:[]});
     const cloud=await service.prepare(task,'cloud',new AbortController().signal,false,undefined,snapshot('cloud'));
-    assert.match(cloud.scenePrompt,/location="input\/skills\/[a-f0-9]+\/terminal-strip\/SKILL.md"/);
+    assert.match(cloud.scenePrompt,/location="\.zelos\/runtime\/skills\/[a-f0-9]+\/terminal-strip\/SKILL.md"/);
     assert.equal((cloud.scenePrompt.match(/# 端子排识别/g)||[]).length,1);
     assert.doesNotMatch(cloud.scenePrompt,/zelos-scene-skills-/);
     assert.equal(cloud.metadata.skills[0].source,'builtin');

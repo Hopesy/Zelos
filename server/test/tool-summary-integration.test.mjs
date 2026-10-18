@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 test('real Pi, local transport, permission and persisted result summaries remain consistent', { timeout: process.env.TOOL_SUMMARY_UI ? 300000 : 90000 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-summary-flow-')), root = join(directory, 'workspace'); await mkdir(root);
@@ -27,7 +28,8 @@ test('real Pi, local transport, permission and persisted result summaries remain
   ];
   let calls = 0, worker, control, app;
   const model = createServer(async (req, res) => {
-    for await (const _ of req) { /* consume provider request */ }
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    if (answerTitleRequest(JSON.parse(raw), res)) return;
     const step = script[calls++], delta = step ? { role: 'assistant', tool_calls: [{ index: 0, id: 'summary_' + calls, type: 'function', function: { name: step[0], arguments: JSON.stringify(step[1]) } }] }
       : { role: 'assistant', content: '已核对结果。失败的命令保留退出码和日志，后续命令已正常完成。' };
     res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.end(`data: ${JSON.stringify({ id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta, finish_reason: step ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`);
@@ -47,7 +49,7 @@ test('real Pi, local transport, permission and persisted result summaries remain
     const device = await devices.register(owner.id, { name: 'Summary fixture', platform: process.platform }), workspace = await devices.bind(owner.id, device.id, { id: randomUUID(), name: '工具结果' });
     worker = spawn(process.execPath, [resolve('dist/executor/worker.js')], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] }); worker.stderr.resume();
     worker.send({ type: 'start', settings: { origin, token: device.token, stateDir: join(directory, 'state'), grants: [{ id: workspace.id, root, name: 'Summary' }] } }); await wait(() => devices.online(device.id));
-    const task = (await api('POST', '/tasks', { prompt: '读取文件并检查搜索与命令结果', workspaceId: workspace.id }, 201)).json();
+    const task = (await api('POST', '/tasks', { prompt: '读取文件并检查搜索与命令结果', workspaceId: workspace.id, permissionMode: 'default' }, 201)).json();
     const get = async () => (await api('GET', '/tasks/' + task.id)).json();
     const permission = await wait(async () => { const value = await get(); return value.agent_state?.question?.kind === 'permission' && value; });
     assert.ok(permission.events.some(event => event.type === 'tool_end' && event.data.summary === '第 2 行 · 尚有后续'));

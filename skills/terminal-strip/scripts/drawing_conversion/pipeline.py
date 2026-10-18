@@ -14,6 +14,7 @@ from pathlib import Path
 from .adapters import convert_cad, convert_pdf
 from .artifacts import write_json
 from .report import report
+from .readiness import conversion_readiness
 
 DRAWING_SUFFIXES = {'.dwg', '.dxf', '.pdf'}
 MAX_FILES = 500
@@ -98,7 +99,8 @@ def convert_directory(source, output, *, executable=None, max_side=5000, progres
             conversion=convert_pdf(path,destination,max_side,progress=event) if path.suffix.lower()=='.pdf' else convert_cad(path,destination,executable,max_side,progress=event)
             if digest(path)!=record['sha256']: raise ValueError('转换期间源文件发生变化，请重试')
             record.update(conversion); record['status']='converted'
-            event('converted', completed=len(record['pages']), total=len(record['pages']))
+            record['preflight'] = conversion_readiness(record)
+            event('converted', completed=len(record['pages']), total=len(record['pages']), preflight=record['preflight'])
             for page in record['pages']:
                 page['pdf_sha256'] = digest(destination/page['pdf'])
         except Exception as exc:
@@ -106,7 +108,8 @@ def convert_directory(source, output, *, executable=None, max_side=5000, progres
             event('failed', error=str(exc))
         write_json(output/'manifest.json',manifest)
     manifest['summary']={'files':len(records), 'status_counts':dict(Counter(r['status'] for r in records)),
-                         'page_counts':dict(Counter(p['screening']['kind'] for r in records for p in r.get('pages',[])))}
+                         'page_counts':dict(Counter(p['screening']['kind'] for r in records for p in r.get('pages',[]))),
+                         'review_required_files':sum(r.get('preflight',{}).get('status')=='review_required' for r in records)}
     manifest['status']='completed_with_errors' if any(r['status']=='failed' for r in records) else 'completed'
     write_json(output/'manifest.json',manifest); report(output,manifest)
     return manifest

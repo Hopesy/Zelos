@@ -28,11 +28,12 @@ export class AgentResources {
       }
     }
     const root = taskWorkspaceRoot(this.config.dataDir, task), required = task.scene_context?.requiredSkills || [];
+    const roleSkills:string[]=(task as any).subtask_spec?.agentDefinition?.skills||[];
     const skillSnapshot = await this.packages.forTask(task.owner_id, root, runId, [...resources.discoveredSkills,...(plugins?.bundles||[])], required);
     const localSkills = resources.metadata.target === 'desktop' ? await syncLocalSkills(skillSnapshot, this.devices, task, runId, signal) : null;
     const skills = (await this.db.rows("SELECT name,instructions FROM skills WHERE owner_id=$1 AND enabled=true AND package_files='[]'::jsonb ORDER BY name", [task.owner_id])).filter(skill => !required.includes(skill.name));
     const nativeSkills = localSkills ?? skillSnapshot;
-    const sceneBlocks = required.map(name => {
+    const sceneBlocks = [...new Set([...required,...roleSkills])].map(name => {
       const skill = nativeSkills.skills.find(value => value.name === name);
       const bundle = skillSnapshot.bundles.find(value => value.name === name);
       const file = bundle?.files.find(value => value.path === (bundle.entryPath || 'SKILL.md'));
@@ -56,6 +57,7 @@ export class AgentResources {
     const raw = desktop
       ? await this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, workspaceId: task.workspace_id!, runId, tool: "workspace_resources", args: {}, deadline: Date.now() + 30000 }, signal)
       : await this.workspaces.withFrozenFiles(task, () => readWorkspaceResources(path => workspacePath(taskWorkspaceRoot(this.config.dataDir, isolatedSubtask(task)?{...task,id:task.parent_task_id!,subtask_spec:null}:task), path), signal, this.config.localRuntime ? this.config.home : undefined));
+    if(desktop&&!(raw as any)?.executionSettings)throw Error('本机执行器版本较旧，无法加载 hooks、env 和权限配置，请重启更新后的桌面端');
     return compileWorkspaceResources(raw, desktop ? "desktop" : "cloud");
   }
 }

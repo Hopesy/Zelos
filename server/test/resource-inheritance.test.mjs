@@ -52,9 +52,9 @@ test('resource inheritance does not widen ordinary file access and stops after p
   const f = await fixture(t), child = join(f.root, 'child'); await mkdir(child); await writeFile(join(f.root, 'AGENTS.md'), 'PARENT'); await writeFile(join(child, 'AGENTS.md'), 'CHILD');
   const own = { id: randomUUID(), root: child, name: 'Child' }, parent = { id: randomUUID(), root: f.root, name: 'Parent' }, executor = f.executor([own, parent]);
   const call = (tool = 'workspace_resources', args = {}) => executor.execute({ version: 2, id: randomUUID(), taskId: randomUUID(), runId: randomUUID(), workspaceId: own.id, tool, args, deadline: null });
-  assert.deepEqual((await call()).result.agents.map(file => file.content), ['PARENT', 'CHILD']);
+  assert.deepEqual(compileWorkspaceResources((await call()).result, 'desktop').agentsFiles.map(file => file.content), ['PARENT', 'CHILD']);
   const denied = await call('read', { path: '../AGENTS.md' }); assert.equal(denied.status, 'failed'); assert.match(denied.error.message, /授权目录/);
-  executor.revokeGrant(parent.id); assert.deepEqual((await call()).result.agents.map(file => file.content), ['CHILD']);
+  executor.revokeGrant(parent.id); assert.deepEqual(compileWorkspaceResources((await call()).result, 'desktop').agentsFiles.map(file => file.content), ['CHILD']);
   executor.revokeGrant(own.id); assert.equal((await call()).status, 'failed');
 });
 
@@ -84,17 +84,18 @@ test('out-of-bound worktree metadata cannot suppress authorized parent instructi
   assert.deepEqual((await f.read(tree, f.root)).agentsFiles.map(file => file.content), ['KEEP_PARENT', 'TREE']);
 });
 
-test('SYSTEM, APPEND_SYSTEM and template collisions match native Pi default discovery', async t => {
+test('system slots match native Pi discovery and template collisions follow personal-before-project precedence', async t => {
   const f = await fixture(t); await mkdir(join(f.home, 'prompts')); await mkdir(join(f.root, '.pi', 'prompts'), { recursive: true });
   await writeFile(join(f.home, 'SYSTEM.md'), 'USER_SYSTEM'); await writeFile(join(f.home, 'APPEND_SYSTEM.md'), 'USER_APPEND');
   await writeFile(join(f.root, '.pi', 'SYSTEM.md'), 'PROJECT_SYSTEM');
-  await writeFile(join(f.home, 'prompts', 'review.md'), 'User review $1'); await writeFile(join(f.root, '.pi', 'prompts', 'review.md'), 'Project review $1');
+  await writeFile(join(f.home, 'prompts', 'review.md'), '---\ndescription: Personal review command\n---\nUser review $1'); await writeFile(join(f.root, '.pi', 'prompts', 'review.md'), 'Project review $1');
   await writeFile(join(f.root, '.pi', 'prompts', 'local.md'), 'Local $1');
   const native = new DefaultResourceLoader({ cwd: f.root, agentDir: f.home, settingsManager: SettingsManager.inMemory({}, { projectTrusted: true }), noExtensions: true, noSkills: true, noThemes: true });
   await native.reload(); let value = await f.read();
   assert.equal(value.systemPrompt.content, native.getSystemPrompt()); assert.deepEqual([value.appendSystemPrompt.content], native.getAppendSystemPrompt());
-  assert.deepEqual(value.prompts.map(({ name, content }) => ({ name, content })), native.getPrompts().prompts.map(({ name, content }) => ({ name, content })));
-  assert.equal(value.prompts.find(prompt => prompt.name === 'review').content, 'Project review $1'); assert.equal(value.metadata.diagnostics[0].severity, 'warning');
+  assert.deepEqual(value.prompts.map(({ name, content }) => ({ name, content })), [{ name: 'review', content: 'User review $1' }, { name: 'local', content: 'Local $1' }]);
+  assert.deepEqual(value.prompts.map(prompt => prompt.name).sort(), native.getPrompts().prompts.map(prompt => prompt.name).sort());
+  assert.equal(value.metadata.diagnostics[0].severity, 'warning');
   assert.doesNotMatch(JSON.stringify(value.metadata), /PROJECT_SYSTEM|USER_APPEND|User review/);
   await writeFile(join(f.root, '.pi', 'APPEND_SYSTEM.md'), 'PROJECT_APPEND'); await rm(join(f.root, '.pi', 'SYSTEM.md')); await native.reload(); value = await f.read();
   assert.equal(value.systemPrompt.content, native.getSystemPrompt()); assert.deepEqual([value.appendSystemPrompt.content], native.getAppendSystemPrompt());

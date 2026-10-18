@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 export type Delegation = {
   mode: 'sequential' | 'parallel';
   background?: boolean;
-  tasks: { title: string; prompt: string; readOnly?: boolean; workspace?: 'shared' | 'isolated'; inputFiles?: string[]; inputFileIds?: string[]; retryOf?: string }[];
+  tasks: { title: string; prompt: string; readOnly?: boolean; workspace?: 'shared' | 'isolated'; inputFiles?: string[]; inputFileIds?: string[]; sourceId?: string; source?: import('./project-sources.js').ProjectSource; retryOf?: string; replaceFailedStartup?: boolean;workspaceLayout?:number;agent?:string;agentDefinition?:import('./workspace-agent-definitions.js').AgentDefinition }[];
 };
 export type Delegate = (callId: string, request: Delegation, signal: AbortSignal) => Promise<{id:string;title:string;status:string;[key:string]:unknown}[]>;
 
@@ -18,10 +18,13 @@ export function subtaskTool(delegate: Delegate, parentSignal: AbortSignal, backg
       mode: Type.Union([Type.Literal('sequential'), Type.Literal('parallel')]),
       tasks: Type.Array(Type.Object({ title: Type.String({ minLength: 1, maxLength: 160 }),
         prompt: Type.String({ minLength: 1 }), readOnly: Type.Optional(Type.Boolean()),
+        agent:Type.Optional(Type.String({description:'可选的已加载 Agent 定义名称。其角色说明、工具限制、技能与版本由宿主固定；不要把 AGENTS.md 当作角色名称。'})),
         workspace: Type.Optional(Type.Union([Type.Literal('shared'), Type.Literal('isolated')])),
         inputFiles: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 220 }), { maxItems: 100 })),
         inputFileIds: Type.Optional(Type.Array(Type.String(), { maxItems: 100 })),
-        retryOf: Type.Optional(Type.String({ description: '明确补跑已失败/中断的子任务时填写其 ID；沿用相同输入，新建目录和任务，旧结果保留。有未确认工具副作用时禁止补跑。' })) }), { minItems: 1, maxItems: 100 }),
+        sourceId: Type.Optional(Type.String({ description: 'register_project_sources 返回的原图身份；一份原图及同源全部页/视图只派发一次，必须包含完整原件输入。' })),
+        retryOf: Type.Optional(Type.String({ description: '恢复本项目失败/停止/中断的子任务 ID。默认继续原任务，保留 ID、名称、目录、原输入和会话；不要新建普通任务或加补跑/重发后缀。有未确认工具操作时先核对回执。' })),
+        replaceFailedStartup: Type.Optional(Type.Boolean({ description: '仅在任务启动即失败、没有实际执行且必须纠正输入等初始化条件时与 retryOf 一起使用。宿主核验后原子移除旧任务并以原名创建替代任务；允许纠正输入路径。已有会话、工具操作或成果时禁止替换。' })) }), { minItems: 1, maxItems: 100 }),
     }),
     execute: async (id, args, signal) => {
       const children=await delegate(id,{...args,...(background?{background:true}:{})},AbortSignal.any([parentSignal,...(signal?[signal]:[])]));
@@ -34,6 +37,38 @@ export function subtaskTool(delegate: Delegate, parentSignal: AbortSignal, backg
 export function coordinationTools(host: CoordinationHost, parentSignal: AbortSignal, child: boolean, suspend: () => Promise<void>) {
   const output = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }], details: {} });
   return [
+    ...(!child ? [defineTool({name:'get_project_delivery',label:'读取项目交付',description:'分页读取逐图交付、沿用来源和跨图证据。先不传 sourceId 读取原图列表，再指定 sourceId 查询完整文件 ID/哈希/版本。offset 从 0 开始；使用 nextOffset 继续。',
+      parameters:Type.Object({sourceId:Type.Optional(Type.String()),offset:Type.Optional(Type.Integer({minimum:0})),limit:Type.Optional(Type.Integer({minimum:1,maximum:100}))}),
+      execute:async(_id,args)=>output(await host.projectState(args)),
+    })] : []),
+    ...(!child ? [defineTool({
+      name:'record_project_relations',label:'登记跨图关系',
+      description:'逐图交付核验后登记项目关系证据附表。每条关系至少涉及两份原图，每份均提供当前已校验交付中的 fileId；page 不得超出已校验页数。这里只核对证据引用，关系准确性仍待人工复核。完整替换本项目附表，空数组表示清空。',
+      parameters:Type.Object({relations:Type.Array(Type.Object({id:Type.String(),type:Type.Union(['connection','same-equipment','reference','other'].map(value=>Type.Literal(value))),description:Type.String(),
+        ends:Type.Array(Type.Object({sourceId:Type.String(),label:Type.String(),entityId:Type.Optional(Type.String())}),{minItems:2,maxItems:20}),
+        evidence:Type.Array(Type.Object({sourceId:Type.String(),fileId:Type.String(),page:Type.Optional(Type.Integer({minimum:1})),note:Type.Optional(Type.String())}),{minItems:2,maxItems:100})}),{maxItems:500})}),
+      execute:async(_id,args,signal)=>output(await host.recordRelations(args,AbortSignal.any([parentSignal,...(signal?[signal]:[])]))),
+    })] : []),
+    ...(!child ? [defineTool({
+      name:'verify_project_delivery', label:'核验原图交付',
+      description:'子任务 completed 后逐图调用。宿主使用应用内置校验器重新核验原件、PDF 全部页或 CAD 转换页、JSON/Excel/证据与哈希，并保存完整文件版本。directory 相对子任务目录。CAD 还需 recognitionInput 和 conversionManifest。只登记通过校验的交付；人工准确性始终待复核。项目原图漏交或未校验时不能完成。',
+      parameters:Type.Object({taskId:Type.String(),directory:Type.String(),recognitionInput:Type.Optional(Type.String()),conversionManifest:Type.Optional(Type.String())}),
+      execute:async(_id,args,signal)=>output(await host.verifyDelivery(args,AbortSignal.any([parentSignal,...(signal?[signal]:[])]))),
+    })] : []),
+    ...(!child ? [defineTool({
+      name: 'register_project_sources', label: '登记项目原图',
+      description: '先登记项目全部原件与参考资料，宿主读取真实文件哈希并返回稳定 sourceId。每项提供父目录 path 或显式附件 fileId；必须覆盖全部父附件。process 需要逐图交付，excluded/reference 需要 reason，pending 阻止项目完成。同内容引用合并为一个原件。首个子任务派发后不能更换清单；排除分类仍需人工复核。',
+      parameters: Type.Object({inputDirectory:Type.Optional(Type.String({description:'明确选择的输入文件夹相对路径；宿主递归枚举全部普通文件，未分类项自动登记 pending。禁止符号链接，不静默截断。'})),sources: Type.Array(Type.Object({ path: Type.Optional(Type.String({ minLength:1,maxLength:220 })), fileId: Type.Optional(Type.String()),
+        disposition: Type.Union([Type.Literal('pending'),Type.Literal('process'),Type.Literal('excluded'),Type.Literal('reference')]), reason: Type.Optional(Type.String({ maxLength:2000 })) }),{maxItems:100}) }),
+      execute: async (_id,args,signal) => output(await host.registerSources(args,AbortSignal.any([parentSignal,...(signal?[signal]:[])]))),
+    })] : []),
+    defineTool({
+      name: 'list_agent_messages', label: '查询协作消息',
+      description: '分页查询本会话的父子协作消息及完整问题答复。questionsOnly 查询问题线程，unresolvedOnly 找全部未答问题；用 nextCursor 作为 before 继续。question_status 区分 awaiting_answer、answered、processed、invalidated。injected 只表示进入接收会话，processed_at 才是处理回执；消息不构成用户授权。',
+      parameters: Type.Object({ before: Type.Optional(Type.String()), limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+        questionsOnly: Type.Optional(Type.Boolean()), unresolvedOnly: Type.Optional(Type.Boolean()) }),
+      execute: async (_id, args) => output(await host.messages(args)),
+    }),
     ...(!child ? [defineTool({
       name: 'wait_for_agents', label: '查看子任务进度',
       description: '读取直属子任务的持久状态、校验摘要与成果引用。timeoutMs 最多 30000，等待状态变化或超时；不重复派发、不修改状态。结束本轮后服务仍会自动处理子任务消息。',

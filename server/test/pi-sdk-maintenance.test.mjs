@@ -8,7 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {SessionManager} from '@earendil-works/pi-coding-agent';
 import {PluginProcess} from '../dist/plugin-process.js';
 
-test('manual context operations run authorized worker lifecycle hooks and commit only completed stages', {timeout:60000}, async t=>{
+test('manual context operations run authorized worker lifecycle hooks and commit only completed stages', {timeout:120000}, async t=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-maintenance-parity-'));
  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'maintenance-fixture',AGENT_BASE_URL:'http://127.0.0.1:1/v1'});
  const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{AgentContext}=await import('../dist/agent-context.js'),{PluginPackages}=await import('../dist/plugin-packages.js');

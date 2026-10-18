@@ -19,7 +19,7 @@ const inside = (root: string, path: string) => { const rel = relative(root, path
 /** Only the executor supplies the ancestry boundary, from existing directory
  * grants. Cloud callers deliberately omit it: server ancestors are not user data. */
 export async function readWorkspaceResources(guard: (path: string) => Promise<string>, signal?: AbortSignal, userHome?: string, ancestry?: ResourceAncestry, userAgentsHome = join(homedir(), '.agents')): Promise<ResourceSnapshot> {
-  const snapshot: ResourceSnapshot = { version: 4, agents: [], templates: [], diagnostics: [] };
+  const snapshot: ResourceSnapshot = { version: 5, agents: [], instructions:[],agentDefinitions:[],templates: [], diagnostics: [] };
   const invalid = new Set<string>(), identities = new Map<string, string>(), seen = new Set<string>();
   let total = 0;
   const warn = (path: string, message: string) => { if (snapshot.diagnostics.length < 40) snapshot.diagnostics.push({ path: path.slice(0, 240), message }); };
@@ -71,14 +71,21 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
     if (ancestry && inside(ancestry.boundary, path)) return ancestry.guard(path);
     throw Error('额外资源目录未授权');
   };
-  const settings = await resourceSettings({ guard: baseGuard, authorize, cwd, userHome, userAgentsHome, diagnostics: snapshot.diagnostics, signal });
+  const projectPrefixes:string[]=[];
+  for(let directory=cwd;;directory=dirname(directory)){
+    const prefix=relative(cwd,directory).split(sep).join('/');projectPrefixes.push(prefix?prefix+'/':'');
+    if(!ancestry||canonical(directory)===canonical(ancestry.boundary)||dirname(directory)===directory||projectPrefixes.length>=64)break;
+    try{await lstat(await ancestry.guard(join(directory,'.git')));break;}catch(error:any){if(error.code!=='ENOENT')break;}
+  }
+  const settings = await resourceSettings({ guard: baseGuard, authorize, cwd,projectPrefixes,userHome, userAgentsHome, diagnostics: snapshot.diagnostics, signal });
   const guarded = settings.guard;
   snapshot.settings = settings.versions;
   snapshot.runtimeSettings = settings.runtimeSettings;
+  snapshot.executionSettings = settings.executionSettings;
   const projectMcpRoots: {path:string;scope:'project'}[] = [];
   for (let directory = cwd;; directory = dirname(directory)) {
     const prefix = relative(cwd, directory).split(sep).join('/');
-    for (const name of ['.zelos/mcp.json', '.mcp.json']) projectMcpRoots.push({path:prefix ? prefix + '/' + name : name,scope:'project'});
+    for (const name of ['.mcp.json', '.zelos/mcp.json']) projectMcpRoots.push({path:prefix ? prefix + '/' + name : name,scope:'project'});
     if (!ancestry || canonical(directory) === canonical(ancestry.boundary) || dirname(directory) === directory || projectMcpRoots.length >= 128) break;
     if (!inside(ancestry.boundary, dirname(directory))) break;
   }
@@ -90,7 +97,8 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
     ...settings.roots.mcp.filter(root=>root.scope==='user'),
     ...(userHome ? [{path:'$ZELOS_HOME/mcp.json',scope:'user' as const}] : []),
     ...(userHome ? [{path:'$USER_CLAUDE_CONFIG',scope:'user' as const,optionalServers:true}] : []),
-  ], snapshot.diagnostics, signal, ancestry ? process.env : {});
+  ], snapshot.diagnostics, signal, {...(ancestry ? process.env : {}),...settings.executionSettings.env});
+  for(const entry of snapshot.mcp)if(entry.config.command)entry.config.env={...settings.executionSettings.env,...(entry.config.env as Record<string,string>||{})};
   const read = async (path: string, max: number) => {
     signal?.throwIfAborted(); let identity: string | undefined;
     try {
@@ -124,14 +132,32 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
     }
   };
   const rule = async (prefix: string) => {
-    for (const name of contextCandidates) { const file = await read(prefix + name, 32 * 1024); if (file) return file; }
+    for (const name of [...contextCandidates,'.zelos/AGENTS.md','.claude/CLAUDE.md','.claude/AGENTS.md']) { const file = await read(prefix + name, 32 * 1024); if (file) return file; }
   };
   const addRule = (file: Awaited<ReturnType<typeof rule>>) => {
     if (!file) return;
     const identity = identities.get(file.path)!;
-    if (!seen.has(identity)) { seen.add(identity); snapshot.agents.push(file); }
+    if (!seen.has(identity)) { seen.add(identity); snapshot.instructions!.push(file); }
   };
-  if (userHome) addRule(await rule('$ZELOS_HOME/'));
+  const scanMarkdown=async(folder:string,accept:(file:NonNullable<Awaited<ReturnType<typeof rule>>>)=>void,recursive=false,depth=0):Promise<void>=>{
+    if(depth>12){warn(folder,'资源子目录过深');return;}
+    try{const entries=await readdir(await guarded(folder),{withFileTypes:true});
+      for(const entry of entries.sort((a,b)=>a.name.localeCompare(b.name))){
+        signal?.throwIfAborted();const path=folder+'/'+entry.name;
+        if(entry.isSymbolicLink()){warn(path,'资源发现不跟随符号链接');continue;}
+        if(entry.isDirectory()&&recursive&&!entry.name.startsWith('.'))await scanMarkdown(path,accept,true,depth+1);
+        else if(entry.isFile()&&entry.name.endsWith('.md')){const file=await read(path,32*1024);if(file)accept(file);}
+      }
+    }catch(error:any){signal?.throwIfAborted();if(error.code!=='ENOENT')warn(folder,'无法读取资源目录');}
+  };
+  const addInstruction=(file:NonNullable<Awaited<ReturnType<typeof rule>>>)=>{
+    if(snapshot.instructions!.length>=192){warn(file.path,'项目规则数量超过容量');return;}addRule(file);
+  };
+  if (userHome){
+    addRule(await rule('$ZELOS_HOME/'));
+    addRule(await read('$USER_CLAUDE/CLAUDE.md',32*1024));
+    for(const prefix of ['$ZELOS_HOME/','$USER_CLAUDE/'])await scanMarkdown(prefix+'rules',addInstruction,true);
+  }
   const directories: { directory?: string; prefix: string; file?: Awaited<ReturnType<typeof rule>> }[] = [{ prefix: '' }];
   if (ancestry) {
     if (!inside(ancestry.boundary, ancestry.cwd)) throw Error('资源继承范围无效');
@@ -185,7 +211,20 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
       } catch (error: any) { signal?.throwIfAborted(); if (error.code === 'ENOENT') continue; break; }
     }
   }
-  for (const entry of directories) if (!entry.file || !shadowed || canonical(resolve(ancestry!.cwd, entry.file.path)) !== shadowed) addRule(entry.file);
+  for (const entry of directories) {
+    if (!entry.file || !shadowed || canonical(resolve(ancestry!.cwd, entry.file.path)) !== shadowed) addRule(entry.file);
+    const prefix=entry.prefix;
+    for(const folder of ['.claude/rules','.zelos/rules'])await scanMarkdown(prefix+folder,addInstruction,true);
+    for(const name of ['CLAUDE.local.md','AGENTS.local.md'])addRule(await read(prefix+name,32*1024));
+  }
+  const roleSeen=new Set<string>();
+  for(const folder of [...projectPrefixes.flatMap(prefix=>[prefix+'.zelos/agents',prefix+'.claude/agents']),...(userHome?['$ZELOS_HOME/agents','$USER_CLAUDE/agents']:[])]){
+    await scanMarkdown(folder,file=>{
+      const identity=identities.get(file.path)!;if(roleSeen.has(identity))return;roleSeen.add(identity);
+      if(snapshot.agentDefinitions!.length>=64){warn(file.path,'Agent 定义数量超过容量');return;}
+      snapshot.agentDefinitions!.push(file);
+    });
+  }
 
   // Pi discovers one project-or-user file for each system prompt slot. A broken
   // project file is diagnosed, rather than silently selecting a user fallback.
@@ -198,8 +237,9 @@ export async function readWorkspaceResources(guard: (path: string) => Promise<st
     selected ||= userHome ? '$ZELOS_HOME/' + name : undefined;
     if (selected) snapshot[key] = await read(selected, 32 * 1024);
   }
-  const promptRoots: PromptRoot[] = [...settings.roots.prompts, { ...settings.automatic('prompts', '.zelos/prompts', 'project'), mode: 'auto' }, { ...settings.automatic('prompts', '.pi/prompts', 'project'), mode: 'auto' },
-    ...(userHome ? [{ ...settings.automatic('prompts', '$ZELOS_HOME/prompts', 'user'), mode: 'auto' as const }] : [])];
+  const promptRoots: PromptRoot[] = [...settings.roots.prompts,
+    ...projectPrefixes.flatMap(prefix=>['.zelos/commands','.zelos/prompts','.claude/commands','.pi/prompts'].map(folder=>({...settings.automatic('prompts',prefix+folder,'project'),mode:'auto' as const}))),
+    ...(userHome ? ['$ZELOS_HOME/commands','$ZELOS_HOME/prompts','$USER_CLAUDE/commands'].map(path=>({...settings.automatic('prompts',path,'user'),mode:'auto' as const})) : [])];
   const promptSeen = new Set<string>(), promptRanks = new Map<string, number>();
   const prompt = async (path: string, root: PromptRoot) => {
     const key = canonicalResourcePath(await guarded(path));

@@ -9,6 +9,7 @@ import { A2AAuth } from './a2a-auth.js';
 import { A2AService } from './a2a-service.js';
 import { createReadStream } from './guarded-fs.mjs';
 import { once } from 'node:events';
+const projectError=(error:unknown):never=>{if(error instanceof TaskNotFoundError)throw new NotFoundException('项目不存在');throw error;};
 
 @Controller()
 export class A2AController {
@@ -37,6 +38,21 @@ export class A2AController {
     reply.header('Content-Type',file.mime||'application/octet-stream').header('Content-Length',file.size)
       .header('Cache-Control','private, no-store').header('Content-Disposition',`attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`);
     return reply.send(createReadStream(file.path));
+  }
+  @Get('api/a2a/tasks/:id/project-manifest') @Public()
+  async projectManifest(@Req() req:Request,@Param('id') id:string){
+    const who=await this.auth.authenticate(req.headers.authorization);return this.service.projectManifest(who.owner_id,id).catch(projectError);
+  }
+  @Get('api/a2a/tasks/:id/project-archive') @Public()
+  async projectArchive(@Req() req:Request,@Res() reply:FastifyReply,@Param('id') id:string){
+    const who=await this.auth.authenticate(req.headers.authorization),controller=new AbortController(),close=()=>controller.abort();
+    reply.raw.once('close',close);
+    try{
+      const stream=await this.service.projectArchive(who.owner_id,id,controller.signal).catch(projectError);
+      reply.header('Content-Type','application/zip').header('Cache-Control','private, no-store')
+        .header('Content-Disposition',`attachment; filename="project-${id}.zip"`);
+      return reply.send(stream);
+    }catch(error){reply.raw.off('close',close);throw error;}
   }
   @Post('api/a2a') @Public()
   async rpc(@Req() req:Request,@Res() reply:FastifyReply,@Body() body:Record<string,unknown>){

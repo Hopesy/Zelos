@@ -24,6 +24,7 @@
 - `review-queue.json`：从最终 JSON 的 `review_queue` 派生，不单独让模型编写。
 - `validation-report.json`：Schema、坐标、证据、业务规则和 Excel 回读校验结果。
 - `terminal-result.xlsx`：最终 JSON 的表格视图。
+- `terminal-review.html`：由标准结果和原始页图生成的离线人工核对页；修改与进度保存在独立核对记录，见 [人工核对](human-review.md)。
 
 所有 JSON 使用 UTF-8，禁止 NaN、Infinity 和未声明字段。版本边界如下：
 

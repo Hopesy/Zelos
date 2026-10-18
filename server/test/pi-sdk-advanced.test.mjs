@@ -4,7 +4,8 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve, relative, isAbsolute } from 'node:path';
+import { join, resolve, relative, isAbsolute, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { ModelRuntime, SessionManager } from '@earendil-works/pi-coding-agent';
 import { modelOptionsSchema } from '../dist/agent-policy.js';
@@ -47,7 +48,7 @@ test('native Codemode model APIs have inline approval, per-model usage, owned im
     stream(res,delta);
   });await new Promise(done=>server.listen(0,'127.0.0.1',done));const endpoint=`http://127.0.0.1:${server.address().port}/v1`;
   const originalCreate=ModelRuntime.create;
-  const {generateImages}=await import('../node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-ai/dist/api/openrouter-images.js');
+  const {generateImages}=await import(pathToFileURL(join(dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-ai'))),'api/openrouter-images.js')).href);
   ModelRuntime.create=async function(options){
     const runtime=await originalCreate.call(this,options);
     runtime.registerProvider('fixture-models',{baseUrl:endpoint,api:'openai-completions',

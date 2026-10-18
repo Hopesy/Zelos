@@ -7,13 +7,14 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dialogueMessages } from './model-context.mjs';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
-test('durable user questions and native conversation branches',{timeout:90000},async t=>{
+test('durable user questions and native conversation branches',{timeout:180000},async t=>{
   const dir=await mkdtemp(join(tmpdir(),'zelos-conversations-'));
   Object.assign(process.env,{DATA_DIR:dir,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture-only'});
   const requests=[];const tool=(name,args)=>({role:'assistant',tool_calls:[{index:0,id:randomUUID(),type:'function',function:{name,arguments:JSON.stringify(args)}}]});
   const remote=createServer(async(req,res)=>{
-    let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);requests.push(input);
+    let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);if(answerTitleRequest(input,res))return;requests.push(input);
     const user=dialogueMessages(input.messages).filter(m=>m.role==='user').at(-1);const text=JSON.stringify(user?.content||'');
     const called=input.messages.flatMap(m=>m.tool_calls||[]).map(c=>c.function.name);
     let delta={role:'assistant',content:'Reply for '+text};

@@ -13,6 +13,7 @@ import { TasksService } from '../dist/tasks.js';
 import { AssistantStore } from '../dist/assistant-store.js';
 import { TaskAttempts } from '../dist/task-attempts.js';
 import {pluginModelCall} from '../dist/plugin-models.js';
+import {coordinationSchema} from '../dist/agent-coordination.js';
 
 const policy = { maxTools: 60, maxTurns: 30, maxTokens: 200000, retries: 0, autoCompact: true };
 const assistant = { role: 'assistant', content: [{ type: 'text', text: 'ack' }], api: 'openai-completions', provider: 'fixture', model: 'fixture', stopReason: 'stop', timestamp: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } };
@@ -27,9 +28,14 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
     CREATE TABLE tasks(id text PRIMARY KEY,status text DEFAULT 'running',agent_state jsonb DEFAULT '{}',output text DEFAULT '',error text,updated timestamptz DEFAULT now(),stop_requested_at timestamptz,instruction_version integer DEFAULT 1);
     CREATE TABLE events(id bigserial PRIMARY KEY,task_id text,type text,data jsonb,created timestamptz DEFAULT now());
     CREATE TABLE messages(id text,task_id text,role text,content text);
-    CREATE TABLE files(id text,name text,relative_path text,artifact_key text,version integer,content_hash text,device_id text,created timestamptz DEFAULT now(),task_id text,kind text);
+    CREATE TABLE files(id text,owner_id text DEFAULT 'owner',name text,relative_path text,artifact_key text,version integer,content_hash text,device_id text,created timestamptz DEFAULT now(),task_id text,kind text);
     CREATE TABLE integration_jobs(id text,kind text,status text,task_id text,created timestamptz DEFAULT now());
     CREATE TABLE task_tool_permissions(task_id text,name text,digest text,allowed boolean);
+    ALTER TABLE tasks ADD COLUMN owner_id text DEFAULT 'owner', ADD COLUMN parent_task_id text,
+      ADD COLUMN parent_tool_call_id text, ADD COLUMN subtask_spec jsonb, ADD COLUMN title text,
+      ADD COLUMN file_ids jsonb DEFAULT '[]', ADD COLUMN created timestamptz DEFAULT now(),
+      ADD COLUMN subtask_index integer, ADD COLUMN execution_epoch integer DEFAULT 0;
+    ${coordinationSchema}
   `);
   const newTask = async () => { const task = { id: randomUUID(), owner_id: 'owner', permission_mode: 'full', prompt: 'Original goal' }; await db.query('INSERT INTO tasks(id) VALUES($1)', [task.id]); return task; };
   const event = (task, type, data) => db.query('INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)', [task.id, type, JSON.stringify(data)]);

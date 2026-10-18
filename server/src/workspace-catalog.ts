@@ -36,7 +36,7 @@ export function taskWorkspaceRoot(dataDir: string, task: WorkspaceScope) {
     "workspaces",
     task.owner_id,
     task.workspace_id || (isolatedSubtask(task) ? task.parent_task_id! : task.id),
-    ...(isolatedSubtask(task) ? [subtaskDirectory(task.id)] : []),
+    ...(isolatedSubtask(task) ? [subtaskDirectory(task.id,task.subtask_spec)] : []),
   );
 }
 const nameSchema = z.string().trim().min(1).max(80);

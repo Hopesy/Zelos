@@ -33,6 +33,11 @@ import {FileCheckpoints} from '../file-checkpoints.js';
 import {LocalPlugins} from './plugins.js';
 import {executionIdentity,runtimeShellSchema} from '../execution-identity.js';
 import { prepareSubtaskWorkspace } from '../subtask-workspace.js';
+import { verifyLocalDelivery, verificationRequest } from '../terminal-verifier.js';
+import {sourceInventory} from '../source-inventory.js';
+import { resolveRuntimePath, privateRuntimePath, runtimeRelative, runtimeRoot } from './runtime-storage.mjs';
+import {emptyExecutionSettings,executionSettingsVersion,hookMatches,type ExecutionSettings} from '../workspace-execution-settings.js';
+import {localHook,httpHookAllowed} from '../workspace-hooks.js';
 
 // Pin this helper to the same installed SDK as the tools: drive/file URL/@/Unicode
 // path semantics must be resolved on the execution OS, never on the cloud server.
@@ -47,6 +52,7 @@ type Receipt = { digest: string; status: string; result?: any; error?: { message
 
 /** Dedicated desktop process: no model, account session or provider credentials. */
 export class LocalExecutor {
+  private settingsCache=new Map<string,ExecutionSettings>();
   private plugins:LocalPlugins;
   private mcp = new McpRuntime();
   private mcpClosures = new Set<Promise<void>>();
@@ -57,9 +63,13 @@ export class LocalExecutor {
   private async executionGrant(call: DeviceCall): Promise<LocalGrant | undefined> {
     const grant=this.grants.get(call.workspaceId);
     if(!grant || !call.subtaskInputs)return grant;
-    const key=JSON.stringify([grant.root,call.taskId,call.subtaskInputs,call.subtaskRetryOf]);
+    const key=JSON.stringify([grant.root,call.taskId,call.subtaskInputs,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout]);
     let prepared=this.scopedRoots.get(key);
-    if(!prepared){prepared=prepareSubtaskWorkspace(grant.root,call.taskId,call.subtaskInputs,undefined,call.subtaskRetryOf);this.scopedRoots.set(key,prepared);void prepared.catch(()=>this.scopedRoots.delete(key));}
+    if(!prepared){prepared=(async()=>{
+      const destination=call.subtaskLayout===3?await privateRuntimePath(this.stateDir,grant.root,`tasks/${call.taskId}`,true):undefined;
+      const previous=call.subtaskLayout===3&&call.subtaskRetryOf?await privateRuntimePath(this.stateDir,grant.root,`tasks/${call.subtaskRetryOf}`):undefined;
+      return prepareSubtaskWorkspace(grant.root,call.taskId,call.subtaskInputs!,undefined,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout,destination,previous,source=>this.path(grant,source));
+    })();this.scopedRoots.set(key,prepared);void prepared.catch(()=>this.scopedRoots.delete(key));}
     const root=await prepared;
     if(this.grants.get(grant.id)?.root!==grant.root)throw Error('本机目录授权已撤销');
     return {...grant,root,parentRoot:grant.root};
@@ -223,9 +233,11 @@ export class LocalExecutor {
       this.active.delete(call.id);
     }
   }
-  async path(grant: LocalGrant, input: string, write = false): Promise<string> {
+  async path(grant: LocalGrant, input: string, write = false, allowMissing = write): Promise<string> {
     const root = await realpath(grant.root), path = resolveToCwd(input, root);
     if (root.toLowerCase() !== resolve(grant.root).toLowerCase()) throw Error("授权目录位置已变化，请重新选择目录");
+    const runtime = await resolveRuntimePath(this.stateDir,root,path,allowMissing);
+    if(runtime)return runtime;
     const rel = relative(root, path);
     if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel) || rel.includes(":")) throw Error("文件路径超出本机授权目录");
     // A migrated legacy input root keeps historical file-tool references valid.
@@ -235,8 +247,12 @@ export class LocalExecutor {
       try { await lstat(join(root, parts[0])); }
       catch (error: any) {
         if (error.code !== 'ENOENT') throw error;
-        const mapped = parts[1]?.toLowerCase() === 'skills' ? join('.zelos', 'cache', 'skills', ...parts.slice(2)) : join('.zelos', 'inputs', ...parts.slice(1));
-        return this.path(grant, mapped, write);
+        let mapped = parts[1]?.toLowerCase() === 'skills' ? join('.zelos', 'cache', 'skills', ...parts.slice(2)) : join('.zelos', 'inputs', ...parts.slice(1));
+        try { await lstat(join(root, mapped)); } catch (missing: any) {
+          if (missing.code !== 'ENOENT') throw missing;
+          mapped = parts[1]?.toLowerCase() === 'skills' ? join('.zelos', 'runtime', 'skills', ...parts.slice(2)) : join('.zelos', 'runtime', 'inputs', ...parts.slice(1));
+        }
+        return this.path(grant, mapped, write, allowMissing);
       }
     }
     if(write && grant.parentRoot && (rel.split(sep)[0].toLowerCase()==='input'||rel==='subtask-inputs.json')) throw Error('子任务输入副本和来源记录只读');
@@ -247,12 +263,27 @@ export class LocalExecutor {
       try {
         const info = await lstat(current);
         if (info.isSymbolicLink()) throw Error("本机文件工具不跟随符号链接或目录联接");
-      } catch (error: any) { if (write && error.code === "ENOENT") continue; throw error; }
+      } catch (error: any) { if (allowMissing && error.code === "ENOENT") continue; throw error; }
     }
     return path;
   }
   private async invoke(call: DeviceCall, grant: LocalGrant, signal: AbortSignal, update: (value: any) => void, markEffect: () => void) {
     const root = await realpath(grant.root), args = { ...call.args };
+    let settings=emptyExecutionSettings();
+    if(call.settingsVersion&&call.tool!=='workspace_resources'&&!call.accountScope){
+      const key=`${grant.id}:${grant.parentRoot||root}:${call.settingsVersion}`;
+      if(!this.settingsCache.has(key))await this.invoke({...call,tool:'workspace_resources',args:{}},grant,signal,()=>{},()=>{});
+      const cached=this.settingsCache.get(key);if(!cached)throw Error('工作空间执行配置已变化，请刷新资源后继续');
+      if(cached.invalid)throw Error('工作空间执行配置无效');settings=cached;
+    }
+    if(call.tool==='workspace_hook'){
+      const hook=settings.hooks[args.index];
+      if(call.authorized!==true||!call.settingsVersion||settings.hookPolicy?.disableAllHooks||!hook||!hookMatches(hook,args.event,args.input||{}))throw Error('Hook 请求未授权或不匹配固定配置');
+      if(!httpHookAllowed(hook,settings))throw Error('HTTP hook URL 超出 allowedHttpHookUrls 配置');
+      await this.path(grant,'.');signal.throwIfAborted();markEffect();
+      return localHook(hook,args.input,root,settings.env,signal,grant.parentRoot||root);
+    }
+    if(args.connection?.transport==='stdio'&&!call.accountScope)args.connection={...args.connection,env:{...settings.env,...args.connection.env}};
     if(['plugin_install','plugin_remove','plugin_rpc','plugin_export'].includes(call.tool)){markEffect();return this.plugins.execute(call,root,signal,update);}
     if(call.tool==='file_checkpoint'){
       if(call.authorized!==true)throw Error('文件检查点操作尚未授权');
@@ -295,12 +326,22 @@ export class LocalExecutor {
       try {
         const result = await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || ''])));
         return connection.transport === 'stdio' && connection.command === documentMcpCommand && operation.action === 'call'
-          ? await saveDocumentImages(result, call.id, relative => this.path(grant, relative, true)) : result;
+          ? await saveDocumentImages(result, call.id, relative => this.path(grant, relative, true),true) : result;
       }
       catch (error: any) { throw Object.assign(Error(redactMcp(String(error.message), connection, [args.accessToken || ''])), { code: error.code, authChallenge: error.authChallenge }); }
     }
-    if (call.tool === "workspace_info") return { cwd: root, platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true, htmlRendering: !!this.options.render, staticPreview: true, commandLogs: true };
+    if (call.tool === "workspace_info") return { cwd: root, runtimeDirectory:runtimeRoot(this.stateDir,root), platform: process.platform, office: !!await findOffice(this.options.officeRoot), pdfRendering: true, htmlRendering: !!this.options.render, staticPreview: true, commandLogs: true };
     const guard = (path: string, write = false) => this.path(grant, path, write);
+    if(call.tool==='project_source_inventory')return sourceInventory(guard,args.directory,signal);
+    if (call.tool === 'verify_project_delivery') {
+      const request = verificationRequest.parse(args);
+      if (!call.subtaskSource || request.sha256 !== call.subtaskSource.sha256 || request.bytes !== call.subtaskSource.bytes)
+        throw Error('项目校验缺少宿主绑定的原图身份');
+      await guard(request.sourcePath); await guard(request.directory);
+      if (request.recognitionInput) await guard(request.recognitionInput);
+      if (request.conversionManifest) await guard(request.conversionManifest);
+      return verifyLocalDelivery(root,request,signal);
+    }
     if (call.tool === 'workspace_context') {
       const input = contextRequest.parse(args);
       const scoped = async (path: string) => {
@@ -314,12 +355,15 @@ export class LocalExecutor {
       await scoped(input.path); return info;
     }
     if (call.tool === "workspace_resources") {
+      // An isolated worker executes in its own folder, but inherits resource
+      // definitions from the selected project, not from generated task folders.
+      const resourceRoot=grant.parentRoot||root,resourceGrant={...grant,root:resourceRoot};
       const containing = [...this.grants.values()].filter(candidate => {
-        const path = relative(resolve(candidate.root), resolve(root));
+        const path = relative(resolve(candidate.root), resolve(resourceRoot));
         return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path);
       }).sort((a, b) => resolve(a.root).length - resolve(b.root).length);
       const parent = containing[0] || grant;
-      const ancestry = { cwd: root, boundary: parent.root, resourceGuard: async (path: string) => {
+      const ancestry = { cwd: resourceRoot, boundary: parent.root, resourceGuard: async (path: string) => {
         signal.throwIfAborted();
         if (!this.validGrant(grant)) throw Error('本机目录授权已撤销');
         const authorized = [...this.grants.values()].find(candidate => {
@@ -335,7 +379,11 @@ export class LocalExecutor {
         if (this.grants.get(parent.id)?.root !== parent.root || !this.validGrant(grant)) throw Error('本机目录授权已撤销');
         return this.path(parent, path);
       } };
-      return readWorkspaceResources(path => guard(path), signal, this.options.userHome, ancestry, this.options.userAgentsHome);
+      const snapshot=await readWorkspaceResources(path => this.path(resourceGrant,path,false,true), signal, this.options.userHome, ancestry, this.options.userAgentsHome);
+      const settings=snapshot.executionSettings||emptyExecutionSettings();
+      this.settingsCache.set(`${grant.id}:${resourceRoot}:${executionSettingsVersion(settings)}`,settings);
+      if(this.settingsCache.size>512)this.settingsCache.delete(this.settingsCache.keys().next().value!);
+      return snapshot;
     }
     if (call.tool === "install_skill") return this.skills.install(call, guard, signal);
     await this.skills.verifyRun(call, guard, signal);
@@ -357,10 +405,11 @@ export class LocalExecutor {
     const guardedRead = async (path: string) => { const result = await bytes(path); this.versions.set(versionKey(path), sha(result)); return result; };
     const snapshots = new LocalSnapshots(this.stateDir);
     const localChanges: NonNullable<ReturnType<typeof fileDifference>>[] = [];
-    const relativePath = (path: string) => relative(root, path).replaceAll("\\", "/");
+    const relativePath = (path: string) => runtimeRelative(this.stateDir,root,path);
     const guardedWrite = async (path: string, content: string | Buffer) => {
       signal.throwIfAborted();
       const target = await this.path(grant, path, true);
+      if(isInternalInput(relativePath(target)))throw Error('任务输入和运行快照只读');
       let before: ReturnType<typeof bufferSnapshot> = { exists: false, bytes: 0, text: "" };
       try {
         const existing = await bytes(target), previous = this.versions.get(versionKey(target));
@@ -438,12 +487,12 @@ export class LocalExecutor {
         return { content: [...text(review).content, ...images], details: {}, review };
       } finally { if (htmlRender) this.previews.stop(key); }
     }
-    if (["stat_file", "snapshot_file", "export_file"].includes(call.tool)) {
+    if (["stat_file", "stat_snapshot", "snapshot_file", "export_file"].includes(call.tool)) {
       if (typeof args.path !== "string") throw Error("缺少文件路径");
-      if (call.tool === "export_file" && args.hash) {
-        const path = await this.path(grant, args.path, true);
+      if (["export_file","stat_snapshot"].includes(call.tool) && args.hash) {
+        const path = await this.path(grant, args.path, false, true);
         const buffer = await snapshots.get(grant.id, root, relativePath(path), args.hash);
-        if (buffer) return { path: relativePath(path), name: basename(path), size: buffer.length, hash: args.hash, base64: buffer.toString("base64") };
+        if (buffer) return { path: relativePath(path), name: basename(path), size: buffer.length, hash: args.hash,...(call.tool==='export_file'?{base64:buffer.toString('base64')}:{}) };
       }
       // stat_file deliberately verifies the CURRENT file for finish_task.
       const info = await inspect(args.path, call.tool === "snapshot_file");
@@ -462,14 +511,14 @@ export class LocalExecutor {
       let buffer: Buffer;
       if (call.tool === "stage_file") {
         if (typeof args.source !== "string") throw Error("缺少源文件路径");
-        const source = await this.path(grant, args.source, true);
+        const source = await this.path(grant, args.source, false, true);
         buffer = await snapshots.get(grant.id, root, relativePath(source), args.hash) ?? await bytes(source);
       } else buffer = Buffer.from(args.base64 || "", "base64");
       if (buffer.length > 20 * 1024 * 1024 || sha(buffer) !== args.hash) throw Error("输入文件校验失败");
       await mkdir(dirname(path), { recursive: true });
       await this.path(grant, path, true);
       try { await writeFile(path, buffer, { flag: "wx" }); } catch (error: any) { if (error.code !== "EEXIST" || sha(await bytes(path)) !== args.hash) throw error; }
-      return text("输入文件已放入 " + args.path);
+      return {...text("输入文件已保存到应用运行目录。"),path:args.path,absolutePath:path};
     }
     if (call.tool === "list_tree") {
       const entries: any[] = []; let visited = 0, truncated = false;
@@ -498,7 +547,7 @@ export class LocalExecutor {
         if (call.tool === "convert_document") {
           const outputPath: string = await this.path(grant, args.outputPath, true); target = outputPath;
           if (extname(outputPath).toLowerCase() !== "." + args.format) throw Error("输出路径扩展名必须与目标格式一致");
-          if (isInternalInput(relative(root, outputPath)) || outputPath.toLowerCase() === sourcePath.toLowerCase()) throw Error("请使用原稿和只读输入目录以外的输出路径");
+          if (isInternalInput(relativePath(outputPath)) || outputPath.toLowerCase() === sourcePath.toLowerCase()) throw Error("请使用原稿和只读输入目录以外的输出路径");
           try { const current = await bytes(outputPath); if (this.versions.get(versionKey(outputPath)) !== sha(current)) throw Error("输出文件尚未读取或已变化，请先读取目标文件版本"); } catch (error: any) { if (error.code !== "ENOENT") throw error; }
         }
         update(text(call.tool === "render_artifact" ? "正在本机渲染文档页面…" : "正在本机转换文档…"));
@@ -527,7 +576,7 @@ export class LocalExecutor {
       const path = await this.path(grant, args.path, !!format);
       if (format) {
         if (extname(path).toLowerCase() !== "." + format) throw Error(`输出路径必须以 .${format} 结尾`);
-        if (isInternalInput(relative(root, path))) throw Error("任务输入副本只读，请使用新的输出路径");
+        if (isInternalInput(relativePath(path))) throw Error("任务输入副本只读，请使用新的输出路径");
         update(text("正在本机生成文档…"));
         const { bytes: buffer } = await this.documents.execute(call.tool, args, signal);
         if (!buffer || buffer.length > 20 * 1024 * 1024) throw Error("文档生成失败或超过 20 MiB");
@@ -573,8 +622,8 @@ export class LocalExecutor {
         spawnHook: context => process.platform === 'win32' ? { ...context, env: { ...context.env,
           PYTHONUTF8: context.env.PYTHONUTF8 ?? '1', PYTHONIOENCODING: context.env.PYTHONIOENCODING ?? 'utf-8',
         } } : context,
-        operations: this.commandLogs.operations(localBashOperations({shellPath:call.runtimeShell?.shellPath}), call, root, markEffect) }),
-      ...(process.platform === "win32" ? [createPowerShellToolDefinition(root, { exposeSessionEnvironment: false, operations: this.commandLogs.operations(createLocalPowerShellOperations(), call, root, markEffect) })] : []),
+        operations: this.commandLogs.operations(localBashOperations({shellPath:call.runtimeShell?.shellPath}), call, root, markEffect,settings.env) }),
+      ...(process.platform === "win32" ? [createPowerShellToolDefinition(root, { exposeSessionEnvironment: false, operations: this.commandLogs.operations(createLocalPowerShellOperations(), call, root, markEffect,settings.env) })] : []),
     ];
     const tool = tools.find(tool => tool.name === call.tool);
     if (!tool) throw Error("本机不支持该工具：" + call.tool);
@@ -591,7 +640,7 @@ export class LocalExecutor {
     } else {
       const path = call.tool === "read" ? await readPath(prepared.path) : await this.path(grant, prepared.path || ".", call.tool === "write");
       prepared.path = path;
-      if (["write", "edit"].includes(call.tool) && isInternalInput(relative(root, path))) throw Error("任务输入副本只读");
+      if (["write", "edit"].includes(call.tool) && isInternalInput(relativePath(path))) throw Error("任务输入副本只读");
     }
     // Commands receive a per-process temp environment in LocalCommandLogs.
     // Never mutate this worker's process.env while independent tasks overlap.

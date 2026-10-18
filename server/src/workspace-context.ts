@@ -43,10 +43,10 @@ export async function searchWorkspaceContext(guard: (path: string) => Promise<st
 }
 
 /** Freeze an explicitly selected file; metadata lookup alone never reads bytes. */
-export async function readWorkspaceContext(guard: (path: string) => Promise<string>, path: string, signal: AbortSignal) {
-  const limit = 20 * 1024 * 1024, target = await guard(path), before = await lstat(target, { bigint: true });
+export async function readWorkspaceContext(guard: (path: string) => Promise<string>, path: string, signal: AbortSignal,limit=20*1024*1024) {
+  const target = await guard(path), before = await lstat(target, { bigint: true });
   if (!before.isFile() || before.isSymbolicLink()) throw Error('只能选择普通文件');
-  if (before.size > limit) throw Error('附件不能超过 20 MB');
+  if (before.size > limit) throw Error(`文件不能超过 ${Math.floor(limit/1024/1024)} MB`);
   const handle = await open(target, 'r');
   try {
     const opened = await handle.stat({ bigint: true });

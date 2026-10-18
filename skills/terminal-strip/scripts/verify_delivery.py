@@ -30,7 +30,8 @@ REQUIRED = (
 OPTIONAL = (
     'terminal-result.draft.json', 'source-identity.json', 'connection-layout.json',
     'connection-view-manifest.json', 'drawing-identity.json', 'terminal-semantics.json',
-    'run-metrics.json',
+    'run-metrics.json', 'terminal-review.html',
+    'human-review.json', 'original-terminal-result.json',
 )
 
 
@@ -180,13 +181,16 @@ def verify_delivery(task_dir: Path, *, source: Path | None = None,
         for name in OPTIONAL:
             if (root / name).exists():
                 add(name)
+        if (root / 'terminal-review.html').exists():
+            from build_review import verify_review_html
+            verify_review_html(root / 'terminal-review.html', report['result_json_sha256'])
         for folder in ('raw', 'evidence', 'validation'):
             for path in sorted((root / folder).rglob('*')):
                 if path.is_symlink():
                     raise ContractError(f'交付目录包含符号链接: {path.relative_to(root)}')
                 if path.is_file():
                     add(path.relative_to(root).as_posix())
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as exc:
         errors.append(str(exc))
 
     report['files'] = [{'path': name, 'size_bytes': path.stat().st_size, 'sha256': sha256_file(path)}

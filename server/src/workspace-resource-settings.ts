@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { readSkillBytes, type SkillRoot } from './workspace-skill-reader.js';
 import { workspacePath } from './workspace.js';
 import {harnessSettingsSchema,mergeHarnessSettings,type HarnessSettings} from './harness-settings.js';
+import { envSchema, permissionsSchema, hooksSchema, hookPolicySchema, emptyExecutionSettings, mergeExecutionSettings, validPermissionRule, type ExecutionSettings } from './workspace-execution-settings.js';
 
 const sdkDist = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
 const { resolvePath } = await import(pathToFileURL(join(sdkDist, 'utils/paths.js')).href);
@@ -18,8 +19,8 @@ const patternEntry = (value: string) => /^[!+-]/.test(value) || /[*?]/.test(valu
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 type Diagnostic = { path: string; message: string; severity?: 'warning' | 'error' };
 type Guard = (path: string) => Promise<string>;
-type Settings = { skills: string[]; prompts: string[]; mcp: string[]; valid: boolean } & HarnessSettings;
-type SettingsPath = '.zelos/settings.local.json' | '.zelos/settings.json' | '.pi/settings.json' | '$ZELOS_HOME/settings.json';
+type Settings = { skills: string[]; prompts: string[]; mcp: string[]; valid: boolean; execution:ExecutionSettings } & HarnessSettings;
+type SettingsPath = string;
 export type PromptRoot = Pick<SkillRoot, 'path' | 'enabled' | 'rank'> & { mode: 'file' | 'directory' | 'auto' };
 
 // Keep Pi's selection semantics separate from discovery: plain globs only
@@ -41,10 +42,10 @@ export function resourceEnabled(path: string, values: string[], base: string, au
   return enabled;
 }
 
-/** Settings contribute data paths only. They never authorize a directory or
- * load executable extensions/packages. Virtual paths keep machine paths out
- * of the portable snapshot; every access rechecks the supplied authorization. */
-export async function resourceSettings(options: { guard: Guard; authorize: Guard; cwd: string; userHome?: string; userAgentsHome: string; diagnostics: Diagnostic[]; signal?: AbortSignal }) {
+/** Discovery only parses configuration; it never runs hooks or grants paths.
+ * Execution consumes the pinned settings through the host permission gate.
+ * Virtual resource paths recheck the supplied directory authorization. */
+export async function resourceSettings(options: { guard: Guard; authorize: Guard; cwd: string; projectPrefixes?:string[];userHome?: string; userAgentsHome: string; diagnostics: Diagnostic[]; signal?: AbortSignal }) {
   const { signal, diagnostics } = options;
   const report = (path: string, message: string) => { if (diagnostics.length < 40) diagnostics.push({ path: path.slice(0, 240), message }); };
   const versions: { path: SettingsPath; hash: string }[] = [];
@@ -52,22 +53,39 @@ export async function resourceSettings(options: { guard: Guard; authorize: Guard
     try {
       const bytes = await readSkillBytes(options.guard, path, 64 * 1024, signal);
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
-      const value = schema.parse(JSON.parse(text));
+      const document=JSON.parse(text), value = schema.parse(document);
+      const execution=emptyExecutionSettings();
+      try{const policy=hookPolicySchema.parse(Object.fromEntries(['disableAllHooks','allowedHttpHookUrls'].filter(key=>document[key]!==undefined).map(key=>[key,document[key]])));if(Object.keys(policy).length)execution.hookPolicy=policy;}
+      catch{execution.invalid=true;report(path,'Hook 策略配置无效，请检查 disableAllHooks 和 allowedHttpHookUrls');}
+      for(const key of ['env','permissions','hooks'] as const)if(document[key]!==undefined){
+        try{
+          if(key==='env')execution.env=envSchema.parse(document.env);
+          if(key==='permissions'){
+            execution.permissions=permissionsSchema.parse(document.permissions);
+            for(const kind of ['allow','ask','deny'] as const)if(execution.permissions[kind]?.some(rule=>!validPermissionRule(rule)))throw Error();
+          }
+          if(key==='hooks')for(const [event,groups] of Object.entries(hooksSchema.parse(document.hooks))){
+            if(!groups)continue;
+            for(const group of groups){if(group.matcher&&group.matcher!=='*')new RegExp(group.matcher);
+              for(const hook of group.hooks)execution.hooks.push({...hook,event:event as any,matcher:group.matcher,source:path});}
+          }
+        }catch{execution.invalid=true;report(path,`${key} 配置无效或包含不支持的字段；本轮执行将停止，请修正后刷新。不会忽略该配置继续运行`);}
+      }
       // Unrelated desktop/server preferences neither travel to the model nor
       // invalidate resource snapshots. The settings file is never rewritten.
-      versions.push({ path, hash: digest(JSON.stringify(value)) });
-      return { ...value, valid: true };
+      versions.push({ path, hash: digest(JSON.stringify([value,execution])) });
+      return { ...value, execution, valid: true };
     } catch (error: any) {
       signal?.throwIfAborted();
-      if (error.code === 'ENOENT') return { skills: [], prompts: [], mcp: [], valid: true };
+      if (error.code === 'ENOENT') return { skills: [], prompts: [], mcp: [], valid: true, execution:emptyExecutionSettings() };
       report(path, '无法读取资源配置，请检查 JSON 格式、skills/prompts/mcp 字符串列表及文件权限');
-      return { skills: [], prompts: [], mcp: [], valid: false };
+      return { skills: [], prompts: [], mcp: [], valid: false, execution:{...emptyExecutionSettings(),invalid:true} };
     }
   };
   const configs: { path: SettingsPath; scope: 'project' | 'user'; base: string; config: Settings }[] = [];
-  for (const path of ['.zelos/settings.local.json', '.zelos/settings.json', '.pi/settings.json', ...(options.userHome ? ['$ZELOS_HOME/settings.json'] : [])] as SettingsPath[]) {
+  for (const path of [...(options.projectPrefixes||['']).flatMap(prefix=>['.zelos/settings.local.json','.claude/settings.local.json','.zelos/settings.json','.claude/settings.json','.pi/settings.json'].map(name=>prefix+name)), ...(options.userHome ? ['$ZELOS_HOME/settings.json','$USER_CLAUDE/settings.json'] : [])]) {
     const scope = path.startsWith('$') ? 'user' : 'project';
-    configs.push({ path, scope, base: scope === 'user' ? options.userHome! : join(options.cwd, dirname(path)), config: await settings(path) });
+    configs.push({ path, scope, base: path.startsWith('$USER_CLAUDE/')?join(dirname(options.userAgentsHome),'.claude'):scope === 'user' ? options.userHome! : join(options.cwd, dirname(path)), config: await settings(path) });
   }
   const aliases = new Map<string, string>();
   const guard: Guard = async path => {
@@ -94,7 +112,7 @@ export async function resourceSettings(options: { guard: Guard; authorize: Guard
         if (alias.includes('\\') || alias.includes(':')) throw Error();
         aliases.set(alias, root);
         const path = alias + (info.isFile() ? '/' + basename(absolute) : '');
-        const common = { path, rank: scope === 'project' ? 0 : 2, enabled: async (candidate: string) => resourceEnabled(await guard(candidate), config[type], base) };
+        const common = { path, rank: scope === 'user' ? 0 : 2, enabled: async (candidate: string) => resourceEnabled(await guard(candidate), config[type], base) };
         if (type === 'skills') roots.skills.push({ ...common, mode: info.isFile() ? 'file' : 'pi' });
         else if (type === 'prompts') roots.prompts.push({ ...common, mode: info.isFile() ? 'file' : 'directory' });
         else { if (!info.isFile()) throw Error(); roots.mcp.push({ path, scope }); }
@@ -105,12 +123,13 @@ export async function resourceSettings(options: { guard: Guard; authorize: Guard
   }
   const automatic = (type: 'skills' | 'prompts', path: string, scope: 'project' | 'user') => {
     const sources = configs.filter(value => value.scope === scope);
-    return { path, rank: scope === 'project' ? 1 : 3, enabled: async (candidate: string) => {
+    return { path, rank: scope === 'user' ? 1 : 3, enabled: async (candidate: string) => {
       for (const {config} of sources) if (!config.valid || !resourceEnabled(await guard(candidate), config[type], dirname(await guard(path)), true)) return false;
       return true;
     } };
   };
-  const runtime=(value:Settings)=>{const {skills,prompts,mcp,valid,...settings}=value;return settings;};
+  const runtime=(value:Settings)=>{const {skills,prompts,mcp,valid,execution,...settings}=value;return settings;};
   const runtimeSettings = [...configs].reverse().reduce((current, value) => mergeHarnessSettings(current, runtime(value.config)), {} as HarnessSettings);
-  return { guard, roots, automatic, versions, runtimeSettings };
+  const executionSettings=[...configs].reverse().reduce((current,value)=>mergeExecutionSettings(current,value.config.execution),emptyExecutionSettings());
+  return { guard, roots, automatic, versions, runtimeSettings, executionSettings };
 }

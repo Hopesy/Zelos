@@ -46,11 +46,11 @@ test('invalid, oversized and linked resources produce diagnostics and never read
   await writeFile(join(f.root, 'CLAUDE.md'), 'Valid fallback');
   const outside = join(f.base, 'templates'); await mkdir(outside); await writeFile(join(outside, 'secret.md'), 'OUTSIDE_SECRET');
   await mkdir(join(f.root, '.pi')); await symlink(outside, join(f.root, '.pi', 'prompts'), process.platform === 'win32' ? 'junction' : 'dir');
-  const value = await f.read(); assert.equal(value.agents[0].path, 'CLAUDE.md'); assert.ok(value.diagnostics.length >= 3); assert.equal(value.templates.length, 0);
+  const value = await f.read(); assert.equal(value.instructions[0].path, 'CLAUDE.md'); assert.ok(value.diagnostics.length >= 3); assert.equal(value.templates.length, 0);
   assert.ok(!JSON.stringify(value).includes('OUTSIDE_SECRET'));
-  const oversized = { ...value, agents: [{ path:'AGENTS.md', content:'中'.repeat(16000), hash:createHash('sha256').update('中'.repeat(16000)).digest('hex') }] };
+  const oversized = { ...value, instructions: [{ path:'AGENTS.md', content:'中'.repeat(16000), hash:createHash('sha256').update('中'.repeat(16000)).digest('hex') }] };
   assert.throws(() => compileWorkspaceResources(oversized, 'desktop'), /大小无效/);
-  value.agents[0].content = 'tampered'; assert.throws(() => compileWorkspaceResources(value, 'desktop'), /校验失败/);
+  value.instructions[0].content = 'tampered'; assert.throws(() => compileWorkspaceResources(value, 'desktop'), /校验失败/);
 });
 test('native templates preserve quoting, slices and nonrecursive arguments for queued prompts', async t => {
   const f = await fixture(t); await mkdir(join(f.root, '.pi', 'prompts'), { recursive: true });
@@ -69,7 +69,7 @@ test('desktop execution loads only the granted root and responds to cancellation
   await writeFile(join(f.root, 'AGENTS.md'), 'DESKTOP_CONTEXT'); await writeFile(join(f.base, 'AGENTS.md'), 'HOST_CONTEXT');
   const executor = new LocalExecutor(join(f.base, 'state'), [{ id: workspaceId, name: 'resource fixture', root: f.root }], async () => { throw Error('Read-only resources must not request shell approval'); }); t.after(() => executor.close());
   const call = () => ({ version: 1, id: randomUUID(), taskId: randomUUID(), workspaceId, runId: randomUUID(), tool: 'workspace_resources', args: {}, deadline: Date.now() + 15000 });
-  const result = await executor.execute(call()); assert.equal(result.status, 'completed'); assert.equal(result.result.agents[0].content, 'DESKTOP_CONTEXT'); assert.ok(!JSON.stringify(result).includes('HOST_CONTEXT'));
+  const result = await executor.execute(call()); assert.equal(result.status, 'completed'); assert.equal(result.result.instructions[0].content, 'DESKTOP_CONTEXT'); assert.ok(!JSON.stringify(result).includes('HOST_CONTEXT'));
   executor.revokeGrant(workspaceId); assert.match((await executor.execute(call())).error.message, /授权/);
   await assert.rejects(readWorkspaceResources(path => workspacePath(f.root, path), AbortSignal.abort()), /abort/i);
 });

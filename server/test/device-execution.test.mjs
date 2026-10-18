@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn,execFile } from 'node:child_process';
+import {promisify} from 'node:util';
+import JSZip from 'jszip';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket } from 'ws';
@@ -118,7 +120,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
         return done;
       }
       const first=await run(upload.id);
-      const path=`.zelos/inputs/${upload.id}-attached.png`;
+      const path=`.zelos/runtime/inputs/${upload.id}-attached.png`;
       const info=await devices.call(user.data.id,{id:randomUUID(),taskId:first.id,runId:'fixture-image',workspaceId,tool:'snapshot_file',args:{path}});
       const local=await files.registerLocal({...first,owner_id:user.data.id,workspace_id:workspaceId},info);
       assert.equal((await files.get(user.data.id,local.id)).path,'');
@@ -144,7 +146,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     });
     let task;
     await t.test('actual SDK loop mutates local files and stores only artifact metadata', async () => {
-      const created = await api('POST', '/tasks', { prompt: '在本机生成并修改 proof.txt', workspaceId }); assert.equal(created.status, 201, JSON.stringify(created.data));
+      const created = await api('POST', '/tasks', { prompt: '在本机生成并修改 proof.txt', workspaceId, permissionMode: 'default' }); assert.equal(created.status, 201, JSON.stringify(created.data));
       task = await wait(async () => { const value = (await api('GET', '/tasks/' + created.data.id)).data; return !['queued', 'running'].includes(value.status) && value; });
       assert.equal(task.status, 'completed', JSON.stringify({ error: task.error, tools: task.events?.filter(e => e.type === 'tool_end'), workerErrors }));
       assert.equal(await readFile(join(root, 'proof.txt'), 'utf8'), 'desktop-final\n');
@@ -165,6 +167,8 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       const file = task.files.sort((a, b) => b.version - a.version)[0];
       assert.equal((await api('GET', `/files/${file.id}/download`)).data, 'desktop-final\n');
       const oldest = task.files.find(f => f.version === 1);
+      const oldRevision=await app.get(FilesService).get(user.data.id,oldest.id);
+      assert.equal(await app.get(FilesService).verifyRevision(oldRevision),Buffer.byteLength('desktop-first\n'),'archive preflight checks the immutable desktop snapshot, even when the live file changed');
       assert.equal((await api('GET', `/files/${oldest.id}/download`)).data, 'desktop-first\n');
       const oldShare = await api('POST', `/files/${oldest.id}/shares`, { days: 1, publish: true });
       assert.equal(oldShare.status, 201, JSON.stringify(oldShare.data));
@@ -172,6 +176,31 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       const shared = await api('POST', `/files/${file.id}/shares`, { days: 1, publish: true }); assert.equal(shared.status, 201, JSON.stringify(shared.data));
       const token = shared.data.url.split('/').pop();
       assert.equal((await api('GET', `/shared/${token}/download`, undefined, '')).data, 'desktop-final\n');
+    });
+    await t.test('desktop project inventory, trusted delivery and complete archive transfer only on download',async()=>{
+      const {Config}=await import('../dist/config.js'),{TasksService}=await import('../dist/tasks.js'),{ProjectSources}=await import('../dist/project-sources.js'),{ProjectDelivery}=await import('../dist/project-delivery.js');
+      const fixture=join(dir,'project-fixture'),python=process.env.ZELOS_TERMINAL_PYTHON||(process.platform==='win32'?'python':'python3');
+      await promisify(execFile)(python,['-X','utf8',resolve('../scripts/test/project-delivery.test.py'),'--fixture',fixture],{windowsHide:true});
+      await mkdir(join(root,'project-inputs'));await cp(join(fixture,'图纸.png'),join(root,'project-inputs','source.png'));
+      const parentId=randomUUID(),childId=randomUUID(),files=app.get(FilesService),signal=new AbortController().signal;
+      await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode) VALUES($1,$2,$3,'Desktop project','Fixture','running','full')",[parentId,user.data.id,workspaceId]);
+      const parent=await db.one('SELECT * FROM tasks WHERE id=$1',[parentId]);
+      const manifest=await new ProjectSources(db,app.get(Config),files,devices).register(parent,{inputDirectory:'project-inputs',sources:[{path:'project-inputs/source.png',disposition:'process'}]},signal);
+      assert.equal(manifest.sources.length,1);const source=manifest.sources[0];
+      await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode,parent_task_id,coordination_id,subtask_spec) VALUES($1,$2,$3,'Desktop drawing','Fixture','completed','full',$4,$5,$6)",
+        [childId,user.data.id,workspaceId,parentId,parent.coordination_id,JSON.stringify({workspace:'isolated',background:true,inputFiles:['project-inputs/source.png'],sourceId:source.sourceId,source})]);
+      await devices.call(user.data.id,{id:randomUUID(),taskId:childId,workspaceId,runId:'fixture',tool:'stat_file',args:{path:'input/project-inputs/source.png'}},signal);
+      await cp(join(fixture,'task'),join(root,'.zelos-tasks',childId,'delivery'),{recursive:true});
+      const proof=await new ProjectDelivery(db,app.get(Config),files,devices,{}).verify(parent,{taskId:childId,directory:'delivery'},signal);
+      assert.equal(proof.deliveryStatus,'verified');assert.ok(proof.fileTotal>10);
+      const registered=await db.rows('SELECT * FROM files WHERE task_id=$1',[childId]);assert.ok(registered.every(file=>file.device_id===device.id&&file.path===''));
+      await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[parentId]);
+      const expected=await app.get(TasksService).projectManifest(user.data.id,parentId);
+      const response=await server.inject({url:`/api/tasks/${parentId}/project-archive`,headers:{cookie}});assert.equal(response.statusCode,200,response.body.slice(0,200));
+      const zip=await JSZip.loadAsync(response.rawPayload),downloaded=JSON.parse(await zip.file('delivery-manifest.json').async('string'));
+      assert.equal(downloaded.deliveryStatus,'complete');assert.equal(downloaded.files.length,proof.fileTotal);
+      for(const file of expected.files)assert.deepEqual(await zip.file(file.path).async('nodebuffer'),await files.bytes(user.data.id,file.fileId));
+      assert.ok((await db.rows('SELECT path FROM files WHERE task_id=$1',[childId])).every(file=>file.path===''),'download does not convert local artifacts into server-owned uploads');
     });
     await t.test('Pi starts and inspects an actual desktop webpage; ticket reads stay ephemeral and restart revokes old tickets', async () => {
       previewRenderer = await electronRenderer(join(dir, 'preview-electron'));
@@ -181,7 +210,8 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       for (const name of ['start_preview', 'inspect_preview']) assert.ok(result.events.some(e => e.type === 'tool_end' && e.data.name === name && !e.data.error && e.data.executionTarget === 'desktop'));
       const review = result.events.find(e => e.type === 'artifact_review').data;
       assert.equal(review.passed, true, JSON.stringify(review)); assert.equal(review.visualInput, true, 'the default model accepts actual preview screenshots');
-      assert.equal(review.files.length, 2); assert.equal(review.viewports[0].title, 'Local Pi preview');
+      assert.deepEqual(review.files, [], 'preview images are transient model input, not registered deliverables');
+      assert.equal(review.viewports.length, 2); assert.equal(review.viewports[0].title, 'Local Pi preview');
       assert.ok(result.events.some(e => e.type === 'workspace_preview' && e.data.local));
       const base = `/tasks/${result.id}/workspace`, ticket = (await api('POST', base + '/ticket')).data;
       const page = await api('GET', ticket.url.slice(4), undefined, ''); assert.equal(page.status, 200); assert.match(page.data, /Cloud agent, local preview/);
@@ -251,12 +281,13 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
         assert.equal(result.status, 'completed', JSON.stringify({ error: result.error, tools: result.events?.filter(e => e.type === 'tool_end') }));
         const review = result.events.find(e => e.type === 'artifact_review' && e.data.passed);
         assert.equal(review.data.executionTarget, 'desktop'); assert.equal(review.data.visualInput, vision); assert.deepEqual(review.data.renderedPages, [1]);
-        assert.ok(review.data.files[0].id); assert.ok(!JSON.stringify(review.data).includes('base64'));
+        assert.deepEqual(review.data.files, []); assert.ok(!JSON.stringify(review.data).includes('base64'));
         assert.equal(renderRequests.some(body => JSON.stringify(body.messages).includes('data:image/')), vision);
         const files = await db.rows('SELECT * FROM files WHERE task_id=$1', [result.id]);
         assert.ok(files.every(file => file.device_id === device.id && file.path === ''));
-        const png = files.find(file => file.name.endsWith('.png'));
-        assert.equal((await readFile(join(root, png.relative_path))).subarray(1, 4).toString(), 'PNG');
+        assert.ok(!files.some(file => file.name.endsWith('.png')), 'transient review pages do not become task artifacts');
+        const entries=await readdir(root);
+        assert.ok(!entries.includes('.zelos-review')&&!entries.includes('.zelos-preview'),'review rendering does not create output directories');
       }
       await api('POST', '/models', { provider: 'openai-completions', model: 'fixture', baseUrl: process.env.AGENT_BASE_URL, apiKey: 'fixture-secret-never-sent-to-worker', options: { vision: false } });
     });
@@ -323,7 +354,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       assert.ok(!JSON.stringify(skillRequests[0].messages).includes('cloud-data'), JSON.stringify(skillRequests[0].messages));
       const ready = result.events.find(event => event.type === 'skills_ready');
       assert.equal(ready.data.skills[0].checksum, installed.data.checksum);
-      assert.match(await readFile(join(root, ready.data.skills[0].path), 'utf8'), /Local-skill-body-73/);
+      assert.match(await readFile(resolve(root, ready.data.skills[0].path), 'utf8'), /Local-skill-body-73/);
       for (const marker of ['local-skill-reference-73', 'local-skill-script-73']) assert.ok(result.events.some(event => event.type === 'tool_end' && !event.data.error && JSON.stringify(event.data.output).includes(marker)), marker);
     });
     await t.test('automatic catalog loading and streaming manual skill input keep the current version after update and disable', async () => {

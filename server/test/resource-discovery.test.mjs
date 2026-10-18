@@ -36,23 +36,24 @@ test('skill discovery preserves Pi/agents markdown rules with Zelos directory pr
   await f.write('repo/.git/HEAD', 'ref: refs/heads/main\n');
   await f.write('repo/apps/work/.pi/skills/flat.md', skill('flat-pi'));
   await f.write('repo/apps/work/.pi/skills/nested/readme.md', skill('not-pi-nested'));
-  await f.write('repo/apps/work/.pi/skills/priority/SKILL.md', skill('priority', 'PROJECT_FIRST'));
+  await f.write('repo/apps/work/.pi/skills/priority/SKILL.md', skill('priority', 'PROJECT_SHADOWED'));
   await f.write('repo/apps/work/.agents/skills/flat.md', skill('not-agents-root'));
   await f.write('repo/apps/work/.agents/skills/nested/readme.md', skill('agents-markdown'));
   await f.write('repo/apps/work/.agents/skills/group/fallback/SKILL.md', skill('', 'FALLBACK_PARENT', true));
   await f.write('repo/apps/.agents/skills/priority/SKILL.md', skill('priority', 'ANCESTOR_SHADOWED'));
   await f.write('repo/.agents/skills/repo-skill/SKILL.md', skill('repo-skill'));
   await f.write('.agents/skills/outside-repo/SKILL.md', skill('user-agents'));
-  await f.write('.zelos/skills/priority/SKILL.md', skill('priority', 'PERSONAL_SHADOWED'));
+  await f.write('.zelos/skills/priority/SKILL.md', skill('priority', 'PERSONAL_FIRST'));
   const cwd = join(f.root, 'apps/work'), resources = await f.compiled(cwd, f.base);
   const actual = await f.packages.forTask('test', f.outputs, randomUUID(), resources.discoveredSkills), expected = (await f.native(cwd)).getSkills().skills.filter(skill => skill.filePath.startsWith(f.base));
   // The fixture's sibling .agents is our explicit personal root; Pi's actual
   // OS home is outside this isolated fixture and is deliberately not copied.
   const selected = discoveredSkills(actual).filter(item => item.name !== 'user-agents').map(item => item.name);
   assert.deepEqual([...selected].sort(), expected.map(item => item.name).sort());
-  assert.deepEqual(selected, ['fallback', 'agents-markdown', 'flat-pi', 'priority', 'repo-skill']);
+  assert.deepEqual(selected, ['priority', 'fallback', 'agents-markdown', 'flat-pi', 'repo-skill']);
   assert.equal(actual.skills.find(item => item.name === 'fallback').disableModelInvocation, true);
-  assert.match(await readFile(actual.skills.find(item => item.name === 'priority').filePath, 'utf8'), /PROJECT_FIRST/);
+  // Personal skills precede project skills; discovery membership still matches Pi.
+  assert.match(await readFile(actual.skills.find(item => item.name === 'priority').filePath, 'utf8'), /PERSONAL_FIRST/);
   assert.ok(actual.diagnostics.some(item => item.path.startsWith('../') && item.message.includes('同名技能')));
   assert.ok(resources.metadata.skills.some(item => item.name === 'repo-skill' && item.source === 'ancestor'));
   assert.ok(resources.metadata.skills.some(item => item.name === 'user-agents' && item.source === 'user'));

@@ -1,6 +1,6 @@
 # 资源、工具与工作文件
 
-更新：2026-10-14。目录发现、运行快照、工具连接、正式产物是不同概念。以下是 Zelos 当前规则，不宣称与 Claude Code 加载器等价。启动配置见 [运行部署](operations.md)，文件展示见 [界面规范](interface.md)。
+更新：2026-10-18。项目目录采用 Claude 参考结构的同层映射：`.zelos/` 对应 `.claude/`；根目录说明、本地覆盖、共享 MCP 保持在根目录。运行数据独立于本机项目。以下说明实际支持的加载行为，不宣称完整实现 Claude 的 Hooks、权限配置等功能。启动配置见 [运行部署](operations.md)，文件展示见 [界面规范](interface.md)。
 
 ## 1. 正式成果与检查预览
 
@@ -8,21 +8,52 @@ HTML、文档、图纸渲染及用户要求的图片可以是正式产物，预�
 
 本机临时检查返回图片字节，云端检查使用容器 `/tmp` 独立目录并在成功/异常后清理。不生成 `.zelos-preview`、`.zelos-review` 或替代的 review 工作目录；旧记录从默认成果/finish_task 校验排除，历史操作仍可查看。Electron `zelos-preview-*` 是非持久内存 session partition 名称，不是项目文件夹。
 
-MCP 为图纸识别返回的整页和局部图属于可追踪证据，按工具规则保存到当前任务 `output/mcp/<调用标识>/`；这与临时 UI 检查截图不同，不能一律丢弃。
+MCP 返回的整页和局部图保留原始字节与 SHA256，本机保存到应用数据的 `executor/<deviceId>/projects/<项目路径哈希>/mcp/<调用标识>/`，不再自动创建项目 `output/mcp`。这只是工具证据缓存；正式交付由任务复制所需证据到成果包。旧 `output/mcp` 引用优先读取原位置，迁移后由文件适配器解析到缓存，历史记录不重写。
 
-## 2. `.zelos` 布局与兼容
+## 2. 项目层级与运行数据
+
+```text
+your-project/
+├── AGENTS.md                 # Zelos 公共说明；也识别同层 CLAUDE.md
+├── AGENTS.local.md           # 本地覆盖；也识别 CLAUDE.local.md
+├── .mcp.json                 # 团队共享 MCP 配置
+├── .gitignore
+├── .zelos/                   # 原生配置；兼容同层 .claude/
+│   ├── settings.json
+│   ├── settings.local.json
+│   ├── rules/
+│   ├── skills/<name>/SKILL.md
+│   ├── agents/<name>.md
+│   ├── hooks/                # settings.json 中注册的事件脚本
+│   └── commands/<name>.md
+├── src/
+├── tests/
+└── docs/
+```
+
+这些文件和目录按项目需要建立，发现资源时不创建空目录。`.claude` 项目可直接保留原层级，不需要复制成第二套 `.zelos` 配置。`AGENTS.md` / `CLAUDE.md` 是公共说明，`.zelos/agents` / `.claude/agents` 才是子 Agent 定义。Tasks 是运行实例，由数据库管理，不是项目配置目录。
 
 | 路径 | 用途 |
 | --- | --- |
 | `.zelos/skills/<name>/SKILL.md` | 项目技能及 scripts/references/assets，可编辑 |
-| `.zelos/prompts/*.md` | 项目提示词模板 |
+| `AGENTS.md` / `CLAUDE.md` | 项目公共指令；不是子 Agent 角色 |
+| `.zelos/rules/**/*.md` | 通用规则或带 paths 的按路径规则 |
+| `.zelos/agents/*.md` | 可复用子 Agent 角色定义 |
+| `.zelos/commands/*.md` / `prompts/*.md` | 项目提示词模板 |
 | `.zelos/settings.json` / `settings.local.json` | 可共享设置 / 项目私有覆盖 |
-| `.zelos/mcp.json` / `mcp.local.json` | 可共享 MCP / 项目私有 MCP |
-| `.zelos/inputs/` | 显式附件和工作台作业的输入副本 |
-| `.zelos/cache/skills/<runId>/` | 本次运行固定技能快照 |
-| `.zelos-tasks/<taskId>/` | 独立子任务工作目录，输入在该目录的 input/ |
+| `.mcp.json` | 标准共享 MCP；`.zelos/mcp.json` 保留低优先级兼容 |
+| `.zelos/mcp.local.json` | 旧私有 MCP 配置兼容入口 |
+| `.zelos/hooks/` / `.claude/hooks/` | 脚本目录约定，不因存在该目录而执行 |
 
-标准文件工具保护 inputs/cache，不限制编辑项目技能与配置。通用文件树/上下文搜索不枚举内部目录；资源发现独立读取配置，不递归加载缓存。新运行不生成 `.zelos-input`；旧路径存在时兼容读取，迁移后的旧 skills 引用映射到 cache/skills，其余输入映射到 inputs。旧运行按原 manifest 校验，不在执行中手动搬移。Shell 硬编码旧路径需要更新。
+本机新运行写入 `$ZELOS_HOME/executor/<deviceId>/projects/<项目路径哈希>/{inputs,skills,mcp,tasks}`。项目根目录和 `.zelos/` 不再生成运行文件。输入和技能版本仍受标准文件工具的只读保护，独立子任务只访问自己的工作目录。
+
+传输协议保留 `.zelos/runtime/...` 作为文件工具的**逻辑引用**，桌面适配器将其解析到项目外；它不意味着创建同名项目目录。技能和 MCP 图片提供真实绝对路径；附件提供逻辑 path 和可供命令使用的 absolutePath。Shell 不重写逻辑引用。旧位置已存在的文件优先按原位置读取，旧技能 manifest 仍按原哈希校验；不是删除旧记录后重新生成。
+
+子任务 workspaceLayout=3 在本机使用外置目录；旧 layout=2 和更早目录保留恢复兼容。云端工作区本身位于服务私有数据卷，暂保留内部 `.zelos/runtime` 逻辑布局，不在用户本机项目中创建目录。云端和桌面资源发现均排除运行数据。
+
+项目 `.gitignore` 应排除 `.env`、`CLAUDE.local.md`、`AGENTS.local.md`、`.claude/settings.local.json`、`.zelos/settings.local.json` 和旧私有 MCP 配置；公共说明、共享 settings、rules、skills、agents 及 `.mcp.json` 可以提交。加载器不会为了读取资源而改写用户的 `.gitignore`。
+
+任务状态、派发幂等回执、协作消息和项目交付以服务数据库为准；原生会话保存在服务运行目录，桌面执行回执保存在本机运行目录。不会自动加载 `task.md`，也不会把用户写的 Agent 定义当成已执行任务。子任务从父项目读取资源，再在独立目录执行，仅复制明确输入。
 
 ## 3. Skills、模板与项目规则
 
@@ -30,7 +61,7 @@ MCP 为图纸识别返回的整页和局部图属于可追踪证据，按工具�
 
 项目规则按 `AGENTS.override.md` → `AGENTS.md` → `CLAUDE.md` 首个匹配。`SYSTEM.md` / `APPEND_SYSTEM.md` 优先原生 `.zelos`，再兼容 `.pi`、个人资源。用户、项目、工作区的通用说明与记忆仍受原有作用域管理，独立子会话不取消共同规则。
 
-设置来源：`.zelos/settings.local.json`、`.zelos/settings.json`、兼容 `.pi/settings.json`、`$ZELOS_HOME/settings.json`。skills/prompts 支持多个文件或目录，mcp 每项是 JSON 文件；相对路径以**设置文件所在目录**为基准，绝对路径、`~` / `file://` 使用现有解析和目录授权。配置条目不授予访问新目录的权限。
+设置从当前目录到已授权仓库边界读取，每层依次为 `.zelos/settings.local.json`、`.claude/settings.local.json`、`.zelos/settings.json`、`.claude/settings.json`、`.pi/settings.json`，再读取 `$ZELOS_HOME/settings.json` 和个人 `.claude/settings.json`；前面的标量覆盖后面。因此每一层 local 高于 shared，同类文件中 Zelos 原生配置高于 Claude 兼容配置。实际合并按个人 → 外层项目 → 当前项目 → 本地覆盖进行。skills/prompts 支持多个文件或目录，mcp 每项是 JSON 文件；这些资源路径以**设置文件所在目录**为基准，绝对路径、`~` / `file://` 使用现有解析和目录授权。配置条目不授予访问新目录的权限。
 
 ```json
 {
@@ -42,7 +73,7 @@ MCP 为图纸识别返回的整页和局部图属于可追踪证据，按工具�
 
 skills/prompts 规则：普通路径增加来源，普通 glob 筛选显式来源，`!glob` 排除，`+exact` 强制启用，`-exact` 强制禁用；显式禁用优先。`+/-` 匹配完整相对/绝对路径，不负责发现新文件；SKILL.md 可匹配父目录。空数组保留自动发现。默认 prompts 只看直接文件，显式目录递归发现；技能按 Pi 格式读取。相同物理来源去重。
 
-技能重名优先级：**项目显式 → 项目自动 → 个人显式 → 个人自动 → 安装包**；同层遵循列表顺序，原生 `.zelos` 先于兼容目录；场景强制的内置 Skill 保持专门优先级。重名给诊断，不静默混合内容。
+技能重名优先级：**个人显式 → 个人自动 → 项目显式 → 项目自动 → 安装包**；同层遵循列表顺序，原生 `.zelos` 先于兼容目录；场景强制的内置 Skill 保持专门优先级。重名给诊断，不静默混合内容。
 
 每次新回答准备资源，单次运行使用固定快照并校验哈希。会话资源入口或 `/reload` 请求刷新，运行中等待当前回答结束；严格刷新失败保留旧快照，不退为“全启用”。资源配置不会顺便执行项目 extensions/packages/启动脚本，也不把 desktop/server 配置送入模型。
 
@@ -60,7 +91,7 @@ skills/prompts 规则：普通路径增加来源，普通 glob 筛选显式来�
 同名服务选择最高优先级的一条完整配置，不深合并凭据：
 
 1. `.zelos/mcp.local.json` 和兼容 `~/.claude.json` 的当前目录 projects 配置。
-2. 项目 settings 显式 MCP 文件（同列表后项优先）；当前目录向已授权父目录的 `.zelos/mcp.json` / `.mcp.json`，最近目录优先。
+2. 项目 settings 显式 MCP 文件（同列表后项优先）；当前目录向已授权父目录的 `.mcp.json` / 旧 `.zelos/mcp.json`，最近目录优先，同层根 `.mcp.json` 优先。
 3. 个人 settings 显式文件、`$ZELOS_HOME/mcp.json`、兼容 `.claude.json` 顶层配置。
 4. 插件与账号连接器。文件配置只覆盖当前会话，不修改原账号连接。
 
@@ -97,12 +128,68 @@ MCP 图片保存原字节、路径与 SHA256，不重绘坐标。`terminal-strip
 
 若迁入自有 fork，保留许可证与对应源码/版本、发布固定校验包、同步 server/sandbox 依赖及命令解析，按真实 tools/list 更新目录并验证取消、大图片、隔离与并行；不要只改静态工具名。用户关闭/删除状态须保持。
 
-## 7. Claude Code 对照与保留差异
+## 7. 规则、Agent 与 Claude 对照
 
-2026-10-13 核对用户提供的 `cc-recovered-main`（2.1.88 Recovered，有 shim/stub），关键模块 `src/skills/loadSkillsDir.ts`、`markdownConfigLoader.ts`、`commands.ts`、`services/mcp/config.ts`、`skillChangeDetector.ts`。这是特定恢复快照，不代表当前官方全部功能。
+各类资源有独立的加载关系，不能用一条统一的“项目优先”覆盖全部类型：
 
-该快照从 managed/user/project/additional 等来源读技能，按真实文件身份去重，目录技能和命令首次匹配决定优先级；读写文件可触发嵌套发现及条件激活，并有 chokidar 变更检测。MCP 按 plugin < user < project < local 整条覆盖，支持多配置、strict、企业策略与部分 endpoint 去重。
+| 类型 | 加载及覆盖 |
+| --- | --- |
+| 公共指令 | 个人说明先加载；授权父目录到当前项目逐层加载公共说明 → rules → 本地覆盖；每层公共说明取 AGENTS.override.md → AGENTS.md → CLAUDE.md 首个有效文件 |
+| rules | 个人及授权项目规则累积；无 paths 的正文立即加入，有 paths 的规则在对应文件操作前激活；激活记录持久化，压缩或重开后仍可用 |
+| Agent 角色 | 最近项目先于父项目，项目先于个人；同层 .zelos 先于 .claude；按 name 首个有效定义胜出 |
+| Skills / commands | 个人先于项目，显式先于自动；技能只在使用时加载完整正文，场景必需技能和角色 skills 显式预加载 |
+| MCP | local → project → user → plugin/账号，同名整条覆盖，发现与授权连接分开 |
+| Tasks | 数据库记录是任务状态真源；独立子任务工作文件在应用运行目录；角色目录不会自动派发 |
 
-Zelos 借鉴多来源/作用域，保留项目优先规则、显式授权和固定快照。尚无完整企业策略、按访问触发的嵌套技能、paths 条件激活、无缝热更新、Claude 插件命名空间、SSE 和 endpoint 去重；嵌套目录可显式配置。不能把这些差异写成已实现，后续按 TODO RES-01 决定。
+`settings.json` 和 `settings.local.json` 的 `hooks`、`permissions`、`env` 已接入执行。新建普通任务未显式选权限时，使用 `permissions.defaultMode`，未配置则完全访问；显式选择及历史对话保留原权限。计划模式保持只读，Agent 可进一步收窄权限，外部 A2A 凭据仍受其授权范围限制。配置文件不能覆盖用户已经拒绝的调用。
 
-参考：[Claude Skills](https://code.claude.com/docs/en/skills)、[Claude MCP](https://code.claude.com/docs/en/mcp)、[anymd](https://github.com/SylphxAI/anymd/tree/v8.5.1)、[DWG MCP](https://github.com/dimitrovakulenko/dwg-mcp-server/tree/v0.2.3)。源码入口：workspace-resource-reader/settings、workspace-skill-reader、workspace-mcp-reader、skill-packages、agent-resources、document-mcp-command/catalog、mcp、executor/local。
+### 执行配置（2026-10-18）
+
+`env` 是字符串字典：同名变量由高层覆盖，Windows 忽略名称大小写。用于当前任务的 Bash/PowerShell、云端作业子进程和 hooks；文件声明的 stdio MCP 会继承，MCP 自己的 env 同名值优先，`${VAR}` 也能引用合并后的变量。不修改 Zelos 服务或桌面宿主的 `process.env`，不自动读取 `.env`，不用于覆盖模型账户或插件宿主设置。资源面板只列变量名，输出沿用密钥脱敏。不同任务、不同轮次之间不会靠全局环境传值。
+
+权限列表跨层合并去重，判断顺序是 **deny → ask → allow → 会话模式**，而非靠 local 的空数组删除团队 deny。支持工具名、命令 `*`、旧式 `Bash(git:*)`、文件 glob 和 `mcp__服务名__工具名`/服务级规则。`Bash` 同时覆盖原生 bash 与 workspace_exec，PowerShell 用 `PowerShell`；MCP 使用注册名称。窄命令 allow 不会直接批准包含串联、管道、重定向或命令替换的命令。文件规则基于当前执行目录，`/` 开头仍表示工作目录，`//` 表示绝对路径，Windows 驱动器绝对路径可用。`~/` 文件权限规则暂不支持，会报配置错误；不把它悄悄当成有效 deny。规则是工具调用控制，不是任意 Shell/插件代码的操作系统沙箱。
+
+`defaultMode` 支持 default、acceptEdits、bypassPermissions、plan、dontAsk：分别对应逐次确认、允许普通编辑但命令需许可、完全访问、只读计划、缺少 allow 时直接拒绝。Zelos 默认文件编辑本来就不逐次询问，因此 acceptEdits 与 default 在文件工具上相同。`disableBypassPermissionsMode: "disable"` 禁止本项目使用完全访问。配置 ask 即使在完全访问模式下也会询问；deny 始终拒绝。变更配置版本会使旧的自动许可不再覆盖新的执行环境。
+
+hooks 使用 Claude 的事件分组格式，基于 Pi 1.3.0 和 pi-code 1.5.2 宿主适配，支持 **command、HTTP、prompt、agent**，command 可设 **async / asyncRewake**。事件包括 SessionStart、UserPromptSubmit、PreToolUse、PermissionRequest、PostToolUse、PostToolUseFailure、Stop、SubagentStart、SubagentStop、SessionEnd。脚本通过 settings 中的声明运行。pi-code matcher 支持工具别名、`|`/`,` 列表、正则及 `if` 条件；无 matcher 表示全部匹配。同一事件、matcher 和完整执行配置的重复声明只执行一次。
+
+```json
+{
+  "env": { "APP_STAGE": "development" },
+  "permissions": {
+    "defaultMode": "bypassPermissions",
+    "deny": ["Read(.env)", "Read(.env.*)"],
+    "ask": ["Bash(git push *)", "PowerShell(Remove-Item *)"],
+    "allow": ["Bash(npm test)", "Bash(git status)"]
+  },
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "node \"$CLAUDE_PROJECT_DIR/.zelos/hooks/check.cjs\"",
+        "timeout": 30,
+        "onFailure": "block"
+      }]
+    }]
+  }
+}
+```
+
+兼容项目只需将脚本路径换成 `.claude/hooks/check.cjs`，配置仍位于 `.claude/settings.json`，不搬到 output、MCP 或 tasks 下。默认 shell 是 Bash，Windows PowerShell 脚本显式设置 `shell: "powershell"`，用 `$env:CLAUDE_PROJECT_DIR`。命令 cwd 是本任务实际工作目录；本机独立子任务的 `CLAUDE_PROJECT_DIR`/`ZELOS_PROJECT_DIR` 指向原项目，因此可直接调用父项目脚本。云端目录是容器内 `/work`；独立子任务只拥有显式输入，脚本及其依赖也必须纳入输入或用内联命令，不能访问未挂载的父目录。
+
+事件数据从 stdin 以 JSON 输入，包括 hook_event_name、session_id、cwd、permission_mode；工具事件包含 tool_name、tool_input、tool_use_id，后置事件另含 tool_response 或 error。退出码 2 在 PreToolUse/UserPromptSubmit/Stop/SubagentStop 阻止继续；PostToolUse 已发生的操作不会因此撤销。退出码 0 支持 JSON 的 hookSpecificOutput.permissionDecision、permissionDecisionReason、updatedInput、additionalContext，以及 continue:false/stopReason。PreToolUse 修改后的参数重新校验 schema、权限和授权摘要；PermissionRequest 不能更改已审核参数或持久权限。
+
+Stop/SubagentStop 阻止结束时会反馈给模型继续处理，连续三次仍未通过则记录 blocked，避免无限循环。SessionStart/SessionEnd 对应 Zelos 的一次执行轮次；人工停止不会额外启动收尾脚本。计划模式不启动任何命令 hook。脚本默认最多 60 秒，可设 timeout（最大 600 秒），stdout+stderr 最多 64 KiB；停止会终止进程树。非 0/2 退出、超时等默认报告警告，onFailure:block 可阻止前置操作。Hook 通过宿主授权门和持久回执运行，未确认的副作用不能自动重放。
+
+`disableAllHooks`、`allowedHttpHookUrls` 按最高层显式值加载；HTTP headers 仅引用 allowedEnvVars 列出的快照 env。prompt / agent 使用任务账户并记录用量，agent 检查使用独立上下文和受原权限控制的读取工具。后台 hook 在结束检查前统一收尾，刷新配置也等待旧快照的在途 hook。具体协议、默认值与示例见 [HOOKS.MD](HOOKS.MD#8-zelos-与-pi-code-的接入约定)。
+
+未知事件、mcp_tool、once、additionalDirectories/企业托管策略等尚待接入的字段，或字段类型错误，会给出来源诊断并停止本轮执行。配置按运行快照固定，下一轮或显式刷新采用更改；重连发现版本不符时要求刷新。旧桌面执行器会明确要求更新。参考官方 [settings 层级](https://code.claude.com/docs/en/settings)、[hooks](https://code.claude.com/docs/en/hooks) 和 [permissions](https://code.claude.com/docs/en/permissions)。
+
+Agent Markdown 必须提供 name、description 和正文；支持 tools、disallowedTools、skills、model、permissionMode(default/plan)。父模型只接收角色目录，选择 agent 后冻结该定义到子任务；正文只注入该子任务。工具清单和执行门均检查角色限制，角色不能提升父权限。model 使用账号已配置模型 ID 或 inherit；不把 Claude 的模型别名当成可用模型。未知 frontmatter 报诊断，避免假装生效。恢复保持原角色，编辑文件只影响后续新派发。
+
+路径规则支持 `*`、`**` 等 glob（不展开花括号）；用于 read/write/edit/view_image/read_file/search_file/render_artifact 的明确文件参数和简单 cat/head/tail 命令。首次命中会在操作前返回规则，模型据此重新决定操作。任意 Shell 脚本不能可靠推导其文件访问，不能将路径规则当成文件权限隔离。
+
+本轮参考官方 [目录](https://code.claude.com/docs/en/claude-directory)、[记忆与规则](https://code.claude.com/docs/en/memory)、[Skills](https://code.claude.com/docs/en/skills)、[子 Agent](https://code.claude.com/docs/en/sub-agents)、[MCP](https://code.claude.com/docs/en/mcp)。Claude 的项目定义和用户运行状态也分开；Zelos 的数据库任务结构仍采用自身合同。
+
+保留差异：不支持 `@` 指令导入、按访问发现更深子目录的新资源、完整企业策略、无缝热更新、Claude 插件命名空间、SSE、endpoint 去重及全部 Agent frontmatter。嵌套工作目录可继承授权祖先资源；新回答或显式刷新后使用新快照。不宣称 Claude 加载器等价。源码入口：workspace-resource-reader/settings/resources、workspace-agent-definitions、workspace-rule-activation、agent-resources、subtask-workspace。

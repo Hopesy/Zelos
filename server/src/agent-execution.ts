@@ -1,4 +1,6 @@
 import { isReviewArtifact } from './workspace-internals.js';
+import { hookEvaluation } from './pi-code-hooks.js';
+import {agentToolAllowed} from './workspace-agent-definitions.js';
 import { createHash, randomUUID } from "node:crypto";
 import { lstat } from "./guarded-fs.mjs";
 import { Type } from "typebox";
@@ -13,6 +15,10 @@ import type { RecoveryState } from './agent-recovery.js';
 import { permissionTools, permissionDigest, permissionScope, type PermissionMode } from "./tool-permissions.js";
 import { isReadOnlyTool, ToolScheduler } from './tool-scheduler.js';
 import type { ResourceChoice } from './resource-request.js';
+import { projectCompletionProblem } from './project-delivery.js';
+import { Check } from 'typebox/value';
+import { configuredPermission, emptyExecutionSettings, executionContext, executionSettingsVersion, hasExecutionSettings, toolNames, type ExecutionSettings, type HookEvent } from './workspace-execution-settings.js';
+import type { HookResult } from './workspace-hooks.js';
 
 type Step = {
   id: string;
@@ -22,6 +28,7 @@ type Step = {
 };
 export type ExecutionState = {
   runId: string;
+  permissionModeSource?:'default'|'session';
   startedAt: number;
   phase: string;
   policy: AgentPolicy;
@@ -77,7 +84,7 @@ const text = (value: unknown) => ({
 });
 const mutations = new Set([
   "delegate_tasks",
-  "spawn_agents", "send_agent_message", "ack_agent_message",
+  "spawn_agents", "register_project_sources", "verify_project_delivery", "send_agent_message", "ack_agent_message",
   "mcp_call",
   "write_file",
   "write", "edit", "bash", "powershell", "publish_file",
@@ -104,6 +111,11 @@ export class AgentExecution {
   readonly toolOperations=new Map<string,string>();
   readonly state: ExecutionState;
   permissionContext?: (name:string,args:any)=>{args:any;description?:string};
+  workspaceSettings:ExecutionSettings=emptyExecutionSettings();
+  workspaceCwd='.';
+  workspacePolicyArgs?:(name:string,args:any)=>any;
+  workspaceHooks?: (event:HookEvent,input:any,id:string,signal?:AbortSignal)=>Promise<HookResult>;
+  drainWorkspaceHooks?:()=>Promise<void>;
   assertAuthorized?: () => Promise<void>;
   private saving = Promise.resolve();
   private halted = "";
@@ -127,6 +139,7 @@ export class AgentExecution {
     const previous = task.agent_state;
     this.state = {
       runId: randomUUID(),
+      permissionModeSource:previous?.permissionModeSource,
       startedAt: Date.now(),
       phase: "preparing",
       policy,
@@ -326,6 +339,8 @@ export class AgentExecution {
           this.state.verificationNeeded = true;
           this.invalidateVerification();
           if (args.outcome === "completed") {
+            const projectProblem=await projectCompletionProblem(this.db,this.task.id);
+            if(projectProblem)throw Error(projectProblem);
             const unfinishedChildren=await this.unfinishedSubtasks();
             if(unfinishedChildren.length)throw Error('本次委派的子任务尚未全部完成，请核对子任务结果；不能将失败、中断或停止的子任务标记为完成');
             const uncertain = await this.db.rows(
@@ -409,34 +424,59 @@ export class AgentExecution {
       execute: (id, args, signal, update, ctx) => (fileLock ? (run:()=>Promise<any>)=>this.scheduler.run(readOnly,run) : (run:()=>Promise<any>)=>run())(async () => {
         await this.assertAuthorized?.();
         signal?.throwIfAborted();
-        if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks','spawn_agents','wait_for_agents','send_agent_message','ack_agent_message','start_background_task','steer_background_task','stop_background_task','record_work_observation','cancel_followup'].includes(tool.name))
+        if(tool.name!=='run_workspace_hook'&&!agentToolAllowed((this.task as any).subtask_spec?.agentDefinition,tool.name))throw Error('当前 Agent 定义不允许此工具，请通过主任务调整工作分配');
+        if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks','spawn_agents','register_project_sources','wait_for_agents','send_agent_message','ack_agent_message','start_background_task','steer_background_task','stop_background_task','record_work_observation','cancel_followup'].includes(tool.name))
           throw Error('当前为只读计划模式，仅允许读取、检索和分析。请先向用户说明方案，由用户退出计划模式后再修改文件、运行命令或调用外部服务。');
         if (this.state.outcome === "waiting")
           return text(this.state.coordinationWait ? "已保存协作问题，等待主任务消息后继续。" : "已保存待回答的问题，暂停执行直到用户答复。");
         if (this.halted) throw Error(this.halted);
         this.state.tools++;
-        const digest = createHash("sha256")
+        let digest = createHash("sha256")
           .update(JSON.stringify(args))
           .digest("hex");
         const assistant=ctx?.sessionManager?.getBranch().findLast(entry=>entry.type==='message'&&entry.message.role==='assistant');
-        const scope=assistant?.id||this.state.runId;
+        const scope=tool.name==='run_workspace_hook'?'workspace-hooks':assistant?.id||this.state.runId;
         const rawId=id.startsWith(scope+':')?id.slice(scope.length+1):id;
         const operationId=`${scope}:${rawId}`;
         const publicId=assistant?.type==='message'&&(assistant.message as any).zelosPresentation?.messageId?`${(assistant.message as any).zelosPresentation.messageId}:${rawId}`:id;
+        const policyArgs=()=>this.workspacePolicyArgs?.(tool.name,args)||args;
+        const hookInput=()=>({tool_name:toolNames(tool.name,policyArgs()).at(-1)||tool.name,zelos_tool_name:tool.name,tool_input:policyArgs(),tool_use_id:publicId});
+        const hooks=tool.name==='run_workspace_hook'||hookEvaluation.getStore()?undefined:this.workspaceHooks;
+        const before=await hooks?.('PreToolUse',hookInput(),operationId,signal);
+        if(before?.stop)this.halt(before.reason||'Hook 请求停止');
+        if(before?.decision==='deny')throw Error(before.reason||'PreToolUse hook 阻止了操作');
+        if(before?.updatedInput){
+          if(!Check(tool.parameters,before.updatedInput))throw Error('PreToolUse 修改后的参数不符合工具 schema');
+          args=before.updatedInput as any;
+          digest=createHash('sha256').update(JSON.stringify(args)).digest('hex');
+        }
+        const configured=configuredPermission(this.workspaceSettings,tool.name,policyArgs(),this.workspaceCwd);
+        if(configured==='deny')throw Error('工作空间 permissions.deny 禁止此操作，不能通过其他调用绕过');
         this.toolIdentities.set(operationId,publicId);
         this.toolOperations.set(publicId,operationId);
         const key = `${tool.name}:${operationId}`;
         const permissionContext=this.permissionContext?.(tool.name,args);
-        const permissionArgs=permissionContext?.args||args;
+        const permissionArgs=hasExecutionSettings(this.workspaceSettings)?{...(permissionContext?.args||args),policyVersion:executionSettingsVersion(this.workspaceSettings)}:permissionContext?.args||args;
         const intentDigest = permissionDigest(permissionArgs);
-        const permissionLabel = permissionTools[tool.name];
+        const permissionLabel = permissionTools[tool.name] || (configured==='ask'||before?.decision==='ask'?tool.label||tool.name:undefined);
         if (permissionLabel) {
           const digest = permissionDigest(permissionArgs);
           const scope = permissionScope(tool.name, permissionArgs);
-          const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [this.task.id, tool.name, digest, scope]);
+          const forceAsk=configured==='ask'||before?.decision==='ask';
+          let decision = await this.db.one("SELECT allowed,digest FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [this.task.id, tool.name, digest, scope]);
           if (decision?.allowed === false) throw Error("用户拒绝了这次操作，请调整方案，不要重试或绕过许可。");
-          if (!decision && this.task.permission_mode !== "full") {
-            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, scope, callId: publicId, title: "需要你的允许：" + permissionLabel+(permissionContext?.description?'\n'+permissionContext.description:''), options: ["允许本次操作", "总是允许", "拒绝本次操作"] };
+          if(forceAsk&&decision?.digest===scope)decision=null;
+          let permitted=configured==='allow'||before?.decision==='allow'||this.task.permission_mode==='full';
+          if(forceAsk)permitted=false;
+          if(!decision&&!permitted){
+            const requested=await hooks?.('PermissionRequest',hookInput(),operationId,signal);
+            if(requested?.decision==='deny')throw Error(requested.reason||'PermissionRequest hook 拒绝了操作');
+            if(requested?.decision==='allow'&&!forceAsk)permitted=true;
+          }
+          if (!decision && !permitted) {
+            if(this.task.agent_state?.permissionModeSource==='default'&&this.workspaceSettings.permissions.defaultMode==='dontAsk')throw Error('permissions.defaultMode=dontAsk：此操作没有 allow 规则，已拒绝');
+            const previousState={outcome:this.state.outcome,phase:this.state.phase,summary:this.state.summary};
+            this.state.question = { id: randomUUID(), kind: "permission", tool: tool.name, digest, scope, callId: publicId, title: "需要你的允许：" + permissionLabel+(permissionContext?.description?'\n'+permissionContext.description:'')+(before?.updatedInput?'\nHook 调整后的实际参数：'+JSON.stringify(args):''), options: ["允许本次操作", "总是允许", "拒绝本次操作"] };
             this.state.outcome = "waiting";
             this.state.phase = "waiting";
             this.state.summary = "等待操作许可";
@@ -454,8 +494,8 @@ export class AgentExecution {
             const accepted = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [this.task.id, tool.name, digest, scope]);
             if (!accepted) return this.stop("授权决定尚未保存，操作未执行，请稍后继续");
             this.state.question = undefined;
-            this.invalidateVerification();
-            this.state.phase = "running";
+            if(tool.name==='run_workspace_hook'||hookEvaluation.getStore())Object.assign(this.state,previousState);
+            else{this.invalidateVerification();this.state.phase = "running";}
             await this.save();
             signal?.throwIfAborted();
             if (!accepted.allowed) throw Error("用户拒绝了这次操作，请调整方案，不要重试或绕过许可。");
@@ -514,10 +554,10 @@ export class AgentExecution {
           intentDigest,
           runId: this.state.runId,
         };
-        if (effectful) this.state.verificationNeeded = true;
+        if (effectful&&tool.name!=='run_workspace_hook') this.state.verificationNeeded = true;
         if(['delegate_tasks','spawn_agents'].includes(tool.name))this.state.delegationRuns=[...new Set([...(this.state.delegationRuns||[]),this.state.runId])];
         if (
-          !["finish_task", "get_media_job", "get_task_state", "update_plan", "present_files"].includes(tool.name)
+          !hookEvaluation.getStore()&&!["finish_task", "get_media_job", "get_task_state", "update_plan", "present_files", "run_workspace_hook"].includes(tool.name)
         )
           this.invalidateVerification();
         await this.save();
@@ -527,7 +567,8 @@ export class AgentExecution {
         }
         let result;
         try {
-          result = await tool.execute(hostIdentity?operationId:id, args, signal, update, ctx);
+          if(['finish_task','verify_project_delivery'].includes(tool.name))await this.drainWorkspaceHooks?.();
+          result = await executionContext.run({settings:this.workspaceSettings,version:executionSettingsVersion(this.workspaceSettings),authorized:true},()=>tool.execute(hostIdentity?operationId:id, args, signal, update, ctx));
         } catch (e) {
           if (["render_artifact", "inspect_preview"].includes(tool.name))
             await this.emit("artifact_review", {
@@ -550,6 +591,7 @@ export class AgentExecution {
             }
             if (uncertain) this.halt("工具执行结果尚未确认，请先核对执行记录和已有成果");
           }
+          if((e as any)?.code!=='EXECUTION_UNCERTAIN'&&!signal?.aborted)await hooks?.('PostToolUseFailure',{...hookInput(),error:(e as Error).message},operationId,signal);
           throw e;
         }
         if (effectful) {
@@ -567,6 +609,10 @@ export class AgentExecution {
           this.state.termination = { kind: 'tool', name: tool.name, callId: id };
           await this.save();
         }
+        const after=await hooks?.(result.isError?'PostToolUseFailure':'PostToolUse',{...hookInput(),...(result.isError?{error:JSON.stringify(result)}:{tool_response:result})},operationId,signal);
+        const context=[...(before?.context||[]),...(after?.context||[])];
+        if(context.length)result={...result,content:[...result.content,{type:'text',text:'工作空间 Hook 上下文：\n'+context.join('\n')}]};
+        if(after?.stop)this.halt(after.reason||'Hook 请求停止');
         return result;
       }),
     };
@@ -578,6 +624,7 @@ export class AgentExecution {
       await this.assertAuthorized?.();
       signal?.throwIfAborted();
       if (this.halted) throw Error(this.halted);
+      if(configuredPermission(this.workspaceSettings,tool.name,args,this.workspaceCwd)==='deny')throw Error('工作空间 permissions.deny 禁止此编排工具');
       if (this.state.outcome === 'waiting') return text('请先处理当前待回答的问题。');
       this.state.tools++; this.invalidateVerification(); await this.save();
       const controller = new AbortController(), pending = new Set<Promise<unknown>>();
@@ -651,6 +698,10 @@ export class AgentExecution {
         // plan steps remain pending and later events must still be consumable.
         this.state.summary = this.task.kind === 'assistant_main' ? '已完成本轮答复，等待后续消息或后台事件' : "已完成答复";
       }
+    }
+    if(this.state.outcome==='completed'){
+      const projectProblem=await projectCompletionProblem(this.db,this.task.id);
+      if(projectProblem){this.state.outcome='blocked';this.state.summary=projectProblem;}
     }
     this.state.phase = this.state.outcome==='waiting'&&this.state.coordinationWait ? 'coordinating' : this.state.outcome;
     await this.save();

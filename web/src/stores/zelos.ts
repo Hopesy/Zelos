@@ -12,6 +12,7 @@ export interface Task {
   assistant_id?: string | null;
   parent_task_id?: string | null;
   coordination_id?: string | null;
+  project_sources?: {schemaVersion:string;revision:number;sources:unknown[]} | null;
   conversation_view_id?: string | null;
   archived_at?: string | null;
   pinned_at?: string | null;

@@ -25,16 +25,17 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
       signal.throwIfAborted();
       const file = await files.get(task.owner_id, id);
       checkAttachmentTarget(file, task.workspace_id, desktop);
-      let path: string;
+      let path: string, absolutePath:string|undefined;
       if (desktop) {
         if (file.device_id && !task.parent_task_id) path = file.relative_path;
         else {
-          path = `.zelos/inputs/${id}-${file.name.replace(/[<>:"|?*\\/]/g, '_')}`;
+          path = `.zelos/runtime/inputs/${id}-${file.name.replace(/[<>:"|?*\\/]/g, '_')}`;
           if (materialize) {
             const buffer = await files.bytes(task.owner_id, id, signal);
-            await devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, runId: 'input-transfer',
+            const imported=await devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, runId: 'input-transfer',
               workspaceId: task.workspace_id, tool: 'import_file', args: { path, base64: buffer.toString('base64'),
                 hash: createHash('sha256').update(buffer).digest('hex') } }, signal);
+            absolutePath=imported.absolutePath;
           }
         }
       } else {
@@ -43,7 +44,7 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
       }
       // Paths are task-local and only contain a short UUID prefix on cloud.
       // Delegation and document APIs require the complete owned file identity.
-      paths.push(JSON.stringify({ path, fileId: id, name: file.name, bytes: Number(file.size) }));
+      paths.push(JSON.stringify({ path, ...(absolutePath?{absolutePath}:{}), fileId: id, name: file.name, bytes: Number(file.size) }));
       if ((typeof vision==='function'?vision():vision) && !settings?.()?.blockImages && visualIds.includes(id) && isVisionImage(file.name)) {
         const prepared = await visionImage(file.device_id ? await files.bytes(task.owner_id, id, signal) : file.path, signal,{preserve:true});
         images.push(prepared.image);
@@ -53,7 +54,7 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
     }
     signal.throwIfAborted();
     return { images, text: (paths.length ? (desktop
-      ? '\n\n本机附加文件：文本/图片用 read，PDF/Office 用 read_file，扫描件用 ocr_file。path 是读取路径，fileId 是完整附件标识：\n'
+      ? '\n\n本机附加文件：文本/图片用 read，PDF/Office 用 read_file，扫描件用 ocr_file。path 是文件工具引用，命令和外部程序使用 absolutePath（如有）；fileId 是完整附件标识：\n'
       : '\n\n已附加文件：文本/图片用 read 按 path 读取，PDF/Office 用 read_file。派发后台任务时请显式传递本条消息中需要的完整 fileId，不能从路径截取或猜测 ID：\n') + paths.join('\n') : '')
       + (names.length ? '\n\n本次消息实际附带以下视觉图片，顺序对应：\n' + names.join('\n') : '') };
   };

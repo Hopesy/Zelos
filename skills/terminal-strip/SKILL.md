@@ -1,6 +1,6 @@
 ---
 name: terminal-strip
-description: Find and recognize terminal-strip drawings in mixed-source electrical projects (PDF, images, and converted CAD). Use adaptive zoom, local image inspection, native-text search, and cross-page evidence to produce auditable terminal data, validated JSON and Excel, and unresolved review items.
+description: Find and recognize terminal-strip drawings in mixed-source electrical projects (PDF, images, and converted CAD). Use adaptive inspection and cross-page evidence to produce auditable JSON, Excel, and an offline HTML page for human checking, correction, and review progress.
 ---
 
 # 端子排识别
@@ -24,6 +24,8 @@ Do not split a source by page or terminal strip, combine independent sources int
 Sources confidently excluded during preflight stay in the parent's coverage index with their evidence; do not dispatch empty recognition tasks for them. Dispatch uncertain candidates only when further visual inspection is actually needed. Child prompts refer to the child's own loaded skill, never the parent's absolute skill or temporary paths. Copied inputs retain their relative subdirectories: `preflight/project-preflight.json` becomes `input/preflight/project-preflight.json`; consult `subtask-inputs.json` for exact paths.
 
 Save the current layout and clear row observations before further investigation. Do not defer a file's deliverables until every drawing or ambiguity is resolved. Resume existing artifacts from the same task instead of restarting preparation.
+
+When the host exposes `register_project_sources` and `verify_project_delivery`, register all originals/references before dispatch, bind each child to the returned `sourceId`, and submit each completed child's package to the host verifier. Consult the project-coordination reference for supported PDF/CAD coverage and immutable file versions. A self-written passed report does not satisfy this gate.
 
 Each supplemental view should answer a specific unresolved visual question and add evidence (such as native-resolution text, an unseen boundary, or a referenced page). When rereading only repeats the same evidence, preserve the clear fields and record the ambiguous field as `null` or evidenced candidates with `needs_review`; continue the workflow. Do not repeat rotations, enlarge already readable pixels, or inspect environment variables to postpone emitting results. Unknown model provenance can be recorded as unknown without searching credentials or runtime internals.
 
@@ -62,7 +64,7 @@ Use the runtime's dependency checks instead of recursively searching drives, use
 
 ### 1. Prepare pages
 
-For MCP inspection, returned images are also saved under `output/mcp/` in the current working directory. Keep the original file hash, PDF page or CAD view identity, render/crop coordinates and warnings in the task evidence manifest. Full JSON/Excel processing still uses the canonical page manifest below: use a saved **full-page/full-view** image as input when avoiding another conversion, never a crop pretending to be the full page. Preserve the original PDF/DWG identity separately; an image hash must not be reported as the source drawing hash. Normalize PDF rotation and map CAD world coordinates to the saved view before emitting canonical page-normalized evidence.
+For MCP inspection, Zelos saves returned image bytes in application runtime storage and returns their exact paths and hashes. Use those returned paths; do not assume a project `output/mcp/` folder. Copy the evidence needed for delivery into the final artifact package. Keep the original file hash, PDF page or CAD view identity, render/crop coordinates and warnings in the task evidence manifest. Full JSON/Excel processing still uses the canonical page manifest below: use a saved **full-page/full-view** image as input when avoiding another conversion, never a crop pretending to be the full page. Preserve the original PDF/DWG identity separately; an image hash must not be reported as the source drawing hash. Normalize PDF rotation and map CAD world coordinates to the saved view before emitting canonical page-normalized evidence.
 
 Run:
 
@@ -218,6 +220,16 @@ python scripts/runtime.py run draw_evidence --manifest <task>/manifest.json --re
 
 Inspect every `evidence/page-*-annotated.png` and each `page-*-<strip>-topology.png`. Confirm that terminal regions, row boxes, field evidence, cable routes, core branches, jumper edges, remote endpoints, and no-junction crossing markers fall on the intended drawing content. Thick colored cable routes show grouping only; thin branches and jumper edges show electrical connectivity.
 
+### 10. Generate the human review page
+
+After the canonical result and evidence are ready, generate the supplied offline HTML template:
+
+```text
+python scripts/runtime.py run build_review --task-dir <task> --output <task>/terminal-review.html
+```
+
+The page embeds the exact result and original page PNGs. It provides drawing/table navigation, field evidence, zoom/rotation, manual confirmation, corrections, missing-row boxes, deletion/undo, progress save/load and a review JSON/Excel download. Reuse `assets/review.html` and its scripts; do not have the model improvise a new viewer for each drawing. Read [references/human-review.md](references/human-review.md) for batch pages, relocated sources, offline storage limits, and applying the exported review with `finalize_review`. Human confirmation is separate from machine confidence and does not edit the original drawing. The page edits terminal rows; v1.1 connection topology stays intact and its unresolved issues still require explicit follow-up.
+
 ## Enforce completion gates
 
 Require all of the following before reporting a completed extraction:
@@ -246,6 +258,7 @@ connection-view-manifest.json       # v1.1 connectivity
 terminal-result.draft.json
 terminal-result.json
 terminal-result.xlsx
+terminal-review.html              # offline human review; exact result + page images
 review-queue.json
 validation-report.json
 recognition-report.md

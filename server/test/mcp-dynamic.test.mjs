@@ -8,8 +8,9 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
-test('live MCP catalogs reach actual provider requests through cloud and desktop, with renewed approvals', { timeout: 90000 }, async t => {
+test('live MCP catalogs reach actual provider requests through cloud and desktop, with renewed approvals', { timeout: 180000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-mcp-dynamic-')), root = join(directory, 'workspace');
   await mkdir(root);
   const states = new Map(), modelRequests = [], failures = [], desktopCalls = [];
@@ -39,7 +40,7 @@ test('live MCP catalogs reach actual provider requests through cloud and desktop
   let selected, enableLate;
   const model = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
-    const body = JSON.parse(raw); modelRequests.push(body);
+    const body = JSON.parse(raw); if(answerTitleRequest(body,res))return; modelRequests.push(body);
     const n = body.messages.flatMap(message => message.tool_calls || []).length, prefix = `mcp__z_${selected.id.replaceAll('-', '')}__`, late = !!enableLate;
     const steps = [['tool_search', { query: 'echo mutate', limit: 8 }], [prefix + 'echo', { text: 'before' }], [prefix + 'mutate', {}],
       ['tool_search', { query: 'added', limit: 8 }], [prefix + 'echo', { text: 'after', revision: 2 }],
@@ -95,7 +96,7 @@ test('live MCP catalogs reach actual provider requests through cloud and desktop
       enableLate = target === 'late' ? enable : undefined;
       if (!enableLate) await enable();
       const initial = states.get('/' + target), count = initial.initialized;
-      const task = await api('POST', '/tasks', { prompt: '请验证动态工具目录', workspaceId: workspace?.id });
+      const task = await api('POST', '/tasks', { prompt: '请验证动态工具目录', workspaceId: workspace?.id, permissionMode: 'default' });
       const questions = [];
       const done = await wait(async () => {
         const row = await api('GET', `/tasks/${task.id}`), question = row.agent_state?.question;

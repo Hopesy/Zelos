@@ -3,6 +3,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { api, post } from '@/lib/api';
 import AgentQuestion from './AgentQuestion.vue';
 import SubtaskActivity from './SubtaskActivity.vue';
+import ProjectDeliveryPanel from './ProjectDeliveryPanel.vue';
 import { activeSubtask, sortedSubtasks, subtaskGroups, subtaskProgress, subtaskLabel, type Subtask } from '@/lib/subtask-progress';
 const props = defineProps<{ taskId: string; running: boolean; enabled?: boolean; readOnly?: boolean; revision?: string }>();
 const emit = defineEmits<{ progress: [value: { total: number; completed: number; active: number; waiting: number; batchId: string }] }>();
@@ -48,6 +49,7 @@ onBeforeUnmount(() => { request++; controller?.abort(); clearTimeout(timer); });
 </script>
 <template>
   <section class="agent-subtasks" aria-label="子任务进度">
+    <ProjectDeliveryPanel :task-id="taskId" :running="running" :enabled="enabled && !readOnly" :revision="revision" />
     <header class="subtasks-summary">
       <div><strong>子任务</strong><span v-if="progress.total">{{ progress.completed }} / {{ progress.total }} 已完成</span></div>
       <progress v-if="progress.total" :value="progress.completed" :max="progress.total" aria-label="已完成的子任务" />

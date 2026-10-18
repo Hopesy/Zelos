@@ -38,8 +38,17 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { permissionDigest } from './tool-permissions.js';
 import type { Delegation } from './agent-subtasks.js';
 import { subtaskDirectory } from './subtask-workspace.js';
+import { recoverSubtask } from './subtask-recovery.js';
 import { AgentCoordination } from './agent-coordination.js';
+import { invalidateAgentQuestions } from './agent-message-history.js';
+import { ProjectSources, sourceForDispatch } from './project-sources.js';
+import { ProjectDelivery, reconcileProjectDelivery } from './project-delivery.js';
+import { ProjectRuns, type ProjectRunIntegration } from './project-runs.js';
+import { projectArchive,projectArchiveManifest } from './project-archive.js';
+import {recordProjectRelations} from './project-relations.js';
+import { projectDeliveryEntries, selectedProjectFiles, projectState } from './project-selection.js';
 import { subtaskActivityWhere, subtaskActivityJson } from './subtask-activity.js';
+import { subtaskExecutionTimingSql } from './subtask-timing.js';
 import { ModelRequestFailure, scheduleProjectRecovery, projectResumeBlock, transientModelFailure } from './project-recovery.js';
 import type {SessionEntryHost} from './extension-session-replacement.js';
 import { AssistantStore, isAssistantMain, requireOrdinaryConversation } from './assistant-store.js';
@@ -50,9 +59,10 @@ import {resolve,sep} from 'node:path';
 import { NativeUsageLedger } from './agent-native-usage.js';
 import { modelSecrets } from './model-headers.js';
 import { initialConversationTitle } from './session-title.js';
+import { DeviceExecution } from './device-execution.js';
 
 const columns =
-  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,pinned_at,conversation_view_id,parent_task_id,parent_tool_call_id,subtask_spec,coordination_id,kind,assistant_id,assistant_version";
+  "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,pinned_at,conversation_view_id,parent_task_id,parent_tool_call_id,subtask_spec,coordination_id,project_sources,project_delivery,project_run,project_relations,kind,assistant_id,assistant_version";
 @Injectable()
 export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -77,6 +87,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(ExtensionHost) private extensionHost: ExtensionHost,
     @Inject(AssistantStore) private assistants: AssistantStore,
     @Inject(TaskAttempts) private attempts: TaskAttempts,
+    @Inject(DeviceExecution) private devices: DeviceExecution,
   ) {}
   async onApplicationBootstrap() {
     const recoveryTasks=await this.db.rows("SELECT id,owner_id,session_path FROM tasks WHERE session_path IS NOT NULL AND status IN ('running','interrupted')");
@@ -154,10 +165,19 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       ),
       this.db.rows(
           `SELECT ${fileColumns},(SELECT title FROM tasks WHERE id=files.task_id) AS task_title FROM files WHERE task_id=$1 OR kind='artifact' AND task_id IN
-            (SELECT c.id FROM tasks c JOIN tasks p ON p.id=c.parent_task_id AND p.coordination_id=c.coordination_id WHERE p.id=$1 AND c.status='completed') ORDER BY created,version`,
+            (SELECT c.id FROM tasks c JOIN tasks p ON p.id=c.parent_task_id AND p.coordination_id=c.coordination_id WHERE p.id=$1 AND c.status='completed'
+              AND (p.project_sources IS NULL OR c.project_delivery->>'deliveryStatus'='verified'
+                AND c.project_delivery->>'executionEpoch'=c.execution_epoch::text
+                AND EXISTS(SELECT 1 FROM jsonb_array_elements(c.project_delivery->'files') selected(file)
+                  WHERE selected.file->>'id'=files.id AND selected.file->>'sha256'=files.content_hash
+                    AND selected.file->>'version'=files.version::text))) ORDER BY created,version`,
         [id],
       ),
     ]);
+    if(task.project_sources&&!task.parent_task_id){
+      const selected=await selectedProjectFiles(this.db,task);
+      files.splice(0,files.length,...files.filter(file=>file.task_id===id),...selected);
+    }
     // Task access was checked above, including shared project conversations.
     const workspace = task.workspace_id ? await this.catalog.get(task.owner_id, task.workspace_id) : null;
     if (task.conversation_view_id) {
@@ -167,6 +187,23 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       return { ...task, ...visible, files, workspace, branchDraft: visible.messages.some(message => message.role === 'user' && !view.messages.some((old: any) => old.id === message.id)) ? null : view.draft };
     }
     return { ...task, messages, events, files, workspace };
+  }
+  async projectDelivery(owner:string,id:string) {
+    const task=await this.get(owner,id);
+    return {taskId:id,status:task.status,sources:task.project_sources,run:task.project_run,
+      summary:task.project_delivery,relations:task.project_relations,entries:await projectDeliveryEntries(this.db,task)};
+  }
+  async projectManifest(owner:string,id:string) {return projectArchiveManifest(this.db,await this.get(owner,id));}
+  async projectArchive(owner:string,id:string,signal?:AbortSignal) {return projectArchive(this.db,this.files,owner,await this.get(owner,id),signal);}
+  async rerunProject(owner:string,id:string,raw:unknown,integration?:ProjectRunIntegration) {
+    const prior=await this.get(owner,id,true);
+    return new ProjectRuns(this.db,this.config,this.files,this.devices).create(owner,prior,raw,integration,async()=>{
+      await this.models.require(owner,prior.model,prior.thinking_level,prior.model_provider||undefined,id);
+      if(prior.workspace_id){
+        const space=await this.catalog.get(owner,prior.workspace_id);
+        if(space.execution_target==='desktop'&&(!space.device_id||!space.online))throw new ConflictException('原工作空间的本机执行器未连接，请连接后补跑');
+      }
+    });
   }
   async create(
     owner: string,
@@ -245,11 +282,11 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             JSON.stringify(value.fileIds || []),
             integration?.source || (value.scheduleId ? "schedule" : "manual"),
             workspaceId,
-            value.permissionMode || "default",
+            value.permissionMode || "full",
             sceneContext ? JSON.stringify(sceneContext) : null,
             model,
             thinkingLevel,
-            JSON.stringify({ resourceChoices: value.resourceChoices || [] }),
+            JSON.stringify({ resourceChoices: value.resourceChoices || [],permissionModeSource:value.permissionMode?'session':'default' }),
           ],
         )
       ).rows[0];
@@ -290,7 +327,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     resourceChoices?: ResourceChoice[],
   ) {
     const previous = await this.get(owner, id, true);
-    if(previous.coordination_id&&previous.parent_task_id)throw new ConflictException('图纸子任务保持原始输入和结果版本；请由主任务用 retryOf 创建新的补跑任务');
+    if(previous.project_sources&&!previous.parent_task_id)throw new ConflictException('项目结果已保留，请在项目交付面板选择原图建立新的补跑任务');
+    if(previous.coordination_id&&previous.parent_task_id)throw new ConflictException('项目子任务请由主任务用 retryOf 继续原任务，保留输入、会话和成果');
     if(previous.source==='a2a')throw new ConflictException('服务任务请通过 A2A 新建关联任务，保留本次执行结果');
     let sceneContext;
     try { sceneContext = resolveScene(scene || previous.scene_context || undefined, resourceChoices); }
@@ -318,8 +356,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       const expected = extensionCommand || ((catalog.commands.some(command => command.name === commandName) || cached?.commands?.some((command: { name: string }) => command.name === commandName)) ? commandName : undefined);
       const task = (
         await tx.query(
-          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,coordination_id=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state=$8,model=$6,model_provider=$9,thinking_level=COALESCE($7,thinking_level),scene_context=COALESCE($10,scene_context),updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
-          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model, thinkingLevel || null, JSON.stringify({ extensionCommand: expected, resourceChoices: resourceChoices || [] }),selected.selectedProvider||selected.accountProvider||'zelos', sceneContext ? JSON.stringify(sceneContext) : null],
+          `UPDATE tasks SET prompt=$3,status='queued',output='',error=NULL,coordination_id=NULL,project_sources=NULL,project_delivery=NULL,file_ids=$4,permission_mode=COALESCE($5,permission_mode),agent_state=$8,model=$6,model_provider=$9,thinking_level=COALESCE($7,thinking_level),scene_context=COALESCE($10,scene_context),updated=now() WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING ${columns}`,
+          [id, owner, prompt, JSON.stringify(fileIds), permissionMode || null, selected.model, thinkingLevel || null, JSON.stringify({ extensionCommand: expected, resourceChoices: resourceChoices || [], permissionModeSource:permissionMode?"session":previous.agent_state?.permissionModeSource }),selected.selectedProvider||selected.accountProvider||'zelos', sceneContext ? JSON.stringify(sceneContext) : null],
         )
       ).rows[0];
       if (!task)
@@ -403,7 +441,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async resume(owner: string, id: string, key: string, permissionMode?: PermissionMode) {
     const current = await this.get(owner, id, true);
-    if(current.coordination_id&&current.parent_task_id)throw new ConflictException('子任务补跑必须从主任务新建 retryOf 尝试，已有结果保持不变');
+    if(current.coordination_id&&current.parent_task_id)throw new ConflictException('项目子任务请由主任务用 retryOf 继续原任务，保留输入、会话和成果');
     if(current.source==='a2a')throw new ConflictException('服务任务请通过 A2A 新建关联任务重试');
     await this.models.require(owner, current.model,current.thinking_level,current.model_provider,id);
     if (current.project_id)
@@ -420,12 +458,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         return (
           await tx.query(`SELECT ${columns} FROM tasks WHERE id=$1`, [id])
         ).rows[0];
+      const successor = (await tx.query("SELECT id FROM tasks WHERE owner_id=$1 AND project_run->>'previousTaskId'=$2 LIMIT 1", [owner,id])).rows[0];
+      if(successor)throw new ConflictException('该项目已创建关联补跑，旧运行保持不变；请继续最新运行');
       // Resuming the coordinator must not require cancelling its own queued
       // children. Each owns a separate native session and execution directory.
       await requireContextIdle(tx, id, false, !current.parent_task_id ? current.coordination_id : undefined);
       const task = (
         await tx.query(
-          `UPDATE tasks SET status='queued',error=NULL,output='',permission_mode=COALESCE($2,permission_mode),agent_state=(agent_state-'projectRecovery') || '{"resume":true}'::jsonb,updated=now() WHERE id=$1 AND status IN ('failed','cancelled','interrupted','blocked') RETURNING ${columns}`,
+          `UPDATE tasks SET status='queued',error=NULL,output='',permission_mode=COALESCE($2,permission_mode),agent_state=(agent_state-'projectRecovery') || '{"resume":true}'::jsonb || CASE WHEN $2::text IS NOT NULL THEN '{"permissionModeSource":"session"}'::jsonb ELSE '{}'::jsonb END,updated=now() WHERE id=$1 AND status IN ('failed','cancelled','interrupted','blocked') RETURNING ${columns}`,
           [id, permissionMode ?? null],
         )
       ).rows[0];
@@ -603,6 +643,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     // not revive the coordinator while a project cancellation is in progress.
     await this.db.transaction(async tx=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+      await invalidateAgentQuestions(tx, id);
       await tx.query("UPDATE tasks SET stop_requested_at=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','running','waiting')",[id,owner]);
     });
     this.active.get(id)?.controller.abort(new Error('任务已停止'));
@@ -734,14 +775,20 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   async subtasks(owner: string, id: string) {
     await this.get(owner,id);
     return this.db.rows(`SELECT id,title,parent_tool_call_id,status,error,permission_mode,created,updated,
-      coordination_id,subtask_spec->>'retryOf' AS retry_of,
+      coordination_id,subtask_spec->>'retryOf' AS retry_of,subtask_spec->>'sourceId' AS source_id,
+      project_delivery->>'deliveryStatus' AS delivery_status,project_delivery->>'reviewStatus' AS review_status,
       (SELECT r.id FROM tasks r WHERE r.coordination_id=tasks.coordination_id AND r.subtask_spec->>'retryOf'=tasks.id) AS superseded_by,
       right(output,1200) AS output,length(output)>1200 AS output_truncated,agent_state->'question' AS question,
       agent_state->>'phase' AS phase,agent_state->'tools' AS tools,agent_state->'steps' AS steps,
       agent_state->'projectRecovery' AS project_recovery,
+      (${subtaskExecutionTimingSql}) AS execution_timing,
       (SELECT ${subtaskActivityJson} FROM events WHERE task_id=tasks.id AND ${subtaskActivityWhere} ORDER BY id DESC LIMIT 1) AS activity,
       (SELECT COALESCE(sum(input_tokens+output_tokens+cache_tokens),0)::text FROM usage_entries WHERE resource_id=tasks.id AND kind='tokens') AS tokens
       FROM tasks WHERE parent_task_id=$1 ORDER BY created,subtask_index`, [id]);
+  }
+  async agentMessages(owner: string, id: string, query: import('./agent-message-history.js').AgentMessageQuery) {
+    await this.get(owner, id);
+    return new AgentCoordination(this.db).messages(owner, id, query);
   }
   async subtaskActivity(owner: string, parentId: string, childId: string, after: number) {
     await this.get(owner, parentId);
@@ -753,14 +800,17 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     return { events, cursor: events.at(-1)?.id || String(after), hasMore: rows.length > 200 };
   }
   private async delegate(parent: any, callId: string, request: Delegation, signal: AbortSignal) {
+    request={...request,tasks:request.tasks.map(({workspaceLayout:_layout,...spec})=>spec)};
     const cancellation=new AbortController();
     signal=AbortSignal.any([signal,cancellation.signal]);
-    if (parent.parent_task_id || (!parent.workspace_id && !(parent.source==='a2a' && parent.coordination_id))) throw Error('当前会话不能创建子任务');
+    if (parent.parent_task_id || (!parent.workspace_id && !parent.project_run && parent.scene_context?.id!=='drawings' && !(parent.source==='a2a' && parent.coordination_id))) throw Error('当前会话不能创建子任务');
     if (!request.tasks.length || request.tasks.length>100) throw Error('每次派发需要 1–100 个子任务');
     if (request.background && request.tasks.some(task=>task.workspace!=='isolated')) throw Error('异步子任务必须使用 workspace=isolated');
     if (request.mode === 'parallel' && parent.permission_mode !== 'plan' && request.tasks.some(task=>!task.readOnly && task.workspace!=='isolated'))
       throw Error('并行写入需要 workspace=isolated；共享目录写入请使用 sequential');
     for (const spec of request.tasks) {
+      if(spec.agentDefinition?.model&&spec.agentDefinition.model!=='inherit')await this.models.require(parent.owner_id,spec.agentDefinition.model,parent.thinking_level,parent.model_provider,parent.id);
+      if (spec.replaceFailedStartup && !spec.retryOf) throw Error('替换启动失败任务必须提供 retryOf');
       if ((spec.inputFileIds||[]).some(id=>!(parent.file_ids||[]).includes(id))) throw Error('子任务附件必须来自父任务显式附件清单');
       for (const id of spec.inputFileIds||[]) await this.files.get(parent.owner_id,id);
       if (spec.inputFiles?.length && spec.workspace!=='isolated') throw Error('inputFiles 仅用于独立子任务目录');
@@ -769,7 +819,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     signal.throwIfAborted();
     const children = await this.db.transaction(async tx=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[parent.owner_id]);
-      const current=(await tx.query('SELECT status,stop_requested_at,coordination_id FROM tasks WHERE id=$1',[parent.id])).rows[0];
+      const current=(await tx.query('SELECT status,stop_requested_at,coordination_id,project_sources,project_run,scene_context FROM tasks WHERE id=$1',[parent.id])).rows[0];
       signal.throwIfAborted();
       if (current?.status!=='running' || current.stop_requested_at || this.closing) throw Error('父任务已停止');
       if (!request.background && current.coordination_id) throw Error('项目协作执行请使用 spawn_agents，不能混用共享目录的同步委派');
@@ -778,33 +828,51 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         await tx.query('UPDATE tasks SET coordination_id=$2 WHERE id=$1',[parent.id,scope]);
         parent.coordination_id=scope;
       }
+      const digest=permissionDigest(request);
+      const receipt=(await tx.query("SELECT data FROM events WHERE task_id=$1 AND type='subtask_dispatch' AND data->>'callId'=$2 ORDER BY id DESC LIMIT 1",[parent.id,callId])).rows[0]?.data;
+      if(receipt){
+        if(receipt.digest!==digest)throw Error('子任务调用标识与参数冲突');
+        return (receipt.taskIds as string[]).map(id=>({id,existing:true}));
+      }
       const existing=(await tx.query('SELECT * FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2 ORDER BY subtask_index',[parent.id,callId])).rows;
       if (existing.length) {
-        if (existing.length!==request.tasks.length || existing.some((task,index)=>permissionDigest(task.subtask_spec)!==permissionDigest({mode:request.mode,...(request.background?{background:true}:{}),...request.tasks[index]})))
+        if (existing.length!==request.tasks.length || existing.some((task,index)=>{const {workspaceLayout:_layout,source:_source,...spec}=task.subtask_spec;return permissionDigest(spec)!==permissionDigest({mode:request.mode,...(request.background?{background:true}:{}),...request.tasks[index]});}))
           throw Error('子任务调用标识与参数冲突');
         return existing.map(task=>({...task,existing:true}));
       }
       const rows=[];
-      for (const [index,spec] of request.tasks.entries()) {
+      for (const [index,requested] of request.tasks.entries()) {
+        let spec={...requested},replacedId:string|undefined;
+        delete spec.source;
+        const source=await sourceForDispatch(tx,{...parent,...current},spec);
+        if(source)spec.source=source;
         if(spec.retryOf){
-          if(!request.background)throw Error('retryOf 仅用于异步补跑');
-          const prior=(await tx.query("SELECT * FROM tasks WHERE id=$1 AND parent_task_id=$2 AND coordination_id=$3 AND status IN ('failed','blocked','cancelled','interrupted')",[spec.retryOf,parent.id,scope])).rows[0];
-          if(!prior||permissionDigest([prior.subtask_spec.inputFiles||[],prior.subtask_spec.inputFileIds||[]])!==permissionDigest([spec.inputFiles||[],spec.inputFileIds||[]]))throw Error('补跑必须指向本项目失败的子任务，并保持相同输入清单');
-          if((await tx.query("SELECT id FROM (SELECT DISTINCT ON(data->>'key') id,data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) receipts WHERE data->>'status'='started' LIMIT 1",[prior.id])).rows.length)throw Error('原任务还有结果未确认的工具操作，请先核对回执，不能自动补跑');
+          if(!request.background)throw Error('retryOf 仅用于异步子任务恢复');
+          const recovered=await recoverSubtask(tx,parent,scope!,spec,`${callId}:${index}`);
+          if(recovered.child){rows.push(recovered.child);continue;}
+          spec=recovered.replacement!;replacedId=recovered.replacedId;
         }
-        const id=randomUUID(),mode=parent.permission_mode==='plan'||spec.readOnly?'plan':parent.permission_mode;
+        const id=randomUUID(),mode=parent.permission_mode==='plan'||spec.readOnly?'plan':spec.agentDefinition?.permissionMode==='default'?'default':parent.permission_mode;
+        spec.workspaceLayout=3;
         const child=(await tx.query(`INSERT INTO tasks(id,owner_id,project_id,workspace_id,title,prompt,model,thinking_level,permission_mode,
           file_ids,source,parent_task_id,parent_tool_call_id,subtask_index,subtask_spec,model_provider,model_catalog,scene_context)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'subtask',$11,$12,$13,$14,$15,(SELECT model_catalog FROM tasks WHERE id=$11),(SELECT scene_context FROM tasks WHERE id=$11)) RETURNING *`,
-          [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,spec.prompt,parent.model,parent.thinking_level,mode,
+          [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,spec.prompt,spec.agentDefinition?.model&&spec.agentDefinition.model!=='inherit'?spec.agentDefinition.model:parent.model,parent.thinking_level,mode,
             JSON.stringify(spec.inputFileIds||[]),parent.id,callId,index,JSON.stringify({mode:request.mode,...(request.background?{background:true}:{}),...spec}),parent.model_provider||null])).rows[0];
         if (scope) await tx.query('UPDATE tasks SET coordination_id=$2 WHERE id=$1',[id,scope]);
         await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,spec.prompt]);
         await tx.query("UPDATE tasks SET agent_state=jsonb_build_object('resourceChoices',COALESCE((SELECT agent_state->'resourceChoices' FROM tasks WHERE id=$2),'[]'::jsonb)) WHERE id=$1",[id,parent.id]);
         await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask',$2),($3,'state',$4)",
-          [parent.id,JSON.stringify({taskId:id,callId,title:spec.title,status:'queued'}),id,JSON.stringify({status:'queued'})]);
+          [parent.id,JSON.stringify({taskId:id,callId,title:spec.title,status:'queued',replacedTaskId:replacedId}),id,JSON.stringify({status:'queued'})]);
+        // Keep prior dispatch receipts usable after replacement, so replaying
+        // an older call cannot resurrect its removed startup failure.
+        if(replacedId)await tx.query(`UPDATE events SET data=jsonb_set(data,'{taskIds}',
+          (SELECT jsonb_agg(CASE WHEN value=$2 THEN to_jsonb($3::text) ELSE to_jsonb(value) END ORDER BY ordinal)
+           FROM jsonb_array_elements_text(data->'taskIds') WITH ORDINALITY AS ids(value,ordinal)))
+          WHERE task_id=$1 AND type='subtask_dispatch' AND data->'taskIds' ? $2`,[parent.id,replacedId,id]);
         rows.push(child);
       }
+      await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask_dispatch',$2)",[parent.id,JSON.stringify({callId,digest,taskIds:rows.map(row=>row.id)})]);
       return rows;
     });
     if (request.background) return (await new AgentCoordination(this.db).list(parent.id)).filter(child=>children.some(item=>item.id===child.id));
@@ -849,7 +917,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       const resultsWithFiles = await this.db.rows(`SELECT id,title,status,error,output,subtask_spec,agent_state->'checks' AS checks,
         (SELECT jsonb_agg(jsonb_build_object('id',f.id,'name',f.name)) FROM files f WHERE f.task_id=tasks.id AND f.kind='artifact') AS files
         FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2 ORDER BY subtask_index`,[parent.id,callId]);
-      return resultsWithFiles.map(({subtask_spec,...child})=>({...child,...(subtask_spec?.workspace==='isolated'?{directory:subtaskDirectory(child.id)}:{})}));
+      return resultsWithFiles.map(({subtask_spec,...child})=>({...child,...(subtask_spec?.workspace==='isolated'?{directory:subtaskDirectory(child.id,subtask_spec)}:{})}));
     } finally {
       if(signal.aborted || this.closing) for(const child of children)await this.cancel(parent.owner_id,child.id);
     }
@@ -990,6 +1058,11 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         { entry,delegate: (callId,request,signal)=>this.delegate(task,callId,request,signal),replace:(target,next)=>this.enterSession(target,next,controller.signal),
           coordination: {
             list:()=>new AgentCoordination(this.db).list(task.id),
+            messages:query=>new AgentCoordination(this.db).messages(task.owner_id,task.id,query),
+            registerSources:(input,signal)=>new ProjectSources(this.db,this.config,this.files,this.devices).register(task,input,signal),
+            verifyDelivery:(input,signal)=>new ProjectDelivery(this.db,this.config,this.files,this.devices,this.workspaces).verify(task,input,signal),
+            recordRelations:(input,signal)=>recordProjectRelations(this.db,task.owner_id,task.id,input,signal),
+            projectState:input=>projectState(this.db,task.owner_id,task.id,input),
             send:async(key,input)=>{
               const result=await new AgentCoordination(this.db).send(task.owner_id,task.id,key,input);
               const target=input.to==='parent'?task.parent_task_id:input.to;
@@ -1047,7 +1120,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             status='waiting';failure=null;
             if(terminalState){terminalState.phase='coordinating';terminalState.outcome='waiting';}
             await tx.query("UPDATE tasks SET agent_state=agent_state||'{\"phase\":\"coordinating\",\"outcome\":\"waiting\"}'::jsonb WHERE id=$1",[task.id]);
-          } else if(unfinished.length&&status==='completed'){status='blocked';failure='仍有图纸子任务未完成，请核对结果或创建明确的补跑任务';}
+          } else if(unfinished.length&&status==='completed'){status='blocked';failure='仍有图纸子任务未完成，请核对结果并继续原子任务';}
         }
         if (!modelFailure && (["completed", "blocked"].includes(status) || status==='waiting'&&terminalState?.phase==='coordinating') && !terminalState?.responseIncomplete && !terminalState?.contextRecoveryFailed) {
           const pending = await tx.query(`SELECT id FROM (${runnableInputSql}) pending LIMIT 1`, [task.id]);
@@ -1055,6 +1128,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             status = "queued";
             failure = null;
             await tx.query("UPDATE tasks SET agent_state=agent_state || '{\"resume\":true,\"backgroundInput\":true}'::jsonb WHERE id=$1", [task.id]);
+          }
+        }
+        if(latest?.project_sources&&!latest.parent_task_id&&!bootstrap&&!entry?.preserve){
+          const delivery=await reconcileProjectDelivery(tx,latest,status);
+          if(status==='completed'&&delivery?.deliveryStatus!=='complete'){
+            status='blocked';failure='项目仍有待分类、漏交或未通过宿主校验的原图，请核对原图清单并逐图 verify_project_delivery';
+            await reconcileProjectDelivery(tx,{...latest,project_delivery:delivery},status);
           }
         }
         await tx.query(

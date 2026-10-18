@@ -25,6 +25,8 @@ import { MemoriesService } from "./memories.js";
 import { ProjectsService } from "./projects.js";
 import { FilesService } from "./files.js";
 import { TasksService } from "./tasks.js";
+import { projectRunRequest } from './project-runs.js';
+import {projectJsonSchemas} from './project-contracts.js';
 import { SchedulesService } from "./schedules.js";
 import { agentPolicySchema, modelOptionsSchema, thinkingLevelSchema } from "./agent-policy.js";
 import { taskScenes, matchingSceneSkills } from './task-scenes.js';
@@ -346,6 +348,29 @@ export class ApiController {
     return this.tasks.detail(req.user.id, id);
   }
   @Get('tasks/:id/subtasks') subtasks(@Req() req: Request, @Param('id') id: string) { return this.tasks.subtasks(req.user.id,id); }
+  @Get('tasks/:id/project-delivery') projectDelivery(@Req() req: Request,@Param('id') id:string) { return this.tasks.projectDelivery(req.user.id,id); }
+  @Get('contracts/projects') projectContracts(){return projectJsonSchemas();}
+  @Get('tasks/:id/project-manifest') projectManifest(@Req() req:Request,@Param('id') id:string) {return this.tasks.projectManifest(req.user.id,id);}
+  @Get('tasks/:id/project-archive') async projectArchive(@Req() req:Request,@Res() reply:FastifyReply,@Param('id') id:string) {
+    const controller=new AbortController(),close=()=>controller.abort();reply.raw.once('close',close);
+    try {
+      const stream=await this.tasks.projectArchive(req.user.id,id,controller.signal);
+      reply.header('Content-Type','application/zip').header('Cache-Control','private, no-store')
+        .header('Content-Disposition',`attachment; filename="project-${id}.zip"`);
+      return reply.send(stream);
+    }catch(error){reply.raw.off('close',close);throw error;}
+  }
+  @Post('tasks/:id/project-runs') rerunProject(@Req() req: Request,@Param('id') id:string,@Body() body:unknown) { return this.tasks.rerunProject(req.user.id,id,parse(projectRunRequest,body)); }
+  @Get('tasks/:id/agent-messages') agentMessages(@Req() req: Request, @Param('id') id: string,
+    @Query('before') before?: string, @Query('limit') limit?: string,
+    @Query('questionsOnly') questionsOnly?: string, @Query('unresolvedOnly') unresolvedOnly?: string) {
+    return this.tasks.agentMessages(req.user.id, id, {
+      before: before === undefined ? undefined : parse(z.uuid(), before),
+      limit: parse(z.coerce.number().int().min(1).max(100), limit ?? 20),
+      questionsOnly: parse(z.enum(['true','false']), questionsOnly ?? 'false') === 'true',
+      unresolvedOnly: parse(z.enum(['true','false']), unresolvedOnly ?? 'false') === 'true',
+    });
+  }
   @Get('tasks/:id/subtasks/:childId/activity') subtaskActivity(@Req() req: Request, @Param('id') id: string, @Param('childId') childId: string, @Query('after') after?: string) {
     return this.tasks.subtaskActivity(req.user.id,id,childId,parse(z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER),after || 0));
   }

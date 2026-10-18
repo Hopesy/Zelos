@@ -106,7 +106,7 @@ test('native MCP names avoid collisions, tools load on search, and cached callba
     await pool.drop('task');
     const third = await pool.acquire('task', {}, options(file), undefined, native('cold'));
     await third.bind({mode:'json'});
-    await third.session.extensionRunner.emitBeforeAgentStart('Resume fixture', undefined, {cwd:directory,selectedTools:third.session.getActiveToolNames(),sections:{}});
+    await third.session.extensionRunner.emitBeforeAgentStart({messageType:'user',prompt:'Resume fixture'}, {cwd:directory,selectedTools:third.session.getActiveToolNames(),sections:{}});
     assert.ok(restoredMcp.every(name => third.session.getActiveToolNames().includes(name)), JSON.stringify({expected:restoredMcp,active:third.session.getActiveToolNames(),registered:third.session.getAllTools().map(t=>t.name)}));
     assert.ok(!third.session.getActiveToolNames().includes(removed), 'withdrawn tools stay unavailable');
     await invoke(third.session, restoredMcp[0], { value: 'cold' }, 'cold-call');

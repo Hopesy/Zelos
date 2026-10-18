@@ -107,7 +107,7 @@ function display(value?: Diagnostic) {
         <Icon v-if="tool.done?.error" name="CircleAlert" :size="13" />
         <ActivityLabel :text="orchestrationLabel" :active="active && !tool.done && !tool.awaitingApproval" :identity="tool.id" />
       </div>
-      <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
+      <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :tool="tool" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
       <template v-for="row in descendants" :key="row.tool.id">
         <p v-if="row.parent" class="tool-child-source">来自 {{ row.parent }}</p>
         <ToolExecutionRow :tool="row.tool" :running="running" :active="active && !row.tool.done && !row.tool.awaitingApproval" hide-children />
@@ -145,7 +145,7 @@ function display(value?: Diagnostic) {
     </button>
     </div>
     <pre v-if="!compact && (tool.done?.presentation||tool.presentation)?.text && !expanded" class="plugin-tool-card">{{(tool.done?.presentation||tool.presentation)!.text}}</pre>
-    <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
+    <AgentQuestion v-if="tool.approval && approvalContext" :task-id="approvalContext.taskId.value" :question="tool.approval" :tool="tool" :read-only="approvalContext.readOnly.value" @answered="approvalContext.answered" />
     <button v-if="['delegate_tasks','spawn_agents'].includes(tool.name) && approvalContext?.showSubtasks" type="button" class="subtasks-link" @click="approvalContext.showSubtasks"><Icon name="PanelRightOpen" :size="13" />查看子任务进度</button>
     <div
       :id="`tool-detail-${tool.id}`"

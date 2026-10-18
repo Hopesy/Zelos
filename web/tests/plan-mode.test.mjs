@@ -4,6 +4,15 @@ import { effectScope, ref, nextTick } from 'vue';
 import { usePlanMode } from '../src/components/composer/use-plan-mode.ts';
 import { composerCommands } from '../src/lib/composer-commands.ts';
 
+test('new conversations start full while saved default and plan permissions remain explicit', async()=>{
+  const scope=effectScope(),initial=ref(undefined);
+  try{const mode=scope.run(()=>usePlanMode(()=> 'new',()=>initial.value));
+    assert.equal(mode.permission.value,'full');assert.equal(mode.explicit.value,false);mode.toggle();assert.equal(mode.explicit.value,true);assert.equal(mode.permission.value,'plan');mode.toggle();assert.equal(mode.permission.value,'full');
+    initial.value='default';await nextTick();assert.equal(mode.permission.value,'default');
+    initial.value='plan';await nextTick();assert.equal(mode.permission.value,'plan');
+  }finally{scope.stop();}
+});
+
 test('plan mode preserves execution permission, scopes it to the conversation and survives reload', async () => {
   const data = new Map();
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');

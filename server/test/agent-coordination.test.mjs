@@ -7,6 +7,7 @@ import { join, resolve, relative } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SendMessageRequest, GetTaskRequest, TaskState } from '@a2a-js/sdk';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 test('async project agents: real Pi contexts, parent questions, durable receipts, isolated artifacts and headless scheduling', {timeout:120000}, async t=>{
   const directory=await mkdtemp(join(tmpdir(),'zelos-coordination-'));
@@ -15,7 +16,7 @@ test('async project agents: real Pi contexts, parent questions, durable receipts
   const model=createServer(async(req,res)=>{
     try{
       let raw='';for await(const chunk of req)raw+=chunk;
-      const body=JSON.parse(raw);requests.push(body);
+      const body=JSON.parse(raw);if(answerTitleRequest(body,res))return;requests.push(body);
       const text=body.messages.map(message=>typeof message.content==='string'?message.content:JSON.stringify(message.content)).join('\n');
       const tools=body.messages.filter(message=>message.role==='tool');
       const names=body.tools.map(tool=>tool.function.name);

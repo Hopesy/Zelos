@@ -2,8 +2,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { api } from '@/lib/api';
 import { activityItem, mergeActivity, type SubtaskActivityEvent, type SubtaskActivityItem } from '@/lib/subtask-activity';
-import { activeSubtask, subtaskLabel, type Subtask } from '@/lib/subtask-progress';
-import { formatResponseDuration, responseDuration } from '@/lib/response-timing';
+import { subtaskLabel, type Subtask } from '@/lib/subtask-progress';
+import { formatResponseDuration } from '@/lib/response-timing';
+import { subtaskExecutionDuration } from '@/lib/subtask-timing';
 import ActivityLabel from './ActivityLabel.vue';
 const props = defineProps<{ parentId: string; child: Subtask; enabled?: boolean }>();
 const expanded = ref(false), loading = ref(false), error = ref(''), items = ref<SubtaskActivityItem[]>([]);
@@ -11,13 +12,8 @@ let cursor = '0', controller: AbortController | undefined, revision = 0;
 const running = computed(() => props.child.status === 'running' && !props.child.question);
 const now = ref(Date.now());
 let clock: ReturnType<typeof setInterval> | undefined;
-const timing = computed(() => {
-  const startedAt = Date.parse(props.child.created || ''), endedAt = Date.parse(props.child.updated || '');
-  return { status: props.child.status, startedAt: Number.isFinite(startedAt) ? startedAt : undefined,
-    endedAt: !activeSubtask(props.child) && Number.isFinite(endedAt) ? endedAt : undefined };
-});
-const elapsed = computed(() => responseDuration(timing.value, now.value));
-watch(() => props.enabled !== false && activeSubtask(props.child) && timing.value.startedAt !== undefined, ticking => {
+const elapsed = computed(() => subtaskExecutionDuration(props.child.execution_timing, now.value));
+watch(() => props.enabled !== false && props.child.execution_timing?.runningSince != null, ticking => {
   clearInterval(clock); now.value = Date.now();
   if (ticking) clock = setInterval(() => { now.value = Date.now(); }, 1000);
 }, { immediate: true });
@@ -59,10 +55,11 @@ onBeforeUnmount(() => { revision++; controller?.abort(); clearInterval(clock); }
       <code v-if="latest.argsText" class="subtask-current-args" :title="latest.argsText">{{ latest.argsText }}</code>
     </div>
     <div class="subtask-process-actions">
+      <span v-if="child.source_id" class="subtask-duration" :title="child.source_id">原图 {{ child.source_id.slice(7, 15) }} · {{ child.delivery_status === 'verified' ? '交付已校验 · 待人工复核' : '交付待校验' }}</span>
       <button type="button" class="subtask-process-toggle" :aria-expanded="expanded" :aria-controls="`subtask-process-${child.id}`" @click="expanded = !expanded">
         <Icon :name="expanded ? 'ChevronDown' : 'ChevronRight'" :size="12" />{{ expanded ? '收起过程' : '展开过程' }}
       </button>
-      <span v-if="elapsed !== undefined" class="subtask-duration" role="timer" aria-live="off" title="累计用时，包含排队与等待">用时 {{ formatResponseDuration(elapsed) }}</span>
+      <span v-if="elapsed !== undefined" class="subtask-duration" role="timer" aria-live="off" title="累计实际执行时间，不含排队、等待答复或授权，以及中断后的停留时间">执行 {{ formatResponseDuration(elapsed) }}</span>
     </div>
     <div v-if="expanded" :id="`subtask-process-${child.id}`" class="subtask-process">
       <ol aria-label="子任务执行过程">

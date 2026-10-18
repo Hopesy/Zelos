@@ -1,11 +1,14 @@
 import type { ExecutionState } from './agent-types.ts';
 import type { SubtaskActivityEvent } from './subtask-activity.ts';
+import type { SubtaskExecutionTiming } from './subtask-timing.ts';
 export type Subtask = {
   id: string; title: string; status: string; parent_tool_call_id: string;
   created?: string; updated?: string;
+  execution_timing?: SubtaskExecutionTiming;
   error?: string; output?: string; output_truncated?: boolean; permission_mode: string; tokens?: string;
   phase?: string; tools?: number; steps?: ExecutionState['steps']; question?: ExecutionState['question'];
   coordination_id?: string; retry_of?: string; superseded_by?: string;
+  source_id?: string; delivery_status?: string; review_status?: string;
   activity?: SubtaskActivityEvent;
   project_recovery?: { attempt: number; maxAttempts: number; status: string; retryAt?: number };
 };

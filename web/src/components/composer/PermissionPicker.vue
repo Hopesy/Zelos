@@ -75,7 +75,7 @@ function allow() {
         :disabled="disabled"
       >
         <Icon name="ShieldCheck" :size="16" /><span>{{
-          modelValue === "full" ? "完全访问权限" : "默认权限"
+          modelValue === "full" ? "完全访问" : "逐次确认"
         }}</span
         ><Icon name="ChevronDown" :size="11" class="composer-chevron" /></button
     ></PopoverTrigger>
@@ -127,7 +127,7 @@ function allow() {
         </DialogClose>
         <div class="full-access-body">
           <DialogDescription class="full-access-description">
-            开启完全访问后，所有任务将减少确认步骤并直接操作您的电脑，请谨慎操作。包括以下内容：
+            开启后，本对话会直接执行命令和调用已启用的工具。包括以下内容：
           </DialogDescription>
           <ul class="full-access-permissions">
             <li v-for="permission in permissions" :key="permission.title">

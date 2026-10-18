@@ -22,5 +22,11 @@ logs/
 web/.qa/
 **/__pycache__/
 **/*.pyc
+CLAUDE.local.md
+AGENTS.local.md
+.zelos/settings.local.json
+.claude/settings.local.json
+.zelos/mcp.local.json
+.zelos/runtime/
 skills/**/cad_native/bin/
 skills/**/cad_native/obj/

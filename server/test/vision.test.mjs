@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { visionImage } from '../dist/vision.js';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 test('vision sends bounded images and image tool results through the native Pi provider', {timeout:60000}, async t => {
   const dir=await mkdtemp(join(tmpdir(),'zelos-vision-'));
@@ -15,7 +16,7 @@ test('vision sends bounded images and image tool results through the native Pi p
   let vision=true, imagePath='', requests=[];
   const remote=createServer(async(req,res)=>{
     let raw=''; for await (const part of req) raw+=part;
-    const input=JSON.parse(raw); requests.push(input);
+    const input=JSON.parse(raw); if(answerTitleRequest(input,res))return; requests.push(input);
     const calls=input.messages.flatMap(m=>m.tool_calls||[]);
     const name=!calls.length?'view_image':'finish_task';
     const args=name==='view_image'?{path:imagePath}:{outcome:'completed',summary:'图片已实际传入模型',checks:[{label:'图片协议',passed:true,evidence:'输入附件与查看工具均返回了图片内容'}]};

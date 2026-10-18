@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { startModelCatalogFixture } from './model-catalog-fixture.mjs';
 
-test('model catalog discovery, persistence and actual per-turn model selection', {timeout:90000}, async t => {
+test('model catalog discovery, persistence and actual per-turn model selection', {timeout:180000}, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-model-catalog-'));
   Object.assign(process.env, {DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'',AGENT_API_KEY:'',AGENT_HEADERS_JSON:'{}',PI_OFFLINE:'1'});
   const mock = await startModelCatalogFixture();

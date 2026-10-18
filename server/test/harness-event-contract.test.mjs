@@ -52,7 +52,7 @@ test('all installed SDK extension event contracts preserve native handler order,
    if(name==='user_bash')return runner.emitUserBash({type:name,command:'fixture',cwd:root,excludeFromContext:false});
    if(name==='before_provider_headers')return runner.emitBeforeProviderHeaders({'x-seed':'yes'});
    if(name==='before_provider_request')return runner.emitBeforeProviderRequest({seed:true});
-   if(name==='before_agent_start')return runner.emitBeforeAgentStart('seed',undefined,{cwd:root,customPrompt:'fixture'});
+   if(name==='before_agent_start')return runner.emitBeforeAgentStart({messageType:'user',prompt:'seed'},{cwd:root,customPrompt:'fixture'});
    if(name==='cache_warming_decision')return runner.emitCacheWarmingDecision({type:name,action:'warm'});
    if(name==='resources_discover')return runner.emitResourcesDiscover(root,'startup');
    if(name==='turn_end'||name==='agent_before_settle')return runner.emitBoundary({type:name,outcome:'completed'},()=>({contextEntries:[],contextMessages:[],llmMessages:[],pendingMessages:[],canContinue:true}));

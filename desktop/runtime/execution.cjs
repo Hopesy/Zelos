@@ -5,6 +5,7 @@ const { existsSync } = require('node:fs');
 const { randomUUID, createHash } = require('node:crypto');
 const { hostname } = require('node:os');
 const officeManifest = require('./office-runtime.json');
+const { pathToFileURL } = require('node:url');
 
 // Only main-process authenticated fetch and native dialogs enter this module.
 // Neither device credentials nor arbitrary filesystem/command APIs reach Vue.
@@ -264,8 +265,15 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     if (!account || account.id !== meta.deviceId) return null;
     const grant = account.grants.find(grant => grant.id === meta.workspaceId);
     if (!grant) throw Error('本机工作空间授权已撤销');
-    const root = await realpath(grant.root), path = resolve(root, meta.relativePath), rel = relative(root, path);
-    if (root.toLowerCase() !== resolve(grant.root).toLowerCase() || !rel || rel.startsWith('..' + sep) || rel === '..' || resolve(root, rel) !== path || rel.includes(':')) throw Error('文件超出授权目录');
+    let root = await realpath(grant.root), path = resolve(root, meta.relativePath);
+    if(root.toLowerCase() !== resolve(grant.root).toLowerCase())throw Error('授权目录位置已变化');
+    const staged=join(resources,'service'),service=development?.service || (existsSync(join(staged,'dist/executor/runtime-storage.mjs'))?staged:resolve(__dirname,'../../server'));
+    const runtime=await import(pathToFileURL(join(service,development?'src/executor/runtime-storage.mjs':'dist/executor/runtime-storage.mjs')).href);
+    const stateDir=join(dataRoot,'executor',account.id);
+    try{const mapped=await runtime.resolveRuntimePath(stateDir,root,path);if(mapped){path=mapped;root=runtime.runtimeRoot(stateDir,root);}}
+    catch(error){if(error.code==='ENOENT')return null;throw error;}
+    const rel = relative(root, path);
+    if (!rel || rel.startsWith('..' + sep) || rel === '..' || resolve(root, rel) !== path || rel.includes(':')) throw Error('文件超出授权目录');
     let part = root;
     for (const segment of rel.split(sep)) {
       part = join(part, segment);

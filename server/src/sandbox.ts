@@ -16,6 +16,7 @@ import { sandboxIsolation } from './sandbox-policy.mjs';
 import { SandboxBrokerClient } from './sandbox-broker-client.mjs';
 import { managedExecution } from './managed-execution.mjs';
 import type { Readable, Writable } from 'node:stream';
+import {executionContext} from './workspace-execution-settings.js';
 const runtimeHome = createRequire(import.meta.url)('../runtime-home.cjs');
 const exec = promisify(execFile);
 export interface SandboxFile {
@@ -262,7 +263,7 @@ export class SandboxService {
             ); });
         });
         if (signal?.aborted) abort();
-        child.stdin.write(JSON.stringify(config) + "\n");
+        child.stdin.write(JSON.stringify({...config,env:executionContext.getStore()?.settings.env}) + "\n");
       });
     } finally {
       this.active.delete(name);

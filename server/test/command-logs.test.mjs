@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -68,7 +69,8 @@ test('real Pi and Docker preserve complete command logs through API, cancellatio
   const command = 'node -e ' + "'" + code.replaceAll("'", "'\\''") + "'";
   let requests = 0, control, cancelNext = false;
   const model = createServer(async (req, res) => {
-    for await (const _ of req) { /* consume request */ }
+    let raw='';for await(const chunk of req)raw+=chunk;
+    if(answerTitleRequest(JSON.parse(raw),res))return;
     const index = requests++, delta = cancelNext ? { role: 'assistant', tool_calls: [{ index: 0, id: 'cancel_command', type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command: "printf 'CANCEL_TASK_OUTPUT'; sleep 60", timeout: 120 }) } }] }
       : index === 0 ? { role: 'assistant', tool_calls: [{ index: 0, id: 'long_command', type: 'function', function: { name: 'bash', arguments: JSON.stringify({ command, timeout: 120 }) } }] }
       : index === 1 ? { role: 'assistant', tool_calls: [{ index: 0, id: 'verify_command', type: 'function', function: { name: 'finish_task', arguments: JSON.stringify({ outcome: 'completed', summary: '命令执行结束', checks: [{ label: '执行回执', passed: true, evidence: 'workspace_exec 返回 exitCode 0 和输出字节数' }] }) } }] }

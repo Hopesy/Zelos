@@ -3,9 +3,15 @@ import type { Database, Sql } from './database.js';
 import { permissionDigest } from './tool-permissions.js';
 import { subtaskDirectory } from './subtask-workspace.js';
 import { fileColumns } from './file-columns.js';
+import { agentMessageHistory, invalidateAgentQuestions, type AgentMessageQuery } from './agent-message-history.js';
 
 export const coordinationSchema = `
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS coordination_id text;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_sources jsonb;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_delivery jsonb;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_run jsonb;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_relations jsonb;
+CREATE UNIQUE INDEX IF NOT EXISTS task_project_source ON tasks(coordination_id,(subtask_spec->>'sourceId')) WHERE subtask_spec->>'sourceId' IS NOT NULL;
 CREATE INDEX IF NOT EXISTS task_coordination ON tasks(coordination_id,parent_task_id,status);
 CREATE UNIQUE INDEX IF NOT EXISTS task_coordination_retry ON tasks(coordination_id,(subtask_spec->>'retryOf')) WHERE subtask_spec->>'retryOf' IS NOT NULL;
 CREATE TABLE IF NOT EXISTS agent_messages (
@@ -17,6 +23,8 @@ CREATE TABLE IF NOT EXISTS agent_messages (
  digest text NOT NULL, created timestamptz NOT NULL DEFAULT now(), processed_at timestamptz,
  UNIQUE(sender_id,operation_key));
 CREATE INDEX IF NOT EXISTS agent_message_inbox ON agent_messages(recipient_id,created);
+CREATE INDEX IF NOT EXISTS agent_message_thread ON agent_messages(request_id,kind,created,id);
+ALTER TABLE agent_messages ADD COLUMN IF NOT EXISTS invalidated_at timestamptz;
 `;
 
 export type AgentMessageInput = { to: string; kind: 'information' | 'question' | 'answer' | 'progress'; content: string; requestId?: string };
@@ -24,6 +32,11 @@ export type CoordinationHost = {
   list(): Promise<any[]>;
   send(key: string, input: AgentMessageInput): Promise<any>;
   acknowledge(id: string): Promise<any>;
+  messages(query: AgentMessageQuery): ReturnType<typeof agentMessageHistory>;
+  registerSources(input: unknown, signal: AbortSignal): Promise<import('./project-sources.js').ProjectSourceManifest>;
+  verifyDelivery(input: unknown, signal: AbortSignal): Promise<unknown>;
+  recordRelations(input:unknown,signal:AbortSignal):Promise<unknown>;
+  projectState(input:unknown):Promise<unknown>;
 };
 
 /** Messages and input outbox entries commit together. JSONL/input_delivered
@@ -31,16 +44,23 @@ export type CoordinationHost = {
 export class AgentCoordination {
   constructor(private db: Database) {}
 
+  messages(owner: string, taskId: string, query: AgentMessageQuery = {}) {
+    return agentMessageHistory(this.db, owner, taskId, query);
+  }
+
   async list(parentId: string) {
     const rows = await this.db.rows(`SELECT id,title,status,error,coordination_id,subtask_spec,
-      right(output,2000) AS output,length(output)>2000 AS output_truncated,agent_state->>'phase' AS phase,agent_state->'checks' AS checks,agent_state->'question' AS question,agent_state->'projectRecovery' AS project_recovery,
+      right(output,2000) AS output,length(output)>2000 AS output_truncated,project_delivery,agent_state->>'phase' AS phase,agent_state->'checks' AS checks,agent_state->'question' AS question,agent_state->'projectRecovery' AS project_recovery,
       (SELECT r.id FROM tasks r WHERE r.coordination_id=tasks.coordination_id AND r.subtask_spec->>'retryOf'=tasks.id) AS superseded_by,
       (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'sha256',f.content_hash,'version',f.version)), '[]'::jsonb)
         FROM files f WHERE f.task_id=tasks.id AND f.kind='artifact') AS files
       FROM tasks WHERE parent_task_id=$1 AND coordination_id=(SELECT coordination_id FROM tasks WHERE id=$1)
       ORDER BY created,subtask_index`, [parentId]);
-    return rows.map(({ subtask_spec, ...row }) => ({ ...row,
-      ...(subtask_spec?.workspace === 'isolated' ? { directory: subtaskDirectory(row.id), inputFiles: subtask_spec.inputFiles || [], inputFileIds: subtask_spec.inputFileIds || [], retryOf:subtask_spec.retryOf } : {}) }));
+    return rows.map(({ subtask_spec, project_delivery,files, ...row }) => ({ ...row,
+      files:files.slice(0,20),fileTotal:files.length,
+      ...(project_delivery?{delivery:{status:project_delivery.deliveryStatus,reviewStatus:project_delivery.reviewStatus,resultSha256:project_delivery.resultSha256,fileTotal:project_delivery.files?.length}}:{}),
+      sourceId: subtask_spec?.sourceId,
+      ...(subtask_spec?.workspace === 'isolated' ? { directory: subtaskDirectory(row.id,subtask_spec), inputFiles: subtask_spec.inputFiles || [], inputFileIds: subtask_spec.inputFileIds || [], retryOf:subtask_spec.retryOf } : {}) }));
   }
 
   private async enqueue(tx: Sql, sender: any, recipient: any, key: string, kind: string, content: string, requestId?: string) {
@@ -62,7 +82,7 @@ export class AgentCoordination {
         options: { triggerTurn: !passive, deliverAs: passive ? 'nextTurn' : 'followUp' } } }), sender.id, JSON.stringify(payload)]);
     if (!passive && recipient.status === 'waiting' && recipient.agent_state?.phase === 'coordinating' && !recipient.stop_requested_at) {
       await tx.query(`UPDATE tasks SET status='queued',error=NULL,agent_state=agent_state || '{"resume":true,"backgroundInput":true}'::jsonb,updated=now() WHERE id=$1`, [recipient.id]);
-      await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state',$2)", [recipient.id, JSON.stringify({ status: 'queued', source: 'coordination' })]);
+      await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state',$2)", [recipient.id, JSON.stringify({ status: 'queued', source: 'coordination',messageId:id,wakeReason:kind==='question'?'子任务提出问题':kind==='answer'?'主任务答复问题':['delivery','failure'].includes(kind)?'子任务提交结果':'收到协作消息' })]);
     }
     return { messageId: id, persisted: true, processed: false };
   }
@@ -77,13 +97,20 @@ export class AgentCoordination {
       if (!sender?.coordination_id || !recipient || sender.coordination_id !== recipient.coordination_id ||
         !(sender.parent_task_id === recipient.id || recipient.parent_task_id === sender.id)) throw Error('只能向本项目执行中的直属主/子任务发送消息');
       const old = (await tx.query('SELECT id FROM agent_messages WHERE sender_id=$1 AND operation_key=$2', [senderId, key])).rows[0];
-      if (!old && (sender.status !== 'running' || sender.stop_requested_at || recipient.stop_requested_at || !['queued','running','waiting'].includes(recipient.status)))
-        throw Error('目标已结束或停止，消息不会重新打开任务；补跑请创建新的子任务');
-      if (input.kind === 'question' && sender.parent_task_id !== recipient.id) throw Error('question 只用于子任务向主任务请求业务澄清');
+      if (old) return this.enqueue(tx, sender, recipient, key, input.kind, input.content, input.requestId);
       if (input.kind === 'answer') {
-        const request = (await tx.query("SELECT id FROM agent_messages WHERE id=$1 AND sender_id=$2 AND recipient_id=$3 AND kind='question' AND coordination_id=$4", [input.requestId, recipient.id, sender.id, sender.coordination_id])).rows[0];
+        const request = (await tx.query("SELECT id,invalidated_at FROM agent_messages WHERE id=$1 AND sender_id=$2 AND recipient_id=$3 AND kind='question' AND coordination_id=$4", [input.requestId, recipient.id, sender.id, sender.coordination_id])).rows[0];
         if (!request) throw Error('答复必须关联本子任务发出的 question 消息');
-      }
+        const answer = (await tx.query("SELECT id,content,processed_at FROM agent_messages WHERE request_id=$1 AND kind='answer' ORDER BY created,id LIMIT 1", [request.id])).rows[0];
+        if (answer) {
+          if (answer.content !== input.content) throw Error('该问题已有不同答复；请发送补充 information 消息或提出新问题');
+          return { messageId: answer.id, persisted: true, duplicate: true, processed: !!answer.processed_at };
+        }
+        if (request.invalidated_at) throw Error('该问题已失效；恢复后请等待子任务提出新问题');
+      } else if (input.requestId) throw Error('只有 answer 可以关联 requestId');
+      if (!old && (sender.status !== 'running' || sender.stop_requested_at || recipient.stop_requested_at || !['queued','running','waiting'].includes(recipient.status)))
+        throw Error('目标已结束或停止，消息不会重新打开任务；请由主任务用 retryOf 继续原子任务');
+      if (input.kind === 'question' && sender.parent_task_id !== recipient.id) throw Error('question 只用于子任务向主任务请求业务澄清');
       return this.enqueue(tx, sender, recipient, key, input.kind, input.content, input.requestId);
     });
   }
@@ -101,17 +128,18 @@ export class AgentCoordination {
     if (!child.parent_task_id || !child.coordination_id || !['completed','failed','blocked','cancelled','interrupted'].includes(status)) return;
     const parent = (await tx.query('SELECT * FROM tasks WHERE id=$1 AND coordination_id=$2', [child.parent_task_id, child.coordination_id])).rows[0];
     if (!parent || parent.stop_requested_at || !['queued','running','waiting','interrupted'].includes(parent.status)) return;
-    const current = (await tx.query('SELECT output,error,agent_state,status FROM tasks WHERE id=$1', [child.id])).rows[0];
-    if(current?.status!==status)return;
+    const current = (await tx.query('SELECT output,error,agent_state,status,execution_epoch FROM tasks WHERE id=$1', [child.id])).rows[0];
+    if(current?.status!==status||current.execution_epoch!==child.execution_epoch)return;
+    await invalidateAgentQuestions(tx, child.id);
     const artifacts = (await tx.query(`SELECT ${fileColumns} FROM files WHERE task_id=$1 AND kind='artifact' ORDER BY created,version`, [child.id])).rows;
     const files = artifacts.slice(0,100).map(({id,name,content_hash,version}) => ({id,name,content_hash,version}));
     const delivery = await this.enqueue(tx, child, parent, key, status === 'completed' ? 'delivery' : 'failure', JSON.stringify({
       taskId: child.id, title: child.title, status, summary: current?.output?.slice(-2000), error: current?.error,
-      checks: current?.agent_state?.checks || [], files, directory: subtaskDirectory(child.id),
-      notice: '执行状态不是业务验收。核对原图覆盖、verify_delivery 和成果版本后汇总。' }));
+      checks: current?.agent_state?.checks || [], files, directory: subtaskDirectory(child.id,child.subtask_spec),
+      notice: '执行状态不是业务验收。登记原图的项目须逐图调用 verify_project_delivery，再核对覆盖与成果版本后汇总。' }));
     // Keep the parent overview current without claiming the child's files as
     // the coordinator's final delivery or changing the reader's selected tab.
-    if (status === 'completed' && !delivery.duplicate && artifacts.length)
+    if (status === 'completed' && !delivery.duplicate && artifacts.length && !parent.project_sources)
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask_artifacts',$2)", [parent.id, JSON.stringify({ taskId: child.id, files: artifacts.map(file => ({...file, task_title: child.title})) })]);
   }
 

@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>项目交付测试</title>
+<style>body{font:13px system-ui;margin:0;padding:20px;background:#fafafa;--wb-text:#202735;--wb-tertiary:#667085;--wb-brand:#215dca;--wb-line:#d9dfe8}#app{max-width:650px;margin:auto;background:white;padding:20px}button,input{font:inherit}button{background:white;cursor:pointer}</style>
+<div id="app"></div><script type="module">
+import {createApp,h,ref} from 'vue';import {createRouter,createMemoryHistory} from 'vue-router';
+import ProjectDeliveryPanel from '/src/components/ProjectDeliveryPanel.vue';
+const ids=['a','b','c'].map(letter=>'sha256:'+letter.repeat(64));
+const entries=ids.map((sourceId,i)=>({sourceId,sha256:sourceId.slice(7),bytes:123,disposition:'process',taskId:'child-'+i,executionStatus:i===2?'failed':'completed',deliveryStatus:i===2?'unverified':'verified',references:[{path:['控制柜/原图.pdf','备用柜/原图.pdf','失败图纸.pdf'][i]}],...(i===0?{reusedFromTaskId:'earlier-project'}:{}),...(i===2?{error:'待补充转换页'}:{delivery:{scope:{kind:'pdf',pageCount:3},files:[{id:'file-'+i,path:'delivery/terminal-result.json',version:2,bytes:100,sha256:'d'.repeat(64)}]}})}));
+window.rerunCalls=[];window.fetch=async(url,options={})=>{
+ if(url.includes('project-delivery'))return Response.json({taskId:'parent',status:'failed',sources:{revision:1},entries,summary:{version:3}});
+ if(url.includes('agent-messages')){const old=url.includes('before=');return Response.json({messages:[{id:old?'old-question':'recent-question',sender_id:'child-1',content:old?'较早的未答问题':'确认端子定义',question_status:'awaiting_answer',created:'2026-10-17T01:00:00Z',injected_at:'2026-10-17T01:00:01Z',wake_reason:'子任务提出问题'}],total:2,nextCursor:old?null:'recent-question'});}
+ if(url.includes('project-runs')){window.rerunCalls.push(JSON.parse(options.body));if(window.rerunCalls.length===1)throw Error('response lost');return Response.json({id:'new-project'});}
+ throw Error('Unexpected fixture request: '+url);
+};
+const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{render:()=>null}}]});
+window.routePath=()=>router.currentRoute.value.path;
+const revision=ref('1');window.refreshPanel=()=>{revision.value=String(Number(revision.value)+1);};
+createApp({setup:()=>()=>h(ProjectDeliveryPanel,{taskId:'parent',enabled:true,running:false,revision:revision.value})}).use(router).mount('#app');
+</script></html>

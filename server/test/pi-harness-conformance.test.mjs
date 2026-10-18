@@ -131,7 +131,7 @@ try {
   const eventStream=message=>({async *[Symbol.asyncIterator](){yield{type:'done',reason:message.stopReason,message};},result:async()=>message});
   bridged.agent.streamFunction=()=>{requests++;return eventStream({role:'assistant',content:[{type:'toolCall',id:'structured',name:'audit_finish',arguments:{}}],api:'openai-completions',provider:'zelos',model:'audit-fixture',stopReason:'toolUse',timestamp:Date.now(),usage});};
   await bridged.prompt('Return the final result through a tool');
-  const execution=new AgentExecution({rows:async()=>[],one:async()=>undefined,query:async()=>({})},{id:'audit',owner_id:'audit',permission_mode:'full'},agentPolicy({}),async()=>{},()=>{});
+  const execution=new AgentExecution({rows:async()=>[],one:async()=>undefined,query:async()=>({rows:[]})},{id:'audit',owner_id:'audit',permission_mode:'full'},agentPolicy({}),async()=>{},()=>{});
   const finalTool=execution.wrap(bridged.getToolDefinition('audit_finish'),false,true,false);
   await finalTool.execute('structured',{},undefined,undefined,bridged.extensionRunner.createToolContext('structured'));
   const completion=await execution.finish(false);

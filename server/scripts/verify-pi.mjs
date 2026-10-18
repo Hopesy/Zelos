@@ -10,6 +10,16 @@ export async function verifyPi(service,{installed=true,reference}={}){
  if(!/^\d+\.\d+\.\d+$/.test(version)||reference&&version!==reference)throw Error(`Pi SDK 版本不一致：${service} (${version} / ${reference})`);
  for(const [name,pinned]of declared){if(pinned!==version||lock.packages?.['node_modules/'+name]?.version!==pinned||lock.packages?.['']?.dependencies?.[name]!==pinned)throw Error(`Pi SDK 未统一锁定：${name}`);}
  for(const [path,entry]of Object.entries(lock.packages||{}))if(/node_modules\/@earendil-works\/(?:chord|pi-(?:ai|agent-core|coding-agent|mcp|codemode|tui|telemetry))$/.test(path)&&entry.version!==version)throw Error(`Pi SDK 存在不同版本副本：${path}@${entry.version}`);
+ const piCodeVersion=manifest.dependencies['pi-code'];
+ if(piCodeVersion){
+  for(const name of ['pi-code','jiti']){const pinned=manifest.dependencies[name];if(!/^\d+\.\d+\.\d+$/.test(pinned)||lock.packages?.['node_modules/'+name]?.version!==pinned||lock.packages?.['']?.dependencies?.[name]!==pinned)throw Error(`Hook 适配依赖未锁定：${name}`);}
+  if(installed){
+   for(const name of ['pi-code','jiti'])if((await read('node_modules/'+name+'/package.json')).version!==manifest.dependencies[name])throw Error(`Hook 适配依赖版本不一致：${name}`);
+   const {createJiti}=await import(pathToFileURL(resolve(service,'node_modules/jiti/lib/jiti.mjs')).href),jiti=createJiti(pathToFileURL(resolve(service,'package.json')).href,{interopDefault:false});
+   const contracts={'hooks/matcher.ts':['matchingCommands','passesIfFilter'],'hooks/decisions.ts':['tryParseJson','jsonBlockVerdict'],'hooks/runners.ts':['runPromptHook','runAgentHook'],'internal/agent-run.ts':['setAgentRunner']};
+   for(const [path,names]of Object.entries(contracts)){const module=await jiti.import('pi-code/extensions/'+path);for(const name of names)if(typeof module[name]!=='function')throw Error(`pi-code Hook 接口已变化：${path}:${name}`);}
+  }
+ }
  const adapters={'core/extensions/loader.js':['loadExtensions'],'core/http-dispatcher.js':['configureHttpDispatcher'],'core/output-guard.js':['takeOverStdout'],'core/prompt-templates.js':['loadPromptTemplates','expandPromptTemplate'],
   'core/cache-stats.js':['computeCacheWaste','detectCacheMiss'],'core/mcp-servers.js':['getMcpToolExposure','validateMcpServerConfig'],
   'core/compaction/compaction.js':['prepareCompaction','estimateProjectedContextTokens'],'core/tools/path-utils.js':['resolveToCwd'],
@@ -31,7 +41,7 @@ export async function verifyPi(service,{installed=true,reference}={}){
   for(const name of ['register','unregister','list'])if(typeof runtime.mcpServers[name]!=='function')throw Error(`Pi MCP 注册接口已变化：${name}`);
   runtime.invalidate();
  }
- return {version,packages:declared.map(([name])=>name),internalAdapters:files};
+ return {version,...(piCodeVersion?{piCodeVersion}:{}),packages:declared.map(([name])=>name),internalAdapters:files};
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const service=process.argv[2]?resolve(process.argv[2]):resolve(dirname(fileURLToPath(import.meta.url)),'..');

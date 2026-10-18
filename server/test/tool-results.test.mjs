@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createCanvas } from '@napi-rs/canvas';
 import { Type } from 'typebox';
 import { prepareToolResult } from '../dist/tool-results.js';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 test('portable tool results preserve order and all JSON fields, remove credentials, and separate binaries', () => {
   const result = { content: [
@@ -36,7 +37,8 @@ test('actual Pi tool results survive pagination, restart and access checks witho
   ];
   let calls = 0, control;
   const model = createServer(async (req, res) => {
-    for await (const _ of req) { /* consume provider request */ }
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    if (answerTitleRequest(JSON.parse(raw), res)) return;
     const index = calls++, delta = index < values.length ? { role: 'assistant', tool_calls: [{ index: 0, id: 'result_' + index, type: 'function', function: { name: 'fetch_content', arguments: JSON.stringify({ mode: index }) } }] } : { role: 'assistant', content: '已核对工具返回的图片、文本和错误。' };
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`);

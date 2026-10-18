@@ -8,6 +8,8 @@ server/data
 **/.encryption-key
 **/*.log
 **/qa
+**/.qa
+.zelos
 **/.qa-runtime.json
 workbuddy-design-audit
 .git

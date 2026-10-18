@@ -111,7 +111,7 @@ const activeSelection = computed(() => chosenScene.value ? { id: chosenScene.val
 watch(() => [props.sceneSelection, props.taskId, zelos.accountEpoch, zelos.composerDraftKey], () => { chosenScene.value = undefined; });
 function clearScene() { chosenScene.value = undefined; emit('clearScene'); }
 const modeScope = (taskId = props.taskId) => `${zelos.user?.id || 'guest'}:${taskId || (props.cloudOnly ? 'cloud-new' : 'new')}`;
-const { permission, executionPermission, planning, toggle: togglePlan, remember: rememberPlanPermission } = usePlanMode(() => modeScope(), () => props.permissionMode);
+const { permission, explicit: permissionExplicit, executionPermission, planning, toggle: togglePlan, remember: rememberPlanPermission } = usePlanMode(() => modeScope(), () => props.permissionMode);
 const inputPlaceholder = computed(() => planning.value ? '描述需求，先分析并制定方案' : props.placeholder);
 function togglePlanning() {
   if (busy.value || completionBusy.value || props.running || props.stopping || props.disabled) return;
@@ -232,7 +232,8 @@ watch(
       prompt.value = "";
       attachmentIds.value = [];
       pickerOpen.value = false;
-      permission.value = "default";
+      permission.value = "full";
+      permissionExplicit.value=false;
     }
   },
 );
@@ -354,7 +355,7 @@ async function performSend(inputMode: 'steer' | 'followUp', epoch: number) {
           resourceChoices,
           workspaceId: workspaceId.value || undefined,
           ...(props.cloudOnly ? { executionTarget: 'cloud' as const } : {}),
-          permissionMode: permission.value,
+          permissionMode: permissionExplicit.value ? permission.value : undefined,
           model: selectedModel.value || undefined,
           thinkingLevel: selectedThinking.value || zelos.modelConfig.options.thinkingLevel,
           ...(activeSelection.value ? { scene: activeSelection.value } : {}),

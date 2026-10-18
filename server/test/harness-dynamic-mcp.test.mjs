@@ -8,11 +8,12 @@ import {createServer} from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
 import {PluginProcess} from '../dist/plugin-process.js';
 import {respond} from './mcp-fixture.mjs';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 test('plugin MCP registration reaches the real Pi loop, uses owner-scoped encrypted connections, and unregisters immediately',{timeout:70000},async()=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-dynamic-mcp-')),requests=[],calls=[];let authorization;
  const mcp=createServer(async(req,res)=>{if(req.method!=='POST'){res.writeHead(405);res.end();return;}let raw='';for await(const data of req)raw+=data;const input=JSON.parse(raw);calls.push(input);authorization=req.headers.authorization;const result=await respond(input);res.writeHead(result?200:202,{'content-type':'application/json'});res.end(result?JSON.stringify(result):'');});
- const remote=createServer(async(req,res)=>{let raw='';for await(const data of req)raw+=data;const body=JSON.parse(raw);requests.push(body);const count=body.messages.flatMap(message=>message.tool_calls||[]).length;
+ const remote=createServer(async(req,res)=>{let raw='';for await(const data of req)raw+=data;const body=JSON.parse(raw);if(answerTitleRequest(body,res))return;requests.push(body);const count=body.messages.flatMap(message=>message.tool_calls||[]).length;
   const steps=[['mcp__dynamic_fixture__echo',{text:'DYNAMIC_RESULT'}],['dynamic_drop',{}],['finish_task',{outcome:'completed',summary:'Dynamic service used and removed',checks:[{label:'MCP receipt',passed:true,evidence:'DYNAMIC_RESULT and DYNAMIC_REMOVED'}]}]],step=steps[count];
   const delta=step?{role:'assistant',tool_calls:[{index:0,id:'dynamic-'+count,type:'function',function:{name:step[0],arguments:JSON.stringify(step[1])}}]}:{role:'assistant',content:'DYNAMIC_DONE'};
   res.writeHead(200,{'content-type':'text/event-stream'});res.end('data: '+JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta,finish_reason:step?'tool_calls':'stop'}]})+'\n\ndata: [DONE]\n\n');});

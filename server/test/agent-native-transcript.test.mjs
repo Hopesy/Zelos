@@ -74,13 +74,14 @@ test('response and summary usage recover once with original prices and dates; le
   ledger.begin(manager,{model:'fixture',provider:'openai-completions',pricing});
   const id=manager.appendMessage(assistant('Persisted before database acknowledgement',{zelosBilling:{taskId:'task',pricing}}));
   manager.appendUsage('compaction','zelos','fixture',usage,JSON.stringify({pricing}));
+  manager.appendUsage('workspace-hook','zelos','fixture',usage,JSON.stringify({pricing}));
   manager.appendCustomEntry('zelos:usage-pricing',{owner:'someone',task:'other',model:'fixture',provider:'openai-completions',version:2});
   manager.appendMessage(assistant('Foreign history'));
   await ledger.recover(manager);await ledger.recover(manager);
-  assert.equal(recorded.size,2);
+  assert.equal(recorded.size,3);
   assert.deepEqual(recorded.get(`native:task:${id}`).options.pricing,pricing);
   assert.equal(recorded.get(`native:task:${id}`).options.created,manager.getEntry(id).timestamp);
-  assert.deepEqual([...recorded.values()].map(row=>row.options.purpose),['response','compaction']);
+  assert.deepEqual([...recorded.values()].map(row=>row.options.purpose),['response','compaction','workspace-hook']);
 });
 
 test('custom and compacted inputs keep their native entry receipt; summaries defer new queue input',async()=>{

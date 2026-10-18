@@ -27,13 +27,15 @@ export async function runLocalJob(devices: DeviceExecution, files: FilesService,
     if (request.inputPath || source?.device_id) {
       const info = source ? { path: source.relative_path, hash: source.content_hash, name: source.name }
         : await invoke("source-snapshot", "snapshot_file", { path: request.inputPath });
-      input = `.zelos/inputs/jobs/${job.id}/input${extname(info.name).toLowerCase()}`;
-      await invoke("stage-input", "stage_file", { source: info.path, hash: info.hash, path: input });
+      input = `.zelos/runtime/inputs/jobs/${job.id}/input${extname(info.name).toLowerCase()}`;
+      const staged=await invoke("stage-input", "stage_file", { source: info.path, hash: info.hash, path: input });
+      input=staged.absolutePath||input;
     } else {
       const bytes = await files.bytes(job.owner_id, source.id);
       if (bytes.length > 20 * 1024 * 1024) throw new BadRequestException("输入文件不能超过 20 MB");
-      input = `.zelos/inputs/jobs/${job.id}/input${extname(source.name).toLowerCase()}`;
-      await invoke("stage-input", "import_file", { path: input, hash: hash(bytes), base64: bytes.toString("base64") });
+      input = `.zelos/runtime/inputs/jobs/${job.id}/input${extname(source.name).toLowerCase()}`;
+      const staged=await invoke("stage-input", "import_file", { path: input, hash: hash(bytes), base64: bytes.toString("base64") });
+      input=staged.absolutePath||input;
     }
   }
   let result: any, text = "", warnings: string[] = [];
@@ -60,14 +62,14 @@ export async function runLocalJob(devices: DeviceExecution, files: FilesService,
   } else if (job.kind === "code") {
     const windows = target.platform === "win32";
     const suffix = request.language === "python" ? "py" : request.language === "javascript" ? "js" : windows ? "ps1" : "sh";
-    const script = `.zelos/inputs/jobs/${job.id}/script.${suffix}`;
+    const script = `.zelos/runtime/inputs/jobs/${job.id}/script.${suffix}`;
     const bytes = Buffer.from((windows && suffix === "ps1" ? "\uFEFF$ErrorActionPreference = 'Stop'\n" : "") + request.prompt, "utf8");
-    await invoke("code-input", "import_file", { path: script, hash: hash(bytes), base64: bytes.toString("base64") });
+    const staged=await invoke("code-input", "import_file", { path: script, hash: hash(bytes), base64: bytes.toString("base64") });
     const executable = request.language === "python" ? (windows ? "python" : "python3") : request.language === "javascript" ? "node" : windows ? "powershell.exe -NoProfile -File" : "bash";
     const quote = (value: string) => "'" + value.replaceAll("'", windows ? "''" : "'\\''") + "'";
     const command = windows
-      ? `New-Item -ItemType Directory -Force -Path '${outputDir}' | Out-Null; $env:ZELOS_INPUT = ${quote(input || "")}; $env:ZELOS_OUTPUT_DIR = '${outputDir}'; & ${executable} '${script}'; exit $LASTEXITCODE`
-      : `mkdir -p '${outputDir}' && ZELOS_INPUT=${quote(input || "")} ZELOS_OUTPUT_DIR='${outputDir}' ${executable} '${script}'`;
+      ? `New-Item -ItemType Directory -Force -Path '${outputDir}' | Out-Null; $env:ZELOS_INPUT = ${quote(input || "")}; $env:ZELOS_OUTPUT_DIR = '${outputDir}'; & ${executable} ${quote(staged.absolutePath||script)}; exit $LASTEXITCODE`
+      : `mkdir -p '${outputDir}' && ZELOS_INPUT=${quote(input || "")} ZELOS_OUTPUT_DIR='${outputDir}' ${executable} ${quote(staged.absolutePath||script)}`;
     const execution = await invoke("code-execute", windows ? "powershell" : "bash", { command });
     if (execution.isError) throw new DeviceExecutionError(outputText(execution), "EXECUTION_UNCERTAIN");
     text = outputText(execution);

@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { userCommand } from '../dist/agent-user-command.js';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 test('direct command syntax preserves multiline input and distinguishes !! from ordinary prose', () => {
   assert.deepEqual(userCommand('! echo 1\necho 2'), { command:'echo 1\necho 2', excludeFromContext:false });
@@ -19,7 +20,7 @@ test('direct command syntax preserves multiline input and distinguishes !! from 
 test('direct commands use real local/cloud execution, inline permission and native context exclusion', {timeout:180000}, async t => {
   const directory=await mkdtemp(join(tmpdir(),'zelos-user-command-')), root=join(directory,'workspace');await mkdir(root);
   const requests=[];
-  const model=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;requests.push(JSON.parse(raw));
+  const model=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;const body=JSON.parse(raw);if(answerTitleRequest(body,res))return;requests.push(body);
     res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',content:'已收到后续问题。'},finish_reason:'stop'}]})}\n\ndata: [DONE]\n\n`);});
   await new Promise(done=>model.listen(0,'127.0.0.1',done));
   Object.assign(process.env,{DATA_DIR:join(directory,'data'),DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'command-model-secret',AGENT_BASE_URL:`http://127.0.0.1:${model.address().port}/v1`,...(process.env.USER_COMMAND_DOCKER?{SANDBOX_IMAGE:process.env.USER_COMMAND_DOCKER}:{})});

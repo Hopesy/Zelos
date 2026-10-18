@@ -35,7 +35,7 @@ function connect() {
   const url = new URL("/api/devices/connect", settings.origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   framing=false;const receiver=new WireReceiver();
-  const current = socket = new WebSocket(url, { headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
+  const current = socket = new WebSocket(url, { headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1','X-Zelos-Workspace-Layout':'3','X-Zelos-Execution-Settings':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
   let connectionError = '';
   current.on("error", (error: Error & {code?: string}) => {
     if (closing) return;

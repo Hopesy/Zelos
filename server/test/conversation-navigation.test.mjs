@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -13,7 +14,7 @@ test('native in-place navigation preserves branches, projects history, cancels a
   const directory = await mkdtemp(join(tmpdir(), 'zelos-navigation-')), requests = [];
   let holdSummary = false, releaseSummary, summaryEntered = false, retrySummary = 0;
   const remote = createServer(async (req, res) => {
-    let raw = ''; for await (const bytes of req) raw += bytes; const input = JSON.parse(raw); requests.push(input);
+    let raw = ''; for await (const bytes of req) raw += bytes; const input = JSON.parse(raw);if(answerTitleRequest(input,res))return;requests.push(input);
     const messages = dialogueMessages(input.messages), userIndex = messages.findLastIndex(message => message.role === 'user');
     const prompt = typeof messages[userIndex]?.content === 'string' ? messages[userIndex].content : (messages[userIndex]?.content || []).filter(part => part.type === 'text').map(part => part.text).join('\n');
     const marker = /^NAV_[A-Z_]+$/m.exec(prompt || '')?.[0];

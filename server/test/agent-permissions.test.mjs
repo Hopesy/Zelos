@@ -65,7 +65,7 @@ test('actual Pi continues the original permitted call and preserves durable appr
     const other = await api('POST', '/auth/register', { email: 'live-permission-other@test.example', name: 'Other', password: randomUUID() });
     const begin = async name => {
       mode = name; requests = []; effects = [];
-      const result = await api('POST', '/tasks', { prompt: name }, owner.cookie);
+      const result = await api('POST', '/tasks', { prompt: name, permissionMode:'default' }, owner.cookie);
       assert.equal(result.status, 201);
       const task = await waitFor(result.data.id, row => row.agent_state?.question?.kind === 'permission');
       assert.equal(task.status, 'running'); assert.equal(requests.length, 2); assert.equal(effects.length, 0);
@@ -73,6 +73,33 @@ test('actual Pi continues the original permitted call and preserves durable appr
     };
     const answer = (task, value, cookie = owner.cookie) => api('POST', `/tasks/${task.id}/answer`, { questionId: task.agent_state.question.id, answer: value }, cookie);
     const settled = task => waitFor(task.id, row => !['running', 'queued'].includes(row.status));
+    await t.test('workspace permission default and MCP allow rule apply through the real Pi run',async()=>{
+      const {AgentResources}=await import('../dist/agent-resources.js');const resources=app.get(AgentResources),snapshot=resources.snapshot.bind(resources);
+      resources.snapshot=async(...args)=>{const value=await snapshot(...args);return {...value,executionSettings:{env:{},hooks:[],invalid:false,permissions:{defaultMode:'default',allow:['mcp__z_fixture__action']}}};};
+      try{
+        mode='allow';requests=[];effects=[];const result=await api('POST','/tasks',{prompt:'configured default'},owner.cookie);
+        const task=await settled(result.data);assert.equal(task.permission_mode,'default');assert.equal(task.status,'completed',task.error);assert.equal(effects.length,1);
+        assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='question'",[task.id])).length,0);
+      }finally{resources.snapshot=snapshot;}
+    });
+    await t.test('UserPromptSubmit hook denial prevents a provider request instead of being swallowed by Pi',async()=>{
+      const {AgentResources}=await import('../dist/agent-resources.js'),{WorkspacesService}=await import('../dist/workspaces.js');
+      const resources=app.get(AgentResources),snapshot=resources.snapshot.bind(resources),spaces=app.get(WorkspacesService),run=spaces.run.bind(spaces);
+      resources.snapshot=async(...args)=>{const value=await snapshot(...args);return {...value,executionSettings:{env:{},invalid:false,permissions:{},hooks:[{type:'command',event:'UserPromptSubmit',command:'fixture',source:'.claude/settings.json'}]}};};
+      spaces.run=async(_task,config)=>{assert.match(config.code,/hook_event_name.*UserPromptSubmit/);return {result:{exitCode:0,stdout:JSON.stringify({exitCode:2,stdout:'',stderr:'fixture input blocked'})},files:[]};};
+      try{
+        mode='allow';requests=[];effects=[];const result=await api('POST','/tasks',{prompt:'blocked input'},owner.cookie);const task=await settled(result.data);
+        assert.equal(task.status,'failed');assert.match(task.error,/input blocked/);assert.equal(requests.length,0);assert.equal(effects.length,0);
+      }finally{resources.snapshot=snapshot;spaces.run=run;}
+    });
+    await t.test('new task API defaults to full and runs the tool without a permission question',async()=>{
+      mode='allow';requests=[];effects=[];
+      const result=await api('POST','/tasks',{prompt:'default full access'},owner.cookie);
+      assert.equal(result.status,201);
+      const task=await settled(result.data);
+      assert.equal(task.permission_mode,'full');assert.equal(task.status,'completed',task.error);assert.equal(effects.length,1);
+      assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='question'",[task.id])).length,0);
+    });
     await t.test('approval resumes the same run and call, without another model turn to request the effect', async () => {
       const task = await begin('allow'), runId = task.agent_state.runId;
       assert.equal((await answer(task, '允许本次操作', other.cookie)).status, 404);

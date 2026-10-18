@@ -53,6 +53,10 @@ test('native extension prompts persist, resume, expire and bind to the current r
   try {
     const owner = await api('POST', '/auth/register', { email: 'extension@test.example', name: 'Owner', password: randomUUID() });
     const other = await api('POST', '/auth/register', { email: 'extension-other@test.example', name: 'Other', password: randomUUID() });
+    // This fixture specifically exercises an empty MCP catalog. Default PDF/CAD
+    // connectors have their own integration tests.
+    await db.query("UPDATE users SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{documentConnectors}','1'::jsonb) WHERE id=$1",[owner.data.id]);
+    await db.query('UPDATE mcp_servers SET enabled=false WHERE owner_id=$1',[owner.data.id]);
     const start = async (callback, prompt = '检查插件交互') => {
       handler = callback; requests = [];
       const created = await api('POST', '/tasks', { prompt }, owner.cookie); assert.equal(created.status, 201); return created.data.id;
@@ -93,7 +97,7 @@ test('native extension prompts persist, resume, expire and bind to the current r
       assert.ok(!JSON.stringify(history).includes('\\u001b'));
       assert.equal(requests.length, 1);
       assert.ok(requests[0].tools.some(tool => tool.function.name === 'read'), 'cloud file tools use the native definitions');
-      assert.ok(!requests[0].tools.some(tool => ['mcp_call', 'mcp_list', 'mcp_describe', 'tool_search'].includes(tool.function.name)), 'empty MCP catalogs stay inactive');
+      assert.ok(!requests[0].tools.some(tool => ['mcp_call', 'mcp_list', 'mcp_describe', 'tool_search'].includes(tool.function.name)), 'empty MCP catalogs stay inactive: '+JSON.stringify(requests[0].tools.map(tool=>tool.function.name)));
 
       const session = agent.runtimes.entries.get(id)?.session, firstRun = done.agent_state.runId;
       handler = async ui => { returned.push(await ui.input('继续输入', '新一轮提示')); ui.notify('新一轮已收到'); };
@@ -129,7 +133,8 @@ test('native extension prompts persist, resume, expire and bind to the current r
     await t.test('native MCP command displays a persistent message without a model turn', async () => {
       const id = await start(async () => {}, '/mcp');
       const done = await wait(id); assert.equal(done.status, 'completed', done.error); assert.equal(requests.length, 0);
-      assert.ok((await events(id)).some(e => e.type === 'message_frame' && e.data.role === 'custom' && e.data.customType === 'zelos-plugins' && e.data.final && e.data.blocks.some(block=>block.type==='text'&&block.text.includes('还没有启用'))));
+      const frames=(await events(id)).filter(e=>e.type==='message_frame');
+      assert.ok(frames.some(e => e.data.role === 'custom' && e.data.customType === 'zelos-plugins' && e.data.final && e.data.blocks.some(block=>block.type==='text'&&block.text.includes('还没有启用'))),JSON.stringify(frames));
     });
     await t.test('dynamic commands, idle provider/editor and fresh warm bindings use native dispatch without model calls', async () => {
       const id = await start(async () => {}); await wait(id); requests = [];

@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,cp,readFile,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve,relative} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import JSZip from 'jszip';
+
+test('project delivery is independently verified, complete, versioned and fenced to the current attempt',{timeout:90000},async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'zelos-project-delivery-'));
+  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_BASE_URL:'http://127.0.0.1:1/v1'});
+  const python=process.env.ZELOS_TERMINAL_PYTHON||(process.platform==='win32'?'python':'python3');
+  const fixture=join(directory,'fixture');
+  await promisify(execFile)(python,['-X','utf8',resolve('../scripts/test/project-delivery.test.py'),'--fixture',fixture],{windowsHide:true});
+  const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{Config}=await import('../dist/config.js');
+  const {TasksService}=await import('../dist/tasks.js'),{FilesService}=await import('../dist/files.js'),{DeviceExecution}=await import('../dist/device-execution.js');
+  const {ProjectSources}=await import('../dist/project-sources.js'),{prepareSubtaskWorkspace}=await import('../dist/subtask-workspace.js');
+  const {ProjectDelivery,reconcileProjectDelivery,projectCompletionProblem}=await import('../dist/project-delivery.js');
+  const {cloudVerificationCode,verifyLocalDelivery}=await import('../dist/terminal-verifier.js');
+  const {taskWorkspaceRoot}=await import('../dist/workspace-catalog.js');
+  const app=await createApp(true),db=app.get(Database),tasks=app.get(TasksService);clearInterval(tasks.timer);
+  t.after(async()=>{await app.close();assert.ok(relative(resolve(tmpdir()),resolve(directory)).startsWith('zelos-project-delivery-'));await rm(directory,{recursive:true,force:true,maxRetries:5});});
+  const owner=randomUUID();await db.query('INSERT INTO users(id,email,name,password_hash) VALUES($1,$2,$3,$4)',[owner,'delivery@test.example','Fixture','unused']);
+  const parentId=randomUUID();await db.query("INSERT INTO tasks(id,owner_id,title,prompt,status,source,coordination_id,permission_mode,scene_context) VALUES($1,$2,'Project','Sources','running','a2a',$1,'full',$3)",[parentId,owner,JSON.stringify({id:'drawings'})]);
+  const parent=await db.one('SELECT * FROM tasks WHERE id=$1',[parentId]);
+  const root=taskWorkspaceRoot(directory,parent);await mkdir(root,{recursive:true});
+  const sourceBytes=await readFile(join(fixture,'图纸.png'));
+  await writeFile(join(root,'a.png'),sourceBytes);await writeFile(join(root,'b.png'),Buffer.concat([sourceBytes,Buffer.from('B')]));
+  await writeFile(join(root,'notes.txt'),'reference');
+  const signal=new AbortController().signal,files=app.get(FilesService),devices=app.get(DeviceExecution),config=app.get(Config);
+  const registry=await new ProjectSources(db,config,files,devices).register(parent,{sources:[{path:'a.png',disposition:'process'},{path:'b.png',disposition:'pending'},{path:'notes.txt',disposition:'reference',reason:'Naming reference'}]},signal);
+  const original=registry.sources.find(source=>source.references.some(ref=>ref.path==='a.png'));
+  const [child]=await tasks.delegate(parent,randomUUID(),{mode:'parallel',background:true,tasks:[{title:'A',prompt:'Whole original',workspace:'isolated',sourceId:original.sourceId,inputFiles:['a.png']}]},signal);
+  const childRoot=await prepareSubtaskWorkspace(root,child.id,['a.png'],signal,undefined,original,(await db.one('SELECT subtask_spec FROM tasks WHERE id=$1',[child.id])).subtask_spec.workspaceLayout);
+  await cp(join(fixture,'task'),join(childRoot,'delivery'),{recursive:true});
+  await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[child.id]);
+  const draft=await files.put(owner,'draft.txt',Buffer.from('unverified draft'),{taskId:child.id,kind:'artifact'});
+  assert.equal((await tasks.detail(owner,parent.id)).files.length,0,'unverified child files are not project artifacts');
+  assert.match(await projectCompletionProblem(db,parent.id),/交付核验/);
+  // Exercise the real trusted-bundle runner with the cloud code payload; only
+  // Docker transport is replaced, not the validator, its stdout or file reads.
+  const runner={run:async(task,execution,runSignal,_update,onOutput)=>{
+    // cloudVerificationCode embeds a data payload. Rebase only the workspace
+    // root by wrapping json.loads, keeping the bundle and request unchanged.
+    const prefix=`import json\n_original_loads=json.loads\ndef _loads(*args,**kwargs):\n value=_original_loads(*args,**kwargs)\n if isinstance(value,dict) and 'bundle' in value and 'request' in value: value['request']['root']=${JSON.stringify(childRoot)}\n return value\njson.loads=_loads\n`;
+    const script=join(directory,'cloud-probe.py');await writeFile(script,prefix+execution.code);
+    const result=await promisify(execFile)(python,['-I','-X','utf8',script],{signal:runSignal,windowsHide:true,maxBuffer:32*1024*1024});
+    await onOutput({channel:'stdout',data:Buffer.from(result.stdout).toString('base64')});return {result:{exitCode:0}};
+  }};
+  const service=new ProjectDelivery(db,config,files,devices,runner);
+  const proof=await service.verify(parent,{taskId:child.id,directory:'delivery'},signal);
+  assert.equal(proof.deliveryStatus,'verified');assert.equal(proof.recognitionAccuracyVerified,false);assert.ok(proof.fileTotal>10);
+  const currentChild=await db.one('SELECT * FROM tasks WHERE id=$1',[child.id]);
+  const canonical=currentChild.project_delivery.files.find(file=>file.path==='delivery/terminal-result.json');
+  assert.ok(canonical);assert.ok(currentChild.project_delivery.files.some(file=>file.path==='input/a.png'));
+  assert.deepEqual(await files.bytes(owner,canonical.id),await readFile(join(childRoot,'delivery','terminal-result.json')));
+  const visible=(await tasks.detail(owner,parent.id)).files;
+  assert.ok(visible.some(file=>file.id===canonical.id));assert.ok(!visible.some(file=>file.id===draft.id));
+  const summary=()=>db.transaction(async tx=>reconcileProjectDelivery(tx,(await tx.query('SELECT * FROM tasks WHERE id=$1',[parent.id])).rows[0],'running'));
+  assert.equal((await summary()).deliveryStatus,'incomplete','pending original cannot disappear');
+  await new ProjectSources(db,config,files,devices).register(parent,{sources:[{path:'a.png',disposition:'process'},{path:'b.png',disposition:'excluded',reason:'Fixture exclusion requires human review'},{path:'notes.txt',disposition:'reference',reason:'Naming reference'}]},signal);
+  assert.equal(await projectCompletionProblem(db,parent.id),null);
+  const complete=await summary();assert.equal(complete.deliveryStatus,'complete');assert.equal(complete.reviewStatus,'pending');
+  assert.equal((await summary()).version,complete.version,'unchanged reconciliation is idempotent');
+  await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[parent.id]);
+  const packed=[];for await(const chunk of await tasks.projectArchive(owner,parent.id))packed.push(chunk);
+  const archive=await JSZip.loadAsync(Buffer.concat(packed)),archiveManifest=JSON.parse(await archive.file('delivery-manifest.json').async('string'));
+  assert.equal(archiveManifest.deliveryStatus,'complete');assert.equal(archiveManifest.files.length,currentChild.project_delivery.files.length);
+  for(const file of archiveManifest.files)assert.deepEqual(await archive.file(file.path).async('nodebuffer'),await files.bytes(owner,file.fileId));
+  await db.query("UPDATE tasks SET status='running' WHERE id=$1",[parent.id]);
+  await assert.rejects(db.transaction(async tx=>{
+    await tx.query('DELETE FROM files WHERE id=$1',[canonical.id]);
+    assert.match(await projectCompletionProblem(tx,parent.id),/交付核验/,'missing registered evidence invalidates completion');
+    assert.equal((await reconcileProjectDelivery(tx,(await tx.query('SELECT * FROM tasks WHERE id=$1',[parent.id])).rows[0],'running')).deliveryStatus,'incomplete');
+    throw Error('rollback evidence deletion');
+  }),/rollback evidence deletion/);
+  await writeFile(join(childRoot,'delivery','terminal-result.xlsx'),'broken workbook');
+  assert.equal((await service.verify(parent,{taskId:child.id,directory:'delivery'},signal)).registered,false,'a model-written passed flag cannot hide a broken workbook');
+  assert.match(await projectCompletionProblem(db,parent.id),/交付核验/,'failed recheck invalidates the selected proof');
+  assert.equal((await tasks.detail(owner,parent.id)).files.length,0,'failed recheck removes files from the official parent projection');
+  assert.deepEqual((await db.one("SELECT data FROM events WHERE task_id=$1 AND type='subtask_artifacts' ORDER BY id DESC LIMIT 1",[parent.id])).data,{taskId:child.id,replace:true,files:[]});
+  assert.deepEqual(await files.bytes(owner,canonical.id),await readFile(join(childRoot,'delivery','terminal-result.json')),'registered revision survives workspace changes');
+  await db.query('UPDATE tasks SET execution_epoch=execution_epoch+1,project_delivery=$2 WHERE id=$1',[child.id,JSON.stringify(currentChild.project_delivery)]);
+  assert.match(await projectCompletionProblem(db,parent.id),/交付核验/);assert.equal((await summary()).deliveryStatus,'incomplete','new attempt cannot reuse old verification');
+  await assert.rejects(service.verify({...parent,owner_id:randomUUID()},{taskId:child.id,directory:'delivery'},signal),/本项目/);
+  const local=await verifyLocalDelivery(fixture,{directory:'task',sourcePath:'图纸.png',sha256:original.sha256,bytes:original.bytes},signal);
+  assert.equal(local.delivery_valid,true);assert.match(local.verifierChecksum,/^[a-f0-9]{64}$/);
+  assert.ok((await cloudVerificationCode({directory:'task',sourcePath:'input/a.png',sha256:original.sha256,bytes:original.bytes})).code.includes('TemporaryDirectory'));
+});

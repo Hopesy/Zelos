@@ -16,6 +16,7 @@ import { resolve, relative, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { loadSkills, loadSkillsFromDir, type Skill } from "@earendil-works/pi-coding-agent";
 import type { DiscoveredSkill } from './workspace-skill-snapshot.js';
+import {skillCacheDirectory} from './workspace-internals.js';
 import { validateDiscoveredSkill } from './workspace-skill-snapshot.js';
 import { resourceSource } from './workspace-resources.js';
 import { builtinSkill, builtinSkillNames } from './builtin-skills.js';
@@ -141,7 +142,7 @@ export class SkillPackagesService {
     // remain untouched and retain their normal precedence outside this scene.
     const includeBuiltin = async (name: string) => {
       const bundle = await builtinSkill(name).catch((error: Error) => { throw Error(`场景必需技能 ${name} 加载失败：${error.message}`); });
-      const checksum = skillChecksum(bundle.files), dir = await workspacePath(root, `input/skills/${checksum}/${name}`);
+      const checksum = skillChecksum(bundle.files), dir = await workspacePath(root, `${skillCacheDirectory}/${checksum}/${name}`);
       await mkdir(dir, { recursive: true }); await materializeFiles(dir, bundle.files);
       const loaded = loadSkillsFromDir({ dir, source: 'zelos' });
       if (loaded.skills.length !== 1 || loaded.skills[0]?.name !== name || loaded.diagnostics.length) throw Error(`场景必需技能 ${name} 无效`);
@@ -151,7 +152,7 @@ export class SkillPackagesService {
     // Pi ranks configured/project/user filesystem resources before packages.
     for (const source of discovered) {
       validateDiscoveredSkill(source);
-      const checksum = skillChecksum(source.files), dir = await workspacePath(root, `input/skills/${checksum}/${source.path.split('/').at(-2)!}`);
+      const checksum = skillChecksum(source.files), dir = await workspacePath(root, `${skillCacheDirectory}/${checksum}/${source.path.split('/').at(-2)!}`);
       await mkdir(dir, { recursive: true }); await materializeFiles(dir, source.files);
       const loaded = loadSkills({ cwd: root, agentDir: root, skillPaths: [resolve(dir, source.entryPath)], includeDefaults: false });
       for (const diagnostic of loaded.diagnostics) diagnostics.push({ type: 'warning', path: source.path, message: diagnostic.message.slice(0, 300), severity: 'warning' });
@@ -164,7 +165,7 @@ export class SkillPackagesService {
       if (skills.some(existing => existing.name === row.name)) { diagnostics.push({ type: 'warning', path: `package:${row.name}`, message: `同名技能 ${row.name} 已从优先来源加载，安装包未启用`, severity: 'warning' }); continue; }
       validateFiles(row.package_files);
       const checksum = skillChecksum(row.package_files);
-      const dir = await workspacePath(root, `input/skills/${checksum}/${row.name}`);
+      const dir = await workspacePath(root, `${skillCacheDirectory}/${checksum}/${row.name}`);
       await mkdir(dir, { recursive: true });
       await materializeFiles(dir, row.package_files);
       skills.push(...loadSkillsFromDir({ dir, source: "user" }).skills);

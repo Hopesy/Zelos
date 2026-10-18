@@ -201,7 +201,7 @@ test('attachment preparation uses the selected local workspace and propagates ca
     const file = { id: randomUUID(), name: 'notes.txt', path }, task = { id: 'task', owner_id: 'owner', workspace_id: 'space' };
     const calls = [], controller = new AbortController();
     const files = { get: async () => file, bytes: async () => Buffer.from('LOCAL_TRANSFER') };
-    const devices = { call: async (owner, call, signal) => { calls.push({ owner, call, signal }); } };
+    const devices = { call: async (owner, call, signal) => { calls.push({ owner, call, signal });return {absolutePath:join(directory,'input','notes.txt')}; } };
     const prepare = attachmentPreparer(files, devices, task, directory, true, true, controller.signal);
     const result = await prepare([file.id]);
     assert.match(result.text, /本机附加文件/); assert.equal(calls[0].call.tool, 'import_file'); assert.equal(calls[0].call.workspaceId, 'space'); assert.equal(calls[0].signal, controller.signal);

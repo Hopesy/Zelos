@@ -1,5 +1,5 @@
 // A deliberately narrow execution service. Requests cannot supply Docker flags,
-// mounts, images, environment variables, container IDs or a persistent mode.
+// mounts, images, container environment, container IDs or a persistent mode.
 import { createServer } from 'node:http';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -14,8 +14,11 @@ import { createManagedBroker } from './managed-broker.mjs';
 
 const exec = promisify(execFile);
 const maxFrameBytes = 32 * 1024 * 1024;
-const keys = new Set(['kind', 'outputDir', 'pages', 'language', 'code', 'timeoutSeconds', 'path', 'format', 'url', 'actions', 'files']);
+const keys = new Set(['kind', 'outputDir', 'pages', 'language', 'code', 'timeoutSeconds', 'path', 'format', 'url', 'actions', 'files', 'env']);
 export function validateTransientRequest(value) {
+  // This env is passed only to the isolated job's child process, never Docker
+  // or the broker host. Match the runner's bounded string dictionary contract.
+  if(value?.env!==undefined&&(!value.env||typeof value.env!=='object'||Array.isArray(value.env)||Object.keys(value.env).length>128||JSON.stringify(value.env).length>32768||Object.entries(value.env).some(([key,item])=>!/^[_a-zA-Z][_a-zA-Z0-9]*$/.test(key)||typeof item!=='string'||item.includes('\0'))))throw Error('Invalid job environment');
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !keys.has(key)) ||
       !['code', 'convert', 'browser', 'review'].includes(value.kind)) throw Error('不支持的隔离执行请求');
   if ((value.code !== undefined && (typeof value.code !== 'string' || value.code.length > 32000)) ||

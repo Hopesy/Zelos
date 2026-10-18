@@ -4,11 +4,13 @@ import { useRoute } from 'vue-router';
 import { useNotifications } from '@/stores/notifications';
 import { useNoticeVisibility } from '@/lib/notification-visibility';
 import { post } from "@/lib/api";
-import type { ExecutionState } from '@/lib/agent-types';
+import type { AgentToolView, ExecutionState } from '@/lib/agent-types';
+import ToolPermissionCard from './ToolPermissionCard.vue';
 const props = defineProps<{
   taskId: string;
   question: NonNullable<ExecutionState['question']>;
   readOnly?: boolean;
+  tool?: AgentToolView;
 }>();
 const emit = defineEmits<{ answered: [] }>();
 const element = ref<HTMLElement | null>(null), route = useRoute(), notices = useNotifications();
@@ -20,6 +22,7 @@ watch(() => [element.value,route.query.question,props.question.id], async () => 
 }, {flush:'post'});
 const answer = ref(""),
   busy = ref(false),
+  submitted = ref(false),
   error = ref("");
 const choiceOnly = computed(() => props.question.kind === 'permission' || ['select', 'confirm'].includes(props.question.input || ''));
 const now = ref(Date.now());
@@ -31,21 +34,24 @@ watch(
   () => {
     answer.value = props.question.prefill || "";
     error.value = "";
+    submitted.value = false;
   }, { immediate: true },
 );
 async function submit() {
-  if (!answer.value.trim() || busy.value || props.readOnly) return;
+  if (!answer.value.trim() || busy.value || submitted.value || props.readOnly || remaining.value === 0) return;
+  const questionId = props.question.id;
   busy.value = true;
   error.value = "";
   try {
     await post(`/tasks/${props.taskId}/answer`, {
-      questionId: props.question.id,
+      questionId,
       answer: props.question.kind === 'extension' ? answer.value : answer.value.trim(),
     });
+    if (props.question.id === questionId) submitted.value = true;
     emit("answered");
     void notices.refresh();
   } catch (e) {
-    error.value = (e as Error).message;
+    if (props.question.id === questionId) error.value = (e as Error).message;
   } finally {
     busy.value = false;
   }
@@ -53,13 +59,14 @@ async function submit() {
 </script>
 <template>
   <section ref="element" class="agent-question" :class="{ 'tool-permission': question.kind === 'permission', 'information-question': question.kind !== 'permission' }">
+    <ToolPermissionCard v-if="question.kind === 'permission'" :question="question" :tool="tool" :busy="busy" :disabled="busy || submitted || !!readOnly || remaining === 0" :selected="answer" :error="error" :submitted="submitted" :remaining="remaining" :read-only="readOnly" @choose="answer = $event; submit()" />
+    <template v-else>
     <div class="question-heading">
-      <Icon name="MessageCircleQuestion" :size="question.kind === 'permission' ? 20 : 16" /><span
-        >{{ question.kind === 'permission' ? '需要你的操作许可' : question.kind === 'extension' ? '插件答复' : '补充信息' }}</span
-      ><small v-if="remaining !== undefined || question.kind === 'permission'">{{ remaining === undefined ? '进度已保存' : `${remaining} 秒后关闭` }}</small>
+      <Icon name="MessageCircleQuestion" :size="16" /><span
+        >{{ question.kind === 'extension' ? '插件答复' : '补充信息' }}</span
+      ><small v-if="remaining !== undefined">{{ `${remaining} 秒后关闭` }}</small>
     </div>
     <p>{{ question.title }}</p>
-    <small v-if="question.kind === 'permission'" class="muted">{{ question.tool === 'mcp_call' ? '总是允许仅限本对话中当前 MCP 服务的当前工具。' : '总是允许：本对话内后续同类工具不再询问。' }}</small>
     <form v-if="!readOnly" @submit.prevent="submit">
       <div v-if="question.options.length" class="question-options">
         <button
@@ -71,7 +78,7 @@ async function submit() {
           :disabled="busy"
           @click="answer = option; if (choiceOnly) submit()"
         >
-          <span>{{ question.kind === 'permission' ? option.replace('本次操作', option.startsWith('拒绝') ? '' : '本次') : option }}</span><Icon name="Check" :size="14" class="question-option-check" :class="{ visible: answer === option }" />
+          <span>{{ option }}</span><Icon name="Check" :size="14" class="question-option-check" :class="{ visible: answer === option }" />
         </button>
       </div>
       <div v-if="!choiceOnly" class="question-reply">
@@ -92,10 +99,11 @@ async function submit() {
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     </form>
     <small v-else class="muted">等待任务发起人答复</small>
+    </template>
   </section>
 </template>
 <style scoped>
-.agent-question.tool-permission { margin: 8px 0 0; border: 1px solid var(--wb-line); border-radius: 12px; padding: 14px 16px; }
+.agent-question.tool-permission { margin: 8px 0 12px; border: 0; padding: 0; background: transparent; }
 .tool-permission .question-options { display: flex; flex-wrap: wrap; margin-bottom: 0; }
 .agent-question.tool-permission > p { margin: 9px 0; font-size: 13px; }
 .question-options button:disabled { opacity: .5; cursor: wait; }

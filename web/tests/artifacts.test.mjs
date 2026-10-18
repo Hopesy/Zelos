@@ -24,6 +24,19 @@ test('completed child artifacts arrive live without replacing same-named files o
   assert.deepEqual(store.session('parent').files.map(file=>file.id),['B'],'history must not resurrect a deleted child artifact');
 });
 
+test('a failed delivery recheck withdraws only that child selection without changing the chosen panel',()=>{
+  const state=freshArtifacts();state.open=true;state.section='subtasks';
+  const a={...file('a'),task_id:'A'},b={...file('b'),task_id:'B'};
+  addArtifact(state,a);addArtifact(state,b);openArtifact(state,a);state.section='subtasks';
+  applyArtifactEvent(state,{id:'clear',type:'subtask_artifacts',data:{taskId:'A',replace:true,files:[]}});
+  assert.deepEqual(state.files.map(file=>file.id),['b']);assert.equal(state.tabs.length,0);
+  assert.equal(state.open,true);assert.equal(state.section,'subtasks');
+  applyArtifactEvent(state,{id:'verified',type:'subtask_artifacts',data:{taskId:'A',replace:true,files:[{...a,id:'new',version:2}]}});
+  assert.deepEqual(state.files.map(file=>file.id),['b','new']);assert.equal(state.active,'');
+  setActivePinia(createPinia());const store=useArtifacts();store.hydrate('project',[b],[{id:'old',type:'subtask_artifacts',data:{taskId:'A',replace:true,files:[a]}}]);
+  assert.deepEqual(store.session('project').files.map(file=>file.id),['b']);
+});
+
 test('panel toggle opens the overview without selecting a file and returns to it after the last tab closes', () => {
   setActivePinia(createPinia()); const store = useArtifacts(), state = store.session('overview');
   addArtifact(state, file('one'));

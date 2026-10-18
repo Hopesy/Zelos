@@ -11,10 +11,12 @@ import { randomUUID } from 'node:crypto';
 test('transient requests cannot supply Docker authority or persistent workspace settings', () => {
   const basic = { kind: 'code', language: 'python', code: 'print(42)' };
   assert.equal(validateTransientRequest(basic), basic);
-  for (const field of ['persistent', 'image', 'mounts', 'env', 'command', 'runtime', 'privileged', 'network', 'dockerArgs', '__proto__'])
+  for (const field of ['persistent', 'image', 'mounts', 'command', 'runtime', 'privileged', 'network', 'dockerArgs', '__proto__'])
     assert.throws(() => validateTransientRequest(JSON.parse(JSON.stringify(basic).slice(0, -1) + `,"${field}":true}`)), /不支持/);
   for (const kind of ['shell', 'install', 'preview', 'load', 'exec']) assert.throws(() => validateTransientRequest({ kind }), /不支持/);
   assert.throws(() => validateTransientRequest({ ...basic, code: 'a'.repeat(32001) }), /上限/);
+  assert.deepEqual(validateTransientRequest({...basic,env:{JOB_VAR:'value'}}).env,{JOB_VAR:'value'});
+  for(const env of [true,[],{'BAD=NAME':'value'},{VALUE:42},{VALUE:'bad\0value'}])assert.throws(()=>validateTransientRequest({...basic,env}),/environment/);
 });
 
 test('opting into the broker requires a dedicated secret and never silently changes backend', async () => {

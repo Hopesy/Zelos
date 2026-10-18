@@ -188,7 +188,7 @@ try {
     nativeAfterCold: cold.sessionManager.buildSessionContext().thinkingLevel });
   await cold.release();
   assert.equal(afterPlugin,'low');assert.equal(warmLevel,'low');assert.equal(cold.session.thinkingLevel,'low');
-  const report = JSON.stringify({ sdk: '1.0.2', scope: 'isolated real SDK and plugin worker; no user database or external model', observations }, null, 2);
+  const report = JSON.stringify({ sdk: (await import('../package.json',{with:{type:'json'}})).default.dependencies['@earendil-works/pi-coding-agent'], scope: 'isolated real SDK and plugin worker; no user database or external model', observations }, null, 2);
   await mkdir(new URL('../../logs/', import.meta.url), { recursive: true });
   await writeFile(new URL('../../logs/pi-sdk-bridge-parity.json', import.meta.url), report + '\n', 'utf8');
   console.log(report);

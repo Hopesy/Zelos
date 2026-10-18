@@ -21,7 +21,7 @@ const base = await mkdtemp(join(tmpdir(), 'zelos-sdk-deep-audit-'));
 const observations = [], sessions = [];
 let worker, local, mcpRuntime;
 const sdkDir = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-const { calculateCost } = await import(pathToFileURL(resolve(sdkDir, '../node_modules/@earendil-works/pi-ai/dist/models.js')).href);
+const { calculateCost } = await import(pathToFileURL(join(dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-ai'))),'models.js')).href);
 const { createMcpToolDefinition, convertMcpResult } = await import(pathToFileURL(join(sdkDir, 'extensions/mcp/tools.js')).href);
 const loader = extensions => {
   const runtime = createExtensionRuntime();
@@ -230,7 +230,7 @@ try {
     host:{modelTextLength:hostLarge.content[0].text.length,scriptTextLength:hostLarge.details.mcpResult.content[0].text.length,
       structuredLength:hostLarge.structuredContent.value.length,truncationNotice:hostLarge.content.some(part=>part.type==='text'&&part.text.includes('100,000'))}});
 
-  const report=JSON.stringify({sdk:'1.0.2',scope:'isolated real SDK, worker and host methods with fake transports; no user database or network',observations},null,2);
+  const report=JSON.stringify({sdk:(await import('../package.json',{with:{type:'json'}})).default.dependencies['@earendil-works/pi-coding-agent'],scope:'isolated real SDK, worker and host methods with fake transports; no user database or network',observations},null,2);
   await mkdir(new URL('../../logs/',import.meta.url),{recursive:true});
   await writeFile(new URL('../../logs/pi-sdk-parity.json',import.meta.url),report+'\n','utf8');console.log(report);
 } finally {

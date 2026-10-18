@@ -47,7 +47,7 @@ export async function syncLocalSkills(packages: Awaited<ReturnType<SkillPackages
     if (installed.checksum !== bundle.checksum || typeof installed.baseDir !== "string" || typeof installed.filePath !== "string") throw Error("本机技能包确认信息不匹配");
     skills.push({ ...original, baseDir: installed.baseDir, filePath: installed.filePath });
     bodies.set(bundle.name, Buffer.from(bundle.files.find(file => file.path === (bundle.entryPath || 'SKILL.md'))!.data, "base64").toString("utf8"));
-    locations.push({ name: bundle.name, path: installed.path, checksum: bundle.checksum, files: bundle.files.length, manualOnly: original.disableModelInvocation });
+    locations.push({ name: bundle.name, path: installed.filePath, checksum: bundle.checksum, files: bundle.files.length, manualOnly: original.disableModelInvocation });
   }
   return { skills, diagnostics: [], locations, expand: localSkillExpander(skills, bodies) };
 }

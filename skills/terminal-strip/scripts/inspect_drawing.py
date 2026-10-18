@@ -106,7 +106,8 @@ def index(args):
                       'source': item['source_relative_path'], 'sha256': item.get('sha256'), 'status': item['status'],
                       'conversion_status': item['status'], 'error': item.get('error') or item.get('reason'),
                       'page_count': len(item.get('pages', [])), 'skipped_layouts': item.get('skipped_layouts', []),
-                      'parser_warnings': item.get('parser_warnings', []), 'rendering': item.get('rendering')}
+                      'parser_warnings': item.get('parser_warnings', []), 'rendering': item.get('rendering'),
+                      'preflight': item.get('preflight')}
             result['files'].append(record)
             for p in item.get('pages', []):
                 try:

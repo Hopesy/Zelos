@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -18,7 +19,8 @@ test('receipt reconciliation preserves evidence and restores tasks without repla
   const tool = (name, input, id = randomUUID()) => ({ role: 'assistant', tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(input) } }] });
   const model = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
-    requests.push(JSON.parse(raw)); const n = ++calls;
+    const body = JSON.parse(raw); if (answerTitleRequest(body, res)) return;
+    requests.push(body); const n = ++calls;
     let delta = { role: 'assistant', content: '已完成核对' };
     if (mode === 'initial' && n === 1) delta = tool('write', args, 'same-write-id');
     if (mode === 'recovered') {

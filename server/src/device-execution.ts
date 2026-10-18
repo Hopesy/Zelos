@@ -11,10 +11,11 @@ import { executionDeadlineTimer, validExecutionDeadline } from './execution-timi
 import {sendWireAsync,WireReceiver} from './plugin-wire.mjs';
 import {executionIdentity,type RuntimeShell} from './execution-identity.js';
 import { isolatedSubtask } from './subtask-workspace.js';
+import {executionContext} from './workspace-execution-settings.js';
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;accountScope?:string;subtaskInputs?:string[];subtaskRetryOf?:string };
+export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;settingsVersion?:string;accountScope?:string;subtaskInputs?:string[];subtaskRetryOf?:string;subtaskSource?:import('./project-sources.js').ProjectSource;subtaskLayout?:number };
 type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number };
 export class DeviceExecutionError extends HttpException {
   constructor(message: string, readonly code = "DEVICE_UNAVAILABLE") { super({ message, code }, code === "TOOL_ERROR" ? 400 : 503); }
@@ -25,6 +26,8 @@ export class DeviceExecution implements OnModuleDestroy {
   private sockets = new Map<string, WebSocket>();
   private unboundedExecutors = new WeakSet<WebSocket>();
   private framedExecutors=new WeakSet<WebSocket>();
+  private externalRuntimeExecutors=new WeakSet<WebSocket>();
+  private settingsExecutors=new WeakSet<WebSocket>();
   private pending = new Map<string, Pending>();
   private wss?: WebSocketServer;
   private heartbeat?: NodeJS.Timeout;
@@ -121,7 +124,7 @@ export class DeviceExecution implements OnModuleDestroy {
       void (async () => {
         const row = token && await this.db.one("SELECT id FROM execution_devices WHERE token_hash=$1 AND revoked IS NULL", [digest(token)]);
         if (!row || req.headers.origin || socket.destroyed) { socket.destroy(); return; }
-        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws, req.headers['x-zelos-execution-protocol'] === '2',req.headers['x-zelos-execution-framing']==='1'));
+        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws, req.headers['x-zelos-execution-protocol'] === '2',req.headers['x-zelos-execution-framing']==='1',req.headers['x-zelos-workspace-layout']==='3',req.headers['x-zelos-execution-settings']==='1'));
       })().catch(() => socket.destroy()).finally(() => clearTimeout(timer));
     });
     const alive = new WeakSet<WebSocket>();
@@ -134,8 +137,10 @@ export class DeviceExecution implements OnModuleDestroy {
     this.heartbeat.unref();
     this.wss.on("connection", ws => { alive.add(ws); ws.on("pong", () => alive.add(ws)); });
   }
-  private connected(id: string, ws: WebSocket, unbounded = false,framed=false) {
+  private connected(id: string, ws: WebSocket, unbounded = false,framed=false,externalRuntime=false,executionSettings=false) {
+    if(executionSettings)this.settingsExecutors.add(ws);
     const receiver=new WireReceiver();if(framed)this.framedExecutors.add(ws);
+    if(externalRuntime)this.externalRuntimeExecutors.add(ws);
     clearTimeout(this.disconnected.get(id)); this.disconnected.delete(id);
     this.sockets.get(id)?.close(4002, "replaced");
     this.sockets.set(id, ws);
@@ -175,7 +180,7 @@ export class DeviceExecution implements OnModuleDestroy {
     });
     ws.send(JSON.stringify({ type: "ready", version: unbounded ? 2 : 1, deviceId: id,...(framed?{framing:1}:{}) }));
     for (const item of [...this.pending.values()]) if (item.device === id) {
-      if (item.call.version === 2 && !unbounded) item.reject(new DeviceExecutionError('重连的本机执行器版本较旧，执行结果尚未确认；请更新桌面并核对回执', 'EXECUTION_UNCERTAIN'));
+      if (item.call.version === 2 && !unbounded || item.call.subtaskLayout===3&&!externalRuntime || item.call.settingsVersion&&!executionSettings) item.reject(new DeviceExecutionError('重连的本机执行器版本较旧，执行结果尚未确认；请更新桌面并核对回执', 'EXECUTION_UNCERTAIN'));
       else this.send(id,{ type: "call", call: item.call });
     }
   }
@@ -198,14 +203,27 @@ export class DeviceExecution implements OnModuleDestroy {
     if (!unbounded && (deadline === null || deadline - Date.now() > 10 * 60_000))
       throw new DeviceExecutionError('本机执行器版本较旧，尚不支持无默认时限的执行，请更新并重启桌面后继续', 'EXECUTOR_UPDATE_REQUIRED');
     const call: DeviceCall = { ...input, version: unbounded ? 2 : 1, deadline };
+    const execution=executionContext.getStore();
+    if(execution){
+      if(Object.keys(execution.settings.env).length||execution.settings.hooks.length||Object.keys(execution.settings.permissions).some(key=>(execution.settings.permissions as any)[key]?.length)){
+        if(!this.settingsExecutors.has(socket))throw new DeviceExecutionError('本机执行器尚不支持 hooks、env 和权限配置，请重启更新后的桌面端','EXECUTOR_UPDATE_REQUIRED');
+        call.settingsVersion=execution.version;
+      }
+      if(execution.authorized&&['bash','powershell','workspace_hook'].includes(call.tool))call.authorized=true;
+    }
     // The server derives execution scope from persisted tasks, never model tool arguments.
     delete call.subtaskInputs;
     delete call.subtaskRetryOf;
+    delete call.subtaskSource;
+    delete call.subtaskLayout;
     const scope = await this.db.one('SELECT parent_task_id,subtask_spec,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2',[call.taskId,owner]);
     if (scope && isolatedSubtask(scope)) {
       if (call.workspaceId!==scope.workspace_id || call.accountScope) throw new DeviceExecutionError('独立子任务不能使用其他目录的连接器','TOOL_ERROR');
       call.subtaskInputs=scope.subtask_spec.inputFiles||[];
       if(scope.subtask_spec.retryOf)call.subtaskRetryOf=scope.subtask_spec.retryOf;
+      if(scope.subtask_spec.source)call.subtaskSource=scope.subtask_spec.source;
+      if(scope.subtask_spec.workspaceLayout>=2)call.subtaskLayout=scope.subtask_spec.workspaceLayout;
+      if(call.subtaskLayout===3&&!this.externalRuntimeExecutors.has(socket))throw new DeviceExecutionError('本机执行器尚不支持项目外运行目录，请更新并重启桌面端','EXECUTOR_UPDATE_REQUIRED');
     }
     if (["bash", "powershell"].includes(call.tool) && call.authorized !== true) {
       const task = await this.db.one("SELECT permission_mode FROM tasks WHERE id=$1 AND owner_id=$2 AND workspace_id=$3", [call.taskId, owner, call.workspaceId]);

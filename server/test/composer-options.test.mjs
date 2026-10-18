@@ -1,4 +1,5 @@
 import test from "node:test";
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -228,6 +229,7 @@ test(
             await api("POST", "/tasks", {
               prompt: "permission check",
               workspaceId: workspace.id,
+              permissionMode: "default",
             })
           ).json();
           const paused = await wait(created.id);
@@ -286,7 +288,7 @@ test(
         async () => {
           calls = 0;
           const id = (
-            await api("POST", "/tasks", { prompt: "permission check" })
+            await api("POST", "/tasks", { prompt: "permission check",permissionMode:'default' })
           ).json().id;
           const paused = await wait(id);
           await api("POST", "/tasks/" + id + "/answer", {
@@ -314,7 +316,7 @@ test(
       );
       await t.test('always permission survives follow-up rounds, remains scoped to this task, and is audited without an extra user message', async () => {
         calls = 0;
-        const created = (await api('POST','/tasks',{prompt:'permission check'})).json();
+        const created = (await api('POST','/tasks',{prompt:'permission check',permissionMode:'default'})).json();
         const paused = await wait(created.id), question = paused.agent_state.question;
         assert.ok(question.options.includes('总是允许')); assert.equal(question.scope,'always:install_dependencies');
         const payload = {questionId:question.id,answer:'总是允许'};
@@ -326,7 +328,7 @@ test(
         assert.equal(calls,1);
         await api('POST',`/tasks/${created.id}/messages`,{prompt:'permission check'});
         assert.equal((await wait(created.id)).status,'completed'); assert.equal(calls,2);
-        const separate=(await api('POST','/tasks',{prompt:'permission check'})).json();
+        const separate=(await api('POST','/tasks',{prompt:'permission check',permissionMode:'default'})).json();
         const waiting = await wait(separate.id);
         assert.equal(waiting.status,'waiting'); assert.equal(calls,2);
         assert.equal((await api('POST',`/tasks/${separate.id}/cancel`)).json().status,'cancelled');
@@ -357,6 +359,7 @@ test(
       let body = "";
       for await (const chunk of req) body += chunk;
       const input = JSON.parse(body);
+      if(answerTitleRequest(input,res))return;
       requests++;
       const called = input.messages
         .flatMap((message) => message.tool_calls || [])
@@ -465,6 +468,7 @@ test(
       const start = async () => {
         const r = await api("POST", "/tasks", {
           prompt: mode + " acceptance",
+          permissionMode: 'default',
           workspaceId: workspace.id,
         });
         assert.equal(r.statusCode, 201, r.body);

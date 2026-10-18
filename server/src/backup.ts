@@ -350,12 +350,13 @@ export async function restoreBackup(
     // Allow only known additive migrations; compare column identities, not the
     // physical ALTER order (fresh and upgraded PostgreSQL databases differ).
     const additions: Record<string, Record<string, unknown>> = {
+      agent_messages: { invalidated_at: null },
       assistant_subscriptions: { provider: "webhook", event_types: ["release"], creation_key:null, creation_digest:null },
       assistant_followups: { cancelled_at: null },
       assistant_events: { sequence: 1 }, task_attempts: { snapshot: {} },
       schedules: { last_error: null, last_attempt: null, workspace_id: null, waiting_for_device: false },
       assistants: { memory_version: 1 }, assistant_wakeups: { responsibility_id: null },
-      tasks: { coordination_id: null, trigger_event_id: null, assistant_observation: null, responsibility_id: null, responsibility_version: null, execution_epoch: 0, stop_requested_at: null, instruction_version: 1, kind: "task", assistant_id: null, assistant_version: null, agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
+      tasks: { project_relations: null, project_run: null, project_sources: null, project_delivery: null, coordination_id: null, trigger_event_id: null, assistant_observation: null, responsibility_id: null, responsibility_version: null, execution_epoch: 0, stop_requested_at: null, instruction_version: 1, kind: "task", assistant_id: null, assistant_version: null, agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
       files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null, device_id: null, execution_workspace_id: null },
       workspace_catalog: { execution_target: 'cloud', device_id: null,plugin_operation:{},plugin_runtime:{},runtime_settings:{},instructions:'' },
       projects:{legacy_document_id:null},

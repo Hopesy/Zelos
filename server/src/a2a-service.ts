@@ -14,6 +14,7 @@ import { FilesService } from './files.js';
 import { Config } from './config.js';
 import { A2AAuth, type A2APrincipal } from './a2a-auth.js';
 import { contractType, taskOptions, requestHash, validateSchema, type TaskOptions } from './a2a-contract.js';
+import { selectedProjectFiles } from './project-selection.js';
 
 const S=TaskState;
 const terminal=new Set([S.TASK_STATE_COMPLETED,S.TASK_STATE_FAILED,S.TASK_STATE_CANCELED,S.TASK_STATE_REJECTED]);
@@ -75,6 +76,8 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     const row=await this.db.one('SELECT * FROM a2a_tasks WHERE task_id=$1 AND owner_id=$2',[id,owner]);
     if(!row)throw new TaskNotFoundError();return row;
   }
+  async projectArchive(owner:string,id:string,signal?:AbortSignal){await this.linked(owner,id);return this.tasks.projectArchive(owner,id,signal);}
+  async projectManifest(owner:string,id:string){await this.linked(owner,id);return this.tasks.projectManifest(owner,id);}
   private async duplicate(owner:string,id:string,hash:string) {
     const old=await this.db.one('SELECT * FROM a2a_messages WHERE owner_id=$1 AND message_id=$2',[owner,id]);
     if(old&&old.request_hash!==hash)throw new RequestMalformedError('messageId 已用于不同内容，请使用新 messageId');
@@ -131,6 +134,25 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     let contextId=incoming.contextId;
     if(contextId&&!await this.db.one('SELECT task_id FROM a2a_tasks WHERE owner_id=$1 AND context_id=$2 LIMIT 1',[who.owner_id,contextId]))
       throw new TaskNotFoundError('contextId 不存在');
+    if(options.rerunProject){
+      const rawOptions=optionParts[0]?.content?.value||{};
+      if(options.executionMode!=='project'||incoming.referenceTaskIds.length||options.fileIds.length||
+        Object.keys(rawOptions).some(key=>!['type','executionMode','rerunProject','batchId','externalTaskId'].includes(key)))
+        throw new RequestMalformedError('定向补跑使用 project 模式并继承原配置；不能同时改变附件、场景、模型或结果约定');
+      const prior=await this.linked(who.owner_id,options.rerunProject.taskId);
+      if(prior.request?.executionMode!=='project'||contextId&&contextId!==prior.context_id)throw new RequestMalformedError('补跑必须引用同一 contextId 的项目');
+      const previous=await this.snapshot(who.owner_id,prior.task_id);
+      if(!terminal.has(previous.status!.state))throw new RequestMalformedError('原项目尚未结束');
+      const inherited={...prior.request,rerunProject:options.rerunProject,...(options.batchId?{batchId:options.batchId}:{}),...(options.externalTaskId?{externalTaskId:options.externalTaskId}:{})};
+      if(inherited.resultSchema)prompt+=`\n\n交付约定：最终结构化 JSON 写入 ${inherited.resultFile} 并注册为成果，按以下 Schema 校验：\n${JSON.stringify(inherited.resultSchema)}`;
+      const task=await this.tasks.rerunProject(who.owner_id,prior.task_id,{sourceIds:options.rerunProject.sourceIds,
+        prompt,idempotencyKey:'a2a:'+requestHash([who.owner_id,incoming.messageId])},{source:'a2a',permissionMode:who.permission_mode,created:async(tx,task)=>{
+          await tx.query('INSERT INTO a2a_tasks(task_id,owner_id,credential_id,context_id,request) VALUES($1,$2,$3,$4,$5)',
+            [task.id,who.owner_id,who.id,prior.context_id,JSON.stringify(inherited)]);
+          await this.recordMessage(tx,who.owner_id,incoming.messageId,hash,task.id);
+        }});
+      return task.id;
+    }
     for(const id of incoming.referenceTaskIds){
       const ref=await this.linked(who.owner_id,id);
       if(!contextId)contextId=ref.context_id;
@@ -177,7 +199,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     if(link.final_snapshot)return Task.fromJSON(link.final_snapshot);
     const row=await this.db.one('SELECT * FROM tasks WHERE id=$1 AND owner_id=$2',[id,owner]);
     if(!row)throw new TaskNotFoundError();
-    const children=link.request?.executionMode==='project'?await this.db.rows(`SELECT id,title,status,error,agent_state,created,updated,
+    const children=link.request?.executionMode==='project'?await this.db.rows(`SELECT id,title,status,error,agent_state,created,updated,project_delivery,execution_epoch,
       subtask_spec->>'retryOf' AS retry_of,
       (SELECT r.id FROM tasks r WHERE r.coordination_id=tasks.coordination_id AND r.subtask_spec->>'retryOf'=tasks.id) AS superseded_by
       FROM tasks WHERE parent_task_id=$1 AND coordination_id=$2 ORDER BY created,subtask_index`,[id,row.coordination_id]):[];
@@ -187,12 +209,13 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     if(row.status==='waiting'&&row.agent_state?.phase==='coordinating'&&!question)state=S.TASK_STATE_WORKING;
     if(question&&['queued','running','waiting'].includes(row.status))state=S.TASK_STATE_INPUT_REQUIRED;
     const options=link.request as TaskOptions;
-    const rows=await this.db.rows("SELECT id,task_id,name,mime,size,content_hash,version,relative_path FROM files WHERE task_id=ANY($1::text[]) AND kind='artifact' AND device_id IS NULL ORDER BY created,version",[[id,...children.filter(child=>!child.superseded_by&&child.status==='completed').map(child=>child.id)]]);
+    const allRows=await this.db.rows("SELECT id,task_id,name,mime,size,content_hash,version,relative_path FROM files WHERE task_id=ANY($1::text[]) AND kind='artifact' AND device_id IS NULL ORDER BY created,version",[[id,...children.filter(child=>!child.superseded_by&&child.status==='completed').map(child=>child.id)]]);
+    const rows=row.project_sources?[...allRows.filter(file=>file.task_id===id),...(await selectedProjectFiles(this.db,row)).filter(file=>!file.device_id)]:allRows;
     const progress=await this.db.one(`SELECT id,type,data->>'name' AS tool,data->>'label' AS label,created
       FROM events WHERE task_id=$1 AND type IN ('tool_start','tool_end') ORDER BY id DESC LIMIT 1`,[id]);
     const artifacts=rows.map(file=>Artifact.fromJSON({artifactId:file.id,name:file.name,parts:[{
       url:`${this.baseUrl}/api/a2a/files/${file.id}`,filename:file.name,mediaType:file.mime||'application/octet-stream',
-      metadata:{fileId:file.id,sourceTaskId:file.task_id,sha256:file.content_hash,size:Number(file.size),version:file.version},
+      metadata:{fileId:file.id,sourceTaskId:file.task_id,relativePath:file.relative_path,sha256:file.content_hash,size:Number(file.size),version:file.version},
     }]}));
     let summary=question?.title||row.error||row.output||'';
     let validation:Record<string,unknown>|undefined;
@@ -214,6 +237,8 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
       artifacts,history:messages.reverse().map(m=>({...message(m.id,link.context_id,m.content),taskId:id,role:m.role==='user'?Role.ROLE_USER:Role.ROLE_AGENT})),
       metadata:{contract:contractType,batchId:options.batchId,externalTaskId:options.externalTaskId,phase:row.agent_state?.phase,
         executionMode:options.executionMode||'single',projectRunId:row.coordination_id||undefined,
+        ...(row.project_delivery?{projectDelivery:row.project_delivery}:{}),
+        ...(row.project_run?{projectRun:{previousTaskId:row.project_run.previousTaskId,rootTaskId:row.project_run.rootTaskId,selectedSourceIds:row.project_run.selectedSourceIds}}:{}),
         ...(children.length?{children:children.map(child=>({taskId:child.id,title:child.title,status:child.status,phase:child.agent_state?.phase,error:child.error,retryOf:child.retry_of||undefined,supersededBy:child.superseded_by||undefined,checks:child.agent_state?.checks||[]}))}:{}),
         ...(progress?{progress:{eventId:String(progress.id),type:progress.type,tool:progress.tool,label:progress.label,at:new Date(progress.created).toISOString()}}:{}),
         ...(validation?{validation}:{}),...(row.status==='interrupted'?{interrupted:true,retry:'new-task'}:{})},

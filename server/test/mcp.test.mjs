@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { respond } from './mcp-fixture.mjs';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, isolation and cancellation', { timeout: 150000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-mcp-')), root = join(dir, 'workspace'); await mkdir(root);
@@ -21,7 +22,7 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
     catch { res.writeHead(400); res.end(); }
   });
   const model = createServer(async (req,res) => {
-    let raw='';for await(const chunk of req) raw+=chunk;const body=JSON.parse(raw);modelRequests.push(body);
+    let raw='';for await(const chunk of req) raw+=chunk;const body=JSON.parse(raw);if(answerTitleRequest(body,res))return;modelRequests.push(body);
     const n=body.messages.flatMap(m=>m.tool_calls||[]).length;
     const nativeName=`mcp__z_${modelServerId?.replaceAll('-','')}__echo`;
     const resourceServer=`z_${modelServerId?.replaceAll('-','')}`;
@@ -87,7 +88,7 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
     });
     await t.test('default task permission pauses before external MCP call',async()=>{
       const count=calls.filter(c=>c.method==='tools/call').length;
-      const created=ok(await api('POST','/tasks',{prompt:'默认权限 MCP 调用'}),201);
+      const created=ok(await api('POST','/tasks',{prompt:'默认权限 MCP 调用',permissionMode:'default'}),201);
       const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return row.agent_state?.question?.kind==='permission'&&row;});
       assert.equal(done.agent_state.question.tool,'mcp_call');assert.equal(calls.filter(c=>c.method==='tools/call').length,count);
       assert.equal(done.status,'running');
@@ -132,7 +133,7 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
       modelResources=true;
       try {
         const count=calls.filter(c=>c.method.startsWith('resources/')).length;
-        const created=ok(await api('POST','/tasks',{prompt:'经授权后读取 MCP 资源'}),201);
+        const created=ok(await api('POST','/tasks',{prompt:'经授权后读取 MCP 资源',permissionMode:'default'}),201);
         let row=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return row.agent_state?.question?.kind==='permission'&&row;});
         assert.equal(row.agent_state.question.tool,'list_mcp_resources');
         assert.equal(calls.filter(c=>c.method.startsWith('resources/')).length,count,'native discovery cannot bypass permission');
@@ -187,7 +188,7 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
       const done=await wait(async()=>{const row=ok(await api('GET',`/tasks/${created.id}`));return !['queued','running'].includes(row.status)&&row;});assert.equal(done.status,'completed',done.error);
       assert.ok((await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'",[created.id])).some(e=>e.data.name.startsWith('mcp__')&&e.data.executionTarget==='desktop'&&!e.data.error));
       assert.ok((await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'",[created.id])).some(e=>e.data.name==='codemode'&&!e.data.error));
-      const paused=ok(await api('POST','/tasks',{prompt:'本机 MCP 需要许可',workspaceId:workspace.id}),201);
+      const paused=ok(await api('POST','/tasks',{prompt:'本机 MCP 需要许可',workspaceId:workspace.id,permissionMode:'default'}),201);
       const waiting=await wait(async()=>{const value=ok(await api('GET',`/tasks/${paused.id}`));return value.agent_state?.question?.kind==='permission'&&value;});
       assert.equal(waiting.agent_state.question.kind,'permission');assert.ok(waiting.agent_state.question.options.includes('总是允许'));
       await api('POST',`/tasks/${paused.id}/cancel`);

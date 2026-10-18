@@ -68,7 +68,7 @@ test('failure to register a call prevents every later side effect in the run', a
 });
 
 test('a failed verification attempt cannot leave a previously successful verdict active', async () => {
-  const run = new AgentExecution({ query: async () => ({}), rows: async () => [] }, task, policy, async () => {}, () => {});
+  const run = new AgentExecution({ query: async () => ({rows:[]}), rows: async () => [] }, task, policy, async () => {}, () => {});
   const finish = run.controls().find(tool => tool.name === 'finish_task');
   await finish.execute('verified', { outcome: 'completed', summary: 'checked', checks: [{ label: 'check', passed: true, evidence: 'proof' }] });
   assert.equal(run.state.outcome, 'completed');
@@ -78,7 +78,7 @@ test('a failed verification attempt cannot leave a previously successful verdict
 });
 
 test('verified effects do not force another verification for a later read-only response', async () => {
-  const run = new AgentExecution({ query: async () => ({}), rows: async () => [], one: async () => null }, task, policy, async () => {}, () => {});
+  const run = new AgentExecution({ query: async () => ({rows:[]}), rows: async () => [], one: async () => null }, task, policy, async () => {}, () => {});
   run.state.steps = [{ id: 'done', title: '检查', status: 'completed', evidence: '检查完成' }];
   run.state.verificationNeeded = true;
   const finish = run.controls().find(tool => tool.name === 'finish_task');

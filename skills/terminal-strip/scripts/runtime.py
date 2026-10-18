@@ -25,7 +25,7 @@ PACKAGES = {'jsonschema': 'jsonschema', 'openpyxl': 'openpyxl', 'pdf2image': 'pd
             'pdfplumber': 'pdfplumber', 'pypdf': 'pypdf', 'Pillow': 'PIL'}
 COMMANDS = ('prepare_pages', 'inspect_drawing', 'convert_drawings', 'crop_terminal_regions',
             'validate_json', 'draw_layout', 'prepare_connection_views', 'merge_and_validate',
-            'export_results', 'draw_evidence', 'verify_delivery')
+            'export_results', 'draw_evidence', 'verify_delivery', 'verify_project_delivery', 'build_review', 'finalize_review')
 
 
 def cache_path(explicit=None):

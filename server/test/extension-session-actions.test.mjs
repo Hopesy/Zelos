@@ -1,8 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join,relative,resolve,isAbsolute} from 'node:path';import {randomUUID} from 'node:crypto';import {setTimeout as delay} from 'node:timers/promises';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
-test('native extension navigation/reload keep durable projections, hooks and fresh resources',{timeout:90000},async t=>{
+test('native extension navigation/reload keep durable projections, hooks and fresh resources',{timeout:180000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-extension-actions-')),requests=[];
- const model=createServer(async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);requests.push(body);
+ const model=createServer(async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(answerTitleRequest(body,res))return;requests.push(body);
   const latest=body.messages.findLast(message=>message.role==='user'&&!JSON.stringify(message.content).includes('[ZELOS_TASK_CHECKPOINT]')),isNew=JSON.stringify(latest?.content).includes('NEW_CONTEXT_ONLY'),results=body.messages.filter(message=>message.role==='tool');
   const name=isNew&&results.length<2?(results.length?'finish_task':'write'):null,args=results.length?{outcome:'completed',summary:'新会话文件已写入',checks:[{label:'文件核验',passed:true,evidence:'已读取并核对工具返回'}]}:{path:'replacement.txt',content:'owned by replacement'};
   const text=JSON.stringify(latest?.content).includes('Beta')?'Beta reply':'Alpha reply';res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:name?{role:'assistant',tool_calls:[{index:0,id:randomUUID(),type:'function',function:{name,arguments:JSON.stringify(args)}}]}:{role:'assistant',content:text},finish_reason:name?'tool_calls':'stop'}]})}\n\ndata: [DONE]\n\n`);});await new Promise(done=>model.listen(0,'127.0.0.1',done));

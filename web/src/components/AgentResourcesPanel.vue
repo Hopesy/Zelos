@@ -6,10 +6,11 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 
 type Operation = { id: string; status: string; error?: string; changed?: boolean };
 type Source = 'user' | 'project' | 'ancestor' | 'builtin';
-type Rule = { path: string; source?: Source };
+type Rule = { path: string; source?: Source;conditional?:boolean };
 type Resources = { version: string; skillVersion?: string; scannedAt: string;
+  executionSettings?:{envKeys:string[];permissions:{allow?:string[];ask?:string[];deny?:string[];defaultMode?:string};hooks:{event:string;matcher?:string;source:string}[];invalid:boolean};
   mcp?: { name: string; path: string; scope: 'local' | 'project' | 'user'; enabled: boolean }[];
-  agents: Rule[]; systemFiles?: Rule[]; prompts: { name: string; description?: string; source?: Source }[]; skills?: { name: string; native: boolean; path?: string; source?: Source }[];
+  agents: Rule[];instructions?:Rule[];agentDefinitions?:{name:string;description:string;path:string;source?:Source}[];systemFiles?: Rule[]; prompts: { name: string; description?: string; source?: Source }[]; skills?: { name: string; native: boolean; path?: string; source?: Source }[];
   diagnostics: { path: string; message: string; severity?: 'warning' | 'error' }[] };
 type Snapshot = { resources: Resources | null; operation: Operation | null; readOnly: boolean };
 const props = defineProps<{ taskId: string }>();
@@ -20,7 +21,7 @@ const busy = computed(() => ['pending', 'running', 'cancelling'].includes(operat
 const failed = computed(() => ['failed', 'interrupted'].includes(operation.value?.status || ''));
 const resources = computed(() => value.value?.resources);
 defineExpose({ show: () => { open.value=true; }, reload: async () => { open.value = true; await refresh(); if (error.value) throw Error(error.value); } });
-const rules = computed(() => [...(resources.value?.agents || []), ...(resources.value?.systemFiles || [])]);
+const rules = computed(() => [...(resources.value?.instructions || resources.value?.agents || []), ...(resources.value?.systemFiles || [])]);
 const sourceLabel = (source?: Source) => ({ user: '个人', project: '项目', ancestor: '继承', builtin: '内置' }[source || 'project']);
 const ruleLabel = (item: Rule) => item.path.startsWith('$ZELOS_HOME/') ? item.path.slice('$ZELOS_HOME/'.length) : item.path;
 const status = computed(() => ({ pending: '等待当前回答或上下文整理结束', running: '正在加载项目规范、技能和提示词', cancelling: '正在取消刷新',
@@ -70,8 +71,11 @@ onBeforeUnmount(() => { ++scope; ++read; clearInterval(timer); });
       <DialogTitle>会话加载详情</DialogTitle><DialogDescription>工作指令、技能、模板和 MCP 配置在每次新回答时自动更新，可在这里查看来源和加载问题。</DialogDescription>
       <div v-if="resources" class="resources-list">
         <section><h4><Icon name="FileText" :size="14" />规范与系统提示词<span>{{ rules.length }}</span></h4>
-          <div v-for="item in rules" :key="item.path" class="resource-item resource-source"><span>{{ ruleLabel(item) }}</span><small>{{ sourceLabel(item.source || (item.path.startsWith('$ZELOS_HOME/') ? 'user' : 'project')) }}</small></div>
+          <div v-for="item in rules" :key="item.path" class="resource-item resource-source"><span>{{ ruleLabel(item) }}{{ item.conditional ? ' · 按路径加载' : '' }}</span><small>{{ sourceLabel(item.source || (item.path.startsWith('$ZELOS_HOME/') ? 'user' : 'project')) }}</small></div>
           <p v-if="!rules.length" class="resources-empty">暂无项目规范</p>
+        </section>
+        <section v-if="resources.agentDefinitions?.length"><h4><Icon name="Bot" :size="14" />Agent 角色<span>{{ resources.agentDefinitions.length }}</span></h4>
+          <div v-for="item in resources.agentDefinitions" :key="item.name" class="resource-item resource-source" :title="item.description"><span>{{ item.name }}<small class="resource-path">{{ item.path }}</small></span><small>{{ sourceLabel(item.source) }}</small></div>
         </section>
         <section><h4><Icon name="Puzzle" :size="14" />技能<span>{{ resources.skills?.length || 0 }}</span></h4>
           <div v-for="item in resources.skills" :key="item.name" class="resource-item resource-source" :title="item.path"><span>{{ item.name }}</span><small>{{ sourceLabel(item.source) }}</small></div>
@@ -85,6 +89,13 @@ onBeforeUnmount(() => { ++scope; ++read; clearInterval(timer); });
           <div v-for="item in resources.mcp" :key="item.name" class="resource-item resource-source" :title="item.path"><span>{{ item.name }}<small class="resource-path">{{ item.path === '$USER_CLAUDE_CONFIG' ? '~/.claude.json' : item.path }}</small></span><small>{{ !item.enabled ? '已禁用' : item.scope === 'local' ? '项目私有' : sourceLabel(item.scope) }}</small></div>
           <p v-if="!resources.mcp?.length" class="resources-empty">暂无 MCP 文件配置</p>
           <p v-else class="resources-empty">配置已发现；实际连接状态可在连接器中查看。</p>
+        </section>
+        <section v-if="resources.executionSettings"><h4><Icon name="Settings" :size="14" />执行配置</h4>
+          <p class="resources-empty">环境变量只显示名称，值不会显示在资源面板。</p>
+          <div v-for="key in resources.executionSettings.envKeys" :key="key" class="resource-item">{{ key }}</div>
+          <p class="resources-empty">权限规则：拒绝 {{ resources.executionSettings.permissions.deny?.length || 0 }} · 询问 {{ resources.executionSettings.permissions.ask?.length || 0 }} · 允许 {{ resources.executionSettings.permissions.allow?.length || 0 }}</p>
+          <p v-if="resources.executionSettings.permissions.defaultMode" class="resources-empty">配置默认模式：{{ resources.executionSettings.permissions.defaultMode }}</p>
+          <div v-for="(hook,index) in resources.executionSettings.hooks" :key="index" class="resource-item">{{ hook.event }}<small v-if="hook.matcher"> · {{ hook.matcher }}</small><small class="resource-path">{{ hook.source }}</small></div>
         </section>
       </div>
       <p v-else class="resources-empty">{{ loading ? '正在读取资源…' : '开始对话或刷新后，可查看已加载的资源。' }}</p>

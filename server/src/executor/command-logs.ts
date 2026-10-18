@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import type { BashOperations } from '@earendil-works/pi-coding-agent';
 import type { DeviceCall } from '../device-execution.js';
 import {executionIdentity} from '../execution-identity.js';
+import {processEnvironment} from '../workspace-execution-settings.js';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const identity = executionIdentity;
@@ -34,7 +35,7 @@ export class LocalCommandLogs {
     try { await file.writeFile(JSON.stringify(manifest)); await file.sync(); } finally { await file.close(); }
     await rename(temporary, path);
   }
-  operations(base: BashOperations, call: DeviceCall, root: string, markEffect: () => void): BashOperations {
+  operations(base: BashOperations, call: DeviceCall, root: string, markEffect: () => void,env:Record<string,string>={}): BashOperations {
     return { exec: async (command, cwd, options) => {
       const paths = await this.paths(call.taskId, call.id);
       const file = await open(paths.output, 'wx', 0o600), controller = new AbortController();
@@ -46,7 +47,7 @@ export class LocalCommandLogs {
         const temporary=join(this.stateDir,'logs',call.taskId);await mkdir(temporary,{recursive:true});
         options.signal?.throwIfAborted();
         markEffect();
-        const result = await base.exec(command, cwd, { ...options, env:{...(options.env||process.env),TMPDIR:temporary,TEMP:temporary,TMP:temporary}, signal: AbortSignal.any([controller.signal, ...(options.signal ? [options.signal] : [])]),
+        const result = await base.exec(command, cwd, { ...options, env:processEnvironment(options.env||process.env,{...env,TMPDIR:temporary,TEMP:temporary,TMP:temporary}), signal: AbortSignal.any([controller.signal, ...(options.signal ? [options.signal] : [])]),
           onData: data => {
             if (failure) return;
             try {

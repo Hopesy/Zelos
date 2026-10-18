@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {answerTitleRequest} from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp,rm,readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 test('native skill packages: validation, isolation, Pi expansion and immutable run snapshots',{timeout:60000},async t=>{
   const dir=await mkdtemp(join(tmpdir(),'zelos-skills-'));Object.assign(process.env,{DATA_DIR:dir,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'skill-fixture',AGENT_API_KEY:'fixture-skills-only',AGENT_PROVIDER:'openai-completions'});
   let requests=[];
-  const remote=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);requests.push(input);const n=input.messages.flatMap(m=>m.tool_calls||[]).length;
+  const remote=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);if(answerTitleRequest(input,res))return;requests.push(input);const n=input.messages.flatMap(m=>m.tool_calls||[]).length;
     const text=input.messages.map(m=>typeof m.content==='string'?m.content:(m.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n')).join('\n');
     const location=text.match(/location="([^"]+SKILL.md)"/)?.[1];
     const name=n===0?'read_file':'finish_task',args=n===0?{path:location?.replace(/SKILL.md$/,'references/checks.md')}:{outcome:'completed',summary:'原生技能与参考资料已载入',checks:[{label:'参考资料',passed:true,evidence:'已读取 reference-evidence-73'}]};

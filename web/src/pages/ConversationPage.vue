@@ -97,7 +97,7 @@ const artifactState = computed(() =>
   artifacts.session(conversationId.value),
 );
 const subtaskProgress = ref({ total: 0, completed: 0, active: 0, waiting: 0 });
-const hasSubtasks = computed(() => !task.value?.readOnly && !!task.value?.events.some(event => event.type === 'subtask' || ['tool_start', 'tool_end'].includes(event.type) && ['delegate_tasks','spawn_agents'].includes(event.data.name)));
+const hasSubtasks = computed(() => !task.value?.readOnly && (!!task.value?.project_sources || !!task.value?.events.some(event => ['subtask','project_sources','project_run'].includes(event.type) || ['tool_start', 'tool_end'].includes(event.type) && ['delegate_tasks','spawn_agents'].includes(event.data.name))));
 watch(()=>[conversationId.value,zelos.accountEpoch],()=>{recordsOpen.value=false;shareFile.value=null;subtaskProgress.value={total:0,completed:0,active:0,waiting:0};});
 const resourceErrors=computed(()=>{
   const latest=task.value?.events.filter(event=>event.type==='resources_ready').at(-1);
@@ -407,6 +407,8 @@ function connect(after: string, current = generation) {
       });
       liveText.value = "";
     }
+    if(value.type==='subtask_artifacts'&&value.data.replace)
+      task.value.files=task.value.files.filter(file=>file.task_id!==value.data.taskId);
     const registeredFiles: StoredFile[] = value.type === 'artifact' ? [value.data] : value.type === 'subtask_artifacts' ? value.data.files || [] : [];
     for (const file of registeredFiles) {
       if (!task.value.files.some((f) => f.id === file.id))
@@ -833,7 +835,7 @@ onBeforeUnmount(() => {
       :read-only="task.readOnly"
       :has-subtasks="hasSubtasks"
       :running="running"
-      :subtask-revision="String(task.events.filter(event => event.type === 'subtask').at(-1)?.id || '') + ':' + task.status"
+      :subtask-revision="String(task.events.filter(event => ['subtask','project_sources','project_delivery','project_relations','project_run'].includes(event.type)).at(-1)?.id || '') + ':' + task.status"
       @subtask-progress="subtaskProgress = $event"
       @share="shareFile = $event"
       @attach="attach"

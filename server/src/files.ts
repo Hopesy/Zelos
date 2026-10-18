@@ -60,7 +60,7 @@ export class FilesService {
     if (options.taskId && !task) throw new NotFoundException("任务不存在");
     const candidate = (options.relativePath || name).replaceAll("\\", "/");
     const relativePath = task && ["artifact", "workspace"].includes(options.kind || "") && candidate.length <= 240 && !candidate.split("/").some(p => !p || p === "." || p === ".." || /[:\x00-\x1f]/.test(p)) ? candidate : null;
-    const artifactKey = relativePath ? createHash("sha256").update(JSON.stringify([owner, task.workspace_id || task.id, isolatedSubtask(task)?`${subtaskDirectory(task.id)}/${relativePath}`:relativePath])).digest("hex") : null;
+    const artifactKey = relativePath ? createHash("sha256").update(JSON.stringify([owner, task.workspace_id || task.id, isolatedSubtask(task)?`${subtaskDirectory(task.id,task.subtask_spec)}/${relativePath}`:relativePath])).digest("hex") : null;
     const contentHash = createHash("sha256").update(buffer).digest("hex");
     const clean =
       basename(name.replaceAll("\\", "/"))
@@ -103,7 +103,7 @@ export class FilesService {
     const parsed = z.object({ path: z.string().min(1).max(240), name: z.string().min(1).max(180), size: z.number().int().min(0).max(128 * 1024 * 1024), hash: z.string().regex(/^[a-f0-9]{64}$/) }).parse(info);
     if (parsed.path.split(/[\\/]/).some(p => !p || p === "." || p === ".." || /[:\x00-\x1f]/.test(p))) throw new BadRequestException("本机成果路径无效");
     const target = await this.devices.target(task.owner_id, task.workspace_id);
-    const scopedPath=isolatedSubtask(task)?`${subtaskDirectory(task.id)}/${parsed.path}`:parsed.path;
+    const scopedPath=isolatedSubtask(task)?`${subtaskDirectory(task.id,task.subtask_spec)}/${parsed.path}`:parsed.path;
     const key = createHash("sha256").update(JSON.stringify([task.owner_id, task.workspace_id, scopedPath])).digest("hex");
     return this.db.transaction(async tx => {
       await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [task.owner_id]);
@@ -135,6 +135,12 @@ export class FilesService {
     if (bytes.length !== Number(file.size) || createHash("sha256").update(bytes).digest("hex") !== file.content_hash) throw new BadRequestException("本机成果校验失败");
     return bytes;
   }
+  async verifyRevision(file:any,signal?:AbortSignal){
+    if(!file.device_id)return this.verify(file);
+    const info=await this.devices.call(file.owner_id,{id:randomUUID(),taskId:file.task_id||file.id,runId:'artifact-revision',workspaceId:file.execution_workspace_id,tool:'stat_snapshot',args:{path:file.relative_path,hash:file.content_hash}},signal);
+    if(info.hash!==file.content_hash||info.size!==Number(file.size))throw new BadRequestException('本机成果版本校验失败');
+    return info.size;
+  }
   // Called only by explicit preview/download/share flows. Registration and Agent
   // completion store metadata, and never silently upload a local workspace.
   async materialize(owner: string, id: string) {
@@ -149,7 +155,7 @@ export class FilesService {
     const file = await this.get(owner, id);
     const result = { name: file.name, size: file.size, version: file.version, contentHash: file.content_hash, workspacePath: null as string | null };
     const task = file.task_id ? await this.db.one("SELECT id,owner_id,workspace_id,parent_task_id,subtask_spec FROM tasks WHERE id=$1", [file.task_id]) : undefined;
-    const prefix=task&&isolatedSubtask(task)?subtaskDirectory(task.id)+'/':'';
+    const prefix=task&&isolatedSubtask(task)?subtaskDirectory(task.id,task.subtask_spec)+'/':'';
     if (file.device_id) return { ...result, deviceId: file.device_id, workspaceId: file.execution_workspace_id, relativePath: prefix+file.relative_path };
     if (process.env.NODE_ENV !== "desktop" || !file.relative_path || !file.task_id) return result;
     if (!task) return result;

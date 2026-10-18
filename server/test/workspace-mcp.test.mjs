@@ -103,7 +103,7 @@ test('project Zelos skills remain editable; installed snapshots and receipts sta
   const files=[{path:'SKILL.md',data:Buffer.from('---\nname: installed\ndescription: Installed\n---\nPinned').toString('base64')}];
   const installed=await executor.execute(call('install_skill',{name:'installed',files,checksum:skillChecksum(files)}));
   assert.equal(installed.status,'completed',JSON.stringify(installed.error));
-  assert.match(installed.result.baseDir.replaceAll('\\','/'), /\.zelos\/cache\/skills\//);
+  assert.ok(installed.result.baseDir.startsWith(join(f.base,'state','projects')));
   assert.equal((await executor.execute(call('write',{path:installed.result.filePath,content:'tamper'}))).status,'failed');
   await f.write('repo/.mcp.json',{mcpServers:{source:{...f.server('source'),headers:{Authorization:'Bearer fake-never-persist'}}}});
   assert.equal((await executor.execute(call('workspace_resources'))).status,'completed');
@@ -112,7 +112,7 @@ test('project Zelos skills remain editable; installed snapshots and receipts sta
   assert.ok(!(await readdir(f.root)).includes('.zelos-input'));
   await f.write('repo/.zelos/inputs/source.txt', 'migrated input');
   assert.equal(await executor.path(grant, '.zelos-input/source.txt'), join(f.root, '.zelos/inputs/source.txt'));
-  const legacySkillPath = relative(f.root, installed.result.filePath).replaceAll('\\','/').replace('.zelos/cache/skills/', '.zelos-input/skills/');
+  const legacySkillPath = installed.result.path.replace('.zelos/runtime/skills/', '.zelos-input/skills/');
   assert.equal(await executor.path(grant, legacySkillPath), installed.result.filePath);
   await f.write('repo/.zelos-input/source.txt', 'existing legacy input');
   assert.equal(await executor.path(grant, '.zelos-input/source.txt'), join(f.root, '.zelos-input/source.txt'));

@@ -26,7 +26,8 @@ test('skill snapshot crosses to local files, stays read-only and survives execut
   const installed = await executor.execute(call('install_skill', bundle()));
   assert.equal(installed.status, 'completed', JSON.stringify(installed));
   assert.equal(installed.result.checksum, skillChecksum(files));
-  assert.ok(installed.result.baseDir.startsWith(root));
+  assert.ok(installed.result.baseDir.startsWith(state));
+  assert.ok(!installed.result.baseDir.startsWith(root));
   const path = join(installed.result.baseDir, 'references/check.md');
   const restarted = new LocalExecutor(state, [grant], async () => false);
   assert.match(JSON.stringify(await restarted.execute(call('read', { path }))), /local-reference-927/);

@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Tool permission preview</title>
+<style>body{margin:0;padding:36px;font:14px system-ui;background:var(--wb-panel)}main{max-width:660px;margin:auto}h1{font-size:16px;color:var(--wb-text);margin:0 0 18px}.preview-gap{height:24px}</style>
+<div id="app"></div><script type="module">
+import {createApp,h,ref} from 'vue';
+import ToolPermissionCard from '/src/components/ToolPermissionCard.vue';
+import Icon from '/src/components/Icon.vue';
+import '/src/style.css';import '/src/theme.css';
+const question={id:'fixture-only',kind:'permission',tool:'mcp_call',title:'需要你的允许：读取 PDF 页面并生成预览',options:['允许本次操作','总是允许','拒绝本次操作']};
+const selection=ref('');window.selection=selection;window.fixtureReady=true;
+const shared={busy:false,disabled:false,selected:'',error:'',submitted:false,onChoose:value=>selection.value=value};
+createApp({setup:()=>()=>h('main',[
+ h('h1','工具授权'),h(ToolPermissionCard,{...shared,question,tool:{name:'mcp_call',mcp:{server:'PDF 文档',tool:'inspect'},args:{operation:'render_page',sources:[{path:'端子排图.pdf',pages:[1]}],include_image:true}}}),
+ h('div',{class:'preview-gap'}),h(ToolPermissionCard,{...shared,question:{...question,tool:'bash',title:'需要你的允许：执行项目构建'},tool:{name:'bash',label:'运行命令',args:{command:'npm run build',timeout:120}}}),
+])}).component('Icon',Icon).mount('#app');
+</script></html>

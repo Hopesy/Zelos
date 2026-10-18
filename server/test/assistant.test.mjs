@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
 const until = async (read, predicate, label) => {
   for (let n = 0; n < 1000; n++) {
@@ -31,8 +32,9 @@ test(
     const remote = createServer(async (req, res) => {
       let raw = "";
       for await (const part of req) raw += part;
-      const body = JSON.parse(raw),
-        coordinator = body.tools?.some(
+      const body = JSON.parse(raw);
+      if (answerTitleRequest(body, res)) return;
+      const coordinator = body.tools?.some(
           (tool) => tool.function?.name === "start_background_task",
         );
       requests.push({ body, coordinator });

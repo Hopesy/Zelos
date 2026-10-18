@@ -18,6 +18,7 @@ import { runCommand } from './command.mjs';
 const lines = createInterface({ input: process.stdin });
 const pending = new Map();
 let started = false;
+let sessionEnv = {};
 const send = (value) => new Promise(done => process.stdout.write(JSON.stringify(value) + "\n", done));
 function safePath(name) {
   if (
@@ -40,6 +41,7 @@ async function command(program, args, cwd = "/work") {
         PATH: "/work/node_modules/.bin:/work/.venv/bin:/usr/local/bin:/usr/bin:/bin",
         HOME: "/tmp",
         LANG: "C.UTF-8",
+        ...sessionEnv,
         GIT_CONFIG_COUNT: "3",
         GIT_CONFIG_KEY_0: "safe.directory",
         GIT_CONFIG_VALUE_0: cwd,
@@ -169,6 +171,10 @@ async function browse(config) {
   }
 }
 async function run(config) {
+  if(config.env!==undefined){
+    if(!config.env||typeof config.env!=='object'||Array.isArray(config.env)||Object.keys(config.env).length>128||JSON.stringify(config.env).length>32768||Object.entries(config.env).some(([key,value])=>!/^[_a-zA-Z][_a-zA-Z0-9]*$/.test(key)||typeof value!=='string'||value.includes('\0')))throw Error('Invalid session environment');
+    sessionEnv={...config.env};
+  }
   for (const file of config.files || []) {
     const path = safePath(file.name);
     await mkdir(dirname(path), { recursive: true });
@@ -469,6 +475,7 @@ async function run(config) {
           HOME: "/tmp",
           PORT: String(config.port),
           LANG: "C.UTF-8",
+          ...sessionEnv,
         },
       });
     child.unref();

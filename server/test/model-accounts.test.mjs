@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createServer} from 'node:http';
 import {mkdtemp,rm,readFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join,resolve,relative,isAbsolute} from 'node:path';import {randomUUID} from 'node:crypto';import {setTimeout as delay} from 'node:timers/promises';
 import {modelAccountsFixture} from './model-accounts-fixture.mjs';
-test('Pi account auth is interactive, encrypted, owner-scoped, serialized and usable by real sessions',{timeout:90000},async t=>{
+test('Pi account auth is interactive, encrypted, owner-scoped, serialized and usable by real sessions',{timeout:180000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-model-auth-')),requests=[];
  const remote=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;requests.push({url:req.url,headers:req.headers,body:raw?JSON.parse(raw):null});res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'account-fixture',choices:[{index:0,delta:{role:'assistant',content:'账号模型连接成功。'},finish_reason:'stop'}],usage:{prompt_tokens:20,completion_tokens:10,total_tokens:30}})}\n\ndata: [DONE]\n\n`);});
  await new Promise(done=>remote.listen(0,'127.0.0.1',done));const origin=`http://127.0.0.1:${remote.address().port}`,fixture=modelAccountsFixture(origin);

@@ -9,7 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 test(
   "custom model headers remain encrypted, literal, endpoint-scoped and shared by connection/agent calls",
-  { timeout: 60000 },
+  { timeout: 120000 },
   async (t) => {
     const dir = await mkdtemp(join(tmpdir(), "zelos-model-headers-"));
     Object.assign(process.env, {

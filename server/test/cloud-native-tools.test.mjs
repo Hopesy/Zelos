@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -25,7 +26,7 @@ test('cloud search uses real fd/rg and matches local Pi globs, ignores, context 
   const root = join(directory, 'workspace'); await mkdir(join(root, 'src/nested'), { recursive: true }); await mkdir(join(root, '.git'));
   await writeFile(join(root, '.gitignore'), 'ignored.ts\n');
   await writeFile(join(root, 'ignored.ts'), 'needle');
-  await writeFile(join(root, 'src/中文.spec.ts'), 'before\nneedle\nafter');
+  await writeFile(join(root, 'src/中文.spec.ts'), 'before\nneedle\nafter\nneedle second');
   await writeFile(join(root, 'src/nested/child.spec.ts'), 'needle nested');
   await mkdir(join(directory, 'outside')); await writeFile(join(directory, 'outside/private.spec.ts'), 'needle private');
   await symlink(join(directory, 'outside'), join(root, 'escape'), process.platform === 'win32' ? 'junction' : 'dir');
@@ -36,7 +37,7 @@ test('cloud search uses real fd/rg and matches local Pi globs, ignores, context 
   const grant = { id: randomUUID(), root, name: 'Search' }, local = new LocalExecutor(join(directory, 'state'), [grant], async () => false); t.after(() => local.close());
   for (const [tool, args] of [
     ['find', { pattern: 'src/**/*.spec.ts' }], ['find', { pattern: '*.spec.ts', limit: 1 }],
-    ['grep', { pattern: 'needle', context: 1 }], ['grep', { pattern: 'NEEDLE', ignoreCase: true, glob: '*.spec.ts', limit: 1 }],
+    ['grep', { path:'src/中文.spec.ts',pattern: 'needle', context: 1 }], ['grep', { path:'src/中文.spec.ts',pattern: 'NEEDLE', ignoreCase: true, glob: '*.spec.ts', limit: 1 }],
   ]) {
     const native = await local.execute({ version: 1, id: randomUUID(), taskId, runId: 'search', workspaceId: grant.id, tool, args, deadline: Date.now() + 20000 });
     assert.equal(native.error, undefined, native.error?.message);
@@ -62,7 +63,7 @@ test('real Pi and Docker share files, Bash, search, preview inputs and task-priv
     ['finish_task', { outcome: 'completed', summary: '原生工具已核对', checks: [{ label: 'read', passed: true, evidence: 'Bash 生成的文件由 read 回读并登记' }] }], null,
   ];
   const model = createServer(async (req, res) => {
-    let raw = ''; for await (const chunk of req) raw += chunk; requests.push(JSON.parse(raw));
+    let raw = ''; for await (const chunk of req) raw += chunk; const payload=JSON.parse(raw);if(answerTitleRequest(payload,res))return;requests.push(payload);
     const [name, args] = mode === 'publish-failure' ? ['publish_file', { path: 'result.txt' }] : mode === 'failure' ? ['bash', { command: 'echo effect >> only-once.txt; printf "failure-output-%.0s" {1..2000}; sleep 60' }] : script[step] || []; step++;
     const delta = name ? { role: 'assistant', tool_calls: [{ index: 0, id: randomUUID(), type: 'function', function: { name, arguments: JSON.stringify(args) } }] } : { role: 'assistant', content: '已完成文件操作与核验。' };
     res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.end(`data: ${JSON.stringify({ id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta, finish_reason: name ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`);
