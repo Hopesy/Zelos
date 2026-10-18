@@ -37,7 +37,7 @@ test('unknown, explicit free and per-model catalog/custom prices stay distinct',
   }
 });
 
-test('native usage persists prices and recovers idempotently without billing imported history', {timeout:45000}, async () => {
+test('native usage persists prices and recovers idempotently without billing imported history', {timeout:45000}, async t => {
   const directory = await mkdtemp(join(tmpdir(),'zelos-pricing-ledger-'));
   Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'',PI_OFFLINE:'1'});
   const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{AuthService}=await import('../dist/auth.js'),{UsageService}=await import('../dist/usage.js');
@@ -49,17 +49,25 @@ test('native usage persists prices and recovers idempotently without billing imp
     manager.appendMessage({role:'assistant',content:[{type:'text',text:'fixture'}],api:'openai-completions',provider:'zelos',model:'fixture',stopReason:'stop',timestamp:1,usage:tokens});
     manager.appendUsage('cache_warm','zelos','fixture',tokens); // Historical/unmarked usage is not ours to bill.
     ledger.begin(manager,{model:'fixture',provider:'openai-completions',pricing});
+    t.mock.timers.enable({apis:['Date'],now:Date.now()});
     const first=manager.appendUsage('cache_warm','zelos','fixture',tokens);
     const query=db.query.bind(db); let fail=true;
     db.query=async(sql,values)=>{ if(fail && sql.startsWith('INSERT INTO usage_entries')) {fail=false;throw Error('injected receipt failure');} return query(sql,values); };
     await assert.rejects(ledger.record(first,manager),/receipt failure/); db.query=query;
     // A later price change cannot affect the previous native usage on recovery.
     ledger.begin(manager,{model:'fixture',provider:'openai-completions',pricing:{...pricing,rates:{...rates,input:10}}});
-    manager.appendUsage('cache_warm','zelos','fixture',tokens);
+    const second=manager.appendUsage('cache_warm','zelos','fixture',tokens);
+    t.mock.timers.reset();
+    assert.equal(first.timestamp,second.timestamp);
     const restored=SessionManager.open(manager.getSessionFile(),join(directory,'sessions'),directory);
     await ledger.recover(restored); await ledger.recover(restored);
-    const rows=await db.rows('SELECT * FROM usage_entries ORDER BY created,id');
-    assert.equal(rows.length,2); assert.equal(rows[0].estimated_cost_usd,'0.003950000'); assert.equal(rows[1].estimated_cost_usd,'0.011950000');
+    const rows=await db.rows('SELECT * FROM usage_entries');
+    // Native entries can share a timestamp; receipt identity determines which
+    // price snapshot belongs to each call, regardless of random-ID ordering.
+    const byId=new Map(rows.map(row=>[row.id,row]));
+    assert.equal(rows.length,2);
+    assert.equal(byId.get(`native:task:${first.id}`)?.estimated_cost_usd,'0.003950000');
+    assert.equal(byId.get(`native:task:${second.id}`)?.estimated_cost_usd,'0.011950000');
     const imported=new NativeUsageLedger(usage,owner.id,'imported-task'); await imported.recover(restored);
     assert.equal(Number((await db.one('SELECT count(*) AS n FROM usage_entries')).n),2);
     await usage.record(owner.id,'task',{...tokens,model:'unknown'});

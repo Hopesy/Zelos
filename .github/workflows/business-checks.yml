@@ -46,6 +46,7 @@ jobs:
         if: matrix.target == 'server'
         run: |
           npm ci
+          # Real Electron preview tests build a Vue fixture with the web toolchain.
           npm --prefix web ci
           node node_modules/electron/install.js
           sudo apt-get update
