@@ -32,6 +32,11 @@ jobs:
           echo "ZELOS_USER_DATA=$RUNNER_TEMP/zelos-tests" >> "$GITHUB_ENV"
       - run: npm ci
         working-directory: ${{ matrix.target }}
+      - name: Prepare shared server contracts for web tests
+        if: matrix.target == 'web'
+        run: |
+          npm --prefix server ci
+          npm --prefix server run build
       - name: Install desktop test runtime
         if: matrix.target == 'server'
         run: |
