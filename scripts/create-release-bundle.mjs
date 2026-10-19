@@ -4,14 +4,14 @@ import { dirname, join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import releaseRuntime from '../server/release-runtime.cjs';
+import releaseRuntime from '../App/server/release-runtime.cjs';
 releaseRuntime.validateRelease(JSON.parse(await readFile('release/release-manifest.json', 'utf8')));
 const directory = await mkdtemp(join(tmpdir(), 'zelos-deploy-bundle-'));
 const archive = resolve('release', `zelos-deploy-${randomUUID()}.zip`);
 try {
   const files = ['compose.cloud.yml', 'compose.cloud.isolated.yml', 'deploy/Caddyfile', 'deploy/cloud.env.example', 'deploy/README.md', 'deploy/zelos-email-code.html',
-    'docs/README.md', 'docs/architecture.md', 'docs/operations.md', 'docs/resources.md', 'docs/interface.md', 'docs/TODO.md',
-    'scripts/pull-release.mjs', 'scripts/cloud-preflight.mjs', 'scripts/verify-production.mjs', 'server/release-runtime.cjs', 'server/src/sandbox-policy.mjs'];
+    'README.md', 'docs/architecture.md', 'docs/operations.md', 'docs/resources.md', 'docs/interface.md', 'docs/TODO.md',
+    'scripts/pull-release.mjs', 'scripts/cloud-preflight.mjs', 'scripts/verify-production.mjs', 'App/server/release-runtime.cjs', 'App/server/src/sandbox-policy.mjs'];
   for (const file of files) { await mkdir(dirname(join(directory, file)), { recursive: true }); await cp(file, join(directory, file)); }
   await cp('release/release-manifest.json', join(directory, 'release-manifest.json'));
   await mkdir('release', { recursive: true });

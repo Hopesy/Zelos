@@ -1,6 +1,6 @@
 // Drives the product screenshot service in real Electron, with no app account.
 const { app, BrowserWindow, session } = require('electron');
-const { createPreviewRenderer } = require('../desktop/main/preview-renderer.cjs');
+const { createPreviewRenderer } = require('../App/desktop/main/preview-renderer.cjs');
 app.setPath('userData', process.argv[2]);
 app.on('window-all-closed', () => {});
 app.whenReady().then(() => {

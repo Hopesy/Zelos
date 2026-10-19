@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import release from '../server/release-runtime.cjs';
+import release from '../App/server/release-runtime.cjs';
 const metadata = JSON.parse(await readFile(process.argv[2], 'utf8'));
 const destination = process.argv[3];
 if (!destination) throw Error('Usage: create-release-manifest.mjs metadata.json output.json');

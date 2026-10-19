@@ -39,8 +39,8 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: server/package-lock.json
-      - run: npm --prefix server ci
+          cache-dependency-path: App/server/package-lock.json
+      - run: npm --prefix App/server ci
       - id: meta
         run: node scripts/release-metadata.mjs > release-metadata.json
       - name: Reject replacing an already published release
@@ -50,7 +50,7 @@ jobs:
       - name: Test release contracts and build the server
         run: |
           npm run test:release
-          npm --prefix server run build
+          npm --prefix App/server run build
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
@@ -79,11 +79,11 @@ jobs:
       - name: Verify sandbox boundaries and installer egress
         env:
           SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-        run: node --test server/test/browser-network.test.mjs server/test/installer-network.test.mjs server/test/plugin-wire.test.mjs server/test/sandbox-security.verify.mjs
+        run: node --test App/server/test/browser-network.test.mjs App/server/test/installer-network.test.mjs App/server/test/plugin-wire.test.mjs App/server/test/sandbox-security.verify.mjs
       - name: Verify optional independent execution and existing sandbox behavior
         env:
           SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-        run: node --test --test-concurrency=1 server/test/sandbox-broker.test.mjs server/test/sandbox-broker.verify.mjs server/test/sandbox.verify.mjs
+        run: node --test --test-concurrency=1 App/server/test/sandbox-broker.test.mjs App/server/test/sandbox-broker.verify.mjs App/server/test/sandbox.verify.mjs
       - name: Push the tested runtime candidate
         id: runtime
         env:
@@ -157,6 +157,9 @@ jobs:
     env:
       ZELOS_RELEASE_MANIFEST: ${{ github.workspace }}/release-input/release-manifest.json
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      ZELOS_REQUIRE_CODE_SIGNING: ${{ vars.ZELOS_REQUIRE_CODE_SIGNING }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -168,8 +171,8 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            server/package-lock.json
-            web/package-lock.json
+            App/server/package-lock.json
+            App/web/package-lock.json
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
@@ -180,13 +183,31 @@ jobs:
       - run: npm ci
       - run: npm run setup
       - run: npm run test:release
-      - run: npm --prefix web test
+      - run: npm --prefix App/web test
       - run: npm run desktop:dist
-      - run: npm run desktop:verify
+      - name: Install and verify the shipped Windows installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release/Zelos-*-win-x64-setup.exe
+          if ($installer.Count -ne 1) { throw 'Expected exactly one Windows installer' }
+          $installDirectory = Join-Path $env:LOCALAPPDATA 'Programs\Zelos'
+          $process = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$installDirectory" -WindowStyle Hidden -PassThru
+          if (-not $process.WaitForExit(600000)) {
+            Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
+            throw 'Windows installer did not finish within ten minutes'
+          }
+          if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
+          node scripts/verify-desktop.mjs (Join-Path $installDirectory 'Zelos.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item App/desktop/.qa/verification.json release/verification.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-desktop
-          path: release/Zelos-*-win-x64-setup.exe
+          path: |
+            release/Zelos-*-win-x64-setup.exe
+            release/Zelos-*-win-x64-setup.exe.sha256
+            release/desktop-package.json
+            release/verification.json
           if-no-files-found: error
           retention-days: 14
 

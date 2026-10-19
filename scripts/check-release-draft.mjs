@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import releaseRuntime from '../server/release-runtime.cjs';
+import releaseRuntime from '../App/server/release-runtime.cjs';
 export async function checkReleaseDraft() {
   const { RELEASE_TAG: tag, GITHUB_REPOSITORY: repository, GH_TOKEN: token } = process.env;
   if (!tag?.startsWith('v') || !releaseRuntime.versionPattern.test(tag.slice(1)) || !/^[\w.-]+\/[\w.-]+$/.test(repository || '') || !token)

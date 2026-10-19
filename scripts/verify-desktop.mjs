@@ -6,21 +6,23 @@ import { randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
-import executionModule from '../desktop/runtime/execution.cjs';
-import { officeInputs } from '../server/test/office-model.mjs';
-import officeRuntimeModule from '../desktop/runtime/office-runtime.cjs';
-import {verifyPi} from '../server/scripts/verify-pi.mjs';
-import releaseRuntime from '../server/release-runtime.cjs';
+import executionModule from '../App/desktop/runtime/execution.cjs';
+import { officeInputs } from '../App/server/test/office-model.mjs';
+import officeRuntimeModule from '../App/desktop/runtime/office-runtime.cjs';
+import {verifyPi} from '../App/server/scripts/verify-pi.mjs';
+import releaseRuntime from '../App/server/release-runtime.cjs';
+import { verifyDesktopPayload } from './desktop-package.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const exe = resolve(process.argv[2] || join(root, 'release', 'win-unpacked', 'Zelos.exe'));
 const resources = join(dirname(exe), 'resources');
-const qaRoot = join(root, 'desktop', '.qa');
+const qaRoot = join(root, 'App/desktop', '.qa');
 await mkdir(qaRoot, { recursive: true });
 const profile = await mkdtemp(join(qaRoot, 'package-'));
 const checks = [];
+await writeFile(join(qaRoot, 'verification.json'), JSON.stringify({ ok: false, startedAt: new Date().toISOString(), exe, checks }, null, 2));
 const checked = message => { checks.push(message); console.log('PASS', message); };
-let instance, cloud, executor, cookie = '', base;
+let instance, cloud, executor, cookie = '', base, packageManifest;
 function launch(userData, serverUrl = '') {
   const env = { ...process.env, ZELOS_USER_DATA: userData, ZELOS_SERVER_URL: serverUrl, ZELOS_SMOKE_TEST: '1', ZELOS_SMOKE_KEEP_OPEN: '1' };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -63,15 +65,23 @@ async function api(path, method = 'GET', body) {
 
 // A local deterministic model exercises the packaged Pi SDK and real file tools.
 // This is a packaging check, not a claim about external model quality or availability.
+const reviewImages = [];
 const model = createServer(async (request, response) => {
   try {
     let raw = ''; for await (const chunk of request) raw += chunk;
     const input = JSON.parse(raw);
     const called = input.messages.flatMap(message => message.tool_calls || []).map(call => call.function.name);
+    if (called.includes('render_artifact')) {
+      for (const message of input.messages) {
+        for (const block of Array.isArray(message.content) ? message.content : []) {
+          if (block.type === 'image_url' && block.image_url?.url?.startsWith('data:image/png;base64,')) reviewImages.push(block.image_url.url);
+        }
+      }
+    }
     const call = (name, args) => ({ role: 'assistant', tool_calls: [{ index: 0, id: 'call_' + randomUUID(), type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
     const local = input.tools.some(tool => tool.function.name === 'powershell'), write = 'write', read = 'read';
     const skillText = input.messages.filter(message => message.role === 'user').map(message => typeof message.content === 'string' ? message.content : (message.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n')).join('\n');
-    const skillPath = skillText.match(/location="([^"\n]+SKILL.md)"/)?.[1];
+    const skillPath = skillText.match(/<skill name="desktop-check" location="([^"\n]+SKILL.md)"/)?.[1];
     const delta = !called.includes(write) ? call(write, { path: 'desktop-proof.md', content: '# Desktop verification\n\nPi package tools work.\n' })
       : !called.includes(read) ? call(read, { path: 'desktop-proof.md' })
       : local && !called.includes('find') ? call('find', { pattern: '*.md' })
@@ -94,8 +104,10 @@ const model = createServer(async (request, response) => {
 await new Promise(resolve => model.listen(0, '127.0.0.1', resolve));
 try {
   assert.ok((await stat(exe)).size > 1_000_000);
+  packageManifest = await verifyDesktopPayload(exe);
+  checked('Every installed package file matches its recorded size and SHA256');
   const service = join(resources, 'service');
-  const expected=await verifyPi(join(root,'server')),packaged=await verifyPi(service,{reference:expected.version});
+  const expected=await verifyPi(join(root,'App/server')),packaged=await verifyPi(service,{reference:expected.version});
   assert.equal(JSON.parse(await readFile(join(service,'pi-runtime.json'),'utf8')).version,packaged.version);
   checked('Packaged Pi SDK matches the source lockfile and all host adapter entry points');
   if (process.env.ZELOS_RELEASE_MANIFEST) {
@@ -206,14 +218,20 @@ try {
   assert.ok(localResult.events.some(event => event.type === 'tool_end' && event.data.name === 'ocr_file' && JSON.stringify(event.data.output).includes('12800')));
   checked('Packaged document worker generates native DOCX/XLSX/PPTX/PDF, extracts/searches locally and performs offline OCR');
   const resourcesReady = localResult.events.find(event => event.type === 'skills_ready');
-  assert.equal(resourcesReady.data.skills[0].checksum, skill.checksum);
-  assert.match(await readFile(join(localRoot, resourcesReady.data.skills[0].path), 'utf8'), /Read references/);
+  const loadedSkill = resourcesReady?.data.skills.find(item => item.name === 'desktop-check');
+  assert.ok(loadedSkill, 'The requested desktop-check skill was not loaded');
+  assert.equal(loadedSkill.checksum, skill.checksum);
+  assert.match(await readFile(resolve(localRoot, loadedSkill.path), 'utf8'), /Read references/);
   assert.ok(localResult.events.some(event => event.type === 'tool_end' && event.data.name === 'grep' && !event.data.error && JSON.stringify(event.data.output).includes('package-skill-reference-92')), JSON.stringify(localResult.events.filter(event => event.type === 'tool_end' && event.data.name === 'grep')));
   checked('Packaged native skill slash command loads pinned resources in the local directory and reads the actual bundled reference');
   const review = localResult.events.find(event => event.type === 'artifact_review' && event.data.passed);
   assert.ok(review); assert.equal(review.data.visualInput, true); assert.deepEqual(review.data.renderedPages, [1]);
-  const page = localResult.files.find(file => file.id === review.data.files[0].id);
-  assert.equal((await readFile(join(localRoot, page.relative_path))).subarray(1, 4).toString(), 'PNG');
+  assert.deepEqual(review.data.files, []);
+  assert.ok(reviewImages.length > 0, 'The vision model did not receive the rendered page');
+  for (const image of reviewImages) assert.equal(Buffer.from(image.split(',')[1], 'base64').subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.ok(!localResult.files.some(file => file.name.endsWith('.png')), 'Transient review pages should stay out of deliverables');
+  const localEntries = await readdir(localRoot);
+  assert.ok(!localEntries.includes('.zelos-review') && !localEntries.includes('.zelos-preview'));
   if (process.env.ZELOS_TEST_OFFICE_ROOT) assert.equal((await readFile(join(localRoot, 'office-export.pdf'))).subarray(0, 4).toString(), '%PDF');
   checked(process.env.ZELOS_TEST_OFFICE_ROOT ? 'Packaged executor uses the verified on-demand LibreOffice engine, converts a real DOCX and renders a local page with persisted review metadata' : 'Packaged executor renders a real PDF locally with persisted review metadata (Office engine not configured in this test)');
   assert.equal((await readFile(join(executorProfile, 'executor.json'), 'utf8')).includes('token'), false);
@@ -235,9 +253,14 @@ try {
   assert.equal(await api(`/files/${file.id}/download`), 'Desktop upload proof');
   checked('Immediate restart preserves account, workspaces, files and completed agent tasks');
   await stop(instance); instance = null;
-  const report = { ok: true, testedAt: new Date().toISOString(), exe, checks };
+  const report = { ok: true, testedAt: new Date().toISOString(), exe, checks,
+    package: { version: packageManifest.version, installerSha256: packageManifest.installer?.sha256 || null,
+      executableSha256: packageManifest.payload.find(file => file.path === 'Zelos.exe')?.sha256 } };
   await writeFile(join(qaRoot, 'verification.json'), JSON.stringify(report, null, 2));
-  console.log(`Desktop verification passed (${checks.length} checks). Report: desktop/.qa/verification.json`);
+  console.log(`Desktop verification passed (${checks.length} checks). Report: App/desktop/.qa/verification.json`);
+} catch (error) {
+  await writeFile(join(qaRoot, 'verification.json'), JSON.stringify({ ok: false, testedAt: new Date().toISOString(), exe, checks, error: error.stack || String(error) }, null, 2));
+  throw error;
 } finally {
   await executor?.stop().catch(console.error);
   await stop(cloud).catch(console.error);

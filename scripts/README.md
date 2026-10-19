@@ -15,8 +15,8 @@
 | Skill 与静态资产 | `package-terminal-skill.mjs`、`verify-terminal-recognition.mjs`、`prepare-fonts.py` |
 | 脚本与 Skill 检查 | 统一在 `test/`，包括发布检查、固定夹具和 Python Skill 检查 |
 
-`prepare-linux-tools.mjs` 由 Dockerfile 调用，release 脚本由 GitHub Actions 调用；未出现在 npm scripts 中不等于没有用途。当前用户目录迁移由 `server/runtime-home.cjs` 和服务启动过程负责。
+`prepare-linux-tools.mjs` 由 Dockerfile 调用，release 脚本由 GitHub Actions 调用；未出现在 npm scripts 中不等于没有用途。当前用户目录迁移由 `App/server/runtime-home.cjs` 和服务启动过程负责。
 
-临时脚本和执行结果放在忽略目录中，完成后清理；不要把某次真实运行的状态、端口或账号固化为长期入口。仓库 `logs/` 和 `desktop/.qa/` 旧内容已清理，后续验证可按需重新生成；它们与 `~/.zelos` 的正式账号数据、任务和运行日志不同。
+临时脚本和执行结果放在忽略目录中，完成后清理；不要把某次真实运行的状态、端口或账号固化为长期入口。仓库 `logs/` 和 `App/desktop/.qa/` 旧内容已清理，后续验证可按需重新生成；它们与 `~/.zelos` 的正式账号数据、任务和运行日志不同。
 
-`web/qa` 的历史 JSON 中保留当时执行命令和源码哈希，即使一次性生成器已删除，也不改写历史记录。这些记录不表示当前分支已经重新验证。
+`App/web/qa` 的历史 JSON 中保留当时执行命令和源码哈希，即使一次性生成器已删除，也不改写历史记录。这些记录不表示当前分支已经重新验证。

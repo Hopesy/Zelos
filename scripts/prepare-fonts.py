@@ -9,7 +9,7 @@ from fontTools.ttLib import TTFont
 from fontTools import subset
 
 source = Path(sys.argv[1]).resolve()
-output = Path(__file__).resolve().parents[1] / "web/public/fonts/pingfang"
+output = Path(__file__).resolve().parents[1] / "App/web/public/fonts/pingfang"
 output.mkdir(parents=True, exist_ok=True)
 rules, manifest = [], []
 ui_characters = set(range(0x20, 0x300))

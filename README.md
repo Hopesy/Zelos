@@ -1,16 +1,34 @@
 # Zelos
 
+## 项目目录
+
+```text
+Zelos/
+├── App/
+│   ├── web/          # Vue 前端
+│   ├── server/       # Agent 后端
+│   └── desktop/      # Electron 桌面端
+├── scripts/          # 开发、构建、打包与验证入口
+├── skills/           # 内置业务技能
+├── sandbox/          # 隔离执行环境
+├── docs/             # 项目文档
+├── deploy/           # 部署配置
+└── release/          # 构建产物
+```
+
+开发、测试和打包命令均从仓库根目录执行。
+
 项目文档统一从 [文档索引](docs/README.md) 进入。下一步多 Agent 的并行、通信、文件交付与 XDTerminal 接入统一跟踪在 [开发 TODO](docs/TODO.md)。
 
 Vue 工作空间 + NestJS/Fastify 单体后端，Pi SDK 嵌入同一个进程。前后端源码独立，生产部署只有一个业务应用，不需要额外 Agent Worker 或 Redis。正式云端部署中，Docker 容器就是 Zelos 的服务端和执行环境：任务、账号、模型配置、工作空间和沙箱都由云端服务负责；桌面端是连接服务的客户端壳，不是云端服务本身。
 
-Windows Electron 测试版：安装包位于 `release/`，执行 `npm run desktop:dist` 构建。双击启动内置服务，也支持连接云端；账号初始化、数据位置和测试方法见 [桌面版说明](desktop/README.md)。
+Windows Electron 测试版：安装包位于 `release/`，执行 `npm run desktop:dist` 构建。双击启动内置服务，也支持连接云端；账号初始化、数据位置和测试方法见 [桌面版说明](App/desktop/README.md)。
 
 桌面端支持两种部署模式。云端模式只连接远端 Zelos 根地址，关闭桌面不会停止云端任务；内置模式在 PC 上启动同一套服务端和本机执行环境，数据保存在本机，不需要连接云端。两种模式的账号、任务、模型配置和工作空间彼此独立，切换不会自动迁移数据。
 
-已支持「云端 Agent 循环 + 本机工具执行」：桌面选择并授权本机目录，通过同一后端的 WSS 通道运行 Pi 原生文件、搜索和命令工具。执行位置、权限、断线恢复、成果传输和当前范围见 [本机执行器说明](web/docs/LOCAL-EXECUTOR.md)。
+已支持「云端 Agent 循环 + 本机工具执行」：桌面选择并授权本机目录，通过同一后端的 WSS 通道运行 Pi 原生文件、搜索和命令工具。执行位置、权限、断线恢复、成果传输和当前范围见 [本机执行器说明](App/web/docs/LOCAL-EXECUTOR.md)。
 
-本机成果保留历史快照并显示文件差异；工具工作台的 PDF/OCR/文档转换/代码支持本机执行，定时任务支持绑定本机目录和离线等待。最新验证及剩余问题见 [功能审计与修复记录](web/qa/feature-audit-2026-09-28/README.md)。
+本机成果保留历史快照并显示文件差异；工具工作台的 PDF/OCR/文档转换/代码支持本机执行，定时任务支持绑定本机目录和离线等待。最新验证及剩余问题见 [功能审计与修复记录](App/web/qa/feature-audit-2026-09-28/README.md)。
 
 ## 本地启动
 
@@ -34,7 +52,7 @@ npm run dev
 3. 创建项目、添加项目指令、上传 PDF / DOCX / XLSX / PPTX / 文本资料，然后发送任务。输入框支持最多 10 个附件，也可从资料库搜索选择；对话中可查看实时输出、工具执行、生成文件和失败原因。
 4. 可要求生成原生 Word、Excel、PowerPoint；在任务页直接预览文字、下载可编辑原文件，或再次附加到任务。在「设置 → 记忆与进化」维护全局或项目记忆。
 
-也可复制 `server/.env.example` 为 `server/.env`，用 `AGENT_*` 设置服务端默认模型。界面保存的个人配置优先于环境默认值。不要把真实密钥提交到版本库。
+也可复制 `App/server/.env.example` 为 `App/server/.env`，用 `AGENT_*` 设置服务端默认模型。界面保存的个人配置优先于环境默认值。不要把真实密钥提交到版本库。
 
 ```powershell
 npm run build
@@ -62,13 +80,13 @@ npm start
 
 Pi 工具按当前权限、资源选择和执行环境提供，支持原生技能包、视觉输入、持久工作空间、依赖安装、源码导入、Git、预览及成果检查。顶层任务可按当前规则读取附加资料和项目近期文件；子任务仅注入显式输入，不默认继承全部父附件或项目近期文件。工具详情包含输入、输出、增量日志、文件差异及历次执行；支持消息编辑后分支重跑、提问、等待和答复后继续。当前合同见 [Agent 架构](docs/architecture.md)。
 
-文档支持文字提取，PDF / 图片 / 音视频可直接预览。扫描 PDF、PNG 和 JPEG 可进行本地中英文 OCR；Office 转换使用隔离环境内的 LibreOffice。Excel 预览不重算公式，复杂 Office 排版转换可能有差异。单文件上限 20 MB，更多限制见 [文档处理说明](web/docs/DOCUMENTS.md)。
+文档支持文字提取，PDF / 图片 / 音视频可直接预览。扫描 PDF、PNG 和 JPEG 可进行本地中英文 OCR；Office 转换使用隔离环境内的 LibreOffice。Excel 预览不重算公式，复杂 Office 排版转换可能有差异。单文件上限 20 MB，更多限制见 [文档处理说明](App/web/docs/DOCUMENTS.md)。
 
 用量页只展示模型返回的 Token 用量、趋势和调用明细，支持模型及日期筛选，每页 10 条。不再统计其他用量、记录账号操作或设置月任务额度；团队协作入口与相关接口已移除。
 
 MCP 通用接入、文件配置和 PDF/CAD 连接器已实现，实际能力取决于配置、权限与执行环境。云端助手具备事项、跟进、事件订阅和浏览器接管；正式回调、目标网站登录及独立云主机仍需实际验收。不同供应商和具体业务连接器不能由一次协议测试一概认定可用。完整备份仍通过管理员命令使用，当前边界统一见 [开发 TODO](docs/TODO.md)。
 
-新增工具的配置、限制和隔离环境部署见 [工具与团队说明](web/docs/EXTENSIONS.md)。本地启用代码、浏览器和文档转换时，启动 Docker 并执行 `npm run sandbox:build`；普通对话、Office 生成、PDF 与 OCR 不需要此镜像。
+新增工具的配置、限制和隔离环境部署见 [工具与团队说明](App/web/docs/EXTENSIONS.md)。本地启用代码、浏览器和文档转换时，启动 Docker 并执行 `npm run sandbox:build`；普通对话、Office 生成、PDF 与 OCR 不需要此镜像。
 
 ## 生产部署
 
@@ -84,7 +102,7 @@ Compose 保留两个独立入口：`compose.yaml` 从源码构建应用，包含
 
 只运行 **一个 app 副本**。队列和定时器在此进程内运行；已有执行租约用于隔离失效执行者，不代表支持多个应用竞争写同一原生会话。协作任务运行中断保留现场、不自动重放未知副作用；常驻助手按自己的恢复规则核对，详见 [Agent 架构](docs/architecture.md)。
 
-使用 `npm run backup -- create|verify|restore <归档路径>` 进行完整加密备份，需先停止应用并显式指定环境。具体命令、Compose 恢复流程及容量限制见 [备份与恢复](web/docs/BACKUP.md)。PGlite 是开发用独立数据库；切换 `DATABASE_URL` 不会自动迁移其数据。生产模式使用 Secure Cookie，纯 HTTP 无法维持登录。
+使用 `npm run backup -- create|verify|restore <归档路径>` 进行完整加密备份，需先停止应用并显式指定环境。具体命令、Compose 恢复流程及容量限制见 [备份与恢复](App/web/docs/BACKUP.md)。PGlite 是开发用独立数据库；切换 `DATABASE_URL` 不会自动迁移其数据。生产模式使用 Secure Cookie，纯 HTTP 无法维持登录。
 
 ## 验证
 
@@ -97,7 +115,7 @@ npm run build
 
 后端集成测试使用临时数据库与本地模型协议服务器，**实际执行 Pi SDK**，覆盖 OpenAI Chat Completions、Responses 与 Anthropic Messages 三种协议，以及鉴权、归属校验、上传下载、工具生成文件、流式事件重放、追问、停止、错误、定时去重、重启中断和密码更新。不会调用收费模型。前端测试检查旧数据备份、服务端身份、提交失败、退出清理和异步账号切换。
 
-使用已配置的真实模型验收（会调用供应商接口）：在 `server` 运行 `node --env-file=.env test/real-task.verify.mjs`，直接提交任务，验证文件生成、回读和同会话追问修改，不依赖连接测试通过。可用 `--model=模型ID` 临时指定模型、`--resume-once` 验证网关错误后的单次继续执行；这些参数不修改默认模型。脱敏报告和成果保存在 `web/qa/real-task/`，结果见 [Responses 实测记录](web/qa/RESPONSES-VERIFY.md)。
+使用已配置的真实模型验收（会调用供应商接口）：在 `App/server` 运行 `node --env-file=.env test/real-task.verify.mjs`，直接提交任务，验证文件生成、回读和同会话追问修改，不依赖连接测试通过。可用 `--model=模型ID` 临时指定模型、`--resume-once` 验证网关错误后的单次继续执行；这些参数不修改默认模型。脱敏报告和成果保存在 `App/web/qa/real-task/`，结果见 [Responses 实测记录](App/web/qa/RESPONSES-VERIFY.md)。
 
 可选浏览器验收环境：在 `server` 运行 `node test/ui-server.mjs`，访问 http://127.0.0.1:3001/ 。仅此独立测试环境提供 `qa@zelos.test` / `Zelos-UI-test-only-2026` 和本地协议测试模型。它使用临时目录，不接触正式数据，不能作为生产启动方式。
 
@@ -107,27 +125,27 @@ Office 流程验收：在独立测试环境发送包含「Office 成果验收」
 
 后台流程验收：运行 `node test/ui-server.mjs --workflow`，发送「任务流程验收：请生成一张项目封面。以后我的工作报告都请先列结论，再列依据和建议。」。本地媒体接口第一次下载故意失败，可在原任务验证“继续获取成果”与记忆编辑确认。这里的 PNG 是确定性测试图，不代表商业图片模型质量。
 
-搜索、通知和调度的历史验收见 [记录](web/qa/ACTIVITY-VERIFY.md)，新增正文索引与 Agent 验收见 [本轮记录](web/qa/AGENT-VERIFY.md)。工作日仅指周一至周五；每月选择 29/30/31 日时，没有该日期的月份会跳过。全局搜索已索引受支持的 PDF、Office 与文本正文；扫描件需先 OCR，提取与索引有长度限制。
+搜索、通知和调度的历史验收见 [记录](App/web/qa/ACTIVITY-VERIFY.md)，新增正文索引与 Agent 验收见 [本轮记录](App/web/qa/AGENT-VERIFY.md)。工作日仅指周一至周五；每月选择 29/30/31 日时，没有该日期的月份会跳过。全局搜索已索引受支持的 PDF、Office 与文本正文；扫描件需先 OCR，提取与索引有长度限制。
 
 ## 代码位置
 
 架构决策、主子 Agent 通信与上下文、A2A/XDTerminal 合同及 Codex/Claude 研究结论已合并到 [Agent 架构与 A2A](docs/architecture.md)。后续工作只在 [TODO](docs/TODO.md) 维护，运行配置、资源加载与界面规范从 [文档索引](docs/README.md) 进入。
 
-界面视觉规范与组件分工见 [Zelos 视觉规范](web/docs/VISUAL-SYSTEM.md)，包含 sinos 风格标记、本地苹方、聊天与工具展示、动效及设计 token。
+界面视觉规范与组件分工见 [Zelos 视觉规范](App/web/docs/VISUAL-SYSTEM.md)，包含 sinos 风格标记、本地苹方、聊天与工具展示、动效及设计 token。
 
 | 目录 | 内容 |
 | --- | --- |
-| `web/src/components` | 复用组件、shadcn-vue 控件、输入框、文件表格、文档编辑器、账号和模型设置 |
-| `web/src/pages` | 页面组件 |
-| `web/src/stores/zelos.ts` | Pinia 服务端状态与 UI 状态 |
-| `web/src/lib/api.ts` | API 请求、错误与状态格式化 |
-| `server/src` | Nest 控制器、认证、数据、项目、模型、文件、任务、Pi 和定时服务 |
-| `~/.zelos/data` | 数据库、加密密钥、上传文件、Pi 会话与工作目录；旧 `server/data` 迁移后保留 |
-| `server/test` | 集成测试、测试模型与验收资料 |
+| `App/web/src/components` | 复用组件、shadcn-vue 控件、输入框、文件表格、文档编辑器、账号和模型设置 |
+| `App/web/src/pages` | 页面组件 |
+| `App/web/src/stores/zelos.ts` | Pinia 服务端状态与 UI 状态 |
+| `App/web/src/lib/api.ts` | API 请求、错误与状态格式化 |
+| `App/server/src` | Nest 控制器、认证、数据、项目、模型、文件、任务、Pi 和定时服务 |
+| `~/.zelos/data` | 数据库、加密密钥、上传文件、Pi 会话与工作目录；旧 `App/server/data` 迁移后保留 |
+| `App/server/test` | 集成测试、测试模型与验收资料 |
 | `workbuddy-design-audit` | 历史界面调研和原版截图；保留来源名称 |
 
-[架构说明](web/docs/ARCHITECTURE.md) · [设计 Token](web/design-tokens/README.md) · [功能完成清单](web/docs/IMPLEMENTATION-STATUS.md) · [备份恢复](web/docs/BACKUP.md) · [后台任务与记忆验收](web/qa/WORKFLOW-VERIFY.md) · [第一轮功能验收](web/qa/FUNCTIONAL-VERIFY.md) · [文档与多附件验收](web/qa/DOCUMENTS-VERIFY.md) · [Office 与记忆验收](web/qa/OFFICE-MEMORY-VERIFY.md)
+[架构说明](App/web/docs/ARCHITECTURE.md) · [设计 Token](App/web/design-tokens/README.md) · [功能完成清单](App/web/docs/IMPLEMENTATION-STATUS.md) · [备份恢复](App/web/docs/BACKUP.md) · [后台任务与记忆验收](App/web/qa/WORKFLOW-VERIFY.md) · [第一轮功能验收](App/web/qa/FUNCTIONAL-VERIFY.md) · [文档与多附件验收](App/web/qa/DOCUMENTS-VERIFY.md) · [Office 与记忆验收](App/web/qa/OFFICE-MEMORY-VERIFY.md)
 
-Agent 执行与恢复说明见 [Agent 文档](web/docs/AGENT.md)，新增能力、实际测试与尚未完成项见 [Agent 能力扩展验收](web/qa/AGENT-EXPANSION-VERIFY.md)。可运行 `npm run test:workspaces` 和 `npm run test:render` 检查真实 Docker 环境。
+Agent 执行与恢复说明见 [Agent 文档](App/web/docs/AGENT.md)，新增能力、实际测试与尚未完成项见 [Agent 能力扩展验收](App/web/qa/AGENT-EXPANSION-VERIFY.md)。可运行 `npm run test:workspaces` 和 `npm run test:render` 检查真实 Docker 环境。
 
-MCP 的当前配置、来源优先级、连接授权和 PDF/CAD 工具规则见 [资源与工具](docs/resources.md)；历史专项说明保留在 web/docs，不作为当前版本的完成声明。
+MCP 的当前配置、来源优先级、连接授权和 PDF/CAD 工具规则见 [资源与工具](docs/resources.md)；历史专项说明保留在 App/web/docs，不作为当前版本的完成声明。

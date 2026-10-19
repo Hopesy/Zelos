@@ -1,10 +1,10 @@
 name: Packaging checks
 on:
   pull_request:
-    paths: ['.github/workflows/**', 'scripts/**', 'server/release-runtime.cjs', 'server/src/sandbox-policy.mjs', 'compose.cloud.yml', 'deploy/**', 'desktop/**', 'Dockerfile', 'sandbox/**', 'package*.json']
+    paths: ['.github/workflows/**', 'scripts/**', 'App/server/release-runtime.cjs', 'App/server/src/sandbox-policy.mjs', 'compose.cloud.yml', 'deploy/**', 'App/desktop/**', 'Dockerfile', 'sandbox/**', 'package*.json']
   push:
     branches: [main]
-    paths: ['.github/workflows/**', 'scripts/**', 'server/release-runtime.cjs', 'server/src/sandbox-policy.mjs', 'compose.cloud.yml', 'deploy/**', 'desktop/**', 'Dockerfile', 'sandbox/**', 'package*.json']
+    paths: ['.github/workflows/**', 'scripts/**', 'App/server/release-runtime.cjs', 'App/server/src/sandbox-policy.mjs', 'compose.cloud.yml', 'deploy/**', 'App/desktop/**', 'Dockerfile', 'sandbox/**', 'package*.json']
 permissions:
   contents: read
 jobs:

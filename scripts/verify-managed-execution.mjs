@@ -11,7 +11,7 @@ const docker = args => exec('docker', args, { windowsHide: true, timeout: 300000
 const data = 'zelos-managed-data-' + id, ipc = 'zelos-managed-ipc-' + id, broker = 'zelos-managed-service-' + id, client = 'zelos-managed-client-' + id;
 const app = process.env.VERIFY_APP_IMAGE || 'zelos-app:local', runtime = process.env.SANDBOX_IMAGE || 'zelos-runtime:sandbox-check';
 const token = randomBytes(32).toString('hex');
-const source = ['--mount', `type=bind,source=${resolve('server/dist')},target=/app/server/dist,readonly`, '--mount', `type=bind,source=${resolve('server/test')},target=/app/server/test,readonly`];
+const source = ['--mount', `type=bind,source=${resolve('App/server/dist')},target=/app/server/dist,readonly`, '--mount', `type=bind,source=${resolve('App/server/test')},target=/app/server/test,readonly`];
 const env = ['-e', 'NODE_ENV=test', '-e', 'ZELOS_SANDBOX_BROKER_MODE=all', '-e', 'ZELOS_SANDBOX_BROKER_SOCKET=/ipc/execution.sock', '-e', `ZELOS_SANDBOX_BROKER_TOKEN=${token}`];
 if (process.env.ZELOS_SANDBOX_RUNTIME) env.push('-e', `ZELOS_SANDBOX_RUNTIME=${process.env.ZELOS_SANDBOX_RUNTIME}`);
 let namespace;

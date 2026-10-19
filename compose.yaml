@@ -12,7 +12,7 @@ services:
       WEB_ORIGINS: ${WEB_ORIGINS:?Set your HTTPS application origin}
       A2A_PUBLIC_URL: ${A2A_PUBLIC_URL:-http://127.0.0.1:3100}
       A2A_MAX_FILE_MB: ${A2A_MAX_FILE_MB:-128}
-      AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-2}
+      AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-4}
       DOCKER_HOST: unix:///var/run/docker.sock
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-zelos-runtime:0.1.0}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}

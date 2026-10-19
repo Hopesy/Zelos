@@ -27,21 +27,21 @@ COPY sandbox/preview-fetch.mjs ./preview-fetch.mjs
 COPY sandbox/file-tools.mjs ./file-tools.mjs
 COPY sandbox/browser.mjs ./browser.mjs
 COPY sandbox/browser-proxy.mjs ./browser-proxy.mjs
-COPY server/src/plugin-worker.mjs ./plugin-worker.mjs
-COPY server/src/plugin-install-worker.mjs ./plugin-install-worker.mjs
-COPY server/src/network-proxy.mjs ./network-proxy.mjs
-COPY server/src/plugin-bundle.mjs ./plugin-bundle.mjs
-COPY server/src/plugin-session-state.mjs ./plugin-session-state.mjs
-COPY server/src/plugin-event-stream.mjs ./plugin-event-stream.mjs
-COPY server/src/plugin-fetch-worker.mjs ./plugin-fetch-worker.mjs
-COPY server/src/plugin-registrations-worker.mjs ./plugin-registrations-worker.mjs
-COPY server/src/plugin-presentation-worker.mjs ./plugin-presentation-worker.mjs
-COPY server/src/plugin-mutations.mjs ./plugin-mutations.mjs
-COPY server/src/plugin-wire.mjs ./plugin-wire.mjs
-COPY server/src/guarded-fs.mjs ./guarded-fs.mjs
-COPY server/src/plugin-capabilities-worker.mjs ./plugin-capabilities-worker.mjs
-COPY server/src/mcp-command.mjs ./mcp-command.mjs
-COPY server/src/document-mcp-command.mjs ./document-mcp-command.mjs
+COPY App/server/src/plugin-worker.mjs ./plugin-worker.mjs
+COPY App/server/src/plugin-install-worker.mjs ./plugin-install-worker.mjs
+COPY App/server/src/network-proxy.mjs ./network-proxy.mjs
+COPY App/server/src/plugin-bundle.mjs ./plugin-bundle.mjs
+COPY App/server/src/plugin-session-state.mjs ./plugin-session-state.mjs
+COPY App/server/src/plugin-event-stream.mjs ./plugin-event-stream.mjs
+COPY App/server/src/plugin-fetch-worker.mjs ./plugin-fetch-worker.mjs
+COPY App/server/src/plugin-registrations-worker.mjs ./plugin-registrations-worker.mjs
+COPY App/server/src/plugin-presentation-worker.mjs ./plugin-presentation-worker.mjs
+COPY App/server/src/plugin-mutations.mjs ./plugin-mutations.mjs
+COPY App/server/src/plugin-wire.mjs ./plugin-wire.mjs
+COPY App/server/src/guarded-fs.mjs ./guarded-fs.mjs
+COPY App/server/src/plugin-capabilities-worker.mjs ./plugin-capabilities-worker.mjs
+COPY App/server/src/mcp-command.mjs ./mcp-command.mjs
+COPY App/server/src/document-mcp-command.mjs ./document-mcp-command.mjs
 USER 1000:1000
 WORKDIR /work
 ENTRYPOINT ["node","/opt/zelos/runner.mjs"]

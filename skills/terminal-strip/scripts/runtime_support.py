@@ -4,6 +4,16 @@ from pathlib import Path
 import shutil
 
 
+def filesystem_path(value):
+    """Windows Unicode extended paths work without registry or admin changes.
+    Use only for filesystem access; published references remain relative paths.
+    """
+    path = os.path.abspath(os.path.expanduser(str(value)))
+    if os.name == 'nt' and not path.startswith('\\\\?\\'):
+        path = '\\\\?\\UNC\\' + path[2:] if path.startswith('\\\\') else '\\\\?\\' + path
+    return Path(path)
+
+
 def poppler_path(explicit=None):
     configured = explicit or os.getenv('POPPLER_PATH')
     if not configured:

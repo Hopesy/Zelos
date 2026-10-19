@@ -1,14 +1,14 @@
 import {readFile,access} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {verifyPi} from '../server/scripts/verify-pi.mjs';
+import {verifyPi} from '../App/server/scripts/verify-pi.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 export async function runtimeWorkerSources(){
  const docker=await readFile(resolve(root,'sandbox/Dockerfile'),'utf8');
- return [...docker.matchAll(/^COPY (server\/src\/[^\s]+\.mjs) /gm)].map(match=>match[1]).sort();
+ return [...docker.matchAll(/^COPY (App\/server\/src\/[^\s]+\.mjs) /gm)].map(match=>match[1]).sort();
 }
 export async function verifyPiRuntime(){
- const service=await verifyPi(resolve(root,'server'));
+ const service=await verifyPi(resolve(root,'App/server'));
  await verifyPi(resolve(root,'sandbox'),{installed:false,reference:service.version});
  const sources=await runtimeWorkerSources(),included=new Set(sources.map(source=>resolve(root,source)));
  for(const source of sources){const path=resolve(root,source),code=await readFile(path,'utf8');

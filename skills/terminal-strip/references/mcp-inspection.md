@@ -1,6 +1,6 @@
 # PDF / CAD inspection
 
-Discover the actual tool names and schemas through `tool_search`; do not invent MCP namespaces or assume a shell executable is installed. The connectors normally appear as **PDF 文档** and **CAD 图纸**. If disabled, unavailable or explicitly excluded, explain the missing capability before using a permitted alternative. Do not install an MCP package during a recognition run.
+Discover actual tool names and schemas before executing operations. In codemode, use `await searchTools("PDF inspect")`, then `await describeTool(name)` and `tools[name](args)` with the returned name and schema. The standalone `tool_search` is for direct model calls; it is absent from the script's `tools` object. Finish discovery before starting local commands or MCP calls. For independent operations use `Promise.allSettled` and inspect every result: an early script failure cancels pending calls. Do not invent MCP namespaces or assume a shell executable is installed. The connectors normally appear as **PDF 文档** and **CAD 图纸**. If disabled, unavailable or explicitly excluded, explain the missing capability before using a permitted alternative. Do not install an MCP package during a recognition run.
 
 ## PDF
 
@@ -19,6 +19,6 @@ Do not enable OCR/vision-provider setup or download additional models. The confi
 3. `dwg.list_file_types` / `dwg.describe_type` before `dwg.query_objects`. Native type names can be `Dwg_Entity_TEXT`, not `TEXT`; use returned names. Query bounded pages and inspect text/MTEXT/INSERT relations rather than dumping every entity.
 4. `dwg.render_view`: start with a full view, then pass `region.min/max` in CAD world coordinates for detail. Typical overview is 1600–2200 px; the upstream maximum is 4096 px per axis. Keep `renderedRegion` and image dimensions for coordinate mapping.
 5. Read render warnings, unsupported entity counts, font fallbacks and skipped geometry. Compare native text with the actual image; do not fabricate missing Chinese labels, SHX characters or block contents.
-6. Close documents with `dwg.close_file` when finished. After server restart or an expired document ID, reopen the original path; never borrow another task's ID. Each parallel task maintains its own server/document session.
+6. Close documents with `dwg.close_file` when finished. After server restart or an expired document ID, reopen the original path; never borrow another task's ID. Each parallel task maintains its own App/server/document session.
 
 Both connectors return image blocks directly. Zelos saves those exact bytes in application runtime storage and returns paths and SHA-256 values. Use the returned paths for follow-up inspection instead of assuming a project `output/mcp/` directory or rerunning a successful render. Copy required evidence into the final delivery package. Keep an evidence ledger containing original relative path/hash, physical page or CAD target, crop coordinates, image path/hash, unresolved items and review warnings. Final terminal JSON/Excel must still pass the skill's schemas and validation scripts.

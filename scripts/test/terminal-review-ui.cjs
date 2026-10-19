@@ -3,7 +3,7 @@ const {readFileSync,writeFileSync,mkdirSync}=require('node:fs');
 const {join,resolve}=require('node:path');
 const {createServer}=require('node:http');
 const assert=require('node:assert/strict');
-const output=resolve('web/.qa/terminal-review');mkdirSync(output,{recursive:true});
+const output=resolve('App/web/.qa/terminal-review');mkdirSync(output,{recursive:true});
 app.setPath('userData',join(output,'electron-profile'));app.disableHardwareAcceleration();
 const html=readFileSync(process.argv[2],'utf8');
 const server=createServer((req,res)=>{res.setHeader('content-type','text/html; charset=utf-8');res.end(req.url==='/frame'?'<iframe style="width:100%;height:100vh;border:0" sandbox="allow-scripts allow-downloads" src="/review"></iframe>':html);});

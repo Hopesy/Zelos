@@ -18,7 +18,10 @@ from pypdf import PdfReader
 from terminal_common import ContractError, load_json
 from prepare_pages import sha256_file
 from verify_delivery import artifact_path, verify_delivery
-from runtime_support import cad_executable
+from runtime_support import cad_executable, filesystem_path
+from cad_diagnostics import parser_diagnostics
+from drawing_conversion.coverage import layout_coverage
+from drawing_conversion.renderer import font_path
 
 
 def cad_source_inventory(original: Path) -> dict:
@@ -34,23 +37,28 @@ def cad_source_inventory(original: Path) -> dict:
             if result.returncode or not scene_path.is_file():
                 raise ContractError('原件 CAD 独立解析失败：' + result.stderr[-1000:])
             scene = load_json(scene_path)
-        if scene.get('parserWarnings'):
-            raise ContractError('原件 CAD 独立解析有警告，需核对后处理')
-        layouts = []
-        for layout in scene['layouts']:
-            if layout.get('issues') or layout.get('issueDetails'):
-                raise ContractError('原件 CAD 布局包含未支持或未解决的实体：' + layout['name'])
-            layouts.append({'name': layout['name'], 'entityCount': len(layout['entities']),
-                            'viewportCount': layout.get('viewportCount', 0), 'paperSpace': layout.get('paperSpace', False)})
+        diagnostics = parser_diagnostics(scene.get('parserWarnings', []), scene.get('converter'))
+        layouts = layout_coverage(scene, str(font_path()))
+        for layout in layouts:
+            for page in layout['pages']:
+                for issue in page['quality']['issues']:
+                    diagnostics.append({**issue, 'message': layout['name'] + '：' + issue['reason'], 'layout': layout['name']})
+            if not layout['pages'] and layout['issues']:
+                diagnostics.append({'code': 'cad-layout-entities', 'severity': 'blocking', 'scope': 'layout',
+                    'message': '原件 CAD 布局包含待处理实体：' + layout['name'], 'layout': layout['name'], 'issues': layout['issues']})
+            if layout['emptyVerified']:
+                diagnostics.append({'code': 'cad-empty-layout', 'severity': 'info', 'scope': 'layout',
+                    'message': '宿主确认布局无可见图形：' + layout['name'], 'layout': layout['name'], 'viewports': layout['viewports']})
         if not layouts or len({layout['name'] for layout in layouts}) != len(layouts):
             raise ContractError('原件 CAD 布局清单为空或重名')
-        return {'parserSha256': sha256_file(executable), 'layouts': layouts}
+        return {'parserSha256': sha256_file(executable), 'converter': scene.get('converter'),
+                'parserWarnings': scene.get('parserWarnings', []), 'diagnostics': diagnostics, 'layouts': layouts}
     except (OSError, RuntimeError, subprocess.TimeoutExpired, KeyError, TypeError) as error:
         raise ContractError('无法独立核对原件 CAD 布局：' + str(error)) from error
 
 
 def verify_project_delivery(root: Path, request: dict) -> dict:
-    root = root.resolve(strict=True)
+    root = filesystem_path(root).resolve(strict=True)
     original = artifact_path(root, request['sourcePath'])
     if sha256_file(original) != request['sha256'] or original.stat().st_size != request['bytes']:
         raise ContractError('原件快照与服务端登记身份不一致')
@@ -59,7 +67,8 @@ def verify_project_delivery(root: Path, request: dict) -> dict:
     result_path = artifact_path(root, directory + '/terminal-result.json')
     task = result_path.parent
     recognition = artifact_path(root, request.get('recognitionInput') or request['sourcePath'])
-    report = verify_delivery(task, source=recognition)
+    report = verify_delivery(task, source=recognition, require_quality_audit=request.get('requireQualityAudit', False),
+                             visual_hashes=request.get('visualImageHashes'))
     result = load_json(result_path)
     count = result['document']['page_count']
     extra = {request['sourcePath']: original}
@@ -88,22 +97,52 @@ def verify_project_delivery(root: Path, request: dict) -> dict:
         if len(records) != 1 or records[0].get('status') != 'converted':
             raise ContractError('转换清单缺少唯一、成功的原图记录')
         record = records[0]
-        if record.get('skipped_layouts') or record.get('parser_warnings'):
-            errors.append('CAD 存在跳过布局或解析警告，需核对覆盖，不能直接完成项目')
+        diagnostics = parser_diagnostics(record.get('parser_warnings', []), record.get('rendering', {}).get('converter'))
         pages = record['pages']
-        inventory = cad_source_inventory(original)
-        actual_layouts = {layout['name'] for layout in inventory['layouts'] if layout['entityCount'] or layout['viewportCount']}
+        try:
+            inventory = cad_source_inventory(original)
+        except ContractError as error:
+            inventory = {'layouts': []}
+            diagnostics.append({'code': 'cad-source-parse', 'severity': 'blocking', 'scope': 'source', 'message': str(error)})
+        diagnostics.extend(inventory.get('diagnostics', []))
+        empty_layouts = {layout['name'] for layout in inventory['layouts'] if layout.get('emptyVerified')}
+        skipped = [item for item in record.get('skipped_layouts', [])
+                   if (item.get('layout') if isinstance(item, dict) else item) not in empty_layouts]
+        if skipped:
+            diagnostics.append({'code': 'cad-skipped-layouts', 'severity': 'blocking', 'scope': 'conversion',
+                                'message': 'CAD 转换存在未渲染布局', 'layouts': skipped})
+        diagnostics = list({json.dumps(item, sort_keys=True, ensure_ascii=False): item for item in diagnostics}.values())
+        for diagnostic in diagnostics:
+            if diagnostic['severity'] == 'blocking':
+                errors.append(diagnostic['message'])
+            else:
+                report['warnings'].append(diagnostic['message'])
+        report['diagnostics'] = diagnostics
+        actual_layouts = {layout['name'] for layout in inventory['layouts'] if not layout.get('emptyVerified') and (layout['entityCount'] or layout['viewportCount'])}
         page_layouts = {page['layout'] for page in pages}
         if actual_layouts != page_layouts:
             errors.append('CAD 转换布局与宿主独立解析原件的布局全集不一致')
+            diagnostics.append({'code': 'cad-layout-coverage', 'severity': 'blocking', 'scope': 'conversion',
+                                'message': errors[-1], 'missingLayouts': sorted(actual_layouts-page_layouts),
+                                'extraLayouts': sorted(page_layouts-actual_layouts)})
+        for layout in inventory['layouts']:
+            if layout.get('pages') and len(layout['pages']) != sum(page['layout'] == layout['name'] for page in pages):
+                errors.append('CAD 布局拆图页数与宿主独立解析结果不一致：' + layout['name'])
         if len(pages) != count or [page['page'] for page in pages] != list(range(1, count + 1)):
             errors.append('CAD 全部转换页与结果页范围不一致')
         extra[conversion_name] = conversion_path
         conversion_prefix = conversion_path.parent.relative_to(root).as_posix()
         prefix = (conversion_prefix + '/' if conversion_prefix != '.' else '') + record['artifacts'] + '/'
         for page in pages:
-            if page.get('issues'):
+            host_layout = next((layout for layout in inventory['layouts'] if layout['name'] == page['layout']), {})
+            host_pages = host_layout.get('pages', [])
+            host_page = next((item for item in host_pages if len(page.get('cad_bounds', [])) == 4 and
+                all(abs(a-b) <= max(1, abs(a), abs(b))*1e-8 for a, b in zip(item['box'], page['cad_bounds']))), None)
+            allowed = {item['code'] for item in host_page['quality']['issues'] if item['severity'] != 'blocking'} if host_page else set()
+            if set(page.get('issues', [])) - allowed:
                 errors.append(f"CAD 第 {page['page']} 页存在未解决的转换问题")
+            if host_pages and not host_page:
+                errors.append(f"CAD 第 {page['page']} 页范围与宿主独立解析结果不一致")
             image_name = prefix + page['image']
             converted = artifact_path(root, image_name)
             extra[image_name] = converted
@@ -129,9 +168,13 @@ def verify_project_delivery(root: Path, request: dict) -> dict:
         raise ContractError('不支持此原件类型的项目交付校验')
     # All artifact references are relative to the child workspace. Include the
     # original and conversion evidence so downloading the list is sufficient.
+    if request.get('requireQualityAudit'):
+        scope['qualityAudit'] = report.get('quality_audit')
     files = {directory + '/' + item['path']: {**item, 'path': directory + '/' + item['path']} for item in report['files']}
     for name, path in extra.items():
         files[name] = {'path': name, 'size_bytes': path.stat().st_size, 'sha256': sha256_file(path)}
+    report['errors'] = list(dict.fromkeys(errors))
+    report['warnings'] = list(dict.fromkeys(report['warnings']))
     report.update(schema_version='zelos.drawing-delivery.v1', source_id='sha256:' + request['sha256'],
                   scope=scope, files=sorted(files.values(), key=lambda item: item['path']),
                   delivery_valid=not errors, recognition_accuracy_verified=False)

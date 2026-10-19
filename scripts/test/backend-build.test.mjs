@@ -19,7 +19,7 @@ test('an unchanged entry point does not conceal outdated agent modules or missin
 test('the container probe hashes the same complete build as the host', async () => {
   const root = await mkdtemp(join(tmpdir(), 'zelos-build-check-'));
   try {
-    const server = join(root, 'server');
+    const server = join(root, 'App/server');
     await mkdir(join(server, 'dist', 'builtin-skills'), { recursive: true });
     for (const file of ['package.json', 'runtime-home.cjs', 'local-resources.cjs', 'release-runtime.cjs',
       'dist/main.js', 'dist/agent.js', 'dist/builtin-skills/terminal-strip.json']) await writeFile(join(server, file), file);

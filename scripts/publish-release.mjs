@@ -4,20 +4,28 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { checkReleaseDraft } from './check-release-draft.mjs';
-import releaseRuntime from '../server/release-runtime.cjs';
+import releaseRuntime from '../App/server/release-runtime.cjs';
 const manifest = releaseRuntime.validateRelease(JSON.parse(await readFile('release/release-manifest.json', 'utf8')));
 const tag = process.env.RELEASE_TAG;
 if (tag !== 'v' + manifest.version) throw Error('Release tag and manifest version differ');
 const repository = process.env.GITHUB_REPOSITORY?.toLowerCase();
 if (manifest.images.app.split('@')[0] !== `ghcr.io/${repository}` || manifest.images.runtime.split('@')[0] !== `ghcr.io/${repository}-runtime`)
   throw Error('Release images belong to a different repository');
-const files = ['release-manifest.json', 'zelos-deploy.zip', `Zelos-${manifest.version}-win-x64-setup.exe`];
+const desktop = JSON.parse(await readFile('release/desktop-package.json', 'utf8'));
+const installer = `Zelos-${manifest.version}-win-x64-setup.exe`;
+if (desktop.version !== manifest.version || desktop.installer?.file !== installer) throw Error('Desktop package manifest differs from the release');
+const files = ['release-manifest.json', 'zelos-deploy.zip', installer, installer + '.sha256', 'desktop-package.json', 'verification.json'];
 const sums = [];
 for (const file of files) {
   const hash = createHash('sha256');
   for await (const bytes of createReadStream('release/' + file)) hash.update(bytes);
-  sums.push(`${hash.digest('hex')}  ${file}`);
+  const digest = hash.digest('hex');
+  if (file === installer && digest !== desktop.installer.sha256) throw Error('Installer checksum differs from the verified package');
+  sums.push(`${digest}  ${file}`);
 }
+const verification = JSON.parse(await readFile('release/verification.json', 'utf8'));
+if (verification.ok !== true) throw Error('Desktop installation verification did not pass');
+if (verification.package?.installerSha256 !== desktop.installer.sha256) throw Error('Desktop verification belongs to a different installer');
 await writeFile('release/SHA256SUMS', sums.join('\n') + '\n');
 const exec = promisify(execFile), draft = await checkReleaseDraft();
 for (const key of ['runtime', 'app']) {
@@ -25,7 +33,7 @@ for (const key of ['runtime', 'app']) {
   await exec('docker', ['buildx', 'imagetools', 'create', '--tag', `${repository}:${manifest.version}`, image]);
 }
 if (!draft) {
-  const notes = `Zelos ${manifest.version}\n\n- Linux amd64 application and execution images are pinned in release-manifest.json.\n- CAD, PDF, Office, browser and file search checks passed before publication.\n- Windows x64 installer includes Node, PDF/CAD connectors and the CAD converter.\n- Deployment instructions: docs/operations.md in zelos-deploy.zip.\n- This installer is not code signed; automatic desktop upgrades are not enabled.\n`;
+  const notes = `Zelos ${manifest.version}\n\n- Linux amd64 application and execution images are pinned in release-manifest.json.\n- CAD, PDF, Office, browser and file search checks passed before publication.\n- Windows x64 installer includes Node, PDF/CAD connectors and the CAD converter; the installed files and application passed verification.\n- Deployment instructions: docs/operations.md in zelos-deploy.zip.\n- Windows installer signature: ${desktop.installer.signature.status}. Automatic desktop upgrades are not enabled.\n`;
   await writeFile('release/notes.txt', notes);
   await exec('gh', ['release', 'create', tag, '--verify-tag', '--draft', '--title', `Zelos ${manifest.version}`, '--notes-file', 'release/notes.txt',
     ...(manifest.version.includes('-') ? ['--prerelease'] : [])]);

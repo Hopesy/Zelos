@@ -154,6 +154,38 @@
                   "type": "string"
                 }
               },
+              "diagnostics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "blocking",
+                        "warning",
+                        "info"
+                      ]
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "severity",
+                    "scope",
+                    "message"
+                  ],
+                  "additionalProperties": {}
+                }
+              },
               "verifiedAt": {
                 "type": "string",
                 "format": "date-time",

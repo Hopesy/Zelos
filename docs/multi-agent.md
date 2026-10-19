@@ -92,12 +92,12 @@ flowchart TB
 | 层 | 当前含义 |
 | --- | --- |
 | XDTerminal `ZELOS_AGENT_CONCURRENCY` | 当前独立任务跟踪器的并行 Job 数，默认 2，范围 1～32；不是 Zelos 子 Agent 数 |
-| Zelos `AGENT_CONCURRENCY` | 全局普通工作任务的执行槽；同一父任务同时运行的子任务最多 3 个 |
+| Zelos `AGENT_CONCURRENCY` | 全局普通工作任务的执行槽，默认 4；同一父任务同时运行的子任务最多 4 个 |
 | 执行环境容量 | Docker/broker/MCP 等实际资源约束，可能让已有 Agent 等待执行资源 |
 
 Zelos 额外保留一个协调执行槽，由项目主任务和常驻助手共享，防止所有工作槽被子任务占满后主任务无法回答问题。它不是每个项目各自额外获得一个槽。顺序派发还会等待同批更早的活动项完成。
 
-目前并发数没有设置页面入口。`AGENT_CONCURRENCY` 默认 2，支持 1～8：直接启动后端时配置后端环境（参见 `server/.env.example`），Docker Compose 部署由 Compose 的 `environment.AGENT_CONCURRENCY` 传入。更新已存在容器的环境需要重新创建容器，仅修改宿主 `.env` 或重启旧容器不会替换其环境。调到 3 可使同一父任务最多同时运行 3 个子任务，超过 3 的全局槽可供其他任务使用。请在没有活动任务时切换，当前服务重启会保守标记执行中断。
+`AGENT_CONCURRENCY` 默认 4，支持 1～8：直接启动后端时配置后端环境（参见 `App/server/.env.example`），Docker Compose 部署由 Compose 的 `environment.AGENT_CONCURRENCY` 传入。更新已存在容器的环境后重新创建容器，使配置生效。默认配置支持同一父任务并行运行 4 个子任务，后续图纸自动接续；配置较小的全局并发数时按该值调度，超过 4 的全局槽可供其他任务使用。请在活动任务结束后切换，服务重启时会保留执行中断状态。
 
 双模式接入后，XDTerminal 的项目模式需明确“同时处理几个项目请求”，不在客户端再把每张图重新提交一次，也不把客户端并发数乘作服务端子任务配额。
 
@@ -177,16 +177,16 @@ task_attempts 租约和 execution_epoch 阻止旧执行者继续提交结果；�
 
 | 模块 | 当前实现 |
 | --- | --- |
-| `server/api/src/application/drawings/library-submissions.mjs` | 用户选页后按页准备 PDF，每 20 页形成一批；建立 `page_jobs` 到 batch/job 的映射 |
-| `server/api/src/application/drawings/imports.mjs` | 目录预检保留原件、转换证据和页结果；提交选定页时建立逐页输入 |
-| `server/api/src/application/drawings/configured-worker.mjs` | 按保存的执行器路由 local/zelos，恢复活动记录，管理连接配置变化 |
-| `server/api/src/application/drawings/managed-worker.mjs` | 保存业务快照/描述符、准备 attempt 目录与资产引用；远端成功校验后登记 Excel 和复核证据 |
-| `server/api/src/infrastructure/recognition/zelos-drawing-worker.mjs` | 上传、准备消息、持久日志、提交/轮询、答复、取消、重试 |
-| `server/api/src/infrastructure/recognition/zelos-client.mjs` | 官方 A2A SDK、AgentCard、认证、上传、受限下载和文件校验 |
-| `server/api/src/infrastructure/recognition/zelos-delivery.mjs` | 单图 prompt、Schema、按文件名接收核心文件及页图，调用 Python 校验 |
-| `server/recognition/src/xdterminal/drawing/remote_result.py` | 源 PDF 哈希、页覆盖、坐标/证据和 Excel 与 JSON 一致性校验 |
-| `server/api/src/application/drawings/project-review.mjs` | 通过页到 Job 的映射汇集识别结果和证据，进入业务复核 |
-| `server/api/src/application/recognition/drawing-agent-settings.mjs` | 服务地址、加密凭证、模型、并发数、配置 revision 与连接测试 |
+| `App/server/api/src/application/drawings/library-submissions.mjs` | 用户选页后按页准备 PDF，每 20 页形成一批；建立 `page_jobs` 到 batch/job 的映射 |
+| `App/server/api/src/application/drawings/imports.mjs` | 目录预检保留原件、转换证据和页结果；提交选定页时建立逐页输入 |
+| `App/server/api/src/application/drawings/configured-worker.mjs` | 按保存的执行器路由 local/zelos，恢复活动记录，管理连接配置变化 |
+| `App/server/api/src/application/drawings/managed-worker.mjs` | 保存业务快照/描述符、准备 attempt 目录与资产引用；远端成功校验后登记 Excel 和复核证据 |
+| `App/server/api/src/infrastructure/recognition/zelos-drawing-worker.mjs` | 上传、准备消息、持久日志、提交/轮询、答复、取消、重试 |
+| `App/server/api/src/infrastructure/recognition/zelos-client.mjs` | 官方 A2A SDK、AgentCard、认证、上传、受限下载和文件校验 |
+| `App/server/api/src/infrastructure/recognition/zelos-delivery.mjs` | 单图 prompt、Schema、按文件名接收核心文件及页图，调用 Python 校验 |
+| `App/server/recognition/src/xdterminal/drawing/remote_result.py` | 源 PDF 哈希、页覆盖、坐标/证据和 Excel 与 JSON 一致性校验 |
+| `App/server/api/src/application/drawings/project-review.mjs` | 通过页到 Job 的映射汇集识别结果和证据，进入业务复核 |
+| `App/server/api/src/application/recognition/drawing-agent-settings.mjs` | 服务地址、加密凭证、模型、并发数、配置 revision 与连接测试 |
 
 ### 7.1 现有独立任务链路
 
@@ -341,12 +341,12 @@ Zelos 项目 artifacts 包含主任务及当前有效、已完成直属子任务
 
 | 入口 | 职责 |
 | --- | --- |
-| [tasks.ts](../server/src/tasks.ts) | 派发、队列、并发、父子状态与取消 |
-| [agent-subtasks.ts](../server/src/agent-subtasks.ts) | spawn/wait/send/ack 工具参数和说明 |
-| [agent-coordination.ts](../server/src/agent-coordination.ts) | 持久消息、唤醒、终态通知与补偿 |
-| [agent-inputs.ts](../server/src/agent-inputs.ts) / [agent-checkpoint.ts](../server/src/agent-checkpoint.ts) | 投递与上下文事实恢复 |
-| [subtask-workspace.ts](../server/src/subtask-workspace.ts) / [task-attempts.ts](../server/src/task-attempts.ts) | 输入快照、租约与恢复 |
-| [a2a-contract.ts](../server/src/a2a-contract.ts) / [a2a-service.ts](../server/src/a2a-service.ts) / [a2a-api.ts](../server/src/a2a-api.ts) | 外部合同、主子任务投影、Schema 和文件访问 |
-| [协作测试](../server/test/agent-coordination.test.mjs) / [合同测试](../server/test/agent-coordination-contract.test.mjs) | 已有定向行为证据；本轮未重跑 |
+| [tasks.ts](../App/server/src/tasks.ts) | 派发、队列、并发、父子状态与取消 |
+| [agent-subtasks.ts](../App/server/src/agent-subtasks.ts) | spawn/wait/send/ack 工具参数和说明 |
+| [agent-coordination.ts](../App/server/src/agent-coordination.ts) | 持久消息、唤醒、终态通知与补偿 |
+| [agent-inputs.ts](../App/server/src/agent-inputs.ts) / [agent-checkpoint.ts](../App/server/src/agent-checkpoint.ts) | 投递与上下文事实恢复 |
+| [subtask-workspace.ts](../App/server/src/subtask-workspace.ts) / [task-attempts.ts](../App/server/src/task-attempts.ts) | 输入快照、租约与恢复 |
+| [a2a-contract.ts](../App/server/src/a2a-contract.ts) / [a2a-service.ts](../App/server/src/a2a-service.ts) / [a2a-api.ts](../App/server/src/a2a-api.ts) | 外部合同、主子任务投影、Schema 和文件访问 |
+| [协作测试](../App/server/test/agent-coordination.test.mjs) / [合同测试](../App/server/test/agent-coordination-contract.test.mjs) | 已有定向行为证据；本轮未重跑 |
 
 Codex/Claude 的参考结论与版本边界保留在 [architecture.md](architecture.md)；展示行为见 [interface.md](interface.md)。本方案采用独立子上下文、持久消息和宿主回执，不复制其他工具的完整父历史或仅靠内存邮箱保证交付。

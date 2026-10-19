@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import release from '../../server/release-runtime.cjs';
+import release from '../../App/server/release-runtime.cjs';
 import { updateImageEnvironment, releaseEnvironment, pullRelease } from '../pull-release.mjs';
-import { validateSandboxHost } from '../../server/src/sandbox-policy.mjs';
+import { validateSandboxHost } from '../../App/server/src/sandbox-policy.mjs';
 
 const digest = 'a'.repeat(64), hash = 'b'.repeat(64);
 test('public cloud preflight rejects ordinary runtimes and ineffective resource controls', () => {

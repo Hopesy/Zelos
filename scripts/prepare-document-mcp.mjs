@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { prepareWindowsCadWorker } from './prepare-cad-windows.mjs';
-const service = resolve(process.argv[2] || fileURLToPath(new URL('../server', import.meta.url)));
+const service = resolve(process.argv[2] || fileURLToPath(new URL('../App/server', import.meta.url)));
 const require = createRequire(pathToFileURL(join(service, 'package.json')));
 const packageFile = require.resolve('@dmytro-prototypes/dwg-mcp-server/package.json');
 const packageRoot = dirname(packageFile);

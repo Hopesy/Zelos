@@ -3,8 +3,8 @@
 **/node_modules/
 **/dist/
 **/data/
-!web/src/data/
-!web/src/data/**
+!App/web/src/data/
+!App/web/src/data/**
 **/.env
 **/.env.*
 !**/.env.example
@@ -18,10 +18,10 @@
 backups/
 /.qa/
 release/
-desktop/.stage/
-desktop/.qa/
+App/desktop/.stage/
+App/desktop/.qa/
 logs/
-web/.qa/
+App/web/.qa/
 **/__pycache__/
 **/*.pyc
 CLAUDE.local.md

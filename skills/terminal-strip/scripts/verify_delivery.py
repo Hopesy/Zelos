@@ -18,6 +18,8 @@ from openpyxl import load_workbook
 from export_results import build_workbook, validate_final_result, verify_workbook, statistics
 from prepare_pages import sha256_file
 from terminal_common import ContractError, load_json, write_json
+from runtime_support import filesystem_path
+from quality_audit import verify_quality_audit
 
 
 REFERENCES = Path(__file__).resolve().parents[1] / 'references'
@@ -36,6 +38,7 @@ OPTIONAL = (
 
 
 def artifact_path(root: Path, relative: str) -> Path:
+    root = filesystem_path(root)
     if not isinstance(relative, str):
         raise ContractError('文件引用必须是相对路径')
     name = PurePosixPath(relative.replace('\\', '/'))
@@ -50,8 +53,10 @@ def artifact_path(root: Path, relative: str) -> Path:
 
 
 def verify_delivery(task_dir: Path, *, source: Path | None = None,
-                    require_connectivity: bool = False) -> dict:
-    root = task_dir.resolve()
+                    require_connectivity: bool = False, require_quality_audit: bool = False,
+                    visual_hashes: list[str] | None = None) -> dict:
+    root = filesystem_path(task_dir).resolve()
+    source = filesystem_path(source) if source is not None else None
     errors, warnings = [], []
     files: dict[str, Path] = {}
 
@@ -138,7 +143,13 @@ def verify_delivery(task_dir: Path, *, source: Path | None = None,
             check(page['evidence_count'] == sum(e['page'] == index for e in result['evidence']), '证据图清单的证据数量已过期')
             images(page.get('focused_images', []))
         images(layout_evidence)
-        images(load_json(add('crop-manifest.json')))
+        crops = load_json(add('crop-manifest.json'))
+        images(crops)
+        quality_errors, quality_warnings, quality = verify_quality_audit(root, result, crops, add,
+            required=require_quality_audit, visual_hashes=visual_hashes)
+        errors.extend(quality_errors)
+        warnings.extend(quality_warnings)
+        report['quality_audit'] = quality
         for evidence in result['evidence']:
             if evidence.get('source_response'):
                 add(evidence['source_response'])
@@ -230,9 +241,11 @@ def main() -> int:
     parser.add_argument('--task-dir', type=Path, required=True)
     parser.add_argument('--source', type=Path, help='prepare_pages 的实际 PDF/图片输入；CAD 原件另保留 source-identity.json')
     parser.add_argument('--require-connectivity', action='store_true')
+    parser.add_argument('--require-quality-audit', action='store_true')
     parser.add_argument('--archive', type=Path, help='任务目录外的新 ZIP 文件')
     args = parser.parse_args()
-    report = verify_delivery(args.task_dir, source=args.source, require_connectivity=args.require_connectivity)
+    report = verify_delivery(args.task_dir, source=args.source, require_connectivity=args.require_connectivity,
+                             require_quality_audit=args.require_quality_audit)
     write_json(args.task_dir / 'delivery-manifest.json', report)
     if report['delivery_valid'] and args.archive:
         package_delivery(args.task_dir, args.archive, report)

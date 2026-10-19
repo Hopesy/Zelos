@@ -42,6 +42,21 @@ class ConversionPreflightTests(unittest.TestCase):
         self.assertEqual(result['status'], 'conversion_available')
         self.assertEqual(result['blockers'], [])
 
+    def test_style_diagnostics_are_retained_and_page_quality_is_visible(self):
+        message='Unlisted object with DXF name CELLSTYLEMAP has been read as an UnknownNonGraphicalObject'
+        record={'status':'converted','source_relative_path':'drawing.dwg','rendering':{'converter':'zelos-cad/2 ACadSharp/3.8.0'},
+                'parser_warnings':[message],'pages':[],'empty_layouts':[{'name':'Layout1'}]}
+        self.assertEqual(conversion_readiness(record)['status'],'conversion_available')
+        with tempfile.TemporaryDirectory() as directory:
+            report(Path(directory),{'files':[record],'summary':{}})
+            value=(Path(directory)/'report.html').read_text(encoding='utf-8')
+            self.assertIn(message,value)
+            self.assertIn('几何核对为空的布局：Layout1',value)
+        record['pages']=[{'page':1,'issues':['dynamic-block'], 'quality':{'issues':[{'code':'dynamic-block','severity':'info'}]}}]
+        self.assertEqual(conversion_readiness(record)['status'],'conversion_available')
+        record['pages'][0]['issues'].append('unsupported-entity:Table')
+        self.assertEqual(conversion_readiness(record)['status'],'review_required')
+
 
 if __name__ == '__main__':
     unittest.main()

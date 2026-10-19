@@ -32,7 +32,7 @@ export async function runtimeSourceHash() {
   await visit(fileURLToPath(new URL('scripts/cad_native/', drawingSkill)), new Set(['bin', 'obj']));
   hash.update('terminal-requirements\0');
   hash.update(source(await readFile(new URL('requirements.txt', drawingSkill))));
-  for (const file of ['scripts/prepare-document-mcp.mjs', 'scripts/prepare-cad-windows.mjs', 'server/src/document-mcp-command.mjs']) {
+  for (const file of ['scripts/prepare-document-mcp.mjs', 'scripts/prepare-cad-windows.mjs', 'App/server/src/document-mcp-command.mjs']) {
     hash.update(file + '\0'); hash.update(source(await readFile(new URL('../' + file, import.meta.url))));
   }
   for(const file of compatibility.workerSources){hash.update(file+'\0');hash.update(source(await readFile(new URL('../'+file,import.meta.url))));}

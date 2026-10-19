@@ -4,7 +4,7 @@ import {execFile} from 'node:child_process';
 import {parseEnv, promisify} from 'node:util';
 import {resolve, dirname} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {validateSandboxHost} from '../server/src/sandbox-policy.mjs';
+import {validateSandboxHost} from '../App/server/src/sandbox-policy.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 export function validateCloudConfiguration(values,{isolated=false}={}) {
 if((values.ZELOS_SANDBOX_RUNTIME||'runsc')!=='runsc')throw Error('The public cloud deployment requires ZELOS_SANDBOX_RUNTIME=runsc');

@@ -1,14 +1,14 @@
 FROM node:24-bookworm-slim AS web-build
-WORKDIR /build/web
-COPY web/package*.json ./
+WORKDIR /build/App/web
+COPY App/web/package*.json ./
 RUN npm ci
-COPY web/ ./
+COPY App/web/ ./
 RUN npm run build
 FROM node:24-bookworm-slim AS server-build
-WORKDIR /build/server
-COPY server/package*.json ./
+WORKDIR /build/App/server
+COPY App/server/package*.json ./
 RUN npm ci
-COPY server/ ./
+COPY App/server/ ./
 COPY skills/ /build/skills/
 RUN npm run build && npm prune --omit=dev
 
@@ -26,13 +26,13 @@ COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=search-tools /out/fd /usr/local/bin/fd
 COPY --from=search-tools /out/licenses/ /usr/local/share/licenses/fd/
 WORKDIR /app/server
-COPY --from=server-build /build/server/package.json ./
-COPY --from=server-build /build/server/node_modules ./node_modules
-COPY --from=server-build /build/server/dist ./dist
-COPY --from=server-build /build/server/runtime-home.cjs ./runtime-home.cjs
-COPY --from=server-build /build/server/local-resources.cjs ./local-resources.cjs
-COPY --from=server-build /build/server/release-runtime.cjs ./release-runtime.cjs
-COPY --from=web-build /build/web/dist /app/web
+COPY --from=server-build /build/App/server/package.json ./
+COPY --from=server-build /build/App/server/node_modules ./node_modules
+COPY --from=server-build /build/App/server/dist ./dist
+COPY --from=server-build /build/App/server/runtime-home.cjs ./runtime-home.cjs
+COPY --from=server-build /build/App/server/local-resources.cjs ./local-resources.cjs
+COPY --from=server-build /build/App/server/release-runtime.cjs ./release-runtime.cjs
+COPY --from=web-build /build/App/web/dist /app/web
 RUN mkdir -p /app/data && chown -R node:node /app/data
 ARG ZELOS_VERSION=0.1.0
 ARG ZELOS_REVISION=development

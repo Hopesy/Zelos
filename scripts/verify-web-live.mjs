@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, isAbsolute } from 'node:path';
-import { WebToolsService } from '../server/dist/web-tools.js';
-import { SandboxService } from '../server/dist/sandbox.js';
+import { WebToolsService } from '../App/server/dist/web-tools.js';
+import { SandboxService } from '../App/server/dist/sandbox.js';
 
 assert.ok(process.argv.includes('--live-public-web'), 'Explicit --live-public-web required');
 const directory = await mkdtemp(join(tmpdir(), 'zelos-public-web-'));

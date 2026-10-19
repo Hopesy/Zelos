@@ -36,7 +36,7 @@ export async function verifyBackendBuild({ root = fileURLToPath(new URL('../', i
   const run = docker || (async args => (await promisify(execFile)('docker', args,
     { windowsHide: true, timeout: 20000, maxBuffer: 4 * 1024 * 1024 })).stdout);
   const [expected, output] = await Promise.all([
-    backendManifest(join(root, 'server')),
+    backendManifest(join(root, 'App/server')),
     run(['exec', container, 'node', '-e', `(${backendManifest.toString()})('/app/server').then(value=>console.log(JSON.stringify(value))).catch(error=>{console.error(error.message);process.exitCode=1;})`]),
   ]);
   return { files: Object.keys(expected).length, differences: compareBackendBuilds(expected, JSON.parse(output)) };

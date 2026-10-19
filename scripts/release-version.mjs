@@ -1,9 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import release from '../server/release-runtime.cjs';
+import release from '../App/server/release-runtime.cjs';
 const version = process.argv[2];
 if (!release.versionPattern.test(version || '')) throw Error('Usage: npm run release:version -- 0.2.0');
 const files = [];
-for (const directory of ['', 'server/', 'web/', 'sandbox/']) {
+for (const directory of ['', 'App/server/', 'App/web/', 'sandbox/']) {
   for (const name of ['package.json', 'package-lock.json']) {
     const path = directory + name, value = JSON.parse(await readFile(path, 'utf8'));
     value.version = version;

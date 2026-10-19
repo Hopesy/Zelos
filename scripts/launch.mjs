@@ -10,9 +10,9 @@ import { parseEnv, promisify } from 'node:util';
 import { runtimeSourceHash, runtimeSourceLabel, runtimeBuildArgs } from './runtime-image.mjs';
 import { prepareDesktopShell } from './prepare-desktop-shell.mjs';
 import { verifyBackendBuild } from './verify-backend-build.mjs';
-import runtimeHome from '../server/runtime-home.cjs';
+import runtimeHome from '../App/server/runtime-home.cjs';
 import { homedir } from 'node:os';
-import releaseRuntime from '../server/release-runtime.cjs';
+import releaseRuntime from '../App/server/release-runtime.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const apiUrl = 'http://127.0.0.1:3100';
@@ -241,7 +241,7 @@ async function ensureSearchTools() {
   const documentPreparation = start('document-tools', process.execPath, ['scripts/prepare-document-mcp.mjs']);
   const [documentCode] = await once(documentPreparation.child, 'exit');
   if (documentCode !== 0) assertRunning(documentPreparation);
-  const tools = join(root, 'desktop/.stage/service/executor-tools/bin');
+  const tools = join(root, 'App/desktop/.stage/service/executor-tools/bin');
   if (!existsSync(join(tools, 'rg.exe')) || !existsSync(join(tools, 'fd.exe'))) {
     console.log('首次启动：准备文件搜索工具…');
     const preparation = start('tools', process.execPath, ['scripts/prepare-executor-tools.mjs']);
@@ -299,10 +299,10 @@ async function main() {
   const mode = argument?.slice(2) || await menu();
   if (mode === 'exit') return;
   if (mode === 'desktop' && process.platform !== 'win32') throw Error('当前桌面启动器支持 Windows。');
-  requireFile('server/node_modules/tsx/dist/loader.mjs', 'npm run setup');
-  requireFile('web/node_modules/vite/bin/vite.js', 'npm run setup');
+  requireFile('App/server/node_modules/tsx/dist/loader.mjs', 'npm run setup');
+  requireFile('App/web/node_modules/vite/bin/vite.js', 'npm run setup');
   if (mode === 'desktop') requireFile('node_modules/electron/dist/electron.exe', 'npm ci');
-  const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
+  const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'App/server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
   console.log(`\n运行目录：${configuration.home}\n账号与任务：${configuration.dataDir}`);
   await ensureSearchTools();
   if (mode === 'desktop') await desktop();
@@ -313,9 +313,9 @@ async function main() {
       console.warn('应用将继续启动；云端代码执行暂不可用，本机目录工具仍可使用。');
     });
     await ensureService('server', 3100, `${apiUrl}/api/health`, 'server', ['--import', 'tsx', 'src/main.ts'], {
-      cwd: join(root, 'server'), env: { ...process.env, HOST: '127.0.0.1', PORT: '3100', ZELOS_LAUNCHER: '1' },
+      cwd: join(root, 'App/server'), env: { ...process.env, HOST: '127.0.0.1', PORT: '3100', ZELOS_LAUNCHER: '1' },
     });
-    await ensureService('web', 5173, webUrl, 'web', ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--strictPort'], { cwd: join(root, 'web') });
+    await ensureService('web', 5173, webUrl, 'web', ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--strictPort'], { cwd: join(root, 'App/web') });
   }
   if (mode !== 'desktop') {
     console.log(`\n网页版已就绪：${webUrl}\n按 Ctrl+C 停止本次启动的服务。`);

@@ -4,11 +4,11 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const requireServer = createRequire(join(root, 'server', 'package.json'));
+const requireServer = createRequire(join(root, 'App/server', 'package.json'));
 
 export async function prepareDesktopIcons() {
   const { createCanvas, loadImage } = requireServer('@napi-rs/canvas');
-  const svg = await readFile(join(root, 'web/public/brand/zelos-mark.svg'), 'utf8');
+  const svg = await readFile(join(root, 'App/web/public/brand/zelos-mark.svg'), 'utf8');
   const mark = await loadImage(Buffer.from(svg.replace('<svg ', '<svg width="512" height="512" ')));
   const sizes = [16, 24, 32, 48, 64, 128, 256];
   let png;
@@ -40,7 +40,7 @@ export async function prepareDesktopIcons() {
     header.writeUInt32LE(frames[index].length, at + 8); header.writeUInt32LE(offset, at + 12);
     offset += frames[index].length;
   });
-  const assets = join(root, 'desktop/assets');
+  const assets = join(root, 'App/desktop/assets');
   await mkdir(assets, { recursive: true });
   for (const [name, data] of [['icon.ico', Buffer.concat([header, ...frames])], ['icon.png', png]]) {
     const path = join(assets, name), previous = await readFile(path).catch(() => null);

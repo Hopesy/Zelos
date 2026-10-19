@@ -57,6 +57,8 @@ rows[]
 
 ## 3. 字段对象
 
+`strip_name` 保存图纸上的端子排标识，如 `-X17`；用途说明（如 `TA引线`）单独保存在 `purpose`。保留标识前缀、大小写和编号。同名分段通过原图、页码及区域 ID 定位。
+
 `strip_name`、`purpose`、`terminal_no`、`left_line`、`right_line`、`jumper`、`function_text`、电缆标签、远端去向和导体标签均使用相同 `fieldValue` 结构：
 
 ```json
@@ -196,6 +198,12 @@ v1.1 端子 Sheet 固定保留 A-I；存在 `connection_network` 时只在末尾
 重新打开工作簿，逐 Sheet 校验完整单元格内容、精确行数和列数，并校验横向打印、单页宽度、适应页面及技术列折叠设置。必须达到 100% 一致；不得手工拼接或绕过最终 JSON 事实源。
 
 ## 9. 测试与迁移交付
+
+新图纸子任务统一将结果目录设为自身工作空间的 `deliverables/`，`terminal-result.json`、Excel 和全部相对路径证据均位于该目录。恢复已有任务时继续使用既有目录，主任务将该目录传给 `verify_project_delivery`；新任务省略 `directory` 时默认使用 `deliverables`。
+
+项目级标准交付由 Zelos 宿主确定性生成：固定入口为 `deliverables/<projectTaskId>/manifest.json`（`zelos.project-output.v1`）。入口的 `revisionDirectory` 指向独立版本目录，包含 `summary.json`、`sources.json`、`relations.json`、`checksums.sha256` 及 `drawings/<source SHA256 前16位>/`。每份已核验图纸在该子目录直接提供 `terminal-result.json`、`terminal-result.xlsx` 和保持相对结构的证据；原件及目录外转换附件在 `attachments/` 中保存，完整原始路径映射在索引的 `files[].originalPath`。
+
+主 Agent 负责逐图核验、协作和业务说明，宿主负责标准项目索引、固定版本文件复制和标准 ZIP。宿主会保留未核验、排除、参考、失败和缺交状态，程序依据 `entries` 与 `deliveryStatus` 展示。发布时先写版本文件，最后原子更新固定入口；此前已发布的版本保留。API、磁盘和标准 ZIP 使用相同索引与哈希。详细接口见 Zelos 的 `docs/project-output.md`。
 
 桌面 GUI 测试、自动测试和服务调用交付同一种结果目录。每份图纸独立保存 `terminal-result.json`、`terminal-result.xlsx`、`manifest.json`、`layout.json`、`crop-manifest.json`、`review-queue.json`、`validation-report.json`、`recognition-report.md`，以及 `raw/pages/` 完整页图、`raw/overview/` 总览、`raw/crops/` 裁剪图、`raw/model-responses/` 原始响应和 `evidence/` 图像证据。证据目录保留清单、布局图、标注图；有拓扑时另有局部拓扑图与连接视图/响应。项目级覆盖清单不得替代单图结果。
 

@@ -3,7 +3,7 @@ namespace ZelosDrawing.Cad;
 public sealed class Scene
 {
     public string SchemaVersion { get; } = "1.0";
-    public string Converter { get; } = "zelos-cad/1 ACadSharp/3.8.0";
+    public string Converter { get; } = "zelos-cad/2 ACadSharp/3.8.0";
     public string[] ParserWarnings { get; set; } = [];
     public List<SceneLayout> Layouts { get; } = [];
 }
@@ -15,6 +15,23 @@ public sealed class SceneLayout(string name, bool paperSpace)
     public Dictionary<string, int> Issues { get; } = [];
     public List<SceneIssue> IssueDetails { get; } = [];
     public int ViewportCount { get; set; }
+    public List<SceneViewport> Viewports { get; } = [];
+}
+public sealed class SceneViewport
+{
+    public string Handle { get; set; } = "";
+    public bool RepresentsPaper { get; set; }
+    public short ActiveStatus { get; set; }
+    public int Status { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public double ViewHeight { get; set; }
+    public double[] ViewCenter { get; set; } = [];
+    public double[] ViewTarget { get; set; } = [];
+    public double[] ViewDirection { get; set; } = [];
+    public double TwistAngle { get; set; }
+    public bool HasBoundary { get; set; }
+    public string[] FrozenLayers { get; set; } = [];
 }
 public sealed class SceneIssue
 {

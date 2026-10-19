@@ -30,7 +30,7 @@ MCP、浏览器和扩展使用各自执行入口及运行时策略。资源容�
 
 ## 4. broker 认证与回收
 
-服务入口为 `node server/dist/sandbox-broker.mjs`；应用镜像内为 `node dist/sandbox-broker.mjs`。正式部署使用私有 Unix socket 和至少 32 字符的独立随机令牌，不提供公共 TCP 或通用 Docker API 转发。
+服务入口为 `node App/server/dist/sandbox-broker.mjs`；应用镜像内为 `node dist/sandbox-broker.mjs`。正式部署使用私有 Unix socket 和至少 32 字符的独立随机令牌，不提供公共 TCP 或通用 Docker API 转发。
 
 建议 socket 目录权限 0700、socket 权限 0600，由服务 UID 拥有；应用与执行服务共用 UID，应用侧 IPC 挂载只读。Windows 命名管道用于测试，生产说明面向 Linux。`ZELOS_SANDBOX_BROKER_CAPACITY` 默认 2，表示执行资源容量。
 
@@ -104,9 +104,9 @@ docker compose --env-file /secure/zelos/cloud.env up -d app edge
 
 | 入口 | 作用 |
 | --- | --- |
-| [sandbox.ts](../server/src/sandbox.ts) / [sandbox-policy.mjs](../server/src/sandbox-policy.mjs) | 沙箱入口与容器策略 |
-| [sandbox-broker.mjs](../server/src/sandbox-broker.mjs) / [客户端](../server/src/sandbox-broker-client.mjs) | 私有执行服务与调用协议 |
-| [managed-execution.mjs](../server/src/managed-execution.mjs) | 完整模式执行管理 |
+| [sandbox.ts](../App/server/src/sandbox.ts) / [sandbox-policy.mjs](../App/server/src/sandbox-policy.mjs) | 沙箱入口与容器策略 |
+| [sandbox-broker.mjs](../App/server/src/sandbox-broker.mjs) / [客户端](../App/server/src/sandbox-broker-client.mjs) | 私有执行服务与调用协议 |
+| [managed-execution.mjs](../App/server/src/managed-execution.mjs) | 完整模式执行管理 |
 | [compose.cloud.isolated.yml](../compose.cloud.isolated.yml) | 应用与执行服务的隔离部署 |
 | [cloud-preflight.mjs](../scripts/cloud-preflight.mjs) | 配置与主机预检 |
 | [sandbox/Dockerfile](../sandbox/Dockerfile) | runtime 依赖和镜像构建 |

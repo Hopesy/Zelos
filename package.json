@@ -7,41 +7,41 @@
     "node": ">=24"
   },
   "scripts": {
-    "setup": "npm --prefix web ci && npm --prefix server ci",
+    "setup": "npm --prefix App/web ci && npm --prefix App/server ci",
     "dev": "node scripts/dev.mjs",
     "launch": "node scripts/launch.mjs",
-    "build": "node scripts/verify-pi-runtime.mjs && npm --prefix web run build && npm --prefix server run build",
+    "build": "node scripts/verify-pi-runtime.mjs && npm --prefix App/web run build && npm --prefix App/server run build",
     "verify:pi": "node scripts/verify-pi-runtime.mjs",
     "verify:backend": "node scripts/verify-backend-build.mjs",
     "start": "node scripts/start.mjs",
-    "test": "npm --prefix web test && npm --prefix server test",
-    "test:pi-tools": "node --test server/test/pi-tool-contract.test.mjs server/test/pi-tool-pipeline.test.mjs",
-    "test:executor": "npm --prefix server run test:executor",
+    "test": "npm --prefix App/web test && npm --prefix App/server test",
+    "test:pi-tools": "node --test App/server/test/pi-tool-contract.test.mjs App/server/test/pi-tool-pipeline.test.mjs",
+    "test:executor": "npm --prefix App/server run test:executor",
     "audit:pi-tools": "node scripts/audit-pi-tools.mjs",
     "sandbox:build": "node scripts/build-runtime.mjs",
-    "test:sandbox": "npm --prefix server run build && node --test server/test/sandbox.verify.mjs",
-    "test:workspaces": "npm --prefix server run build && node --test server/test/workspaces.verify.mjs",
-    "test:render": "npm --prefix server run build && node --test server/test/render.verify.mjs",
+    "test:sandbox": "npm --prefix App/server run build && node --test App/server/test/sandbox.verify.mjs",
+    "test:workspaces": "npm --prefix App/server run build && node --test App/server/test/workspaces.verify.mjs",
+    "test:render": "npm --prefix App/server run build && node --test App/server/test/render.verify.mjs",
     "test:production": "node scripts/verify-production.mjs",
-    "backup": "npm --prefix server run backup --",
+    "backup": "npm --prefix App/server run backup --",
     "desktop:prepare": "npm run build && node scripts/prepare-desktop.mjs",
     "desktop:dev": "node scripts/launch.mjs --desktop",
-    "desktop:pack": "npm run desktop:prepare && electron-builder --config desktop/electron-builder.yml --win --x64 --dir",
-    "desktop:dist": "npm run desktop:prepare && electron-builder --config desktop/electron-builder.yml --win --x64",
+    "desktop:pack": "npm run desktop:prepare && electron-builder --config App/desktop/electron-builder.yml --win --x64 --dir && node scripts/desktop-package.mjs --unpacked",
+    "desktop:dist": "npm run desktop:prepare && electron-builder --config App/desktop/electron-builder.yml --win --x64 --dir && node scripts/build-desktop-installer.mjs",
     "desktop:verify": "node scripts/verify-desktop.mjs",
     "release:version": "node scripts/release-version.mjs",
     "release:pull": "node scripts/pull-release.mjs",
-    "test:release": "node --test scripts/test/release.test.mjs scripts/test/cloud-preflight.test.mjs",
+    "test:release": "node --test scripts/test/release.test.mjs scripts/test/cloud-preflight.test.mjs scripts/test/desktop-package.test.mjs",
     "test:release-images": "node scripts/verify-release-images.mjs",
-    "test:sandbox-security": "npm --prefix server run build && node --test server/test/browser-network.test.mjs server/test/installer-network.test.mjs server/test/plugin-wire.test.mjs server/test/sandbox-security.verify.mjs",
-    "test:sandbox-broker": "npm --prefix server run build && node --test --test-concurrency=1 server/test/sandbox-broker.test.mjs server/test/sandbox-broker.verify.mjs",
-    "test:managed-execution": "npm --prefix server run build && node scripts/verify-managed-execution.mjs"
+    "test:sandbox-security": "npm --prefix App/server run build && node --test App/server/test/browser-network.test.mjs App/server/test/installer-network.test.mjs App/server/test/plugin-wire.test.mjs App/server/test/sandbox-security.verify.mjs",
+    "test:sandbox-broker": "npm --prefix App/server run build && node --test --test-concurrency=1 App/server/test/sandbox-broker.test.mjs App/server/test/sandbox-broker.verify.mjs",
+    "test:managed-execution": "npm --prefix App/server run build && node scripts/verify-managed-execution.mjs"
   },
   "devDependencies": {
     "electron": "44.4.5",
-    "electron-builder": "26.15.3"
+    "electron-builder": "26.17.0"
   },
   "description": "Zelos desktop workspace",
   "author": "Zelos",
-  "main": "desktop/main.cjs"
+  "main": "App/desktop/main.cjs"
 }

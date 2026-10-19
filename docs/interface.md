@@ -1,6 +1,6 @@
 # 界面与交付展示
 
-更新：2026-10-14。本规范合并 Agent 输出改造、Codex 源码/UI 实测和 WorkBuddy 设置对照，描述 Zelos 当前规则。多 Agent 业务状态补强与真实界面验收见 [TODO](TODO.md)。设计 token 和通用视觉规范仍见 [VISUAL-SYSTEM](../web/docs/VISUAL-SYSTEM.md)。
+更新：2026-10-14。本规范合并 Agent 输出改造、Codex 源码/UI 实测和 WorkBuddy 设置对照，描述 Zelos 当前规则。多 Agent 业务状态补强与真实界面验收见 [TODO](TODO.md)。设计 token 和通用视觉规范仍见 [VISUAL-SYSTEM](../App/web/docs/VISUAL-SYSTEM.md)。
 
 ## 1. 正文与活动段
 
@@ -64,7 +64,7 @@ final 正文开始时，前面过程收束到“用时…”入口，最终正�
 
 ## 6. 实现与验证边界
 
-主要入口：`web/src/lib/reply-content.ts`、`reply-disclosure.ts`、`response-timing.ts`、`subtask-progress.ts`；组件 ConversationMessage、ToolGroup、ToolExecutionRow、ActivityLabel、AgentSubtasks、ArtifactPanel；服务端 agent-transcript / conversation-presentation / reply-style。
+主要入口：`App/web/src/lib/reply-content.ts`、`reply-disclosure.ts`、`response-timing.ts`、`subtask-progress.ts`；组件 ConversationMessage、ToolGroup、ToolExecutionRow、ActivityLabel、AgentSubtasks、ArtifactPanel；服务端 agent-transcript / conversation-presentation / reply-style。
 
 2026-10-13 输出展示改造按用户要求仅做前后端构建与类型检查；多 Agent 另做程序定向验证，未执行新版本完整桌面视觉验收。历史组件/设置测试不能替代 TODO ACC-01 对真实任务最终展示、折叠和文件时机的检查。进展正文应说明关键发现和方向变化，避免逐工具播报；最终交付前核验，正文不暴露内部文件 ID。
 

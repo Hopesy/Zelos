@@ -28,7 +28,7 @@
 
 账号保存的模型配置优先于环境默认值。账号密钥加密保存；本机目录不替代账号服务。同一服务的同一账号可跨客户端访问会话，独立本机服务之间没有自动云同步。
 
-首次迁移先关闭旧服务：复制旧 server/.env、桌面/执行器/文档引擎配置，保留原文件。数据候选为旧 server/data 与 `%APPDATA%/Zelos/data`，唯一来源才自动复制；多份数据时使用 `ZELOS_MIGRATE_FROM` 明确来源，不合并数据库。迁移使用源锁、暂存和原子切换，启动后更新文件/会话路径并记录 migration.json，已有目标数据不覆盖。测试环境迁移需同时显式设置 ZELOS_HOME 与 ZELOS_MIGRATE_FROM。
+首次迁移先关闭旧服务：复制旧 App/server/.env、桌面/执行器/文档引擎配置，保留原文件。数据候选为旧 App/server/data 与 `%APPDATA%/Zelos/data`，唯一来源才自动复制；多份数据时使用 `ZELOS_MIGRATE_FROM` 明确来源，不合并数据库。迁移使用源锁、暂存和原子切换，启动后更新文件/会话路径并记录 migration.json，已有目标数据不覆盖。测试环境迁移需同时显式设置 ZELOS_HOME 与 ZELOS_MIGRATE_FROM。
 
 本机回环端口改变时只在同一账号、同一电脑和仍有效授权下复用目录绑定；远程服务、不同账号或撤销授权不自动恢复。
 
@@ -53,7 +53,7 @@
 
 生产执行主机需要专用 rootless Docker、gVisor runsc、cgroup v2 和 systemd controller delegation。正式 Compose 默认 runsc，缺失时报错，不回退普通容器。HTTPS origin/代理配置须支持长连接与 SSE，不能缓冲任务事件。独立云主机和关闭本机后的验收仍需真实环境执行。
 
-离线备份通过 `npm run backup -- create|verify|restore <归档路径>`，先停止应用并显式确认运行环境。完整过程和容量限制见 [备份与恢复](../web/docs/BACKUP.md)。备份包含数据库、文件、会话、协作消息、任务回执和模型凭据；恢复到新环境暂停安排/未完成工作，撤销 A2A 服务凭证。平台相关插件依赖需重新安装，不能仅凭恢复记录自动执行。
+离线备份通过 `npm run backup -- create|verify|restore <归档路径>`，先停止应用并显式确认运行环境。完整过程和容量限制见 [备份与恢复](../App/web/docs/BACKUP.md)。备份包含数据库、文件、会话、协作消息、任务回执和模型凭据；恢复到新环境暂停安排/未完成工作，撤销 A2A 服务凭证。平台相关插件依赖需重新安装，不能仅凭恢复记录自动执行。
 
 协调任务运行中断保留现场，不自动重放未知副作用。常驻助手恢复另有可恢复条件核对，不能泛化为所有任务一律自动继续。回退使用上一版清单与备份；不兼容数据结构不能让旧代码直接写入新数据库。
 
@@ -69,7 +69,7 @@
 | 配置 `ZELOS_SANDBOX_BROKER_SOCKET` 和 TOKEN | 临时 `SandboxService.run` 进入独立执行服务；持久工作空间等仍走原路径，不能据此移除 app 的 Docker 权限 |
 | 再设 `ZELOS_SANDBOX_BROKER_MODE=all` | 工作空间、扩展安装/运行、stdio MCP、持久浏览器及 Pi 文件搜索进入独立服务；缺能力明确失败 |
 
-broker 入口 `node server/dist/sandbox-broker.mjs`（应用镜像内 `node dist/sandbox-broker.mjs`），通过私有 Unix socket 与至少 32 字符独立随机令牌认证，无公共 TCP/Docker API 转发。建议目录 0700、socket 0600，由服务 UID 拥有；应用与服务共用 UID，IPC 可对应用只读。Windows 命名管道仅用于测试，正式入口为 Linux。可选 `ZELOS_SANDBOX_BROKER_CAPACITY` 默认 2，属于资源容量。
+broker 入口 `node App/server/dist/sandbox-broker.mjs`（应用镜像内 `node dist/sandbox-broker.mjs`），通过私有 Unix socket 与至少 32 字符独立随机令牌认证，无公共 TCP/Docker API 转发。建议目录 0700、socket 0600，由服务 UID 拥有；应用与服务共用 UID，IPC 可对应用只读。Windows 命名管道仅用于测试，正式入口为 Linux。可选 `ZELOS_SANDBOX_BROKER_CAPACITY` 默认 2，属于资源容量。
 
 临时任务独立容器/tmpfs，不挂载账号数据或密钥；取消、断线触发回收。结果必须带回收确认，没有确认就报错，不能自动切回另一执行路径或重放。启动清理仅作用于自己的命名空间。
 

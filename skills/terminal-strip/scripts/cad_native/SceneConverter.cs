@@ -57,6 +57,22 @@ public sealed class SceneConverter
     void VisitCore(Entity e, Affine matrix, Layer? inherited, string trail, int depth, LineType? inheritedLineType)
     {
         if (++visited > MaxEntities || depth > 32) throw new InvalidDataException("CAD entity/depth budget exceeded");
+        // A viewport's non-plot layer only hides its border. Record the camera
+        // before layer filtering so host coverage can account for its contents.
+        if (e is Viewport viewport) {
+            current.ViewportCount++;
+            current.Viewports.Add(new SceneViewport {
+                Handle = activeHandle, RepresentsPaper = viewport.RepresentsPaper,
+                ActiveStatus = viewport.ActiveStatus, Status = (int)viewport.Status,
+                Width = viewport.Width, Height = viewport.Height, ViewHeight = viewport.ViewHeight,
+                ViewCenter = [viewport.ViewCenter.X, viewport.ViewCenter.Y],
+                ViewTarget = [viewport.ViewTarget.X, viewport.ViewTarget.Y, viewport.ViewTarget.Z],
+                ViewDirection = [viewport.ViewDirection.X, viewport.ViewDirection.Y, viewport.ViewDirection.Z],
+                TwistAngle = viewport.TwistAngle, HasBoundary = viewport.Boundary != null,
+                FrozenLayers = viewport.FrozenLayers.Select(l => l.Name).ToArray()
+            });
+            return;
+        }
         var layer = e.Layer?.Name == "0" && inherited != null ? inherited : e.Layer;
         if (e.IsInvisible || !Visible(layer)) return;
         var lineType = e.LineType;
@@ -65,8 +81,6 @@ public sealed class SceneConverter
         var handle = trail + e.Handle.ToString("X");
         switch (e)
         {
-            case Viewport:
-                current.ViewportCount++; return;
             case AttributeDefinition definition:
                 // Variable definitions are not displayed; the insert's attribute value is.
                 if (((int)definition.Flags & 2) != 0 && ((int)definition.Flags & 1) == 0)

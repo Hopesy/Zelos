@@ -31,7 +31,7 @@ flowchart TB
 
 现有 `assistant-store.ts`、`assistant-work.ts`、`assistant-tools.ts`、`assistant-subscriptions.ts` 实现事项、跟进、幂等事件与工作记录；`assistant-browser.ts` 管理持久浏览器、观察与用户接管。暂停助手、停止一个任务、取消未来跟进和撤销授权是不同动作，按版本/墓碑阻止旧事件启动新工作。浏览器 profile 可保留，但网站登录/MFA 和有效期仍取决于网站。
 
-图纸项目协调器是有限范围的项目任务，由 `coordination_id` 标识本轮运行；不会默认变成长驻 Teams，也不自由领取其他项目工作。项目主任务与常驻助手共用一个预留协调槽，子任务受全局 `AGENT_CONCURRENCY` 和每个父任务最多 3 个活动 worker 的约束。云端环境容量是另一约束，增加模型并发不等于增加可用容器。
+图纸项目协调器负责本轮项目范围内的任务，由 `coordination_id` 标识本轮运行。项目主任务与常驻助手共用一个预留协调槽；全局工作槽 `AGENT_CONCURRENCY` 默认 4，每个父任务最多同时执行 4 个子任务，其余任务自动排队接续。实际工具执行同时受云端环境容量约束。
 
 ## 3. 派发、上下文与输入
 
@@ -105,6 +105,8 @@ flowchart TB
 仅对没有会话、工具操作或成果等实际执行证据的启动失败，可额外传 `replaceFailedStartup=true`，纠正初始化输入，并在同一事务中移除旧任务记录、以原名创建替代任务。替代任务不依赖旧输入快照；旧工作目录不删除，派发回执更新到新 taskId。历史 `retryOf` / `superseded_by` 链仍可读取，但不会自动迁移。终态 A2A 通过新关联 Task 处理；自动选图复用旧成果及新汇总版本仍待实现。
 
 Pi JSONL 保存原始条目、分支、压缩、context_edit 和用量；有效模型上下文由 SDK 当前叶子投影生成，桌面历史显示不等于全部发送给模型。宿主检查点在构造上下文前核对消费记录，补充目标、计划、成果版本、工具回执、当前子任务及近期消息状态。可用 `get_task_state` / `wait_for_agents` 查询更多事实；截短列表不能视作全部任务。
+
+自动上下文压缩在聊天消息流中保留独立记录。持久化的 `agent_recovery` 事件提供开始、重试和结束状态，`agent_compaction` 以相同操作 ID 关联摘要、原生条目 ID、时间及压缩前后的 token 用量（压缩后为估算值）。运行时显示压缩动画，完成后可展开摘要；折叠执行过程、切换简洁/详细模式及刷新历史时均保留记录。失败、取消和中断分别展示，后续执行使用新的操作身份，SSE 重放按身份去重。Pi 在最终回复之后触发的压缩记录按顺序显示在该回复之后。
 
 每个 Agent 单独压缩。原图、页/布局、区域、原始识别响应及合并进度仍应由 Skill 写入可回读文件。模型摘要不能覆盖已发生的副作用或代替完整覆盖清单。保留单次输出/上下文物理边界，不新增累计 token、模型轮次或工具次数配额；认证错误、磁盘故障、无进展和不确定操作不能无限自动重试。
 
@@ -203,16 +205,18 @@ Claude 参考为同目录下 `cc-recovered-main`，自述 2.1.88 Recovered，含
 
 | 日期/范围 | 已有证据 | 限制 |
 | --- | --- | --- |
-| 2026-10-09 Pi harness | F01–F36、B01–B04、R01–R03 已记录整改；配置、输入队列、分支投影、原生恢复、模型选择、插件桥接、媒体和回执补强。报告：[validation.json](../web/qa/pi-harness-context-2026-10-09/validation.json)；覆盖索引：[coverage.json](../web/qa/pi-harness-full-2026-10-06/coverage.json) | 当时后端 723 项含 6 跳过，Docker 和受影响路径另补跑；不代表所有插件/供应商组合。旧“仍待修复”定位表已被整改结果取代 |
+| 2026-10-09 Pi harness | F01–F36、B01–B04、R01–R03 已记录整改；配置、输入队列、分支投影、原生恢复、模型选择、插件桥接、媒体和回执补强。报告：[validation.json](../App/web/qa/pi-harness-context-2026-10-09/validation.json)；覆盖索引：[coverage.json](../App/web/qa/pi-harness-full-2026-10-06/coverage.json) | 当时后端 723 项含 6 跳过，Docker 和受影响路径另补跑；不代表所有插件/供应商组合。旧“仍待修复”定位表已被整改结果取代 |
 | 2026-10-09 常驻助手 | 事项/唤醒/授权/重启/浏览器和备份有本地验证；真实模型小任务及长历史副本压缩记录曾写入仓库 `logs`，本地旧日志已于 2026-10-14 清理 | 保留历史结论，不再提供这些本地日志；副本能压缩回复不证明原任务已完成，独立云主机、正式回调、登录/MFA 与本机 Office 等仍需实际验收 |
 | 2026-10-11 A2A 与文档工具 | `a2a.test.mjs`、`a2a-harness.test.mjs` 使用官方客户端和真实 Pi；PDF/CAD MCP 有实际程序样本记录 | 协议和工具链通过不代表整工程准确性 |
 | 2026-10-12 桌面图纸 | 曾对 2 PDF/5 DWG 预检，筛出 4 份端子图；首次委派被停止，旧目录保留 | 未完成交付，不能作为多图纸成功样本 |
-| 2026-10-13 多 Agent | [真实 Pi 协作测试](../server/test/agent-coordination.test.mjs)、[合同/恢复测试](../server/test/agent-coordination-contract.test.mjs) 合计 6 项通过，前后端构建通过 | 受控模型响应；真实 PDF/DWG、生产镜像、当前桌面完整流程待验收 |
+| 2026-10-13 多 Agent | [真实 Pi 协作测试](../App/server/test/agent-coordination.test.mjs)、[合同/恢复测试](../App/server/test/agent-coordination-contract.test.mjs) 合计 6 项通过，前后端构建通过 | 受控模型响应；真实 PDF/DWG、生产镜像、当前桌面完整流程待验收 |
 
 当前代码入口：`tasks.ts` 调度/生命周期；`agent-coordination.ts` 消息/通知；`agent-subtasks.ts` 工具合同；`agent.ts` / `agent-resources.ts` 会话与资源；`agent-inputs.ts` / `agent-checkpoint.ts` 投递和事实恢复；`subtask-workspace.ts` 输入快照；`a2a-contract.ts` / `a2a-service.ts` 外部合同；`files.ts` 成果。Pi 升级先核对安装版本和 source map，使用 `scripts/verify-pi-runtime.mjs` 并按改动选择现有 harness 合同测试；固定日期的旧报告生成器已清理，不能仅依据旧参考仓库版本判定缺功能。
 
 
 ## 11. 项目运行、归档与资源分层（2026-10-17）
+
+固定程序读取的项目输出合同见 [project-output.md](project-output.md)：`project-output.ts` 从宿主核验版本生成 `deliverables/<主任务ID>/manifest.json`，提供独立版本目录、逐图 JSON/Excel、汇总、完整原图清单、关系表和 SHA256 校验表。项目终态自动落盘，失败保留可重试事件；JSON API、逐文件下载和标准 ZIP 共享同一合同。
 
 `project-runs.ts` 为终态项目创建关联的新运行。selectedSourceIds 指定重识别原图，其他原图只能沿用有明确 fileId/版本/哈希的已核验成果；多代沿用追溯原始交付任务。请求幂等，旧终态和来源清单冻结，不能将旧运行重新打开后改写沿用依据。
 
