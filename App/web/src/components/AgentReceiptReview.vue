@@ -5,13 +5,13 @@ import { api, post } from "@/lib/api";
 type Receipt = {
   eventId: string; key: string; name: string; runId: string; status: "started" | "resolved";
   target: "cloud" | "desktop"; created: string; input?: { text: string; truncated?: boolean };
-  resolution?: { outcome: "applied" | "not_applied"; note: string; at: string };
+  resolution?: { outcome: "applied" | "partially_applied" | "not_applied"; note: string; at: string };
 };
 type Page = { items: Receipt[]; pending: number; total: number; nextOffset: number | null; readOnly: boolean };
 const props = defineProps<{ taskId: string; running: boolean; refreshKey?: string | number; readOnly?: boolean; showHistory?:boolean }>();
 const emit = defineEmits<{ reviewed: [] }>();
 const page = ref<Page>(), error = ref(""), loading = ref(false), busy = ref(false);
-const selected = ref<Receipt>(), open = ref(false), outcome = ref<"" | "applied" | "not_applied">(""), note = ref(""), saveError = ref("");
+const selected = ref<Receipt>(), open = ref(false), outcome = ref<"" | "applied" | "partially_applied" | "not_applied">(""), note = ref(""), saveError = ref("");
 let generation = 0, taskGeneration = 0, requestKey = crypto.randomUUID();
 const editable = computed(() => !props.running && !props.readOnly && !page.value?.readOnly);
 async function load(more = false) {
@@ -58,7 +58,7 @@ const label = (item: Receipt) => ({ write: "写入文件", write_file: "生成�
     <p v-if="error" class="form-error" role="alert">{{ error }} <button type="button" class="retry" @click="load()">重新加载</button></p>
     <details v-if="page?.items.length" :open="!!page.pending" class="receipt-list"><summary>{{ page.pending ? "查看待核对操作" : "查看核对记录" }}</summary>
       <article v-for="item in (showHistory ? page.items : page.items.filter(item=>item.status==='started'))" :key="item.eventId" class="receipt-item">
-        <div class="receipt-title"><b>{{ label(item) }}</b><span>{{ item.target === 'desktop' ? '本机' : '云端' }}</span><small>{{ item.status === 'started' ? '结果待确认' : item.resolution?.outcome === 'applied' ? '人工确认已完成' : '人工确认未生效' }}</small></div>
+        <div class="receipt-title"><b>{{ label(item) }}</b><span>{{ item.target === 'desktop' ? '本机' : '云端' }}</span><small>{{ item.status === 'started' ? '结果待确认' : item.resolution?.outcome === 'applied' ? '人工确认已完成' : item.resolution?.outcome === 'partially_applied' ? '人工确认部分生效' : '人工确认未生效' }}</small></div>
         <details v-if="item.input?.text" class="receipt-input"><summary>调用参数</summary><pre>{{ item.input.text }}</pre><small v-if="item.input.truncated">参数显示已截断，可结合执行记录核对。</small></details>
         <p v-if="item.resolution" class="receipt-note">{{ item.resolution.note }}</p>
         <div v-if="item.status === 'started'" class="receipt-action"><span>{{ editable ? '确认实际结果后，再记录结论。' : '由任务发起人核对处理。' }}</span><Button v-if="editable" size="sm" variant="outline" @click="review(item)">核对结果<Icon name="ArrowRight" :size="13" /></Button></div>
@@ -69,7 +69,7 @@ const label = (item: Receipt) => ({ write: "写入文件", write_file: "生成�
   <Modal v-model:open="open" title="核对操作结果" description="请先检查实际文件、进程或服务记录。保存结论不会重新执行操作，也不会直接将任务标记为完成。">
     <form class="receipt-form" @submit.prevent="save">
       <p v-if="selected" class="receipt-form-tool">{{ label(selected) }} · {{ selected.target === 'desktop' ? '本机执行' : '云端执行' }}</p>
-      <fieldset :disabled="busy || !editable"><legend>实际结果</legend><label><input v-model="outcome" type="radio" value="applied" name="receipt-outcome" />已核对，操作已完成</label><label><input v-model="outcome" type="radio" value="not_applied" name="receipt-outcome" />已核对，操作未生效</label></fieldset>
+      <fieldset :disabled="busy || !editable"><legend>实际结果</legend><label><input v-model="outcome" type="radio" value="applied" name="receipt-outcome" />已核对，操作已完成</label><label><input v-model="outcome" type="radio" value="partially_applied" name="receipt-outcome" />已核对，部分操作已生效</label><label><input v-model="outcome" type="radio" value="not_applied" name="receipt-outcome" />已核对，操作未生效</label></fieldset>
       <label class="receipt-evidence">核对依据<textarea v-model="note" rows="4" maxlength="1200" required :disabled="busy || !editable" placeholder="例如：已打开目标文件并确认修改；或已在服务记录中确认没有提交成功。" /></label>
       <p class="receipt-hint">如果仍无法确定，先保留待核对状态。本机和外部服务的操作许可仍按原有设置执行。</p>
       <p v-if="saveError" class="form-error" role="alert">{{ saveError }}</p>

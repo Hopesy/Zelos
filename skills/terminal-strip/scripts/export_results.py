@@ -83,12 +83,34 @@ def terminal_key(node: Mapping[str, Any]) -> tuple[str, str] | None:
     return strip_id, row_id
 
 
-def connection_position(orientation: str, side: str) -> str:
-    if orientation == "vertical":
-        return {"left": "左", "right": "右"}.get(side, "")
-    if orientation == "horizontal":
-        return {"left": "上", "right": "下"}.get(side, "")
-    return ""
+def connection_position(
+    orientation: str, node: Mapping[str, Any], row: Mapping[str, Any],
+    evidence: Mapping[str, Mapping[str, Any]],
+) -> str:
+    """Locate the port against the terminal-number glyph on the original page.
+
+    terminal_ref.side denotes a business role (device/external), which may be
+    drawn on either side. Ambiguous or missing geometry stays unlabelled.
+    """
+    axis = {"vertical": 0, "horizontal": 1}.get(orientation)
+    point = node.get("point_norm")
+    if axis is None or not isinstance(point, (list, tuple)) or len(point) != 2:
+        return ""
+    positions = set()
+    for evidence_id in (row.get("terminal_no") or {}).get("evidence_ids", []):
+        item = evidence.get(str(evidence_id), {})
+        box = item.get("bbox_norm")
+        if (item.get("page") != node.get("page") or
+                item.get("coordinate_space") != "page_normalized" or
+                not isinstance(box, (list, tuple)) or len(box) != 4):
+            continue
+        if point[axis] < box[axis]:
+            positions.add("左" if axis == 0 else "上")
+        elif point[axis] > box[axis + 2]:
+            positions.add("右" if axis == 0 else "下")
+        else:
+            return ""
+    return next(iter(positions)) if len(positions) == 1 else ""
 
 
 def terminal_connection_values(
@@ -98,6 +120,11 @@ def terminal_connection_values(
     if not isinstance(network, Mapping):
         return {}
     cables, conductors, nodes = connection_indexes(result)
+    evidence = {str(item["evidence_id"]): item for item in result.get("evidence", [])}
+    orientations = {
+        str(item["strip_id"]): str((item.get("orientation") or {}).get("value", ""))
+        for item in result.get("terminal_strips", [])
+    }
     rows_by_key = {
         (str(item["strip_id"]), str(row["row_id"])): row
         for item in result.get("terminal_strips", [])
@@ -141,7 +168,6 @@ def terminal_connection_values(
                     or ""
                 )
                 cable = cables.get(cable_id, {})
-                terminal_ref = terminal_node.get("terminal_ref") or {}
                 direct_by_terminal.setdefault(key, []).append(
                     (
                         cable_id,
@@ -149,7 +175,8 @@ def terminal_connection_values(
                         field_text(cable.get("label", {})),
                         field_text(conductor.get("label", {})),
                         field_text(cable.get("remote_destination", {})),
-                        str(terminal_ref.get("side", "")),
+                        connection_position(orientations.get(key[0], ""), terminal_node,
+                                            rows_by_key.get(key, {}), evidence),
                         key,
                     )
                 )
@@ -179,9 +206,8 @@ def terminal_connection_values(
     def terminal_number(key: tuple[str, str]) -> str:
         return field_text(rows_by_key.get(key, {}).get("terminal_no", {}))
 
-    side_names = {"left": "左侧", "right": "右侧"}
+    side_names = {"左": "左侧", "右": "右侧", "上": "上侧", "下": "下侧"}
     strip_id = str(strip["strip_id"])
-    strip_orientation = str((strip.get("orientation") or {}).get("value", ""))
     result_rows: dict[str, list[str]] = {}
     for row in strip.get("rows", []):
         row_id = str(row["row_id"])
@@ -222,10 +248,12 @@ def terminal_connection_values(
         if direct_records:
             side_codes = sorted(
                 {str(record[5]) for record in direct_records if str(record[5])},
-                key=lambda value: ({"left": 0, "right": 1}.get(value, 2), value),
+                key=lambda value: ({"左": 0, "右": 1, "上": 2, "下": 3}.get(value, 4), value),
             )
             sides = [side_names.get(value, value) for value in side_codes]
             notes.append(f"直接连接（{'、'.join(sides)}）" if sides else "直接连接")
+            if any(not record[5] for record in direct_records):
+                notes.append("图面连接位置待复核")
             if neighbors:
                 neighbor_numbers = [terminal_number(item) for item in neighbors]
                 notes.append(
@@ -274,10 +302,7 @@ def terminal_connection_values(
         result_rows[row_id] = [
             "\n".join(str(record[2]) for record in ordered_direct_records),
             "\n".join(str(record[3]) for record in ordered_direct_records),
-            "\n".join(
-                connection_position(strip_orientation, str(record[5]))
-                for record in ordered_direct_records
-            ),
+            "\n".join(str(record[5]) for record in ordered_direct_records),
             "\n".join(str(record[4]) for record in ordered_direct_records),
             "；".join(note for note in notes if note),
         ]

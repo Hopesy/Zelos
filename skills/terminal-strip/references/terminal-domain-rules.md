@@ -110,6 +110,8 @@
 
 - `cable.route_polylines_norm` 只描述一根电缆或电缆束在图上的分组路径。粗线、彩色线或共同走线本身不表示各芯导体彼此电气导通。
 - `conductor` 表示电缆中的可识别芯线；只有存在可见标签、分支关系和证据时才加入对应 cable 的 `conductor_ids`。芯线归属不明时不得按位置或颜色强配，使用 `cable_core_membership_uncertain`。
+- 扇出图逐条检查转角、斜接点及引线旁的芯号文字，将可见芯号及其文字框用于 `conductor.label`；设备端子和内部线号继续保留在端子业务字段。分别记录电缆标签、芯号、端子号、线号和设备端子的证据，核对每根电缆的实际分支数与已追踪芯线清单。芯号印刷不清时保留空值与复核项，已确认的电缆归属和分支路径可以单独保留。
+- 扇出转角位于远离表格的横向电缆主干时，沿竖向分支走到该转角，读取黑三角或接入点旁的独立芯号。表边的 `R1+`、`N600` 等文字按其实际业务角色保存；明确区分该文字框与远端转角芯号框。内部 `row_id` 仅用于引用端子行。
 - 只有 `edge` 表示电气连接。`core_branch` 连接一个 `cable_tap` 与一个 `terminal_port`；`jumper` 连接两个 `terminal_port`；普通导线段使用 `wire`。
 - `terminal_port.terminal_ref` 必须引用真实 `strip_id`、`row_id` 和业务侧 `left|right`。同一端子侧出现多个非短接附件时使用 `duplicate_terminal_attachment` 复核，不能默默择一。
 - 每根已建模 cable 的远端去向和 `remote_endpoint` 必须有可追溯证据；文字不可读时保留 null/候选并使用 `remote_endpoint_unreadable`。

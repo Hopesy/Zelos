@@ -69,17 +69,23 @@ def verify_quality_audit(root, result, crops, add, *, required=False, visual_has
         ordered = [r for r in strip['rows'] if r['row_id'] in members]
         check(len(members) == len(ordered), '连接片组端点重复')
         check(len(ordered) >= 2 or group.get('grounded') is True, '连接片组需要多个明确端点或接地端点')
-        check(all(r['terminal_no']['value'] for r in ordered), '连接片组端点编号待确认')
-        label = '-'.join(str(r['terminal_no']['value']) for r in ordered) + (';PE' if group.get('grounded') is True else '')
+        numbered = all(r['terminal_no']['value'] for r in ordered)
+        if not numbered:
+            check(group.get('needs_review') is True and isinstance(group.get('review_reason'), str)
+                  and bool(group['review_reason'].strip()), '连接片组端点编号待确认：保留完整 row_ids 并填写 needs_review 和 review_reason')
+            warnings.append(f"{strip['strip_id']}: 连接片包含无编号端子，完整成员保留在审计记录中待复核")
+        label = ('-'.join(str(r['terminal_no']['value']) for r in ordered) + (';PE' if group.get('grounded') is True else '')) if numbered else None
         ids = group.get('evidence_ids', [])
-        valid_evidence(ids, strip['page'], label)
-        check(any(evidence.get(i, {}).get('kind') in ('linework', 'text_box') for i in ids), label + ' 需要线条或短接文字证据')
+        valid_evidence(ids, strip['page'], label or '无编号端子连接片组')
+        check(any(evidence.get(i, {}).get('kind') in ('linework', 'text_box') for i in ids), (label or '无编号端子连接片组') + ' 需要线条或短接文字证据')
         for row in ordered:
             key = (strip['strip_id'], row['row_id'])
             check(key not in membership, f'{key}: 连接片组重复覆盖端子')
             membership[key] = label
             check(row['jumper']['value'] == label, f'{key}: 连接片各成员应统一记录 {label}')
             check(set(ids).issubset(row['jumper']['evidence_ids']), f'{key}: 连接片字段缺少组证据')
+            if not numbered:
+                check(row['jumper'].get('needs_review') and row.get('needs_review'), f'{key}: 含无编号成员的连接片整组需进入复核')
         summary['jumperGroups'] += 1
     for item in observations:
         if not isinstance(item, dict):
@@ -92,7 +98,7 @@ def verify_quality_audit(root, result, crops, add, *, required=False, visual_has
         state = item.get('jumper_state')
         check(state in ('none', 'present', 'uncertain'), f'{key}: 连接片检查待完成')
         if state == 'present':
-            check(key in membership, f'{key}: 已观察到连接片，尚缺组端点与逐行结果')
+            check(key in membership and membership[key] is not None, f'{key}: 已观察到连接片，尚缺组端点与逐行结果')
         elif state == 'none':
             check(key not in membership and row['jumper']['value'] is None, f'{key}: 连接片观察与结果冲突')
         elif state == 'uncertain':

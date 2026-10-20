@@ -14,7 +14,8 @@ export const deliveryPath = z.string().min(1).max(220).transform(path => path.re
 export const verificationRequest = z.object({ directory: deliveryPath, sourcePath: deliveryPath,
   sha256: z.string().regex(/^[a-f0-9]{64}$/), bytes: z.number().int().nonnegative(),
   recognitionInput: deliveryPath.optional(), conversionManifest: deliveryPath.optional(),
-  requireQualityAudit:z.boolean().optional(),visualImageHashes:z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(10000).optional() }).strict();
+  requireQualityAudit:z.boolean().optional(), requireConnectivity:z.boolean().optional(),
+  visualImageHashes:z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(10000).optional() }).strict();
 export type VerificationRequest = z.infer<typeof verificationRequest>;
 export const verificationReport = z.object({ schema_version: z.literal('zelos.drawing-delivery.v1'),
   source_id: z.string(), delivery_valid: z.boolean(), recognition_accuracy_verified: z.literal(false),

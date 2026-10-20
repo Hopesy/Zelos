@@ -19,6 +19,8 @@ createInterface({ input: process.stdin }).on('line', line => {
     : { tools: [tool('inspect'), { ...tool('content'), description: extended ? 'updated definition' : 'original definition' }, tool('extend')], nextCursor: 'page-2' };
   else if (method === 'tools/call') {
     const name = params.name, args = params.arguments || {};
+    if (name === 'content' && args.kind === 'protocol-error') return send({ id, error: { code: args.code, message: 'Request rejected by service' } });
+    if (name === 'content' && args.kind === 'malformed') return send({ id, result: { content: 'invalid result' } });
     if (name === 'drop') return process.exit(0);
     if (name === 'slow') {
       send({ method: 'notifications/progress', params: { progressToken: params._meta.progressToken, progress: 1, total: 3, message: 'started' } });

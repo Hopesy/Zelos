@@ -23,6 +23,13 @@ test('scene catalog has complete usable templates and only matches explicit skil
   assert.match(context,/MD 转 PDF/);assert.match(context,/以用户实际发送的正文/);assert.match(context,/可用技能：pdf/);assert.doesNotMatch(context,/可用技能：.*documents/);
   assert.match(sceneExecutionContext(scene,[]),/未匹配到已启用/);
   assert.equal(sceneExecutionContext(null,[]),'');
+  const completeDrawing=resolveScene({id:'drawings',templateId:'recognize'});
+  assert.equal(completeDrawing.connectivityRequired,true);
+  assert.match(sceneExecutionContext(completeDrawing,[]),/connection_network/);
+  assert.match(sceneExecutionContext(completeDrawing,[]),/require-connectivity/);
+  assert.match(sceneExecutionContext(completeDrawing,[]),/J-N/);
+  const screenDrawing=resolveScene({id:'drawings',templateId:'screen'});
+  assert.equal(screenDrawing.connectivityRequired,undefined);
   assert.throws(()=>resolveScene({id:'missing'}));assert.throws(()=>resolveScene({id:'documents',templateId:'dcf'}));
 });
 

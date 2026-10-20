@@ -67,7 +67,9 @@ def verify_project_delivery(root: Path, request: dict) -> dict:
     result_path = artifact_path(root, directory + '/terminal-result.json')
     task = result_path.parent
     recognition = artifact_path(root, request.get('recognitionInput') or request['sourcePath'])
-    report = verify_delivery(task, source=recognition, require_quality_audit=request.get('requireQualityAudit', False),
+    report = verify_delivery(task, source=recognition,
+                             require_connectivity=request.get('requireConnectivity', False),
+                             require_quality_audit=request.get('requireQualityAudit', False),
                              visual_hashes=request.get('visualImageHashes'))
     result = load_json(result_path)
     count = result['document']['page_count']

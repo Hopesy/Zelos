@@ -60,4 +60,4 @@ Poppler 和中文字体由执行机器提供：Debian/Ubuntu 可安装 `python3-
 
 确定性转换模块及原生解析器源自 XDTerminal 的图纸转换实现，现随 Skill 独立打包；已移除其应用路径、日志服务和运行环境导入。原生解析库固定 ACadSharp 3.8.0，许可证随 `scripts/cad_native/THIRD-PARTY-NOTICES.txt` 提供。PDF 渲染依赖 Poppler，Python 依赖版本见唯一清单 `requirements.txt`。
 
-CAD 输出 PDF 是用于识别的无损栅格派生文件，不是可编辑 CAD；原始图元场景、原生文字、来源哈希和变换矩阵同时保留。解析器对单文件大小、图元数量和转换超时的保护不等于 Agent 的轮次/token 限制；大项目可分批处理，失败项必须留在覆盖清单中。
+CAD 转换同时保存整页 PNG、查阅 PDF、原始图元场景、原生文字、来源哈希和变换矩阵。识别、裁图和证据统一使用转换 manifest 中的整页 PNG，保持原始尺寸及像素；项目派发时传入完整原件、转换 manifest 和全部 PNG。解析器对单文件大小、图元数量和转换超时设有保护；大项目可分批处理，失败项须留在覆盖清单中。

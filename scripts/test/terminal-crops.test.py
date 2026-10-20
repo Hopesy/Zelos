@@ -11,7 +11,7 @@ from crop_terminal_regions import crop_regions, build_parser
 
 
 class TerminalCropTests(unittest.TestCase):
-    def check_direction(self, direction):
+    def check_direction(self, direction, version='1.0.0'):
         with tempfile.TemporaryDirectory(prefix='zelos-crop-') as temporary:
             root = Path(temporary)
             image = Image.new('RGB', (1000, 1400), 'white')
@@ -26,7 +26,7 @@ class TerminalCropTests(unittest.TestCase):
             manifest = root / 'manifest.json'
             manifest.write_text(json.dumps({'pages': [{'page': 1, 'page_image': 'page.png'}]}))
             layout = root / 'layout.json'
-            layout.write_text(json.dumps({'schema_version': '1.0.0', 'pages': [{
+            layout.write_text(json.dumps({'schema_version': version, 'pages': [{
                 'page': 1, 'layout_orientation': direction,
                 'terminal_regions': [{'region_id': 'p001-r001', 'orientation': direction,
                                       'confidence': 1, 'bbox_norm': [.1, .1, .9, .9]}]}]}))
@@ -59,6 +59,11 @@ class TerminalCropTests(unittest.TestCase):
 
     def test_default_horizontal_crops_keep_both_wiring_columns(self):
         self.check_direction('horizontal')
+
+    def test_v11_layout_keeps_complete_rows_and_page_coordinates(self):
+        for direction in ('vertical', 'horizontal'):
+            with self.subTest(direction=direction):
+                self.check_direction(direction, '1.1.0')
 
 
 if __name__ == '__main__':

@@ -32,6 +32,7 @@ import { MemoriesService } from "./memories.js";
 import { createModelRuntime } from "./model-runtime.js";
 import { applyModelOutputPolicy } from './model-output.js';
 import { streamSummary } from './model-summary.js';
+import { modelRequestContext } from './model-context-recovery.js';
 import {accountProviderBoundary} from './model-provider-boundary.js';
 import {observeModelUsage} from './model-stream-usage.js';
 import { FilesService } from "./files.js";
@@ -1013,7 +1014,7 @@ export class AgentService implements OnModuleDestroy {
       requestSignal.throwIfAborted();
       await inputs.materializeConsumed();
       requestSignal.throwIfAborted();
-      const currentContext=task.assistant_id&&!summarizing?{...context,messages:[...context.messages,{role:'system' as const,content:await this.assistants.work.context(task.owner_id),timestamp:Date.now()}]}:context;
+      const currentContext=modelRequestContext(task.assistant_id&&!summarizing?{...context,messages:[...context.messages,{role:'system' as const,content:await this.assistants.work.context(task.owner_id),timestamp:Date.now()}]}:context);
       if(!summarizing){
         const estimated=estimateContextTokens(currentContext).tokens;
         execution.state.context={tokens:estimated,estimatedTokens:estimated,contextWindow:model.contextWindow,percent:estimated/model.contextWindow*100,estimated:true};

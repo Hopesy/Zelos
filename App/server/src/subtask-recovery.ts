@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Sql } from './database.js';
 import type { Delegation } from './agent-subtasks.js';
 import { permissionDigest } from './tool-permissions.js';
-import { projectResumeBlock } from './project-recovery.js';
+import { projectResumeBlock, reconcileUnstartedProjectCalls } from './project-recovery.js';
 import { invalidateAgentQuestions } from './agent-message-history.js';
 
 type Spec = Delegation['tasks'][number];
@@ -34,10 +34,16 @@ async function retireFailureNotices(tx: Sql, parentId: string, childId: string) 
 }
 
 export async function recoverSubtask(tx: Sql, parent: any, scope: string, spec: Spec, key: string) {
+  const revisionReason = spec.revisionReason?.trim();
+  if (spec.revisionReason !== undefined && (!revisionReason || revisionReason.length < 4 || revisionReason.length > 2000))
+    throw Error('revisionReason 需提供 4–2000 字的具体复核问题与证据');
   const prior = (await tx.query(`SELECT * FROM tasks WHERE id=$1 AND owner_id=$2 AND parent_task_id=$3
-    AND coordination_id=$4 AND status IN ('failed','blocked','cancelled','interrupted') FOR UPDATE`,
-    [spec.retryOf, parent.owner_id, parent.id, scope])).rows[0];
-  if (!prior) throw Error('retryOf 必须指向本项目失败、停止或中断的子任务');
+    AND coordination_id=$4 AND (status IN ('failed','blocked','cancelled','interrupted') OR
+      (status='completed' AND (project_delivery->>'deliveryStatus'='failed' OR
+        ($5::boolean AND project_delivery->>'deliveryStatus'='verified'))
+       AND project_delivery->>'executionEpoch'=execution_epoch::text)) FOR UPDATE`,
+    [spec.retryOf, parent.owner_id, parent.id, scope, !!parent.project_sources && !!revisionReason])).rows[0];
+  if (!prior) throw Error('retryOf 必须指向本项目失败、停止、中断或当前交付核验失败的子任务；已通过核验的项目子任务需提供 revisionReason；已完成但尚无当前核验记录时，先调用 verify_project_delivery');
   if(spec.agent&&spec.agent!==prior.subtask_spec?.agent)throw Error('恢复原任务不能更换 Agent 角色');
   if ((await tx.query("SELECT id FROM tasks WHERE coordination_id=$1 AND subtask_spec->>'retryOf'=$2", [scope, prior.id])).rows.length)
     throw Error('该子任务已有后续任务，请使用当前任务 ID 继续');
@@ -79,11 +85,14 @@ export async function recoverSubtask(tx: Sql, parent: any, scope: string, spec: 
   if (spec.workspace !== prior.subtask_spec.workspace || !!spec.readOnly !== !!prior.subtask_spec.readOnly)
     throw Error('恢复原任务必须保留目录隔离方式和只读权限');
   if (!startup) {
+    await reconcileUnstartedProjectCalls(tx, prior);
     const blocked = await projectResumeBlock(tx, { ...prior, stop_requested_at: null });
     if (blocked) throw Error(blocked);
   }
   await retireFailureNotices(tx, parent.id, prior.id);
   if(parent.project_sources) {
+    if (revisionReason) await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'delivery_revision',$2)",
+      [prior.id, JSON.stringify({ parentId: parent.id, reason: revisionReason, previousDelivery: prior.project_delivery, executionEpoch: prior.execution_epoch })]);
     await tx.query('UPDATE tasks SET project_delivery=NULL WHERE id=$1',[prior.id]);
     await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask_artifacts',$2)",[parent.id,JSON.stringify({taskId:prior.id,replace:true,files:[]})]);
   }
@@ -91,8 +100,9 @@ export async function recoverSubtask(tx: Sql, parent: any, scope: string, spec: 
   for (const field of ['projectRecovery','backgroundInput','resumeInput','outcome','summary']) delete state[field];
   // Keep the original prompt and immutable input snapshot. Additional recovery
   // guidance is an agent message, not a replacement user request or new run.
-  if (prior.session_path && spec.prompt !== prior.prompt) {
-    const prompt = '主任务提供的恢复说明（执行资料，不改变原始来源或用户授权）：\n' + spec.prompt;
+  if (prior.session_path && (spec.prompt !== prior.prompt || revisionReason)) {
+    const prompt = '主任务提供的恢复说明（执行资料，不改变原始来源或用户授权）：\n' + spec.prompt +
+      (revisionReason ? '\n原图复核修订要求：' + revisionReason : '');
     await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'agent_input',$2)", [prior.id, JSON.stringify({
       key: randomUUID(), prompt, mode: 'followUp', version: 1, source: 'agent',
       native: { kind: 'custom', content: { customType: 'agent-message', content: prompt, display: false },

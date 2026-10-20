@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 export type Delegation = {
   mode: 'sequential' | 'parallel';
   background?: boolean;
-  tasks: { title: string; prompt: string; readOnly?: boolean; workspace?: 'shared' | 'isolated'; inputFiles?: string[]; inputFileIds?: string[]; sourceId?: string; source?: import('./project-sources.js').ProjectSource; retryOf?: string; replaceFailedStartup?: boolean;workspaceLayout?:number;agent?:string;agentDefinition?:import('./workspace-agent-definitions.js').AgentDefinition }[];
+  tasks: { title: string; prompt: string; readOnly?: boolean; workspace?: 'shared' | 'isolated'; inputFiles?: string[]; inputFileIds?: string[]; sourceId?: string; source?: import('./project-sources.js').ProjectSource; retryOf?: string; revisionReason?: string; replaceFailedStartup?: boolean;workspaceLayout?:number;agent?:string;agentDefinition?:import('./workspace-agent-definitions.js').AgentDefinition }[];
 };
 export type Delegate = (callId: string, request: Delegation, signal: AbortSignal) => Promise<{id:string;title:string;status:string;[key:string]:unknown}[]>;
 
@@ -23,7 +23,8 @@ export function subtaskTool(delegate: Delegate, parentSignal: AbortSignal, backg
         inputFiles: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 220 }), { maxItems: 100 })),
         inputFileIds: Type.Optional(Type.Array(Type.String(), { maxItems: 100 })),
         sourceId: Type.Optional(Type.String({ description: 'register_project_sources 返回的原图身份；一份原图及同源全部页/视图只派发一次，必须包含完整原件输入。' })),
-        retryOf: Type.Optional(Type.String({ description: '恢复本项目失败/停止/中断的子任务 ID。默认继续原任务，保留 ID、名称、目录、原输入和会话；不要新建普通任务或加补跑/重发后缀。有未确认工具操作时先核对回执。' })),
+        retryOf: Type.Optional(Type.String({ description: '恢复本项目失败/停止/中断或当前交付核验失败的子任务 ID。默认继续原任务，保留 ID、名称、目录、原输入和会话；不要新建普通任务或加补跑/重发后缀。有未确认工具操作时先核对回执。' })),
+        revisionReason: Type.Optional(Type.String({ minLength: 4, maxLength: 2000, description: '已核验通过的子任务经原图复核发现遗漏或语义错误时，与 retryOf 一起说明具体问题及证据。宿主保留旧交付审计记录、撤回当前核验状态并继续原子任务修订；原图与输入清单保持一致。' })),
         replaceFailedStartup: Type.Optional(Type.Boolean({ description: '仅在任务启动即失败、没有实际执行且必须纠正输入等初始化条件时与 retryOf 一起使用。宿主核验后原子移除旧任务并以原名创建替代任务；允许纠正输入路径。已有会话、工具操作或成果时禁止替换。' })) }), { minItems: 1, maxItems: 100 }),
     }),
     execute: async (id, args, signal) => {

@@ -125,6 +125,19 @@ test('receipt reconciliation preserves evidence and restores tasks without repla
       await guarded.wrap({ name: 'mcp_call', execute: async () => { effects++; } }).execute('fresh-mcp', { serverId: 'fixture', tool: 'write', arguments: {} });
       assert.equal(guarded.state.outcome, 'waiting'); assert.equal(guarded.state.question.kind, 'permission'); assert.equal(effects, 1);
     });
+    await t.test('partial effects preserve evidence and prevent replay while leaving completion false', async () => {
+      const id=await seed(),row=await receipt(id),note='已生成 13 个响应文件，尚无合并草稿；保留已有响应，仅继续未完成的合并。';
+      assert.equal((await resolveReceipt(id,decide(row,'partially_applied',note))).status,201);
+      const task=await db.one('SELECT * FROM tasks WHERE id=$1',[id]);assert.equal(task.status,'blocked');
+      task.agent_state={...task.agent_state,resume:true};let effects=0;
+      const execution=new AgentExecution(db,task,policy,emitFor(id),()=>{});
+      const wrapped=execution.wrap({name:'write_file',execute:async()=>{effects++;return {content:[]};}});
+      for(const callId of [row.key.slice('write_file:'.length),'new-id-same-operation']){
+        const output=await wrapped.execute(callId,args),text=JSON.stringify(output);
+        assert.match(text,/部分生效/);assert.match(text,/complete.*false/);assert.match(text,/13/);
+      }
+      assert.equal(effects,0);
+    });
     await t.test('a state save failure before execution does not leave a false started receipt', async () => {
       const id = await seed(); let effects = 0;
       const broken = { one: db.one.bind(db), rows: db.rows.bind(db), query: async () => { throw Error('save unavailable'); } };

@@ -12,14 +12,15 @@ import shutil
 import tempfile
 import zipfile
 
-from PIL import Image
+from PIL import Image, ImageChops
 from openpyxl import load_workbook
 
 from export_results import build_workbook, validate_final_result, verify_workbook, statistics
 from prepare_pages import sha256_file
-from terminal_common import ContractError, load_json, write_json
+from terminal_common import ContractError, load_json, write_json, bbox_to_pixels
 from runtime_support import filesystem_path
 from quality_audit import verify_quality_audit
+from connection_network import validate_conductor_labels
 
 
 REFERENCES = Path(__file__).resolve().parents[1] / 'references'
@@ -50,6 +51,32 @@ def artifact_path(root: Path, relative: str) -> Path:
     if not path.is_file() or not path.stat().st_size:
         raise ContractError(f'缺少或为空的交付文件: {relative}')
     return path
+
+
+def verify_crop_pixels(manifest: dict, crops: dict, add, check) -> None:
+    """Verify that the observations came from crops of the delivered page."""
+    pages = {page['page']: page for page in manifest['pages']}
+    regions = crops.get('regions', [])
+    check(all(region.get('page') in pages for region in regions), '裁图引用了未知原页')
+    for page_number, page in pages.items():
+        with Image.open(add(page['page_image'])) as source:
+            source = source.convert('RGB')
+            for region in (item for item in regions if item.get('page') == page_number):
+                region_box = bbox_to_pixels(region['bbox_norm'], *source.size)
+                for item, box in [(region, region_box), *(
+                    (tile, bbox_to_pixels(tile['page_bbox_norm'], *source.size))
+                    for tile in region.get('tiles', []))]:
+                    with Image.open(add(item['image'])) as crop:
+                        expected = source.crop(box)
+                        matches = crop.size == expected.size and ImageChops.difference(
+                            crop.convert('RGB'), expected).getbbox() is None
+                        check(matches, f"{item['image']}: 裁图像素与当前整页不一致，请重新裁图并完成视觉核对")
+                        if item is not region:
+                            local = item.get('region_bbox_px', [])
+                            check(len(local) == 4 and list(box) == [
+                                region_box[0] + local[0], region_box[1] + local[1],
+                                region_box[0] + local[2], region_box[1] + local[3]],
+                                f"{item['image']}: 局部裁图坐标与原页映射不一致")
 
 
 def verify_delivery(task_dir: Path, *, source: Path | None = None,
@@ -145,6 +172,7 @@ def verify_delivery(task_dir: Path, *, source: Path | None = None,
         images(layout_evidence)
         crops = load_json(add('crop-manifest.json'))
         images(crops)
+        verify_crop_pixels(manifest, crops, add, check)
         quality_errors, quality_warnings, quality = verify_quality_audit(root, result, crops, add,
             required=require_quality_audit, visual_hashes=visual_hashes)
         errors.extend(quality_errors)
@@ -158,9 +186,26 @@ def verify_delivery(task_dir: Path, *, source: Path | None = None,
         report['has_connectivity'] = network is not None
         if require_connectivity:
             check(network is not None, '本次要求接线网络，但 connection_network 缺失')
+            if network and network.get('cables'):
+                check(any(edge.get('edge_type') == 'core_branch' for edge in network.get('edges', [])),
+                      '完整识别已发现电缆，但缺少端子到芯线的直接连接；请完成引出线追踪后交付')
         if network is not None:
+            errors.extend(validate_conductor_labels(network))
             check(result['validation'].get('topology_valid') is True, '接线网络校验未通过')
-            images(load_json(add('connection-view-manifest.json')))
+            connection_views = load_json(add('connection-view-manifest.json'))
+            images(connection_views)
+            required_views = [view for view in connection_views.get('views', []) if view.get('requires_response') is True]
+            if require_connectivity and network.get('cables'):
+                check(bool(required_views), '完整识别已发现电缆，但缺少必需连接视图')
+            report['connection_views'] = {'required': len(required_views), 'hostViewed': None}
+            if visual_hashes is not None:
+                viewed = set(visual_hashes)
+                observed = 0
+                for view in required_views:
+                    seen = sha256_file(add(view['image'])) in viewed
+                    check(seen, f"{view.get('view_id', view['image'])}: 缺少宿主连接视图查看回执，请用 read/view_image 打开当前图片")
+                    observed += int(seen)
+                report['connection_views']['hostViewed'] = observed
             check(any((root / 'raw/topology-responses').glob('*.json')), '缺少原始接线网络响应')
         else:
             warnings.append('未交付接线网络；不能视为包含电缆清单和连接拓扑的完整识别')

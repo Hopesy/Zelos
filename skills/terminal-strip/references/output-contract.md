@@ -183,11 +183,13 @@ v1.1 端子 Sheet 固定保留 A-I；存在 `connection_network` 时只在末尾
 | I | 功能说明 | `function_text.value` |
 | J | 直接电缆 | 当前端子 `terminal_port` 直接相连的 `core_branch` 所属电缆标签 |
 | K | 直接芯线 | 同一直接 `core_branch` 所属导体标签 |
-| L | 连接位置 | 由同一直接 `core_branch` 的 `terminal_ref.side` 和端子排方向确定 |
+| L | 连接位置 | 同一直接 `core_branch` 的端子节点相对端子号文字证据在原页的位置 |
 | M | 远端去向 | 同一直接 `core_branch` 所属电缆远端去向 |
 | N | 连接说明 | 直接连接侧别、短接关系或无连接说明 |
 
-只用直接落在当前端子的 `core_branch` 填写 J-M。L 列按端子排方向转换连接位置：竖向端子排将 `left|right` 显示为“左|右”，横向端子排显示为“上|下”，方向未知时留空。当前端子仅通过 `jumper` 连到另一端子的电缆时，保持本端 J-M 为空，只在 N 写明短接对端及其连接摘要；不得把对端的电缆、芯线、连接位置或远端去向复制成本端直接接线。
+完整识别已检出电缆时，须继续完成端子到芯线的直接 `core_branch` 追踪。仅有电缆/远端列表且全部缺少直接连接的交付会被宿主拦截，应继续识别或如实报告未完成范围。
+
+只用直接落在当前端子的 `core_branch` 填写 J-M。L 列比较端子节点 `point_norm` 与同页端子号文字 `bbox_norm`：竖向端子排按 x 显示“左|右”，横向按 y 显示“上|下”。`terminal_ref.side` 继续表示设备侧/外部侧的业务归属；图面连接位置由几何证据独立确定。方向或文字证据缺失、节点落在文字框内、多份证据方向冲突时 L 留空，N 标明“图面连接位置待复核”。当前端子仅通过 `jumper` 连到另一端子的电缆时，保持本端 J-M 为空，只在 N 写明短接对端及其连接摘要；不得把对端的电缆、芯线、连接位置或远端去向复制成本端直接接线。
 
 所有业务单元格按文本写入，`null` 写空单元格，保留 `001` 等前导零。行顺序严格按 `sequence_index`。v1.1 无连接网络时端子 Sheet 固定 9 列；有连接网络时固定 14 列，数据行数必须等于 `rows[]` 长度并另加一行表头。
 
@@ -210,6 +212,8 @@ v1.1 端子 Sheet 固定保留 A-I；存在 `connection_network` 时只在末尾
 最终执行 `runtime.py run verify_delivery --task-dir <task> --source <prepare_pages 的输入>`。该检查不修改识别数据，验证既有文件是否齐全、自洽，写入 `delivery-manifest.json`。其中 `delivery_valid` 只代表文件交付检查，`recognition_accuracy_verified=false` 不会因 Schema 或 Excel 通过自动变为真。复核状态原样保留。未提供 `--source` 时明确标记未独立核验原输入，不把包内哈希一致当成源文件真实性证明。
 
 接线网络有独立范围要求：传入 `--require-connectivity` 后，缺少网络、连接视图或原始拓扑响应必须失败。没有接线识别的结果不得通过填空数组冒充完整接线成果。图纸归类任务仍只交付归类及图片，不强行产生端子表。
+
+宿主核验同时检查端子瓦片和 `connection-view-manifest.json` 中所有 `requires_response=true` 的连接视图查看回执，按当前图片 SHA256 匹配。生成图片后须逐张用 `read/view_image` 实际查看并检查对应拓扑；图片更新后重新查看。识别出电缆时，交付需包含必需连接视图及直接芯线连接。
 
 可以通过 `--archive <任务目录外的新ZIP>` 生成可搬运成果包，包内保持相对路径。`delivery-manifest.json` 为附加文件索引，不修改 XDTerminal 的业务 Schema。归档只收录规范成果与原始证据，不打包临时脚本、运行环境或其他任务。保留所有原始识别值，缺失信息通过状态和报告表达。
 

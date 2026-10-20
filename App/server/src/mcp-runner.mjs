@@ -4,7 +4,7 @@ import { lookup } from "node:dns";
 import {resolve} from 'node:path';
 import { Agent, fetch as httpFetch } from "undici";
 import ipaddr from "ipaddr.js";
-import { McpClient, McpAuthRequiredError, StdioTransport, StreamableHttpTransport, toLlmContent } from "@earendil-works/pi-mcp";
+import { McpClient, McpAuthRequiredError, McpError, JSON_RPC_ERROR_CODES, StdioTransport, StreamableHttpTransport, toLlmContent } from "@earendil-works/pi-mcp";
 import { oauthFlow } from './mcp-oauth-flow.mjs';
 import { parseWwwAuthenticate } from '@earendil-works/pi-mcp/oauth';
 import { mcpToolDigest } from './mcp-catalog.js';
@@ -187,6 +187,15 @@ process.on("message", async (message) => {
               type: "update", id: message.id,
               result: { content: text ? [{ type: "text", text: text.slice(0, 4000) }] : [], details: { progress, total } },
             }),
+          }).catch(error => {
+            // These protocol responses reject dispatch/arguments before the
+            // requested operation executes (e.g. the PDF path allowlist).
+            // Preserve them as final error receipts so the agent can correct
+            // its input. Transport loss, internal errors and malformed results
+            // still require reconciliation of potentially applied effects.
+            if (!(error instanceof McpError) || ![JSON_RPC_ERROR_CODES.invalidParams, JSON_RPC_ERROR_CODES.methodNotFound].includes(error.code)) throw error;
+            return { isError: true, content: [{ type: 'text', text: error.message }],
+              structuredContent: { error: 'request_rejected', code: error.code } };
           });
           const modelContent = toLlmContent(raw);
           // Image-only replies may carry their coordinates and warnings solely

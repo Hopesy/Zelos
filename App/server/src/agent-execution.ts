@@ -535,7 +535,8 @@ export class AgentExecution {
         if (previous?.data.status === "resolved") {
           const resolution = previous.data.resolution;
           if (resolution?.outcome === "not_applied") throw Error("用户已核对旧调用未生效；旧调用 ID 不能复用。如任务仍需要此操作，请创建新调用，原有操作许可仍需遵守。");
-          return text({ source: "用户人工核对，不是执行器返回值", applied: true, evidence: resolution?.note, notice: "这次调用未重新执行。先读取实际成果再核验，不要再次执行已确认完成的操作。" });
+          return text({ source: "用户人工核对记录", applied: true, complete: resolution?.outcome !== 'partially_applied', evidence: resolution?.note,
+            notice: resolution?.outcome === 'partially_applied' ? '已确认部分生效，本次未重放原调用。先检查现有结果，仅为剩余工作创建明确的新操作。' : '这次调用未重新执行。先读取实际成果再核验，已完成的操作保持原结果。' });
         }
         if (previous?.data.status === "started")
           return this.stop(
@@ -546,8 +547,9 @@ export class AgentExecution {
           const unresolved = await this.db.one("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name' IN ($2,$5) ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' AND (data->>'intentDigest'=$3 OR data->>'digest'=$4) LIMIT 1", [this.task.id, tool.name, intentDigest, digest, alias]);
           if (unresolved?.data.status === "started") return this.stop("相同操作仍有未确认回执，不能更换调用 ID 重复执行；请在操作核对中处理已有记录");
           if(this.task.agent_state?.resume&&!this.task.agent_state?.resumeInput){
-            const resolved=await this.db.one("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data,id FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name' IN ($2,$5) ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='resolved' AND data->'resolution'->>'outcome'='applied' AND (data->>'intentDigest'=$3 OR data->>'digest'=$4) ORDER BY id DESC LIMIT 1",[this.task.id,tool.name,intentDigest,digest,alias]);
-            if(resolved)return text({source:'用户人工核对，不是执行器返回值',applied:true,evidence:resolved.data.resolution.note,notice:'恢复本轮时不重复执行已人工确认完成的操作，请读取已有成果。'});
+            const resolved=await this.db.one("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data,id FROM events WHERE task_id=$1 AND type='tool_receipt' AND data->>'name' IN ($2,$5) ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='resolved' AND data->'resolution'->>'outcome' IN ('applied','partially_applied') AND (data->>'intentDigest'=$3 OR data->>'digest'=$4) ORDER BY id DESC LIMIT 1",[this.task.id,tool.name,intentDigest,digest,alias]);
+            if(resolved)return text({source:'用户人工核对记录',applied:true,complete:resolved.data.resolution.outcome!=='partially_applied',evidence:resolved.data.resolution.note,
+              notice:resolved.data.resolution.outcome==='partially_applied'?'已确认部分生效，本次未重放原调用。先检查现有结果，仅为剩余工作创建明确的新操作。':'恢复本轮时保留已人工确认完成的操作，请读取已有成果。'});
           }
         }
         const receipt = {

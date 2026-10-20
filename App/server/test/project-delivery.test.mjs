@@ -129,4 +129,8 @@ test('project delivery is independently verified, complete, versioned and fenced
   const unchecked=await service.verify(parent,{taskId:child.id,directory:'delivery'},signal);
   assert.equal(unchecked.registered,false,'current drawing policy requires a visual audit even when the legacy workbook and schema are valid');
   assert.match(unchecked.errors.join('\n'),/recognition-audit/);
+  await db.query('UPDATE tasks SET scene_context=$2 WHERE id=$1',[child.id,JSON.stringify({id:'drawings',connectivityRequired:true})]);
+  const topologyRequired=await service.verify(parent,{taskId:child.id,directory:'delivery'},signal);
+  assert.equal(topologyRequired.registered,false,'complete drawing recognition requires the connectivity contract');
+  assert.match(topologyRequired.errors.join('\n'),/connection_network/);
 });

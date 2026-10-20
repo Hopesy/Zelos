@@ -70,8 +70,8 @@ def pixel_box_to_page_norm(
 
 
 def validate_layout(layout: Mapping[str, Any], manifest_pages: set[int]) -> list[Mapping[str, Any]]:
-    if layout.get("schema_version") != "1.0.0":
-        raise ContractError("layout.json schema_version 必须为 1.0.0")
+    if layout.get("schema_version") not in {"1.0.0", "1.1.0"}:
+        raise ContractError("layout.json schema_version 必须为 1.0.0 或 1.1.0")
     pages = require_sequence(layout.get("pages"), "layout.pages")
     validated: list[Mapping[str, Any]] = []
     seen_regions: set[str] = set()

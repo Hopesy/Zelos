@@ -72,9 +72,11 @@ export class ProjectDelivery {
     }
     const {taskId:_,...paths}=input;
     const requireQualityAudit=child.scene_context?.qualityPolicy==='zelos.terminal-quality.v1';
+    const requireConnectivity=child.scene_context?.connectivityRequired===true;
     const viewed=requireQualityAudit?(await this.db.query("SELECT DISTINCT data->>'sha256' AS hash FROM events WHERE task_id=$1 AND type='visual_observation'",[child.id])).rows:[];
     const request={...paths,sourcePath,sha256:source.sha256,bytes:source.bytes,
-      ...(requireQualityAudit?{requireQualityAudit:true,visualImageHashes:viewed.map(row=>row.hash)}:{})};
+      ...(requireQualityAudit?{requireQualityAudit:true,visualImageHashes:viewed.map(row=>row.hash)}:{}),
+      ...(requireConnectivity?{requireConnectivity:true}:{})};
     let rawReport:any,verifierChecksum:string;
     if(desktop) {
       rawReport=await this.devices.call(parent.owner_id,{id:randomUUID(),taskId:child.id,runId:'project-delivery',workspaceId:child.workspace_id,tool:'verify_project_delivery',args:request},signal);

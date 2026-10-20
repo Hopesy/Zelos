@@ -54,6 +54,15 @@ test('official MCP transports preserve discovery, results, isolation and uncerta
       const error = await call('content', { kind: 'error' }); assert.equal(error.isError, true); assert.equal(error.details.error, 'tool_error');
       const long = await call('content', { kind: 'long' }); assert.equal(long.content[0].text.length, 100000); assert.equal(long.details.truncated, true); assert.match(long.content[1].text, /100,000/);
     });
+    await t.test('rejected arguments and unavailable methods return final errors and keep the session usable', async () => {
+      for (const code of [-32602, -32601]) {
+        const result = await call('content', { kind: 'protocol-error', code });
+        assert.equal(result.isError, true);
+        assert.deepEqual(result.structuredContent, { error: 'request_rejected', code });
+        assert.match(result.content[0].text, /Request rejected/);
+      }
+      assert.equal(JSON.parse((await call('inspect')).content[0].text).pid, pid);
+    });
     await t.test('progress reaches the host and cancellation notifies the server and closes its process', async () => {
       const controller = new AbortController(), updates = [];
       await assert.rejects(call('slow', {}, controller.signal, value => { updates.push(value); controller.abort(); }), error => error.code === 'EXECUTION_UNCERTAIN');
@@ -66,6 +75,10 @@ test('official MCP transports preserve discovery, results, isolation and uncerta
       await assert.rejects(call('drop'), error => error.code === 'EXECUTION_UNCERTAIN');
       assert.equal((await recorded()).filter(r => r.method === 'tools/call' && r.params.name === 'drop').length, 1);
       assert.deepEqual(await readdir(join(directory, 'mcp')), []);
+    });
+    await t.test('internal server errors and malformed replies retain uncertain execution semantics', async () => {
+      await assert.rejects(call('content', { kind: 'protocol-error', code: -32603 }), error => error.code === 'EXECUTION_UNCERTAIN');
+      await assert.rejects(call('content', { kind: 'malformed' }), error => error.code === 'EXECUTION_UNCERTAIN');
     });
     await t.test('cancelling during initialize waits for stdio process cleanup', async () => {
       const controller = new AbortController(), count = (await recorded()).length;

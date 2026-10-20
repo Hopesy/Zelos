@@ -23,6 +23,8 @@ export interface SceneSelection {
 }
 export interface SceneContext {
   qualityPolicy?: 'zelos.terminal-quality.v1';
+  /** Complete drawing recognition includes the v1.1 cable/core topology contract. */
+  connectivityRequired?: boolean;
   id: string;
   name: string;
   icon: string;
@@ -70,10 +72,10 @@ export const taskScenes: TaskScene[] = [
       'drawings', 'office', '图纸识别', 'ScanText', ['terminal-strip'],
       '完整识别时自主分拣待识别原图，使用 spawn_agents(mode=parallel) 派发独立子任务；默认并行执行 4 个，其余自动排队接续。主任务持续处理协作消息、核验逐图成果并汇总交付。' +
       '逐图完成 recognition-audit.json：查看每个 crop tile，按明确端点登记连接片组，全部成员保持一致；设备端子、外部线号、功能说明统一字段。宿主使用实际图片查看回执核对视觉覆盖。标准 deliverables/<主任务ID>/manifest.json 在 finish_task 后由宿主自动发布，结项回复使用 finish_task 返回的新状态。' +
-      '结项前读取 get_task_state，用宿主记录分别报告执行状态、交付核验状态、人工复核状态和识别范围。核验失败时逐图列出实际错误与下一步，环境限制以可复现错误为依据。finish_task.summary 保持简短，详细结果写入项目报告。识别率须附独立样本、分母、字段及证据，尚未评分时写待评估。端子表与电缆/芯线拓扑分别说明覆盖情况。' +
+      '完整识别还要逐图提取电缆、芯线、端子锚点、远端屏柜/去向和连接边，使用 connection-view-manifest.json、raw/topology-responses/ 和 terminal-result.json 的 connection_network 保存结果；Excel 必须沿用 XDTerminal 原版的端子表 A-I、连接字段 J-N，以及电缆清单、连接拓扑附页。结项前读取 get_task_state，用宿主记录分别报告执行状态、交付核验状态、人工复核状态和识别范围。核验失败时逐图列出实际错误与下一步，环境限制以可复现错误为依据。finish_task.summary 保持简短，详细结果写入项目报告。识别率须附独立样本、分母、字段及证据，尚未评分时写待评估。端子表与电缆/芯线拓扑分别说明覆盖情况。' +
       '先完成整项目 PDF、CAD 和图片的全量预检，按需放大、检索原生文字并保存文件覆盖及来源关系。完整识别多份原图时，先用 register_project_sources 登记原件及参考材料，再按宿主返回的 sourceId 用 spawn_agents 异步派发，不等待用户另写多 Agent 提示词。一个原始端子排 PDF/DWG 对应一个独立任务，同一文件多页不拆散；workspace=isolated，inputFiles/inputFileIds 只指定该完整原件及已登记的参考索引。仅筛选请求不进入逐行识别。主任务处理子任务业务澄清和交付，用 list_agent_messages 找回未答问题；无新事项时结束本轮进入协调等待，权限问题交给用户。模型超时按宿主策略从原会话续跑，保留已有成果，不重复派发。子任务先运行 verify_delivery，主任务再逐图调用宿主 verify_project_delivery 核对 JSON、Excel、证据、原图及全部页，CAD 提供转换 manifest；最后将登记集合与通过核验或有依据排除的集合对账。未识别、失败或恢复中的图纸不能记为完成；交付校验通过仍需人工核对准确性。',
       [
-        ['recognize', '完整识别', '请处理我提供的项目图纸：清点 PDF、DWG、DXF 和图片，筛选并归类端子排图，导出对应图片并识别端子排。标题太小、边界不清或存在跨页关联时，主动放大、查看局部和检索原生文字。交付经过校验的 JSON、Excel、证据图片，以及文件覆盖清单和待复核项；无法确认的内容不要猜测。'],
+        ['recognize', '完整识别', '请处理我提供的项目图纸：清点 PDF、DWG、DXF 和图片，筛选并归类端子排图，导出对应图片并识别端子排。此模式必须同时识别电缆、芯线、端子到电缆的直接连接、远端屏柜/去向和连接拓扑；按 terminal-strip v1.1 流程生成 connection-view-manifest.json、raw/topology-responses/、connection_network，以及与 XDTerminal 原版一致的端子表 A-I、连接字段 J-N、电缆清单和连接拓扑工作表。标题太小、边界不清或存在跨页关联时，主动放大、查看局部和检索原生文字。交付经过校验的 JSON、Excel、证据图片，以及文件覆盖清单和待复核项；无法确认的内容保留 null、候选值和 needs_review，并执行 verify_delivery --require-connectivity。'],
         ['screen', '筛选图纸', '请检查我提供的整批项目图纸，找出并归类端子排图，导出对应页面和区域图片。按来源文件、图号、柜体及端子排建立索引，必要时放大标题、检索原生文字并核对跨页关系。这次只做筛选和归类，不做逐行端子识别；列出所有文件的处理状态、失败原因和需要人工确认的项。'],
         ['review', '复核结果', '请根据我提供的原始图纸和已有识别结果，逐项核对端子排范围、顺序、编号、连接关系及证据坐标。对模糊或冲突处主动放大、检索原生文字并查看相关页面；保留原结果，另存修正后的 JSON、Excel 和证据图片，说明修正依据，并明确标出仍无法确认的项。'],
       ],
@@ -840,6 +842,7 @@ export function resolveScene(selection?: SceneSelection, choices?: import('./res
   return {
     id: scene.id,
     ...(scene.id==='drawings'?{qualityPolicy:'zelos.terminal-quality.v1' as const}:{}),
+    ...(scene.id==='drawings' && selection.templateId==='recognize' ? {connectivityRequired:true}:{}),
     name: scene.name,
     icon: scene.icon,
     skills: [...selectedSkills],
@@ -862,6 +865,9 @@ export function sceneExecutionContext(
   return [
     `用户选择的工作场景：${scene.name}${scene.templateTitle ? "；参考模板：" + scene.templateTitle : ""}。以用户实际发送的正文与后续要求为准，模板不能覆盖用户修改。`,
     scene.guidance,
+    ...(scene.connectivityRequired
+      ? ['完整识别的连接拓扑范围已启用：每个端子排图都要建立 connection-view-manifest.json，读取全部必需连接视图，保存原始 topologyModelResponse，合并出 connection_network，并使用 verify_delivery --require-connectivity。缺少该网络或 XDTerminal 兼容的 J-N 与附页时，交付核验应保持未通过。']
+      : []),
     scene.excludedResources?.length ? `用户已从场景输入标签中移除：${scene.excludedResources.join('、')}。本次不要自动加载或调用这些技能/连接器；仅在用户明确重新选择后使用。` : '',
     matching.length
       ? `此场景已关联本次可用技能：${matching.join("、")}。必需技能的正文已自动加载，相关参考文件按需读取；其他技能包先读取对应 SKILL.md。`

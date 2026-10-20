@@ -30,6 +30,17 @@ class QualityTests(unittest.TestCase):
  def test_group_written_only_on_first_row_is_rejected(self):
   self.result['terminal_strips'][0]['rows'][1]['jumper']['value']=None
   self.assertIn('连接片各成员',str(self.verify()[0]))
+ def test_unnumbered_member_preserves_whole_group_for_review(self):
+  rows=self.result['terminal_strips'][0]['rows'];rows[0]['terminal_no']['value']=None
+  self.assertIn('端点编号待确认',str(self.verify()[0]))
+  self.audit['jumper_groups'][0].update(needs_review=True,review_reason='首个端子未印编号，连接杆和圆圈可见')
+  for row,observed in zip(rows,self.audit['rows']):
+   row['jumper'].update(value=None,needs_review=True);row['needs_review']=True;observed['jumper_state']='uncertain'
+  errors,warnings,report=self.verify();self.assertEqual(errors,[]);self.assertTrue(warnings);self.assertEqual(report['jumperGroups'],1)
+  rows[1]['jumper']['value']='8-9;PE'
+  self.assertIn('连接片各成员',str(self.verify()[0]))
+  rows[1]['jumper']['value']=None;self.audit['rows'][1]['jumper_state']='present'
+  self.assertIn('尚缺组端点',str(self.verify()[0]))
  def test_rotated_function_and_omitted_external_wire_are_rejected(self):
   row=self.result['terminal_strips'][0]['rows'][0];row['left_line']['value']='装置电源+';row['right_line']['value']='-8D12:3';row['function_text']['value']=None
   errors=str(self.verify()[0]);self.assertIn('external_wire',errors);self.assertIn('function',errors);self.assertIn('device_terminal',errors)

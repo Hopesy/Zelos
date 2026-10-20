@@ -6,7 +6,7 @@ import { ProjectsService } from "./projects.js";
 
 const resolutionSchema = z.object({
   receiptId: z.string().refine(value => /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n),
-  outcome: z.enum(["applied", "not_applied"]),
+  outcome: z.enum(["applied", "partially_applied", "not_applied"]),
   note: z.string().trim().min(1).max(1200),
   idempotencyKey: z.uuid(),
 }).strict();

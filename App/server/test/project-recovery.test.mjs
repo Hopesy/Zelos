@@ -11,7 +11,7 @@ test('project recovery is bounded, durable, model-only and never replays uncerta
   const directory=await mkdtemp(join(tmpdir(),'zelos-project-recovery-'));
   Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1'});
   const {Config}=await import('../dist/config.js'),{Database}=await import('../dist/database.js');
-  const {ModelRequestFailure,scheduleProjectRecovery,projectResumeBlock}=await import('../dist/project-recovery.js');
+    const {ModelRequestFailure,scheduleProjectRecovery,projectResumeBlock,reconcileUnstartedProjectCalls}=await import('../dist/project-recovery.js');
   const db=new Database(new Config());await db.onModuleInit();
   try{
     const owner=randomUUID(),id=randomUUID(),scope=randomUUID();
@@ -42,6 +42,31 @@ test('project recovery is bounded, durable, model-only and never replays uncerta
     await db.query('UPDATE users SET settings=$2 WHERE id=$1',[owner,JSON.stringify({agent:{retries:2,projectRecoveries:0}})]);
     assert.equal(await retry('Request timed out.'),false);
     manager.appendMessage({role:'assistant',content:[{type:'toolCall',id:'pending',name:'write',arguments:{path:'a'}}],api:'openai-completions',provider:'fixture',model:'fixture',stopReason:'toolUse',timestamp:Date.now(),usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}});
-    assert.match(await db.transaction(async tx=>projectResumeBlock(tx,(await tx.query('SELECT * FROM tasks WHERE id=$1',[id])).rows[0])),/尚未返回/);
+    const blocked=()=>db.transaction(async tx=>projectResumeBlock(tx,(await tx.query('SELECT * FROM tasks WHERE id=$1',[id])).rows[0]));
+    const reconcile=()=>db.transaction(async tx=>reconcileUnstartedProjectCalls(tx,(await tx.query('SELECT * FROM tasks WHERE id=$1',[id])).rows[0]));
+    assert.match(await blocked(),/尚未返回/);
+    await reconcile();
+    assert.match(await blocked(),/尚未返回/, 'an unfinished call without an aborted batch stays blocked');
+    manager.appendMessage({role:'toolResult',toolCallId:'pending',toolName:'write',content:[{type:'text',text:'failed'}],isError:true,timestamp:Date.now()});
+    const appendAbortedBatch=(prefix)=>{
+      const session=SessionManager.open(manager.getSessionFile());
+      const metadata={api:'openai-completions',provider:'fixture',model:'fixture',timestamp:Date.now(),usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
+      session.appendMessage({role:'assistant',content:[{type:'toolCall',id:prefix+'first',name:'mcp__pdf__inspect',arguments:{}},{type:'toolCall',id:prefix+'later',name:'mcp__cad__dwg_list_roots',arguments:{}}],...metadata,stopReason:'toolUse'});
+      session.appendMessage({role:'toolResult',toolCallId:prefix+'first',toolName:'mcp__pdf__inspect',content:[{type:'text',text:'path rejected'}],isError:true,timestamp:Date.now()});
+      session.appendMessage({role:'assistant',content:[],...metadata,stopReason:'aborted'});
+    };
+    appendAbortedBatch('unstarted-');
+    assert.match(await blocked(),/尚未返回/);
+    await reconcile();
+    assert.equal(await blocked(),undefined);
+    const repaired=SessionManager.open(manager.getSessionFile()).getBranch().filter(e=>e.type==='message'&&e.message.role==='toolResult'&&e.message.toolCallId==='unstarted-later');
+    assert.equal(repaired.length,1);assert.equal(repaired[0].message.isError,true);
+    assert.match(repaired[0].message.content[0].text,/未进入执行/);
+    await reconcile();
+    assert.equal((await db.rows("SELECT id FROM events WHERE task_id=$1 AND type='session_recovery'",[id])).length,1);
+    appendAbortedBatch('started-');
+    await db.query("INSERT INTO events(task_id,type,data) VALUES($1,'tool_start',$2)",[id,JSON.stringify({id:'started-later'})]);
+    await reconcile();
+    assert.match(await blocked(),/尚未返回/, 'a started call remains blocked even if no receipt was saved');
   }finally{await db.onApplicationShutdown();assert.ok(relative(resolve(tmpdir()),resolve(directory)).startsWith('zelos-project-recovery-'));await rm(directory,{recursive:true,force:true,maxRetries:5});}
 });
