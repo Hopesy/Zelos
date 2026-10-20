@@ -6,6 +6,7 @@ import { useNoticeVisibility } from '@/lib/notification-visibility';
 import { post } from "@/lib/api";
 import type { AgentToolView, ExecutionState } from '@/lib/agent-types';
 import ToolPermissionCard from './ToolPermissionCard.vue';
+import VoiceInput from './VoiceInput.vue';
 const props = defineProps<{
   taskId: string;
   question: NonNullable<ExecutionState['question']>;
@@ -14,9 +15,11 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ answered: [] }>();
 const element = ref<HTMLElement | null>(null), route = useRoute(), notices = useNotifications();
-useNoticeVisibility(element, () => props.readOnly ? undefined : {taskId:props.taskId,questionId:props.question.id});
+const editor = ref<HTMLTextAreaElement | null>(null), collapsed = ref(false);
+useNoticeVisibility(element, () => props.readOnly || collapsed.value ? undefined : {taskId:props.taskId,questionId:props.question.id});
 watch(() => [element.value,route.query.question,props.question.id], async () => {
   if (element.value && route.query.question === props.question.id) {
+    collapsed.value = false;
     await nextTick(); element.value?.scrollIntoView({block:'center',behavior:'instant'});
   }
 }, {flush:'post'});
@@ -25,209 +28,174 @@ const answer = ref(""),
   submitted = ref(false),
   error = ref("");
 const choiceOnly = computed(() => props.question.kind === 'permission' || ['select', 'confirm'].includes(props.question.input || ''));
+const canSkip = computed(() => !props.question.kind);
+let requestVersion = 0;
 const now = ref(Date.now());
 const timer = setInterval(() => { if (props.question.expiresAt) now.value = Date.now(); }, 1000);
-onBeforeUnmount(() => clearInterval(timer));
+onBeforeUnmount(() => { clearInterval(timer); requestVersion++; });
 const remaining = computed(() => props.question.expiresAt ? Math.max(0, Math.ceil((props.question.expiresAt - now.value) / 1000)) : undefined);
+const disabled = computed(() => busy.value || submitted.value || !!props.readOnly || remaining.value === 0);
 watch(
-  () => props.question.id,
+  () => [props.taskId, props.question.id],
   () => {
+    requestVersion++;
     answer.value = props.question.prefill || "";
     error.value = "";
-    submitted.value = false;
+    busy.value = submitted.value = collapsed.value = false;
+    now.value = Date.now();
   }, { immediate: true },
 );
-async function submit() {
-  if (!answer.value.trim() || busy.value || submitted.value || props.readOnly || remaining.value === 0) return;
-  const questionId = props.question.id;
+async function submit(value = answer.value) {
+  if (!value.trim() || disabled.value) return;
+  const questionId = props.question.id, version = requestVersion;
   busy.value = true;
   error.value = "";
   try {
     await post(`/tasks/${props.taskId}/answer`, {
       questionId,
-      answer: props.question.kind === 'extension' ? answer.value : answer.value.trim(),
+      answer: props.question.kind === 'extension' ? value : value.trim(),
     });
-    if (props.question.id === questionId) submitted.value = true;
+    if (requestVersion !== version) return;
+    submitted.value = true;
     emit("answered");
     void notices.refresh();
   } catch (e) {
-    if (props.question.id === questionId) error.value = (e as Error).message;
+    if (requestVersion === version) error.value = (e as Error).message;
   } finally {
-    busy.value = false;
+    if (requestVersion === version) busy.value = false;
   }
+}
+function choose(option: string) {
+  if (disabled.value) return;
+  answer.value = option;
+  if (choiceOnly.value) void submit();
+  else void nextTick(() => editor.value?.focus());
+}
+function skip() {
+  if (canSkip.value) void submit('这个问题暂时跳过，请继续处理其余可推进的工作。');
+}
+function keydown(event: KeyboardEvent) {
+  if (props.question.input === 'editor' && !event.ctrlKey && !event.metaKey) return;
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    void submit();
+  }
+}
+function appendVoice(text: string) {
+  if (disabled.value) return;
+  answer.value = (answer.value + (answer.value ? '\n' : '') + text).slice(0, 8000);
+  void nextTick(() => editor.value?.focus());
 }
 </script>
 <template>
-  <section ref="element" class="agent-question" :class="{ 'tool-permission': question.kind === 'permission', 'information-question': question.kind !== 'permission' }">
-    <ToolPermissionCard v-if="question.kind === 'permission'" :question="question" :tool="tool" :busy="busy" :disabled="busy || submitted || !!readOnly || remaining === 0" :selected="answer" :error="error" :submitted="submitted" :remaining="remaining" :read-only="readOnly" @choose="answer = $event; submit()" />
+  <section ref="element" class="agent-question" :class="{ 'tool-permission': question.kind === 'permission', 'information-question': question.kind !== 'permission', collapsed }" :aria-label="question.kind === 'permission' ? '操作授权' : '问题'">
+    <ToolPermissionCard v-if="question.kind === 'permission'" :question="question" :tool="tool" :busy="busy" :disabled="disabled" :selected="answer" :error="error" :submitted="submitted" :remaining="remaining" :read-only="readOnly" @choose="choose" />
     <template v-else>
     <div class="question-heading">
-      <Icon name="MessageCircleQuestion" :size="16" /><span
-        >{{ question.kind === 'extension' ? '插件答复' : '补充信息' }}</span
-      ><small v-if="remaining !== undefined">{{ `${remaining} 秒后关闭` }}</small>
+      <Icon name="MessageCircleQuestion" :size="16" /><span>{{ question.kind === 'extension' ? '插件答复' : '问题' }}</span>
+      <span v-if="collapsed" class="question-summary">{{ question.title }}</span>
+      <small v-if="remaining !== undefined">{{ remaining === 0 ? '已过期' : `${remaining} 秒后关闭` }}</small>
+      <button v-if="!readOnly" class="question-toggle" type="button" :disabled="busy" :aria-label="collapsed ? '展开问题' : '收起问题'" :title="collapsed ? '展开问题' : '收起问题，稍后答复'" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+        <template v-if="collapsed">展开<Icon name="ChevronDown" :size="14" /></template><Icon v-else name="X" :size="16" />
+      </button>
     </div>
-    <p>{{ question.title }}</p>
-    <form v-if="!readOnly" @submit.prevent="submit">
+    <template v-if="!collapsed">
+    <p class="question-title">{{ question.title }}</p>
+    <form v-if="!readOnly" @submit.prevent="submit()" :aria-busy="busy">
       <div v-if="question.options.length" class="question-options">
         <button
-          v-for="option in question.options"
-          :key="option"
+          v-for="(option, index) in question.options"
+          :key="index"
           type="button"
           :class="{ selected: answer === option }"
           :aria-pressed="answer === option"
-          :disabled="busy"
-          @click="answer = option; if (choiceOnly) submit()"
+          :disabled="disabled"
+          @click="choose(option)"
         >
-          <span>{{ option }}</span><Icon name="Check" :size="14" class="question-option-check" :class="{ visible: answer === option }" />
+          <span class="question-option-number" aria-hidden="true">{{ index + 1 }}</span><span class="question-option-text">{{ option }}</span><Icon v-if="answer === option" name="Check" :size="15" class="question-option-check" />
         </button>
       </div>
-      <div v-if="!choiceOnly" class="question-reply">
+      <div v-if="!choiceOnly && !submitted" class="question-reply">
+        <Icon name="Pencil" :size="17" class="question-edit-icon" />
         <textarea
+          ref="editor"
           v-model="answer"
           aria-label="答复 Agent"
-          :placeholder="question.placeholder || (question.options.length ? '选择一项，或输入补充说明…' : '输入补充说明…')"
-          rows="2"
+          :aria-invalid="!!error"
+          :placeholder="question.placeholder || (question.options.length ? '选择一项，或补充你的想法…' : '输入你的答复…')"
+          rows="1"
           maxlength="8000"
-          :disabled="busy"
+          :disabled="disabled"
+          @keydown="keydown"
         />
-        <div class="question-footer">
-          <Button size="sm" :disabled="busy || !answer.trim()" type="submit"
-            >{{ busy ? "正在继续…" : "答复并继续" }}<Icon :name="busy ? 'LoaderCircle' : 'ArrowUp'" :size="14" />
-          </Button>
+        <div class="question-actions">
+          <VoiceInput v-if="!disabled" :key="taskId + ':' + question.id" @text="appendVoice" />
+          <button v-if="canSkip" type="button" class="question-skip" :disabled="disabled" @click="skip">跳过</button>
+          <button type="submit" class="question-send" :disabled="disabled || !answer.trim()"><Icon v-if="busy" name="LoaderCircle" :size="14" class="animate-spin" />{{ busy ? '发送中' : '发送' }}</button>
         </div>
       </div>
+      <p v-if="submitted" class="question-status" role="status"><Icon name="Check" :size="15" />已发送，正在继续…</p>
+      <p v-else-if="remaining === 0" class="question-status" role="status">问题已过期，等待 Agent 更新。</p>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     </form>
-    <small v-else class="muted">等待任务发起人答复</small>
+    <small v-else class="question-readonly">等待任务发起人答复</small>
+    </template>
     </template>
   </section>
 </template>
 <style scoped>
 .agent-question.tool-permission { margin: 8px 0 12px; border: 0; padding: 0; background: transparent; }
-.tool-permission .question-options { display: flex; flex-wrap: wrap; margin-bottom: 0; }
-.agent-question.tool-permission > p { margin: 9px 0; font-size: 13px; }
-.question-options button:disabled { opacity: .5; cursor: wait; }
-.question-options button:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
-.agent-question {
-  margin: 22px 0;
-  padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--wb-brand) 24%, var(--wb-line));
-  border-radius: 14px;
-  background: var(--wb-panel);
-  animation: question-in 0.3s var(--wb-ease-out);
+.information-question {
+  width: 100%; min-width: 0; margin: 16px 0; padding: 16px 10px 10px;
+  border: 1px solid var(--wb-line); border-radius: 22px; background: var(--wb-canvas);
+  color: var(--wb-text); animation: question-in .2s var(--wb-ease-out);
 }
-.question-heading {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--wb-brand);
-  font-size: 13px;
-  font-weight: 550;
+.question-heading { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px; color: var(--wb-secondary); font-size: 13px; line-height: 20px; }
+.question-heading > svg, .question-heading > span:first-of-type { flex-shrink: 0; }
+.question-heading small { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--wb-tertiary); white-space: nowrap; }
+.question-toggle { display: flex; align-items: center; justify-content: center; gap: 4px; margin-left: auto; padding: 4px; min-width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--wb-tertiary); font-size: 12px; white-space: nowrap; }
+.question-heading small + .question-toggle { margin-left: 2px; }
+.question-toggle:hover:not(:disabled) { background: var(--wb-hover); color: var(--wb-text); }
+.question-title { margin: 15px 10px 12px; font-size: 14px; font-weight: 500; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-options { display: grid; gap: 4px; margin: 0 0 8px; }
+.question-options > button { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-width: 0; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--wb-text); text-align: left; font-size: 14px; line-height: 24px; transition: background .15s; }
+.question-options > button:hover:not(:disabled) { background: var(--wb-panel); }
+.question-options > button.selected { background: var(--z-accent-soft); }
+.question-option-number { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 24px; height: 24px; padding: 0 5px; border: 1px solid var(--wb-line); border-radius: 6px; background: var(--wb-panel); color: var(--wb-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.selected .question-option-number { border-color: var(--z-accent-line); color: var(--z-link); background: var(--wb-canvas); }
+.question-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.question-option-check { flex-shrink: 0; margin-top: 4px; color: var(--z-link); }
+.question-reply { display: flex; align-items: flex-end; gap: 8px; padding: 7px 9px; min-height: 50px; border: 1px solid var(--wb-line); border-radius: 16px; background: var(--wb-input); transition: border-color .15s, box-shadow .15s; }
+.question-reply:focus-within { border-color: var(--wb-brand); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wb-brand) 18%, transparent); }
+.question-edit-icon { flex-shrink: 0; margin: 8px 2px 8px 3px; color: var(--wb-tertiary); }
+.question-reply textarea { display: block; flex: 1; min-width: 0; width: 100%; height: auto; min-height: 34px; max-height: min(180px, 26dvh); field-sizing: content; padding: 5px 0; border: 0; border-radius: 0; outline: none; box-shadow: none; background: transparent; color: var(--wb-text); font: inherit; font-size: 14px; line-height: 24px; resize: none; overflow-y: auto; overscroll-behavior: contain; }
+.question-reply textarea::placeholder { color: var(--wb-tertiary); }
+.question-actions { display: flex; align-items: center; flex-shrink: 0; gap: 8px; min-height: 34px; }
+.question-actions :deep(.mic) { width: 30px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--wb-text); }
+.question-actions :deep(.mic:hover) { background: var(--wb-hover); }
+.question-actions :deep(.mic.media-recording) { color: var(--z-danger); background: var(--z-danger-soft); }
+.question-skip, .question-send { display: inline-flex; justify-content: center; align-items: center; gap: 5px; min-height: 34px; padding: 5px 12px; border-radius: 20px; font-size: 13px; line-height: 22px; white-space: nowrap; }
+.question-skip { border: 1px solid var(--wb-line); background: var(--wb-canvas); color: var(--wb-text); }
+.question-skip:hover:not(:disabled) { background: var(--wb-hover); }
+.question-send { border: 1px solid transparent; background: var(--wb-text); color: var(--wb-canvas); font-weight: 600; }
+.question-send:hover:not(:disabled) { opacity: .85; }
+button:disabled { cursor: default; opacity: .5; }
+button:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
+.question-status { display: flex; align-items: center; gap: 6px; margin: 10px; color: var(--wb-secondary); font-size: 12px; }
+.question-readonly { display: block; margin: 0 10px 8px; color: var(--wb-tertiary); font-size: 12px; }
+.form-error { margin: 8px 10px 2px; font-size: 12px; overflow-wrap: anywhere; }
+.collapsed { padding-top: 10px; border-radius: 16px; }
+.question-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+@media (max-width: 480px) {
+  .information-question { padding: 12px 8px 8px; border-radius: 18px; }
+  .question-heading { padding: 0 6px; }
+  .question-title { margin: 10px 6px; }
+  .question-options > button { padding: 7px 6px; }
+  .question-reply { gap: 5px; padding: 6px; }
+  .question-edit-icon { display: none; }
+  .question-actions { gap: 4px; }
+  .question-skip, .question-send { padding: 4px 9px; }
 }
-.question-heading small {
-  margin-left: auto;
-  font-size: 10px;
-  color: var(--wb-tertiary);
-  font-weight: 400;
-}
-.agent-question > p {
-  font-size: 14px;
-  line-height: 1.8;
-  margin: 14px 0;
-  white-space: pre-wrap;
-}
-.question-options {
-  display: grid;
-  gap: 7px;
-  margin: 12px 0;
-}
-.question-options button {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  text-align: left;
-  padding: 10px 13px;
-  border: 1px solid var(--wb-line);
-  border-radius: 8px;
-  font-size: 12px;
-  background: var(--wb-surface);
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-.question-options button.selected {
-  border-color: var(--wb-brand);
-  background: color-mix(in srgb, var(--wb-brand) 6%, var(--wb-surface));
-}
-.question-option-check { flex-shrink: 0; visibility: hidden; }
-.question-option-check.visible { visibility: visible; }
-.tool-permission .question-option-check:not(.visible) { display: none; }
-.agent-question textarea {
-  display: block;
-  resize: vertical;
-  width: 100%;
-  padding: 11px;
-  border: 1px solid var(--wb-line);
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.7;
-  background: var(--wb-surface);
-}
-.question-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-.question-footer > span {
-  flex: 1;
-  color: var(--wb-tertiary);
-  font-size: 11px;
-}
-.agent-question.information-question {
-  width: 100%;
-  max-width: 640px;
-  margin: 14px 0;
-  padding: 12px 14px;
-  border: 1px solid var(--wb-line);
-  border-radius: 10px;
-  background: var(--wb-canvas);
-}
-.information-question .question-heading { gap: 6px; color: var(--wb-secondary); font-size: 12px; line-height: 18px; }
-.information-question .question-heading > svg { color: var(--wb-secondary); }
-.information-question .question-heading small { flex: none; margin-left: auto; width: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
-.agent-question.information-question > p { margin: 8px 0 10px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
-.information-question .question-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.information-question .question-options:last-child { margin-bottom: 0; }
-.information-question .question-options button { align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 32px; padding: 5px 9px; border-radius: 6px; font-size: 13px; line-height: 20px; background: var(--wb-canvas); }
-.information-question .question-options button > span { min-width: 0; overflow-wrap: anywhere; }
-.information-question .question-options button:hover:not(:disabled):not(.selected) { background: var(--wb-hover); }
-.information-question .question-options button.selected { border-color: var(--z-accent-line); background: var(--z-accent-soft); color: var(--z-link); }
-.information-question .question-reply { padding: 8px; border: 1px solid var(--wb-line); border-radius: 8px; background: var(--wb-input); }
-.information-question textarea { min-height: 40px; max-height: 180px; padding: 0 2px; border: 0; border-radius: 0; outline: none; box-shadow: none; background: transparent; color: var(--wb-text); font-size: 13px; line-height: 20px; resize: vertical; }
-.information-question textarea::placeholder { color: var(--wb-tertiary); }
-.information-question .question-footer { justify-content: flex-end; margin-top: 4px; }
-.information-question .question-footer > button { height: 28px; border-radius: 6px; font-size: 12px; }
-.information-question .form-error { margin-top: 8px; font-size: 12px; }
-@media (max-width: 420px) {
-  .agent-question.information-question { padding: 11px 12px; }
-}
-@keyframes question-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .agent-question {
-    animation: none;
-  }
-  .question-options button {
-    transition: none;
-  }
-}
+@keyframes question-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .information-question { animation: none; } .question-options > button, .question-reply { transition: none; } }
 </style>
