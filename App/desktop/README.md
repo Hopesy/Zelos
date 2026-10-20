@@ -7,7 +7,7 @@ App/desktop/
   main.cjs               Electron 主入口
   login-startup.cjs      Windows 开机启动入口，保留固定位置
   main/                  连接、窗口、权限、通知和存储模块
-  renderer/              preload、连接恢复页和加载页
+  renderer/              preload、开屏与连接状态
   runtime/               本机执行器、Office、内置服务入口和依赖清单
   assets/                应用图标
   electron-builder.yml   安装包配置
@@ -19,6 +19,8 @@ App/desktop/
 ## 使用
 
 运行 `release/Zelos-0.1.0-win-x64-setup.exe` 安装。安装仅针对当前 Windows 用户，默认位于 `%LOCALAPPDATA%\Programs\Zelos`，可选择安装位置，并创建桌面与开始菜单快捷方式。日常使用从安装后的快捷方式启动。`release/win-unpacked/` 保留为构建检查目录；完整安装程序负责部署运行资源和卸载入口。
+
+源码启动 `npm run launch -- --desktop` 将 Electron 外壳和运行资源复制到 `%LOCALAPPDATA%\Zelos\source-runtime\<内容指纹>` 后运行，继续加载当前仓库的桌面源码并连接容器后端。启动时校验缓存文件哈希，缺失或损坏时重新准备。2026-10-20 本机实测发现仓库目录中的 Electron 在进入 JavaScript 前以 `0x80000003` 退出，同一运行资源复制至常规用户程序目录后启动成功；如解压版遇到相同现象，使用安装目录运行并核对桌面日志。
 
 同目录提供 `Zelos-0.1.0-win-x64-setup.exe.sha256` 和 `desktop-package.json`：前者核对安装程序，后者记录版本、源码提交、工作区修改状态、签名状态及全部运行文件的 SHA256。安装验收报告位于 `App/desktop/.qa/verification.json`。
 
@@ -39,7 +41,7 @@ App/desktop/
 
 在左下角「设备与助理 → 服务连接」选择云端服务，填写根地址并测试连接，保存后重启应用。也可从「设置 → 通用 → 设备与连接」进入。保存配置不会中断当前任务；重启前会说明对本机工具、预览和内置服务任务的影响。
 
-地址错误、服务离线或内置服务启动失败时，桌面仍会显示连接恢复页，可以修正地址或切回内置服务。手动配置也保留支持：关闭应用后，在 `%USERPROFILE%\.zelos\settings.json` 的 desktop 对象中增加 serverUrl（保留其他字段）：
+启动先展示 Zelos 品牌开屏，同时在后台连接服务，就绪后直接打开工作空间。首次连接等待期间保持简洁开屏，实际连接失败后再显示“重试”和折叠的“更改地址”入口，具体原因位于展开的设置中。暂时离线或启动尚未就绪时按 1、2、4、8、15 秒间隔自动重试，连接恢复后自动进入；证书或地址配置错误等待用户调整。健康检查与页面使用同一桌面网络会话及代理配置。手动配置也保留支持：关闭应用后，在 `%USERPROFILE%\.zelos\settings.json` 的 desktop 对象中增加 serverUrl（保留其他字段）：
 
 ```json
 { "version": 1, "desktop": { "serverUrl": "https://你的-Zelos-服务域名" }, "server": {} }

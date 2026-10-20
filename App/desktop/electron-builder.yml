@@ -19,7 +19,6 @@ files:
   - App/desktop/main/windows-identity.cjs
   - App/desktop/main/storage.cjs
   - App/desktop/main/notifications.cjs
-  - App/desktop/renderer/connection.html
   - App/desktop/renderer/connection-page.js
   - App/desktop/runtime/office-runtime.cjs
   - App/desktop/runtime/office-runtime.json

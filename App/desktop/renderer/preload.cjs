@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('zelosDesktop', Object.freeze({
   resources: Object.freeze({ list: () => ipcRenderer.invoke('resources:list'), prepare: id => ipcRenderer.invoke('resources:prepare', id), installSkill: id => ipcRenderer.invoke('resources:install-skill', id) }),
   fileAction: (id, action) => ipcRenderer.invoke('artifact:file-action', id, action),
   office: Object.freeze({ status: () => ipcRenderer.invoke('office:status'), install: () => ipcRenderer.invoke('office:install'), cancel: () => ipcRenderer.invoke('office:cancel') }),
-  connection: Object.freeze({ status: () => ipcRenderer.invoke('connection:status'), test: input => ipcRenderer.invoke('connection:test', input), save: input => ipcRenderer.invoke('connection:save', input), restart: () => ipcRenderer.invoke('connection:restart') }),
+  connection: Object.freeze({ status: () => ipcRenderer.invoke('connection:status'), test: input => ipcRenderer.invoke('connection:test', input), save: input => ipcRenderer.invoke('connection:save', input), restart: () => ipcRenderer.invoke('connection:restart'), retry: () => ipcRenderer.invoke('connection:retry') }),
   execution: Object.freeze({
     connect: () => executionRequest('connect'),
     reconnect: () => executionRequest('reconnect'),

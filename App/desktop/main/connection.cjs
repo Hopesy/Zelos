@@ -12,16 +12,51 @@ function selection(input) {
 async function testConnection(value, request = fetch) {
   const origin = cloudUrl(value), started = Date.now();
   let response;
-  try { response = await request(origin + '/api/health', { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json' } }); }
-  catch { throw Error('无法连接服务。请检查地址、网络和 HTTPS 证书；不接受重定向或无效证书。'); }
-  if (!response.ok) throw Error(`服务健康检查失败（HTTP ${response.status}）`);
+  try { response = await request(origin + '/api/health', { credentials: 'omit', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json' } }); }
+  catch (cause) {
+    const detail = `${cause.code || ''} ${cause.cause?.code || ''} ${cause.message || ''}`;
+    const certificate = /CERT|TLS|SSL|SELF_SIGNED/i.test(detail);
+    const timeout = /Timeout|TIMED_OUT|TIMEDOUT/i.test(detail);
+    const dns = /ENOTFOUND|NAME_NOT_RESOLVED|EAI_AGAIN/i.test(detail);
+    const message = certificate ? '服务证书验证失败，请检查证书配置。' : timeout ? '服务响应超时，正在等待恢复。'
+      : dns ? '服务地址解析失败，请检查地址与网络。' : '服务暂未响应，正在等待恢复。';
+    throw Object.assign(new Error(message, { cause }), { retryable: !certificate });
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    if (response.status >= 300 && response.status < 400) throw Object.assign(Error('服务地址返回重定向，请填写最终服务根地址。'), { retryable: false });
+    throw Object.assign(Error(`服务健康检查返回 HTTP ${response.status}`), { retryable: response.status >= 500 || response.status === 429 });
+  }
   const reader = response.body?.getReader(); let bytes = 0; const chunks = [];
   if (!reader) throw Error('服务未返回有效响应');
   try { for (;;) { const { value: chunk, done } = await reader.read(); if (done) break; bytes += chunk.length; if (bytes > 16384) throw Error('服务响应超出限制'); chunks.push(Buffer.from(chunk)); } }
   finally { await reader.cancel().catch(() => {}); }
-  let data; try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Error('此地址未返回 Zelos 健康检查，请填写应用地址而不是模型接口地址'); }
-  if (data?.ok !== true || data?.service !== 'Zelos') throw Error('此地址不是可用的 Zelos 服务');
+  let data; try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Object.assign(Error('请填写提供 Zelos 应用的服务根地址。'), { retryable: false }); }
+  if (data?.ok !== true || data?.service !== 'Zelos') throw Object.assign(Error('此地址未返回可用的 Zelos 服务标识。'), { retryable: false });
   return { ok: true, origin, latencyMs: Date.now() - started, version: String(data.version || '').slice(0, 40) };
+}
+// One connection attempt at a time. The main process owns retry timers, so a
+// renderer refresh or repeated button click cannot create parallel navigations.
+function createConnectionRecovery({ connect, failed, automatic = true, schedule = setTimeout, cancel = clearTimeout, now = Date.now }) {
+  let state = { phase: 'idle', attempt: 0, error: '', nextRetryAt: null }, pending, timer, stopped = false;
+  const status = () => ({ ...state });
+  const clear = () => { if (timer !== undefined) cancel(timer); timer = undefined; };
+  function retry() {
+    if (stopped || pending) return pending || Promise.resolve(status());
+    clear();
+    state = { ...state, phase: 'connecting', attempt: state.attempt + 1, nextRetryAt: null };
+    pending = Promise.resolve().then(connect).then(() => {
+      if (!stopped) state = { ...state, phase: 'connected', error: '', nextRetryAt: null };
+    }).catch(async error => {
+      if (stopped) return;
+      const delay = automatic && error.retryable !== false ? Math.min(1000 * 2 ** Math.min(state.attempt - 1, 4), 15000) : null;
+      state = { ...state, phase: delay === null ? 'blocked' : 'waiting', error: error.message, nextRetryAt: delay === null ? null : now() + delay };
+      await failed(error);
+      if (!stopped && delay !== null) timer = schedule(() => { timer = undefined; void retry(); }, delay);
+    }).finally(() => { pending = undefined; }).then(status);
+    return pending;
+  }
+  return { status, retry, stop: () => { stopped = true; clear(); } };
 }
 function createConnectionSettings({ settings, save, environmentUrl, currentUrl, localMode, confirm, restart, request }) {
   const bootUrl = settings.serverUrl || '';
@@ -50,4 +85,4 @@ function createConnectionSettings({ settings, save, environmentUrl, currentUrl, 
     },
   };
 }
-module.exports = { cloudUrl, testConnection, createConnectionSettings };
+module.exports = { cloudUrl, testConnection, createConnectionSettings, createConnectionRecovery };

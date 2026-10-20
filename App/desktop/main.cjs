@@ -7,7 +7,7 @@ const { loginItemOptions, windowsCommandLine } = require('./login-startup.cjs');
 const { ensureSourceIdentity } = require('./main/windows-identity.cjs');
 const { createPreviewRenderer } = require('./main/preview-renderer.cjs');
 const { installWindowPermissions } = require('./main/permissions.cjs');
-const { cloudUrl, testConnection, createConnectionSettings } = require('./main/connection.cjs');
+const { cloudUrl, testConnection, createConnectionSettings, createConnectionRecovery } = require('./main/connection.cjs');
 const { pathToFileURL } = require('node:url');
 const { prepareFile, performFileAction } = require('./main/file-actions.cjs');
 const { createExecution } = require('./runtime/execution.cjs');
@@ -44,8 +44,10 @@ const settings = runtimeHome.readSettings(dataRoot).desktop || {};
 // With no explicit server address, the desktop owns and starts its bundled
 // backend. ZELOS_SERVER_URL and a saved serverUrl intentionally opt into a
 // separately managed service.
-const localMode = !(process.env.ZELOS_SERVER_URL || settings.serverUrl);
+const configuredServerUrl = process.env.ZELOS_SERVER_URL || settings.serverUrl;
+const localMode = !configuredServerUrl;
 let startupError = '';
+let lastWorkspaceUrl = '';
 const persistSettings = value => runtimeHome.writeSettings(dataRoot, current => {
   const desktop = { ...current.desktop, ...value };
   if (!value.serverUrl) delete desktop.serverUrl;
@@ -157,12 +159,14 @@ const connection = createConnectionSettings({ settings, save: persistSettings, e
       buttons: ['取消', change.kind === 'save' ? '保存配置' : '重启应用'], defaultId: 0, cancelId: 0, noLink: true });
     return answer.response === 1;
   }, restart: async () => { app.relaunch(); setImmediate(() => app.quit()); },
+  request: (url, options) => session.defaultSession.fetch(url, options),
 });
-for (const name of ['status', 'test', 'save', 'restart']) ipcMain.handle('connection:' + name, async (event, input) => {
-  const frame = event.senderFrame, file = pathToFileURL(join(__dirname, 'renderer', 'connection.html')).href;
+for (const name of ['status', 'test', 'save', 'restart', 'retry']) ipcMain.handle('connection:' + name, async (event, input) => {
+  const frame = event.senderFrame, file = pathToFileURL(join(__dirname, 'renderer', 'loading.html')).href;
   if (!win || event.sender !== win.webContents || frame !== win.webContents.mainFrame || !(frame.url === file || (origin && new URL(frame.url).origin === origin))) throw Error('无法在此页面修改服务连接');
+  if (name === 'retry') return recovery.retry();
   const result = await connection[name](input);
-  return name === 'status' ? { ...result, startupError } : result;
+  return name === 'status' ? { ...result, startupError, recovery: recovery.status() } : result;
 });
 function startBackend() {
   return new Promise((resolveReady, reject) => {
@@ -199,7 +203,7 @@ function startBackend() {
       log(`Backend exited: ${code ?? signal}`);
       if (!stopping) {
         reject(new Error('内置服务已退出，请查看日志后重试。'));
-        if (origin) void showFailure(new Error('内置服务意外退出，请重新启动 Zelos。'));
+        if (origin) void recovery.retry();
       }
     });
   });
@@ -215,12 +219,39 @@ async function stopBackend() {
 }
 async function showFailure(error) {
   if (stopping) return;
-  log(`Startup failure: ${error.stack || error.message}`);
+  log(`Connection failure: ${error.stack || error.message}${error.cause ? `; cause: ${error.cause.stack || error.cause}` : ''}`);
   startupError = error.message;
-  if (development && process.connected) process.send({ type: 'zelos-launcher-error', message: error.message });
   await execution.stop();
-  if (win && !win.isDestroyed()) { await win.loadFile(join(__dirname, 'renderer', 'connection.html')); win.show(); }
+  if (win && !win.isDestroyed()) {
+    const file = join(__dirname, 'renderer', 'loading.html');
+    if (win.webContents.getURL() !== pathToFileURL(file).href) { await win.loadFile(file); win.show(); }
+  }
 }
+const recovery = createConnectionRecovery({ automatic: !localMode,
+  connect: async () => {
+    const configured = configuredServerUrl;
+    if (configured) {
+      try { origin = cloudUrl(configured); } catch (error) { error.retryable = false; throw error; }
+    } else if (!origin || !backend || backend.exitCode !== null || backend.signalCode !== null) {
+      origin = '';
+      await stopBackend();
+      origin = await startBackend();
+    }
+    await testConnection(origin, (url, options) => session.defaultSession.fetch(url, options));
+    if (stopping || !win || win.isDestroyed()) return;
+    await win.loadURL(lastWorkspaceUrl || origin);
+    startupError = '';
+    log(`Window loaded (${localMode ? 'local' : 'cloud'})`);
+    if (development && process.connected) process.send({ type: 'zelos-launcher-ready', origin });
+    if (process.env.ZELOS_SMOKE_TEST === '1') {
+      if (!process.env.ZELOS_USER_DATA) throw new Error('Smoke tests require an isolated profile');
+      const status = await (await fetch(`${origin}/api/auth/status`)).json();
+      writeFileSync(join(dataRoot, 'smoke-result.json'), JSON.stringify({ ok: true, origin, backendPid: backend?.pid, setupRequired: status.setupRequired, electron: process.versions.electron }));
+      if (process.env.ZELOS_SMOKE_KEEP_OPEN !== '1') app.quit();
+    }
+  },
+  failed: error => showFailure(error).catch(failure => log(`Recovery view: ${failure.message}`)),
+});
 function openExternal(url) {
   try {
     const parsed = new URL(url);
@@ -244,7 +275,6 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   nativeTheme.themeSource = 'light';
-  win.once('ready-to-show', () => { win.show(); if (saved.maximized) win.maximize(); });
   win.on('close', () => {
     if (!origin) return;
     try { settings.window = { ...win.getNormalBounds(), maximized: win.isMaximized() }; runtimeHome.writeSettings(dataRoot, current => ({ ...current, desktop: { ...current.desktop, window: settings.window } })); } catch (error) { log(error.message); }
@@ -278,20 +308,31 @@ function createWindow() {
   win.webContents.on('will-navigate', guardNavigation);
   win.webContents.on('will-redirect', guardNavigation);
   win.webContents.on('will-attach-webview', event => event.preventDefault());
+  const rememberWorkspace = (_event, url) => { try { if (new URL(url).origin === origin) lastWorkspaceUrl = url; } catch {} };
+  win.webContents.on('did-navigate', rememberWorkspace);
+  win.webContents.on('did-navigate-in-page', (event, url, isMainFrame) => { if (isMainFrame) rememberWorkspace(event, url); });
   installWindowPermissions(win, () => origin, dialog);
   win.webContents.on('did-start-navigation', details => {
     if (details.isMainFrame && !details.isSameDocument) windowAppearance.setModalOpen(false);
   });
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r'))) {
-      event.preventDefault(); if (origin) win.webContents.reload();
+      event.preventDefault();
+      if (win.webContents.getURL() === pathToFileURL(join(__dirname, 'renderer', 'loading.html')).href) void recovery.retry();
+      else if (origin) win.webContents.reload();
     }
   });
   win.webContents.on('render-process-gone', (_event, detail) => {
     windowAppearance.setModalOpen(false);
-    if (!stopping) void showFailure(new Error(`页面进程退出（${detail.reason}），请重新启动应用。`));
+    if (!stopping) { log(`Page process exited (${detail.reason})`); void recovery.retry(); }
   });
-  return win.loadFile(join(__dirname, 'renderer', 'loading.html'));
+  return win.loadFile(join(__dirname, 'renderer', 'loading.html')).then(() => {
+    // Show the local splash before starting network work. Some Windows starts
+    // defer ready-to-show while the first renderer is still hidden.
+    if (stopping || win.isDestroyed()) return;
+    win.show();
+    if (saved.maximized) win.maximize();
+  });
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -307,6 +348,7 @@ else {
     event.preventDefault();
     if (stopping) return;
     stopping = true;
+    recovery.stop();
     notifications.reset();
     generalPreferences?.stop();
     void Promise.all([execution.stop(), officeRuntime.stop()]).then(() => stopBackend()).finally(() => { stopped = true; app.quit(); });
@@ -346,19 +388,6 @@ else {
     await generalPreferences.initialize();
     log(`Starting Zelos ${app.getVersion()}, Electron ${process.versions.electron}`);
     await createWindow();
-    const configured = process.env.ZELOS_SERVER_URL || settings.serverUrl;
-    origin = configured ? cloudUrl(configured) : await startBackend();
-    if (stopping || win.isDestroyed()) return;
-    await testConnection(origin);
-    await win.loadURL(origin);
-    log(`Window loaded (${configured ? 'cloud' : 'local'})`);
-    if (development && process.connected) process.send({ type: 'zelos-launcher-ready', origin });
-    if (process.env.ZELOS_SMOKE_TEST === '1') {
-      // Only a dedicated temporary profile is eligible for automated package smoke tests.
-      if (!process.env.ZELOS_USER_DATA) throw new Error('Smoke tests require an isolated profile');
-      const status = await (await fetch(`${origin}/api/auth/status`)).json();
-      writeFileSync(join(dataRoot, 'smoke-result.json'), JSON.stringify({ ok: true, origin, backendPid: backend?.pid, setupRequired: status.setupRequired, electron: process.versions.electron }));
-      if (process.env.ZELOS_SMOKE_KEEP_OPEN !== '1') app.quit();
-    }
+    await recovery.retry();
   }).catch(error => void showFailure(error));
 }
