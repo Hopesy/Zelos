@@ -46,6 +46,7 @@ import { responseArtifacts } from '@/lib/response-artifacts';
 import { copyText } from '@/lib/clipboard';
 import { inputAttachments } from '@/lib/input-attachments';
 import { eventBatch } from '@/lib/event-batch';
+import { awaitingReply, type QueuedInput } from '@/lib/conversation-feedback';
 type TaskEvent = { id: string; type: string; data: any; created?: string };
 type Detail = Task & {
   branchDraft?: { text: string; files: StoredFile[] } | null;
@@ -174,11 +175,14 @@ async function restoreBranchDraft(append = false) {
   loadedDrafts.add(current.conversation_view_id); draftAvailable.value = false;
 }
 const cancelling = ref(false);
+const queuedSubmission = ref<QueuedInput>();
+const submittedMessage = ref<{ id: string; role: string; content: string; created: string; previousIds: Set<string>; files: import('@/lib/input-attachments').InputAttachment[] }>();
 let inputSubmission: { taskId: string; prompt: string; mode: 'steer' | 'followUp'; key: string; fileIds: string[]; choicesKey?: string } | undefined;
 let controlEpoch = 0;
 watch(() => [conversationId.value, zelos.accountEpoch], () => {
   controlEpoch++; pending.value = false; cancelling.value = false;
   inputSubmission = undefined;
+  queuedSubmission.value = undefined; submittedMessage.value = undefined;
 });
 let source: EventSource | undefined,
   generation = 0;
@@ -208,8 +212,17 @@ const inputStatus = computed(() => {
   for (const [key, value] of entries) { result.set(key, value.status); if (value.messageId) result.set(value.messageId, value.status); }
   return result;
 });
-const timeline = computed(() => conversationTurns(task.value?.messages || [], task.value?.events || [], tools.value));
-const messageAttachments = computed(() => inputAttachments(task.value?.events || []));
+const timeline = computed(() => {
+  const messages = (task.value?.messages || []).filter(message => task.value?.readOnly || !inputStatus.value.has(message.id) || inputStatus.value.get(message.id) === '已交付');
+  const submitted = submittedMessage.value;
+  const received = submitted && messages.some(message => message.role === 'user' && !submitted.previousIds.has(message.id) && message.content === submitted.content);
+  return conversationTurns(submitted && !received ? [...messages, submitted] : messages, task.value?.events || [], tools.value);
+});
+const messageAttachments = computed(() => {
+  const result = inputAttachments(task.value?.events || []);
+  if (submittedMessage.value) result.set(submittedMessage.value.id, submittedMessage.value.files);
+  return result;
+});
 const userPresentations=computed(()=>new Map((task.value?.events||[]).filter(event=>event.type==='user_presentation').map(event=>[event.data.messageId,event.data.blocks.filter((part:any)=>part.type==='text').map((part:any)=>part.text).join('\n')])));
 const deliveries = computed(() => responseArtifacts(timeline.value, task.value?.events || [], artifactState.value.files));
 const hasCurrentFrames = computed(() => [...messageFrames(task.value?.events || []).values()].some(frame => frame.runId === task.value?.agent_state?.runId));
@@ -222,6 +235,12 @@ const pendingRecovery = computed(() => {
   if (recovery?.kind === 'compaction' && timeline.value.some(turn => turn.parts.some(part => part.compaction?.runId === task.value?.agent_state?.runId))) return undefined;
   return running.value && !hasCurrentFrames.value && !executions.value.pending && recovery && ['running','waiting'].includes(recovery.status) ? recovery : undefined;
 });
+const replyPending = computed(() => !task.value?.readOnly && awaitingReply(timeline.value, {
+  running: running.value, submitting: !!submittedMessage.value, runId: task.value?.agent_state?.runId,
+  liveText: liveText.value, recovering: !!pendingRecovery.value,
+}));
+const pendingReplyPhase = computed(() => submittedMessage.value && pending.value ? 'submitting'
+  : task.value?.status === 'queued' ? 'queued' : task.value?.agent_state?.phase === 'retrying' ? 'retrying' : 'preparing');
 function openReviewFile(id: string) {
   const file = task.value?.files.find(file => file.id === id);
   if (task.value && file) artifacts.open(task.value.id, file);
@@ -448,11 +467,19 @@ async function send(
   const epoch = controlEpoch;
   const stillCurrent = () => epoch === controlEpoch;
   const choicesKey = JSON.stringify(options?.resourceChoices || []);
+  const files = fileIds.flatMap(id => { const file = zelos.files.find(value => value.id === id); return file ? [{ id: file.id, name: file.name, size: file.size }] : []; });
+  const continuing = task.value.status === 'running' || coordinating.value || props.assistant && running.value;
+  if (!continuing) {
+    submittedMessage.value = { id: `submitting-${crypto.randomUUID()}`, role: 'user', content: prompt, created: new Date().toISOString(),
+      previousIds: new Set(task.value.messages.map(message => message.id)), files };
+    void nextTick().then(scrolling.jumpToBottom);
+  }
   try {
     if (props.assistant) {
       const taskId = task.value.id;
       if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds) || inputSubmission.choicesKey !== choicesKey)
         inputSubmission = { taskId, prompt, mode: 'followUp', fileIds: [...fileIds], key: crypto.randomUUID(), choicesKey };
+      if (continuing) queuedSubmission.value = { key: inputSubmission.key, prompt, mode: 'followUp', version: 1, status: 'sending', files };
       await post('/assistant/messages', { prompt, fileIds, resourceChoices: options?.resourceChoices, idempotencyKey: inputSubmission.key, permissionMode: options?.permissionMode, model: options?.model, thinkingLevel: options?.thinkingLevel });
       accepted = true; if (!stillCurrent()) return; inputSubmission = undefined;
       if (!running.value) await load(true);
@@ -461,6 +488,7 @@ async function send(
       const mode = options?.inputMode || 'steer', taskId = task.value.id;
       if (inputSubmission?.taskId !== taskId || inputSubmission.prompt !== prompt || inputSubmission.mode !== mode || JSON.stringify(inputSubmission.fileIds) !== JSON.stringify(fileIds) || inputSubmission.choicesKey !== choicesKey)
         inputSubmission = { taskId, prompt, mode, fileIds: [...fileIds], key: crypto.randomUUID(), choicesKey };
+      queuedSubmission.value = { key: inputSubmission.key, prompt, mode, version: 1, status: 'sending', files };
       await post(`/tasks/${taskId}/steer`, { prompt, mode, fileIds, resourceChoices: options?.resourceChoices, idempotencyKey: inputSubmission.key, extensionCommand: options?.extensionCommand });
       accepted = true;
       if (!stillCurrent()) return;
@@ -476,7 +504,11 @@ async function send(
   } catch (e) {
     if (stillCurrent()) zelos.fail(e);
   } finally {
-    if (stillCurrent()) pending.value = false;
+    if (stillCurrent()) {
+      pending.value = false; submittedMessage.value = undefined;
+      if (!accepted) queuedSubmission.value = undefined;
+      else if (queuedSubmission.value) queuedSubmission.value.status = 'pending';
+    }
     done(accepted);
   }
 }
@@ -684,6 +716,7 @@ onBeforeUnmount(() => {
                 </AgentRunDetails>
               </ConversationMessage>
             </template>
+            <ConversationMessage v-if="replyPending" class="pending-reply" :message="{ id: 'pending-reply', role: 'assistant', content: '' }" :parts="[]" :tools="tools" running :phase="pendingReplyPhase" disabled />
             <div
               v-if="liveText && !hasCurrentFrames"
               :class="['assistant-message', { 'is-streaming': running }]"
@@ -724,7 +757,6 @@ onBeforeUnmount(() => {
               :refresh-key="task.events.filter(e => e.type === 'tool_receipt').at(-1)?.id"
               @reviewed="load(true)"
             />
-            <AgentInputQueue :key="'inputs-' + task.id" :task-id="task.id" :read-only="task.readOnly" :refresh-key="task.events.filter(e => ['agent_input','input_updated','input_cancelled','input_delivered','input_delivery_error','agent_queue','state'].includes(e.type)).at(-1)?.id" @changed="refreshInputs" />
             <slot name="assistant-requests" />
             <TaskJobs
               :key="task.id + (zelos.user?.id || '')"
@@ -761,6 +793,7 @@ onBeforeUnmount(() => {
         class="bottom-composer"
       >
         <ExtensionWidgets :events="task.events" :run-id="task.agent_state?.runId" placement="aboveEditor" />
+        <AgentInputQueue :key="'inputs-' + task.id" :task-id="task.id" :submission="queuedSubmission" :refresh-key="task.events.filter(e => ['agent_input','input_updated','input_cancelled','input_delivered','input_delivery_error','agent_queue','state'].includes(e.type)).at(-1)?.id" @acknowledged="key => { if (queuedSubmission?.key === key) queuedSubmission = undefined; }" @changed="refreshInputs" />
         <p v-if="resourceErrors.length" class="resource-load-warning" role="status"><Icon name="CircleAlert" :size="14"/>部分工作指令或技能未能加载<button @click="composer?.showResources()">查看原因</button></p>
         <Composer
           :assistant="assistant"

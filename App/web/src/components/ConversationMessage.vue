@@ -70,6 +70,9 @@ watch(delivering, (value, previous) => {
   }
 });
 const progress = computed(() => {
+  if (props.phase === 'submitting') return { label: '正在发送', icon: 'LoaderCircle' };
+  if (props.phase === 'preparing') return { label: '正在准备回复', icon: 'Sparkles' };
+  if (props.phase === 'queued') return { label: '已收到，等待开始', icon: 'Clock' };
   if (props.phase === 'coordinating') return { label: '等待子任务消息与结果', icon: 'GitBranch' };
   if (props.timing?.status === 'waiting') return { label: '等待你的授权或补充', icon: 'MessageCircleQuestion' };
   if (props.timing?.status === 'queued') return { label: '正在准备', icon: 'Clock' };

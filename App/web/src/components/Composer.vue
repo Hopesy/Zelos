@@ -660,6 +660,8 @@ defineExpose({
 @keyframes send-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .send-spinner { animation: none; } }
 .composer-card { position:relative; overflow:visible; }
+.composer { --composer-editor-max-height: min(180px, 26dvh); }
+.composer .composer-textarea[data-slot="textarea"] { flex: 0 1 auto; min-height: 57px; height: auto; max-height: var(--composer-editor-max-height); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; resize: none; }
 .composer-plan-button { display:inline-flex; align-items:center; flex-shrink:0; gap:5px; height:30px; padding:0 9px; border:1px solid transparent; border-radius:7px; font-size:12px; color:var(--wb-secondary); transition:background .15s,color .15s; }
 .composer-plan-button:hover:not(:disabled) { background:var(--wb-hover); color:var(--wb-text); }
 .composer-plan-button.active { background:var(--z-accent-soft); border-color:var(--z-accent-line); color:var(--z-link); font-weight:550; }

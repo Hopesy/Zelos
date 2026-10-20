@@ -94,7 +94,7 @@ defineExpose({ focus: () => input.value?.focus() });
 .draft-size {
   visibility: hidden;
   min-height: 94px;
-  max-height: 264px;
+  max-height: var(--composer-editor-max-height, min(180px, 26dvh));
   overflow: hidden;
 }
 .template-textarea,
