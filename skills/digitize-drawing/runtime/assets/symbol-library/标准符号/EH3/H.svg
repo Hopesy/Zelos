@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -12.52 1040 651.04" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="46" data-variant-id="393"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="46" data-variant-id="393" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 626)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,626 0,626 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="15.625" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="15.625" data-cad-lineweight-mm="0.25">
+<polyline points="750,0.5 250,0.5 " data-entity-id="43066" />
+<polyline points="750,250.5 250,250.5 " data-entity-id="43067" />
+<path d="M750,0.5  A125,125 0 0,1 750,250.5 " data-entity-id="43068" />
+<path d="M250,250.5  A125,125 0 0,1 250,0.5 " data-entity-id="43069" />
+<path d="M875,203.625  A78.125,78.125 0 0,1 875,47.375 " data-entity-id="43070" />
+<polyline points="587.5,38 412.5,213 " data-entity-id="43071" />
+<polyline points="587.5,213 412.5,38 " data-entity-id="43072" />
+<path d="M125,47.375  A78.125,78.125 0 0,1 125,203.625 " data-entity-id="43073" />
+<polyline points="875,125.5 1000.149852,125.224773" data-entity-id="43074" />
+<polyline points="125,125.5 -0.149852000000067,125.224773" data-entity-id="43075" />
+<polyline points="562.5,313 437.5,313 " data-entity-id="43076" />
+<polyline points="500,313 500,625.5 1000.149852,625.374625" data-entity-id="43077" />
+</g>
+<g data-pin-nodes="true" transform="matrix(62.5187315 0 0 62.5187315 500 625.374625)"><g data-pin-id="17743" data-pin-x="8" data-pin-y="-8" visibility="hidden"><circle cx="8" cy="-8" r="0" /></g><g data-pin-id="17744" data-pin-x="-8" data-pin-y="-8" visibility="hidden"><circle cx="-8" cy="-8" r="0" /></g><g data-pin-id="17745" data-pin-x="8" data-pin-y="0" visibility="hidden"><circle cx="8" cy="0" r="0" /></g></g></g></svg>

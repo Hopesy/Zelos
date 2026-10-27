@@ -9,10 +9,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { Config } from '../App/server/dist/config.js';
-import { Database } from '../App/server/dist/database.js';
-import { ModelsService } from '../App/server/dist/models.js';
-import { modelSecrets, redactModelSecrets } from '../App/server/dist/model-headers.js';
+import { Config } from '../apps/server/dist/config.js';
+import { Database } from '../apps/server/dist/database.js';
+import { ModelsService } from '../apps/server/dist/models.js';
+import { modelSecrets, redactModelSecrets } from '../apps/server/dist/model-headers.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const reportDir = resolve(arg('report-dir') || 'logs/terminal-recognition-2026-10-10');
@@ -64,11 +64,11 @@ globalThis.fetch = async (input, init) => {
   try { const res = await originalFetch(input, init); record.status = res.status; return res; }
   catch (e) { record.error = clean(e.message); throw e; }
 };
-const { createApp } = await import('../App/server/dist/app.js');
-const { FilesService } = await import('../App/server/dist/files.js');
-const { TasksService } = await import('../App/server/dist/tasks.js');
-const { WorkspacesService } = await import('../App/server/dist/workspaces.js');
-const { taskWorkspaceRoot } = await import('../App/server/dist/workspace-catalog.js');
+const { createApp } = await import('../apps/server/dist/app.js');
+const { FilesService } = await import('../apps/server/dist/files.js');
+const { TasksService } = await import('../apps/server/dist/tasks.js');
+const { WorkspacesService } = await import('../apps/server/dist/workspaces.js');
+const { taskWorkspaceRoot } = await import('../apps/server/dist/workspace-catalog.js');
 let app, db, http, cookie = '', owner;
 async function api(method, path, payload) {
   const res = await http.inject({ method, url: '/api' + path, payload, headers: cookie ? { cookie } : {} });
@@ -110,7 +110,7 @@ try {
   app = await createApp(true); db = app.get(Database); http = app.getHttpAdapter().getInstance();
   owner = await api('POST', '/auth/register', { email: 'terminal@acceptance.test', password: randomUUID(), name: '端子排实测' });
   await app.get(ModelsService).save(owner.id, model);
-  if (model.modelSpecifications) await db.query('UPDATE models SET specifications=$2 WHERE user_id=$1', [owner.id, JSON.stringify({ connection: (await import('../App/server/dist/model-specifications.js')).modelConnectionKey(model), models: model.modelSpecifications })]);
+  if (model.modelSpecifications) await db.query('UPDATE models SET specifications=$2 WHERE user_id=$1', [owner.id, JSON.stringify({ connection: (await import('../apps/server/dist/model-specifications.js')).modelConnectionKey(model), models: model.modelSpecifications })]);
   await api('PATCH', '/settings', { agent: preferences.agent || { autoCompact: true }, memorySuggestions: false });
   const skillRoot = resolve(arg('skill-root') || 'skills/terminal-strip');
   const skillFiles = await Promise.all((await walk(skillRoot)).map(async path => ({ path: relative(skillRoot, path).replaceAll('\\', '/'), data: (await readFile(path)).toString('base64') })));

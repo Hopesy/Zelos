@@ -1,0 +1,758 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "5",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "K",
+  "description": "机电驱动装置,常规继电器线圈",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "SCP.RelayCoil_2",
+    "displayName": "SCP.RelayCoil_2"
+  },
+  "category": "SCP.RelayCoil_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "5",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -19.98,
+        "width": 1040.0,
+        "height": 1038.96
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 4.01,
+        "maxY": 4.0,
+        "width": 8.01,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "17802",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "76b79ff8ad85401ca0c9cef6b8dfaee4",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17803",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "682676c5a71d4db88a38d58db260d524",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "44",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -19.98,
+        "minY": -20.0,
+        "width": 1038.96,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 4.0,
+        "maxY": 4.01,
+        "width": 8.0,
+        "height": 8.01
+      },
+      "pins": [
+        {
+          "id": "17804",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "76b79ff8ad85401ca0c9cef6b8dfaee4",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17805",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "682676c5a71d4db88a38d58db260d524",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "45",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -19.98,
+        "width": 1040.0,
+        "height": 1038.96
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 4.01,
+        "maxY": 4.0,
+        "width": 8.01,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "17806",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "76b79ff8ad85401ca0c9cef6b8dfaee4",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17807",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "682676c5a71d4db88a38d58db260d524",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "46",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -19.98,
+        "minY": -20.0,
+        "width": 1038.96,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 4.0,
+        "maxY": 4.01,
+        "width": 8.0,
+        "height": 8.01
+      },
+      "pins": [
+        {
+          "id": "17808",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "76b79ff8ad85401ca0c9cef6b8dfaee4",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17809",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "682676c5a71d4db88a38d58db260d524",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "47",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -19.98,
+        "width": 1040.0,
+        "height": 1038.96
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 4.01,
+        "maxY": 4.0,
+        "width": 8.01,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "17810",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "76b79ff8ad85401ca0c9cef6b8dfaee4",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17811",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "682676c5a71d4db88a38d58db260d524",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "48",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -19.98,
+        "minY": -20.0,
+        "width": 1038.96,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 4.0,
+        "maxY": 4.01,
+        "width": 8.0,
+        "height": 8.01
+      },
+      "pins": [
+        {
+          "id": "17812",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "76b79ff8ad85401ca0c9cef6b8dfaee4",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17813",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "682676c5a71d4db88a38d58db260d524",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "49",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -19.98,
+        "width": 1040.0,
+        "height": 1038.96
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 4.01,
+        "maxY": 4.0,
+        "width": 8.01,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "17814",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "76b79ff8ad85401ca0c9cef6b8dfaee4",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17815",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "682676c5a71d4db88a38d58db260d524",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "50",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -19.98,
+        "minY": -20.0,
+        "width": 1038.96,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 4.0,
+        "maxY": 4.01,
+        "width": 8.0,
+        "height": 8.01
+      },
+      "pins": [
+        {
+          "id": "17816",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "76b79ff8ad85401ca0c9cef6b8dfaee4",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17817",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "682676c5a71d4db88a38d58db260d524",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.RelayCoil_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

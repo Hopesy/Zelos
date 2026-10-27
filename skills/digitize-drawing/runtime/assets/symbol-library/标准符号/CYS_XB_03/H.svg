@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -16.38 1040 851.76" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="99" data-variant-id="708"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="99" data-variant-id="708" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 819)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,819 0,819 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="22.72475" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="22.72475" data-cad-lineweight-mm="0.25">
+<circle cx="727.273" cy="727.682" r="90.9091" data-entity-id="61016" />
+<polyline points="818.182,727.682 999.972253,727.192009" data-entity-id="61017" />
+<polyline points="181.818,727.682 0.0277470000000335,727.192009" data-entity-id="61018" />
+<circle cx="727.273" cy="727.682" r="90.9091" data-entity-id="61019" />
+<circle cx="272.727" cy="727.682" r="90.9091" data-entity-id="61020" />
+<polyline points="727.273,636.773 272.727,636.773 " data-entity-id="61021" />
+<polyline points="727.273,818.591 272.727,818.591 " data-entity-id="61022" />
+<circle cx="594.136" cy="406.273" r="90.9091" data-entity-id="61023" />
+<polyline points="658.419,470.555 337.01,791.964 " data-entity-id="61024" />
+<polyline points="529.854,341.99 208.445,663.399 " data-entity-id="61025" />
+<polyline points="999.972253,-0.0403589999999667 594.182,0.409091 594.182,315.364" data-entity-id="61026" />
+</g>
+<g data-pin-nodes="true" transform="matrix(90.904046 0 0 90.904046 500 727.192009)"><g data-pin-id="22517" data-pin-x="5.5" data-pin-y="0" visibility="hidden"><circle cx="5.5" cy="0" r="0" /></g><g data-pin-id="22518" data-pin-x="-5.5" data-pin-y="0" visibility="hidden"><circle cx="-5.5" cy="0" r="0" /></g><g data-pin-id="22519" data-pin-x="5.5" data-pin-y="-8" visibility="hidden"><circle cx="5.5" cy="-8" r="0" /></g></g></g></svg>

@@ -1,0 +1,758 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "128",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "C",
+  "description": "电容器,常规",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "BPC.Capacitance_2",
+    "displayName": "BPC.Capacitance_2"
+  },
+  "category": "BPC.Capacitance_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "797",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -15.625,
+        "minY": -20.0,
+        "width": 531.25,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -4.0,
+        "maxX": 2.0,
+        "maxY": 4.0,
+        "width": 4.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "f35972d0261642e099d115eab5e0e904",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f3d963b0976e442393ae357a17559e21",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "fb97ba57b9f646dd96d39328a734acd9",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ac96f6bf294e5c9849abcba3bc91e3",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "f545560ca79749c0895be9ae1aba4b9a",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.625,
+        "width": 1040.0,
+        "height": 531.25
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -2.0,
+        "maxX": 4.0,
+        "maxY": 2.0,
+        "width": 8.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "9ef5b4fa440945648388b418af4a3dfa",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f3d963b0976e442393ae357a17559e21",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "a412a26036db4463b91b7fe68203dc69",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ac96f6bf294e5c9849abcba3bc91e3",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "08650a24863244c7a2257987496e91e8",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -15.625,
+        "minY": -20.0,
+        "width": 531.25,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -4.0,
+        "maxX": 2.0,
+        "maxY": 4.0,
+        "width": 4.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "93ccd490b05b4a268b69a40fe58ee816",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f3d963b0976e442393ae357a17559e21",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "5630ebce8955451a9cc9c35b6d743d82",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ac96f6bf294e5c9849abcba3bc91e3",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "e4ddb698c3e34c8b9ff205e1bf8f0940",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.625,
+        "width": 1040.0,
+        "height": 531.25
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -2.0,
+        "maxX": 4.0,
+        "maxY": 2.0,
+        "width": 8.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "0009f1eef0b1441186cfd095e1f29c6d",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f3d963b0976e442393ae357a17559e21",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "194ab889888d484f9b959eb270a56f39",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ac96f6bf294e5c9849abcba3bc91e3",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "f086913600c54254b7a45bff665361d9",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -15.625,
+        "minY": -20.0,
+        "width": 531.25,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -4.0,
+        "maxX": 2.0,
+        "maxY": 4.0,
+        "width": 4.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "29124addd23c41a3a1eb4ea02a272152",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f3d963b0976e442393ae357a17559e21",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "bd7210a1b2744603a203ed6bb2977b0a",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ac96f6bf294e5c9849abcba3bc91e3",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "0e3e44ba631f45f5b7d5951f773cbd70",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.625,
+        "width": 1040.0,
+        "height": 531.25
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -2.0,
+        "maxX": 4.0,
+        "maxY": 2.0,
+        "width": 8.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "61f1323ebd5648989569033e243dcabc",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f3d963b0976e442393ae357a17559e21",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "4f8fabdfae6e4a238998632e8a696081",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ac96f6bf294e5c9849abcba3bc91e3",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "3eb6046655404299be009b89186606c9",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -15.625,
+        "minY": -20.0,
+        "width": 531.25,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -4.0,
+        "maxX": 2.0,
+        "maxY": 4.0,
+        "width": 4.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "48e16c94447f41ab84a07b5a225ff448",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f3d963b0976e442393ae357a17559e21",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "35c4344907f54e74992f77941a173f3c",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ac96f6bf294e5c9849abcba3bc91e3",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "c0d00e6e030e40ccb4ed097291c08e12",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.625,
+        "width": 1040.0,
+        "height": 531.25
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -2.0,
+        "maxX": 4.0,
+        "maxY": 2.0,
+        "width": 8.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "cfbce203551b4136b5767f048796ffac",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f3d963b0976e442393ae357a17559e21",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "7fcf4e19a1c84ab08da2d6b553525bc4",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ac96f6bf294e5c9849abcba3bc91e3",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.Capacitance_2",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

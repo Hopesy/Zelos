@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createReadStream } from 'node:fs';
-import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, readdir, stat, copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -10,14 +10,14 @@ import { createRequire } from 'node:module';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'release');
 const manifestPath = join(output, 'desktop-package.json');
-const require = createRequire(import.meta.url);
+const require = createRequire(new URL('../apps/desktop/package.json', import.meta.url));
 
-async function sha256(path) {
+export async function sha256(path) {
   const hash = createHash('sha256');
   for await (const bytes of createReadStream(path)) hash.update(bytes);
   return hash.digest('hex');
 }
-async function inventory(directory, prefix = '') {
+export async function inventory(directory, prefix = '') {
   const files = [];
   for (const entry of await readdir(join(directory, prefix), { withFileTypes: true })) {
     const path = prefix + entry.name;
@@ -43,29 +43,62 @@ function signature(path) {
   if (process.env.ZELOS_REQUIRE_CODE_SIGNING === '1') assert.equal(value.status, 'Valid', 'A trusted code signature is required for this release');
   return value;
 }
-async function matchesBuild(directory, prefix, payload) {
-  const expected = (await inventory(directory)).filter(file => !file.path.endsWith('.map'));
+export function sameGeneratedCommandShim(expected, actual) {
+  const normalize = value => value.replace(/\n# cmd-shim-target=[^\r\n]+\r?\n?$/, '\n');
+  return expected.startsWith('#!/bin/sh\n') && actual.startsWith('#!/bin/sh\n') && normalize(expected) === normalize(actual);
+}
+async function matchesBuild(directory, prefix, payload, unpacked, allowAdditional = false) {
+  const expected = (await inventory(directory)).filter(file => !file.path.endsWith('.map') &&
+    !/(?:^|\/)\.env[^/]*$|(?:^|\/)\.encryption-key$|(?:^|\/)node_modules\/.*\/(?:test|tests|__tests__|example|examples)\//.test(file.path));
   const actual = payload.filter(file => file.path.startsWith(prefix)).map(file => ({ ...file, path: file.path.slice(prefix.length) }));
-  assert.deepEqual(actual, expected, `Packaged ${prefix} differs from the current build`);
+  const actualMap = new Map(actual.map(file => [file.path, file]));
+  const differences = [];
+  for (const file of expected) {
+    const packed = actualMap.get(file.path);
+    if (packed?.sha256 === file.sha256 && packed?.bytes === file.bytes) continue;
+    // Package-manager shims may rebase their trailing source-location comment
+    // when the runtime moves. Compare executable text; the release inventory
+    // still records the exact bytes and SHA256 of every shipped file.
+    if (packed && /(?:^|\/)node_modules\/\.bin\/[^/]+$/.test(file.path) && sameGeneratedCommandShim(
+      await readFile(join(directory, file.path), 'utf8'),
+      await readFile(join(unpacked, prefix, file.path), 'utf8'))) continue;
+    differences.push(file.path);
+  }
+  if (!allowAdditional) { const paths = new Set(expected.map(file => file.path)); differences.push(...actual.filter(file => !paths.has(file.path)).map(file => '+' + file.path)); }
+  assert.equal(differences.length, 0, `Packaged ${prefix} differs from the current build (${differences.length}): ${differences.slice(0, 20).join(', ')}`);
 }
 
-export async function recordDesktopPackage({ installerRequired = true, installerFormat = null } = {}) {
+export async function recordDesktopPackage({ installerRequired = true, installerFormat = null, payloadDirectory = join(output, 'win-unpacked') } = {}) {
   assert.equal(process.platform, 'win32', 'Record the Windows package on Windows');
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
-  const unpacked = join(output, 'win-unpacked');
+  const unpacked = resolve(payloadDirectory);
   const asar = require('@electron/asar');
   const archive = join(unpacked, 'resources', 'app.asar');
   const packaged = JSON.parse(asar.extractFile(archive, 'package.json').toString());
-  assert.equal(packaged.main, 'App/desktop/main.cjs');
+  assert.equal(packaged.main, 'apps/desktop/main.cjs');
   assert.equal(packaged.version, pkg.version);
-  const config = require('js-yaml').load(await readFile(join(root, 'App/desktop/electron-builder.yml'), 'utf8'));
+  const config = require('js-yaml').load(await readFile(join(root, 'apps/desktop/electron-builder.yml'), 'utf8'));
   for (const file of config.files.filter(file => file !== 'package.json'))
     assert.ok(asar.extractFile(archive, join(...file.split('/'))).equals(await readFile(join(root, file))), `Stale or missing desktop resource: ${file}`);
   const payload = await inventory(unpacked);
-  await matchesBuild(join(root, 'App/server/dist'), 'resources/service/dist/', payload);
-  await matchesBuild(join(root, 'App/web/dist'), 'resources/web/', payload);
-  for (const file of ['resources/runtime/node.exe', 'resources/service/desktop-entry.mjs', 'resources/service/pi-runtime.json', 'resources/service/executor-tools/cad/zelos-cad.exe', 'resources/web/index.html'])
+  await matchesBuild(join(root, 'apps/server/dist'), 'resources/service/dist/', payload, unpacked, true);
+  await matchesBuild(join(root, 'apps/desktop/.stage/service/dist'), 'resources/service/dist/', payload, unpacked);
+  await matchesBuild(join(root, 'apps/web/dist'), 'resources/web/', payload, unpacked);
+  const workingPayload = resolve(output, 'win-unpacked');
+  if (unpacked !== workingPayload) {
+    for (const file of payload.filter(file => /(?:^|\/)node_modules\/\.bin\/[^/]+$/.test(file.path))) {
+      const source = join(unpacked, file.path), target = join(workingPayload, file.path);
+      if (await sha256(target) === file.sha256) continue;
+      assert.ok(sameGeneratedCommandShim(await readFile(source, 'utf8'), await readFile(target, 'utf8')), `Changed command shim: ${file.path}`);
+      // Keep desktop:verify's working copy byte-identical to the installer.
+      await copyFile(source, target);
+    }
+  }
+  for (const file of ['bin/zelos.cmd', 'resources/service/cli-entry.mjs', 'resources/service/cli-registration.cjs', 'resources/runtime/node.exe', 'resources/service/desktop-entry.mjs', 'resources/service/pi-runtime.json', 'resources/service/executor-tools/cad/zelos-cad.exe', 'resources/web/index.html'])
     assert.ok(payload.some(item => item.path === file && item.bytes > 0), `Missing runtime resource: ${file}`);
+  for (const file of ['cli-entry.mjs', 'cli-registration.cjs'])
+    assert.equal(await sha256(join(unpacked, 'resources/service', file)), await sha256(join(root, 'apps/server', file)), `Stale CLI entry: ${file}`);
+  assert.equal(await sha256(join(unpacked, 'bin/zelos.cmd')), await sha256(join(root, 'apps/desktop/.stage/bin/zelos.cmd')));
   assert.ok(!payload.some(file => /(?:^|\/)\.env(?:\.|$)|(?:^|\/)\.encryption-key$/.test(file.path)), 'Credentials found in the package');
   const installerName = `Zelos-${pkg.version}-win-x64-setup.exe`;
   let installer = null;
@@ -76,7 +109,8 @@ export async function recordDesktopPackage({ installerRequired = true, installer
     await writeFile(path + '.sha256', `${installer.sha256}  ${installerName}\n`);
   }
   const git = args => spawnSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true }).stdout?.trim();
-  const report = { schema: 1, version: pkg.version, electron: pkg.devDependencies.electron, builder: pkg.devDependencies['electron-builder'], createdAt: new Date().toISOString(),
+  const desktop = JSON.parse(await readFile(join(root, 'apps/desktop/package.json'), 'utf8'));
+  const report = { schema: 1, version: pkg.version, electron: desktop.devDependencies.electron, builder: desktop.devDependencies['electron-builder'], createdAt: new Date().toISOString(),
     source: { revision: git(['rev-parse', 'HEAD']) || null, dirty: Boolean(git(['status', '--porcelain'])) },
     executable: { file: 'Zelos.exe', signature: signature(join(unpacked, 'Zelos.exe')) }, installer, payload };
   await writeFile(manifestPath, JSON.stringify(report, null, 2) + '\n');

@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -14.28 1040 742.56" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="67a9870dcf4f4eb78d8bc76685679757" data-variant-id="bf00a65ffbc5409a887e80897dec2999"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="67a9870dcf4f4eb78d8bc76685679757" data-variant-id="bf00a65ffbc5409a887e80897dec2999" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 714)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,714 0,714 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="8.925" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="8.925" data-cad-lineweight-mm="0.25">
+<polyline points="571.4,285.6 999.8,285.6 999.8,714 571.4,714 571.4,285.6 " />
+<circle cx="785.6" cy="499.8" r="53.55" data-entity-id="78ec1fb76715402c94770607876ffe1e" />
+<circle cx="785.6" cy="499.8" r="157.08" data-entity-id="f125a4723c2a4f4ca64950550c00886c" />
+<polyline points="785.6,285.6 785.6,178.5 " data-entity-id="ca87d7eddd5e4456af7422ae352b31fe" />
+<circle cx="785.6" cy="142.8" r="35.7" data-entity-id="5c36105b91674c398171e68e5901aebc" />
+<polyline points="785.6,107.1 785.600002,-0.100002000000075" data-entity-id="b07db7a0c89d4070b0f00425f0f2d613" />
+<circle cx="214.4" cy="142.8" r="35.7" data-entity-id="d955d39a4daf412b9ef4997eead40fe6" />
+<polyline points="0.2,285.6 428.6,285.6 428.6,714 0.2,714 0.2,285.6 " />
+<circle cx="214.4" cy="499.8" r="53.55" data-entity-id="6fee4d7a0bc5463e9e893e7290351f79" />
+<circle cx="214.4" cy="499.8" r="157.08" data-entity-id="85a3347c034945fd900a5350cef04ea0" />
+<polyline points="214.4,285.6 214.4,178.5 " data-entity-id="82c29715717c48c6bea281b80c8c370e" />
+<polyline points="214.4,107.1 214.285714,-0.100002000000075" data-entity-id="938a7c7acd7d4c04a483f652863bc640" />
+</g>
+<g data-pin-nodes="true" transform="matrix(35.707143 0 0 35.707143 214.285714 499.8)"><g data-pin-id="fc4498454154499a969197258ed9323d" data-pin-x="16" data-pin-y="-14" visibility="hidden"><circle cx="16" cy="-14" r="0" /></g><g data-pin-id="19e56828246c46c480f626eeff10ae6a" data-pin-x="0" data-pin-y="-14" visibility="hidden"><circle cx="0" cy="-14" r="0" /></g></g></g></svg>

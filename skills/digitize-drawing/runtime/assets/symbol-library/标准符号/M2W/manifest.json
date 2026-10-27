@@ -1,0 +1,686 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "63",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "M2W",
+  "description": "交流电机",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": null,
+    "displayName": null
+  },
+  "category": null,
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "379",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -19.98,
+        "width": 1040.0,
+        "height": 1038.96
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": 0.0,
+        "minY": -8.0,
+        "maxX": 16.01,
+        "maxY": 8.0,
+        "width": 16.01,
+        "height": 16.0
+      },
+      "pins": [
+        {
+          "id": "18140",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "18141",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 16.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "18142",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 16.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "6d1d27331aa3403cab5e1a93e9ce074d",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -19.98,
+        "minY": -20.0,
+        "width": 1038.96,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -16.0,
+        "maxX": 8.0,
+        "maxY": 0.01,
+        "width": 16.0,
+        "height": 16.01
+      },
+      "pins": [
+        {
+          "id": "fa3498e79b4b415fb840f29632c910a5",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": -16.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "10f07574ba694127a3abc8ef99f8e1ba",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "1b102bcc8ad141e08ac974c0124bc8ec",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "f0452afcbe674b6cb11e8d08e166cef9",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -19.98,
+        "width": 1040.0,
+        "height": 1038.96
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": 0.0,
+        "minY": -8.0,
+        "maxX": 16.01,
+        "maxY": 8.0,
+        "width": 16.01,
+        "height": 16.0
+      },
+      "pins": [
+        {
+          "id": "777d59ca0f894b9e97e62efeff4b6d48",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 16.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "f5749d0fb8694fd6acfa96ef22a5e680",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "7121c84b2d274ba2a93e517298cc7473",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "cd9e085ee90b4863b1b78abeb87c3ca7",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -19.98,
+        "minY": -20.0,
+        "width": 1038.96,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -12.0,
+        "maxX": 8.0,
+        "maxY": 4.01,
+        "width": 16.0,
+        "height": 16.01
+      },
+      "pins": [
+        {
+          "id": "0186d3f0ce544463b87d6a5acac7b86e",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "1a0d1953055c44e1beba1320ca80bf17",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "cb90d5806e9447c99fcc140558c7941b",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": -8.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "1ab3c722e8fa48b091ab90837672789f",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -19.98,
+        "width": 1040.0,
+        "height": 1038.96
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": 0.0,
+        "minY": -8.0,
+        "maxX": 16.01,
+        "maxY": 8.0,
+        "width": 16.01,
+        "height": 16.0
+      },
+      "pins": [
+        {
+          "id": "49d8bb72dbbd4873b23f2eb550ad3b6b",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 16.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "e765444d08f14f38bf4a89a289aea480",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "6ce370c996444696bd9210568e1f6ae4",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "41254d2778ea463f8072241c2dc0af9d",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -19.98,
+        "minY": -20.0,
+        "width": 1038.96,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -16.0,
+        "maxX": 8.0,
+        "maxY": 0.01,
+        "width": 16.0,
+        "height": 16.01
+      },
+      "pins": [
+        {
+          "id": "1277f6c5f2604b518db308c1d9bd3f89",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "87c774749a69483092d6ee1e6a2bdd5c",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": -16.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "f257ded0303b427aa2d471627fcd5d65",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 8.0,
+          "y": -16.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "7ea197245164498991326e12be380ec3",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -19.98,
+        "width": 1040.0,
+        "height": 1038.96
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -12.0,
+        "maxX": 8.01,
+        "maxY": 4.0,
+        "width": 16.01,
+        "height": 16.0
+      },
+      "pins": [
+        {
+          "id": "5d080ebcb4244164bcd683ff7beb68d0",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "8ca60e5883f34c74af6492c90bdfa911",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "da650bb56900455e9e2a922fe9be35ca",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 8.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "77aa9d1005af4f37bbeed5289deb70f0",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -19.98,
+        "minY": -20.0,
+        "width": 1038.96,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -16.0,
+        "maxX": 8.0,
+        "maxY": 0.01,
+        "width": 16.0,
+        "height": 16.01
+      },
+      "pins": [
+        {
+          "id": "74dc00e9e198442cb73b6201c5611ece",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": -16.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "574b8415ad6344379d99629b227f2af9",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "1d28ec7b741d4aaba9565f91850c5f14",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

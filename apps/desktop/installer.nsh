@@ -1,0 +1,16 @@
+!macro customInstall
+  nsExec::ExecToLog '"$INSTDIR\resources\runtime\node.exe" "$INSTDIR\resources\service\cli-registration.cjs" install "$INSTDIR"'
+  Pop $0
+  ${If} $0 != 0
+    SetErrorLevel 2
+    Abort "Zelos CLI 注册失败，请检查安装日志后重试。"
+  ${EndIf}
+!macroend
+
+!macro customUnInstall
+  nsExec::ExecToLog '"$INSTDIR\resources\runtime\node.exe" "$INSTDIR\resources\service\cli-registration.cjs" uninstall "$INSTDIR"'
+  Pop $0
+  ${If} $0 != 0
+    DetailPrint "Zelos CLI 注册清理失败，请检查用户 PATH。"
+  ${EndIf}
+!macroend

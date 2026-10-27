@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-27.78125 -27.777778 944.5625 1055.555556" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="d39c217b7ed64371a5cbc5cf715fbfa0" data-variant-id="e1c57b6e76d9406db8c965863a3c1d36"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="d39c217b7ed64371a5cbc5cf715fbfa0" data-variant-id="e1c57b6e76d9406db8c965863a3c1d36" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 889,0 889,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="55.555556" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="55.555556" data-cad-lineweight-mm="0.25">
+<polyline points="611.17741625,166.667 888.972222,166.666667" data-entity-id="5050910cc148475fbad2d498c9f9d1ab" />
+<circle cx="444.5" cy="166.667" r="166.67741625" data-entity-id="15a0f6de7da54bf49e1d635e12d01e7c" />
+<polyline points="0.0277780000000121,166.666667 277.82258375,166.667" data-entity-id="38b1367570534901b1b8b62a164de985" />
+<polyline points="611.21908325,833.333 888.972222,833.375" data-entity-id="44d462a9b9534bd0b831142b553f5eb7" />
+<circle cx="444.5" cy="833.333" r="166.71908325" data-entity-id="3f52aa8966bd49bf88867f633b2d09f9" />
+<polyline points="0.0277780000000121,833.375 277.78091675,833.333" data-entity-id="bd48cee2b26d4592b432a810e64df62e" />
+<polyline points="444.5,666.61391675 444.5,333.34441625" data-entity-id="711ac843b815485c9dfb23d260b11c97" />
+</g>
+<g data-pin-nodes="true" transform="matrix(222.236111 0 0 222.236111 444.5 166.666667)"><g data-pin-id="70e8f7505b4e4470ad70762cabe9b261" data-pin-x="2" data-pin-y="0" visibility="hidden"><circle cx="2" cy="0" r="0" /></g><g data-pin-id="a39120a36fbf4576aced59c5dcecc980" data-pin-x="-2" data-pin-y="0" visibility="hidden"><circle cx="-2" cy="0" r="0" /></g><g data-pin-id="1b1e937f9d3044c7b9c5c7fbd8891614" data-pin-x="2" data-pin-y="3" visibility="hidden"><circle cx="2" cy="3" r="0" /></g><g data-pin-id="78a89194302742d88584a307fad669c2" data-pin-x="-2" data-pin-y="3" visibility="hidden"><circle cx="-2" cy="3" r="0" /></g><g data-pin-id="324785db38e4426a8769ae77e45f5bce" data-pin-x="0" data-pin-y="-0.75" visibility="hidden"><circle cx="0" cy="-0.75" r="0" /></g><g data-pin-id="4dc4dab7dbc64a61b14ac618059b003f" data-pin-x="0" data-pin-y="3.75" visibility="hidden"><circle cx="0" cy="3.75" r="0" /></g></g></g></svg>

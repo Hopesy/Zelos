@@ -1,0 +1,1814 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "22",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "QLS3_2",
+  "description": "电力断路器,三极",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "SCP.CB_6",
+    "displayName": "SCP.CB_6"
+  },
+  "category": "SCP.CB_6",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "126",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -6.76,
+        "width": 1040.0,
+        "height": 351.52
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.558,
+        "minY": -4.0,
+        "maxX": 25.0,
+        "maxY": 6.0,
+        "width": 29.558,
+        "height": 10.0
+      },
+      "pins": [
+        {
+          "id": "19541",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 24.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c5cb0ed5fab44ff688f6303983062926",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19542",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 24.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a3b58892b3e540b3a665b7484819f364",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19543",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bc02f204d2f74e15b07282e4f860e16f",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19544",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "4f3739d607104899a972b644042e0e85",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19545",
+          "name": "pin",
+          "description": "",
+          "order": 5,
+          "x": 12.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a814c10b0608494e919bf8e9ba8640ab",
+              "name": "5",
+              "order": 5,
+              "graphPinOrder": 5,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19546",
+          "name": "pin",
+          "description": "",
+          "order": 6,
+          "x": 12.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ba96f8b4bc49238a34319345030e69",
+              "name": "6",
+              "order": 6,
+              "graphPinOrder": 6,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "188",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -6.76,
+        "minY": -20.0,
+        "width": 351.52,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -28.558,
+        "maxX": 4.0,
+        "maxY": 1.0,
+        "width": 10.0,
+        "height": 29.558
+      },
+      "pins": [
+        {
+          "id": "19547",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c5cb0ed5fab44ff688f6303983062926",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19548",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a3b58892b3e540b3a665b7484819f364",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19549",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": -6.0,
+          "y": -24.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bc02f204d2f74e15b07282e4f860e16f",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19550",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 4.0,
+          "y": -24.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "4f3739d607104899a972b644042e0e85",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19551",
+          "name": "",
+          "description": "",
+          "order": 5,
+          "x": -6.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a814c10b0608494e919bf8e9ba8640ab",
+              "name": "5",
+              "order": 5,
+              "graphPinOrder": 5,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19552",
+          "name": "",
+          "description": "",
+          "order": 6,
+          "x": 4.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ba96f8b4bc49238a34319345030e69",
+              "name": "6",
+              "order": 6,
+              "graphPinOrder": 6,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "189",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -6.76,
+        "width": 1040.0,
+        "height": 351.52
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -6.0,
+        "maxX": 28.558,
+        "maxY": 4.0,
+        "width": 29.558,
+        "height": 10.0
+      },
+      "pins": [
+        {
+          "id": "19553",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c5cb0ed5fab44ff688f6303983062926",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19554",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a3b58892b3e540b3a665b7484819f364",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19555",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 24.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bc02f204d2f74e15b07282e4f860e16f",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19556",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 24.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "4f3739d607104899a972b644042e0e85",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19557",
+          "name": "",
+          "description": "",
+          "order": 5,
+          "x": 12.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a814c10b0608494e919bf8e9ba8640ab",
+              "name": "5",
+              "order": 5,
+              "graphPinOrder": 5,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19558",
+          "name": "",
+          "description": "",
+          "order": 6,
+          "x": 12.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ba96f8b4bc49238a34319345030e69",
+              "name": "6",
+              "order": 6,
+              "graphPinOrder": 6,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "190",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -6.76,
+        "minY": -20.0,
+        "width": 351.52,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -25.0,
+        "maxX": 6.0,
+        "maxY": 4.558,
+        "width": 10.0,
+        "height": 29.558
+      },
+      "pins": [
+        {
+          "id": "19559",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": -24.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c5cb0ed5fab44ff688f6303983062926",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19560",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 6.0,
+          "y": -24.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a3b58892b3e540b3a665b7484819f364",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19561",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bc02f204d2f74e15b07282e4f860e16f",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19562",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "4f3739d607104899a972b644042e0e85",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19563",
+          "name": "",
+          "description": "",
+          "order": 5,
+          "x": 6.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a814c10b0608494e919bf8e9ba8640ab",
+              "name": "5",
+              "order": 5,
+              "graphPinOrder": 5,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19564",
+          "name": "",
+          "description": "",
+          "order": 6,
+          "x": -4.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ba96f8b4bc49238a34319345030e69",
+              "name": "6",
+              "order": 6,
+              "graphPinOrder": 6,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "191",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -6.76,
+        "width": 1040.0,
+        "height": 351.52
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -4.0,
+        "maxX": 28.558,
+        "maxY": 6.0,
+        "width": 29.558,
+        "height": 10.0
+      },
+      "pins": [
+        {
+          "id": "19565",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c5cb0ed5fab44ff688f6303983062926",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19566",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a3b58892b3e540b3a665b7484819f364",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19567",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 24.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bc02f204d2f74e15b07282e4f860e16f",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19568",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 24.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "4f3739d607104899a972b644042e0e85",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19569",
+          "name": "",
+          "description": "",
+          "order": 5,
+          "x": 12.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a814c10b0608494e919bf8e9ba8640ab",
+              "name": "5",
+              "order": 5,
+              "graphPinOrder": 5,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19570",
+          "name": "",
+          "description": "",
+          "order": 6,
+          "x": 12.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ba96f8b4bc49238a34319345030e69",
+              "name": "6",
+              "order": 6,
+              "graphPinOrder": 6,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "192",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -6.76,
+        "minY": -20.0,
+        "width": 351.52,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -25.0,
+        "maxX": 4.0,
+        "maxY": 4.558,
+        "width": 10.0,
+        "height": 29.558
+      },
+      "pins": [
+        {
+          "id": "19571",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": -24.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c5cb0ed5fab44ff688f6303983062926",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19572",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -6.0,
+          "y": -24.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a3b58892b3e540b3a665b7484819f364",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19573",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bc02f204d2f74e15b07282e4f860e16f",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19574",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "4f3739d607104899a972b644042e0e85",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19575",
+          "name": "",
+          "description": "",
+          "order": 5,
+          "x": -6.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a814c10b0608494e919bf8e9ba8640ab",
+              "name": "5",
+              "order": 5,
+              "graphPinOrder": 5,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19576",
+          "name": "",
+          "description": "",
+          "order": 6,
+          "x": 4.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ba96f8b4bc49238a34319345030e69",
+              "name": "6",
+              "order": 6,
+              "graphPinOrder": 6,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "193",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -6.76,
+        "width": 1040.0,
+        "height": 351.52
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.558,
+        "minY": -6.0,
+        "maxX": 25.0,
+        "maxY": 4.0,
+        "width": 29.558,
+        "height": 10.0
+      },
+      "pins": [
+        {
+          "id": "19577",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 24.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c5cb0ed5fab44ff688f6303983062926",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19578",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 24.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a3b58892b3e540b3a665b7484819f364",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19579",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bc02f204d2f74e15b07282e4f860e16f",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19580",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "4f3739d607104899a972b644042e0e85",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19581",
+          "name": "",
+          "description": "",
+          "order": 5,
+          "x": 12.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a814c10b0608494e919bf8e9ba8640ab",
+              "name": "5",
+              "order": 5,
+              "graphPinOrder": 5,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19582",
+          "name": "",
+          "description": "",
+          "order": 6,
+          "x": 12.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ba96f8b4bc49238a34319345030e69",
+              "name": "6",
+              "order": 6,
+              "graphPinOrder": 6,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "194",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -6.76,
+        "minY": -20.0,
+        "width": 351.52,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -28.558,
+        "maxX": 6.0,
+        "maxY": 1.0,
+        "width": 10.0,
+        "height": 29.558
+      },
+      "pins": [
+        {
+          "id": "19583",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c5cb0ed5fab44ff688f6303983062926",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19584",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a3b58892b3e540b3a665b7484819f364",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19585",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 6.0,
+          "y": -24.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bc02f204d2f74e15b07282e4f860e16f",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19586",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": -4.0,
+          "y": -24.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "4f3739d607104899a972b644042e0e85",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19587",
+          "name": "",
+          "description": "",
+          "order": 5,
+          "x": 6.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a814c10b0608494e919bf8e9ba8640ab",
+              "name": "5",
+              "order": 5,
+              "graphPinOrder": 5,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "19588",
+          "name": "",
+          "description": "",
+          "order": 6,
+          "x": -4.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "07ba96f8b4bc49238a34319345030e69",
+              "name": "6",
+              "order": 6,
+              "graphPinOrder": 6,
+              "componentType": "SCP.CB_6",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

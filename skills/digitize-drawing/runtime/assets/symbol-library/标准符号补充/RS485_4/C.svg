@@ -1,0 +1,25 @@
+
+<svg viewBox="-20 -15 1040 780" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="7cf156d0fb8b45f8abc078c4a2aa0695" data-variant-id="4a0475b1edb743f58b18c64eea5b7a12"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="7cf156d0fb8b45f8abc078c4a2aa0695" data-variant-id="4a0475b1edb743f58b18c64eea5b7a12" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 750)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,750 0,750 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="7.8125" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="7.8125" data-cad-lineweight-mm="0.25">
+<polyline points="0,500 1000,500 1000,750 0,750 0,500 " />
+<polyline points="1000,750 0,500 " data-entity-id="17c0a6e49862432cbe0ab4814858372f" />
+<polyline points="875,500 875,156.25 " data-entity-id="55a05a40c45f47b6a8b87b24335aa6e4" />
+<circle cx="875" cy="125" r="31.25" data-entity-id="09b14e86c2b54c72b223efe2a56b494b" />
+<polyline points="875,0 875,93.75 " data-entity-id="45ad754fc8fb46cf82a20706e4bedf8e" />
+<circle cx="125" cy="125" r="31.25" data-entity-id="00b9ba03a3074e87879e688b727346c4" />
+<polyline points="125,0 125,93.75 " data-entity-id="56ea926586b4480a922a37375e8b0c67" />
+<polyline points="125,500 125,156.25 " data-entity-id="aeea1d2a145b4eb29c2180e61511a584" />
+<circle cx="625" cy="125" r="31.25" data-entity-id="94c4edfa33064817bf0e878b47d119da" />
+<polyline points="625,1.13687e-013 625,93.75 " data-entity-id="31c9a2de616949059793873daf2f7bff" />
+<polyline points="625,500 625,156.25 " data-entity-id="443b0a45433246e3a9f0d7a90f47572a" />
+<circle cx="375" cy="125" r="31.25" data-entity-id="99dd926bb8064bb59b7648832d9904d8" />
+<polyline points="375,0 375,93.75 " data-entity-id="c270042ed252400b978526530e61781f" />
+<polyline points="375,500 375,156.25 " data-entity-id="7e7d9cf9518b42638bf92451e04cb8a5" />
+</g>
+<g data-pin-nodes="true" transform="matrix(31.25 0 0 31.25 500 625)"><g data-pin-id="f23a5026a7c54fcfab8d8bb966834558" data-pin-x="12" data-pin-y="-20" visibility="hidden"><circle cx="12" cy="-20" r="0" /></g><g data-pin-id="9e9cfb6e37de499591fb0710ded09d2f" data-pin-x="4" data-pin-y="-20" visibility="hidden"><circle cx="4" cy="-20" r="0" /></g><g data-pin-id="0ed981788b0f4aaba8e958ad65fba4aa" data-pin-x="-4" data-pin-y="-20" visibility="hidden"><circle cx="-4" cy="-20" r="0" /></g><g data-pin-id="f4c6cec23d804c40871bf819fdd4e72f" data-pin-x="-12" data-pin-y="-20" visibility="hidden"><circle cx="-12" cy="-20" r="0" /></g></g></g></svg>

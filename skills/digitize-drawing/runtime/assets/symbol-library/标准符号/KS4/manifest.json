@@ -1,0 +1,1286 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "9",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "KS4",
+  "description": "机电驱动装置,自保持继电器线圈",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "SCP.LathingCoil_4",
+    "displayName": "SCP.LathingCoil_4"
+  },
+  "category": "SCP.LathingCoil_4",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "34",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -8.0,
+        "width": 1040.0,
+        "height": 416.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -4.0,
+        "maxX": 12.01,
+        "maxY": 4.0,
+        "width": 20.01,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "17818",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7b2f294657c84edeb87d7f24c5d20e49",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17819",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a16e5df14fff41d7bccee15f304312da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17820",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 8.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "9bcb061ce30f41dea51c471d3e634ce5",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17821",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 8.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "64ad63949aa341d5b93fccfb629fbc6d",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "158",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -8.0,
+        "minY": -20.0,
+        "width": 416.0,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -16.0,
+        "maxX": 4.0,
+        "maxY": 4.01,
+        "width": 8.0,
+        "height": 20.01
+      },
+      "pins": [
+        {
+          "id": "17822",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7b2f294657c84edeb87d7f24c5d20e49",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17823",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a16e5df14fff41d7bccee15f304312da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17824",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "9bcb061ce30f41dea51c471d3e634ce5",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17825",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "64ad63949aa341d5b93fccfb629fbc6d",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "159",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -8.0,
+        "width": 1040.0,
+        "height": 416.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 16.01,
+        "maxY": 4.0,
+        "width": 20.01,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "17826",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7b2f294657c84edeb87d7f24c5d20e49",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17827",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a16e5df14fff41d7bccee15f304312da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17828",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "9bcb061ce30f41dea51c471d3e634ce5",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17829",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "64ad63949aa341d5b93fccfb629fbc6d",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "160",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -8.0,
+        "minY": -20.0,
+        "width": 416.0,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -12.0,
+        "maxX": 4.0,
+        "maxY": 8.01,
+        "width": 8.0,
+        "height": 20.01
+      },
+      "pins": [
+        {
+          "id": "17830",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7b2f294657c84edeb87d7f24c5d20e49",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17831",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a16e5df14fff41d7bccee15f304312da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17832",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "9bcb061ce30f41dea51c471d3e634ce5",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17833",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": -4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "64ad63949aa341d5b93fccfb629fbc6d",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "161",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -8.0,
+        "width": 1040.0,
+        "height": 416.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 16.01,
+        "maxY": 4.0,
+        "width": 20.01,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "17834",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7b2f294657c84edeb87d7f24c5d20e49",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17835",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a16e5df14fff41d7bccee15f304312da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17836",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "9bcb061ce30f41dea51c471d3e634ce5",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17837",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "64ad63949aa341d5b93fccfb629fbc6d",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "162",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -8.0,
+        "minY": -20.0,
+        "width": 416.0,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -12.0,
+        "maxX": 4.0,
+        "maxY": 8.01,
+        "width": 8.0,
+        "height": 20.01
+      },
+      "pins": [
+        {
+          "id": "17838",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7b2f294657c84edeb87d7f24c5d20e49",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17839",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a16e5df14fff41d7bccee15f304312da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17840",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": -4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "9bcb061ce30f41dea51c471d3e634ce5",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17841",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "64ad63949aa341d5b93fccfb629fbc6d",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "163",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -8.0,
+        "width": 1040.0,
+        "height": 416.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -4.0,
+        "maxX": 12.01,
+        "maxY": 4.0,
+        "width": 20.01,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "17842",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7b2f294657c84edeb87d7f24c5d20e49",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17843",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a16e5df14fff41d7bccee15f304312da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17844",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 8.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "9bcb061ce30f41dea51c471d3e634ce5",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17845",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 8.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "64ad63949aa341d5b93fccfb629fbc6d",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "164",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -8.0,
+        "minY": -20.0,
+        "width": 416.0,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -16.0,
+        "maxX": 4.0,
+        "maxY": 4.01,
+        "width": 8.0,
+        "height": 20.01
+      },
+      "pins": [
+        {
+          "id": "17846",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7b2f294657c84edeb87d7f24c5d20e49",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17847",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a16e5df14fff41d7bccee15f304312da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17848",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "9bcb061ce30f41dea51c471d3e634ce5",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "17849",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "64ad63949aa341d5b93fccfb629fbc6d",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SCP.LathingCoil_4",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

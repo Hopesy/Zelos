@@ -1,0 +1,950 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "1ce598dc8de840f781969d54d395764c",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "AODCV_2",
+  "description": "直流电压模拟量输出",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "Logic.AODCV_2",
+    "displayName": "Logic.AODCV_2"
+  },
+  "category": "Logic.AODCV_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "1dea0179bce54981b90bd3455b24c2e4",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -17.14,
+        "minY": -20.0,
+        "width": 891.28,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -6.0,
+        "maxX": 10.0,
+        "maxY": 8.0,
+        "width": 12.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "a89101d89b85401196b90079bba1541a",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "2b1ee9e50a2846ff9a19cfcf4531c6d2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "0e94e10b5b62404d8916beb03a8d2d99",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "5dccca39dc4f419598b7a58fc304972e",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5043427517d44d358a0ade15a9a60f0b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "非极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "9e0fd72819f34daabf21d6356cd88df6",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "091cbb60046a46a59a375cd3879f47c9",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.14,
+        "width": 1040.0,
+        "height": 891.28
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -10.0,
+        "maxX": 6.0,
+        "maxY": 2.0,
+        "width": 14.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "d8d601e8b39f434d8910758e2437aff5",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "2b1ee9e50a2846ff9a19cfcf4531c6d2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "1ca4af1fec2e4a67b27485740a003ac1",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "9d57ea79c88848ec921b5cc5fbc17adf",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5043427517d44d358a0ade15a9a60f0b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "非极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "bdb3f6966ae748f7a6ac29a25a0e7b06",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "f1863a0a465943cc97f18c3e6c593800",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -17.14,
+        "minY": -20.0,
+        "width": 891.28,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -8.0,
+        "maxX": 10.0,
+        "maxY": 6.0,
+        "width": 12.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "3696676955534363bd3a5927e840fe5c",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "2b1ee9e50a2846ff9a19cfcf4531c6d2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f45ae01535944052b70b581340ea80a7",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "cd9cd7217f0d471b8944e11abe5a4868",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5043427517d44d358a0ade15a9a60f0b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "非极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "0a8445bf9ba745409a04a73fb2c0bde8",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "9706727a627447c0ab5e6ed1b62b36c3",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.14,
+        "width": 1040.0,
+        "height": 891.28
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -10.0,
+        "maxX": 8.0,
+        "maxY": 2.0,
+        "width": 14.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "7b520ecd64ed421e84cb365fe6e2bfed",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "2b1ee9e50a2846ff9a19cfcf4531c6d2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "fcf8fbff4243447f8b6253be1166963c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "eadf852932614f4280c0c1c50744f2ec",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5043427517d44d358a0ade15a9a60f0b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "非极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f82c8a348e66495dba1c75b857c78b2a",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a2be02d821624581961a0284e3cf8ffa",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -17.14,
+        "minY": -20.0,
+        "width": 891.28,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -6.0,
+        "maxX": 10.0,
+        "maxY": 8.0,
+        "width": 12.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "64150873957848a5a1da402341443bed",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "2b1ee9e50a2846ff9a19cfcf4531c6d2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "b0b90d8c4b5a4dc68cea8cd9badbf47f",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "ac5f1be2c1a4405294f92813608180bd",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5043427517d44d358a0ade15a9a60f0b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "非极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8f7943dc2d9541178a04f14d0e255e30",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "76e8220f4971407e807f57f6bc5ee977",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.14,
+        "width": 1040.0,
+        "height": 891.28
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -10.0,
+        "maxX": 6.0,
+        "maxY": 2.0,
+        "width": 14.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "8e1ef447dd5f489ab78986557d6136a1",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "2b1ee9e50a2846ff9a19cfcf4531c6d2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "a2e95bc5449043d986f7727d36bb598b",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "843263067a504f3cbb97c482e2903e2c",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5043427517d44d358a0ade15a9a60f0b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "非极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "ff1c75417e7f4ecd8091f9cf524ee705",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "416db7536c9a4cbf96a3da6dd227b47e",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -17.14,
+        "minY": -20.0,
+        "width": 891.28,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -8.0,
+        "maxX": 10.0,
+        "maxY": 6.0,
+        "width": 12.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "b1729b11d99346e1b0c860568eaed60a",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "2b1ee9e50a2846ff9a19cfcf4531c6d2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c740dfea00c340889e8b43527aaed75c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "7ad281414b534c49a1378f8efb266a11",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5043427517d44d358a0ade15a9a60f0b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "非极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c6dff86ebbd8493b8a1a623e6ba893d7",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a067198e91044fb98719cd131db5b580",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.14,
+        "width": 1040.0,
+        "height": 891.28
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -10.0,
+        "maxX": 8.0,
+        "maxY": 2.0,
+        "width": 14.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "5748ffd8519545afad259641125e7599",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "2b1ee9e50a2846ff9a19cfcf4531c6d2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "3f65658dfd0b4199bfd40b8694d233a2",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "4e8cfc9aecc4493c9d19372e5414ab23",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5043427517d44d358a0ade15a9a60f0b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.AODCV_2",
+              "class": "TerminalPin",
+              "description": "非极性端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "cde3c6d577544c0b8301582d07d94b86",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

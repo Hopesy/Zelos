@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12.504498 -20 581.008996 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="15" data-variant-id="67"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="15" data-variant-id="67" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 556,0 556,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="25" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="25" data-cad-lineweight-mm="0.25">
+<polyline points="355.9,600 555.9,600 " data-entity-id="43510" />
+<polyline points="455.9,600 455.964016,1000.107952" data-entity-id="43511" />
+<polyline points="355.9,900 555.9,700 " data-entity-id="43512" />
+<polyline points="355.9,700 555.9,900 " data-entity-id="43513" />
+<polyline points="455.964016,-0.0719680000000267 455.9,200 205.9,650" data-entity-id="43514" />
+<polyline points="3.77123,303.129 305.485,470.747 " data-entity-id="43515" />
+<polyline points="305.485,470.747 3.77123,303.129 " data-entity-id="43516" />
+<polyline points="0.1,300.6 151.5,440.49 199.51,352.77 0.1,300.6 " data-entity-id="43517" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="100" data-cad-lineweight-mm="1">
+<path d="M3.77123,301.56 3.77123,303.992 0.1,300.6 z" data-entity-id="43518" />
+<path d="M3.77123,303.129 151.5,385.2 3.77123,303.992 z" data-entity-id="43518" />
+<path d="M151.5,385.2 151.5,440.49 3.77123,303.992 z" data-entity-id="43518" />
+<path d="M3.77123,301.56 174.705,346.28 3.77123,303.129 z" data-entity-id="43518" />
+<path d="M174.705,346.28 174.705,398.092 3.77123,303.129 z" data-entity-id="43518" />
+<path d="M151.5,385.2 174.705,398.092 151.5,440.49 z" data-entity-id="43518" />
+<path d="M174.705,346.28 199.51,352.77 174.705,398.092 z" data-entity-id="43518" />
+</g>
+<g data-pin-nodes="true" transform="matrix(100.017992 0 0 100.017992 455.964016 400)"><g data-pin-id="18183" data-pin-x="0" data-pin-y="6" visibility="hidden"><circle cx="0" cy="6" r="0" /></g><g data-pin-id="18184" data-pin-x="0" data-pin-y="-4" visibility="hidden"><circle cx="0" cy="-4" r="0" /></g></g></g></svg>

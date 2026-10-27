@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -10.420133 1040 521.840266" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="d9ac73ef0ba042ed89c47d5857cfa0c2" data-variant-id="918c54ab8c0b4bdcac8e6d8aad992190"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="d9ac73ef0ba042ed89c47d5857cfa0c2" data-variant-id="918c54ab8c0b4bdcac8e6d8aad992190" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 501)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,501 0,501 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="20.833333" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="20.833333" data-cad-lineweight-mm="0.25">
+<polyline points="416.667,0.5 583.333,0.5 583.333,500.5 416.667,500.5 416.667,0.5 " />
+<polyline points="-0.0831940000001055,250.083195 250,250.5" data-entity-id="f02b59555bf24adbbe14e815bf4d25ab" />
+<polyline points="750,250.5 1000.083194,250.083195" data-entity-id="d7234f672bbc44c78eae003a2b68d8d8" />
+<polyline points="416.667,333.833 416.667,500.5 -0.0831940000001055,500.124792" data-entity-id="bef31f48fc9c4b35a04ac64be4770ff2" />
+<polyline points="583.333,333.833 583.333,500.5 1000.083194,500.124792" data-entity-id="e4a41fd3c4954a1da2fba165223e5184" />
+</g>
+<g data-pin-nodes="true" transform="matrix(83.347199 0 0 83.347199 500 250.083195)"><g data-pin-id="2730e1794141473fb09ac62cdba3bd0b" data-pin-x="-6" data-pin-y="0" visibility="hidden"><circle cx="-6" cy="0" r="0" /></g><g data-pin-id="2e7462991b79442a8531918a90b95136" data-pin-x="6" data-pin-y="0" visibility="hidden"><circle cx="6" cy="0" r="0" /></g><g data-pin-id="321a7c9958f0427d93c827b8e896f71d" data-pin-x="-6" data-pin-y="3" visibility="hidden"><circle cx="-6" cy="3" r="0" /></g><g data-pin-id="1899b32fd7a44877bbabca3c396c8c6c" data-pin-x="6" data-pin-y="3" visibility="hidden"><circle cx="6" cy="3" r="0" /></g></g></g></svg>

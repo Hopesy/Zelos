@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10.44 -20 542.88 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="86008bbb9139420b91b773ba9ab409d0" data-variant-id="93e055e215b942fa8c58a8ecb2f68e17"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="86008bbb9139420b91b773ba9ab409d0" data-variant-id="93e055e215b942fa8c58a8ecb2f68e17" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 522,0 522,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="20.833333" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="20.833333" data-cad-lineweight-mm="0.25">
+<polyline points="211.139,333.333 377.805,666.667 " data-entity-id="7ff32b5f3df14d92a4c0a5c4213d0884" />
+<polyline points="211.139,333.333 44.4719,666.667 " data-entity-id="f7054931c2464fdb9fdf824558d4e66d" />
+<polyline points="44.4719,333.333 377.805,333.333 " data-entity-id="9467d71cc08a4684808f98e91ed17722" />
+<polyline points="210.689775,1000.159742 210.689775,-0.159741999999937" data-entity-id="3b2e49986c4b4b79a25ba6af557a669b" />
+<polyline points="44.4719,666.667 377.805,666.667 " data-entity-id="395bbd86f71240729f34e563dab8a4ba" />
+<polyline points="488.507,382.149 336.139,382.149 " data-entity-id="62398f4cd2e44430bb24fe1b283c7524" />
+<polyline points="488.507,382.149 400.119,411.612 400.119,352.686 488.507,382.149 " data-entity-id="b6bb936029dc4d349cade852b75531d5" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="20.833333" data-cad-lineweight-mm="0.25">
+<polygon points="488.507,382.149 400.119,411.612 400.119,352.686 " data-entity-id="c0e9453988724abd89e62afe93629c14" />
+</g>
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="20.833333" data-cad-lineweight-mm="0.25">
+<polyline points="488.507,500 400.119,529.463 400.119,470.537 488.507,500 " data-entity-id="bf085f5564da4837b4781f3b88f74680" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="20.833333" data-cad-lineweight-mm="0.25">
+<polygon points="488.507,500 400.119,529.463 400.119,470.537 " data-entity-id="149e1ec6133d4b16a116830b81288d31" />
+</g>
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="20.833333" data-cad-lineweight-mm="0.25">
+<polyline points="488.507,500 336.139,500 " data-entity-id="561a57bb6c144a23b93c7980560bd2ff" />
+<polyline points="0.583333,171.743 521.417,171.743 521.417,838.409 0.583333,838.409 0.583333,171.743 " data-entity-id="3f24017aa58b40ca9c0ad88c194ec3a4" />
+</g>
+<g data-pin-nodes="true" transform="matrix(83.359957 0 0 83.359957 210.689775 500)"><g data-pin-id="1ee5cb6c2d4d492fbb3380fae7141864" data-pin-x="0" data-pin-y="6" visibility="hidden"><circle cx="0" cy="6" r="0" /></g><g data-pin-id="cc9eaf0e2b6c41379c2596b4ceb7bc97" data-pin-x="0" data-pin-y="-6" visibility="hidden"><circle cx="0" cy="-6" r="0" /></g></g></g></svg>

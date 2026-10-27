@@ -2,6 +2,8 @@
 
 Zelos 后端为固定程序（包括 XDTerminal）生成 `zelos.project-output.v1`。交付由宿主读取已登记、独立核验且版本匹配的文件生成，模型负责的业务 JSON 保持原样。
 
+数字化图纸场景复用该入口。其 `drawings[]` 项使用 `format="zelos.digitized-drawing.v1"`、`directory` 和 `result`，`result` 指向 `digitization-result.json`，按原始页序关联各页 DXF、MCDESIGN JSON、PDF 和核验证据；端子排场景继续提供原有 `result` 与 `spreadsheet`。详见 [XDTrace 场景](xdtrace-digitization-scene.md)。
+
 ## 目录与入口
 
 ```text
@@ -72,7 +74,7 @@ A2A 凭证使用相同的只读路由，前缀替换成 `/api/a2a/tasks/:id/proj
 
 这些读取方式提供三条路径：JSON 接口配合逐文件下载、固定磁盘入口、标准 ZIP。接收端可以选择其中一条，使用同一份 SHA256 规则检查文件。
 
-运行时 Schema 由 `App/server/src/project-contracts.ts` 定义，索引和汇总的发布版本分别位于 `docs/contracts/project-output.schema.json`、`project-summary.schema.json`。旧第六轮任务的人工归档目录保留原样；部署新版本后可显式导出标准目录。
+运行时 Schema 由 `apps/server/src/project-contracts.ts` 定义，索引和汇总的发布版本分别位于 `docs/contracts/project-output.schema.json`、`project-summary.schema.json`。旧第六轮任务的人工归档目录保留原样；部署新版本后可显式导出标准目录。
 
 ## 验证与部署记录（2026-10-18）
 

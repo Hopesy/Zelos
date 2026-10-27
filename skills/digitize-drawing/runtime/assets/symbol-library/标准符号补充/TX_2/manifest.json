@@ -1,0 +1,950 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "8eff27226c7743abb6bb664985a24c9a",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "TX_2",
+  "description": "光纤接口",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "Logic.Fiber_TX_2",
+    "displayName": "Logic.Fiber_TX_2"
+  },
+  "category": "Logic.Fiber_TX_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "f68287384e4c497dbf53c60f0eef6c4e",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -16.52,
+        "width": 1040.0,
+        "height": 859.04
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.5,
+        "minY": -5.5,
+        "maxX": 17.5,
+        "maxY": 13.5,
+        "width": 23.0,
+        "height": 19.0
+      },
+      "pins": [
+        {
+          "id": "b0108277d07f412db2a21fb33402addb",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 13.5,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "27e123f50caf45ff9502a69f79a828c6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口1",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "724855608c14410baacad881b51a9aa1",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "cb54c538cbdb4b248ba69c4f669d8cca",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 12.0,
+          "y": 13.5,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "30765e93940d4457b671fd4a17e14e5c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口2",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "d891d73db81f4aaa96040641cea76fdf",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5b4199e77f514228bd5e901fb00053bc",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -16.52,
+        "minY": -20.0,
+        "width": 859.04,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -13.5,
+        "minY": -17.5,
+        "maxX": 5.5,
+        "maxY": 5.5,
+        "width": 19.0,
+        "height": 23.0
+      },
+      "pins": [
+        {
+          "id": "baf70ea91c644d52b2b8163f1a8451b0",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -13.5,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "27e123f50caf45ff9502a69f79a828c6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口1",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "596ab10dac76460c923e55b4e14c87c5",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "803eff6620a34590bce656befb339503",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -13.5,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "30765e93940d4457b671fd4a17e14e5c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口2",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "5cf609daa2914abfbbad732d4d0c4074",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "7e5fd1a33f2b4e8784e06d7ad5ba4ad9",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -16.52,
+        "width": 1040.0,
+        "height": 859.04
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.5,
+        "minY": -13.5,
+        "maxX": 17.5,
+        "maxY": 5.5,
+        "width": 23.0,
+        "height": 19.0
+      },
+      "pins": [
+        {
+          "id": "8a724d32c35e4dad9fed57719098388a",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 12.0,
+          "y": -13.5,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "27e123f50caf45ff9502a69f79a828c6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口1",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "e497a905e04a4f168979e33deb334998",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "d98e5af35ed14ae6a9089f8c9e18c0a1",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -13.5,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "30765e93940d4457b671fd4a17e14e5c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口2",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f30d0f17dbdd42939dab3ded96da675b",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "39359b91c1704fb0a472cccd796c45b5",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -16.52,
+        "minY": -20.0,
+        "width": 859.04,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.5,
+        "minY": -17.5,
+        "maxX": 13.5,
+        "maxY": 5.5,
+        "width": 19.0,
+        "height": 23.0
+      },
+      "pins": [
+        {
+          "id": "978a52985fc84128b6ec39dcf7c9ce36",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 13.5,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "27e123f50caf45ff9502a69f79a828c6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口1",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "41ed46baa5c044b0ae48936b720b2ef1",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "8e8597f7284e4d0594e12fe5777d3767",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 13.5,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "30765e93940d4457b671fd4a17e14e5c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口2",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6484172c5a484a2daf569549342b6b5e",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bf914b84f5a2410c87dcd5356ab6b1e1",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -16.52,
+        "width": 1040.0,
+        "height": 859.04
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.5,
+        "minY": -5.5,
+        "maxX": 17.5,
+        "maxY": 13.5,
+        "width": 23.0,
+        "height": 19.0
+      },
+      "pins": [
+        {
+          "id": "d4782c1705334a93abd835d347b1d3fc",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 12.0,
+          "y": 13.5,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "27e123f50caf45ff9502a69f79a828c6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口1",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "12b03f3e2d80474db16b1ba7575d9804",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "a2c3c2c45396469cbf96282b17eefacb",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 13.5,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "30765e93940d4457b671fd4a17e14e5c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口2",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "1ad1c55da8f84ce1825cd7b7b456ac53",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "53df11c4ec304dcbb2d68d905fb03360",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -16.52,
+        "minY": -20.0,
+        "width": 859.04,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -13.5,
+        "minY": -17.5,
+        "maxX": 5.5,
+        "maxY": 5.5,
+        "width": 19.0,
+        "height": 23.0
+      },
+      "pins": [
+        {
+          "id": "1ddfcafb2aeb4c3ba03bb1330efa2a3f",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -13.5,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "27e123f50caf45ff9502a69f79a828c6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口1",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6677fe0f8eb74174846ddc33c00279d3",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "c43776cdd2d04f89937883f8bd8e80b7",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -13.5,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "30765e93940d4457b671fd4a17e14e5c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口2",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "b0cd5d390ad34bdfa0c587877257b176",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fc3b8c22788e4129b9fd4967fda422d0",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -16.52,
+        "width": 1040.0,
+        "height": 859.04
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.5,
+        "minY": -13.5,
+        "maxX": 17.5,
+        "maxY": 5.5,
+        "width": 23.0,
+        "height": 19.0
+      },
+      "pins": [
+        {
+          "id": "0b2a4db8cfda4447b765df6957aa9754",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -13.5,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "27e123f50caf45ff9502a69f79a828c6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口1",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "ff0170f0923049b79951e6a646b21add",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "9e49bf13953044138a047878cdaad49d",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 12.0,
+          "y": -13.5,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "30765e93940d4457b671fd4a17e14e5c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口2",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c653c52083104064a09cd6aa966e8c47",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3e84d5b1589041f49396a62920e182ac",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -16.52,
+        "minY": -20.0,
+        "width": 859.04,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.5,
+        "minY": -17.5,
+        "maxX": 13.5,
+        "maxY": 5.5,
+        "width": 19.0,
+        "height": 23.0
+      },
+      "pins": [
+        {
+          "id": "2245ad2a17d54763a9010dd3ce2fcb47",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 13.5,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "27e123f50caf45ff9502a69f79a828c6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口1",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "9a07cd4e8c4a40ce907dd274137d0163",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "5c8952abfce4446c847a02679b36ada7",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 13.5,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "30765e93940d4457b671fd4a17e14e5c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.Fiber_TX_2",
+              "class": "TerminalPin",
+              "description": "发送口2",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8b86e6a1fcfa43e4bafb08d71a9a2998",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

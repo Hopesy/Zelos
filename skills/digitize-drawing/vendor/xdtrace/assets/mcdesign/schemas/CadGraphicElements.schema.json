@@ -1,0 +1,734 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CadGraphicElements.schema.json",
+  "title": "CAD graphic elements",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "graphicElementProfile",
+    "coordinateSystem",
+    "graphicElements"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "2.0"
+    },
+    "graphicElementProfile": {
+      "type": "string"
+    },
+    "coordinateSystem": {
+      "$ref": "#/$defs/coordinateSystem"
+    },
+    "graphicElements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/graphicElement"
+      }
+    },
+    "requiredCapabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "extensions": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "graphicDefinitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/graphicDefinition"
+      }
+    }
+  },
+  "$defs": {
+    "coordinateSystem": {
+      "type": "object",
+      "required": [
+        "unit",
+        "axis"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "enum": [
+            "mm",
+            "drawingUnit"
+          ]
+        },
+        "axis": {
+          "type": "object",
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "type": "string",
+              "const": "right"
+            },
+            "y": {
+              "type": "string",
+              "const": "up"
+            }
+          },
+          "additionalProperties": false
+        },
+        "scaleStatus": {
+          "type": "string",
+          "enum": [
+            "Calibrated",
+            "Uncalibrated"
+          ]
+        },
+        "millimetersPerUnit": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "calibrationEvidence": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "unit": {
+                "const": "drawingUnit"
+              }
+            },
+            "required": [
+              "unit"
+            ]
+          },
+          "then": {
+            "required": [
+              "scaleStatus"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "scaleStatus": {
+                      "const": "Calibrated"
+                    }
+                  },
+                  "required": [
+                    "scaleStatus"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "millimetersPerUnit",
+                    "calibrationEvidence"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "millimetersPerUnit"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "unit": {
+                "const": "mm"
+              }
+            },
+            "required": [
+              "unit"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scaleStatus": {
+                "const": "Calibrated"
+              },
+              "millimetersPerUnit": {
+                "const": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "point": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "graphicElement": {
+      "type": "object",
+      "required": [
+        "elementId",
+        "elementType"
+      ],
+      "properties": {
+        "elementId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "elementType": {
+          "type": "string",
+          "enum": [
+            "Line",
+            "PolyLine",
+            "Circle",
+            "Arc",
+            "Ellipse",
+            "Text",
+            "PropertyText",
+            "BlockReference"
+          ]
+        },
+        "layerName": {
+          "type": "string"
+        },
+        "coordinate": {
+          "$ref": "#/$defs/point"
+        },
+        "startPoint": {
+          "$ref": "#/$defs/point"
+        },
+        "endPoint": {
+          "$ref": "#/$defs/point"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "startAngle": {
+          "type": "number"
+        },
+        "endAngle": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "content": {
+          "type": "string"
+        },
+        "rotationDegrees": {
+          "type": "number"
+        },
+        "transform": {
+          "$ref": "#/$defs/affineMatrix"
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "definitionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "bulges": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "startWidths": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "endWidths": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "radiusX": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "radiusY": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sweepDegrees": {
+          "type": "number"
+        },
+        "propertyName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceRefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "handle": {
+                "type": "string",
+                "minLength": 1
+              },
+              "assetRef": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [],
+            "additionalProperties": true
+          }
+        },
+        "extensions": {
+          "type": "object"
+        },
+        "fillMode": {
+          "type": "string",
+          "enum": [
+            "None",
+            "Solid"
+          ]
+        },
+        "textLayout": {
+          "type": "string",
+          "enum": [
+            "SingleLine",
+            "Multiline"
+          ]
+        },
+        "columnWidth": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "attachmentPoint": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        "lineSpacingFactor": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 4
+        },
+        "lineSpacingStyle": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "Line"
+              }
+            },
+            "required": [
+              "elementType"
+            ]
+          },
+          "then": {
+            "required": [
+              "startPoint",
+              "endPoint"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "PolyLine"
+              }
+            },
+            "required": [
+              "elementType"
+            ]
+          },
+          "then": {
+            "required": [
+              "points",
+              "closed"
+            ],
+            "properties": {
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "Circle"
+              }
+            },
+            "required": [
+              "elementType"
+            ]
+          },
+          "then": {
+            "required": [
+              "coordinate",
+              "radius"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "Arc"
+              }
+            },
+            "required": [
+              "elementType"
+            ]
+          },
+          "then": {
+            "required": [
+              "coordinate",
+              "radius",
+              "startAngle",
+              "endAngle"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "Ellipse"
+              }
+            },
+            "required": [
+              "elementType"
+            ]
+          },
+          "then": {
+            "required": [
+              "coordinate",
+              "radiusX",
+              "radiusY",
+              "rotationDegrees"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "Text"
+              }
+            },
+            "required": [
+              "elementType"
+            ]
+          },
+          "then": {
+            "required": [
+              "coordinate",
+              "height",
+              "content"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "PropertyText"
+              }
+            },
+            "required": [
+              "elementType"
+            ]
+          },
+          "then": {
+            "required": [
+              "coordinate",
+              "height",
+              "content",
+              "propertyName"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "BlockReference"
+              }
+            },
+            "required": [
+              "elementType"
+            ]
+          },
+          "then": {
+            "required": [
+              "definitionId",
+              "transform"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "startPoint"
+                  ]
+                },
+                {
+                  "required": [
+                    "endPoint"
+                  ]
+                },
+                {
+                  "required": [
+                    "points"
+                  ]
+                },
+                {
+                  "required": [
+                    "radius"
+                  ]
+                },
+                {
+                  "required": [
+                    "radiusX"
+                  ]
+                },
+                {
+                  "required": [
+                    "radiusY"
+                  ]
+                },
+                {
+                  "required": [
+                    "height"
+                  ]
+                },
+                {
+                  "required": [
+                    "content"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "elementType": {
+                "const": "Ellipse"
+              }
+            },
+            "required": [
+              "elementType"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "startAngle"
+                ]
+              },
+              {
+                "required": [
+                  "endAngle"
+                ]
+              },
+              {
+                "required": [
+                  "sweepDegrees"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "startAngle",
+              "endAngle"
+            ]
+          }
+        }
+      ]
+    },
+    "affineMatrix": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 6,
+      "maxItems": 6,
+      "description": "[a,b,c,d,tx,ty]; x=a*u+c*v+tx; y=b*u+d*v+ty; must be invertible."
+    },
+    "style": {
+      "type": "object",
+      "properties": {
+        "colorMode": {
+          "type": "string",
+          "enum": [
+            "Explicit",
+            "ByLayer",
+            "ByBlock"
+          ]
+        },
+        "color": {
+          "type": "string"
+        },
+        "lineTypeMode": {
+          "type": "string",
+          "enum": [
+            "Explicit",
+            "ByLayer",
+            "ByBlock"
+          ]
+        },
+        "lineTypeName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lineWeightMode": {
+          "type": "string",
+          "enum": [
+            "Explicit",
+            "ByLayer",
+            "ByBlock"
+          ]
+        },
+        "lineWeightMm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "lineTypeScale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "textStyleName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fontAssetRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "widthFactor": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "obliqueDegrees": {
+          "type": "number"
+        },
+        "horizontalAlignment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verticalAlignment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "alignmentPoint": {
+          "$ref": "#/$defs/point"
+        },
+        "backward": {
+          "type": "boolean"
+        },
+        "upsideDown": {
+          "type": "boolean"
+        },
+        "colorIndex": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        }
+      },
+      "required": [],
+      "additionalProperties": true
+    },
+    "graphicDefinition": {
+      "type": "object",
+      "properties": {
+        "definitionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "basePoint": {
+          "$ref": "#/$defs/point"
+        },
+        "graphicElements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graphicElement"
+          },
+          "minItems": 1
+        },
+        "extensions": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "definitionId",
+        "name",
+        "basePoint",
+        "graphicElements"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true,
+  "$comment": "MCDESIGN existing-contract amendment proposal 2.0; not a vendor release or evidence of runtime support."
+}

@@ -11,8 +11,9 @@ const docker = args => exec('docker', args, { windowsHide: true, timeout: 300000
 const data = 'zelos-managed-data-' + id, ipc = 'zelos-managed-ipc-' + id, broker = 'zelos-managed-service-' + id, client = 'zelos-managed-client-' + id;
 const app = process.env.VERIFY_APP_IMAGE || 'zelos-app:local', runtime = process.env.SANDBOX_IMAGE || 'zelos-runtime:sandbox-check';
 const token = randomBytes(32).toString('hex');
-const source = ['--mount', `type=bind,source=${resolve('App/server/dist')},target=/app/server/dist,readonly`, '--mount', `type=bind,source=${resolve('App/server/test')},target=/app/server/test,readonly`];
+const source = ['--mount', `type=bind,source=${resolve('apps/server/dist')},target=/app/server/dist,readonly`, '--mount', `type=bind,source=${resolve('apps/server/test')},target=/app/server/test,readonly`];
 const env = ['-e', 'NODE_ENV=test', '-e', 'ZELOS_SANDBOX_BROKER_MODE=all', '-e', 'ZELOS_SANDBOX_BROKER_SOCKET=/ipc/execution.sock', '-e', `ZELOS_SANDBOX_BROKER_TOKEN=${token}`];
+if(process.env.ZELOS_SKILL_IMAGES)env.push('-e','ZELOS_SKILL_IMAGES='+process.env.ZELOS_SKILL_IMAGES);
 if (process.env.ZELOS_SANDBOX_RUNTIME) env.push('-e', `ZELOS_SANDBOX_RUNTIME=${process.env.ZELOS_SANDBOX_RUNTIME}`);
 let namespace;
 try {
@@ -39,7 +40,7 @@ try {
   const result = await docker(['run', '--rm', '--name', client, '--label', label, '--network', 'none', '--user', '1000:1000', '--no-healthcheck', ...env, ...source,
     '-e', 'DATA_DIR=/qa', '-e', 'ZELOS_SANDBOX_BROKER_MODE=all', '-e', `SANDBOX_IMAGE=${runtime}`, '-e', 'DOCKER_HOST=unix:///missing-docker.sock',
     '--mount', `type=volume,source=${data},target=/qa`, '--mount', `type=volume,source=${ipc},target=/ipc,readonly`,
-    '--entrypoint', 'node', app, '--test', '--test-concurrency=1', 'test/execution-data-audit.test.mjs', 'test/sandbox-broker-health.test.mjs', 'test/managed-execution.verify.mjs']);
+    '--entrypoint', 'node', app, '--test', '--test-concurrency=1', ...(process.env.ZELOS_VERIFY_SKILL_RUNTIME==='1'?['test/skill-runtime.verify.mjs']:['test/execution-data-audit.test.mjs', 'test/sandbox-broker-health.test.mjs', 'test/managed-execution.verify.mjs'])]);
   process.stdout.write(result.stdout); process.stderr.write(result.stderr);
 } catch (error) { process.stderr.write(((error.stdout || '') + (error.stderr || '') + error.message + '\n').replaceAll(token, '[test-token]')); process.exitCode = 1; }
 finally {

@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4.38 -20 227.76 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="109" data-variant-id="736"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="109" data-variant-id="736" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 219,0 219,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="7.8125" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="7.8125" data-cad-lineweight-mm="0.25">
+<circle cx="218.875" cy="687.5" r="0" data-entity-id="64966" />
+<circle cx="162.625" cy="890.625" r="9.375" data-entity-id="64967" />
+<path d="M125.125,500  A62.5,62.5 0 0,1 125.125,625 " data-entity-id="64968" />
+<path d="M125.125,625  A62.5,62.5 0 0,1 125.125,750 " data-entity-id="64969" />
+<path d="M125.125,750  A62.5,62.5 0 0,1 125.125,875 " data-entity-id="64970" />
+<path d="M125.125,375  A62.5,62.5 0 0,1 125.125,500 " data-entity-id="64971" />
+<path d="M125.125,250  A62.5,62.5 0 0,1 125.125,375 " data-entity-id="64972" />
+<path d="M125.125,125  A62.5,62.5 0 0,1 125.125,250 " data-entity-id="64973" />
+<polyline points="125.125,875 0.0714290000000091,875.214284" data-entity-id="64974" />
+<polyline points="125.125,625 0.0714290000000091,625.071428" data-entity-id="64975" />
+<polyline points="125.125,375 0.0714290000000091,374.928572" data-entity-id="64976" />
+<polyline points="125.125,125 0.0714290000000091,124.785716" data-entity-id="64977" />
+<polyline points="125.125,1000 125.125,0 " data-entity-id="64978" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="7.8125" data-cad-lineweight-mm="0.25">
+<polygon points="163.442,881.286 162.625,881.25 161.808,881.286 160.997,881.392 160.199,881.569 159.419,881.815 158.663,882.128 157.938,882.506 157.248,882.945 156.599,883.443 155.996,883.996 155.443,884.599 154.945,885.248 154.506,885.938 154.128,886.663 153.815,887.419 153.569,888.199 153.392,888.997 153.286,889.808 153.25,890.625 153.286,891.442 153.392,892.253 153.569,893.051 153.815,893.831 154.128,894.587 154.506,895.312 154.945,896.002 155.443,896.651 155.996,897.254 156.599,897.807 157.248,898.305 157.937,898.744 158.663,899.122 159.419,899.435 160.199,899.681 160.997,899.858 161.808,899.964 162.625,900 163.442,899.964 164.253,899.858 165.051,899.681 165.831,899.435 166.587,899.122 167.312,898.744 168.002,898.305 168.651,897.807 169.254,897.254 169.807,896.651 170.305,896.002 170.744,895.312 171.122,894.587 171.435,893.831 171.681,893.051 171.858,892.253 171.964,891.442 172,890.625 171.964,889.808 171.858,888.997 171.681,888.199 171.435,887.419 171.122,886.663 170.744,885.937 170.305,885.248 169.807,884.599 169.254,883.996 168.651,883.443 168.002,882.945 167.312,882.506 166.587,882.128 165.831,881.815 165.051,881.569 164.253,881.392 " data-entity-id="64979" />
+</g>
+<g data-pin-nodes="true" transform="matrix(31.267857 0 0 31.267857 125.142857 500)"><g data-pin-id="23394" data-pin-x="-4" data-pin-y="12" visibility="hidden"><circle cx="-4" cy="12" r="0" /></g><g data-pin-id="23395" data-pin-x="-4" data-pin-y="4" visibility="hidden"><circle cx="-4" cy="4" r="0" /></g><g data-pin-id="23396" data-pin-x="-4" data-pin-y="-4" visibility="hidden"><circle cx="-4" cy="-4" r="0" /></g><g data-pin-id="23397" data-pin-x="-4" data-pin-y="-12" visibility="hidden"><circle cx="-4" cy="-12" r="0" /></g></g></g></svg>

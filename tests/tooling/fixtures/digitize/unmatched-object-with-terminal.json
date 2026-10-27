@@ -1,0 +1,151 @@
+{
+  "schemaVersion": "2.0",
+  "packageType": "CadDrawingRecognitionResult",
+  "graphicElementProfile": "SGCC-CircuitGraphic-20260527-Ch7+McDesign-2D-2.0-draft",
+  "source": {
+    "fileName": "example.dxf",
+    "format": "DXF"
+  },
+  "coordinateSystem": {
+    "unit": "mm",
+    "axis": {
+      "x": "right",
+      "y": "up"
+    }
+  },
+  "pages": [
+    {
+      "pageId": "P1",
+      "pageName": "Page 1"
+    }
+  ],
+  "requiredCapabilities": [
+    "UnmatchedObjects",
+    "InstanceTerminals",
+    "TypedWireEndpoints"
+  ],
+  "packaging": "Inline",
+  "graphicElements": [
+    {
+      "elementId": "GE-BODY",
+      "pageId": "P1",
+      "elementType": "Circle",
+      "coordinate": {
+        "x": 10,
+        "y": 10
+      },
+      "radius": 2
+    },
+    {
+      "elementId": "GE-WIRE",
+      "pageId": "P1",
+      "elementType": "Line",
+      "startPoint": {
+        "x": 0,
+        "y": 10
+      },
+      "endPoint": {
+        "x": 8,
+        "y": 10
+      }
+    }
+  ],
+  "objects": [
+    {
+      "objectId": "OBJ-U",
+      "pageId": "P1",
+      "objectType": "Unclassified",
+      "symbolBindingMode": "Unmatched",
+      "recognitionStatus": "Unrecognized",
+      "placement": {
+        "origin": {
+          "x": 10,
+          "y": 10
+        }
+      },
+      "bounds": {
+        "min": {
+          "x": 8,
+          "y": 8
+        },
+        "max": {
+          "x": 12,
+          "y": 12
+        }
+      },
+      "graphicElementRefs": [
+        "GE-BODY"
+      ],
+      "internalConnectivityStatus": "Unknown",
+      "terminals": [
+        {
+          "terminalId": "T-left",
+          "position": {
+            "x": 8,
+            "y": 10
+          },
+          "status": "Confirmed",
+          "basis": "Observed",
+          "evidence": {
+            "note": "Visible source line ends on the object boundary.",
+            "graphicElementRefs": [
+              "GE-BODY",
+              "GE-WIRE"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "wires": [
+    {
+      "wireId": "W1",
+      "pageId": "P1",
+      "path": [
+        {
+          "x": 0,
+          "y": 10
+        },
+        {
+          "x": 8,
+          "y": 10
+        }
+      ],
+      "graphicElementRefs": [
+        "GE-WIRE"
+      ],
+      "from": {
+        "kind": "Open",
+        "position": {
+          "x": 0,
+          "y": 10
+        },
+        "reason": "Source open end."
+      },
+      "to": {
+        "kind": "Terminal",
+        "objectId": "OBJ-U",
+        "terminalId": "T-left"
+      }
+    }
+  ],
+  "texts": [],
+  "issues": [],
+  "validationSettings": {
+    "positionTolerance": 1e-06
+  },
+  "importPolicy": {
+    "geometry": "PreserveSource",
+    "unmatchedObjects": "Preserve",
+    "unownedGraphics": "Preserve",
+    "embeddedSymbols": "ProjectLocal",
+    "unsupportedRequiredCapability": "Block"
+  },
+  "completeness": {
+    "geometry": "Complete",
+    "symbolMatching": "Partial",
+    "connections": "Partial",
+    "resources": "Complete",
+    "nativeVerification": "NotEvaluated"
+  }
+}

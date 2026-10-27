@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -14.86 1040 772.72" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="74" data-variant-id="553"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="74" data-variant-id="553" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 743)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,743 0,743 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="23.21875" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="23.21875" data-cad-lineweight-mm="0.25">
+<polyline points="999.070632,-0.123605999999995 999.203,185.75 767.016,603.688" data-entity-id="52568" />
+<polyline points="999.203,557.25 999.070632,743.123606" data-entity-id="52569" />
+<polyline points="767.016,371.5 883.109,371.5 " data-entity-id="52570" />
+<polyline points="697.359,371.5 581.266,371.5 " data-entity-id="52571" />
+<polyline points="441.953,510.812 534.828,232.188 " data-entity-id="52572" />
+<polyline points="558.047,301.844 534.828,232.188 " data-entity-id="52573" />
+<polyline points="256.203,371.5 325.859,371.5 372.297,301.844 418.734,371.5 488.391,371.5 " data-entity-id="52574" />
+<polyline points="186.547,464.375 93.6719,464.375 93.6719,278.625 0.796875,278.625 " data-entity-id="52575" />
+<polyline points="163.328,371.5 93.6719,371.5 " data-entity-id="52576" />
+<polyline points="592.875,406.328 569.656,336.672 " data-entity-id="52577" />
+<polyline points="627.703,510.812 604.484,441.156 " data-entity-id="52578" />
+<polyline points="395.095,631.987 410.575,647.466 410.575,554.591 " data-entity-id="e13213e3120b4c95a19ad39c950705d9" />
+<polyline points="395.095,554.591 426.054,554.591 " data-entity-id="e13213e3120b4c95a19ad39c950705d9" />
+<polyline points="597.683,631.133 613.162,646.612 644.12,646.612 659.6,631.133 659.6,615.654 644.12,600.175 613.162,600.175 597.683,584.695 597.683,553.737 659.6,553.737 " data-entity-id="6521794264b44b61abc07564a9dfca35" />
+</g>
+<g data-pin-nodes="true" transform="matrix(92.9059015 0 0 92.9059015 999.070632 371.5)"><g data-pin-id="609042823cb847c39e42894dcb24cbd1" data-pin-x="0" data-pin-y="4" visibility="hidden"><circle cx="0" cy="4" r="0" /></g><g data-pin-id="ea3969525b18482087bdb528783963a2" data-pin-x="0" data-pin-y="-4" visibility="hidden"><circle cx="0" cy="-4" r="0" /></g></g></g></svg>

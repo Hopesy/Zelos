@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-31.25 -31.272727 1062.5 750.545455" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="4" data-variant-id="26"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="4" data-variant-id="26" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 688)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,688 0,688 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="62.5" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="62.5" data-cad-lineweight-mm="0.25">
+<circle cx="500" cy="500.25" r="187.5" data-entity-id="2787" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="62.5" data-cad-lineweight-mm="0.25">
+<polygon points="686.787,516.592 687.5,500.25 686.787,483.908 684.651,467.691 681.111,451.721 676.192,436.121 669.933,421.009 662.38,406.5 653.591,392.704 643.633,379.727 632.583,367.667 620.523,356.617 607.546,346.659 593.75,337.87 579.241,330.317 564.129,324.058 548.529,319.139 532.559,315.599 516.342,313.463 500,312.75 483.658,313.463 467.441,315.599 451.471,319.139 435.871,324.058 420.759,330.317 406.25,337.87 392.454,346.659 379.477,356.617 367.417,367.667 356.367,379.727 346.409,392.704 337.62,406.5 330.067,421.009 323.808,436.121 318.889,451.721 315.349,467.691 313.213,483.908 312.5,500.25 313.213,516.592 315.349,532.809 318.889,548.779 323.808,564.379 330.067,579.491 337.62,594 346.409,607.796 356.367,620.773 367.417,632.833 379.477,643.883 392.454,653.841 406.25,662.63 420.759,670.183 435.871,676.442 451.471,681.361 467.441,684.901 483.658,687.037 500,687.75 516.342,687.037 532.559,684.901 548.529,681.361 564.129,676.442 579.241,670.183 593.75,662.63 607.546,653.841 620.523,643.883 632.583,632.833 643.633,620.773 653.591,607.796 662.38,594 669.933,579.491 676.192,564.379 681.111,548.779 684.651,532.809 " data-entity-id="2788" />
+</g>
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="62.5" data-cad-lineweight-mm="0.25">
+<polyline points="-0.181818000000021,500.363636 312.5,500.25" data-entity-id="2789" />
+<polyline points="500,0.181818000000021 500,312.75" data-entity-id="2790" />
+<polyline points="1000.181818,500.363636 687.5,500.25" data-entity-id="2791" />
+</g>
+<g data-pin-nodes="true" transform="matrix(250.090909 0 0 250.090909 500 500.363636)"><g data-pin-id="2953" data-pin-x="-2" data-pin-y="0" visibility="hidden"><circle cx="-2" cy="0" r="0" /></g><g data-pin-id="2954" data-pin-x="0" data-pin-y="-2" visibility="hidden"><circle cx="0" cy="-2" r="0" /></g><g data-pin-id="2955" data-pin-x="2" data-pin-y="0" visibility="hidden"><circle cx="2" cy="0" r="0" /></g></g></g></svg>

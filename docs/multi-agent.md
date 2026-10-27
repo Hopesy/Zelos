@@ -97,7 +97,7 @@ flowchart TB
 
 Zelos 额外保留一个协调执行槽，由项目主任务和常驻助手共享，防止所有工作槽被子任务占满后主任务无法回答问题。它不是每个项目各自额外获得一个槽。顺序派发还会等待同批更早的活动项完成。
 
-`AGENT_CONCURRENCY` 默认 4，支持 1～8：直接启动后端时配置后端环境（参见 `App/server/.env.example`），Docker Compose 部署由 Compose 的 `environment.AGENT_CONCURRENCY` 传入。更新已存在容器的环境后重新创建容器，使配置生效。默认配置支持同一父任务并行运行 4 个子任务，后续图纸自动接续；配置较小的全局并发数时按该值调度，超过 4 的全局槽可供其他任务使用。请在活动任务结束后切换，服务重启时会保留执行中断状态。
+`AGENT_CONCURRENCY` 默认 4，支持 1～8：直接启动后端时配置后端环境（参见 `apps/server/.env.example`），Docker Compose 部署由 Compose 的 `environment.AGENT_CONCURRENCY` 传入。更新已存在容器的环境后重新创建容器，使配置生效。默认配置支持同一父任务并行运行 4 个子任务，后续图纸自动接续；配置较小的全局并发数时按该值调度，超过 4 的全局槽可供其他任务使用。请在活动任务结束后切换，服务重启时会保留执行中断状态。
 
 双模式接入后，XDTerminal 的项目模式需明确“同时处理几个项目请求”，不在客户端再把每张图重新提交一次，也不把客户端并发数乘作服务端子任务配额。
 
@@ -341,12 +341,12 @@ Zelos 项目 artifacts 包含主任务及当前有效、已完成直属子任务
 
 | 入口 | 职责 |
 | --- | --- |
-| [tasks.ts](../App/server/src/tasks.ts) | 派发、队列、并发、父子状态与取消 |
-| [agent-subtasks.ts](../App/server/src/agent-subtasks.ts) | spawn/wait/send/ack 工具参数和说明 |
-| [agent-coordination.ts](../App/server/src/agent-coordination.ts) | 持久消息、唤醒、终态通知与补偿 |
-| [agent-inputs.ts](../App/server/src/agent-inputs.ts) / [agent-checkpoint.ts](../App/server/src/agent-checkpoint.ts) | 投递与上下文事实恢复 |
-| [subtask-workspace.ts](../App/server/src/subtask-workspace.ts) / [task-attempts.ts](../App/server/src/task-attempts.ts) | 输入快照、租约与恢复 |
-| [a2a-contract.ts](../App/server/src/a2a-contract.ts) / [a2a-service.ts](../App/server/src/a2a-service.ts) / [a2a-api.ts](../App/server/src/a2a-api.ts) | 外部合同、主子任务投影、Schema 和文件访问 |
-| [协作测试](../App/server/test/agent-coordination.test.mjs) / [合同测试](../App/server/test/agent-coordination-contract.test.mjs) | 已有定向行为证据；本轮未重跑 |
+| [tasks.ts](../apps/server/src/tasks.ts) | 派发、队列、并发、父子状态与取消 |
+| [agent-subtasks.ts](../apps/server/src/agent-subtasks.ts) | spawn/wait/send/ack 工具参数和说明 |
+| [agent-coordination.ts](../apps/server/src/agent-coordination.ts) | 持久消息、唤醒、终态通知与补偿 |
+| [agent-inputs.ts](../apps/server/src/agent-inputs.ts) / [agent-checkpoint.ts](../apps/server/src/agent-checkpoint.ts) | 投递与上下文事实恢复 |
+| [subtask-workspace.ts](../apps/server/src/subtask-workspace.ts) / [task-attempts.ts](../apps/server/src/task-attempts.ts) | 输入快照、租约与恢复 |
+| [a2a-contract.ts](../apps/server/src/a2a-contract.ts) / [a2a-service.ts](../apps/server/src/a2a-service.ts) / [a2a-api.ts](../apps/server/src/a2a-api.ts) | 外部合同、主子任务投影、Schema 和文件访问 |
+| [协作测试](../apps/server/test/agent-coordination.test.mjs) / [合同测试](../apps/server/test/agent-coordination-contract.test.mjs) | 已有定向行为证据；本轮未重跑 |
 
 Codex/Claude 的参考结论与版本边界保留在 [architecture.md](architecture.md)；展示行为见 [interface.md](interface.md)。本方案采用独立子上下文、持久消息和宿主回执，不复制其他工具的完整父历史或仅靠内存邮箱保证交付。

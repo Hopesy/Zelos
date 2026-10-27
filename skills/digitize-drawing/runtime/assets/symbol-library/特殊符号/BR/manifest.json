@@ -1,0 +1,757 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "8",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "特殊符号",
+    "version": "1.0"
+  },
+  "name": "BR",
+  "description": "跳线",
+  "symbolType": {
+    "code": "ConnectionSymbol",
+    "displayName": "连接符号"
+  },
+  "componentType": {
+    "code": null,
+    "displayName": null
+  },
+  "category": "Connector.IsolatingTerminal_3",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "48",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -31.25,
+        "minY": -31.25,
+        "width": 1062.5,
+        "height": 1062.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -2.0,
+        "maxX": 2.0,
+        "maxY": 2.0,
+        "width": 4.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "2833",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0ca8c840ca14a098a5c5ca3be259854",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常闭",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2834",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0462b2fe58044fbb73ef55c3b171436",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "公共端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2835",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [
+            4,
+            2
+          ],
+          "logicalPinMappings": [
+            {
+              "id": "25b88deff1314f549be3376aaea46e33",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常开",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2836",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "49",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -31.25,
+        "minY": -31.25,
+        "width": 1062.5,
+        "height": 1062.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -2.0,
+        "maxX": 2.0,
+        "maxY": 2.0,
+        "width": 4.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "2837",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0ca8c840ca14a098a5c5ca3be259854",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常闭",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2838",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0462b2fe58044fbb73ef55c3b171436",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "公共端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2839",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [
+            4,
+            2
+          ],
+          "logicalPinMappings": [
+            {
+              "id": "25b88deff1314f549be3376aaea46e33",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常开",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2840",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "50",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -31.25,
+        "minY": -31.25,
+        "width": 1062.5,
+        "height": 1062.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -2.0,
+        "maxX": 2.0,
+        "maxY": 2.0,
+        "width": 4.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "2841",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0ca8c840ca14a098a5c5ca3be259854",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常闭",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2842",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0462b2fe58044fbb73ef55c3b171436",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "公共端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2843",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [
+            4,
+            2
+          ],
+          "logicalPinMappings": [
+            {
+              "id": "25b88deff1314f549be3376aaea46e33",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常开",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2844",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "51",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -31.25,
+        "minY": -31.25,
+        "width": 1062.5,
+        "height": 1062.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -2.0,
+        "maxX": 2.0,
+        "maxY": 2.0,
+        "width": 4.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "2845",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0ca8c840ca14a098a5c5ca3be259854",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常闭",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2846",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0462b2fe58044fbb73ef55c3b171436",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "公共端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2847",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [
+            4,
+            2
+          ],
+          "logicalPinMappings": [
+            {
+              "id": "25b88deff1314f549be3376aaea46e33",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常开",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2848",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "56",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -31.25,
+        "minY": -31.25,
+        "width": 1062.5,
+        "height": 1062.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -2.0,
+        "maxX": 2.0,
+        "maxY": 2.0,
+        "width": 4.0,
+        "height": 4.0
+      },
+      "pins": [
+        {
+          "id": "2849",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0ca8c840ca14a098a5c5ca3be259854",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常闭",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2850",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0462b2fe58044fbb73ef55c3b171436",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "公共端",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2851",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "25b88deff1314f549be3376aaea46e33",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Connector.IsolatingTerminal_3",
+              "class": "TerminalPin",
+              "description": "常开",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2852",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

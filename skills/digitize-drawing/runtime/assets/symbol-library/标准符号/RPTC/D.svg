@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -13.24 1040 688.48" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="93" data-variant-id="647"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="93" data-variant-id="647" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 662)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,662 0,662 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="20.833333" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="20.833333" data-cad-lineweight-mm="0.25">
+<polyline points="750,428.782 750,262.115 250,262.115 250,428.782 750,428.782 " data-entity-id="68581" />
+<polyline points="1000.152227,345.457372 750,345.449" data-entity-id="68582" />
+<polyline points="250,345.449 -0.152227000000039,345.457372" data-entity-id="68583" />
+<polyline points="750,512.115 666.667,512.115 250,95.4486 " data-entity-id="68584" />
+<polyline points="750,43.3652 562.5,43.3652 " data-entity-id="68585" />
+<polyline points="750,43.3652 666.667,85.0319 " data-entity-id="68586" />
+<polyline points="750,43.3652 667.432,0.201426 " data-entity-id="68587" />
+<polyline points="750,168.365 562.5,168.365 " data-entity-id="68588" />
+<polyline points="750,168.365 666.667,210.032 " data-entity-id="68589" />
+<polyline points="750,168.365 667.432,125.201 " data-entity-id="68590" />
+<polyline points="687.267,608.465 720.6,608.465 " data-entity-id="68591" />
+<path d="M703.917,661.799  A53.3333,45 90 1,1 703.917,661.799 " data-entity-id="68592" />
+</g>
+<g data-pin-nodes="true" transform="matrix(83.3587045 0 0 83.3587045 500 345.457372)"><g data-pin-id="24606" data-pin-x="6" data-pin-y="0" visibility="hidden"><circle cx="6" cy="0" r="0" /></g><g data-pin-id="24607" data-pin-x="-6" data-pin-y="0" visibility="hidden"><circle cx="-6" cy="0" r="0" /></g></g></g></svg>

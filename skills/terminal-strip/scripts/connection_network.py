@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from copy import deepcopy
 from pathlib import Path
-import re
 from typing import Any, Iterable, Mapping, MutableMapping, Sequence
 
+from conductor_labels import validate_conductor_labels
 from terminal_common import (
     ContractError,
     load_json,
@@ -18,20 +18,6 @@ from terminal_common import (
 
 POINT_TOLERANCE = 0.003
 TAP_ROUTE_TOLERANCE = 0.006
-
-
-def validate_conductor_labels(network: Mapping[str, Any]) -> list[dict[str, str]]:
-    """Reject generated row identifiers accidentally exported as visible core labels."""
-    errors: list[dict[str, str]] = []
-    for index, conductor in enumerate(network.get("conductors", [])):
-        value = str(conductor.get("label", {}).get("value") or "").strip()
-        if re.fullmatch(r"p\d+-r\d+-row-\d+", value):
-            errors.append(validation_issue(
-                "CONDUCTOR_LABEL_INTERNAL_ID",
-                f"/connection_network/conductors/{index}/label",
-                "芯号包含内部行 ID；请读取分支处的可见芯号，未读清时保留空值与复核项",
-            ))
-    return errors
 
 
 def validation_issue(code: str, target_path: str, message: str) -> dict[str, str]:

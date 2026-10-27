@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -15.56 1040 809.12" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="03f2f8b9a031479c8b528fda48853b7e" data-variant-id="b7435226ead04b80926206b4a8de6891"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="03f2f8b9a031479c8b528fda48853b7e" data-variant-id="b7435226ead04b80926206b4a8de6891" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 778)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,778 0,778 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="13.888889" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="13.888889" data-cad-lineweight-mm="0.25">
+<polyline points="111.111,0.111111 888.889,0.111111 888.889,777.889 111.111,777.889 111.111,0.111111 " />
+<polyline points="888.889,166.778 1000.0714325,166.777774" data-entity-id="215a1828f4f2402db7fc0c4730d48412" />
+<polyline points="1000.0714325,611.285714 888.889,611.222" data-entity-id="4c82ec3018e843e48f149d9cec422caf" />
+<polyline points="-0.0714325000000713,166.777774 111.111,166.778" data-entity-id="37f3f22d427d41f78807b853474510d5" />
+<polyline points="-0.0714325000000713,611.285714 111.111,611.222" data-entity-id="19d0d36aa42e481ba8fa56eeb808a297" />
+<polyline points="888.889,777.889 111.111,0.111111 " data-entity-id="3aeaa75e33284e2faf14e77688b172a9" />
+<polyline points="277.778,666.778 333.333,666.778 " data-entity-id="c2fbf41afefc41b59519673f69c59c4b" />
+<polyline points="305.556,666.778 305.556,500.111 " data-entity-id="c2fbf41afefc41b59519673f69c59c4b" />
+<polyline points="277.778,500.111 333.333,500.111 " data-entity-id="c2fbf41afefc41b59519673f69c59c4b" />
+</g>
+<g data-pin-nodes="true" transform="matrix(55.5634925 0 0 55.5634925 500 611.285714)"><g data-pin-id="7a9ef5a076304c47888262e1e13d55d9" data-pin-x="9" data-pin-y="-8" visibility="hidden"><circle cx="9" cy="-8" r="0" /></g><g data-pin-id="932df63de838480fa77bb5834840f797" data-pin-x="-9" data-pin-y="-8" visibility="hidden"><circle cx="-9" cy="-8" r="0" /></g><g data-pin-id="2986cdb01dd74e9ca9ecd53f12a4d0c9" data-pin-x="9" data-pin-y="0" visibility="hidden"><circle cx="9" cy="0" r="0" /></g><g data-pin-id="d53bf87db08e4e05b86213af7a084f06" data-pin-x="-9" data-pin-y="0" visibility="hidden"><circle cx="-9" cy="0" r="0" /></g></g></g></svg>

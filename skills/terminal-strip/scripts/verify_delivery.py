@@ -20,7 +20,8 @@ from prepare_pages import sha256_file
 from terminal_common import ContractError, load_json, write_json, bbox_to_pixels
 from runtime_support import filesystem_path
 from quality_audit import verify_quality_audit
-from connection_network import validate_conductor_labels
+from conductor_labels import validate_conductor_labels
+from drawing_inventory import verify_inventory
 
 
 REFERENCES = Path(__file__).resolve().parents[1] / 'references'
@@ -33,7 +34,7 @@ REQUIRED = (
 OPTIONAL = (
     'terminal-result.draft.json', 'source-identity.json', 'connection-layout.json',
     'connection-view-manifest.json', 'drawing-identity.json', 'terminal-semantics.json',
-    'run-metrics.json', 'terminal-review.html',
+    'run-metrics.json', 'terminal-review.html', 'drawing-inventory-manifest.json', 'raw/inventory-native-text.json',
     'human-review.json', 'original-terminal-result.json',
 )
 
@@ -117,6 +118,8 @@ def verify_delivery(task_dir: Path, *, source: Path | None = None,
 
     report = {'schema_version': '1.0.0', 'delivery_valid': False,
               'recognition_accuracy_verified': False, 'source_verified': False,
+              'host_receipts_checked': visual_hashes is not None,
+              'host_receipts_status': 'checked' if visual_hashes is not None else 'pending_parent_verification',
               'require_connectivity': require_connectivity, 'errors': errors, 'warnings': warnings}
     for name in REQUIRED:
         try:
@@ -186,6 +189,12 @@ def verify_delivery(task_dir: Path, *, source: Path | None = None,
         report['has_connectivity'] = network is not None
         if require_connectivity:
             check(network is not None, '本次要求接线网络，但 connection_network 缺失')
+            if require_quality_audit:
+                inventory_errors, inventory_warnings, inventory = verify_inventory(
+                    root, manifest, result, report['result_json_sha256'], add, visual_hashes=visual_hashes)
+                errors.extend(inventory_errors)
+                warnings.extend(inventory_warnings)
+                report['drawing_inventory'] = inventory
             if network and network.get('cables'):
                 check(any(edge.get('edge_type') == 'core_branch' for edge in network.get('edges', [])),
                       '完整识别已发现电缆，但缺少端子到芯线的直接连接；请完成引出线追踪后交付')

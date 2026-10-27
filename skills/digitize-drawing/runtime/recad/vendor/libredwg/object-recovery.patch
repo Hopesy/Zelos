@@ -1,0 +1,105 @@
+--- a/include/dwg.h
++++ b/include/dwg.h
+@@ -10765,6 +10765,8 @@
+   BITCODE_TF unknown_bits; // replacing the full object
+   BITCODE_RL num_unknown_rest;
+   BITCODE_TF unknown_rest; // just the rest
++  int xdtrace_decode_error; /* per-object status, never lost on realloc */
++  int xdtrace_quarantined; /* explicitly excluded from plotting */
+ 
+ } Dwg_Object;
+ 
+--- a/src/decode.c
++++ b/src/decode.c
+@@ -5375,8 +5375,10 @@
+     Returns -1 if the dwg->object pool was re-alloced.
+     Returns some DWG_ERR_* otherwise.
+  */
+-int
+-dwg_decode_add_object (Dwg_Data *restrict dwg, Bit_Chain *dat,
++int xdtrace_recover_objects = 0;
++
++static int
++xdtrace_decode_add_object_inner (Dwg_Data *restrict dwg, Bit_Chain *dat,
+                        Bit_Chain *hdl_dat, size_t address)
+ {
+   size_t objpos, restartpos;
+@@ -5861,7 +5863,39 @@
+   /* Reset to previous addresses for return */
+   *dat = abs_dat;
+ 
+-  return realloced ? -1 : error; // re-alloced or not
++  return error ? error : (realloced ? -1 : 0); // preserve errors on realloc
++}
++
++/* Object streams are individually bounded by the object map. Only custom
++ * application records may be quarantined, never structural/native entities,
++ * CRC errors, section failures or critical errors. The original status survives. */
++int
++dwg_decode_add_object (Dwg_Data *restrict dwg, Bit_Chain *dat,
++                       Bit_Chain *hdl_dat, size_t address)
++{
++  BITCODE_BL index = dwg->num_objects;
++  int error = xdtrace_decode_add_object_inner (dwg, dat, hdl_dat, address);
++  if (dwg->num_objects == index + 1) {
++    Dwg_Object *o = &dwg->object[index];
++    o->xdtrace_decode_error = error > 0 ? error : 0;
++    const char *n = o->dxfname ? o->dxfname : "";
++    int opaque = o->fixedtype == DWG_TYPE_UNKNOWN_OBJ
++                 || o->fixedtype == DWG_TYPE_UNKNOWN_ENT;
++    int application = !strncmp(n,"AEC",3) || !strncmp(n,"TCH_",4)
++                 || !strncmp(n,"AED_",4) || !strncmp(n,"CIVIL_",6)
++                 || !strcmp(n,"VLO-VL") || !strcmp(n,"TDBINTERFACERECORD");
++    int leaf = o->fixedtype == DWG_TYPE_HATCH || o->fixedtype == DWG_TYPE_REGION;
++    int saved_action = !strcmp(n,"BLOCKLOOKUPACTION");
++    if (xdtrace_recover_objects && error > 0 && !(error & ~68)
++        && o->handle.value && o->size
++        && ((o->type >= 500 && (opaque || saved_action
++              || (application && o->supertype == DWG_SUPERTYPE_OBJECT)))
++            || (error == DWG_ERR_VALUEOUTOFBOUNDS && leaf))) {
++      o->xdtrace_quarantined = 1;
++      return 0;
++    }
++  }
++  return error;
+ }
+ 
+ /** dwg_decode_unknown
+--- /dev/null
++++ b/bindings/javascript/embind/binding_recovery.cpp
+@@ -0,0 +1,35 @@
++// GPL-3.0-or-later. Bounded object-level recovery; no application execution.
++#include <emscripten/bind.h>
++#include <cstdio>
++#include <string>
++#include "dwg.h"
++#include "dwg_api.h"
++extern "C" { extern int xdtrace_recover_objects; }
++using emscripten::val;
++static std::string hexid(BITCODE_RLL h) { char b[32]; snprintf(b,sizeof(b),"%llX",(unsigned long long)h); return b; }
++static val read_recovery(const std::string &file, bool recover) {
++  auto *d = new Dwg_Data(); xdtrace_recover_objects = recover;
++  int status = dwg_read_file(file.c_str(), d); xdtrace_recover_objects = 0;
++  val issues=val::array(); int original=status;
++  for (BITCODE_BL i=0;i<d->num_objects;i++) {
++    auto &o=d->object[i]; if(!o.xdtrace_decode_error)continue;
++    original |= o.xdtrace_decode_error;
++    val r=val::object(); r.set("index",i);r.set("handle",hexid(o.handle.value));
++    r.set("type",std::string(o.dxfname?o.dxfname:""));r.set("fixedType",(int)o.fixedtype);
++    r.set("entity",o.supertype==DWG_SUPERTYPE_ENTITY);r.set("error",o.xdtrace_decode_error);
++    r.set("quarantined",bool(o.xdtrace_quarantined)); r.set("size",o.size);
++    BITCODE_H owner=NULL;
++    if(o.supertype==DWG_SUPERTYPE_ENTITY && o.tio.entity)owner=o.tio.entity->ownerhandle;
++    if(o.supertype==DWG_SUPERTYPE_OBJECT && o.tio.object)owner=o.tio.object->ownerhandle;
++    r.set("owner",hexid(owner?owner->absolute_ref:0));
++    issues.call<void>("push",r);
++  }
++  for(BITCODE_BL i=0;i<d->num_object_refs;i++) {
++    if(d->object_ref[i])d->object_ref[i]->obj=dwg_resolve_handle(d,d->object_ref[i]->absolute_ref);
++  }
++  d->dirty_refs=0;
++  val result=val::object();result.set("data",reinterpret_cast<uintptr_t>(d));
++  result.set("error",status);result.set("originalError",original);result.set("issues",issues);
++  return result;
++}
++EMSCRIPTEN_BINDINGS(xdtrace_recovery) { emscripten::function("xdtrace_read_file", &read_recovery); }

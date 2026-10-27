@@ -1,0 +1,43 @@
+name: Zelos npm CLI
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified tarball to npm
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  npm-cli:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run cli:npm:pack
+      - run: pnpm run cli:npm:verify
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: zelos-npm-cli
+          path: |
+            release/zelos-cli-*.tgz
+            release/zelos-cli-*.tgz.sha256
+            release/npm-package.json
+            release/npm-verification.json
+          if-no-files-found: error
+      - if: inputs.publish
+        run: pnpm run cli:npm:publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,0 +1,178 @@
+--- a/src/dwg_spec_shared.h
++++ b/src/dwg_spec_shared.h
+@@ -663,7 +663,17 @@
+   SUB_FIELD_BL (mtext, num_reactors, 0);                     \
+   SUB_FIELD_B (mtext, is_xdic_missing, 0);                   \
+   SUB_FIELD_B (mtext, has_ds_data, 0);                       \
+-  SUB_FIELD_BSx (mtext, color.raw, 0);                       \
++  SUB_FIELD_BSx (mtext, color.raw, 0);                      \
++  if (SUB_FIELD_VALUE (mtext, color.raw) & 0x2000)          \
++    { SUB_FIELD_BL (mtext, color.alpha_raw, 0); }           \
++  if (SUB_FIELD_VALUE (mtext, color.raw) & 0x4000)          \
++    { SUB_FIELD_HANDLE (mtext, color.handle, 0, 430); }     \
++  else if (SUB_FIELD_VALUE (mtext, color.raw) & 0x8000)     \
++    { SUB_FIELD_BL (mtext, color.rgb, 420); }               \
++  if ((SUB_FIELD_VALUE (mtext, color.raw) & 0x4100) == 0x4100)\
++    { SUB_FIELD_TV (mtext, color.name, 430); }              \
++  if ((SUB_FIELD_VALUE (mtext, color.raw) & 0x4200) == 0x4200)\
++    { SUB_FIELD_TV (mtext, color.book_name, 430); }         \
+   SUB_FIELD_BD (mtext, ltype_scale, 48);                     \
+   SUB_FIELD_BB (mtext, ltype_flags, 0);                      \
+   SUB_FIELD_BB (mtext, plotstyle_flags, 0);                  \
+@@ -674,7 +684,26 @@
+   SUB_FIELD_B (mtext, has_edge_visualstyle, 0);              \
+   SUB_FIELD_BS (mtext, invisible, 60);                       \
+   SUB_FIELD_RC (mtext, linewt, 370);                         \
+-  SUB_FIELD_HANDLE (mtext, layer, 5, 8);                     \
++  if (SUB_FIELD_VALUE (mtext, entmode) == 0)                \
++    { SUB_FIELD_HANDLE (mtext, ownerhandle, 4, 330); }      \
++  SUB_HANDLE_VECTOR (mtext, reactors, num_reactors, 4, 330);\
++  if (!SUB_FIELD_VALUE (mtext, is_xdic_missing))            \
++    { SUB_FIELD_HANDLE (mtext, xdicobjhandle, 3, 360); }    \
++  SUB_FIELD_HANDLE (mtext, layer, 5, 8);                    \
++  if (SUB_FIELD_VALUE (mtext, ltype_flags) == 3)            \
++    { SUB_FIELD_HANDLE (mtext, ltype, 5, 6); }              \
++  if (SUB_FIELD_VALUE (mtext, material_flags) == 3)         \
++    { SUB_FIELD_HANDLE (mtext, material, 5, 347); }         \
++  if (SUB_FIELD_VALUE (mtext, shadow_flags) == 3)           \
++    { SUB_FIELD_HANDLE (mtext, shadow, 5, 0); }             \
++  if (SUB_FIELD_VALUE (mtext, plotstyle_flags) == 3)        \
++    { SUB_FIELD_HANDLE (mtext, plotstyle, 5, 390); }        \
++  if (SUB_FIELD_VALUE (mtext, has_full_visualstyle))        \
++    { SUB_FIELD_HANDLE (mtext, full_visualstyle, 5, 348); } \
++  if (SUB_FIELD_VALUE (mtext, has_face_visualstyle))        \
++    { SUB_FIELD_HANDLE (mtext, face_visualstyle, 5, 348); } \
++  if (SUB_FIELD_VALUE (mtext, has_edge_visualstyle))        \
++    { SUB_FIELD_HANDLE (mtext, edge_visualstyle, 5, 348); } \
+   \
+   DXF { VALUE_TFF ("Embedded Object", 101); }                \
+   SUB_FIELD_3BD (mtext, ins_pt, 10);                         \
+@@ -700,16 +729,46 @@
+   SUB_FIELD_B (mtext, unknown_b0, 0);                        \
+   SUB_FIELD_BL0 (mtext, bg_fill_flag, 90);                   \
+   if (SUB_FIELD_VALUE (mtext, bg_fill_flag) &                \
+-      (dat->version <= R_2018 ? 1 : 16))                     \
++      (1 | 16))                     \
+     {                                                        \
+-      SUB_FIELD_BL (mtext, bg_fill_scale, 45);               \
++      SUB_FIELD_BD (mtext, bg_fill_scale, 45);               \
+       SUB_FIELD_CMC (mtext, bg_fill_color, 63);              \
+       SUB_FIELD_BL (mtext, bg_fill_trans, 441);              \
+     }                                                        \
+   SUB_FIELD_B (mtext, is_not_annotative, 0);                 \
+-  /* What about the duplicate MTEXT AnnotScaleObject         \
+-     fields here?  */                                        \
+-  FIELD_B (is_really_locked, 0);                             \
++  if (SUB_FIELD_VALUE (mtext, is_not_annotative))           \
++    {                                                       \
++      SUB_FIELD_BS (mtext, class_version, 0);               \
++      SUB_VALUEOUTOFBOUNDS (mtext, class_version, 10)       \
++      SUB_FIELD_B (mtext, default_flag, 70);                \
++      SUB_FIELD_HANDLE (mtext, appid, 5, 0);                \
++      SUB_FIELD_BL (mtext, ignore_attachment, 0);           \
++      SUB_FIELD_3BD (mtext, x_axis_dir, 11);                \
++      SUB_FIELD_3BD (mtext, ins_pt, 10);                    \
++      SUB_FIELD_BD (mtext, rect_width, 40);                 \
++      SUB_FIELD_BD (mtext, rect_height, 41);                \
++      SUB_FIELD_BD (mtext, extents_height, 43);             \
++      SUB_FIELD_BD (mtext, extents_width, 42);              \
++      SUB_FIELD_BS (mtext, column_type, 71);                \
++      SUB_VALUEOUTOFBOUNDS (mtext, column_type, 2)          \
++      if (SUB_FIELD_VALUE (mtext, column_type))             \
++        {                                                   \
++          if (SUB_FIELD_VALUE (mtext, column_type) == 1)    \
++            { SUB_FIELD_BL (mtext, numfragments, 72); }     \
++          else                                              \
++            { SUB_FIELD_BL (mtext, num_column_heights, 72); }\
++          SUB_FIELD_BD (mtext, column_width, 44);           \
++          SUB_FIELD_BD (mtext, gutter, 45);                 \
++          SUB_FIELD_B (mtext, auto_height, 73);             \
++          SUB_FIELD_B (mtext, flow_reversed, 74);           \
++          if (!SUB_FIELD_VALUE (mtext, auto_height)         \
++              && SUB_FIELD_VALUE (mtext, column_type) == 2) \
++            {                                               \
++              SUB_FIELD_VECTOR (mtext, column_heights, BD,  \
++                                num_column_heights, 46);    \
++            }                                               \
++        }                                                   \
++    }                                                       \
+   DXF                                                        \
+   {                                                          \
+     SUB_FIELD_BL (mtext, column_type, 71);                   \
+@@ -736,6 +795,8 @@
+         {                                                    \
+           FIELD_BINARY(annotative_data,                      \
+             FIELD_VALUE (annotative_data_size), 310);        \
++          FIELD_HANDLE (annotative_style, 5, 0);             \
++          FIELD_BS (annotative_flag, 0);                     \
+         }                                                    \
+     }
+ 
+--- a/include/dwg.h
++++ b/include/dwg.h
+@@ -2200,7 +2200,7 @@
+   BITCODE_BD linespace_factor;  /*!< DXF 44. r2000+ */
+   BITCODE_B unknown_b0;         // always 0
+   BITCODE_BL bg_fill_flag;      /*!< DXF 90. r2004+ */
+-  BITCODE_BL bg_fill_scale;     /*!< DXF 45. r2004+ */
++  BITCODE_BD bg_fill_scale;     /*!< DXF 45. r2004+ */
+   BITCODE_CMC bg_fill_color;    /*!< DXF 63. r2004+ */
+   BITCODE_BL bg_fill_trans;     /*!< DXF 441. r2004+. unused */
+   BITCODE_B is_not_annotative;  /*!< r2018+: */
+@@ -2216,6 +2216,9 @@
+   BITCODE_B flow_reversed;      /*!< DXF 74 */
+   BITCODE_BL num_column_heights;/*!< DXF 72 if dynamic and not auto_height */
+   BITCODE_BD *column_heights;   /*!< DXF 46 */
++  BITCODE_H ownerhandle, xdicobjhandle, ltype, material, shadow, plotstyle;
++  BITCODE_H full_visualstyle, face_visualstyle, edge_visualstyle;
++  BITCODE_H *reactors;
+ } Dwg_AcDbMTextObjectEmbedded;
+ 
+ /** \ref Dwg_Entity_ATTRIB
+--- a/src/dynapi.c
++++ b/src/dynapi.c
+@@ -10902,7 +10902,7 @@
+     0,0,0, 0 },
+   { "bg_fill_flag",	"BL", sizeof (BITCODE_BL),  OFF (struct _dwg_AcDbMTextObjectEmbedded, bg_fill_flag),
+     0,0,0, 0 },
+-  { "bg_fill_scale",	"BL", sizeof (BITCODE_BL),  OFF (struct _dwg_AcDbMTextObjectEmbedded, bg_fill_scale),
++  { "bg_fill_scale",	"BD", sizeof (BITCODE_BD),  OFF (struct _dwg_AcDbMTextObjectEmbedded, bg_fill_scale),
+     0,0,0, 0 },
+   { "bg_fill_color",	"CMC", sizeof (BITCODE_CMC),  OFF (struct _dwg_AcDbMTextObjectEmbedded, bg_fill_color),
+     0,0,0, 0 },
+--- a/src/dwg.spec
++++ b/src/dwg.spec
+@@ -342,6 +342,7 @@
+       }
+     }
+ 
++  SINCE (R_2018) { FIELD_HANDLE (style, 5, 0); }
+   SUBCLASS (AcDbAttribute);
+   DXF {
+     FIELD_T (tag, 2);
+@@ -381,7 +382,7 @@
+     // common handles and the instance's STYLE reference are decoded.
+   }
+   COMMON_ENTITY_HANDLE_DATA;
+-  SINCE (R_13b1) {
++  VERSIONS (R_13b1, R_2013) {
+     FIELD_HANDLE (style, 5, 0); // unexpected here in DXF
+   }
+ 
+@@ -552,6 +553,7 @@
+       }
+     }
+ 
++  SINCE (R_2018) { FIELD_HANDLE (style, 5, 0); }
+   SUBCLASS (AcDbAttributeDefinition);
+   DXF {
+     VALUE_RC (0, 280); // 0 = 2010+ (class_version)
+@@ -596,7 +598,7 @@
+   }
+ 
+   COMMON_ENTITY_HANDLE_DATA;
+-  SINCE (R_13b1)
++  VERSIONS (R_13b1, R_2013)
+     FIELD_HANDLE (style, 5, 0);
+ 
+ DWG_ENTITY_END

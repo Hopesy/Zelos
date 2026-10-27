@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10.411471 -20 354.822943 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="d9ac73ef0ba042ed89c47d5857cfa0c2" data-variant-id="f1b237753eb94ccc99d8eef0f067ec7c"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="d9ac73ef0ba042ed89c47d5857cfa0c2" data-variant-id="f1b237753eb94ccc99d8eef0f067ec7c" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 334,0 334,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="20.822943" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="20.822943" data-cad-lineweight-mm="0.25">
+<polyline points="0.333333,250 167,250 167,750 0.333333,750 0.333333,250 " />
+<polyline points="83.291771,999.875312 83.6667,750" data-entity-id="9c552530c7b04c6482ec8aa2236f4cb2" />
+<polyline points="83.6667,250 83.291771,0.124687999999992" data-entity-id="8dc58353a5af45af8ea06ab2b282dad9" />
+<polyline points="167,583.333 333.667,583.333 333.229427,999.875312" data-entity-id="1c828df178e04037ba98c91d42861c0b" />
+<polyline points="167,416.667 333.667,416.667 333.229427,0.124687999999992" data-entity-id="834ca2f17dc84968b9cbbe6eb23ce60b" />
+</g>
+<g data-pin-nodes="true" transform="matrix(83.312552 0 0 83.312552 83.291771 500)"><g data-pin-id="ba6cdf72e5444df591ca1c33b3950bc6" data-pin-x="0" data-pin-y="6" visibility="hidden"><circle cx="0" cy="6" r="0" /></g><g data-pin-id="f43a26412e214b24ab7e9475166d41af" data-pin-x="0" data-pin-y="-6" visibility="hidden"><circle cx="0" cy="-6" r="0" /></g><g data-pin-id="ff54778d61924ecdaf0801d9a8d192e5" data-pin-x="3" data-pin-y="6" visibility="hidden"><circle cx="3" cy="6" r="0" /></g><g data-pin-id="e9534f92b42d4bba881a8b5c8b8a374a" data-pin-x="3" data-pin-y="-6" visibility="hidden"><circle cx="3" cy="-6" r="0" /></g></g></g></svg>

@@ -1,0 +1,758 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "124",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "CT2_2",
+  "description": "电流互感器",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "PCE.CT2_2",
+    "displayName": "PCE.CT2_2"
+  },
+  "category": "PCE.CT2_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "793",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -6.25,
+        "width": 1040.0,
+        "height": 312.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 16.0,
+        "maxY": 2.0,
+        "width": 20.0,
+        "height": 6.0
+      },
+      "pins": [
+        {
+          "id": "24903",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e6dc1bc3753c48d9844479d6a8c6accc",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "24904",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 12.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3356c68489e4b0786337ee819ad1fbf",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "859",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -6.25,
+        "minY": -20.0,
+        "width": 312.5,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -4.0,
+        "maxX": 4.0,
+        "maxY": 16.0,
+        "width": 6.0,
+        "height": 20.0
+      },
+      "pins": [
+        {
+          "id": "24905",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e6dc1bc3753c48d9844479d6a8c6accc",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "24906",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3356c68489e4b0786337ee819ad1fbf",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "860",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -6.25,
+        "width": 1040.0,
+        "height": 312.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -16.0,
+        "minY": -2.0,
+        "maxX": 4.0,
+        "maxY": 4.0,
+        "width": 20.0,
+        "height": 6.0
+      },
+      "pins": [
+        {
+          "id": "24907",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e6dc1bc3753c48d9844479d6a8c6accc",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "24908",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -12.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3356c68489e4b0786337ee819ad1fbf",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "861",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -6.25,
+        "minY": -20.0,
+        "width": 312.5,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -16.0,
+        "maxX": 2.0,
+        "maxY": 4.0,
+        "width": 6.0,
+        "height": 20.0
+      },
+      "pins": [
+        {
+          "id": "24909",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e6dc1bc3753c48d9844479d6a8c6accc",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "24910",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3356c68489e4b0786337ee819ad1fbf",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "862",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -6.25,
+        "width": 1040.0,
+        "height": 312.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -16.0,
+        "minY": -4.0,
+        "maxX": 4.0,
+        "maxY": 2.0,
+        "width": 20.0,
+        "height": 6.0
+      },
+      "pins": [
+        {
+          "id": "24911",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e6dc1bc3753c48d9844479d6a8c6accc",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "24912",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -12.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3356c68489e4b0786337ee819ad1fbf",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "863",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -6.25,
+        "minY": -20.0,
+        "width": 312.5,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -16.0,
+        "maxX": 4.0,
+        "maxY": 4.0,
+        "width": 6.0,
+        "height": 20.0
+      },
+      "pins": [
+        {
+          "id": "24913",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e6dc1bc3753c48d9844479d6a8c6accc",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "24914",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3356c68489e4b0786337ee819ad1fbf",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "864",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -6.25,
+        "width": 1040.0,
+        "height": 312.5
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -2.0,
+        "maxX": 16.0,
+        "maxY": 4.0,
+        "width": 20.0,
+        "height": 6.0
+      },
+      "pins": [
+        {
+          "id": "24915",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e6dc1bc3753c48d9844479d6a8c6accc",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "24916",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 12.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3356c68489e4b0786337ee819ad1fbf",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "865",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -6.25,
+        "minY": -20.0,
+        "width": 312.5,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -4.0,
+        "maxX": 2.0,
+        "maxY": 16.0,
+        "width": 6.0,
+        "height": 20.0
+      },
+      "pins": [
+        {
+          "id": "24917",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e6dc1bc3753c48d9844479d6a8c6accc",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "24918",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3356c68489e4b0786337ee819ad1fbf",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.CT2_2",
+              "class": "TerminalPin",
+              "description": "输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

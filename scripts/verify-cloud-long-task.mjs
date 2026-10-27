@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Config } from '../App/server/dist/config.js';
-import { Database } from '../App/server/dist/database.js';
-import { ModelsService } from '../App/server/dist/models.js';
-import { modelSecrets, redactModelSecrets } from '../App/server/dist/model-headers.js';
+import { Config } from '../apps/server/dist/config.js';
+import { Database } from '../apps/server/dist/database.js';
+import { ModelsService } from '../apps/server/dist/models.js';
+import { modelSecrets, redactModelSecrets } from '../apps/server/dist/model-headers.js';
 
 assert.ok(process.argv.includes('--live-current-model'), 'Explicit --live-current-model is required');
 const reportDir = resolve('logs', 'cloud-long-task-' + new Date().toISOString().replace(/[:.]/g, '-'));
@@ -71,13 +71,13 @@ globalThis.fetch = async (input, init) => {
   try { const response = await originalFetch(input, init); record.status = response.status; return response; }
   catch (error) { record.error = clean(error.message); throw error; }
 };
-const { createApp } = await import('../App/server/dist/app.js');
-const { FilesService } = await import('../App/server/dist/files.js');
-const { TasksService } = await import('../App/server/dist/tasks.js');
-const { SessionManager } = await import('../App/server/node_modules/@earendil-works/pi-coding-agent/dist/index.js');
-const { estimateProjectedContextTokens } = await import('../App/server/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js');
-const { conversationRuntimeSettings, agentPolicy } = await import('../App/server/dist/agent-policy.js');
-const { readNativeContext } = await import('../App/server/dist/agent-context-native.js');
+const { createApp } = await import('../apps/server/dist/app.js');
+const { FilesService } = await import('../apps/server/dist/files.js');
+const { TasksService } = await import('../apps/server/dist/tasks.js');
+const { SessionManager } = await import('../apps/server/node_modules/@earendil-works/pi-coding-agent/dist/index.js');
+const { estimateProjectedContextTokens } = await import('../apps/server/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js');
+const { conversationRuntimeSettings, agentPolicy } = await import('../apps/server/dist/agent-policy.js');
+const { readNativeContext } = await import('../apps/server/dist/agent-context-native.js');
 let app, db, http, cookie = '', owner, assistant;
 async function open() { app = await createApp(true); db = app.get(Database); http = app.getHttpAdapter().getInstance(); }
 async function api(method, path, payload) {
@@ -211,12 +211,12 @@ try {
     : await api('POST', '/auth/register', { email: 'cloud-long@acceptance.test', password: randomUUID(), name: '云端长程验收' });
   assert.ok(owner, 'Isolated acceptance owner required');
   if (priorReport) {
-    const { AuthService } = await import('../App/server/dist/auth.js');
+    const { AuthService } = await import('../apps/server/dist/auth.js');
     await app.get(AuthService).issue(owner, { setCookie(name, value) { cookie = name + '=' + value; } });
   }
   const models = app.get(ModelsService);
   await models.save(owner.id, model);
-  if (model.modelSpecifications) await db.query('UPDATE models SET specifications=$2 WHERE user_id=$1', [owner.id, JSON.stringify({ connection: (await import('../App/server/dist/model-specifications.js')).modelConnectionKey(model), models: model.modelSpecifications })]);
+  if (model.modelSpecifications) await db.query('UPDATE models SET specifications=$2 WHERE user_id=$1', [owner.id, JSON.stringify({ connection: (await import('../apps/server/dist/model-specifications.js')).modelConnectionKey(model), models: model.modelSpecifications })]);
   await api('PATCH', '/settings', { agent: preferences.agent || { autoCompact: true, retries: 2 }, memorySuggestions: false });
   const window = model.options.contextWindow;
   const output = model.options.outputLimit === 'custom' ? model.options.maxOutputTokens : model.modelSpecifications?.[model.model]?.maxTokens;
@@ -328,7 +328,7 @@ try {
   if (app) {
     const active = await db.rows("SELECT id FROM tasks WHERE status IN ('queued','running')");
     for (const task of active) await app.get(TasksService).cancel(owner.id, task.id).catch(() => {});
-    const { WorkspacesService } = await import('../App/server/dist/workspaces.js');
+    const { WorkspacesService } = await import('../apps/server/dist/workspaces.js');
     for (const task of await db.rows('SELECT id,owner_id,workspace_id FROM tasks WHERE owner_id=$1', [owner.id]))
       await app.get(WorkspacesService).stopTask(task).catch(error => { report.cleanupError = clean(error.message); });
     await db.query('DELETE FROM models WHERE user_id=$1', [owner.id]);

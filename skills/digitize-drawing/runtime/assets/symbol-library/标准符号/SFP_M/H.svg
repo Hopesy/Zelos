@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -11.6 1040 603.2" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="57" data-variant-id="428"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="57" data-variant-id="428" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 580)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,580 0,580 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="13.169846" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="13.169846" data-cad-lineweight-mm="0.25">
+<polyline points="579.687,0.156714 579.687,579.843 1.13687e-013,579.843 0,0.156714 579.687,0.156714 " data-entity-id="44870" />
+<polyline points="421.59,26.5061 421.59,553.494 158.096,553.494 158.096,26.5061 421.59,26.5061 " data-entity-id="44871" />
+<circle cx="288.212" cy="155.884" r="105.398" data-entity-id="44872" />
+<circle cx="286.313" cy="156.833" r="79.0482" data-entity-id="44873" />
+<circle cx="288.212" cy="424.116" r="105.398" data-entity-id="44874" />
+<circle cx="286.313" cy="423.167" r="79.0482" data-entity-id="44875" />
+<polyline points="790.482,39.6808 790.482,118.729 922.229,118.729 922.229,39.6808 790.482,39.6808 " data-entity-id="44876" />
+<polyline points="895.879,395.398 895.879,395.398 " data-entity-id="44877" />
+<path d="M 920.889044207646,-0.05333975000002056 A 79.15323320985429,79.15323320985429 0.0 0,1 920.952,158.253" data-entity-id="44878" />
+<polyline points="393.583,158.253 579.687,79.2049 790.482,79.2049 " data-entity-id="44880" />
+<polyline points="579.687,0.156714 500.638,79.2049 500.638,500.795 579.687,579.843 " data-entity-id="44881" />
+<polyline points="393.583,421.747 579.687,500.795 790.482,500.795 " data-entity-id="44882" />
+<polyline points="790.482,540.319 790.482,461.271 922.229,461.271 922.229,540.319 790.482,540.319 " data-entity-id="44883" />
+<path d="M 920.952,421.747 A 78.88997875469909,78.88997875469909 0.0 0,1 920.889044207646,579.52654575" data-entity-id="44884" />
+</g>
+<g data-pin-nodes="true" transform="matrix(52.6890805 0 0 52.6890805 579.686572 289.736603)"><g data-pin-id="18475" data-pin-x="6.475772" data-pin-y="-5.5" visibility="hidden"><circle cx="6.475772" cy="-5.5" r="0" /></g><g data-pin-id="18476" data-pin-x="6.475772" data-pin-y="5.5" visibility="hidden"><circle cx="6.475772" cy="5.5" r="0" /></g></g></g></svg>

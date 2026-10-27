@@ -1,6 +1,6 @@
 ---
 name: terminal-strip
-description: Find and recognize terminal-strip drawings in mixed-source electrical projects (PDF, images, and converted CAD). Use adaptive inspection and cross-page evidence to produce auditable JSON, Excel, and an offline HTML page for human checking, correction, and review progress.
+description: Find and recognize terminal strips, cables, cores, cabinet identities and remote destinations in electrical drawings (PDF, images, and converted CAD). Use adaptive inspection and cross-page evidence to produce auditable JSON, Excel, and an offline HTML review page.
 ---
 
 # 端子排识别
@@ -35,6 +35,7 @@ Load the references needed for the current stage:
 
 - Project screening/classification: `references/adaptive-inspection.md` plus page/grouping rules in `references/terminal-domain-rules.md`. Do not read the full terminal-result schema for a classification-only task.
 - Terminal extraction: `references/output-contract.md` for artifact roles; `references/terminal-domain-rules.md` for direction, grouping, ordering and anti-inference rules; the relevant layout/tile sections in `references/multimodal-prompts.md` and schema definitions before writing those files.
+- Full recognition or cable/cabinet extraction: read `references/cable-cabinet-recognition.md` before layout. Inventory whole-page cable exits and cabinet/destination text, then reconcile each observed cable and visible branch against the final network.
 - Validation/reporting: the applicable page/row or connectivity gates in `references/quality-gates.md`.
 - Response debugging: the relevant example in `references/examples.md`.
 
@@ -47,6 +48,8 @@ Keep terminal identifiers separate from descriptive purpose: for a header `-X17 
 At completion, report execution, host delivery verification, human review and recognition scope separately. Use the host's latest per-drawing errors and diagnostics, and attach sample denominators and original evidence to accuracy claims. Keep `finish_task.summary` concise; place detailed checks in the project report and use the host-generated `deliverables/<projectTaskId>/manifest.json` as the stable consumer entry. The host publishes this directory after the execution settles: finish the drawing verification and project relations, call `finish_task`, then use its fresh project snapshot in the final answer. Directory publication is a host operation after that reply.
 
 For every recognition, read [references/recognition-audit.md](references/recognition-audit.md). Open every crop tile through `read` or cloud `view_image`; preserve per-row jumper observations, explicit jumper groups and semantic field roles in `recognition-audit.json`. New Zelos drawing scenes enforce this audit and actual host image-view receipts. Device terminals map to left_line, external wire identifiers to right_line, and function text to function_text, including on rotated drawings. Every confirmed jumper member carries the same ordered endpoint label and evidence. Complete the pending audit after export and run `verify_delivery --require-quality-audit` before reporting completion.
+
+The child's local verifier reports host receipts as `pending_parent_verification` (`hostViewedTiles=null`; older bundles used 0). Once recognition work and local delivery checks pass, finish the child normally. The parent then calls `verify_project_delivery`, which supplies trusted image receipts and returns any real missing-image diagnostics. A local pending receipt count alone is not a reason to block or repeatedly reopen every image.
 
 The executable pipeline supports both contracts. Use v1.0 for terminal rows, including optional evidence-backed purpose/function text. Use v1.1 when the request needs explicit cable/conductor/node/edge topology. A v1.1 result carrying `provenance.features=["connectivity"]` must also carry a validated `connection_network` and `validation.topology_valid=true`.
 
@@ -81,6 +84,8 @@ python scripts/runtime.py run prepare_pages <input.pdf-or-image> --output-dir <n
 Let `prepare_pages` create the new task directory. Keep doctor/setup logs outside that directory until preparation finishes; pre-created logs make it nonempty and the source-protection check correctly refuses to overwrite it. On resume, inspect an existing `manifest.json` and its source hash before reusing it. If preparation never produced a manifest, preserve the failed attempt and choose a new empty directory rather than deleting files or weakening the check.
 
 Inspect every `raw/overview/page-*-overview.png`. Do not rely on PDF text extraction for layout. If an overview does not support a decision, inspect selected regions at higher resolution and retrieve native text with coordinates before committing the layout.
+
+For complete/connectivity recognition, next run `drawing_inventory --task-dir <task> --source-pdf <original.pdf>` (omit the PDF option for images). Read `references/cable-cabinet-recognition.md`, inspect every fixed full-page inventory view and persist the independent cable/destination observations before terminal transcription. Host verification checks the full-page pixel coverage, view receipts, observation-to-result reconciliation and final result hash.
 
 ### 2. Detect layout and orientation
 
@@ -162,6 +167,8 @@ On invalid JSON, preserve the raw response and correct it against the schema usi
 
 When the run requests connectivity, use the topology prompt on all `connection-view-manifest.json` entries whose `requires_response` is true. Save untouched topology responses under `raw/topology-responses/` (or pass each path explicitly); do not mix them into the terminal tile `--response-dir`.
 
+Follow `references/cable-cabinet-recognition.md` for the whole-drawing observation inventory in `drawing-identity.json`. Trace each cable from its label and remote destination through every visible core branch to the terminal anchor. Reconcile the inventory with the final network before export; preserve unresolved observations so omitted exits and branches remain visible.
+
 - Model cable bundle routes as grouping geometry in `cables[].route_polylines_norm`, never as electrical conduction.
 - Model electrical connectivity only with `edges[]`. Treat ordinary crossings as non-connections; `no_junction_crossing` must not be an edge endpoint.
 - Stitch continuation endpoints only across adjacent views with compatible geometry, direction, line style, and visible labels. Otherwise keep `open_route_endpoint` review state.
@@ -212,7 +219,7 @@ python scripts/runtime.py run export_results --result <task>/terminal-result.dra
 
 Let the script generate a preliminary workbook, reload and compare every business cell, set `validation.excel_consistent=true`, write the final `terminal-result.json`, embed its SHA-256 in the final workbook, and perform a second readback.
 
-Keep columns A-I stable on every v1.1 terminal Sheet: `左侧连接线` through `功能说明`. When `connection_network` exists, append J-N as `直接电缆`, `直接芯线`, `连接位置`, `远端去向`, and `连接说明`. Populate J-M only from a `core_branch` directly incident on the current row's `terminal_port`. Derive L from `terminal_ref.side` and strip orientation: map left/right to `左`/`右` for a vertical strip and to `上`/`下` for a horizontal strip; leave it blank for unknown orientation. Never copy a jumper neighbor's cable, conductor, position, or destination into the current row's J-M cells; describe that indirect jumper relationship only in N. Keep the `电缆清单` and `连接拓扑` companion sheets.
+Keep columns A-I stable on every v1.1 terminal Sheet: `左侧连接线` through `功能说明`. When `connection_network` exists, append J-N as `直接电缆`, `直接芯线`, `连接位置`, `远端去向`, and `连接说明`. Populate J-M only from a `core_branch` directly incident on the current row's `terminal_port`. Derive L from the terminal node's geometry relative to terminal-number evidence: compare x for vertical strips and y for horizontal strips, yielding `左|右` or `上|下`. Keep business `terminal_ref.side` separately; leave L blank and record review when geometry is ambiguous. Never copy a jumper neighbor's cable, conductor, position, or destination into the current row's J-M cells; describe that indirect jumper relationship only in N. Keep the `电缆清单` and `连接拓扑` companion sheets.
 
 For connectivity runs, reload and compare all A-N cells, exact row and column counts, and the terminal-Sheet print settings; otherwise compare A-I. Require landscape, one-page-width, fit-to-page output and collapsed technical columns E, F, and H. Never hand-edit the workbook as the source of truth.
 
@@ -251,6 +258,7 @@ Require all of the following before reporting a completed extraction:
 - Report both the result status and review-item count. Never describe an empty Excel with many detected text boxes as success.
 - Distinguish export/schema validity from recognition completion. If requested pages remain unclassified or readable terminal regions remain untranscribed, report the batch as incomplete with those exact items; do not announce the task complete merely because available workbooks pass readback. Review items for ambiguous fields are different from entire regions that were never processed.
 - For connectivity, require `topology_valid=true`, one remote endpoint per cable, every direct visible branch represented by exactly one `core_branch`, every visible jumper represented by one `jumper`, no edge incident to `no_junction_crossing`, and coverage of every required connection view.
+- Reconcile the whole-page cable/cabinet observations with delivered cables, core branches and complete destination text. Report per-cable coverage, duplicates, pending regions and field-level review items in `recognition-report.md`; preserve `drawing-identity.json` and its evidence in the delivery.
 
 ## Produce these artifacts
 
@@ -261,6 +269,7 @@ manifest.json
 layout.json
 crop-manifest.json
 connection-view-manifest.json       # v1.1 connectivity
+drawing-identity.json               # cable/cabinet observations and per-cable coverage
 terminal-result.draft.json
 terminal-result.json
 terminal-result.xlsx

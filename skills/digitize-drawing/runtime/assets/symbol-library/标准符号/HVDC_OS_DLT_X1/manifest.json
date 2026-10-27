@@ -1,0 +1,1062 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "133",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "HVDC_OS_DLT_X1",
+  "description": "直流海外用双层端子",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "Connector.Terminal_Jumper_3",
+    "displayName": "Connector.Terminal_Jumper_3"
+  },
+  "category": "Connector.Terminal_Jumper_3",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "919",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -18.72,
+        "width": 1040.0,
+        "height": 973.44
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.634731,
+        "minY": -9.617013,
+        "maxX": 3.773188,
+        "maxY": 2.0,
+        "width": 12.407919,
+        "height": 11.617013
+      },
+      "pins": [
+        {
+          "id": "26464",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d80037cada9946a4b4c804cd5fcf0650",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "+",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "26465",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "eda4138e19394b31b853051115b48241",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "-",
+              "isActive": true,
+              "isOutside": true,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "26466",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "26467",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "51bb1196898e45ff8933522c99dced73",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -14.8,
+        "width": 1040.0,
+        "height": 769.6
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -6.971429,
+        "maxX": 8.428571,
+        "maxY": 0.75,
+        "width": 10.428571,
+        "height": 7.721429
+      },
+      "pins": [
+        {
+          "id": "a054a10dd7134b46805e862f0d3340ff",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -2.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d80037cada9946a4b4c804cd5fcf0650",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "+",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "58e50a01e82f42748b0f99f3cd7543d4",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "eda4138e19394b31b853051115b48241",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "-",
+              "isActive": true,
+              "isOutside": true,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "41c221f5dbd349328b5cbdb0b5534951",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "ee1413a4dbe74b6186ce7a54f148743b",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "894d181d81684940bd000ae14d8e2ff7",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -12.2,
+        "minY": -20.0,
+        "width": 634.4,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.677217,
+        "minY": -2.0,
+        "maxX": 4.75,
+        "maxY": 8.528695,
+        "width": 6.427217,
+        "height": 10.528695
+      },
+      "pins": [
+        {
+          "id": "380d170a11d340b1868fd1b55f343cba",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d80037cada9946a4b4c804cd5fcf0650",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "+",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "e602e2e33c30422ca682197a780d494a",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "eda4138e19394b31b853051115b48241",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "-",
+              "isActive": true,
+              "isOutside": true,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "e8da250256da4d29a98fe3cf8eb4aa68",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "9c26848a6f71486089ecd14f77b61ae4",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "8382761550774dccb4057269aa22ec2a",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -14.08,
+        "width": 1040.0,
+        "height": 732.16
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.971429,
+        "minY": -2.971429,
+        "maxX": 2.0,
+        "maxY": 4.75,
+        "width": 10.971429,
+        "height": 7.721429
+      },
+      "pins": [
+        {
+          "id": "9997cd95e0de498bac7d88799743cbc6",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 2.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d80037cada9946a4b4c804cd5fcf0650",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "+",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "0aecb10830c6417d96fc1561cd7988e0",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "eda4138e19394b31b853051115b48241",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "-",
+              "isActive": true,
+              "isOutside": true,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "fbbd3658e2dd4afba4fc83e5ad8462d3",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "af340381b85d48e99c9410e311e7338d",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "a489015b750b4db1b3cc1ed287666310",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -12.34,
+        "minY": -20.0,
+        "width": 641.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.261962,
+        "minY": -9.35582,
+        "maxX": 4.75,
+        "maxY": 2.0,
+        "width": 7.011962,
+        "height": 11.35582
+      },
+      "pins": [
+        {
+          "id": "93ba20aa2a774b21b0a60a5ddc87d4f1",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d80037cada9946a4b4c804cd5fcf0650",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "+",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "2ebe79f74a1348918b9c051ad246f87b",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "eda4138e19394b31b853051115b48241",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "-",
+              "isActive": true,
+              "isOutside": true,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "d7b748c5b7eb4e148ac525d1badefeea",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "ad31b2320e99420f8cad8d587cf9e3c6",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "5948f95d7db648f08abd10a7847c9470",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -14.8,
+        "width": 1040.0,
+        "height": 769.6
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -2.971429,
+        "maxX": 8.428571,
+        "maxY": 4.75,
+        "width": 10.428571,
+        "height": 7.721429
+      },
+      "pins": [
+        {
+          "id": "77950146a1f44c8b83443464264ada7c",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -2.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d80037cada9946a4b4c804cd5fcf0650",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "+",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "5dd61a9dee4f47c780fd48da34694957",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "eda4138e19394b31b853051115b48241",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "-",
+              "isActive": true,
+              "isOutside": true,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "1e2a4cc2c5be4d25b63a724344c78c05",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "ef326d2e1b54431c93afecd32110458b",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "3565048ab8044e2d86b3bac93f0a441f",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -12.6,
+        "minY": -20.0,
+        "width": 655.2,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.870633,
+        "minY": -2.0,
+        "maxX": 0.75,
+        "maxY": 8.505501,
+        "width": 6.620633,
+        "height": 10.505501
+      },
+      "pins": [
+        {
+          "id": "230694dfec904316ae1e42013e71675a",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d80037cada9946a4b4c804cd5fcf0650",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "+",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "6b92b151e93a4b0e85e03d14729cdca6",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "eda4138e19394b31b853051115b48241",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "-",
+              "isActive": true,
+              "isOutside": true,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "0b1259c3d3c247659c492cc55496a5eb",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "fdf1407102754e1c940ed92af2088824",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "f6cc6ffe0db34daba9bcc502b7b75f1a",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -14.0,
+        "width": 1040.0,
+        "height": 728.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.695397,
+        "minY": -6.73507,
+        "maxX": 2.0,
+        "maxY": 0.75,
+        "width": 10.695397,
+        "height": 7.48507
+      },
+      "pins": [
+        {
+          "id": "3c0b60c92b2843979b4556e366afa753",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 2.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d80037cada9946a4b4c804cd5fcf0650",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "+",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "6f9b17869ebd478ca352314ec17c27b1",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "eda4138e19394b31b853051115b48241",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Connector.Terminal_Jumper_3",
+              "class": "TerminalPin",
+              "description": "-",
+              "isActive": true,
+              "isOutside": true,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "39c88aa54a0a4e39b4cab075471697c0",
+          "name": "",
+          "description": "",
+          "order": 3,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "0800319b715f431f8483ebbf3f7e0e37",
+          "name": "",
+          "description": "",
+          "order": 4,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

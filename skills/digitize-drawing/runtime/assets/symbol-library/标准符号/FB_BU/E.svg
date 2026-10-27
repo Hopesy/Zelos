@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-17.851852 -20 517.703704 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="86" data-variant-id="605"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="86" data-variant-id="605" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 482,0 482,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="35.703704" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="35.703704" data-cad-lineweight-mm="0.25">
+<polyline points="70.5934,514.61 212.594,656.668 " data-entity-id="54156" />
+<polyline points="241,999.936508 241,812.407" data-entity-id="54157" />
+<polyline points="184.203,685.017 241,628.205 297.797,741.785 184.203,685.017 " data-entity-id="54158" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="142.814815" data-cad-lineweight-mm="1">
+<path d="M212.569,656.643 212.569,699.193 184.203,685.017 z" data-entity-id="54159" />
+<path d="M212.594,656.618 212.594,656.668 212.569,656.643 z" data-entity-id="54159" />
+<path d="M212.569,656.643 212.594,656.668 212.569,699.193 z" data-entity-id="54159" />
+<path d="M212.594,656.668 212.594,699.205 212.569,699.193 z" data-entity-id="54159" />
+<path d="M212.594,656.618 241,628.205 212.594,699.205 z" data-entity-id="54159" />
+<path d="M241,628.205 241,713.401 212.594,699.205 z" data-entity-id="54159" />
+<path d="M241,628.205 297.797,741.785 241,713.401 z" data-entity-id="54159" />
+<path d="M326.235,542.977 326.235,585.628 297.797,571.407 z" data-entity-id="54160" />
+<path d="M326.26,542.952 326.26,543.002 326.235,542.977 z" data-entity-id="54160" />
+<path d="M326.235,542.977 326.26,543.002 326.235,585.628 z" data-entity-id="54160" />
+<path d="M326.26,543.002 326.26,585.641 326.235,585.628 z" data-entity-id="54160" />
+<path d="M326.26,542.952 354.609,514.61 326.26,585.641 z" data-entity-id="54160" />
+<path d="M354.609,514.61 354.609,599.817 326.26,585.641 z" data-entity-id="54160" />
+<path d="M354.609,514.61 411.378,628.205 354.609,599.817 z" data-entity-id="54160" />
+</g>
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="35.703704" data-cad-lineweight-mm="0.25">
+<circle cx="241" cy="571.407" r="241" data-entity-id="54161" />
+<polyline points="184.203,401.001 326.26,543.002 " data-entity-id="54162" />
+<path d="M455.222,0.148148  A214.222,214.222 0 0,1 26.7778,0.148148 " data-entity-id="54163" />
+<polyline points="241,330.407 241,214.37 " data-entity-id="54164" />
+</g>
+<g data-pin-nodes="true" transform="matrix(142.835979 0 0 142.835979 241 571.428571)"><g data-pin-id="20639" data-pin-x="0" data-pin-y="3" visibility="hidden"><circle cx="0" cy="3" r="0" /></g><g data-pin-id="20640" data-pin-x="0" data-pin-y="-4" visibility="hidden"><circle cx="0" cy="-4" r="0" /></g></g></g></svg>

@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-17.14 -20 891.28 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="3227bdce2d684db985795f379adfb61f" data-variant-id="cb6708764e8141f6b82eeec7add9f886"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="3227bdce2d684db985795f379adfb61f" data-variant-id="cb6708764e8141f6b82eeec7add9f886" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 857,0 857,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="17.854167" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="17.854167" data-cad-lineweight-mm="0.25">
+<polyline points="714.167,857.083 714.214285,999.952381" data-entity-id="426e46f348ab4cb38f43babe807ee0ff" />
+<polyline points="142.833,857.083 142.833333,999.952381" data-entity-id="d2f6ba482d694f2d96f3e5fabc3c6ba8" />
+<polyline points="1.13687e-013,0.0833333 857,0.0833333 857,857.083 1.13687e-013,857.083 1.13687e-013,0.0833333 " />
+<polyline points="357.083,178.625 71.4167,178.625 " data-entity-id="38bbe18ae68444d1b0634fa239153565" />
+<polyline points="71.4167,107.208 178.542,107.208 " data-entity-id="f89c97c074df4886afadd2d2db5877b9" />
+<polyline points="249.958,107.208 357.083,107.208 " data-entity-id="76eb7fd886e3404cb6cf8455a318310a" />
+<polyline points="857,0.0833333 0,857.083 " data-entity-id="b7157b15705f4b30a353de5626f58745" />
+<path d="M714.167,714.25  A35.7083,35.7083 0 0,1 785.583,714.25 " data-entity-id="e75655e210bd4b76a0d16be0140e6e1a" />
+<path d="M714.167,714.25  A35.7083,35.7083 0 0,1 642.75,714.25 " data-entity-id="10c3758c780d4805906fd1aa2e795660" />
+<polyline points="642.75,642.833 785.583,642.833 " data-entity-id="7b61c60e332a4dd1b2ba30bdbd3b7fa8" />
+</g>
+<g data-pin-nodes="true" transform="matrix(71.422619 0 0 71.422619 142.833333 428.571429)"><g data-pin-id="7a473b9b5ae34a45bc0bec5e0da6cb4b" data-pin-x="8" data-pin-y="8" visibility="hidden"><circle cx="8" cy="8" r="0" /></g><g data-pin-id="bb54816655294ba080e57b2fda218354" data-pin-x="0" data-pin-y="8" visibility="hidden"><circle cx="0" cy="8" r="0" /></g></g></g></svg>

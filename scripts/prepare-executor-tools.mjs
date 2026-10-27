@@ -5,11 +5,11 @@ import { join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const require = createRequire(join(root, 'App/server/package.json'));
+const require = createRequire(join(root, 'apps/server/package.json'));
 const yauzl = require('yauzl');
-const manifest = JSON.parse(await readFile(join(root, 'App/desktop/runtime/executor-tools.json'), 'utf8'));
-const downloads = join(root, 'App/desktop/.stage/tool-downloads');
-const destination = join(root, 'App/desktop/.stage/service/executor-tools');
+const manifest = JSON.parse(await readFile(join(root, 'apps/desktop/runtime/executor-tools.json'), 'utf8'));
+const downloads = join(root, 'apps/desktop/.stage/tool-downloads');
+const destination = process.argv[2] || join(root, 'apps/desktop/.stage/service/executor-tools');
 await mkdir(downloads, { recursive: true });
 await mkdir(join(destination, 'bin'), { recursive: true });
 for (const tool of manifest) {

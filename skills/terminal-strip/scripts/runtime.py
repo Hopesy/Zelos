@@ -23,7 +23,7 @@ REQUIREMENTS = ROOT / 'requirements.txt'
 NATIVE = SCRIPTS / 'cad_native'
 PACKAGES = {'jsonschema': 'jsonschema', 'openpyxl': 'openpyxl', 'pdf2image': 'pdf2image',
             'pdfplumber': 'pdfplumber', 'pypdf': 'pypdf', 'Pillow': 'PIL'}
-COMMANDS = ('prepare_pages', 'inspect_drawing', 'convert_drawings', 'crop_terminal_regions',
+COMMANDS = ('prepare_pages', 'drawing_inventory', 'inspect_drawing', 'convert_drawings', 'crop_terminal_regions',
             'validate_json', 'draw_layout', 'prepare_connection_views', 'merge_and_validate',
             'export_results', 'draw_evidence', 'prepare_quality_audit', 'verify_delivery', 'verify_project_delivery', 'build_review', 'finalize_review')
 

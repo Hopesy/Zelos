@@ -1,17 +1,20 @@
-import { cp, copyFile, mkdir, readFile, writeFile, rm, stat } from 'node:fs/promises';
+import { cp, copyFile, mkdir, readFile, writeFile, rm, stat, rename } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import {verifyPi} from '../App/server/scripts/verify-pi.mjs';
+import {verifyPi} from '../apps/server/scripts/verify-pi.mjs';
 import { prepareDesktopIcons } from './prepare-desktop-icons.mjs';
-import release from '../App/server/release-runtime.cjs';
+import release from '../apps/server/release-runtime.cjs';
+import { pnpmCommand, npmCliPath } from './package-manager.mjs';
+import { copyInstalledDependencies } from './cli-dependencies.mjs';
+import { normalizeDeployment } from './normalize-deployment.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const stage = join(root, 'App/desktop', '.stage');
+const stage = join(root, 'apps/desktop', '.stage');
 const service = join(stage, 'service');
 const runtime = join(stage, 'runtime');
-const assets = join(root, 'App/desktop', 'assets');
+const assets = join(root, 'apps/desktop', 'assets');
 if (process.platform !== 'win32' || process.arch !== 'x64' || Number(process.versions.node.split('.')[0]) < 24)
   throw new Error('Use Windows x64 and Node >= 24 to prepare the desktop runtime.');
 await Promise.all([mkdir(service, { recursive: true }), mkdir(runtime, { recursive: true }), mkdir(assets, { recursive: true })]);
@@ -21,24 +24,41 @@ async function clean(target) {
   if (relative(stage, path).startsWith('..') || path === stage) throw new Error('Unsafe staging path');
   await rm(path, { recursive: true, force: true });
 }
-const lock = await readFile(join(root, 'App/server', 'package-lock.json'));
-const hash = createHash('sha256').update(lock).update(process.version).digest('hex');
+const lock = await readFile(join(root, 'pnpm-lock.yaml'));
+const hash = createHash('sha256').update(lock).update(await readFile(join(root, 'pnpm-workspace.yaml'))).update(process.version).digest('hex');
 let previous;
 try { previous = await readFile(join(stage, 'dependencies.sha256'), 'utf8'); } catch {}
-await copyFile(join(root, 'App/server', 'package.json'), join(service, 'package.json'));
-await writeFile(join(service, 'package-lock.json'), lock);
 if (previous !== hash || !await stat(join(service, 'node_modules')).catch(() => false)) {
-  const npm = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  const result = spawnSync(process.execPath, [npm, 'ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: service, stdio: 'inherit', windowsHide: true });
+  await clean(service);
+  const [command, args] = pnpmCommand(['--filter', '@zelos/server', '--prod', 'deploy', service]);
+  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', windowsHide: true });
   if (result.status !== 0) throw new Error('Failed to install production server dependencies');
+  // Windows installers contain ordinary files, with each pnpm dependency link
+  // resolved inside the verified deployment before creating the release image.
+  const flat = join(stage, 'service-dependencies');
+  await clean(flat);
+  await mkdir(flat, { recursive: true });
+  const manifest = JSON.parse(await readFile(join(service, 'package.json'), 'utf8'));
+  await copyInstalledDependencies(service, flat, Object.keys(manifest.dependencies));
+  await clean(join(service, 'node_modules'));
+  await rename(join(flat, 'node_modules'), join(service, 'node_modules'));
+  await clean(flat);
   await writeFile(join(stage, 'dependencies.sha256'), hash);
 }
 await clean(join(service, 'dist'));
-await cp(join(root, 'App/server', 'dist'), join(service, 'dist'), { recursive: true, filter: path => !path.endsWith('.map') });
-await copyFile(join(root, 'App/desktop', 'runtime', 'server-entry.mjs'), join(service, 'desktop-entry.mjs'));
-await copyFile(join(root, 'App/server', 'runtime-home.cjs'), join(service, 'runtime-home.cjs'));
-await copyFile(join(root, 'App/server', 'local-resources.cjs'), join(service, 'local-resources.cjs'));
-await copyFile(join(root, 'App/server', 'release-runtime.cjs'), join(service, 'release-runtime.cjs'));
+await normalizeDeployment(service);
+await cp(join(root, 'apps/server', 'dist'), join(service, 'dist'), { recursive: true, filter: path => !path.endsWith('.map') });
+const skillRuntimes=spawnSync(process.execPath,[join(root,'scripts/prepare-skill-runtimes.mjs'),join(service,'dist')],{cwd:root,stdio:'inherit',windowsHide:true});
+if(skillRuntimes.status!==0)throw Error('Failed to prepare private skill runtimes');
+await copyFile(join(root, 'apps/desktop', 'runtime', 'server-entry.mjs'), join(service, 'desktop-entry.mjs'));
+await copyFile(join(root, 'apps/server', 'runtime-home.cjs'), join(service, 'runtime-home.cjs'));
+await copyFile(join(root, 'apps/server', 'model-configuration.cjs'), join(service, 'model-configuration.cjs'));
+await copyFile(join(root, 'apps/server', 'local-resources.cjs'), join(service, 'local-resources.cjs'));
+await copyFile(join(root, 'apps/server', 'release-runtime.cjs'), join(service, 'release-runtime.cjs'));
+await copyFile(join(root, 'apps/server', 'cli-entry.mjs'), join(service, 'cli-entry.mjs'));
+await copyFile(join(root, 'apps/server', 'cli-registration.cjs'), join(service, 'cli-registration.cjs'));
+await mkdir(join(stage, 'bin'), { recursive: true });
+await writeFile(join(stage, 'bin', 'zelos.cmd'), '@echo off\r\nsetlocal\r\n"%~dp0..\\resources\\runtime\\node.exe" "%~dp0..\\resources\\service\\cli-entry.mjs" %*\r\nexit /b %errorlevel%\r\n');
 const releaseFile = process.env.ZELOS_RELEASE_MANIFEST;
 if (releaseFile) {
   const version = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version;
@@ -52,8 +72,8 @@ const documentMcp = spawnSync(process.execPath, [join(root, 'scripts/prepare-doc
 if (documentMcp.status !== 0) throw Error('Failed to prepare document connectors');
 // Package installation must also work on computers without Node/npm installed.
 await clean(join(runtime,'node_modules','npm'));
-await cp(join(dirname(process.execPath),'node_modules','npm'),join(runtime,'node_modules','npm'),{recursive:true});
-await copyFile(join(dirname(process.execPath),'npm.cmd'),join(runtime,'npm.cmd'));
+await cp(dirname(dirname(npmCliPath())),join(runtime,'node_modules','npm'),{recursive:true});
+await writeFile(join(runtime,'npm.cmd'),'@echo off\r\n"%~dp0node.exe" "%~dp0node_modules\\npm\\bin\\npm-cli.js" %*\r\n');
 await writeFile(join(service,'pi-runtime.json'),JSON.stringify(await verifyPi(service),null,2));
 await import('./prepare-executor-tools.mjs');
 const cad = join(service, 'executor-tools', 'cad');

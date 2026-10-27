@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16.38 -20 851.76 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="99" data-variant-id="703"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="99" data-variant-id="703" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 819,0 819,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="22.72475" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="22.72475" data-cad-lineweight-mm="0.25">
+<circle cx="91.3182" cy="272.727" r="90.9091" data-entity-id="60961" />
+<polyline points="91.3182,181.818 90.899001,0.0277470000000335" data-entity-id="60962" />
+<polyline points="91.3182,818.182 90.899001,999.972253" data-entity-id="60963" />
+<circle cx="91.3182" cy="272.727" r="90.9091" data-entity-id="60964" />
+<circle cx="91.3182" cy="727.273" r="90.9091" data-entity-id="60965" />
+<polyline points="182.227,272.727 182.227,727.273 " data-entity-id="60966" />
+<polyline points="0.409091,272.727 0.409091,727.273 " data-entity-id="60967" />
+<circle cx="412.727" cy="405.864" r="90.9091" data-entity-id="60968" />
+<polyline points="348.445,341.581 27.0357,662.99 " data-entity-id="60969" />
+<polyline points="477.01,470.146 155.601,791.555 " data-entity-id="60970" />
+<polyline points="818.131369,0.0277470000000335 818.591,405.818 503.636,405.818" data-entity-id="60971" />
+</g>
+<g data-pin-nodes="true" transform="matrix(90.904046 0 0 90.904046 90.899001 500)"><g data-pin-id="22502" data-pin-x="0" data-pin-y="-5.5" visibility="hidden"><circle cx="0" cy="-5.5" r="0" /></g><g data-pin-id="22503" data-pin-x="0" data-pin-y="5.5" visibility="hidden"><circle cx="0" cy="5.5" r="0" /></g><g data-pin-id="22504" data-pin-x="8" data-pin-y="-5.5" visibility="hidden"><circle cx="8" cy="-5.5" r="0" /></g></g></g></svg>

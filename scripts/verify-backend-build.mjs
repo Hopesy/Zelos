@@ -15,6 +15,9 @@ export async function backendManifest(directory) {
   }
   async function walk(relative) {
     for (const entry of await readdir(join(directory, relative), { withFileTypes: true })) {
+      // Native skill dependencies are platform-specific release payloads.
+      // Their source/lock identity is covered by the skill runtime manifest.
+      if(relative.startsWith('dist/skill-runtimes/')&&['.venv','node_modules','ready.json','__pycache__'].includes(entry.name))continue;
       const path = `${relative}/${entry.name}`;
       if (entry.isDirectory()) await walk(path);
       else if (entry.isFile()) await hash(path);
@@ -36,7 +39,7 @@ export async function verifyBackendBuild({ root = fileURLToPath(new URL('../', i
   const run = docker || (async args => (await promisify(execFile)('docker', args,
     { windowsHide: true, timeout: 20000, maxBuffer: 4 * 1024 * 1024 })).stdout);
   const [expected, output] = await Promise.all([
-    backendManifest(join(root, 'App/server')),
+    backendManifest(join(root, 'apps/server')),
     run(['exec', container, 'node', '-e', `(${backendManifest.toString()})('/app/server').then(value=>console.log(JSON.stringify(value))).catch(error=>{console.error(error.message);process.exitCode=1;})`]),
   ]);
   return { files: Object.keys(expected).length, differences: compareBackendBuilds(expected, JSON.parse(output)) };

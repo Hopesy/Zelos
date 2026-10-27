@@ -6,9 +6,9 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { McpService } from '../App/server/dist/mcp.js';
-import { taskWorkspaceRoot } from '../App/server/dist/workspace-catalog.js';
-import { readNativeContext } from '../App/server/dist/agent-context-native.js';
+import { McpService } from '../apps/server/dist/mcp.js';
+import { taskWorkspaceRoot } from '../apps/server/dist/workspace-catalog.js';
+import { readNativeContext } from '../apps/server/dist/agent-context-native.js';
 
 const textFile = (path, text) => ({ path, data: Buffer.from(text).toString('base64') });
 const text = message => typeof message.content === 'string' ? message.content :

@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { promisify, parseEnv } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import release from '../App/server/release-runtime.cjs';
+import release from '../apps/server/release-runtime.cjs';
 
 export function releaseEnvironment(manifest) {
   const { images } = release.validateRelease(manifest);

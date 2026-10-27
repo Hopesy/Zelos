@@ -1,0 +1,950 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "3227bdce2d684db985795f379adfb61f",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "ACPowerOut_2",
+  "description": "交流电源模块输出",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "PM.ACPowerOut_2",
+    "displayName": "PM.ACPowerOut_2"
+  },
+  "category": "PM.ACPowerOut_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "f9e163f0173f4809a0af0078f2687d54",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -17.14,
+        "minY": -20.0,
+        "width": 891.28,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -8.0,
+        "maxX": 10.0,
+        "maxY": 6.0,
+        "width": 12.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "cfee4269bba04cafac28eef4b7b7361b",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f15cc5d8703c47fea71be19cb4480fd7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出L",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "cc8fa69a55434380a41f8b64f06abc86",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "83f24d05c37b4e4abe7aba285144222c",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5075c07084ef4f5d887562026fcb42f4",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出N",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c24ae8e38b114b1aab555422dc7256e1",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5e28d72859a94dbdb284f45eed44466a",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.14,
+        "width": 1040.0,
+        "height": 891.28
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -10.0,
+        "maxX": 8.0,
+        "maxY": 2.0,
+        "width": 14.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "8de79d0b8b1f4237ba4e0c8450bcb961",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f15cc5d8703c47fea71be19cb4480fd7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出L",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "4041f058292144599cee6350da723608",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "3c431b3c175d44849ea970d66f5723ab",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5075c07084ef4f5d887562026fcb42f4",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出N",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "a48eaaab699e43a88d35cd774b140059",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cb6708764e8141f6b82eeec7add9f886",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -17.14,
+        "minY": -20.0,
+        "width": 891.28,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -6.0,
+        "maxX": 10.0,
+        "maxY": 8.0,
+        "width": 12.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "7a473b9b5ae34a45bc0bec5e0da6cb4b",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f15cc5d8703c47fea71be19cb4480fd7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出L",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c90d39f2870e472682e4405bd3cd0085",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "bb54816655294ba080e57b2fda218354",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5075c07084ef4f5d887562026fcb42f4",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出N",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "3b8c497abe2b40b9b36e58584b2df4f1",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1d9cb0fdf0624e1e9eb2f2c905935185",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.14,
+        "width": 1040.0,
+        "height": 891.28
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -10.0,
+        "maxX": 6.0,
+        "maxY": 2.0,
+        "width": 14.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "b73b1c03fd3742c1b81fcaee3b44e295",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f15cc5d8703c47fea71be19cb4480fd7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出L",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "40945aa326b14ca69ca12f38ad17dffd",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "eccdd137085a463283f378083d8f10cd",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5075c07084ef4f5d887562026fcb42f4",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出N",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c58c038c56f94d1c907694a43834e5c8",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "58a2ae72812349a580e3fc52183978c0",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -17.14,
+        "minY": -20.0,
+        "width": 891.28,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -8.0,
+        "maxX": 10.0,
+        "maxY": 6.0,
+        "width": 12.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "222e05a2dd0046e09cb68cd9a0069019",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f15cc5d8703c47fea71be19cb4480fd7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出L",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "b3f9012918ee4babbff6c85b07f20dd9",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "c231e715bf124806a9bce13c09a245bb",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5075c07084ef4f5d887562026fcb42f4",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出N",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "eb330691ad1c42728d0bd5b8432860a0",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "65589aa827f14418828e296c413fe2a6",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.14,
+        "width": 1040.0,
+        "height": 891.28
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -10.0,
+        "maxX": 8.0,
+        "maxY": 2.0,
+        "width": 14.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "cc7d3a7821bb49fa937c2d676cc2189c",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f15cc5d8703c47fea71be19cb4480fd7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出L",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "d49e5d3444b44d18af1662acfda9dcd2",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "293f46c8d0ee42c4a8a6bd8844ee1215",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5075c07084ef4f5d887562026fcb42f4",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出N",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "5e898845438f4960bc466f519be648f0",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aba24c4a0f8c44a6b44b7a18be6c933c",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -17.14,
+        "minY": -20.0,
+        "width": 891.28,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -6.0,
+        "maxX": 10.0,
+        "maxY": 8.0,
+        "width": 12.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "a6ce36a88a314498812b8b65032eb17f",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f15cc5d8703c47fea71be19cb4480fd7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出L",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "38ef2ad53f634c1482128642567ec85f",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "48c87a17e056475cb0998e7f0353bfb0",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5075c07084ef4f5d887562026fcb42f4",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出N",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "7778d3e34cb344b6b69820f46b408f81",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6edfed5620554912aa01e822399939a1",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.14,
+        "width": 1040.0,
+        "height": 891.28
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -10.0,
+        "maxX": 6.0,
+        "maxY": 2.0,
+        "width": 14.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "29ba65a2fb024a179fa09b02a0baeedf",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "f15cc5d8703c47fea71be19cb4480fd7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出L",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8a38d883c67341f89e16f27f5bb388ff",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "20f939ed870d43f5b77c8defded3ba47",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5075c07084ef4f5d887562026fcb42f4",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PM.ACPowerOut_2",
+              "class": "TerminalPin",
+              "description": "电源输出N",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "7916380ab94b46859cb6e7782ce1c32e",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

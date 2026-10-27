@@ -1,0 +1,90 @@
+{
+  "schema_version": 7,
+  "mode": "full_auto",
+  "required_user_inputs": [
+    "image"
+  ],
+  "decision_owner": "agent",
+  "review_owner": "agent",
+  "human_annotation_required": false,
+  "human_symbol_selection_required": false,
+  "human_intermediate_review_required": false,
+  "human_cad_operations_required": false,
+  "ask_to_continue": false,
+  "text_creation": {
+    "required": "native_text",
+    "allowed_entities": [
+      "TEXT",
+      "MTEXT"
+    ],
+    "allow_outlined_or_raster_text": false
+  },
+  "symbol_creation": {
+    "priority": "standard_library",
+    "require_library_search": true,
+    "suitable_library_match_action": "BLOCK_INSERT",
+    "no_suitable_library_match_action": "native_entities_in_named_CAD_GROUP",
+    "fallback_requires_user_confirmation": false,
+    "fallback_alone_is_failure": false,
+    "record_candidate_rejections": true,
+    "record_group_members": true
+  },
+  "ambiguity_strategy": "agent_reinspect_compare_and_record_unresolved",
+  "unresolved_action": "finish_independent_work_and_deliver_incomplete_report",
+  "environment_failure_action": "attempt_evidence_based_recovery_then_report_blocked_environment",
+  "execution_stages": [
+    "prepare",
+    "recognize",
+    "plan",
+    "build",
+    "align",
+    "build_and_review_wire_topology",
+    "independent_dxf_readback",
+    "cad_plot_compare",
+    "correct_and_recheck",
+    "export_cad_handoff",
+    "verify_data_replay",
+    "deliver"
+  ],
+  "cad_handoff": {
+    "required_after_reconstruction": true,
+    "format": "CadDrawingRecognitionResult",
+    "schema_version": "2.0",
+    "packaging": "Inline",
+    "single_json": true,
+    "require_typed_geometry_objects_wires": true,
+    "require_roundtrip_and_hash_checks": true,
+    "require_topology_recomputation": true,
+    "consumer_skill": "handoff-to-autocad",
+    "register_in_delivery_result": true,
+    "legacy_task_compatibility": false,
+    "mcdesign_runtime_import": "separate_verification"
+  },
+  "terminal_statuses": [
+    "complete",
+    "incomplete",
+    "blocked_environment"
+  ],
+  "require_actual_acceptance_evidence": true,
+  "topology": {
+    "required": true,
+    "node_requires_connector_symbol": false,
+    "intersection_implies_connection": false,
+    "support_interior_stations_and_partitions": true,
+    "review_owner": "agent",
+    "separate_numeric_and_candidate_tolerance": true,
+    "require_endpoint_and_symbol_role_coverage": true,
+    "require_reviewed_evidence": true,
+    "partial_blocks_overall_complete": true,
+    "electrical_simulation": "not_implied"
+  },
+  "symbol_library": {
+    "source": "external",
+    "bundled_symbols": false,
+    "required_argument": "--library",
+    "xdtrace_source": "run_snapshot",
+    "snapshot_readonly": true,
+    "resume_source": "existing_task_snapshot",
+    "missing_library_action": "report_environment_not_ready"
+  }
+}

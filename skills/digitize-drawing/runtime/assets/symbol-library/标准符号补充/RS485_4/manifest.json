@@ -1,0 +1,1670 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "7cf156d0fb8b45f8abc078c4a2aa0695",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "RS485_4",
+  "description": "RS485_4串口",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "Logic.RS485_4",
+    "displayName": "Logic.RS485_4"
+  },
+  "category": "Logic.RS485_4",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "494dc8450de5483c884f23b118265420",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.0,
+        "width": 1040.0,
+        "height": 780.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -16.0,
+        "minY": -4.0,
+        "maxX": 16.0,
+        "maxY": 20.0,
+        "width": 32.0,
+        "height": 24.0
+      },
+      "pins": [
+        {
+          "id": "4edb53a8c0794765b15160f6ead395ac",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -12.0,
+          "y": 20.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "971cc26e472e40dba2531fad46bf0f62",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_A",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "0874c5b6776f48708dd5dc3b134a9029",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "c5ddf33ccbda49d489fcb10ff53f3738",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 20.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "569d52bafd2e4173a1e30d2621b99ac9",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_B",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "34420737ec6b467ba2202c397b42e646",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "37b2b2bc39f746399555dddffba0ed87",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 4.0,
+          "y": 20.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "cd70af62fefd49e3b00e50ce8242dbab",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "信号地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "05e5752b602c4ddda56f02dfbc31b854",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "a257fa7fc1864462ab71f77957b05400",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 12.0,
+          "y": 20.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0171adafd61462bb6d9ce2b1faa2b20",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "屏蔽地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "06513286a7e64ae4a3e8056e95a53213",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "31e1f5fd7b22434c89b8b79fbf8d3d01",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.78,
+        "width": 1040.0,
+        "height": 924.56
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -20.0,
+        "minY": -16.0,
+        "maxX": 16.0,
+        "maxY": 16.0,
+        "width": 36.0,
+        "height": 32.0
+      },
+      "pins": [
+        {
+          "id": "fa4b9fcb3aa545b8ba4ed9dfaf8295f7",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -20.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "971cc26e472e40dba2531fad46bf0f62",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_A",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "e71f0f142e794cd98b8760407c8b56fb",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "1f00359f92ae42c3b62f81550ceafafd",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -20.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "569d52bafd2e4173a1e30d2621b99ac9",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_B",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "7b4b7dc22d79406bb7404a6b5ef7d036",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "60cb8dfd3b3646edbc0fb10ace43c683",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -20.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "cd70af62fefd49e3b00e50ce8242dbab",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "信号地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "52ab83d99ba3424d8c51c6f6504bda0e",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "561861ff1c3d43d9b85fc3daeb20afd5",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -20.0,
+          "y": 12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0171adafd61462bb6d9ce2b1faa2b20",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "屏蔽地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "62b8a2bc9ca74591a416b415d2baeee9",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4a0475b1edb743f58b18c64eea5b7a12",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.0,
+        "width": 1040.0,
+        "height": 780.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -16.0,
+        "minY": -20.0,
+        "maxX": 16.0,
+        "maxY": 4.0,
+        "width": 32.0,
+        "height": 24.0
+      },
+      "pins": [
+        {
+          "id": "f23a5026a7c54fcfab8d8bb966834558",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 12.0,
+          "y": -20.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "971cc26e472e40dba2531fad46bf0f62",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_A",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "b9965aa8d30644ada5708e0e271d67e6",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "9e9cfb6e37de499591fb0710ded09d2f",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": -20.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "569d52bafd2e4173a1e30d2621b99ac9",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_B",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "9efb1e04ea664e72a7a873ecf49ae907",
+              "propertyName": "Order",
+              "displayText": "连接点/序号",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "0ed981788b0f4aaba8e958ad65fba4aa",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -4.0,
+          "y": -20.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "cd70af62fefd49e3b00e50ce8242dbab",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "信号地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "72171b10c6394859b8bd881e5ae22777",
+              "propertyName": "Order",
+              "displayText": "连接点/序号",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "f4c6cec23d804c40871bf819fdd4e72f",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -12.0,
+          "y": -20.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0171adafd61462bb6d9ce2b1faa2b20",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "屏蔽地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "5bdb0fe6a2054641a6f307a0228325d2",
+              "propertyName": "Order",
+              "displayText": "连接点/序号",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e7d1924d1df542169a4dae7e25d5a7e4",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.78,
+        "width": 1040.0,
+        "height": 924.56
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -16.0,
+        "minY": -16.0,
+        "maxX": 20.0,
+        "maxY": 16.0,
+        "width": 36.0,
+        "height": 32.0
+      },
+      "pins": [
+        {
+          "id": "b2216f4cf58c4735b881083055ec28e4",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 20.0,
+          "y": 12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "971cc26e472e40dba2531fad46bf0f62",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_A",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f4ffd341b95644079b93be64328061c4",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "bb4ae42cf39a44968d9972d128254a36",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 20.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "569d52bafd2e4173a1e30d2621b99ac9",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_B",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "5d86b0e2750d4ac884d2a6a9836eede4",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "33ad2e8a229841cb9ef920e6a4b1eed7",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 20.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "cd70af62fefd49e3b00e50ce8242dbab",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "信号地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "fc34b0587e474ec8913622d8ea7b6bce",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "3e063bdcbee443a1b192fdce5b7ed429",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 20.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0171adafd61462bb6d9ce2b1faa2b20",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "屏蔽地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "1aa31e8ffdcf490892cd3b8f0656c1e8",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "55ce10c39c6b4206a806152d06520339",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.0,
+        "width": 1040.0,
+        "height": 780.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -16.0,
+        "minY": -4.0,
+        "maxX": 16.0,
+        "maxY": 20.0,
+        "width": 32.0,
+        "height": 24.0
+      },
+      "pins": [
+        {
+          "id": "67244ca05f51448098d5325303bd843a",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 12.0,
+          "y": 20.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "971cc26e472e40dba2531fad46bf0f62",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_A",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "cc58b99883ab459fb893444724adeab4",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "5f4e87f01579426d9da1bd39e4af7017",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 20.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "569d52bafd2e4173a1e30d2621b99ac9",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_B",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "eaffda23acad46ec8a785a1f4a66b72f",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "9d2cea5377944e6dbd36f52cea600add",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -4.0,
+          "y": 20.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "cd70af62fefd49e3b00e50ce8242dbab",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "信号地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "5b722cd80911415abc5e73114fccc97c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "dd05b80e259b4075a4424d6bb726809f",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -12.0,
+          "y": 20.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0171adafd61462bb6d9ce2b1faa2b20",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "屏蔽地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8f902b5582384662b8f38e0a40dd89e6",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "9c074af6da734753a0fd41a3a708fdeb",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.78,
+        "width": 1040.0,
+        "height": 924.56
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -20.0,
+        "minY": -16.0,
+        "maxX": 16.0,
+        "maxY": 16.0,
+        "width": 36.0,
+        "height": 32.0
+      },
+      "pins": [
+        {
+          "id": "5b4defd3dd3646ddbb717776236c4ee9",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -20.0,
+          "y": 12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "971cc26e472e40dba2531fad46bf0f62",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_A",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "e57da1b7b03d477b8c5ee1414fb23168",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "a0b243a374db4672847f86419209fef2",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -20.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "569d52bafd2e4173a1e30d2621b99ac9",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_B",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "949cc5b9b5ed4d76a1f44dd740ef3baf",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "6b27c82ea64c4bafbd32697b11534144",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -20.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "cd70af62fefd49e3b00e50ce8242dbab",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "信号地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "2f4afc4146c34085822b93ad8e31b17f",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "94675568917d43a9b2851fdf1a5262da",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -20.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0171adafd61462bb6d9ce2b1faa2b20",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "屏蔽地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "03ad820db20f4e0bbb41350e04ff1ed2",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a773e96b81e94041b4162673ca1675d3",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.0,
+        "width": 1040.0,
+        "height": 780.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -16.0,
+        "minY": -20.0,
+        "maxX": 16.0,
+        "maxY": 4.0,
+        "width": 32.0,
+        "height": 24.0
+      },
+      "pins": [
+        {
+          "id": "999d7827ff11417eac0aee35fb2d8442",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -12.0,
+          "y": -20.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "971cc26e472e40dba2531fad46bf0f62",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_A",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "19997653d61243719e45fe491d40af1b",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "bc008168fe0d42f5b62db12089906225",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": -20.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "569d52bafd2e4173a1e30d2621b99ac9",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_B",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "20a10b5880af4025bea132c96207f519",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "e6f69fce1b6647ab943c225574f2bf9e",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 4.0,
+          "y": -20.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "cd70af62fefd49e3b00e50ce8242dbab",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "信号地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "5084e86e3d9243e8b41f7862ccab512d",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "fbfff60fa6684cf1af1ba09031bebe99",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 12.0,
+          "y": -20.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0171adafd61462bb6d9ce2b1faa2b20",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "屏蔽地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "32835a3f1f8440b8a68ff226bc898d28",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6b69b9a4110d4f5fa9208782e9306549",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -17.78,
+        "width": 1040.0,
+        "height": 924.56
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -16.0,
+        "minY": -16.0,
+        "maxX": 20.0,
+        "maxY": 16.0,
+        "width": 36.0,
+        "height": 32.0
+      },
+      "pins": [
+        {
+          "id": "a17ee81e5bc5411090e8bef4e06feb22",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 20.0,
+          "y": -12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "971cc26e472e40dba2531fad46bf0f62",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_A",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8282d7db72e14102925a643240ed0681",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "56babadb3f1a4c4298d569bc2fe6ee59",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 20.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "569d52bafd2e4173a1e30d2621b99ac9",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "RS485_B",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "92a54a35d94843d2894d69bbbdfdd0a8",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "6523ad29bb0d462ead05022a29a0fe37",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 20.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "cd70af62fefd49e3b00e50ce8242dbab",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "信号地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c830f83dada040d2989588735d89cc43",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "e562162c4ca6454b9ffa61d5fbc2a816",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 20.0,
+          "y": 12.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d0171adafd61462bb6d9ce2b1faa2b20",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "Logic.RS485_4",
+              "class": "TerminalPin",
+              "description": "屏蔽地",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "464e3e471b0947adbb375871b8ca9730",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

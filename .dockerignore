@@ -1,7 +1,8 @@
 **/node_modules
+**/.venv
 **/dist
 /data
-App/server/data
+apps/server/data
 **/.env
 **/.env.*
 !**/.env.example
@@ -18,8 +19,8 @@ workbuddy-design-audit
 backups
 logs
 release
-App/desktop/.qa
-App/desktop/.stage
+apps/desktop/.qa
+apps/desktop/.stage
 **/__pycache__
 **/*.pyc
 skills/**/cad_native/bin

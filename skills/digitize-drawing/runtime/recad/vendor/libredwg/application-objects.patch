@@ -1,0 +1,100 @@
+--- a/src/decode.c
++++ b/src/decode.c
+@@ -5276,6 +5276,9 @@
+  * decode object by class name, not type. if type > 500.
+  * returns 0 on success
+  */
++/* validated, non-executable application data */
++#include "xdtrace-app-objects.h"
++
+ static int
+ dwg_decode_variable_type (Dwg_Data *restrict dwg, Bit_Chain *dat,
+                           Bit_Chain *hdl_dat, Dwg_Object *restrict obj)
+@@ -5807,6 +5810,12 @@
+               // obj->type = DWG_TYPE_UNKNOWN_OBJ;
+               error |= dwg_decode_UNKNOWN_OBJ (dat, obj);
+             }
++
++          /* Only these two non-graphical application records have an explicit
++             archive policy. Never clear another object's errors or any other bit. */
++          if (!is_entity && error == DWG_ERR_UNHANDLEDCLASS
++              && xdtrace_application_object (obj))
++            error = 0;
+ 
+           if (!dat)
+             return error;
+--- /dev/null
++++ b/src/xdtrace-app-objects.h
+@@ -0,0 +1,32 @@
++/* GPL-3.0-or-later. R2007 application object archive policy, no execution. */
++static int
++xdtrace_application_object (const Dwg_Object *o)
++{
++  if (o->parent->header.version != R_2007 || o->supertype != DWG_SUPERTYPE_OBJECT
++      || o->fixedtype != DWG_TYPE_UNKNOWN_OBJ || !o->dxfname
++      || !o->unknown_bits || !o->num_unknown_bits || o->num_unknown_bits > 8*1024*1024
++      || o->bitsize > o->size*8 || o->num_unknown_bits > o->size*8)
++    return 0;
++  /* User-selected omission of this non-graphical Tianzheng configuration only.
++     It is archived with an ignored receipt, never presented as interpreted. */
++  if (!strcmp (o->dxfname, "TCH_DBCONFIG")) return 2;
++  if (!strcmp (o->dxfname, "VLO-VL"))
++    {
++      Bit_Chain d = {0};
++      BITCODE_BL signature, length, flags;
++      size_t payload_bits, i;
++      if (o->has_strings || o->num_unknown_bits <= o->size*8-o->bitsize+1) return 0;
++      payload_bits = o->num_unknown_bits - (o->size*8-o->bitsize) - 1;
++      d.chain = (unsigned char*)o->unknown_bits;
++      d.size = (o->num_unknown_bits+7)/8;
++      signature=bit_read_BL(&d); length=bit_read_BL(&d); flags=bit_read_BL(&d);
++      if (signature != (BITCODE_BL)-64512 || flags != 0 || length > 1024*1024
++          || bit_position(&d) + (size_t)length*8 != payload_bits) return 0;
++      for(i=0;i<length;i++) {
++        unsigned char c=bit_read_RC(&d);
++        if(c<32 || c>126) return 0;
++      }
++      return 1;
++    }
++  return 0;
++}
+--- /dev/null
++++ b/bindings/javascript/embind/binding_app_objects.cpp
+@@ -0,0 +1,37 @@
++// GPL-3.0-or-later. Typed VLO data and explicit ignored Tianzheng receipts.
++#include <emscripten/bind.h>
++#include <cstdio>
++#include <string>
++#include <cstring>
++#include "dwg.h"
++extern "C" {
++#include "bits.h"
++}
++#include "xdtrace-app-objects.h"
++using emscripten::val;
++static std::string hx(BITCODE_RLL h) {char b[32];snprintf(b,sizeof(b),"%llX",(unsigned long long)h);return b;}
++static std::string ref(BITCODE_H h) {return hx(h?h->absolute_ref:0);}
++static val app_objects(uintptr_t ptr) {
++  Dwg_Data *dwg=reinterpret_cast<Dwg_Data*>(ptr); val all=val::array();
++  for(BITCODE_BL i=0;i<dwg->num_objects;i++) {
++    auto &o=dwg->object[i]; int kind=xdtrace_application_object(&o);
++    if(!kind)continue;
++    val r=val::object(), reactors=val::array(); auto *common=o.tio.object;
++    r.set("type",std::string(o.dxfname)); r.set("handle",hx(o.handle.value));
++    r.set("owner",ref(common->ownerhandle));r.set("extension",ref(common->xdicobjhandle));
++    for(BITCODE_BL k=0;k<common->num_reactors;k++)reactors.call<void>("push",ref(common->reactors[k]));
++    r.set("reactors",reactors);r.set("eedCount",common->num_eed);
++    r.set("disposition",std::string(kind==1?"retained-data":"ignored-tianzheng"));
++    std::string raw;for(size_t k=0;k<(o.num_unknown_bits+7)/8;k++) {char b[3];snprintf(b,3,"%02x",(unsigned char)o.unknown_bits[k]);raw+=b;}
++    r.set("rawHex",raw);r.set("rawBitCount",o.num_unknown_bits);
++    if(kind==1) {
++      Bit_Chain d={0};d.chain=(unsigned char*)o.unknown_bits;d.size=(o.num_unknown_bits+7)/8;
++      r.set("signature",(int32_t)bit_read_BL(&d));auto n=bit_read_BL(&d);r.set("length",n);r.set("flags",bit_read_BL(&d));
++      std::string value;for(BITCODE_BL j=0;j<n;j++)value+=(char)bit_read_RC(&d);
++      r.set("serializedValue",value);
++    }
++    all.call<void>("push",r);
++  }
++  return all;
++}
++EMSCRIPTEN_BINDINGS(xdtrace_app_objects) {emscripten::function("xdtrace_app_objects",&app_objects);}

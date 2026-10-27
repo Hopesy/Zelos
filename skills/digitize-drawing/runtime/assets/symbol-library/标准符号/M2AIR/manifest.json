@@ -1,0 +1,758 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "62",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "M2AIR",
+  "description": "交流电机,风机",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "PCE.ACMotor_2",
+    "displayName": "PCE.ACMotor_2"
+  },
+  "category": "PCE.ACMotor_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "378",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -15.0,
+        "minY": -20.0,
+        "width": 780.0,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -8.0,
+        "maxX": 6.0,
+        "maxY": 8.0,
+        "width": 12.0,
+        "height": 16.0
+      },
+      "pins": [
+        {
+          "id": "18138",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a89bcffc20ee4646b51bd7cf2488e6a8",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流火线（L）或直流正极（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "18139",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "8061906e72a54268ab5d7670554fe0c1",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流零线（N）或直流负极（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "0d7bacf5fadb41eab88f5e53b144ab88",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.0,
+        "width": 1040.0,
+        "height": 780.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -6.0,
+        "maxX": 8.0,
+        "maxY": 6.0,
+        "width": 16.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "d78ea7e3ff7f4fed9cab1d0c08c2e5af",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a89bcffc20ee4646b51bd7cf2488e6a8",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流火线（L）或直流正极（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "acf39a8acaa54890900ec62d40f8055e",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "8061906e72a54268ab5d7670554fe0c1",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流零线（N）或直流负极（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "6e70a7614ee44ee1af36ce90b19107b8",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -15.0,
+        "minY": -20.0,
+        "width": 780.0,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -8.0,
+        "maxX": 6.0,
+        "maxY": 8.0,
+        "width": 12.0,
+        "height": 16.0
+      },
+      "pins": [
+        {
+          "id": "0863384ba0f7483ab7c9f00a241e2694",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a89bcffc20ee4646b51bd7cf2488e6a8",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流火线（L）或直流正极（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "01b01815839b4adcb4d2fbbfcd601934",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "8061906e72a54268ab5d7670554fe0c1",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流零线（N）或直流负极（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "be6fd537a2d9462daeb81b464f886896",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.0,
+        "width": 1040.0,
+        "height": 780.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -6.0,
+        "maxX": 8.0,
+        "maxY": 6.0,
+        "width": 16.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "d302e57e045a4fbd8831f4576e6cf0ba",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a89bcffc20ee4646b51bd7cf2488e6a8",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流火线（L）或直流正极（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "6ae976f40154443996747c2957823bf0",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "8061906e72a54268ab5d7670554fe0c1",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流零线（N）或直流负极（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "0bd7843d1245472d9d3122a225eb134e",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -15.0,
+        "minY": -20.0,
+        "width": 780.0,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -8.0,
+        "maxX": 6.0,
+        "maxY": 8.0,
+        "width": 12.0,
+        "height": 16.0
+      },
+      "pins": [
+        {
+          "id": "b6f43811eaa8477fa4e8214b96af3ed9",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a89bcffc20ee4646b51bd7cf2488e6a8",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流火线（L）或直流正极（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "5ca2512a2e864f1a979cd35044d255dc",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "8061906e72a54268ab5d7670554fe0c1",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流零线（N）或直流负极（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "24b8d6b4debc415bbb3398ce0ab2942d",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.0,
+        "width": 1040.0,
+        "height": 780.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -6.0,
+        "maxX": 8.0,
+        "maxY": 6.0,
+        "width": 16.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "4533a4769788440eb10b7931fef13249",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a89bcffc20ee4646b51bd7cf2488e6a8",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流火线（L）或直流正极（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "6d14155204c2418eb5519087c89c4084",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "8061906e72a54268ab5d7670554fe0c1",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流零线（N）或直流负极（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "62770417ee834bf9abba8fbf4deaa294",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -15.0,
+        "minY": -20.0,
+        "width": 780.0,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -8.0,
+        "maxX": 6.0,
+        "maxY": 8.0,
+        "width": 12.0,
+        "height": 16.0
+      },
+      "pins": [
+        {
+          "id": "e0ed6fb1cbd648358aee4f57e00e6e5f",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a89bcffc20ee4646b51bd7cf2488e6a8",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流火线（L）或直流正极（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "8bec322be61e480d8f4637f9886df3dc",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "8061906e72a54268ab5d7670554fe0c1",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流零线（N）或直流负极（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "f72b1627e4204cd28c46813fdf49bc4b",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.0,
+        "width": 1040.0,
+        "height": 780.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -6.0,
+        "maxX": 8.0,
+        "maxY": 6.0,
+        "width": 16.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "23c990ad53eb44b7953e845486f49401",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "a89bcffc20ee4646b51bd7cf2488e6a8",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流火线（L）或直流正极（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "486825dbab854399a24dde43cd6354b6",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -8.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "8061906e72a54268ab5d7670554fe0c1",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.ACMotor_2",
+              "class": "TerminalPin",
+              "description": "交流零线（N）或直流负极（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

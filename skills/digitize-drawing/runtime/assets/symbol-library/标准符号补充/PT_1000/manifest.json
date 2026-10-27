@@ -1,0 +1,1310 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "78a8798d1c854baeb7f521624aef9795",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "PT_1000",
+  "description": "温度传感器",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "PCE.PT_100",
+    "displayName": "PCE.PT_100"
+  },
+  "category": "PCE.PT_100",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "b2384d347ddc4f69848f835d67ae8ff3",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -14.28,
+        "minY": -20.0,
+        "width": 742.56,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.0,
+        "minY": -7.5,
+        "maxX": 5.0,
+        "maxY": 6.5,
+        "width": 10.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "956d56a79132466881833abb8d81556b",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "0ea981284c5747aa880592b827db1ec2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "单端信号引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "177509940f8145b2a0b85c278974b254",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "672648faf8814a4f96e1281ff4f2bee9",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1d74e62ce119468aaa47c6caba7da22c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "b1af32ba373f4fee8fc6dbd8f650abec",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "47a69893f0c748beb0d3ef9486991326",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 4.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3f1e630c7f04e0ebb9982e9c8d9f529",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c72214e14598417d8f4aa4867926a593",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "70edc2e00b2a41b49d0db30cce2c485c",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -12.86,
+        "minY": -20.0,
+        "width": 668.72,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -7.0,
+        "maxX": 5.0,
+        "maxY": 7.0,
+        "width": 9.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "2903a6453c3340418bb0f9bbaf6d781f",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "0ea981284c5747aa880592b827db1ec2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "单端信号引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "29314fed006040f5a1dc13efc687f0bc",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "c18665d4007a4c0dad13c391c8f2b765",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1d74e62ce119468aaa47c6caba7da22c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "9770bc97e9854614af7ca7f598a7d427",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "3d0f821bd31a447b84f32c36ec8b4746",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -4.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3f1e630c7f04e0ebb9982e9c8d9f529",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "cd6d05ccd8db448d90ab9cff9578e553",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "8d37ca3a781c40488c5d858d3f4730a2",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -14.28,
+        "minY": -20.0,
+        "width": 742.56,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.0,
+        "minY": -6.5,
+        "maxX": 5.0,
+        "maxY": 7.5,
+        "width": 10.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "ab1cd0e9880a4349b48de14a952d14ca",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "0ea981284c5747aa880592b827db1ec2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "单端信号引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "73bdfcaaf408459baf802fa34a1e02d0",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": -2.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "638ca8955a8d48e18fc5a1565d5b2cd9",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1d74e62ce119468aaa47c6caba7da22c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "d0680291a9de4fb6ae32a31d2e83f5f3",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": -2.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "98916022a4b04cd9968a677337e6c1a4",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -4.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3f1e630c7f04e0ebb9982e9c8d9f529",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "04b32e00827a41fe8303050a9489c75f",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": -2.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "9a401fa0dbca4987af4ab47e394dae75",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -12.86,
+        "minY": -20.0,
+        "width": 668.72,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.0,
+        "minY": -7.0,
+        "maxX": 4.0,
+        "maxY": 7.0,
+        "width": 9.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "df7173c732ae48b7bdc5a80bab678af0",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "0ea981284c5747aa880592b827db1ec2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "单端信号引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "0d3b81fabed444078efc807bf4e220db",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "a46b0d2a45b341f69a1fad06198a58ad",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1d74e62ce119468aaa47c6caba7da22c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6eb4eea4cb53413f86855b80389946c4",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "ee3d04094ad245cbb33c1ced6135560c",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 4.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3f1e630c7f04e0ebb9982e9c8d9f529",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "7e270350b67742f9a552fcd50fe2f49f",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "01cd6ccb469847bdb073b4dfe93f0d0e",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -14.28,
+        "minY": -20.0,
+        "width": 742.56,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.0,
+        "minY": -7.5,
+        "maxX": 5.0,
+        "maxY": 6.5,
+        "width": 10.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "9ac0429ece1d4ebaa761eefbb686ba24",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "0ea981284c5747aa880592b827db1ec2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "单端信号引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f06e6b2d1bb7446caf1187c2a4c142ec",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "45be2f1cb8bb45d8a214e458953088ea",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1d74e62ce119468aaa47c6caba7da22c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "3d0351e6838741f5a98990e756bc39fd",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "4e7ba388c0f648e6948df0f1d1a39304",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -4.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3f1e630c7f04e0ebb9982e9c8d9f529",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f18755a775084525bd5c23374752ae4a",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e3679c8328634bcebcef086613be942d",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -12.86,
+        "minY": -20.0,
+        "width": 668.72,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -7.0,
+        "maxX": 5.0,
+        "maxY": 7.0,
+        "width": 9.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "e1560bfcf0e043c0b54e354804e539b3",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "0ea981284c5747aa880592b827db1ec2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "单端信号引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "d7c470045d774d68a272d0357bc62986",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "80338a74ae2b48feb7a965465fba2bb5",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1d74e62ce119468aaa47c6caba7da22c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "941f5718a1a5459aa79d6b364ff52eb2",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "a1ffbbd3d32f42efb6e27d2e41c7a110",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -4.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3f1e630c7f04e0ebb9982e9c8d9f529",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "bf403b0633694a25b2479c160fd1e848",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ff268dbf6e534d8796da143bf7190fb2",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -14.28,
+        "minY": -20.0,
+        "width": 742.56,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.0,
+        "minY": -6.5,
+        "maxX": 5.0,
+        "maxY": 7.5,
+        "width": 10.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "9cec752d47b643d79c167dfbd5e983b1",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "0ea981284c5747aa880592b827db1ec2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "单端信号引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "5cb9659243984e76bc087c9997629170",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": -2.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "df6bc5ee89214f61b022f8f46209bf9f",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1d74e62ce119468aaa47c6caba7da22c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "4258adb051e04fdc811d6e9d3f5cec18",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": -2.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "3de844b8b67f46e8b1a7250112922730",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 4.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3f1e630c7f04e0ebb9982e9c8d9f529",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "eb008a3688634a32974adc712f478aa0",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": -2.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cc0c59d9f8a64e09ad0d20de5f25c32d",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -12.86,
+        "minY": -20.0,
+        "width": 668.72,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -5.0,
+        "minY": -7.0,
+        "maxX": 4.0,
+        "maxY": 7.0,
+        "width": 9.0,
+        "height": 14.0
+      },
+      "pins": [
+        {
+          "id": "02b103d600d748259d0ef0621ef1be58",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "0ea981284c5747aa880592b827db1ec2",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "单端信号引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "570931b3c3ef4ab89abaf5835379cca2",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "3b8d8b5b4b7e4202919462f845ef29d8",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1d74e62ce119468aaa47c6caba7da22c",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "586db019626945ccb9503076dd0c6e02",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "6e78cb1871fb46d0b70d5f5d7520d0bf",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 4.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c3f1e630c7f04e0ebb9982e9c8d9f529",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "PCE.PT_100",
+              "class": "TerminalPin",
+              "description": "双端补偿引线",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8c9f7aff30e048f6a1fee7249570088b",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

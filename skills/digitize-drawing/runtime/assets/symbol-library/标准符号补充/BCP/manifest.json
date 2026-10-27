@@ -1,0 +1,590 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "8a23650fb3bd490b8d7455ad0f5636e9",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "BCP",
+  "description": "母线",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "Connector.BusBar_1",
+    "displayName": "Connector.BusBar_1"
+  },
+  "category": "Connector.BusBar_1",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "80a883451051431490ea2a7ce312d772",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -41.666667,
+        "minY": -41.666667,
+        "width": 1083.333333,
+        "height": 1083.333333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.5,
+        "minY": -1.0,
+        "maxX": 1.5,
+        "maxY": 2.0,
+        "width": 3.0,
+        "height": 3.0
+      },
+      "pins": [
+        {
+          "id": "2f75c733439149e3ba610fdc34dc04f3",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5710ec4ee3c84c75af8d83f641015c85",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.BusBar_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "76d8878638d34c16998e461074b19c7e",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eb4b4167e2514055b703d9ecf484dc3a",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -41.666667,
+        "minY": -41.666667,
+        "width": 1083.333333,
+        "height": 1083.333333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -1.5,
+        "maxX": 1.0,
+        "maxY": 1.5,
+        "width": 3.0,
+        "height": 3.0
+      },
+      "pins": [
+        {
+          "id": "3bbcf6fde73d42519841cbc6963af658",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5710ec4ee3c84c75af8d83f641015c85",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.BusBar_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f89a4169e80a408a806d31885db2bd39",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "f603b56d248d41c49f7681003aa85471",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -41.666667,
+        "minY": -41.666667,
+        "width": 1083.333333,
+        "height": 1083.333333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.5,
+        "minY": -2.0,
+        "maxX": 1.5,
+        "maxY": 1.0,
+        "width": 3.0,
+        "height": 3.0
+      },
+      "pins": [
+        {
+          "id": "cc071a95166f4c75a2d2cdb48f482f99",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5710ec4ee3c84c75af8d83f641015c85",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.BusBar_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "adf349ea2bdc4c0f9cc525b2f122946c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "389938c1684c4240b7a7b630dcb31d59",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -41.666667,
+        "minY": -41.666667,
+        "width": 1083.333333,
+        "height": 1083.333333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -1.5,
+        "maxX": 2.0,
+        "maxY": 1.5,
+        "width": 3.0,
+        "height": 3.0
+      },
+      "pins": [
+        {
+          "id": "3e56384eceb143cdace0765687a0cd0d",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5710ec4ee3c84c75af8d83f641015c85",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.BusBar_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "333710e6ea324daca5198a74f036bb69",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "26284de8bfa64f7a933f80a4c1b33dff",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -41.666667,
+        "minY": -41.666667,
+        "width": 1083.333333,
+        "height": 1083.333333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.5,
+        "minY": -1.0,
+        "maxX": 1.5,
+        "maxY": 2.0,
+        "width": 3.0,
+        "height": 3.0
+      },
+      "pins": [
+        {
+          "id": "0693cda1151d4e6d95fff6cf59cde342",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5710ec4ee3c84c75af8d83f641015c85",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.BusBar_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6343f74ab70b473fbbc4dff3f095d4ef",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2d352adee91447b59021ebdaba89169c",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -41.666667,
+        "minY": -41.666667,
+        "width": 1083.333333,
+        "height": 1083.333333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -1.5,
+        "maxX": 1.0,
+        "maxY": 1.5,
+        "width": 3.0,
+        "height": 3.0
+      },
+      "pins": [
+        {
+          "id": "bae5a22d8924460089d21db1515e19c1",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5710ec4ee3c84c75af8d83f641015c85",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.BusBar_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "11520e45a8764289bdc7c1f74d59f174",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "931e59f04e3940f1bb298c2905165c27",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -41.666667,
+        "minY": -41.666667,
+        "width": 1083.333333,
+        "height": 1083.333333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.5,
+        "minY": -2.0,
+        "maxX": 1.5,
+        "maxY": 1.0,
+        "width": 3.0,
+        "height": 3.0
+      },
+      "pins": [
+        {
+          "id": "3d7e150ff8524df5a6802b7202c03138",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5710ec4ee3c84c75af8d83f641015c85",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.BusBar_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f058a96db93240e1a27a33f10d1856b5",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": -1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4c1482815c84d73a8801909e96f33d1",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -41.666667,
+        "minY": -41.666667,
+        "width": 1083.333333,
+        "height": 1083.333333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -1.5,
+        "maxX": 2.0,
+        "maxY": 1.5,
+        "width": 3.0,
+        "height": 3.0
+      },
+      "pins": [
+        {
+          "id": "8444552d2df043dd84c1ceca9162c105",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "5710ec4ee3c84c75af8d83f641015c85",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.BusBar_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8f25b79a2c22471588020997a14ba9cc",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

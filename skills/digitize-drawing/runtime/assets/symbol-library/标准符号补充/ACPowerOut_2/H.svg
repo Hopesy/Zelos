@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -17.14 1040 891.28" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="3227bdce2d684db985795f379adfb61f" data-variant-id="6edfed5620554912aa01e822399939a1"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="3227bdce2d684db985795f379adfb61f" data-variant-id="6edfed5620554912aa01e822399939a1" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 857)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,857 0,857 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="17.854167" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="17.854167" data-cad-lineweight-mm="0.25">
+<polyline points="142.917,142.833 0.0476190000000543,142.785715" data-entity-id="f1337a05f4724d86a46734a409b525c3" />
+<polyline points="142.917,714.167 0.0476190000000543,714.166667" data-entity-id="14d9726c7a10464fbd54d517a6c8c9b8" />
+<polyline points="142.917,2.27374e-013 999.917,2.27374e-013 999.917,857 142.917,857 142.917,2.27374e-013 " />
+<polyline points="928.5,749.875 642.833,749.875 " data-entity-id="45f98d6d1074435cb55696ce23422cc3" />
+<polyline points="642.833,678.458 749.958,678.458 " data-entity-id="9403d612a59544f0a61462e5499f394a" />
+<polyline points="821.375,678.458 928.5,678.458 " data-entity-id="2632db4185444e74bd6bf6cfd25ed86c" />
+<polyline points="142.917,857 999.917,0 " data-entity-id="06a54be6615a45c68a4c12660ba761db" />
+<path d="M285.75,142.833  A35.7083,35.7083 0 0,1 214.333,142.833 " data-entity-id="0d2767cd346843c3a1870dadd4784d66" />
+<path d="M285.75,142.833  A35.7083,35.7083 0 0,1 357.167,142.833 " data-entity-id="b15b524c1e79477b8a0b2e8dadd016b1" />
+<polyline points="214.333,71.4167 357.167,71.4167 " data-entity-id="ba7ad1d7fba04295a6aeb9c343f8b9bf" />
+</g>
+<g data-pin-nodes="true" transform="matrix(71.422619 0 0 71.422619 571.428571 714.166667)"><g data-pin-id="29ba65a2fb024a179fa09b02a0baeedf" data-pin-x="-8" data-pin-y="-8" visibility="hidden"><circle cx="-8" cy="-8" r="0" /></g><g data-pin-id="20f939ed870d43f5b77c8defded3ba47" data-pin-x="-8" data-pin-y="0" visibility="hidden"><circle cx="-8" cy="0" r="0" /></g></g></g></svg>

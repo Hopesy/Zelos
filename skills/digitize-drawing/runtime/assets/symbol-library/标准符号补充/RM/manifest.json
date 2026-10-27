@@ -1,0 +1,1670 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "d9ac73ef0ba042ed89c47d5857cfa0c2",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "RM",
+  "description": "分压电阻",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "SET.FR_4",
+    "displayName": "SET.FR_4"
+  },
+  "category": "SET.FR_4",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "f1b237753eb94ccc99d8eef0f067ec7c",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -10.411471,
+        "minY": -20.0,
+        "width": 354.822943,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -6.0,
+        "maxX": 3.01,
+        "maxY": 6.0,
+        "width": 4.01,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "ba6cdf72e5444df591ca1c33b3950bc6",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "21a884dd60934acd8deea7c4c04c4ea7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "123d65ecb83e48b983a426ee1b87f449",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "f43a26412e214b24ab7e9475166d41af",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "3b044236b21e4aeaa2474cb3b21bb206",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "ff87fd62444d46879ca81dc203c8d214",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "ff54778d61924ecdaf0801d9a8d192e5",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 3.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "88a08b5fc7a646648c2dc246312b4428",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "d2ab2de1e85043e29a568883cb93774d",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "e9534f92b42d4bba881a8b5c8b8a374a",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 3.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1849a27ba36c4879bc6f46b16239623f",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "0aafce03312d4fd7b8998f16951a8404",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "918c54ab8c0b4bdcac8e6d8aad992190",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -10.420133,
+        "width": 1040.0,
+        "height": 521.840266
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -3.0,
+        "maxX": 6.0,
+        "maxY": 3.01,
+        "width": 12.0,
+        "height": 6.01
+      },
+      "pins": [
+        {
+          "id": "2730e1794141473fb09ac62cdba3bd0b",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "21a884dd60934acd8deea7c4c04c4ea7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "91b120a4de134fba8f431f83a5433313",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "2e7462991b79442a8531918a90b95136",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "3b044236b21e4aeaa2474cb3b21bb206",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "4c5f263def8841e5804edfeef1980acf",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "321a7c9958f0427d93c827b8e896f71d",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -6.0,
+          "y": 3.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "88a08b5fc7a646648c2dc246312b4428",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "4d1cab4df962435882bd9a4fdaed3ef7",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "1899b32fd7a44877bbabca3c396c8c6c",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 6.0,
+          "y": 3.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1849a27ba36c4879bc6f46b16239623f",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "a24485a02fa8434f82b136143ff4daed",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b36c572613074669a88b3c3bb94ada66",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -10.40625,
+        "minY": -20.0,
+        "width": 353.8125,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -3.0,
+        "minY": -6.0,
+        "maxX": 1.0,
+        "maxY": 6.0,
+        "width": 4.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "38955cb213ae4ef7ac1948e4f16a99c5",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "21a884dd60934acd8deea7c4c04c4ea7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f0efb2b5e9724368b15e66be39cb5208",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "04978dc97e5b40ffb673ba59458de476",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "3b044236b21e4aeaa2474cb3b21bb206",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6c4172894b6b4e90b5c22cbfa1a4ed82",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "665a6fce78d044c391c442c1cc283d85",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -3.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "88a08b5fc7a646648c2dc246312b4428",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f73922f883444a549835a5d49ea2988b",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "d18915fcce674599a7e6398b0814c915",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -3.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1849a27ba36c4879bc6f46b16239623f",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "ce1a4b7f3a344a7a90d36e2ac0aad353",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fc6001ca43234bbd9a967e99c18f64be",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -10.416667,
+        "width": 1040.0,
+        "height": 520.833333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -3.0,
+        "maxX": 6.0,
+        "maxY": 3.0,
+        "width": 12.0,
+        "height": 6.0
+      },
+      "pins": [
+        {
+          "id": "1193fafd6b8146feb175a59fd8ee0bea",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "21a884dd60934acd8deea7c4c04c4ea7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "7f341902fd044eafa99de23df8f46f74",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "45869f432b9549e7bd4f66504126cb34",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "3b044236b21e4aeaa2474cb3b21bb206",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "4f5972d62f7b49f994d687507cde2c3c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "0ddba83f42cf4871ab4b9849673f4083",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 6.0,
+          "y": -3.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "88a08b5fc7a646648c2dc246312b4428",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "324e914d6dd543069b6fd81ee8462290",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "b0d3518f5fdc4fc6bf3483422542a202",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -6.0,
+          "y": -3.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1849a27ba36c4879bc6f46b16239623f",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "72eef5a3d6a84f76b8eb106dee1a5218",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6831cbe2330a49a0a6f60965787ad576",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -10.40625,
+        "minY": -20.0,
+        "width": 353.8125,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -3.0,
+        "minY": -6.0,
+        "maxX": 1.0,
+        "maxY": 6.0,
+        "width": 4.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "01cb39ba7f2e488089167697bf369aeb",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "21a884dd60934acd8deea7c4c04c4ea7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "9eede6c1d904411baac23211402473fe",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "1ee749514fc849a8a71e06150cada582",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "3b044236b21e4aeaa2474cb3b21bb206",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "0697bccc9fff4a2d86d01c03805da4b8",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "bceb0d9a7c4b4c8daf637d18e4831951",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -3.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "88a08b5fc7a646648c2dc246312b4428",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "baeaab9afa3a4897aa05fd8e68e359ba",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "31af9dfb6efc4b23989b6e4ef9de791e",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -3.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1849a27ba36c4879bc6f46b16239623f",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6a39857795b54456bc9f7acb69b15bc6",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "221b837ea7d44b6ea6519598f5ce8391",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -10.416667,
+        "width": 1040.0,
+        "height": 520.833333
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -3.0,
+        "maxX": 6.0,
+        "maxY": 3.0,
+        "width": 12.0,
+        "height": 6.0
+      },
+      "pins": [
+        {
+          "id": "b23b3cad1d1f43af83de7996d9d30a50",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "21a884dd60934acd8deea7c4c04c4ea7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "951ebbcbe6e04f44bf973b2d8855fc14",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "7473fb0ec7ab42979aa8a1a7a25ef1bd",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "3b044236b21e4aeaa2474cb3b21bb206",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "543ce3238d8d4ab28ef28132a2723ca1",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "1dab0cd427e54cd58e2a227103200cc8",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -6.0,
+          "y": -3.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "88a08b5fc7a646648c2dc246312b4428",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "22273bf9fd4f4ef59d81865c4ce3e326",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "1f257402644d42788900283f1f53a083",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 6.0,
+          "y": -3.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1849a27ba36c4879bc6f46b16239623f",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "a4c6b055ae9847faa08c40cc4a845c95",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4422067727954a1a98c968a595b71a85",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -10.411471,
+        "minY": -20.0,
+        "width": 354.822943,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -6.0,
+        "maxX": 3.01,
+        "maxY": 6.0,
+        "width": 4.01,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "aebf7c8f2cde45189ce9d5ca336f7aa3",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "21a884dd60934acd8deea7c4c04c4ea7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "0cf44fc2f4744b0b861707aa8c26ffb8",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "9fb61534dbdf41dca9673021feadbd64",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "3b044236b21e4aeaa2474cb3b21bb206",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "33617c8889ee4755b00fb4ccd9be5019",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "b9d08c507c99471495afa8bd2a08c786",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 3.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "88a08b5fc7a646648c2dc246312b4428",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "104359a077bc4d2a8e74246788ddc3f4",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "12ae5f57f6b84cb189b05b894928909f",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": 3.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1849a27ba36c4879bc6f46b16239623f",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f787bdb1a0794e24b42a06c19cd74b9a",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cb05e8ad5e9946b29099e47c36206500",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -10.420133,
+        "width": 1040.0,
+        "height": 521.840266
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -3.0,
+        "maxX": 6.0,
+        "maxY": 3.01,
+        "width": 12.0,
+        "height": 6.01
+      },
+      "pins": [
+        {
+          "id": "ea029392a925474e8d55726da9518316",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "21a884dd60934acd8deea7c4c04c4ea7",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "d3386406bfe04155837a4efa42277f63",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "c466802ed2f14bf789ad6bf8a0547a6f",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "3b044236b21e4aeaa2474cb3b21bb206",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "总端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "cb396e12acea48d3b50ddec88fe2679b",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "69b1521ada3046a6a4e6cd3c4ee5d15f",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 6.0,
+          "y": 3.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "88a08b5fc7a646648c2dc246312b4428",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "66267143241f4c1b8938d71cc4c202a8",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "a95a31886b54496c846ac228f651c476",
+          "name": "pin",
+          "description": "",
+          "order": 4,
+          "x": -6.0,
+          "y": 3.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "1849a27ba36c4879bc6f46b16239623f",
+              "name": "4",
+              "order": 4,
+              "graphPinOrder": 4,
+              "componentType": "SET.FR_4",
+              "class": "TerminalPin",
+              "description": "分压抽头端口",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "cbfa31a6a4d140a1a06237521df757f7",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,950 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "67a9870dcf4f4eb78d8bc76685679757",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "TZDL",
+  "description": "同轴电缆接口",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "Logic.BNC_RXTX_2",
+    "displayName": "Logic.BNC_RXTX_2"
+  },
+  "category": "Logic.BNC_RXTX_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "4cc5d67cd698438391f3593c7c35b92e",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -14.28,
+        "width": 1040.0,
+        "height": 742.56
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -6.0,
+        "maxX": 22.0,
+        "maxY": 14.0,
+        "width": 28.0,
+        "height": 20.0
+      },
+      "pins": [
+        {
+          "id": "092ef7bcfc3740d39c5f0c317c0e9a41",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 14.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c1f7500394a24619a558318926f4ce7e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "接收",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "024738353f31499c8e30eccd17cf4459",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "11c88301b0964a1a90a7aeb75826bc71",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 16.0,
+          "y": 14.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c8b60c4e1cb34524b4351237663bb142",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "发送",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "74b7e6df3b404d65b7db99a2049c0ebd",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ec5a325775f24ba284ae1ca9e6652ca6",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -14.28,
+        "minY": -20.0,
+        "width": 742.56,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -14.0,
+        "minY": -22.0,
+        "maxX": 6.0,
+        "maxY": 6.0,
+        "width": 20.0,
+        "height": 28.0
+      },
+      "pins": [
+        {
+          "id": "62e716b36d174e9b90421c6add0b655b",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -14.0,
+          "y": -16.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c1f7500394a24619a558318926f4ce7e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "接收",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "c703324ef8e7475b807b126d46ecaf9e",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "6f41ecdfee46490a9cc37b2b405d62ec",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -14.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c8b60c4e1cb34524b4351237663bb142",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "发送",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "352d1c49a0164be285626e4fc0aa7cae",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bf00a65ffbc5409a887e80897dec2999",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -14.28,
+        "width": 1040.0,
+        "height": 742.56
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -14.0,
+        "maxX": 22.0,
+        "maxY": 6.0,
+        "width": 28.0,
+        "height": 20.0
+      },
+      "pins": [
+        {
+          "id": "fc4498454154499a969197258ed9323d",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 16.0,
+          "y": -14.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c1f7500394a24619a558318926f4ce7e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "接收",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "4e18f6712f7f4c5bad7746321b3c80dc",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "19e56828246c46c480f626eeff10ae6a",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -14.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c8b60c4e1cb34524b4351237663bb142",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "发送",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6eb5ae22091a44e18ccf505c42028421",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "997b5482226e4e65b0af7f0e48c5b933",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -14.28,
+        "minY": -20.0,
+        "width": 742.56,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -22.0,
+        "maxX": 14.0,
+        "maxY": 6.0,
+        "width": 20.0,
+        "height": 28.0
+      },
+      "pins": [
+        {
+          "id": "02b2bbfb86d143d993b670fad7f6b61a",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 14.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c1f7500394a24619a558318926f4ce7e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "接收",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6165a752f773405a807962ebf22cc73c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "5e8b314a24324823869515ae4e35d7eb",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 14.0,
+          "y": -16.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c8b60c4e1cb34524b4351237663bb142",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "发送",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "3f3fe4110df2443c90935f80be09d120",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "739c45a91893416896a808b51ed63aea",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -14.28,
+        "width": 1040.0,
+        "height": 742.56
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -6.0,
+        "maxX": 22.0,
+        "maxY": 14.0,
+        "width": 28.0,
+        "height": 20.0
+      },
+      "pins": [
+        {
+          "id": "2dcd642aae3a4046baac344ead5fb3de",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 16.0,
+          "y": 14.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c1f7500394a24619a558318926f4ce7e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "接收",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "46a1885b47584205931fa7740e94e94c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "e684004ab65d4bcd83928303848c8c60",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 14.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c8b60c4e1cb34524b4351237663bb142",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "发送",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "70ce93b530a94208babaa969197db313",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e8f76bcf52844a1f919bff221236cfcc",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -14.28,
+        "minY": -20.0,
+        "width": 742.56,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -14.0,
+        "minY": -22.0,
+        "maxX": 6.0,
+        "maxY": 6.0,
+        "width": 20.0,
+        "height": 28.0
+      },
+      "pins": [
+        {
+          "id": "920229b464e44b43b6b5432b281ed37b",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -14.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c1f7500394a24619a558318926f4ce7e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "接收",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "e1a8f2d5b3174f94a2d239c7d9f0597c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "262f6809c89d40cbba21e5fede9a03a9",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -14.0,
+          "y": -16.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c8b60c4e1cb34524b4351237663bb142",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "发送",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "69ea9dba98674308b9873c0e61e2799e",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "866f383dda37481b976f052d601d1872",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -14.28,
+        "width": 1040.0,
+        "height": 742.56
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -14.0,
+        "maxX": 22.0,
+        "maxY": 6.0,
+        "width": 28.0,
+        "height": 20.0
+      },
+      "pins": [
+        {
+          "id": "4068bf830a754cd7a84e7e63620d75a5",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -14.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c1f7500394a24619a558318926f4ce7e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "接收",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "88e695274374453c88538d7eac467d88",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "734cf3a7c951471589c204df88f4349a",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 16.0,
+          "y": -14.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c8b60c4e1cb34524b4351237663bb142",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "发送",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6b125edad6e349abb29e23928778b00a",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3f79141aa9ec4d53995fa53cc4ea09d6",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -14.28,
+        "minY": -20.0,
+        "width": 742.56,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -22.0,
+        "maxX": 14.0,
+        "maxY": 6.0,
+        "width": 20.0,
+        "height": 28.0
+      },
+      "pins": [
+        {
+          "id": "e84a2a9231c248e082c2115dd5ecb29a",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 14.0,
+          "y": -16.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c1f7500394a24619a558318926f4ce7e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "接收",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "b85390f069514c17a2b2acb47c550f7c",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "122e309e263b44408d1f31c80449ef36",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 14.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "c8b60c4e1cb34524b4351237663bb142",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "Logic.BNC_RXTX_2",
+              "class": "TerminalPin",
+              "description": "发送",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "09c972c69ea24811b6284f57daed3b17",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

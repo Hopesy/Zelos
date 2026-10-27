@@ -1,0 +1,19 @@
+diff --git a/src/dwg.spec b/src/dwg.spec
+index 940d64a..882e2f2 100644
+--- a/src/dwg.spec
++++ b/src/dwg.spec
+@@ -376,11 +376,9 @@ DWG_ENTITY (ATTRIB)
+     SINCE (R_2007a) {
+       FIELD_B (lock_position_flag, 0); // 70
+     }
+-    // XRECORD subclass
+-    SINCE (R_2010b) {
+-      FIELD_RC (keep_duplicate_records, 0);
+-      VALUEOUTOFBOUNDS (keep_duplicate_records, 1)
+-    }
++    // ATTRIB ends here. The extra R2010+ version byte belongs to ATTDEF;
++    // reading it for ATTRIB consumes the next stream and may abort before
++    // common handles and the instance's STYLE reference are decoded.
+   }
+   COMMON_ENTITY_HANDLE_DATA;
+   SINCE (R_13b1) {

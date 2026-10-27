@@ -1,0 +1,1022 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "95",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "RP4",
+  "description": "电阻,可调电阻,带有可移动触点/可设置的电位计",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "BPC.AdjustableResistance_3",
+    "displayName": "BPC.AdjustableResistance_3"
+  },
+  "category": "BPC.AdjustableResistance_3",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "660",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -16.66,
+        "minY": -20.0,
+        "width": 866.32,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -6.0,
+        "maxX": 2.0,
+        "maxY": 6.0,
+        "width": 10.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "21814",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 5.990408,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "720b24d6d80a4ce3ac59bcf620ef06b6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21815",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -5.982924,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d1b880294c4f41b6b63ee5d93dc5da7b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21816",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -8.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "b9430002845e45a3a104f984d5cc835e",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "661",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -16.66,
+        "width": 1040.0,
+        "height": 866.32
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -8.0,
+        "maxX": 6.0,
+        "maxY": 2.0,
+        "width": 12.0,
+        "height": 10.0
+      },
+      "pins": [
+        {
+          "id": "21817",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -5.990408,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "720b24d6d80a4ce3ac59bcf620ef06b6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21818",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 5.982924,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d1b880294c4f41b6b63ee5d93dc5da7b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21819",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -6.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "b9430002845e45a3a104f984d5cc835e",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "662",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -16.68,
+        "minY": -20.0,
+        "width": 867.36,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -6.0,
+        "maxX": 8.01,
+        "maxY": 6.0,
+        "width": 10.01,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "21820",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -5.990408,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "720b24d6d80a4ce3ac59bcf620ef06b6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21821",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 5.982924,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d1b880294c4f41b6b63ee5d93dc5da7b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21822",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 8.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "b9430002845e45a3a104f984d5cc835e",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "663",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -16.68,
+        "width": 1040.0,
+        "height": 867.36
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -2.0,
+        "maxX": 6.0,
+        "maxY": 8.01,
+        "width": 12.0,
+        "height": 10.01
+      },
+      "pins": [
+        {
+          "id": "21823",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 5.990408,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "720b24d6d80a4ce3ac59bcf620ef06b6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21824",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -5.982924,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d1b880294c4f41b6b63ee5d93dc5da7b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21825",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 6.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "b9430002845e45a3a104f984d5cc835e",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "664",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -16.68,
+        "minY": -20.0,
+        "width": 867.36,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -6.0,
+        "maxX": 8.01,
+        "maxY": 6.0,
+        "width": 10.01,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "21826",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 5.990408,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "720b24d6d80a4ce3ac59bcf620ef06b6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21827",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -5.982924,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d1b880294c4f41b6b63ee5d93dc5da7b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21828",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 8.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "b9430002845e45a3a104f984d5cc835e",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "665",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -16.68,
+        "width": 1040.0,
+        "height": 867.36
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -2.0,
+        "maxX": 6.0,
+        "maxY": 8.01,
+        "width": 12.0,
+        "height": 10.01
+      },
+      "pins": [
+        {
+          "id": "21829",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -5.990408,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "720b24d6d80a4ce3ac59bcf620ef06b6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21830",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 5.982924,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d1b880294c4f41b6b63ee5d93dc5da7b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21831",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -6.0,
+          "y": 8.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "b9430002845e45a3a104f984d5cc835e",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "666",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -16.66,
+        "minY": -20.0,
+        "width": 866.32,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -8.0,
+        "minY": -6.0,
+        "maxX": 2.0,
+        "maxY": 6.0,
+        "width": 10.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "21832",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -5.990408,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "720b24d6d80a4ce3ac59bcf620ef06b6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21833",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 5.982924,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d1b880294c4f41b6b63ee5d93dc5da7b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21834",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": -8.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "b9430002845e45a3a104f984d5cc835e",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "667",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -16.66,
+        "width": 1040.0,
+        "height": 866.32
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -8.0,
+        "maxX": 6.0,
+        "maxY": 2.0,
+        "width": 12.0,
+        "height": 10.0
+      },
+      "pins": [
+        {
+          "id": "21835",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 5.990408,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "720b24d6d80a4ce3ac59bcf620ef06b6",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21836",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -5.982924,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "d1b880294c4f41b6b63ee5d93dc5da7b",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21837",
+          "name": "pin",
+          "description": "",
+          "order": 3,
+          "x": 6.0,
+          "y": -8.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "b9430002845e45a3a104f984d5cc835e",
+              "name": "3",
+              "order": 3,
+              "graphPinOrder": 3,
+              "componentType": "BPC.AdjustableResistance_3",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

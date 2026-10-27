@@ -1,0 +1,22 @@
+
+<svg viewBox="-20 -15 1040 780" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="485bf5b97b0c4a9e84d200bb00b35a60" data-variant-id="b285c1d0a1cb40d790af40a1e985dcbb"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="485bf5b97b0c4a9e84d200bb00b35a60" data-variant-id="b285c1d0a1cb40d790af40a1e985dcbb" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 750)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,750 0,750 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="7.8125" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="7.8125" data-cad-lineweight-mm="0.25">
+<polyline points="1.13687e-013,250 750,250 750,500 1.13687e-013,500 1.13687e-013,250 " />
+<polyline points="250,750 500,0 " data-entity-id="4dc3c530204c43c2b571009b099fd2a3" />
+<polyline points="500,625 843.75,625 " data-entity-id="da0a0d1d2de44ab686fae5fb353055e4" />
+<circle cx="875" cy="625" r="31.25" data-entity-id="ff933e01e4e348629cc9ee382902bfa3" />
+<polyline points="1000,625 906.25,625 " data-entity-id="6075a6faa1864d3dba1274ba9dcea3bf" />
+<circle cx="875" cy="375" r="31.25" data-entity-id="3dc53189487e48bca1d6fab006637cd4" />
+<polyline points="1000,375 906.25,375 " data-entity-id="ac00f9cd25d94d25a0f036f5d16133a1" />
+<polyline points="500,375 843.75,375 " data-entity-id="72d62fc39465417c880c69dc34d11f54" />
+<circle cx="875" cy="125" r="31.25" data-entity-id="a470c89ffadf4e41af5f93d65779f98d" />
+<polyline points="1000,125 906.25,125 " data-entity-id="0aa0d0d6ed674c10968c1fa5c6f0801e" />
+<polyline points="500,125 843.75,125 " data-entity-id="652a945812d14a50866dc09c40c658b1" />
+</g>
+<g data-pin-nodes="true" transform="matrix(31.25 0 0 31.25 375 375)"><g data-pin-id="83011589c2e44604af0cd037d678e3f4" data-pin-x="20" data-pin-y="8" visibility="hidden"><circle cx="20" cy="8" r="0" /></g><g data-pin-id="8024156337a5494f8671e4ba37ae7a9b" data-pin-x="20" data-pin-y="0" visibility="hidden"><circle cx="20" cy="0" r="0" /></g><g data-pin-id="282302355ccd4ee9a925a8bcb4692c4d" data-pin-x="20" data-pin-y="-8" visibility="hidden"><circle cx="20" cy="-8" r="0" /></g></g></g></svg>

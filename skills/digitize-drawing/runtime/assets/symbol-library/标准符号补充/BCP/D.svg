@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-41.666667 -41.666667 1083.333333 1083.333333" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="8a23650fb3bd490b8d7455ad0f5636e9" data-variant-id="389938c1684c4240b7a7b630dcb31d59"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="8a23650fb3bd490b8d7455ad0f5636e9" data-variant-id="389938c1684c4240b7a7b630dcb31d59" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="83.333333" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="83.333333" data-cad-lineweight-mm="0.25">
+<circle cx="333.333" cy="500" r="333.333" data-entity-id="1f0d5a7879844b8bb7ae62e9675d768e" />
+<polyline points="333.333,1000 333.333,0 " data-entity-id="f774d424a09c4e2994f431fc986a607f" />
+<polyline points="666.667,500 999.999999,500" data-entity-id="2282e8a308ec467ab8ff6c47973eeedd" />
+</g>
+<g data-pin-nodes="true" transform="matrix(333.333333 0 0 333.333333 333.333333 500)"><g data-pin-id="3e56384eceb143cdace0765687a0cd0d" data-pin-x="2" data-pin-y="0" visibility="hidden"><circle cx="2" cy="0" r="0" /></g></g></g></svg>

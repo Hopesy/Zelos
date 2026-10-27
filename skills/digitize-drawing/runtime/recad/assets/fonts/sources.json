@@ -1,0 +1,147 @@
+{
+  "version": "1.0.0",
+  "license": "OFL-1.1",
+  "files": [
+    {
+      "file": "NotoSans-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/LICENSE",
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+      "bytes": 4301
+    },
+    {
+      "file": "NotoSerif-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/LICENSE",
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+      "bytes": 4301
+    },
+    {
+      "file": "LiberationSerif-BoldItalic.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "f17db8af71e24d2066b587546021d4f0b296be389512b658dec3c09affeb11a7",
+      "bytes": 376772
+    },
+    {
+      "file": "LiberationSerif-Italic.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "0e3dea9f8d613e006ccfa62201f33e265d19167bd0907725c3e145368b04fc2e",
+      "bytes": 375632
+    },
+    {
+      "file": "LiberationSerif-Bold.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce",
+      "bytes": 370096
+    },
+    {
+      "file": "LiberationSerif-Regular.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74",
+      "bytes": 393576
+    },
+    {
+      "file": "LiberationSans-BoldItalic.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "698da70fc191cc5f33ad4d6d3fe830fe4624b898ea2e3169955928b7c491f1ee",
+      "bytes": 408996
+    },
+    {
+      "file": "LiberationSans-Italic.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0",
+      "bytes": 415816
+    },
+    {
+      "file": "LiberationSans-Bold.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173",
+      "bytes": 414456
+    },
+    {
+      "file": "LiberationSans-Regular.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8",
+      "bytes": 410712
+    },
+    {
+      "file": "LiberationMono-BoldItalic.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "79451f3c09fe25116098853b7a2ca6e2436220ccc11af022979adbcf195be130",
+      "bytes": 284068
+    },
+    {
+      "file": "LiberationMono-Italic.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "605c01c711b44480a7508d349dfbf3264e81fa43d69e61cfa7d10b86e764c4d1",
+      "bytes": 281536
+    },
+    {
+      "file": "LiberationMono-Bold.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "bd62a0672d0b9b6710b01df434c80ad54fa5f0835207eb7b17b7a761463067bb",
+      "bytes": 307996
+    },
+    {
+      "file": "LiberationMono-Regular.ttf",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1",
+      "bytes": 319508
+    },
+    {
+      "file": "Liberation-LICENSE.txt",
+      "url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+      "sha256": "93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b",
+      "bytes": 4414
+    },
+    {
+      "file": "NotoSansSC-Regular.ttf",
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/Variable/TTF/Subset/NotoSansSC-VF.ttf",
+      "sha256": "cd7bad6382b56bcbaeb84a984d16b0bc41d909264c39a8be8e43bdeeed18cf9c",
+      "bytes": 10642696,
+      "transformation": {
+        "tool": "fontTools.varLib.instancer",
+        "version": "4.65.0",
+        "axis": {
+          "wght": 400
+        },
+        "updateFontNames": true,
+        "sourceSha256": "d68bafcb48a2707749396aa12bbbd833cb70401f3a9a689fd2902c7e0d295964",
+        "recalcTimestamp": false,
+        "glyfPadding": 4
+      }
+    },
+    {
+      "file": "NotoSansSC-Bold.ttf",
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/Variable/TTF/Subset/NotoSansSC-VF.ttf",
+      "sha256": "beca891c9a12252adf60fe0e50d459a62787070d84110c18638f98c4a8269253",
+      "bytes": 10632172,
+      "transformation": {
+        "tool": "fontTools.varLib.instancer",
+        "version": "4.65.0",
+        "axis": {
+          "wght": 700
+        },
+        "updateFontNames": true,
+        "sourceSha256": "d68bafcb48a2707749396aa12bbbd833cb70401f3a9a689fd2902c7e0d295964",
+        "recalcTimestamp": false,
+        "glyfPadding": 4
+      }
+    },
+    {
+      "file": "NotoSerifSC-Regular.ttf",
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/Variable/TTF/Subset/NotoSerifSC-VF.ttf",
+      "sha256": "d754a8cd0b4cdf1d3e3952035cc2864a0137bd865d10baf90f7006645225041c",
+      "bytes": 14897968,
+      "transformation": {
+        "tool": "fontTools.varLib.instancer",
+        "version": "4.65.0",
+        "axis": {
+          "wght": 400
+        },
+        "updateFontNames": true,
+        "sourceSha256": "5326cfb097e3ab26fcb39329752b5c0a439bf8d5c4649520e4b492939c352a09",
+        "recalcTimestamp": false,
+        "glyfPadding": 4
+      }
+    }
+  ]
+}

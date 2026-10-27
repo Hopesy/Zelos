@@ -35,12 +35,15 @@ jobs:
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          run_install: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: App/server/package-lock.json
-      - run: npm --prefix App/server ci
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
       - id: meta
         run: node scripts/release-metadata.mjs > release-metadata.json
       - name: Reject replacing an already published release
@@ -49,8 +52,8 @@ jobs:
         run: node scripts/check-release-draft.mjs
       - name: Test release contracts and build the server
         run: |
-          npm run test:release
-          npm --prefix App/server run build
+          pnpm run test:release
+          pnpm --filter @zelos/server run build
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
@@ -61,7 +64,7 @@ jobs:
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
-          file: sandbox/Dockerfile
+          file: packages/execution-runtime/Dockerfile
           platforms: linux/amd64
           load: true
           tags: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
@@ -79,11 +82,11 @@ jobs:
       - name: Verify sandbox boundaries and installer egress
         env:
           SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-        run: node --test App/server/test/browser-network.test.mjs App/server/test/installer-network.test.mjs App/server/test/plugin-wire.test.mjs App/server/test/sandbox-security.verify.mjs
+        run: node --test apps/server/test/browser-network.test.mjs apps/server/test/installer-network.test.mjs apps/server/test/plugin-wire.test.mjs apps/server/test/sandbox-security.verify.mjs
       - name: Verify optional independent execution and existing sandbox behavior
         env:
           SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-        run: node --test --test-concurrency=1 App/server/test/sandbox-broker.test.mjs App/server/test/sandbox-broker.verify.mjs App/server/test/sandbox.verify.mjs
+        run: node --test --test-concurrency=1 apps/server/test/sandbox-broker.test.mjs apps/server/test/sandbox-broker.verify.mjs apps/server/test/sandbox.verify.mjs
       - name: Push the tested runtime candidate
         id: runtime
         env:
@@ -96,7 +99,7 @@ jobs:
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
-          file: Dockerfile
+          file: deploy/Dockerfile
           platforms: linux/amd64
           load: true
           tags: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
@@ -165,14 +168,14 @@ jobs:
         with:
           ref: ${{ needs.images.outputs.revision }}
           persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          run_install: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            App/server/package-lock.json
-            App/web/package-lock.json
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
@@ -180,11 +183,14 @@ jobs:
         with:
           name: release-images
           path: release-input
-      - run: npm ci
-      - run: npm run setup
-      - run: npm run test:release
-      - run: npm --prefix App/web test
-      - run: npm run desktop:dist
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:release
+      - run: pnpm --filter @zelos/web test
+      - run: pnpm run desktop:dist
+      - name: Package and verify the standalone CLI execution core
+        run: |
+          node scripts/build-cli-package.mjs
+          node scripts/verify-cli-package.mjs
       - name: Install and verify the shipped Windows installer
         shell: pwsh
         run: |
@@ -199,7 +205,7 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)" }
           node scripts/verify-desktop.mjs (Join-Path $installDirectory 'Zelos.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item App/desktop/.qa/verification.json release/verification.json
+          Copy-Item apps/desktop/.qa/verification.json release/verification.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-desktop
@@ -208,6 +214,10 @@ jobs:
             release/Zelos-*-win-x64-setup.exe.sha256
             release/desktop-package.json
             release/verification.json
+            release/zelos-cli-*-win-x64.zip
+            release/zelos-cli-*-win-x64.zip.sha256
+            release/cli-package.json
+            release/cli-verification.json
           if-no-files-found: error
           retention-days: 14
 
@@ -226,6 +236,9 @@ jobs:
         with:
           ref: ${{ needs.images.outputs.revision }}
           persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          run_install: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'

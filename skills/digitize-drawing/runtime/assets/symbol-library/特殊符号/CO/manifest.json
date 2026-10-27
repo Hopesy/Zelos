@@ -1,0 +1,282 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "10",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "特殊符号",
+    "version": "1.0"
+  },
+  "name": "CO",
+  "description": "角",
+  "symbolType": {
+    "code": "ConnectionSymbol",
+    "displayName": "连接符号"
+  },
+  "componentType": {
+    "code": null,
+    "displayName": null
+  },
+  "category": null,
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "10",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -62.1875,
+        "minY": -62.189055,
+        "width": 1119.375,
+        "height": 1124.378109
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": 0.0,
+        "minY": -2.0,
+        "maxX": 2.0,
+        "maxY": 0.01,
+        "width": 2.0,
+        "height": 2.01
+      },
+      "pins": [
+        {
+          "id": "2853",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "2854",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "61",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -62.5,
+        "minY": -62.5,
+        "width": 1125.0,
+        "height": 1125.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": 0.0,
+        "minY": 0.0,
+        "maxX": 2.0,
+        "maxY": 2.0,
+        "width": 2.0,
+        "height": 2.0
+      },
+      "pins": [
+        {
+          "id": "2855",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "2856",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "62",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -62.189055,
+        "minY": -62.1875,
+        "width": 1124.378109,
+        "height": 1119.375
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": 0.0,
+        "maxX": 0.01,
+        "maxY": 2.0,
+        "width": 2.01,
+        "height": 2.0
+      },
+      "pins": [
+        {
+          "id": "2857",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "2858",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 2.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "63",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -62.189055,
+        "minY": -62.189055,
+        "width": 1124.378109,
+        "height": 1124.378109
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -2.0,
+        "maxX": 0.01,
+        "maxY": 0.01,
+        "width": 2.01,
+        "height": 2.01
+      },
+      "pins": [
+        {
+          "id": "2859",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -2.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        },
+        {
+          "id": "2860",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -2.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Bidirectional",
+            "displayName": "Bidirectional"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ python scripts/runtime.py run convert_drawings /work/input --output /work/conver
 
 ## 普通 Zelos 云端执行环境
 
-仓库的 `sandbox/Dockerfile` 从本 Skill 的 `requirements.txt` 安装 Python 依赖，并从 `scripts/cad_native/` 编译原生解析器。使用正常的 `npm run sandbox:build` 构建即可；运行任务时无需联网或管理员权限，不再从 XDTerminal 镜像复制环境。依赖及解析器源码纳入镜像更新指纹。
+仓库的 `packages/execution-runtime/Dockerfile` 从本 Skill 的 `requirements.txt` 安装 Python 依赖，并从 `scripts/cad_native/` 编译原生解析器。使用正常的 `pnpm run sandbox:build` 构建即可；运行任务时无需联网或管理员权限，不再从 XDTerminal 镜像复制环境。依赖及解析器源码纳入镜像更新指纹。
 
 选择 Zelos 的“图纸识别”场景会自动加载本 Skill 的说明与脚本，无需手动导入；续接会话时仍会提供。安装 Skill 与准备执行环境是两件事，场景不会绕过权限自动执行安装。先在所选空间运行 `doctor`，有 CAD 时加 `--cad`；缺项应明确报告。已有容器需在空闲时重新创建才会使用新镜像；不要为了更新依赖中断进行中的任务。
 

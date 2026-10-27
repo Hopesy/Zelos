@@ -1,0 +1,36 @@
+{
+  "name": "@zelos/cli",
+  "version": "0.1.0",
+  "description": "Zelos Agent execution CLI with shared desktop configuration and project-owned skills and tools",
+  "type": "module",
+  "license": "UNLICENSED",
+  "bin": {
+    "zelos": "cli-entry.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "cli-entry.mjs",
+    "runtime-home.cjs",
+    "model-configuration.cjs",
+    "dist/",
+    "executor-tools/"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "zelos": {
+    "distribution": "cli",
+    "channel": "npm",
+    "protocolVersion": 1
+  },
+  "scripts": {
+    "dev": "node cli-entry.mjs",
+    "build": "pnpm --filter @zelos/server exec tsc -p tsconfig.json",
+    "test": "pnpm -w run test:cli"
+  },
+  "devDependencies": {
+    "@zelos/server": "workspace:*"
+  }
+}

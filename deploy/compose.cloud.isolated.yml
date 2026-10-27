@@ -1,0 +1,96 @@
+# Opt-in only: use together with compose.cloud.yml and Docker Compose >= 2.24.4.
+# Run from the repository or release bundle root with --project-directory .
+# Initialize the two volume roots explicitly before starting the broker.
+services:
+  app:
+    environment:
+      ZELOS_SANDBOX_BROKER_MODE: all
+      ZELOS_SANDBOX_BROKER_SOCKET: /execution-ipc/execution.sock
+      ZELOS_SANDBOX_BROKER_TOKEN: ${ZELOS_SANDBOX_BROKER_TOKEN:?Set a separate random broker token}
+      DOCKER_HOST: unix:///unavailable/docker.sock
+    volumes: !override
+      - cloud-data:/app/data
+      - cloud-execution-ipc:/execution-ipc:ro
+    group_add: !reset []
+    depends_on:
+      execution:
+        condition: service_healthy
+
+  execution:
+    image: ${ZELOS_APP_IMAGE:?Set an immutable application image digest}
+    command: [node, dist/sandbox-broker.mjs]
+    user: "1000:1000"
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 768m
+    cpus: 2
+    tmpfs:
+      - /tmp:rw,size=64m,uid=1000,gid=1000,mode=1777
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      SANDBOX_IMAGE: ${ZELOS_RUNTIME_IMAGE:?Set an immutable runtime image digest}
+      ZELOS_SANDBOX_RUNTIME: ${ZELOS_SANDBOX_RUNTIME:-runsc}
+      ZELOS_SANDBOX_BROKER_MODE: all
+      ZELOS_SANDBOX_BROKER_SOCKET: /execution-ipc/execution.sock
+      ZELOS_SANDBOX_BROKER_TOKEN: ${ZELOS_SANDBOX_BROKER_TOKEN:?Set a separate random broker token}
+      ZELOS_SANDBOX_BROKER_CAPACITY: ${ZELOS_SANDBOX_BROKER_CAPACITY:-2}
+      ZELOS_EXECUTION_DATA_VOLUME: ${ZELOS_EXECUTION_DATA_VOLUME:?Set the existing application data volume name}
+      ZELOS_EXECUTION_DATA_ROOT: /execution-data
+    volumes:
+      - cloud-data:/execution-data
+      - cloud-execution-ipc:/execution-ipc
+      - ${DOCKER_SOCKET:?Set the dedicated rootless Docker socket}:/var/run/docker.sock
+    group_add:
+      - ${DOCKER_GID:-0}
+    healthcheck:
+      test: [CMD, node, dist/sandbox-broker-health.mjs]
+      interval: 15s
+      timeout: 8s
+      start_period: 40s
+      retries: 3
+    stop_grace_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  execution-init:
+    profiles: [isolated-init]
+    image: ${ZELOS_APP_IMAGE:?Set an immutable application image digest}
+    command: [node, dist/execution-volume-init.mjs]
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      disable: true
+    volumes:
+      - cloud-data:/execution-data
+      - cloud-execution-ipc:/execution-ipc
+
+  execution-audit:
+    profiles: [isolated-init]
+    image: ${ZELOS_APP_IMAGE:?Set an immutable application image digest}
+    command: [node, dist/execution-data-audit.mjs]
+    user: "1000:1000"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      disable: true
+    volumes:
+      - cloud-data:/execution-data:ro
+
+volumes:
+  cloud-data:
+    external: true
+    name: ${ZELOS_EXECUTION_DATA_VOLUME:?Set the existing application data volume name}
+  cloud-execution-ipc:

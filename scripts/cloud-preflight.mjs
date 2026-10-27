@@ -4,7 +4,7 @@ import {execFile} from 'node:child_process';
 import {parseEnv, promisify} from 'node:util';
 import {resolve, dirname} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {validateSandboxHost} from '../App/server/src/sandbox-policy.mjs';
+import {validateSandboxHost} from '../apps/server/src/sandbox-policy.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 export function validateCloudConfiguration(values,{isolated=false}={}) {
 if((values.ZELOS_SANDBOX_RUNTIME||'runsc')!=='runsc')throw Error('The public cloud deployment requires ZELOS_SANDBOX_RUNTIME=runsc');
@@ -30,8 +30,8 @@ if(isolated) {
 }
 }
 export function cloudComposeArguments(file,{isolated=false}={}) {
-  return ['compose','--env-file',resolve(file),'-f',resolve(root,'compose.cloud.yml'),
-    ...(isolated?['-f',resolve(root,'compose.cloud.isolated.yml')]:[])];
+  return ['compose','--project-directory',root,'--env-file',resolve(file),'-f',resolve(root,'deploy/compose.cloud.yml'),
+    ...(isolated?['-f',resolve(root,'deploy/compose.cloud.isolated.yml')]:[])];
 }
 export function validateIsolatedCompose(config,values) {
   const app=config.services?.app,execution=config.services?.execution;

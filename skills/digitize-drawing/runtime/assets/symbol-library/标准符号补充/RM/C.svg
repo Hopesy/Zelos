@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10.40625 -20 353.8125 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="d9ac73ef0ba042ed89c47d5857cfa0c2" data-variant-id="b36c572613074669a88b3c3bb94ada66"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="d9ac73ef0ba042ed89c47d5857cfa0c2" data-variant-id="b36c572613074669a88b3c3bb94ada66" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 333,0 333,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="20.8125" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="20.8125" data-cad-lineweight-mm="0.25">
+<polyline points="166.5,250.25 333,250.25 333,749.75 166.5,749.75 166.5,250.25 " />
+<polyline points="249.75,0.250000999999997 249.75,250.25" data-entity-id="70f49af35b8a4696b1dafe40c8efc151" />
+<polyline points="249.75,749.75 249.75,999.749999" data-entity-id="ab5b9cb32cc34f148df8f93bb953fc76" />
+<polyline points="166.5,416.75 4.83169e-13,416.75 -0.124999500000001,0.250000999999997" data-entity-id="b7bb3c6415294e13a5f41cf46473ca1b" />
+<polyline points="166.5,583.25 5.68434e-13,583.25 -0.124999500000001,999.749999" data-entity-id="76fb4003275842ab9a935c318cdf07ab" />
+</g>
+<g data-pin-nodes="true" transform="matrix(83.2916665 0 0 83.2916665 249.75 500)"><g data-pin-id="38955cb213ae4ef7ac1948e4f16a99c5" data-pin-x="0" data-pin-y="-6" visibility="hidden"><circle cx="0" cy="-6" r="0" /></g><g data-pin-id="04978dc97e5b40ffb673ba59458de476" data-pin-x="0" data-pin-y="6" visibility="hidden"><circle cx="0" cy="6" r="0" /></g><g data-pin-id="665a6fce78d044c391c442c1cc283d85" data-pin-x="-3" data-pin-y="-6" visibility="hidden"><circle cx="-3" cy="-6" r="0" /></g><g data-pin-id="d18915fcce674599a7e6398b0814c915" data-pin-x="-3" data-pin-y="6" visibility="hidden"><circle cx="-3" cy="6" r="0" /></g></g></g></svg>

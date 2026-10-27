@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -17.14 1040 891.28" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="bde059132d104ba0b6d88ad0f3408a88" data-variant-id="55a674504f9a4c1296aa89b88d7cb5db"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="bde059132d104ba0b6d88ad0f3408a88" data-variant-id="55a674504f9a4c1296aa89b88d7cb5db" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 857)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,857 0,857 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="17.854167" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="17.854167" data-cad-lineweight-mm="0.25">
+<polyline points="857.083,0 857.083,0 " data-entity-id="5544cdaa105f497a8d40692a76a26aa8" />
+<polyline points="857.083,714.167 999.952381,714.166667" data-entity-id="2e77757671b5438cb96f747d43249a50" />
+<polyline points="999.952381,142.785715 857.083,142.833" data-entity-id="31d23a6b653d4754a044ca420d48e8ff" />
+<polyline points="0.0833333,1.13687e-013 857.083,1.13687e-013 857.083,857 0.0833333,857 0.0833333,1.13687e-013 " />
+<path d="M714.25,714.167  A35.7083,35.7083 0 1,1 785.667,714.167 " data-entity-id="f6ecf90aaf034d4899e5c20d551e0093" />
+<path d="M714.25,714.167  A35.7083,35.7083 0 0,1 642.833,714.167 " data-entity-id="417e9f2211e94c639de492c45b79b2ae" />
+<polyline points="642.833,642.75 785.667,642.75 " data-entity-id="f84110121a0f45eeb9240bed6f937cda" />
+<polyline points="357.167,178.542 71.5,178.542 " data-entity-id="a73a0fdb406847f897dc0cf151b0d5b4" />
+<polyline points="71.5,107.125 178.625,107.125 " data-entity-id="b4a64e9a8d22464998e23583ca0e2702" />
+<polyline points="250.042,107.125 357.167,107.125 " data-entity-id="6e2a0fc17ace4e1a92da695018485d02" />
+<polyline points="0.0833333,857 857.083,1.13687e-013 " data-entity-id="1b4ca7bd3beb49279bf06f4636be9d09" />
+</g>
+<g data-pin-nodes="true" transform="matrix(71.422619 0 0 71.422619 428.571429 714.166667)"><g data-pin-id="8723130458454f388a52aa0721e228e8" data-pin-x="8" data-pin-y="0" visibility="hidden"><circle cx="8" cy="0" r="0" /></g><g data-pin-id="9d856c1f6dad46d683e00e765c762ca4" data-pin-x="8" data-pin-y="-8" visibility="hidden"><circle cx="8" cy="-8" r="0" /></g></g></g></svg>

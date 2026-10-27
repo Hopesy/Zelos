@@ -1,0 +1,758 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "60",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "PA",
+  "description": "指示仪表,电流表",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "MLS.Galvanometer_2",
+    "displayName": "MLS.Galvanometer_2"
+  },
+  "category": "MLS.Galvanometer_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "369",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -13.34,
+        "minY": -20.0,
+        "width": 693.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -6.0,
+        "maxX": 4.0,
+        "maxY": 6.0,
+        "width": 8.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "18179",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ee8786b5ecd84d5aae45eab5117e6d6e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "18180",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "664bcbd3a6b94a489881d93bc2048387",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "9dd2ff5eaeb74c569cf474831bd4338a",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -13.34,
+        "width": 1040.0,
+        "height": 693.68
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -4.0,
+        "maxX": 6.0,
+        "maxY": 4.0,
+        "width": 12.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "59ba8f587bca46e4a3f2b6a05c95b6aa",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ee8786b5ecd84d5aae45eab5117e6d6e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "98900b2c6f1441f4b1c4d5992ddef535",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "664bcbd3a6b94a489881d93bc2048387",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "124238c03e374ff08ab8eae6897ef6b8",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -13.34,
+        "minY": -20.0,
+        "width": 693.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -6.0,
+        "maxX": 4.0,
+        "maxY": 6.0,
+        "width": 8.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "b9dea49ba1c54d42b3097de93f560c1f",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ee8786b5ecd84d5aae45eab5117e6d6e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "89fa4dd2340a482f8d9c8f2544467aef",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "664bcbd3a6b94a489881d93bc2048387",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "08482a560d91467a8f8b950f34bfb823",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -13.34,
+        "width": 1040.0,
+        "height": 693.68
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -4.0,
+        "maxX": 6.0,
+        "maxY": 4.0,
+        "width": 12.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "7e6aa387e10347c2a4add3dce91b6cc9",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ee8786b5ecd84d5aae45eab5117e6d6e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "8efd171f81a1484190013b010b2088d5",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "664bcbd3a6b94a489881d93bc2048387",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "e181d9b965394e30b6aba471683a12e7",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -13.34,
+        "minY": -20.0,
+        "width": 693.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -6.0,
+        "maxX": 4.0,
+        "maxY": 6.0,
+        "width": 8.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "5a14738482ad4c11a0fdd1ef090c22bc",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ee8786b5ecd84d5aae45eab5117e6d6e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "3712e9b0917f4acb8fa3e5613ef8620d",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "664bcbd3a6b94a489881d93bc2048387",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "ef5c35fb829340639c54bb9963f3e61f",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -13.34,
+        "width": 1040.0,
+        "height": 693.68
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -4.0,
+        "maxX": 6.0,
+        "maxY": 4.0,
+        "width": 12.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "41791fa4d5f24cb38db69910e55aa372",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ee8786b5ecd84d5aae45eab5117e6d6e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "98dc76c5d38d4c0ba9d9ecb4d1e92c74",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "664bcbd3a6b94a489881d93bc2048387",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "4b44377d6f1242f59316d6133f5e3be4",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -13.34,
+        "minY": -20.0,
+        "width": 693.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -6.0,
+        "maxX": 4.0,
+        "maxY": 6.0,
+        "width": 8.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "7b6ffc569af248939c50a0dfa308d96f",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ee8786b5ecd84d5aae45eab5117e6d6e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "a3df8827dcf649c28c9f172426378580",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "664bcbd3a6b94a489881d93bc2048387",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "d68f7d2b7dd544ba82d381231e4e98e5",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -13.34,
+        "width": 1040.0,
+        "height": 693.68
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -4.0,
+        "maxX": 6.0,
+        "maxY": 4.0,
+        "width": 12.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "b3ed8787ddbd40beaa1e2e748f2cc0e2",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ee8786b5ecd84d5aae45eab5117e6d6e",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输入",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "26dae4cacb6541879ca84e15a9821264",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "664bcbd3a6b94a489881d93bc2048387",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Galvanometer_2",
+              "class": "TerminalPin",
+              "description": "电流输出",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

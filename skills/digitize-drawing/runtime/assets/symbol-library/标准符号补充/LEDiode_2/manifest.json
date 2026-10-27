@@ -1,0 +1,950 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "92d9c9685ab04da49d3b49e4e869e407",
+  "sourceLibrary": {
+    "id": "8feda920d09249b78ac6adb8d4411f49",
+    "name": "标准符号补充 ",
+    "version": "1.0"
+  },
+  "name": "LEDiode_2",
+  "description": "发光二极管",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "SET.LightEmittingDiode_2",
+    "displayName": "SET.LightEmittingDiode_2"
+  },
+  "category": "SET.LightEmittingDiode_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "a473ebac604a42d5ae28fa865745d0ff",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -15.623748,
+        "minY": -20.0,
+        "width": 697.247495,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -3.328427,
+        "minY": -4.0,
+        "maxX": 2.0,
+        "maxY": 4.0,
+        "width": 5.328427,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "3c14e0baf6f249d580ba2cb82dccd900",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "fc7948445c6c4e55b1950a90a67d7153",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阳极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "367b7ee0986e400786bc4822a7989a44",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "d3b78cdc82c648e5af10afa2c05aa3ed",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7d4e3d4c67514db3bb1b9a9effeb4698",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阴极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "757a12c1732f4503b56436fe7707f788",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "34b24f88745640aaa88c9d3da579db8d",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.623748,
+        "width": 1040.0,
+        "height": 697.247495
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -3.328427,
+        "maxX": 4.0,
+        "maxY": 2.0,
+        "width": 8.0,
+        "height": 5.328427
+      },
+      "pins": [
+        {
+          "id": "9e9fc88bf64b4c2ab64ef3dafbe185a4",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "fc7948445c6c4e55b1950a90a67d7153",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阳极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8414c9ca6251407ba3ed3ae4de3d45d2",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "b80cf32b4575417480c4467b08426489",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7d4e3d4c67514db3bb1b9a9effeb4698",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阴极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "6dcc537201bf4bcf9d6a7f1c9aee2eeb",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e690982497e749bbbe082031d9d7cec3",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -15.623748,
+        "minY": -20.0,
+        "width": 697.247495,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -4.0,
+        "maxX": 3.328427,
+        "maxY": 4.0,
+        "width": 5.328427,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "c5adbaa2dad54fbe8d2bb99b85f627c6",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "fc7948445c6c4e55b1950a90a67d7153",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阳极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "e66a22f8ea3242d2b236ca5e23b54614",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "e188d51ca2894eb28bbeac85f6ad6ebb",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7d4e3d4c67514db3bb1b9a9effeb4698",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阴极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "87d83baff5be4bf1b328920ef8627f17",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c3de2aaf16d9436bb221c6349913cd09",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.623748,
+        "width": 1040.0,
+        "height": 697.247495
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -2.0,
+        "maxX": 4.0,
+        "maxY": 3.328427,
+        "width": 8.0,
+        "height": 5.328427
+      },
+      "pins": [
+        {
+          "id": "4f492877cbc94d41ae19ff220afa1c9a",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "fc7948445c6c4e55b1950a90a67d7153",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阳极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "9ae179843887476f9751e5a4f73f43b9",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "f0c411cbfb39409bbbc975f720abbaf3",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7d4e3d4c67514db3bb1b9a9effeb4698",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阴极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "f95ce101219b4f4194a842578f084a36",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "f00fc5cbbce74b3fb2f9d4c95c99f756",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -15.623748,
+        "minY": -20.0,
+        "width": 697.247495,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -2.0,
+        "minY": -4.0,
+        "maxX": 3.328427,
+        "maxY": 4.0,
+        "width": 5.328427,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "52d83e1b2fbb4263b9e236fc5367c901",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "fc7948445c6c4e55b1950a90a67d7153",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阳极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "2b66439397ff4117b937efc400ff811b",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "0a9589fd25e64e8cadaf4ff0d8177cdf",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7d4e3d4c67514db3bb1b9a9effeb4698",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阴极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "69979899d1124469bee455406475b708",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bc7ea7d9b8634c1da1a2ebce417b4b5c",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.623748,
+        "width": 1040.0,
+        "height": 697.247495
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -2.0,
+        "maxX": 4.0,
+        "maxY": 3.328427,
+        "width": 8.0,
+        "height": 5.328427
+      },
+      "pins": [
+        {
+          "id": "61248d6df26d4ac6bd8037590da4e0c0",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "fc7948445c6c4e55b1950a90a67d7153",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阳极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "483a0740f0f94a2396f65c2a2cbb89ae",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "3038dddb7f0240588eab638d0f0b3f17",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7d4e3d4c67514db3bb1b9a9effeb4698",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阴极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "d73f1ec486414ce28971a33344792e68",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e66e061a9d1d414fa2a62d7ce4890b58",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -15.623748,
+        "minY": -20.0,
+        "width": 697.247495,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -3.328427,
+        "minY": -4.0,
+        "maxX": 2.0,
+        "maxY": 4.0,
+        "width": 5.328427,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "5edced8a49ec41f7a8cf0cd6484b676c",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "fc7948445c6c4e55b1950a90a67d7153",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阳极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "8387f5418bc04c89bc49719c9eab894f",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "a4a0d779455e4e4c9b029ca7b1ecd3bb",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7d4e3d4c67514db3bb1b9a9effeb4698",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阴极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "292c80079c68423995c11686a01e0a61",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 1.0,
+              "y": 0.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "94a0d22197024731ad005985ea9473c0",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -15.623748,
+        "width": 1040.0,
+        "height": 697.247495
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -3.328427,
+        "maxX": 4.0,
+        "maxY": 2.0,
+        "width": 8.0,
+        "height": 5.328427
+      },
+      "pins": [
+        {
+          "id": "9189421c6519439c9aed14db8d0a1420",
+          "name": "pin",
+          "description": "",
+          "order": 1,
+          "x": 4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "fc7948445c6c4e55b1950a90a67d7153",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阳极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "49f609260724477abded5ae967d71f73",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextLeft",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        },
+        {
+          "id": "cb01395e5d0a44c2958396e83dc55b7c",
+          "name": "pin",
+          "description": "",
+          "order": 2,
+          "x": -4.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "7d4e3d4c67514db3bb1b9a9effeb4698",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "SET.LightEmittingDiode_2",
+              "class": "TerminalPin",
+              "description": "阴极",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": [
+            {
+              "id": "279a6984880843f3855192c91af613da",
+              "propertyName": "Name",
+              "displayText": "连接点/连接点名称",
+              "x": 0.0,
+              "y": 1.0,
+              "order": 1,
+              "rotation": 0.0,
+              "horizontalAlignment": "kTextRight",
+              "verticalAlignment": "kTextBottom"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 1040 914.519846" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="26" data-variant-id="220">
+  <metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="26" data-variant-id="220" />
+  <g data-localcad-content="true" transform="matrix(1 0 0 -1 0 874.519846)">
+    <g fill="none" stroke="rgb(0,0,255)" stroke-width="31.25" data-cad-lineweight-mm="0.25">
+      <polyline points="1000,0 750.320102,0 186.939821,314.980794" data-entity-id="zlqk-f-moving-contact" />
+      <polyline points="0,0 249.679898,0" data-entity-id="zlqk-f-fixed-contact" />
+      <polyline points="503.201024,138.16203 503.201024,224.071703" data-entity-id="zlqk-f-mechanical-link-lower" />
+      <polyline points="500.640205,317.541613 500.640205,380.28169 591.549296,441.741357 500.640205,504.481434 500.640205,567.221511" data-entity-id="zlqk-f-mechanism" />
+      <polyline points="500.640205,660.691421 500.640205,747.759283" data-entity-id="zlqk-f-mechanical-link-upper" />
+      <polyline points="375.160051,624.839949 375.160051,747.759283 623.559539,747.759283 623.559539,874.519846" data-entity-id="zlqk-f-operator" />
+    </g>
+    <g data-pin-nodes="true" transform="matrix(125 0 0 125 500 0)">
+      <g data-pin-id="18377" data-pin-x="-4" data-pin-y="0" visibility="hidden">
+        <circle cx="-4" cy="0" r="0" />
+      </g>
+      <g data-pin-id="18378" data-pin-x="4" data-pin-y="0" visibility="hidden">
+        <circle cx="4" cy="0" r="0" />
+      </g>
+    </g>
+  </g>
+</svg>

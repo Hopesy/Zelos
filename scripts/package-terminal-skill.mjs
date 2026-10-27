@@ -3,7 +3,7 @@
 import { readdir, readFile, mkdir, writeFile, stat } from 'node:fs/promises';
 import { resolve, relative, join, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { skillPackageSchema, validateSkillFiles, skillChecksum } from '../App/server/src/skill-bundle.ts';
+import { skillPackageSchema, validateSkillFiles, skillChecksum } from '../apps/server/src/skill-bundle.ts';
 
 const source = fileURLToPath(new URL('../skills/terminal-strip/', import.meta.url));
 const outputArg = process.argv.find(value => value.startsWith('--output='))?.slice(9);

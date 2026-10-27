@@ -1,0 +1,18 @@
+
+<svg viewBox="-31.25 -31.25 1062.5 437.5" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="89" data-variant-id="627"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="89" data-variant-id="627" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 375)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,375 0,375 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="62.5" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="62.5" data-cad-lineweight-mm="0.25">
+<circle cx="500" cy="187.5" r="75" data-entity-id="55299" />
+<circle cx="500" cy="187.5" r="187.5" data-entity-id="55300" />
+<polyline points="0,187.5 312.5,187.5 " data-entity-id="55301" />
+<polyline points="1000,187.5 687.5,187.5 " data-entity-id="55302" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="62.5" data-cad-lineweight-mm="0.25">
+<polygon points="493.463,262.215 500,262.5 506.537,262.215 513.024,261.361 519.411,259.944 525.652,257.977 531.696,255.473 537.5,252.452 543.018,248.936 548.209,244.953 553.033,240.533 557.453,235.709 561.436,230.518 564.952,225 567.973,219.196 570.477,213.152 572.444,206.911 573.861,200.524 574.715,194.037 575,187.5 574.715,180.963 573.861,174.476 572.444,168.089 570.477,161.848 567.973,155.804 564.952,150 561.436,144.482 557.453,139.291 553.033,134.467 548.209,130.047 543.018,126.064 537.5,122.548 531.696,119.527 525.652,117.023 519.411,115.056 513.024,113.639 506.537,112.785 500,112.5 493.463,112.785 486.976,113.639 480.589,115.056 474.348,117.023 468.304,119.527 462.5,122.548 456.982,126.064 451.791,130.047 446.967,134.467 442.547,139.291 438.564,144.482 435.048,150 432.027,155.804 429.523,161.848 427.556,168.089 426.139,174.476 425.285,180.963 425,187.5 425.285,194.037 426.139,200.524 427.556,206.911 429.523,213.152 432.027,219.196 435.048,225 438.564,230.518 442.547,235.709 446.967,240.533 451.791,244.953 456.982,248.936 462.5,252.452 468.304,255.473 474.348,257.977 480.589,259.944 486.976,261.361 " data-entity-id="55303" />
+</g>
+<g data-pin-nodes="true" transform="matrix(250 0 0 250 500 187.5)"><g data-pin-id="21179" data-pin-x="-2" data-pin-y="0" visibility="hidden"><circle cx="-2" cy="0" r="0" /></g><g data-pin-id="21180" data-pin-x="2" data-pin-y="0" visibility="hidden"><circle cx="2" cy="0" r="0" /></g></g></g></svg>

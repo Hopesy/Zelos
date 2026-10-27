@@ -1,0 +1,147 @@
+--- a/bindings/javascript/embind/binding_common.cpp
++++ b/bindings/javascript/embind/binding_common.cpp
+@@ -951,94 +951,60 @@
+ 
+ emscripten::val dwg_object_entity_get_xdata_wrapper(Dwg_Object_Entity_Ptr ent_ptr) {
+   Dwg_Object_Entity* ent = reinterpret_cast<Dwg_Object_Entity*>(ent_ptr);
+-
+   emscripten::val result = emscripten::val::array();
+-  for (int i = 0; i < ent->num_eed; i++) {
+-    Dwg_Eed *eed = &ent->eed[i];
+-    emscripten::val eed_obj = emscripten::val::object();
+-
+-    // name of APPID
+-    Dwg_Object *appid = dwg_resolve_handle(ent->dwg, eed->handle.value);
+-    if (appid && appid->fixedtype == DWG_TYPE_APPID) {
+-      char *utf8 = bit_convert_TU((BITCODE_TU)appid->tio.object->tio.APPID->name);
+-      eed_obj.set("appName", std::string(utf8));
+-    } else {
+-      eed_obj.set("appName", std::string("ACAD"));
++  emscripten::val entries = emscripten::val::array();
++  // Each Dwg_Eed has ONE decoded data record. size is the byte length of a
++  // new APPID section; continuation records have size=0 and the same handle.
++  // Iterating data[0..size] reads beyond its allocation and loses the program.
++  for (BITCODE_BL i = 0; i < ent->num_eed; i++) {
++    const Dwg_Eed *eed = &ent->eed[i];
++    if (eed->size || i == 0) {
++      emscripten::val app = emscripten::val::object();
++      Dwg_Object *appid = dwg_resolve_handle(ent->dwg, eed->handle.value);
++      char *name = nullptr;
++      int isnew = 0;
++      if (appid && appid->fixedtype == DWG_TYPE_APPID)
++        dwg_dynapi_entity_utf8text(appid->tio.object->tio.APPID, "APPID", "name", &name, &isnew, nullptr);
++      // Preserve unresolved APPID as unknown; never silently assign it ACAD.
++      app.set("appName", std::string(name ? name : ""));
++      if (isnew && name) free(name);
++      entries = emscripten::val::array();
++      app.set("value", entries);
++      result.call<void>("push", app);
+     }
+-
+-    emscripten::val entries_obj = emscripten::val::array();
+-    std::stack<emscripten::val> stack;
+-    stack.push(entries_obj);
+-    for (int j = 0; j < eed->size; j++) {
+-      Dwg_Eed_Data *data = &eed->data[j];
+-      const int code = data->code + 1000;
+-
+-      emscripten::val entry_obj = emscripten::val::object();
+-      entry_obj.set("code", code);
+-      switch (data->code) {
+-        case 0: {
+-          if (!data->u.eed_0.length)
+-            entry_obj.set("value", std::string(""));
+-          else if (data->u.eed_0.is_tu)
+-            entry_obj.set("value", std::string(bit_convert_TU(data->u.eed_0_r2007.string)));
+-          else
+-            entry_obj.set("value", std::string(data->u.eed_0.string));
+-          break;
+-        }
+-        case 2:
+-          if (data->u.eed_2.close) {
+-            if (!stack.empty()) {
+-              stack.pop();
+-            }
+-            if (stack.size() >= 1) {
+-              entries_obj = stack.top();
+-            }
+-          } else {
+-            entries_obj = emscripten::val::array();
+-            stack.push(entries_obj);
+-          }
+-          break;
+-        case 3:
+-          entry_obj.set("value", data->u.eed_3.layer);
+-          break;
+-        case 4:
+-          entry_obj.set("value", dwg_ptr_to_unsigned_char_array(data->u.eed_4.data, data->u.eed_4.length));
+-          break;
+-        case 5:
+-          entry_obj.set("value", data->u.eed_5.entity);
+-          break; // not in DXF
+-        case 10:
+-        case 11:
+-        case 12:
+-        case 13:
+-        case 14:
+-        case 15: {
+-          emscripten::val point_obj = emscripten::val::object();
+-          point_obj.set("x", data->u.eed_10.point.x);
+-          point_obj.set("y", data->u.eed_10.point.y);
+-          point_obj.set("z", data->u.eed_10.point.z);
+-          entry_obj.set("value", point_obj);
+-          break;
+-        }
+-        case 40:
+-        case 41:
+-        case 42:
+-          entry_obj.set("value", data->u.eed_40.real);
+-          break;
+-        case 70:
+-          entry_obj.set("value", data->u.eed_70.rs);
+-          break;
+-        case 71:
+-          entry_obj.set("value", data->u.eed_71.rl);
+-          break;
+-        default:
+-          entry_obj.set("value", 0);
++    Dwg_Eed_Data *data = eed->data;
++    if (!data) continue;
++    emscripten::val tag = emscripten::val::object();
++    tag.set("code", data->code + 1000);
++    switch (data->code) {
++      case 0:
++        if (!data->u.eed_0.length) tag.set("value", std::string(""));
++        else if (data->u.eed_0.is_tu) {
++          char *text = bit_convert_TU(data->u.eed_0_r2007.string);
++          tag.set("value", std::string(text ? text : ""));
++          free(text);
++        } else tag.set("value", std::string(data->u.eed_0.string, data->u.eed_0.length));
++        break;
++      case 2:
++        // Keep DXF brace tags explicitly, in their original order.
++        tag.set("value", std::string(data->u.eed_2.close ? "}" : "{"));
++        break;
++      case 3: tag.set("value", data->u.eed_3.layer); break;
++      case 4:
++        tag.set("value", dwg_ptr_to_unsigned_char_array(data->u.eed_4.data, data->u.eed_4.length));
++        break;
++      case 5: tag.set("value", data->u.eed_5.entity); break;
++      case 10: case 11: case 12: case 13: case 14: case 15: {
++        emscripten::val p = emscripten::val::object();
++        p.set("x", data->u.eed_10.point.x); p.set("y", data->u.eed_10.point.y); p.set("z", data->u.eed_10.point.z);
++        tag.set("value", p); break;
+       }
+-      entries_obj.call<void>("push", entry_obj);
++      case 40: case 41: case 42: tag.set("value", data->u.eed_40.real); break;
++      case 70: tag.set("value", data->u.eed_70.rs); break;
++      case 71: tag.set("value", data->u.eed_71.rl); break;
++      default: tag.set("value", emscripten::val::undefined());
+     }
+-
+-    eed_obj.set("value", entries_obj);
+-    result.call<void>("push", eed_obj);
++    entries.call<void>("push", tag);
+   }
+   return result;
+ }

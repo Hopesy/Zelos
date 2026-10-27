@@ -1,0 +1,139 @@
+[
+  {
+    "from": [
+      "微软雅黑",
+      "Microsoft YaHei",
+      "MicrosoftYaHei",
+      "msyh",
+      "msyh.ttf",
+      "msyh.ttc",
+      "黑体",
+      "SimHei",
+      "simhei.ttf",
+      "DengXian",
+      "等线",
+      "等线 Light",
+      "DengXian Light",
+      "deng.ttf",
+      "dengxian.ttf"
+    ],
+    "to": "Noto Sans SC"
+  },
+  {
+    "from": [
+      "Microsoft YaHei Bold",
+      "微软雅黑 Bold",
+      "msyhbd.ttf",
+      "msyhbd.ttc",
+      "SimHei Bold"
+    ],
+    "to": "Noto Sans SC Bold"
+  },
+  {
+    "from": [
+      "宋体",
+      "SimSun",
+      "simsun.ttf",
+      "simsun.ttc",
+      "新宋体",
+      "NSimSun"
+    ],
+    "to": "Noto Serif SC"
+  },
+  {
+    "from": [
+      "Arial",
+      "arial",
+      "arial.ttf"
+    ],
+    "to": "Liberation Sans"
+  },
+  {
+    "from": [
+      "Arial Bold",
+      "arialbd",
+      "arialbd.ttf"
+    ],
+    "to": "Liberation Sans Bold"
+  },
+  {
+    "from": [
+      "Arial Italic",
+      "ariali",
+      "ariali.ttf"
+    ],
+    "to": "Liberation Sans Italic"
+  },
+  {
+    "from": [
+      "Arial Bold Italic",
+      "arialbi",
+      "arialbi.ttf"
+    ],
+    "to": "Liberation Sans Bold Italic"
+  },
+  {
+    "from": [
+      "Times New Roman",
+      "times",
+      "times.ttf"
+    ],
+    "to": "Liberation Serif"
+  },
+  {
+    "from": [
+      "Times New Roman Bold",
+      "timesbd",
+      "timesbd.ttf"
+    ],
+    "to": "Liberation Serif Bold"
+  },
+  {
+    "from": [
+      "Times New Roman Italic",
+      "timesi",
+      "timesi.ttf"
+    ],
+    "to": "Liberation Serif Italic"
+  },
+  {
+    "from": [
+      "Times New Roman Bold Italic",
+      "timesbi",
+      "timesbi.ttf"
+    ],
+    "to": "Liberation Serif Bold Italic"
+  },
+  {
+    "from": [
+      "Courier New",
+      "cour",
+      "cour.ttf"
+    ],
+    "to": "Liberation Mono"
+  },
+  {
+    "from": [
+      "Courier New Bold",
+      "courbd",
+      "courbd.ttf"
+    ],
+    "to": "Liberation Mono Bold"
+  },
+  {
+    "from": [
+      "Courier New Italic",
+      "couri",
+      "couri.ttf"
+    ],
+    "to": "Liberation Mono Italic"
+  },
+  {
+    "from": [
+      "Courier New Bold Italic",
+      "courbi",
+      "courbi.ttf"
+    ],
+    "to": "Liberation Mono Bold Italic"
+  }
+]

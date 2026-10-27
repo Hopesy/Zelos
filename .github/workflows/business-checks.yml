@@ -1,10 +1,10 @@
 name: Business checks
 on:
   pull_request:
-    paths: ['.github/workflows/business-checks.yml', 'App/web/**', 'App/server/**', 'skills/**', 'scripts/**', 'package*.json']
+    paths: ['.github/workflows/business-checks.yml', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
   push:
     branches: [main]
-    paths: ['.github/workflows/business-checks.yml', 'App/web/**', 'App/server/**', 'skills/**', 'scripts/**', 'package*.json']
+    paths: ['.github/workflows/business-checks.yml', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
 permissions:
   contents: read
 jobs:
@@ -26,29 +26,28 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          run_install: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: App/${{ matrix.target }}/package-lock.json
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Isolate test runtime state
         run: |
           echo "ZELOS_HOME=$RUNNER_TEMP/zelos-tests" >> "$GITHUB_ENV"
           echo "ZELOS_USER_DATA=$RUNNER_TEMP/zelos-tests" >> "$GITHUB_ENV"
-      - run: npm ci
-        working-directory: App/${{ matrix.target }}
+      - run: pnpm install --frozen-lockfile
       - name: Prepare shared server contracts for web tests
         if: matrix.target == 'web'
         run: |
-          npm --prefix App/server ci
-          npm --prefix App/server run build
+          pnpm --filter @zelos/server run build
       - name: Install desktop test runtime
         if: matrix.target == 'server'
         run: |
-          npm ci
-          # Real Electron preview tests build a Vue fixture with the web toolchain.
-          npm --prefix App/web ci
-          node node_modules/electron/install.js
+          # Real Electron preview tests use the workspace web toolchain.
+          node apps/desktop/node_modules/electron/install.js
           sudo apt-get update
           sudo apt-get install -y xvfb poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl
       - name: Prepare production-compatible test ownership and Chromium sandbox
@@ -66,26 +65,26 @@ jobs:
               directory=$(dirname "$directory")
             done
           done
-          sudo chown root:root node_modules/electron/dist/chrome-sandbox
-          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
-          sudo -u "$test_user" -g '#1000' test -r App/server/package.json
+          sudo chown root:root apps/desktop/node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 apps/desktop/node_modules/electron/dist/chrome-sandbox
+          sudo -u "$test_user" -g '#1000' test -r apps/server/package.json
           sudo -u "$test_user" -g '#1000' test -w "$ZELOS_HOME"
           sudo -u "$test_user" -g '#1000' docker version --format '{{.Server.Version}}'
       - name: Build required cloud execution image
         if: matrix.target == 'server'
-        run: docker build -f sandbox/Dockerfile -t zelos-runtime:0.1.0 .
+        run: docker build -f packages/execution-runtime/Dockerfile -t zelos-runtime:0.1.0 .
       - name: Prepare the host delivery verifier tests
         if: matrix.target == 'server'
         run: |
           python3 -m venv "${RUNNER_TEMP}/delivery-python"
           "${RUNNER_TEMP}/delivery-python/bin/pip" install -r skills/terminal-strip/requirements.txt
           echo "ZELOS_TERMINAL_PYTHON=${RUNNER_TEMP}/delivery-python/bin/python" >> "$GITHUB_ENV"
-      - run: npm run build
+      - run: pnpm run build
         if: matrix.target == 'web'
-        working-directory: App/web
-      - run: npm test
+        working-directory: apps/web
+      - run: pnpm test
         if: matrix.target == 'web'
-        working-directory: App/web
+        working-directory: apps/web
       - name: Run all server tests (shard ${{ matrix.shard }})
         if: matrix.target == 'server'
         env:
@@ -95,14 +94,14 @@ jobs:
             PATH="$PATH" HOME="$RUNNER_TEMP/zelos-test-home" CI=true \
             PI_OFFLINE="$PI_OFFLINE" ZELOS_HOME="$ZELOS_HOME" ZELOS_USER_DATA="$ZELOS_USER_DATA" \
             ZELOS_TERMINAL_PYTHON="$ZELOS_TERMINAL_PYTHON" CI_TEST_SHARD="$CI_TEST_SHARD" \
-            bash -c 'npm run build && xvfb-run -a node --test --test-concurrency=1 --test-shard="$CI_TEST_SHARD" test/*.test.mjs'
-        working-directory: App/server
-      - run: node --test scripts/test/terminal-review.test.mjs
+            bash -c 'pnpm run build && xvfb-run -a node --test --test-concurrency=1 --test-shard="$CI_TEST_SHARD" test/*.test.mjs'
+        working-directory: apps/server
+      - run: node --test tests/tooling/terminal-review.test.mjs
         if: matrix.target == 'web'
       - name: Check delivery evidence and reviewed exports
         if: matrix.target == 'server' && matrix.shard == '1/4'
         run: |
-          "$ZELOS_TERMINAL_PYTHON" scripts/test/project-delivery.test.py
-          "$ZELOS_TERMINAL_PYTHON" scripts/test/terminal-review.test.py
-          "$ZELOS_TERMINAL_PYTHON" scripts/test/terminal-sample-score.test.py
-          "$ZELOS_TERMINAL_PYTHON" scripts/test/terminal-conversion-preflight.test.py
+          "$ZELOS_TERMINAL_PYTHON" tests/tooling/project-delivery.test.py
+          "$ZELOS_TERMINAL_PYTHON" tests/tooling/terminal-review.test.py
+          "$ZELOS_TERMINAL_PYTHON" tests/tooling/terminal-sample-score.test.py
+          "$ZELOS_TERMINAL_PYTHON" tests/tooling/terminal-conversion-preflight.test.py

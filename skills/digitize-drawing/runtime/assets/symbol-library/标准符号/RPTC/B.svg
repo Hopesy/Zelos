@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -13.24 1040 688.48" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="93" data-variant-id="645"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="93" data-variant-id="645" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 662)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,662 0,662 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="20.833333" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="20.833333" data-cad-lineweight-mm="0.25">
+<polyline points="250,233.218 250,399.885 750,399.885 750,233.218 250,233.218 " data-entity-id="68557" />
+<polyline points="-0.152227000000039,316.542628 250,316.551" data-entity-id="68558" />
+<polyline points="750,316.551 1000.152227,316.542628" data-entity-id="68559" />
+<polyline points="250,149.885 333.333,149.885 750,566.551 " data-entity-id="68560" />
+<polyline points="250,618.635 437.5,618.635 " data-entity-id="68561" />
+<polyline points="250,618.635 333.333,576.968 " data-entity-id="68562" />
+<polyline points="250,618.635 332.568,661.799 " data-entity-id="68563" />
+<polyline points="250,493.635 437.5,493.635 " data-entity-id="68564" />
+<polyline points="250,493.635 333.333,451.968 " data-entity-id="68565" />
+<polyline points="250,493.635 332.568,536.799 " data-entity-id="68566" />
+<polyline points="312.733,53.5348 279.4,53.5348 " data-entity-id="68567" />
+<path d="M296.083,0.201426  A53.3333,45 -90 1,1 296.083,0.201426 " data-entity-id="68568" />
+</g>
+<g data-pin-nodes="true" transform="matrix(83.3587045 0 0 83.3587045 500 316.542628)"><g data-pin-id="24602" data-pin-x="-6" data-pin-y="0" visibility="hidden"><circle cx="-6" cy="0" r="0" /></g><g data-pin-id="24603" data-pin-x="6" data-pin-y="0" visibility="hidden"><circle cx="6" cy="0" r="0" /></g></g></g></svg>

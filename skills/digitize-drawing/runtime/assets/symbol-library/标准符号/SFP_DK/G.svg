@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11.58 -20 602.16 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="64" data-variant-id="447"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="64" data-variant-id="447" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 579,0 579,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="13.147139" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="13.147139" data-cad-lineweight-mm="0.25">
+<polyline points="0.0263158,421.053 578.974,421.053 578.974,1000 0.0263158,1000 0.0263158,421.053 " data-entity-id="44746" />
+<polyline points="184.237,103.988 184.237,103.988 " data-entity-id="44747" />
+<polyline points="328.974,209.251 250.026,209.251 250.026,77.6722 328.974,77.6722 328.974,209.251 " data-entity-id="44748" />
+<path d="M 210.34272025,78.95568275 A 79.05254051619067,79.05254051619067 0.0 0,1 368.447,78.9474" data-entity-id="44749" />
+<polyline points="289.5,209.251 289.5,421.053 " data-entity-id="44751" />
+<polyline points="52.6579,473.684 52.6579,947.368 526.342,947.368 526.342,473.684 52.6579,473.684 " data-entity-id="44752" />
+<polyline points="289.5,473.684 289.5,736.842 " data-entity-id="44753" />
+<polyline points="236.868,473.684 236.868,736.842 " data-entity-id="44754" />
+<polyline points="131.605,473.684 131.605,736.842 " data-entity-id="44755" />
+<polyline points="184.237,473.684 184.237,736.842 " data-entity-id="44756" />
+<polyline points="342.132,473.684 342.132,736.842 " data-entity-id="44757" />
+<polyline points="447.395,473.684 447.395,736.842 " data-entity-id="44758" />
+<polyline points="394.763,473.684 394.763,736.842 " data-entity-id="44759" />
+</g>
+<g data-pin-nodes="true" transform="matrix(52.5962245 0 0 52.5962245 289.237057 420.831142)"><g data-pin-id="18461" data-pin-x="-1.5" data-pin-y="-6.5" visibility="hidden"><circle cx="-1.5" cy="-6.5" r="0" /></g></g></g></svg>

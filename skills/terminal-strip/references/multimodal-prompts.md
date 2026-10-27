@@ -178,4 +178,6 @@ edge_type 只能是 core_branch、jumper、wire、continuation。
 8. 远端文字不可读时 remote_destination.value=null，保留有像素依据的候选，needs_review=true，使用 remote_endpoint_unreadable；不得根据电缆标签猜目的地。
 9. cable 与 conductor 必须双向一致；不确定芯线归属时保留空 conductor_ids 并使用 cable_core_membership_uncertain，不得强配。
 10. 只记录当前 view 可见事实，不补绘裁剪外路线，不按编号连续性生成端子、导体、接点或短接。若响应确实联合使用多个视图，view_ids 只列出 connection manifest 中实际参与的全部视图且不得遗漏；单视图响应可省略 view_ids。
+11. 逐根沿束线路径检查全部可见扇出与芯号，芯号引用分支旁的真实文字证据；内部 row_id 仅用于 terminal_ref。分别保存电缆号、芯号、设备端子和线号。
+12. 远端去向保留完整多行文字、屏柜名称、装置/端子排层级与可见后缀，沿箭头或引线绑定对应电缆。本柜图签信息记录在 drawing-identity.json；当前视图的去向文字被裁断时保留开放端点及复核原因，继续查看相邻视图。
 ```

@@ -4,15 +4,28 @@
 
 ## 发布材料
 
-- `compose.cloud.yml`：独立的云端发布入口，单 app、PostgreSQL 17、Caddy HTTPS，已包含工具执行环境接入；数据和浏览器 profile 使用持久卷。
-- `compose.cloud.isolated.yml`：显式叠加到云端入口，应用移除 Docker socket，由独立执行服务接管全部执行；包含初始化、只读数据审计和健康检查。
-- 根目录 `compose.yaml`：从源码构建应用的独立入口，同样包含工具执行环境接入，自行配置 HTTPS 反向代理。两份配置按部署方式选用，无需叠加。
+以下路径均相对于仓库或部署包根目录，命令也从该根目录执行。Compose 统一携带 `--project-directory .`，使构建上下文、根目录 `.env`、相对挂载和默认项目名沿用原目录。已有部署继续使用原 `COMPOSE_PROJECT_NAME` 或 `-p` 值，保持数据库、应用数据和证书卷的名称。
+
+- `deploy/compose.cloud.yml`：独立的云端发布入口，单 app、PostgreSQL 17、Caddy HTTPS，已包含工具执行环境接入；数据和浏览器 profile 使用持久卷。
+- `deploy/compose.cloud.isolated.yml`：显式叠加到云端入口，应用移除 Docker socket，由独立执行服务接管全部执行；包含初始化、只读数据审计和健康检查。
+- `deploy/compose.yaml`：从源码构建应用的独立入口，同样包含工具执行环境接入，自行配置 HTTPS 反向代理。两份配置按部署方式选用，无需叠加。
 - `deploy/cloud.env.example`：环境配置模板，复制到仓库之外的受限文件。不要提交实际密钥。
 - `scripts/cloud-preflight.mjs`：只读检查，默认校验配置；`--isolated` 校验完整隔离配置的实际合并结果；`--host` 另外检查当前 Docker 端点、rootless、cgroup、镜像及隔离数据卷。
-- `Dockerfile` / `sandbox/Dockerfile`：应用镜像与执行镜像。发布后记录 registry 的不可变 `@sha256:` 摘要，不能填写开发标签。
+- `deploy/Dockerfile` / `packages/execution-runtime/Dockerfile`：应用镜像与执行镜像，构建上下文均为仓库根目录，使用根目录 `.dockerignore`。发布后记录 registry 的不可变 `@sha256:` 摘要。
 - `scripts/verify-production.mjs`：在隔离的本机 Docker 资源中验证生产镜像、数据库、工作目录和备份恢复。它不部署实际云主机。
 
 版本标签通过 GitHub Actions 构建和验证两类镜像及 Windows 安装包，全部通过后发布到 GHCR / GitHub Release。具体步骤见 [版本打包与发布](../docs/operations.md)。普通分支 push 不发布版本，也不自动部署或重启现有服务。
+
+源码仓库提供以下 pnpm 入口，脚本名后的参数直接交给 Compose；源码部署先按根目录 `.env.example` 准备 `.env` 和执行镜像。发布包保持相同的 `deploy/` 布局，使用后文的 Docker Compose 命令。
+
+```sh
+pnpm run deploy:source config --quiet
+pnpm run deploy:source up -d --build
+pnpm run deploy:cloud --env-file /secure/zelos/cloud.env config --quiet
+pnpm run deploy:isolated --env-file /secure/zelos/cloud.env config --quiet
+# 单独构建应用镜像，同样从仓库根目录执行。
+docker build -f deploy/Dockerfile -t zelos-app:0.1.0 .
+```
 
 ## 主机准备
 
@@ -36,15 +49,15 @@ rootless Docker 应通过用户级 systemd 服务开机启动，并启用 linger
 export DOCKER_HOST=unix:///run/user/1000/docker.sock
 node scripts/pull-release.mjs release-manifest.json --env /secure/zelos/cloud.env
 node scripts/cloud-preflight.mjs /secure/zelos/cloud.env --host
-docker compose --env-file /secure/zelos/cloud.env -f compose.cloud.yml up -d db
+docker compose --project-directory . --env-file /secure/zelos/cloud.env -f deploy/compose.cloud.yml up -d db
 ```
 
 4. 在开放 HTTPS 前迁入已授权账号的数据，或在仅部署者可访问的入口完成首个账号创建。`ALLOW_REGISTRATION=false` 会拒绝后续开放注册，但空数据库仍允许初始化第一个账号，不能把空站点先暴露到公网。
 5. 迁移确认后启动单个应用与入口：
 
 ```sh
-docker compose --env-file /secure/zelos/cloud.env -f compose.cloud.yml up -d app edge
-docker compose --env-file /secure/zelos/cloud.env -f compose.cloud.yml ps
+docker compose --project-directory . --env-file /secure/zelos/cloud.env -f deploy/compose.cloud.yml up -d app edge
+docker compose --project-directory . --env-file /secure/zelos/cloud.env -f deploy/compose.cloud.yml ps
 ```
 
 检查 HTTPS、`/api/health`，并在登录后检查 `/api/assistant/health` 的 dispatcher、积压事件和失效租约。HTTP 健康不等于助手调度正常。桌面版通过既有服务连接设置或 `ZELOS_SERVER_URL=https://实际域名` 连接远端；不要用 `scripts/launch.mjs --desktop` 的本机开发服务冒充远端服务。
@@ -53,7 +66,7 @@ docker compose --env-file /secure/zelos/cloud.env -f compose.cloud.yml ps
 
 ## 启用独立执行服务
 
-使用 Docker Compose 2.24.4 或更新版本，在同一部署目录将 `compose.cloud.isolated.yml` 叠加到 `compose.cloud.yml`。它通过 `!override` 替换应用挂载、通过 `!reset` 移除 socket 补充组；仅添加一个 broker 环境变量不足以完成隔离。发布包包含两份 Compose 文件。
+使用 Docker Compose 2.24.4 或更新版本，在同一部署目录将 `deploy/compose.cloud.isolated.yml` 叠加到 `deploy/compose.cloud.yml`。它通过 `!override` 替换应用挂载、通过 `!reset` 移除 socket 补充组；仅添加一个 broker 环境变量不足以完成隔离。发布包包含两份 Compose 文件。
 
 先在测试数据卷和正式 Linux 隔离主机完成业务验收，再安排生产维护窗口。旧部署迁移必须停止派发、等待任务完成，停止 app，并确认旧任务、插件、MCP 和浏览器容器均已停止；不要让旧路径和独立服务同时写入同一卷。保留备份及原部署配置。
 
@@ -66,13 +79,13 @@ docker compose --env-file /secure/zelos/cloud.env -f compose.cloud.yml ps
 
 ```sh
 export DOCKER_HOST=unix:///run/user/1000/docker.sock
-export COMPOSE_FILE=compose.cloud.yml:compose.cloud.isolated.yml
+export COMPOSE_FILE=deploy/compose.cloud.yml:deploy/compose.cloud.isolated.yml
 node scripts/cloud-preflight.mjs /secure/zelos/cloud.env --isolated --host
-docker compose --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-init
-docker compose --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-audit
-docker compose --env-file /secure/zelos/cloud.env up -d execution
-docker compose --env-file /secure/zelos/cloud.env ps
-docker compose --env-file /secure/zelos/cloud.env up -d app edge
+docker compose --project-directory . --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-init
+docker compose --project-directory . --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-audit
+docker compose --project-directory . --env-file /secure/zelos/cloud.env up -d execution
+docker compose --project-directory . --env-file /secure/zelos/cloud.env ps
+docker compose --project-directory . --env-file /secure/zelos/cloud.env up -d app edge
 ```
 
 `execution-init` 仅将业务卷和 IPC 卷的根目录设置为 UID/GID 1000、权限 0700，不递归修改已有文件。`execution-audit` 以只读方式检查可供任务写入的目录，拒绝符号链接、硬链接和特殊文件；发现问题应先处理并重新审计，不会自动删除数据。扫描必须在写入者停止后进行，不能当作在线快照或解析器安全检查。
@@ -112,7 +125,7 @@ ALLOW_REGISTRATION=false
 
 香港地域填 `ap-hongkong`。发信地址、模板和 API 地域必须一致；不要将 SMTP 密码填写为 API SecretKey。填齐后重启后端。生产环境未配置邮件时，后续开放注册入口会关闭，已有账号仍可登录；空数据库的首次初始化仍须在受保护的入口完成。配置了邮件后，首次注册也必须验证邮箱。非生产环境未配置邮件时保留原有开发注册流程。
 
-`compose.cloud.yml` 的 app 不发布端口，只信任内部反向代理转发的来源地址，验证码限流可区分实际客户端。其他部署默认不信任转发头；若前面有反向代理，应将 `TRUST_PROXY` 设为该代理的 IP/CIDR，并禁止绕过代理直接访问后端。
+`deploy/compose.cloud.yml` 的 app 不发布端口，只信任内部反向代理转发的来源地址，验证码限流可区分实际客户端。其他部署默认不信任转发头；若前面有反向代理，应将 `TRUST_PROXY` 设为该代理的 IP/CIDR，并禁止绕过代理直接访问后端。
 
 已有账号不会被自动标记为邮箱已验证。用户登录后在「安全中心 → 邮箱验证」完成验证，才可用邮件找回密码；原有恢复码继续可用。重设密码会注销旧登录、撤销云端助手原授权并清除原恢复码，用户重新登录后自行恢复助手。
 

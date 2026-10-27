@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -13.76 1040 715.52" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="127" data-variant-id="1e81b10916674b339e6398f90be772ca"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="127" data-variant-id="1e81b10916674b339e6398f90be772ca" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 688)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,688 0,688 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="15.622162" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="15.622162" data-cad-lineweight-mm="0.25">
+<polyline points="687.5,250.25 687.5,125.25 312.5,125.25 312.5,250.25 687.5,250.25 " data-entity-id="513080f7ca0748f7b9918ebe9ca17e51" />
+<polyline points="687.5,312.75 625,312.75 312.5,0.25 " data-entity-id="d3ce1eb39efe4fceac9ed12fa9490c75" />
+<polyline points="999.954588,187.46594 687.5,187.75" data-entity-id="d217e743926a4c5e87248f374fec7e5e" />
+<polyline points="999.954588,687.420528 750,687.75 750,187.75" data-entity-id="05a301762c9e4c05898742046362536d" />
+<polyline points="312.5,187.75 0.0454119999999421,187.46594" data-entity-id="6e424c010eac45fab042dabdf7b8d6c6" />
+<polyline points="471.237,329.282 521.237,329.282 " data-entity-id="a15c0f6e528a4c79ba1da2ed5063a2b2" />
+<polyline points="496.237,354.282 496.237,291.782 508.737,279.282 521.237,291.782 " data-entity-id="a15c0f6e528a4c79ba1da2ed5063a2b2" />
+</g>
+<g data-pin-nodes="true" transform="matrix(62.4943235 0 0 62.4943235 500 187.46594)"><g data-pin-id="00e8e10756bc4e51b3319cf1921649f2" data-pin-x="8" data-pin-y="0" visibility="hidden"><circle cx="8" cy="0" r="0" /></g><g data-pin-id="99bcb61d34014f878e7290309ef7d9f3" data-pin-x="-8" data-pin-y="0" visibility="hidden"><circle cx="-8" cy="0" r="0" /></g><g data-pin-id="028a059c2f5f45698274f32b3b7e2d7f" data-pin-x="8" data-pin-y="8" visibility="hidden"><circle cx="8" cy="8" r="0" /></g></g></g></svg>

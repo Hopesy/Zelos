@@ -1,0 +1,21 @@
+
+<svg viewBox="-6.25 -20 312.5 1040" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="5682565138cf41868bce6cb3dd5fd1f3" data-variant-id="26f6890e039d4d7cb85347065ed67259"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="5682565138cf41868bce6cb3dd5fd1f3" data-variant-id="26f6890e039d4d7cb85347065ed67259" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 300,0 300,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="12.5" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="12.5" data-cad-lineweight-mm="0.25">
+<path d="M100,400  A100,100 0 0,1 100,200 " data-entity-id="49cc32d71d8244e79784a11abc2f23da" />
+<path d="M100,600  A100,100 0 0,1 100,400 " data-entity-id="e21d34224e5c4c0da9ebfe69c2a8107a" />
+<path d="M100,800  A100,100 0 0,1 100,600 " data-entity-id="d9fcb1e2792340d28d487774e9024e32" />
+<polyline points="100,200 300,200 " data-entity-id="40c2653a21ec435fbad8d812ead7428a" />
+<polyline points="100,800 300,800 " data-entity-id="04ddf92568be4134ad3935f897a5833f" />
+<polyline points="100,3.69482e-013 100,1000 " data-entity-id="9390896ce13f4181a56c37454870a259" />
+<circle cx="40" cy="175" r="15" data-entity-id="98130f396ceb4603b2d1c03af03fe716" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="12.5" data-cad-lineweight-mm="0.25">
+<polygon points="38.6927,189.943 40,190 41.3073,189.943 42.6047,189.772 43.8823,189.489 45.1303,189.095 46.3393,188.595 47.5,187.99 48.6036,187.287 49.6418,186.491 50.6066,185.607 51.4907,184.642 52.2873,183.604 52.9904,182.5 53.5946,181.339 54.0954,180.13 54.4889,178.882 54.7721,177.605 54.9429,176.307 55,175 54.9429,173.693 54.7721,172.395 54.4889,171.118 54.0954,169.87 53.5946,168.661 52.9904,167.5 52.2873,166.396 51.4907,165.358 50.6066,164.393 49.6418,163.509 48.6036,162.713 47.5,162.01 46.3393,161.405 45.1303,160.905 43.8823,160.511 42.6047,160.228 41.3073,160.057 40,160 38.6927,160.057 37.3953,160.228 36.1177,160.511 34.8697,160.905 33.6607,161.405 32.5,162.01 31.3964,162.713 30.3582,163.509 29.3934,164.393 28.5093,165.358 27.7127,166.396 27.0096,167.5 26.4054,168.661 25.9046,169.87 25.5111,171.118 25.2279,172.395 25.0571,173.693 25,175 25.0571,176.307 25.2279,177.605 25.5111,178.882 25.9046,180.13 26.4054,181.339 27.0096,182.5 27.7127,183.604 28.5093,184.642 29.3934,185.607 30.3582,186.491 31.3964,187.287 32.5,187.99 33.6607,188.595 34.8697,189.095 36.1177,189.489 37.3953,189.772 " data-entity-id="6cd55247425b4f5ba518494435e12c5f" />
+</g>
+<g data-pin-nodes="true" transform="matrix(50 0 0 50 100 200)"><g data-pin-id="2c102c7b2d114b2ab233746b76cd96cb" data-pin-x="4" data-pin-y="0" visibility="hidden"><circle cx="4" cy="0" r="0" /></g><g data-pin-id="6bde66da4577484390d2f1bcd76d7bd2" data-pin-x="4" data-pin-y="12" visibility="hidden"><circle cx="4" cy="12" r="0" /></g></g></g></svg>

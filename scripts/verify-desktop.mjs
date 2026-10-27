@@ -6,17 +6,17 @@ import { randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
-import executionModule from '../App/desktop/runtime/execution.cjs';
-import { officeInputs } from '../App/server/test/office-model.mjs';
-import officeRuntimeModule from '../App/desktop/runtime/office-runtime.cjs';
-import {verifyPi} from '../App/server/scripts/verify-pi.mjs';
-import releaseRuntime from '../App/server/release-runtime.cjs';
+import executionModule from '../apps/desktop/runtime/execution.cjs';
+import { officeInputs } from '../apps/server/test/office-model.mjs';
+import officeRuntimeModule from '../apps/desktop/runtime/office-runtime.cjs';
+import {verifyPi} from '../apps/server/scripts/verify-pi.mjs';
+import releaseRuntime from '../apps/server/release-runtime.cjs';
 import { verifyDesktopPayload } from './desktop-package.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const exe = resolve(process.argv[2] || join(root, 'release', 'win-unpacked', 'Zelos.exe'));
 const resources = join(dirname(exe), 'resources');
-const qaRoot = join(root, 'App/desktop', '.qa');
+const qaRoot = join(root, 'apps/desktop', '.qa');
 await mkdir(qaRoot, { recursive: true });
 const profile = await mkdtemp(join(qaRoot, 'package-'));
 const checks = [];
@@ -107,7 +107,7 @@ try {
   packageManifest = await verifyDesktopPayload(exe);
   checked('Every installed package file matches its recorded size and SHA256');
   const service = join(resources, 'service');
-  const expected=await verifyPi(join(root,'App/server')),packaged=await verifyPi(service,{reference:expected.version});
+  const expected=await verifyPi(join(root,'apps/server')),packaged=await verifyPi(service,{reference:expected.version});
   assert.equal(JSON.parse(await readFile(join(service,'pi-runtime.json'),'utf8')).version,packaged.version);
   checked('Packaged Pi SDK matches the source lockfile and all host adapter entry points');
   if (process.env.ZELOS_RELEASE_MANIFEST) {
@@ -127,7 +127,7 @@ try {
   const pluginEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^(path|node_options|node_path)$/i.test(name)));pluginEnv.PATH=join(process.env.SystemRoot||'C:/Windows','System32');
   const documents = spawnSync(join(resources, 'runtime', 'node.exe'), ['--input-type=module', '-'], {
     cwd: service, encoding: 'utf8', windowsHide: true, timeout: 60000,
-    input: `const cadFixture = Buffer.from('${(await readFile(join(root, 'scripts/test/fixtures/release-probe.dwg'))).toString('base64')}', 'base64');\n` + await readFile(join(root, 'scripts/desktop-document-probe.mjs'), 'utf8'),
+    input: `const cadFixture = Buffer.from('${(await readFile(join(root, 'tests/tooling/fixtures/release-probe.dwg'))).toString('base64')}', 'base64');\n` + await readFile(join(root, 'scripts/desktop-document-probe.mjs'), 'utf8'),
     env: { ...pluginEnv, ZELOS_DOCUMENT_PROBE_ROOT: join(profile, 'document-connectors') },
   });
   assert.equal(documents.status, 0, documents.stderr); assert.match(documents.stdout, /packaged-documents-passed/);
@@ -257,7 +257,7 @@ try {
     package: { version: packageManifest.version, installerSha256: packageManifest.installer?.sha256 || null,
       executableSha256: packageManifest.payload.find(file => file.path === 'Zelos.exe')?.sha256 } };
   await writeFile(join(qaRoot, 'verification.json'), JSON.stringify(report, null, 2));
-  console.log(`Desktop verification passed (${checks.length} checks). Report: App/desktop/.qa/verification.json`);
+  console.log(`Desktop verification passed (${checks.length} checks). Report: apps/desktop/.qa/verification.json`);
 } catch (error) {
   await writeFile(join(qaRoot, 'verification.json'), JSON.stringify({ ok: false, testedAt: new Date().toISOString(), exe, checks, error: error.stack || String(error) }, null, 2));
   throw error;

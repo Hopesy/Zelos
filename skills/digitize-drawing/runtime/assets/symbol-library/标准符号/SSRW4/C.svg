@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -12.3 1040 639.6" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="76" data-variant-id="52c2d18dd77a4615b278c9524e9cb110"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="76" data-variant-id="52c2d18dd77a4615b278c9524e9cb110" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 615)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,615 0,615 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="19.21875" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="19.21875" data-cad-lineweight-mm="0.25">
+<polyline points="0.3125,153.75 0,-0.0961540000000127" data-entity-id="8217aa2f900345678e37f856b0c3976d" />
+<polyline points="845.938,230.625 922.812,230.625 922.812,384.375 999.688,384.375 " data-entity-id="01dadc9933ba431ab6f1b9b4e3eae852" />
+<polyline points="865.156,307.5 922.812,307.5 " data-entity-id="1cf7afdfa0f1467fab16edca1f7769de" />
+<polyline points="0,615.096154 0.3125,461.25 192.5,115.312" data-entity-id="aade30951a4144eda70f2ad378823725" />
+<polyline points="85.7292,307.5 115.625,307.5 " data-entity-id="b4c53f854c5b4491913ffb48e606a09c" />
+<polyline points="288.594,307.5 288.594,307.5 " data-entity-id="e4788c1f4912411d9ecb6c8a050605c2" />
+<polyline points="365.469,307.5 461.562,307.5 " data-entity-id="652d1bc3353b4099b638d899eec32081" />
+<polyline points="188.656,307.5 288.594,307.5 " data-entity-id="23e0e164eb834eeda150cb9305db3e62" />
+<polyline points="538.438,422.813 672.969,192.187 " data-entity-id="cca44c67201b4c81b5346a8a48e631a4" />
+<polyline points="538.438,422.813 403.906,192.187 " data-entity-id="6b254c2e2b96473d996343bcc3750ccb" />
+<polyline points="0.3125,307.5 0.3125,233.546 " data-entity-id="a99464e788814747a7488294b54620ca" />
+<polyline points="500,192.188 506.893,233.546 " data-entity-id="1868623cd3524ac4965f426cea4264da" />
+<polyline points="513.199,271.379 522.665,328.179 " data-entity-id="573167392acf4848be11519caf1626aa" />
+<polyline points="528.974,366.032 538.438,422.812 " data-entity-id="a1dcdf9e92c34f129181270e09ae003b" />
+<polyline points="576.875,192.188 569.982,233.546 " data-entity-id="2c96fe6a4c364e43a7aadd198c500a11" />
+<polyline points="563.676,271.379 554.21,328.179 " data-entity-id="f9f6ad349315405d931cd14a46fc294e" />
+<polyline points="547.901,366.032 538.438,422.812 " data-entity-id="7f3b96485c834d1f9b4ba69046c1c170" />
+<polyline points="615.312,307.5 672.969,307.5 711.406,365.156 749.844,307.5 807.5,307.5 " data-entity-id="5d22ae30685c41fba6babb1bc2ac2546" />
+<polyline points="648.405,170.343 661.218,183.156 661.218,106.281 " data-entity-id="2525de3741fe4f6393d128a2fffc7ec5" />
+<polyline points="648.405,106.281 674.03,106.281 " data-entity-id="2525de3741fe4f6393d128a2fffc7ec5" />
+<polyline points="559.203,170.343 572.016,183.156 597.641,183.156 610.453,170.343 610.453,157.531 597.641,144.718 572.016,144.718 559.203,131.906 559.203,106.281 610.453,106.281 " data-entity-id="d42c195d461547209435bf5b38ec1653" />
+<polyline points="471.859,170.343 484.672,183.156 510.297,183.156 523.109,170.343 523.109,157.531 510.297,144.718 497.484,144.718 " data-entity-id="b09a4de84bd443d2988c4d3ee4ba1157" />
+<polyline points="510.297,144.718 523.109,131.906 523.109,119.093 510.297,106.281 484.672,106.281 471.859,119.093 " data-entity-id="b09a4de84bd443d2988c4d3ee4ba1157" />
+<polyline points="413.465,131.906 362.215,131.906 400.652,183.156 400.652,106.281 " data-entity-id="7699f451e2d14a619baf6b45ce089f04" />
+</g>
+<g data-pin-nodes="true" transform="matrix(76.8990385 0 0 76.8990385 0 307.5)"><g data-pin-id="e524fe85461346e6997f9401a40ac0a0" data-pin-x="0" data-pin-y="4" visibility="hidden"><circle cx="0" cy="4" r="0" /></g><g data-pin-id="8604cd90ba4b42c09fd59a464b5fb472" data-pin-x="0" data-pin-y="-4" visibility="hidden"><circle cx="0" cy="-4" r="0" /></g></g></g></svg>

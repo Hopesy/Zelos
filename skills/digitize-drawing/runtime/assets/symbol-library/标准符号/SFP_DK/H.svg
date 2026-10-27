@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -11.58 1040 602.16" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="64" data-variant-id="448"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="64" data-variant-id="448" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 579)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,579 0,579 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="13.147139" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="13.147139" data-cad-lineweight-mm="0.25">
+<polyline points="578.947,0.0263158 578.947,578.974 1.13687e-013,578.974 0,0.0263158 578.947,0.0263158 " data-entity-id="44760" />
+<polyline points="896.012,184.237 896.012,184.237 " data-entity-id="44761" />
+<polyline points="790.749,328.974 790.749,250.026 922.328,250.026 922.328,328.974 790.749,328.974 " data-entity-id="44762" />
+<path d="M 921.053,210.553 A 78.80000955564662,78.80000955564662 0.0 0,1 920.9128067500001,368.15215825000007" data-entity-id="44763" />
+<polyline points="790.749,289.5 578.947,289.5 " data-entity-id="44765" />
+<polyline points="526.316,52.6579 52.6316,52.6579 52.6316,526.342 526.316,526.342 526.316,52.6579 " data-entity-id="44766" />
+<polyline points="526.316,289.5 263.158,289.5 " data-entity-id="44767" />
+<polyline points="526.316,236.868 263.158,236.868 " data-entity-id="44768" />
+<polyline points="526.316,131.605 263.158,131.605 " data-entity-id="44769" />
+<polyline points="526.316,184.237 263.158,184.237 " data-entity-id="44770" />
+<polyline points="526.316,342.132 263.158,342.132 " data-entity-id="44771" />
+<polyline points="526.316,447.395 263.158,447.395 " data-entity-id="44772" />
+<polyline points="526.316,394.763 263.158,394.763 " data-entity-id="44773" />
+</g>
+<g data-pin-nodes="true" transform="matrix(52.6100675 0 0 52.6100675 578.947368 289.237057)"><g data-pin-id="18462" data-pin-x="6.5" data-pin-y="1.5" visibility="hidden"><circle cx="6.5" cy="1.5" r="0" /></g></g></g></svg>

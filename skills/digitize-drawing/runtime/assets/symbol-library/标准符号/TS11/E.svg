@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -19.98 1040 1038.96" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="41" data-variant-id="351"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="41" data-variant-id="351" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 999)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,999 0,999 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="15.609375" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="15.609375" data-cad-lineweight-mm="0.25">
+<path d="M749.75,749.25  A124.875,124.875 0 0,1 999.5,749.25 " data-entity-id="45222" />
+<path d="M500,749.25  A124.875,124.875 0 0,1 749.75,749.25 " data-entity-id="45223" />
+<path d="M250.25,749.25  A124.875,124.875 0 0,1 500,749.25 " data-entity-id="45224" />
+<path d="M0.5,749.25  A124.875,124.875 0 0,1 250.25,749.25 " data-entity-id="45225" />
+<polyline points="999.5,749.25 999.187696,999.093848" data-entity-id="45226" />
+<polyline points="0.5,749.25 0,999.093848" data-entity-id="45227" />
+<path d="M500,249.75  A124.875,124.875 0 0,1 250.25,249.75 " data-entity-id="45228" />
+<path d="M250.25,249.75  A124.875,124.875 0 0,1 0.5,249.75 " data-entity-id="45229" />
+<polyline points="999.5,249.75 999.187696,-0.0938479999999231" data-entity-id="45230" />
+<path d="M999.5,249.75  A124.875,124.875 0 0,1 749.75,249.75 " data-entity-id="45231" />
+<path d="M749.75,249.75  A124.875,124.875 0 0,1 500,249.75 " data-entity-id="45232" />
+<polyline points="0.5,249.75 0,-0.0938479999999231" data-entity-id="45233" />
+</g>
+<g data-pin-nodes="true" transform="matrix(62.449231 0 0 62.449231 0 499.5)"><g data-pin-id="18703" data-pin-x="16" data-pin-y="8" visibility="hidden"><circle cx="16" cy="8" r="0" /></g><g data-pin-id="18704" data-pin-x="16" data-pin-y="-8" visibility="hidden"><circle cx="16" cy="-8" r="0" /></g><g data-pin-id="18705" data-pin-x="0" data-pin-y="8" visibility="hidden"><circle cx="0" cy="8" r="0" /></g><g data-pin-id="18706" data-pin-x="0" data-pin-y="-8" visibility="hidden"><circle cx="0" cy="-8" r="0" /></g></g></g></svg>

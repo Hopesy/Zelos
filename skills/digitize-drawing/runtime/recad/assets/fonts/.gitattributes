@@ -1,0 +1,4 @@
+# Hash-bound deployment assets must retain identical bytes on every platform.
+*.ttf -text
+*.txt -text
+*.json -text

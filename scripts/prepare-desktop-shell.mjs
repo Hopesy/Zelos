@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import { prepareDesktopIcons } from './prepare-desktop-icons.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const require = createRequire(join(root, 'package.json'));
+const require = createRequire(join(root, 'apps/desktop/package.json'));
 const exec = promisify(execFile);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 async function fileDigest(path) {

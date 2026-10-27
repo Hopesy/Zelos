@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve, join, dirname } from 'node:path';
@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // start an Agent, download helper binaries, or read user/model configuration.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sourceRoot = process.argv[2] ? resolve(process.argv[2]) : undefined;
-const packageRoot = join(root, 'App/server/node_modules/@earendil-works/pi-coding-agent');
+const packageRoot = await realpath(join(root, 'apps/server/node_modules/@earendil-works/pi-coding-agent'));
 const requireSdk = createRequire(join(packageRoot, 'package.json'));
 const coreRoot = dirname(requireSdk.resolve('@earendil-works/pi-agent-core/package.json'));
 const pkg = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'));
@@ -48,9 +48,10 @@ const files = [
 ];
 let transform;
 if (sourceRoot) {
-  // Reuse the existing development dependency; do not install a second compiler.
-  const requireServer = createRequire(join(root, 'App/server/package.json'));
-  ({ transform } = await import(pathToFileURL(requireServer.resolve('esbuild')).href));
+  // Reuse the compiler from the server's declared tsx toolchain.
+  const requireServer = createRequire(join(root, 'apps/server/package.json'));
+  const requireTsx = createRequire(requireServer.resolve('tsx'));
+  ({ transform } = await import(pathToFileURL(requireTsx.resolve('esbuild')).href));
 }
 const normalize = async (source, loader) => (await transform(
   source.replace(/\.ts(["'])/g, '.js$1'), {
@@ -77,7 +78,7 @@ const result = {
   toolSchemaSha256: hash(JSON.stringify(tools)), tools, files: checks,
   note: 'Normalized source comparison is a build-output check, not a proof of behavioral equivalence. Run the contract tests as well.',
 };
-const output = join(root, 'App/web/qa/PI-TOOLS-AUDIT.json');
+const output = join(root, 'apps/web/qa/PI-TOOLS-AUDIT.json');
 await mkdir(resolve(output, '..'), { recursive: true });
 await writeFile(output, JSON.stringify(result, null, 2) + '\n');
 console.log(JSON.stringify({ output, tools: tools.length, checkedFiles: checks.length,

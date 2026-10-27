@@ -15,7 +15,9 @@ ROLES = {'device_terminal': 'left_line', 'external_wire': 'right_line',
 def verify_quality_audit(root, result, crops, add, *, required=False, visual_hashes=None):
     errors, warnings = [], []
     summary = {'policy': POLICY, 'required': required, 'tiles': 0, 'reviewedTiles': 0,
-               'hostViewedTiles': 0, 'rows': 0, 'auditedRows': 0, 'jumperGroups': 0}
+               'hostViewedTiles': 0 if visual_hashes is not None else None,
+               'hostReceiptsChecked': visual_hashes is not None,
+               'rows': 0, 'auditedRows': 0, 'jumperGroups': 0}
     path = root / 'recognition-audit.json'
     if not path.is_file():
         (errors if required else warnings).append('缺少 recognition-audit.json：逐 tile 视觉核对、连接片和字段口径待验收')

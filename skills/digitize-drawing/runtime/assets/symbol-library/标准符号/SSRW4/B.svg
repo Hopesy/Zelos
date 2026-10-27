@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12.3 -20 639.6 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="76" data-variant-id="770d0db4ed284b11845316b5893713a0"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="76" data-variant-id="770d0db4ed284b11845316b5893713a0" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 615,0 615,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="19.215988" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="19.215988" data-cad-lineweight-mm="0.25">
+<polyline points="153.75,999.688 0.0220980000000282,999.23136" data-entity-id="257f218b93994498ba65165f3f5436cd" />
+<polyline points="230.625,154.062 230.625,77.1875 384.375,77.1875 384.375,0.3125 " data-entity-id="8c303a75a6374532be2786d2993e8b24" />
+<polyline points="307.5,134.844 307.5,77.1875 " data-entity-id="cee4c7c50ab94db6837011ce18e0c899" />
+<polyline points="614.977902,999.23136 461.25,999.688 115.312,807.5" data-entity-id="88872e4e328f48809f6025ea72c11390" />
+<polyline points="307.5,914.271 307.5,884.375 " data-entity-id="4af42b7b64a04eed8d1fa5cc7d93a7cc" />
+<polyline points="307.5,711.406 307.5,711.406 " data-entity-id="233f0d839cd54976bccab032b49377fe" />
+<polyline points="307.5,634.531 307.5,538.438 " data-entity-id="91282dbd3b9442aeba5454ab99e6dc18" />
+<polyline points="307.5,811.344 307.5,711.406 " data-entity-id="010b102da3fa48db94af096441594025" />
+<polyline points="422.813,461.562 192.187,327.031 " data-entity-id="d0c629164f4c474cbadcf5c49645bd62" />
+<polyline points="422.813,461.562 192.187,596.094 " data-entity-id="2cb7548103944c5e936a899ffcbae81e" />
+<polyline points="307.5,999.688 233.546,999.688 " data-entity-id="10da3aebc9d8497ea237ee2679676367" />
+<polyline points="192.188,500 233.546,493.107 " data-entity-id="cafd503564354b0ca266e5dc9e81851e" />
+<polyline points="271.379,486.801 328.179,477.335 " data-entity-id="56442017bd544780924584df7e8019bc" />
+<polyline points="366.032,471.026 422.812,461.562 " data-entity-id="1020ac5f17584ec1a11ef8e8ef1e716f" />
+<polyline points="192.188,423.125 233.546,430.018 " data-entity-id="af8d1cc13a6a45ef9216df427c3f781c" />
+<polyline points="271.379,436.324 328.179,445.79 " data-entity-id="8c4bedb2c2244d02bc85c90861eaf9ef" />
+<polyline points="366.032,452.099 422.812,461.562 " data-entity-id="6edb3a2eb95e43ce85b25dffe76f997c" />
+<polyline points="307.5,384.688 307.5,327.031 365.156,288.594 307.5,250.156 307.5,192.5 " data-entity-id="87ddbd83356141b6b4a4df3beeacadcd" />
+<polyline points="124.172,368.09 136.984,380.902 136.984,304.027 " data-entity-id="9bc9a8825d29461891b9968495aded77" />
+<polyline points="124.172,304.027 149.797,304.027 " data-entity-id="9bc9a8825d29461891b9968495aded77" />
+<polyline points="124.172,463.638 136.984,476.451 162.609,476.451 175.422,463.638 175.422,450.826 162.609,438.013 136.984,438.013 124.172,425.201 124.172,399.576 175.422,399.576 " data-entity-id="3450ebfd9c914e26a4d64c950a4f8714" />
+<polyline points="124.172,559.187 136.984,571.999 162.609,571.999 175.422,559.187 175.422,546.374 162.609,533.562 149.797,533.562 " data-entity-id="f8582ade34714a768bc837e4eb2e16e0" />
+<polyline points="162.609,533.562 175.422,520.749 175.422,507.937 162.609,495.124 136.984,495.124 124.172,507.937 " data-entity-id="f8582ade34714a768bc837e4eb2e16e0" />
+<polyline points="175.422,624.327 124.172,624.327 162.609,675.577 162.609,598.702 " data-entity-id="e547c9244dde4f78bd4d10ccdc58ac13" />
+</g>
+<g data-pin-nodes="true" transform="matrix(76.8694755 0 0 76.8694755 307.5 999.23136)"><g data-pin-id="bec9b3c0b3e74a08bdbcd63be4c3f9af" data-pin-x="4" data-pin-y="0" visibility="hidden"><circle cx="4" cy="0" r="0" /></g><g data-pin-id="408c2b08671c49509b4eeb02d1c4013a" data-pin-x="-4" data-pin-y="0" visibility="hidden"><circle cx="-4" cy="0" r="0" /></g></g></g></svg>

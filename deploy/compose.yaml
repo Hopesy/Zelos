@@ -1,0 +1,57 @@
+# Source-built deployment with PostgreSQL and Docker execution access.
+# Use compose.cloud.yml for release images and managed HTTPS.
+# Run from the repository root with --project-directory . (pnpm run deploy:source ...).
+services:
+  app:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3100"
+    environment:
+      DATABASE_URL: postgresql://zelos:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/zelos
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a 32-byte base64 ENCRYPTION_KEY in .env}
+      WEB_ORIGINS: ${WEB_ORIGINS:?Set your HTTPS application origin}
+      A2A_PUBLIC_URL: ${A2A_PUBLIC_URL:-http://127.0.0.1:3100}
+      A2A_MAX_FILE_MB: ${A2A_MAX_FILE_MB:-128}
+      AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-4}
+      DOCKER_HOST: unix:///var/run/docker.sock
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-zelos-runtime:0.1.0}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+      TENCENT_SES_SECRET_ID: ${TENCENT_SES_SECRET_ID:-}
+      TENCENT_SES_SECRET_KEY: ${TENCENT_SES_SECRET_KEY:-}
+      TENCENT_SES_REGION: ${TENCENT_SES_REGION:-ap-guangzhou}
+      TENCENT_SES_FROM: ${TENCENT_SES_FROM:-}
+      TENCENT_SES_TEMPLATE_ID: ${TENCENT_SES_TEMPLATE_ID:-}
+    volumes:
+      - zelos-data:/app/data
+      - type: bind
+        source: ${DOCKER_SOCKET:?Set the dedicated rootless Docker socket path}
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+    group_add:
+      # Socket group inside the rootless container, not the host user's GID.
+      - ${DOCKER_GID:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 30s
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zelos
+      POSTGRES_USER: zelos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zelos -d zelos"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  zelos-data:
+  postgres-data:

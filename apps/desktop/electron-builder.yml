@@ -1,0 +1,92 @@
+appId: com.zelos.desktop
+productName: Zelos
+copyright: Copyright © 2026 Zelos
+directories:
+  output: release
+  buildResources: apps/desktop/assets
+files:
+  - apps/server/runtime-home.cjs
+  - apps/server/model-configuration.cjs
+  - apps/desktop/main.cjs
+  - apps/desktop/main/permissions.cjs
+  - apps/desktop/renderer/preload.cjs
+  - apps/desktop/main/file-actions.cjs
+  - apps/desktop/runtime/execution.cjs
+  - apps/desktop/runtime/shared-session.cjs
+  - apps/desktop/main/preview-renderer.cjs
+  - apps/desktop/main/connection.cjs
+  - apps/desktop/main/general-preferences.cjs
+  - apps/desktop/main/window-appearance.cjs
+  - apps/desktop/login-startup.cjs
+  - apps/desktop/main/windows-identity.cjs
+  - apps/desktop/main/storage.cjs
+  - apps/desktop/main/notifications.cjs
+  - apps/desktop/renderer/connection-page.js
+  - apps/desktop/runtime/office-runtime.cjs
+  - apps/desktop/runtime/office-runtime.json
+  - apps/desktop/renderer/loading.html
+  - apps/desktop/assets/icon.png
+  - apps/desktop/assets/icon.ico
+  - package.json
+extraFiles:
+  - from: apps/desktop/.stage/bin
+    to: bin
+extraResources:
+  - from: apps/desktop/.stage/service
+    to: service
+    filter:
+      - '**/*'
+      - '!**/*.map'
+      - '!**/.env*'
+      - '!**/.encryption-key'
+      - '!**/node_modules/**/{test,tests,__tests__,example,examples}/**'
+  - from: apps/desktop/.stage/service/node_modules
+    to: service/node_modules
+    filter:
+      - '**/*'
+      - '!**/*.map'
+      - '!**/.env*'
+      - '!**/.encryption-key'
+      - '!**/{test,tests,__tests__,example,examples}/**'
+  - from: apps/desktop/.stage/runtime
+    to: runtime
+    filter:
+      - '**/*'
+      - '!**/node_modules/**/{test,tests,__tests__,example,examples}/**'
+  - from: apps/desktop/.stage/runtime/node_modules
+    to: runtime/node_modules
+    filter:
+      - '**/*'
+      - '!**/{test,tests,__tests__,example,examples}/**'
+  - from: apps/web/dist
+    to: web
+asar: true
+npmRebuild: false
+electronLanguages:
+  - zh-CN
+  - en-US
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: apps/desktop/assets/icon.ico
+  executableName: Zelos
+  artifactName: Zelos-${version}-win-${arch}-setup.${ext}
+nsis:
+  include: apps/desktop/installer.nsh
+  # Ship a complete payload; no automatic updater is configured.
+  differentialPackage: false
+  preCompressedFileExtensions: []
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Zelos
+  uninstallDisplayName: Zelos
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  installerLanguages: [zh_CN, en_US]
+  language: '2052'
+publish: null

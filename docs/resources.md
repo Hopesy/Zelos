@@ -75,7 +75,7 @@ skills/prompts 规则：普通路径增加来源，普通 glob 筛选显式来�
 
 技能重名优先级：**个人显式 → 个人自动 → 项目显式 → 项目自动 → 安装包**；同层遵循列表顺序，原生 `.zelos` 先于兼容目录；场景强制的内置 Skill 保持专门优先级。重名给诊断，不静默混合内容。
 
-每次新回答准备资源，单次运行使用固定快照并校验哈希。会话资源入口或 `/reload` 请求刷新，运行中等待当前回答结束；严格刷新失败保留旧快照，不退为“全启用”。资源配置不会顺便执行项目 extensions/packages/启动脚本，也不把 App/desktop/server 配置送入模型。
+每次新回答准备资源，单次运行使用固定快照并校验哈希。会话资源入口或 `/reload` 请求刷新，运行中等待当前回答结束；严格刷新失败保留旧快照，不退为“全启用”。资源配置不会顺便执行项目 extensions/packages/启动脚本，也不把 apps/desktop/server 配置送入模型。
 
 ## 4. MCP 来源、连接与权限
 
@@ -124,9 +124,9 @@ skills/prompts 规则：普通路径增加来源，普通 glob 筛选显式来�
 
 MCP 图片保存原字节、路径与 SHA256，不重绘坐标。`terminal-strip` 优先用 MCP 查看文字、整页/布局/局部，已有渲染器回退；JSON/Excel、坐标与业务校验继续由 Skill 脚本处理。文本检索零命中不能排除端子图，裁剪不能冒充整页，PDF 旋转/CAD 世界坐标须保留映射。已知方向切片保留完整业务列并重叠，分组依据实际表头。
 
-2026-10-11 曾使用真实 PDF/DWG 程序验证元数据、文字、渲染、裁剪、中文路径和目录边界。入口 `App/server/test/document-mcp.test.mjs`，可选 `ZELOS_TEST_DOCUMENT_DWG` / `ZELOS_TEST_DOCUMENT_CLOUD=1`；当时仓库 logs 中的本地证据已于 2026-10-14 清理，测试入口保留。本机长 Bash 脚本改走标准输入防 Windows 参数截断；恢复先注册 MCP 再恢复当前可用工具。这些历史结果属于工具链验证，不代表整工程识别准确性。
+2026-10-11 曾使用真实 PDF/DWG 程序验证元数据、文字、渲染、裁剪、中文路径和目录边界。入口 `apps/server/test/document-mcp.test.mjs`，可选 `ZELOS_TEST_DOCUMENT_DWG` / `ZELOS_TEST_DOCUMENT_CLOUD=1`；当时仓库 logs 中的本地证据已于 2026-10-14 清理，测试入口保留。本机长 Bash 脚本改走标准输入防 Windows 参数截断；恢复先注册 MCP 再恢复当前可用工具。这些历史结果属于工具链验证，不代表整工程识别准确性。
 
-若迁入自有 fork，保留许可证与对应源码/版本、发布固定校验包、同步 App/server/sandbox 依赖及命令解析，按真实 tools/list 更新目录并验证取消、大图片、隔离与并行；不要只改静态工具名。用户关闭/删除状态须保持。
+若迁入自有 fork，保留许可证与对应源码/版本、发布固定校验包、同步 apps/server/sandbox 依赖及命令解析，按真实 tools/list 更新目录并验证取消、大图片、隔离与并行；不要只改静态工具名。用户关闭/删除状态须保持。
 
 ## 7. 规则、Agent 与 Claude 对照
 
@@ -160,7 +160,7 @@ hooks 使用 Claude 的事件分组格式，基于 Pi 1.3.0 和 pi-code 1.5.2 �
     "defaultMode": "bypassPermissions",
     "deny": ["Read(.env)", "Read(.env.*)"],
     "ask": ["Bash(git push *)", "PowerShell(Remove-Item *)"],
-    "allow": ["Bash(npm test)", "Bash(git status)"]
+    "allow": ["Bash(pnpm test)", "Bash(git status)"]
   },
   "hooks": {
     "PreToolUse": [{
@@ -186,7 +186,23 @@ Stop/SubagentStop 阻止结束时会反馈给模型继续处理，连续三次�
 
 未知事件、mcp_tool、once、additionalDirectories/企业托管策略等尚待接入的字段，或字段类型错误，会给出来源诊断并停止本轮执行。配置按运行快照固定，下一轮或显式刷新采用更改；重连发现版本不符时要求刷新。旧桌面执行器会明确要求更新。参考官方 [settings 层级](https://code.claude.com/docs/en/settings)、[hooks](https://code.claude.com/docs/en/hooks) 和 [permissions](https://code.claude.com/docs/en/permissions)。
 
-Agent Markdown 必须提供 name、description 和正文；支持 tools、disallowedTools、skills、model、permissionMode(default/plan)。父模型只接收角色目录，选择 agent 后冻结该定义到子任务；正文只注入该子任务。工具清单和执行门均检查角色限制，角色不能提升父权限。model 使用账号已配置模型 ID 或 inherit；不把 Claude 的模型别名当成可用模型。未知 frontmatter 报诊断，避免假装生效。恢复保持原角色，编辑文件只影响后续新派发。
+Agent Markdown 必须提供 name、description 和正文；支持 tools、disallowedTools、skills、provider、model、permissionMode(default/plan)。父模型只接收角色目录，选择 agent 后冻结该定义到子任务；正文只注入该子任务。工具清单和执行门均检查角色限制。provider 使用当前账号已认证且会话已加载的供应商 ID，model 使用该供应商下已配置的模型 ID；`inherit` 显式沿用父任务对应字段。派发的 provider/model 参数优先于角色定义，未指定字段依次采用角色定义、账号子任务默认配置和父任务配置。凭证由服务端按供应商解析，配置文件只保存引用。
+
+账号可通过 `PATCH /api/settings` 保存 `{"subtaskModel":{"provider":"your-provider-id","model":"your-model-id"}}`，随后新派发的子任务自动采用该默认配置。保存 `{"subtaskModel":null}` 清除默认配置；`inherit` 显式沿用父任务对应字段。主任务继续使用自己的模型配置。
+
+例如在 `.zelos/agents/drawing-worker.md` 配置以下角色（将供应商与模型 ID 换成模型目录中的实际值）：
+
+```yaml
+---
+name: drawing-worker
+description: 完成原件识别和成果核验
+provider: your-provider-id
+model: your-model-id
+---
+按照当前场景技能处理分配的完整原件，并交付核验成果。
+```
+
+通过 `spawn_agents` 或 `delegate_tasks` 的 `agent: drawing-worker` 选择角色；也可在每项任务中直接指定 `provider` 和 `model`。宿主在派发前验证供应商/模型组合，并持久化到子任务；子任务列表、协作状态和 A2A 项目状态返回实际选择。恢复与启动失败替换沿用原子任务的模型及供应商；编辑角色文件影响后续新派发。未知 frontmatter 报诊断并阻止采用该定义。
 
 路径规则支持 `*`、`**` 等 glob（不展开花括号）；用于 read/write/edit/view_image/read_file/search_file/render_artifact 的明确文件参数和简单 cat/head/tail 命令。首次命中会在操作前返回规则，模型据此重新决定操作。任意 Shell 脚本不能可靠推导其文件访问，不能将路径规则当成文件权限隔离。
 

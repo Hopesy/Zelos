@@ -30,7 +30,7 @@ MCP、浏览器和扩展使用各自执行入口及运行时策略。资源容�
 
 ## 4. broker 认证与回收
 
-服务入口为 `node App/server/dist/sandbox-broker.mjs`；应用镜像内为 `node dist/sandbox-broker.mjs`。正式部署使用私有 Unix socket 和至少 32 字符的独立随机令牌，不提供公共 TCP 或通用 Docker API 转发。
+服务入口为 `node apps/server/dist/sandbox-broker.mjs`；应用镜像内为 `node dist/sandbox-broker.mjs`。正式部署使用私有 Unix socket 和至少 32 字符的独立随机令牌，不提供公共 TCP 或通用 Docker API 转发。
 
 建议 socket 目录权限 0700、socket 权限 0600，由服务 UID 拥有；应用与执行服务共用 UID，应用侧 IPC 挂载只读。Windows 命名管道用于测试，生产说明面向 Linux。`ZELOS_SANDBOX_BROKER_CAPACITY` 默认 2，表示执行资源容量。
 
@@ -50,7 +50,7 @@ MCP、浏览器和扩展使用各自执行入口及运行时策略。资源容�
 
 生产主机使用专用 Linux 用户、rootless Docker、gVisor `runsc`、cgroup v2 和 systemd controller delegation。正式 Compose 默认 `runsc`，未安装或未注册时失败，不自动降级为普通容器。Compose 与执行服务必须使用同一个 Docker daemon。
 
-完整隔离使用 Docker Compose 2.24.4 或更新版本，将 `compose.cloud.isolated.yml` 叠加到 `compose.cloud.yml`。叠加文件通过 `!override` 替换应用挂载、通过 `!reset` 移除 socket 补充组。
+完整隔离使用 Docker Compose 2.24.4 或更新版本，将 `deploy/compose.cloud.isolated.yml` 叠加到 `deploy/compose.cloud.yml`。叠加文件通过 `!override` 替换应用挂载、通过 `!reset` 移除 socket 补充组。
 
 部署步骤：
 
@@ -60,17 +60,17 @@ MCP、浏览器和扩展使用各自执行入口及运行时策略。资源容�
 4. 如果迁移已有部署，先停止派发，等待任务结束，停止 app 及旧任务、插件、MCP、浏览器容器，保留备份。
 5. 执行 `execution-init`、只读 `execution-audit`，先启动 execution，再启动 app/edge。
 
-Linux 命令示例，配置路径和 UID 需替换为实际值：
+以下 Linux 命令从仓库或部署包根目录执行，配置路径和 UID 需替换为实际值；沿用原 `COMPOSE_PROJECT_NAME`，`--project-directory .` 保持项目目录与相对挂载位置：
 
 ```sh
 export DOCKER_HOST=unix:///run/user/1000/docker.sock
-export COMPOSE_FILE=compose.cloud.yml:compose.cloud.isolated.yml
+export COMPOSE_FILE=deploy/compose.cloud.yml:deploy/compose.cloud.isolated.yml
 node scripts/cloud-preflight.mjs /secure/zelos/cloud.env --isolated --host
-docker compose --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-init
-docker compose --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-audit
-docker compose --env-file /secure/zelos/cloud.env up -d execution
-docker compose --env-file /secure/zelos/cloud.env ps
-docker compose --env-file /secure/zelos/cloud.env up -d app edge
+docker compose --project-directory . --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-init
+docker compose --project-directory . --env-file /secure/zelos/cloud.env --profile isolated-init run --rm --no-deps execution-audit
+docker compose --project-directory . --env-file /secure/zelos/cloud.env up -d execution
+docker compose --project-directory . --env-file /secure/zelos/cloud.env ps
+docker compose --project-directory . --env-file /secure/zelos/cloud.env up -d app edge
 ```
 
 `execution-init` 只设置业务卷和 IPC 卷根目录的 UID/GID 与权限，不递归改写已有文件。`execution-audit` 拒绝符号链接、硬链接和特殊文件，不自动删除或修复数据，必须在写入者停止后执行。
@@ -82,7 +82,7 @@ docker compose --env-file /secure/zelos/cloud.env up -d app edge
 | 现象 | 核对与处理 |
 | --- | --- |
 | 聊天和文件读写正常，代码/预览/转换不可用 | API 与执行环境是不同能力；核对实际执行端 Docker、runtime 镜像与源码指纹 |
-| 源码开发缺镜像或镜像过期 | 在执行主机运行 `npm run sandbox:build`，或启动时使用 `npm run launch -- --desktop --build-runtime`；复用已有后端不会自动构建镜像 |
+| 源码开发缺镜像或镜像过期 | 在执行主机运行 `pnpm run sandbox:build`，或启动时使用 `pnpm run launch --desktop --build-runtime`；复用已有后端不会自动构建镜像 |
 | 安装版内置服务拉取失败 | 核对本机 Docker、网络和随包 release manifest；按固定摘要拉取，不回退源码编译 |
 | 云端连接正常但工具失败 | 在远端服务器检查；本机准备 Docker 不会修复远端环境 |
 | 本机目录任务不可执行 | 检查桌面设备在线与目录授权，不自动换到云端执行 |
@@ -98,15 +98,15 @@ docker compose --env-file /secure/zelos/cloud.env up -d app edge
 
 后续工作继续以 [TODO.md](TODO.md) 的 OPS-01～OPS-03 为准：真实 Linux rootless/gVisor 与完整 broker 验收、恶意任务专项、宿主解析器隔离、磁盘/inode 硬配额、第二台主机恢复和回退、长期负载与断线场景。
 
-定向验证入口有 `npm run test:sandbox-broker`、`npm run test:managed-execution`、`npm run test:release-images`、`npm run test:production`，使用前核对脚本参数及测试资源。本次仅新增文档，没有运行上述命令或部署服务。
+定向验证入口有 `pnpm run test:sandbox-broker`、`pnpm run test:managed-execution`、`pnpm run test:release-images`、`pnpm run test:production`，使用前核对脚本参数及测试资源。本次仅新增文档，没有运行上述命令或部署服务。
 
 ## 9. 代码入口
 
 | 入口 | 作用 |
 | --- | --- |
-| [sandbox.ts](../App/server/src/sandbox.ts) / [sandbox-policy.mjs](../App/server/src/sandbox-policy.mjs) | 沙箱入口与容器策略 |
-| [sandbox-broker.mjs](../App/server/src/sandbox-broker.mjs) / [客户端](../App/server/src/sandbox-broker-client.mjs) | 私有执行服务与调用协议 |
-| [managed-execution.mjs](../App/server/src/managed-execution.mjs) | 完整模式执行管理 |
-| [compose.cloud.isolated.yml](../compose.cloud.isolated.yml) | 应用与执行服务的隔离部署 |
+| [sandbox.ts](../apps/server/src/sandbox.ts) / [sandbox-policy.mjs](../apps/server/src/sandbox-policy.mjs) | 沙箱入口与容器策略 |
+| [sandbox-broker.mjs](../apps/server/src/sandbox-broker.mjs) / [客户端](../apps/server/src/sandbox-broker-client.mjs) | 私有执行服务与调用协议 |
+| [managed-execution.mjs](../apps/server/src/managed-execution.mjs) | 完整模式执行管理 |
+| [deploy/compose.cloud.isolated.yml](../deploy/compose.cloud.isolated.yml) | 应用与执行服务的隔离部署 |
 | [cloud-preflight.mjs](../scripts/cloud-preflight.mjs) | 配置与主机预检 |
-| [sandbox/Dockerfile](../sandbox/Dockerfile) | runtime 依赖和镜像构建 |
+| [packages/execution-runtime/Dockerfile](../packages/execution-runtime/Dockerfile) | runtime 依赖和镜像构建 |

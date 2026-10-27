@@ -1,0 +1,494 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "3",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "特殊符号",
+    "version": "1.0"
+  },
+  "name": "DCP",
+  "description": "设备连接点",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "Connector.Pin_1",
+    "displayName": "Connector.Pin_1"
+  },
+  "category": "Connector.Pin_1",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "3",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -25.0,
+        "minY": -25.0,
+        "width": 450.0,
+        "height": 1050.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -1.0,
+        "maxX": 1.0,
+        "maxY": 4.0,
+        "width": 2.0,
+        "height": 5.0
+      },
+      "pins": [
+        {
+          "id": "2881",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ffb7cf1269394f4587f12e8657fb6983",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Pin_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "80",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -25.0,
+        "minY": -25.0,
+        "width": 1050.0,
+        "height": 450.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -1.0,
+        "maxX": 1.0,
+        "maxY": 1.0,
+        "width": 5.0,
+        "height": 2.0
+      },
+      "pins": [
+        {
+          "id": "2882",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 1.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ffb7cf1269394f4587f12e8657fb6983",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Pin_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "81",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -25.0,
+        "minY": -25.0,
+        "width": 450.0,
+        "height": 1050.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -4.0,
+        "maxX": 1.0,
+        "maxY": 1.0,
+        "width": 2.0,
+        "height": 5.0
+      },
+      "pins": [
+        {
+          "id": "2883",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ffb7cf1269394f4587f12e8657fb6983",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Pin_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "82",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -25.0,
+        "minY": -25.0,
+        "width": 1050.0,
+        "height": 450.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -1.0,
+        "maxX": 4.0,
+        "maxY": 1.0,
+        "width": 5.0,
+        "height": 2.0
+      },
+      "pins": [
+        {
+          "id": "2884",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -1.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ffb7cf1269394f4587f12e8657fb6983",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Pin_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "83",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -25.0,
+        "minY": -25.0,
+        "width": 450.0,
+        "height": 1050.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -1.0,
+        "maxX": 1.0,
+        "maxY": 4.0,
+        "width": 2.0,
+        "height": 5.0
+      },
+      "pins": [
+        {
+          "id": "2885",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 4.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ffb7cf1269394f4587f12e8657fb6983",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Pin_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "84",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -25.0,
+        "minY": -25.0,
+        "width": 1050.0,
+        "height": 450.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -1.0,
+        "maxX": 1.0,
+        "maxY": 1.0,
+        "width": 5.0,
+        "height": 2.0
+      },
+      "pins": [
+        {
+          "id": "2886",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 1.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ffb7cf1269394f4587f12e8657fb6983",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Pin_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "85",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -25.0,
+        "minY": -25.0,
+        "width": 450.0,
+        "height": 1050.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -4.0,
+        "maxX": 1.0,
+        "maxY": 1.0,
+        "width": 2.0,
+        "height": 5.0
+      },
+      "pins": [
+        {
+          "id": "2887",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -4.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ffb7cf1269394f4587f12e8657fb6983",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Pin_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "86",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -25.0,
+        "minY": -25.0,
+        "width": 1050.0,
+        "height": 450.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -1.0,
+        "minY": -1.0,
+        "maxX": 4.0,
+        "maxY": 1.0,
+        "width": 5.0,
+        "height": 2.0
+      },
+      "pins": [
+        {
+          "id": "2888",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -1.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "ffb7cf1269394f4587f12e8657fb6983",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "Connector.Pin_1",
+              "class": "TerminalPin",
+              "description": "",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

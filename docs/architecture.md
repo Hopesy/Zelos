@@ -4,6 +4,8 @@
 
 ## 1. 系统边界
 
+2026-10-22 新增本机 [CLI](cli.md)：`exec / resume / status` 在指定项目目录执行，复用应用的 TasksService、AgentService 和 LocalExecutor。CLI 会话使用独立 PGlite 数据库，通过进程内 DeviceExecution 传输保留目录授权、任务作用域与回执，启动时延后队列直到模型和执行器就绪。调用方可直接传入现有业务 Skill、任务提示及环境。CLI 的 stdout JSONL 用于本机子进程接入，已有 A2A 合同继续用于独立后端服务接入。
+
 Vue 工作空间与 Electron 共享 NestJS/Fastify API。Pi `AgentSession` 嵌入服务进程，不另建一套模型主循环。生产使用 PostgreSQL；本地开发和内置服务支持 PGlite。普通任务、常驻云端助手和项目主 Agent 共用会话、权限、文件、模型、工具、输入 outbox 与执行回执能力。
 
 一个 Agent 是独立任务和模型会话，不是另一套 Zelos 桌面。当前保持单应用实例写入数据库和原生会话；执行租约用于隔离失效回调，不表示已经支持多副本 worker 集群。执行器可位于云端容器或已授权的桌面目录；可选独立执行服务的职责见 [运行部署](operations.md)。
@@ -66,7 +68,7 @@ flowchart TB
 | 内容 | 当前行为 |
 | --- | --- |
 | 会话与历史 | 子任务使用独立 Pi SessionManager / session_path，不复制父对话；背景通过 prompt 和明确材料传递 |
-| 模型、权限与资源 | 继承模型、思考等级、场景和资源选择；只读子任务降为 plan；在自身上下文加载 Skill/MCP |
+| 模型、权限与资源 | provider/model 按派发参数、Agent 角色、账号子任务默认配置、父任务的顺序选择，使用该供应商的账号凭证；默认继承思考等级、场景和资源选择；只读子任务降为 plan；在自身上下文加载 Skill/MCP |
 | `inputFiles` | 父目录内明确的普通文件，复制到子目录 `input/`；保留相对路径，记录大小和 SHA256 |
 | `inputFileIds` | 父任务显式附件的子集；不默认继承父附件全集或项目近期文件 |
 | 目录 | 本机新任务 workspaceLayout=3 使用应用数据 `executor/<deviceId>/projects/<项目哈希>/tasks/<taskId>/`；`.zelos/runtime/tasks` 只作为逻辑引用。旧 layout=2 / 缺省 layout 保持历史目录兼容。云端仍在私有工作区内隔离。独立目录只含显式输入和本任务成果；公共资源从父项目加载 |
@@ -205,11 +207,11 @@ Claude 参考为同目录下 `cc-recovered-main`，自述 2.1.88 Recovered，含
 
 | 日期/范围 | 已有证据 | 限制 |
 | --- | --- | --- |
-| 2026-10-09 Pi harness | F01–F36、B01–B04、R01–R03 已记录整改；配置、输入队列、分支投影、原生恢复、模型选择、插件桥接、媒体和回执补强。报告：[validation.json](../App/web/qa/pi-harness-context-2026-10-09/validation.json)；覆盖索引：[coverage.json](../App/web/qa/pi-harness-full-2026-10-06/coverage.json) | 当时后端 723 项含 6 跳过，Docker 和受影响路径另补跑；不代表所有插件/供应商组合。旧“仍待修复”定位表已被整改结果取代 |
+| 2026-10-09 Pi harness | F01–F36、B01–B04、R01–R03 已记录整改；配置、输入队列、分支投影、原生恢复、模型选择、插件桥接、媒体和回执补强。报告：[validation.json](../apps/web/qa/pi-harness-context-2026-10-09/validation.json)；覆盖索引：[coverage.json](../apps/web/qa/pi-harness-full-2026-10-06/coverage.json) | 当时后端 723 项含 6 跳过，Docker 和受影响路径另补跑；不代表所有插件/供应商组合。旧“仍待修复”定位表已被整改结果取代 |
 | 2026-10-09 常驻助手 | 事项/唤醒/授权/重启/浏览器和备份有本地验证；真实模型小任务及长历史副本压缩记录曾写入仓库 `logs`，本地旧日志已于 2026-10-14 清理 | 保留历史结论，不再提供这些本地日志；副本能压缩回复不证明原任务已完成，独立云主机、正式回调、登录/MFA 与本机 Office 等仍需实际验收 |
 | 2026-10-11 A2A 与文档工具 | `a2a.test.mjs`、`a2a-harness.test.mjs` 使用官方客户端和真实 Pi；PDF/CAD MCP 有实际程序样本记录 | 协议和工具链通过不代表整工程准确性 |
 | 2026-10-12 桌面图纸 | 曾对 2 PDF/5 DWG 预检，筛出 4 份端子图；首次委派被停止，旧目录保留 | 未完成交付，不能作为多图纸成功样本 |
-| 2026-10-13 多 Agent | [真实 Pi 协作测试](../App/server/test/agent-coordination.test.mjs)、[合同/恢复测试](../App/server/test/agent-coordination-contract.test.mjs) 合计 6 项通过，前后端构建通过 | 受控模型响应；真实 PDF/DWG、生产镜像、当前桌面完整流程待验收 |
+| 2026-10-13 多 Agent | [真实 Pi 协作测试](../apps/server/test/agent-coordination.test.mjs)、[合同/恢复测试](../apps/server/test/agent-coordination-contract.test.mjs) 合计 6 项通过，前后端构建通过 | 受控模型响应；真实 PDF/DWG、生产镜像、当前桌面完整流程待验收 |
 
 当前代码入口：`tasks.ts` 调度/生命周期；`agent-coordination.ts` 消息/通知；`agent-subtasks.ts` 工具合同；`agent.ts` / `agent-resources.ts` 会话与资源；`agent-inputs.ts` / `agent-checkpoint.ts` 投递和事实恢复；`subtask-workspace.ts` 输入快照；`a2a-contract.ts` / `a2a-service.ts` 外部合同；`files.ts` 成果。Pi 升级先核对安装版本和 source map，使用 `scripts/verify-pi-runtime.mjs` 并按改动选择现有 harness 合同测试；固定日期的旧报告生成器已清理，不能仅依据旧参考仓库版本判定缺功能。
 

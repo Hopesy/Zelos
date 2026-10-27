@@ -2,9 +2,11 @@
 
 ## 仓库目录
 
-- 应用源码统一放在 `App/`：`App/web` 为前端、`App/server` 为后端、`App/desktop` 为桌面端。
-- 根目录保留 npm 启动入口、`scripts/`、`skills/`、`sandbox/`、`docs/` 和部署配置；从仓库根目录运行开发、构建和打包命令。
-- 桌面构建缓存位于 `App/desktop/.stage/`，发行产物位于根目录 `release/`。
+- 应用源码统一放在 `apps/`：`apps/web` 为前端、`apps/server` 为后端、`apps/desktop` 为桌面端、`apps/cli` 为 CLI 入口。共享模块及执行环境统一放在 `packages/`，执行环境包为 `packages/execution-runtime/`。
+- 工程脚本放在 `scripts/`，跨项目工具与交付测试放在 `tests/tooling/`，应用自身测试跟随应用；业务技能放在 `skills/`，项目文档放在 `docs/`，部署配置放在 `deploy/`。
+- 使用根 `package.json` 固定的 pnpm 版本，通过 `pnpm-workspace.yaml` 管理 `apps/*` 与 `packages/*`，主工作区统一使用根 `pnpm-lock.yaml`。从根目录执行 `pnpm install --frozen-lockfile` 和开发、构建、打包、部署命令；通过 `pnpm --filter @zelos/<包名>` 选择项目。技能私有运行环境按各自合同维护独立依赖锁。
+- 应用 Dockerfile、Compose、Caddy 与云端环境模板统一放在 `deploy/`；根目录保留 `.dockerignore` 和源码部署的 `.env.example`。Compose 命令统一携带 `--project-directory .`，保持根目录构建上下文、环境文件与项目名称；使用 `pnpm run deploy:source <Compose 参数>` 等入口。`packages/execution-runtime/` 和技能目录各自维护其运行环境 Dockerfile。
+- 桌面构建缓存位于 `apps/desktop/.stage/`，发行产物位于根目录 `release/`。
 
 ## 部署目标与 XDTerminal 的关系
 

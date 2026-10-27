@@ -10,9 +10,9 @@ import { parseEnv, promisify } from 'node:util';
 import { runtimeSourceHash, runtimeSourceLabel, runtimeBuildArgs } from './runtime-image.mjs';
 import { prepareDesktopShell } from './prepare-desktop-shell.mjs';
 import { verifyBackendBuild } from './verify-backend-build.mjs';
-import runtimeHome from '../App/server/runtime-home.cjs';
+import runtimeHome from '../apps/server/runtime-home.cjs';
 import { homedir } from 'node:os';
-import releaseRuntime from '../App/server/release-runtime.cjs';
+import releaseRuntime from '../apps/server/release-runtime.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const apiUrl = 'http://127.0.0.1:3100';
@@ -188,7 +188,7 @@ async function ensureCloudRuntime(buildFromSource = false) {
     if (!buildFromSource) {
       // Do not let a new source backend execute against an incompatible old image.
       process.env.SANDBOX_IMAGE = `zelos-runtime:source-${sourceHash}`;
-      throw Error('开发执行镜像缺失或与源码不一致，请执行 npm run sandbox:build；也可使用 --build-runtime 显式构建。');
+      throw Error('开发执行镜像缺失或与源码不一致，请执行 pnpm run sandbox:build；也可使用 --build-runtime 显式构建。');
     }
     console.log(available ? '执行镜像需要更新，正在按当前源码增量构建…' : '首次启动：构建云端执行镜像，下载依赖可能需要几分钟…');
     const build = start('sandbox', 'docker', runtimeBuildArgs(image, sourceHash), { env });
@@ -241,7 +241,7 @@ async function ensureSearchTools() {
   const documentPreparation = start('document-tools', process.execPath, ['scripts/prepare-document-mcp.mjs']);
   const [documentCode] = await once(documentPreparation.child, 'exit');
   if (documentCode !== 0) assertRunning(documentPreparation);
-  const tools = join(root, 'App/desktop/.stage/service/executor-tools/bin');
+  const tools = join(root, 'apps/desktop/.stage/service/executor-tools/bin');
   if (!existsSync(join(tools, 'rg.exe')) || !existsSync(join(tools, 'fd.exe'))) {
     console.log('首次启动：准备文件搜索工具…');
     const preparation = start('tools', process.execPath, ['scripts/prepare-executor-tools.mjs']);
@@ -254,7 +254,7 @@ async function desktop() {
   await ensureContainerBackend();
   try {
     const build = await verifyBackendBuild({ root, container: containerName });
-    if (build.differences.length) console.warn(`后端容器与本地构建有 ${build.differences.length} 个文件不同。开发测试前请同步完整构建并重启后端；npm run verify:backend 可查看差异。`);
+    if (build.differences.length) console.warn(`后端容器与本地构建有 ${build.differences.length} 个文件不同。开发测试前请同步完整构建并重启后端；pnpm run verify:backend 可查看差异。`);
     else console.log(`已核对后端完整构建：${build.files} 个文件一致。`);
   } catch (error) { console.warn(`未能核对后端构建：${error.message}。后端使用容器内的版本。`); }
   const env = { ...process.env, ZELOS_SERVER_URL: apiUrl, ZELOS_DEV_NODE: process.execPath };
@@ -291,7 +291,7 @@ async function main() {
   if (modes.length > 1 || args.filter(value => value === '--build-runtime').length > 1) throw Error('启动参数重复');
   const argument = modes[0];
   if (['--help', '-h'].includes(argument)) {
-    console.log('交互启动：npm run launch 或双击 start.cmd\n直接启动：npm run launch -- --desktop / --web\n开发构建：增加 --build-runtime；发布镜像由 ZELOS_RELEASE_MANIFEST 指定并按摘要拉取');
+    console.log('交互启动：pnpm run launch 或双击 start.cmd\n直接启动：pnpm run launch --desktop / --web\n开发构建：增加 --build-runtime；发布镜像由 ZELOS_RELEASE_MANIFEST 指定并按摘要拉取');
     return;
   }
   if (argument && !['--desktop', '--web'].includes(argument)) throw Error('可用参数：--desktop、--web、--help');
@@ -299,10 +299,10 @@ async function main() {
   const mode = argument?.slice(2) || await menu();
   if (mode === 'exit') return;
   if (mode === 'desktop' && process.platform !== 'win32') throw Error('当前桌面启动器支持 Windows。');
-  requireFile('App/server/node_modules/tsx/dist/loader.mjs', 'npm run setup');
-  requireFile('App/web/node_modules/vite/bin/vite.js', 'npm run setup');
-  if (mode === 'desktop') requireFile('node_modules/electron/dist/electron.exe', 'npm ci');
-  const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'App/server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
+  requireFile('apps/server/node_modules/tsx/dist/loader.mjs', 'pnpm run setup');
+  requireFile('apps/web/node_modules/vite/bin/vite.js', 'pnpm run setup');
+  if (mode === 'desktop') requireFile('apps/desktop/node_modules/electron/dist/electron.exe', 'pnpm install --frozen-lockfile');
+  const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'apps/server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
   console.log(`\n运行目录：${configuration.home}\n账号与任务：${configuration.dataDir}`);
   await ensureSearchTools();
   if (mode === 'desktop') await desktop();
@@ -313,9 +313,9 @@ async function main() {
       console.warn('应用将继续启动；云端代码执行暂不可用，本机目录工具仍可使用。');
     });
     await ensureService('server', 3100, `${apiUrl}/api/health`, 'server', ['--import', 'tsx', 'src/main.ts'], {
-      cwd: join(root, 'App/server'), env: { ...process.env, HOST: '127.0.0.1', PORT: '3100', ZELOS_LAUNCHER: '1' },
+      cwd: join(root, 'apps/server'), env: { ...process.env, HOST: '127.0.0.1', PORT: '3100', ZELOS_LAUNCHER: '1' },
     });
-    await ensureService('web', 5173, webUrl, 'web', ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--strictPort'], { cwd: join(root, 'App/web') });
+    await ensureService('web', 5173, webUrl, 'web', ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--strictPort'], { cwd: join(root, 'apps/web') });
   }
   if (mode !== 'desktop') {
     console.log(`\n网页版已就绪：${webUrl}\n按 Ctrl+C 停止本次启动的服务。`);

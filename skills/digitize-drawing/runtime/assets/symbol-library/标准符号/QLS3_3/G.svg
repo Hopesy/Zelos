@@ -1,0 +1,61 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -5.32 1040 276.64" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="81" data-variant-id="581"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="81" data-variant-id="581" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 266)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,266 0,266 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="6.65" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="6.65" data-cad-lineweight-mm="0.25">
+<polyline points="1.45515,185.368 81.711,140.781 " data-entity-id="53214" />
+<polyline points="520.721,106.4 573.921,106.4 " data-entity-id="53215" />
+<polyline points="520.721,26.6 573.921,79.8 " data-entity-id="53216" />
+<polyline points="520.721,79.8 573.921,26.6 " data-entity-id="53217" />
+<polyline points="1.45515,185.368 81.711,140.781 " data-entity-id="53218" />
+<polyline points="81.711,140.781 1.45515,185.368 " data-entity-id="53219" />
+<polyline points="520.721,106.4 573.921,106.4 " data-entity-id="53220" />
+<polyline points="547.321,106.4 547.162853,-0.0764580000000024" data-entity-id="53221" />
+<polyline points="95.1214,159.6 440.921,159.6 " data-entity-id="53222" />
+<polyline points="95.1214,106.4 148.321,106.4 " data-entity-id="53223" />
+<polyline points="95.1214,26.6 148.321,79.8 " data-entity-id="53224" />
+<polyline points="121.721,106.4 121.358965,-0.0764580000000024" data-entity-id="53225" />
+<polyline points="95.1214,79.8 148.321,26.6 " data-entity-id="53226" />
+<polyline points="121.358965,266.050972 121.721,212.8 55.2214,93.1" data-entity-id="53227" />
+<polyline points="0.4786,186.04 40.751,148.83 53.5217,172.163 0.4786,186.04 " data-entity-id="53228" />
+<polyline points="426.079,186.04 466.351,148.83 479.122,172.163 426.079,186.04 " data-entity-id="53229" />
+<polyline points="507.311,140.781 427.055,185.368 " data-entity-id="53230" />
+<polyline points="547.162853,266.050972 547.321,212.8 480.821,93.1" data-entity-id="53231" />
+<polyline points="520.721,159.6 866.521,159.6 " data-entity-id="53232" />
+<polyline points="851.679,186.04 891.951,148.83 904.722,172.163 851.679,186.04 " data-entity-id="53233" />
+<polyline points="852.655,185.368 932.911,140.781 " data-entity-id="53234" />
+<polyline points="972.966741,266.050972 972.921,212.8 906.421,93.1" data-entity-id="53235" />
+<polyline points="946.321,106.4 999.521,106.4 " data-entity-id="53236" />
+<polyline points="972.921,106.4 972.966741,-0.0764580000000024" data-entity-id="53237" />
+<polyline points="946.321,26.6 999.521,79.8 " data-entity-id="53238" />
+<polyline points="946.321,79.8 999.521,26.6 " data-entity-id="53239" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="26.6" data-cad-lineweight-mm="1">
+<path d="M1.45515,185.138 1.45515,185.785 0.4786,186.04 z" data-entity-id="53240" />
+<path d="M1.45515,185.138 40.751,148.83 1.45515,185.368 z" data-entity-id="53240" />
+<path d="M40.751,148.83 40.751,163.537 1.45515,185.368 z" data-entity-id="53240" />
+<path d="M40.751,148.83 46.9235,160.108 40.751,163.537 z" data-entity-id="53240" />
+<path d="M1.45515,185.368 46.9235,160.108 1.45515,185.785 z" data-entity-id="53240" />
+<path d="M46.9235,160.108 46.9235,173.889 1.45515,185.785 z" data-entity-id="53240" />
+<path d="M46.9235,160.108 53.5217,172.163 46.9235,173.889 z" data-entity-id="53240" />
+<path d="M851.679,185.91 851.679,186.04 851.236,186.156 z" data-entity-id="53241" />
+<path d="M851.679,185.91 852.032,185.714 851.679,186.04 z" data-entity-id="53241" />
+<path d="M852.032,185.714 852.032,185.948 851.679,186.04 z" data-entity-id="53241" />
+<path d="M891.951,148.83 891.951,163.537 852.032,185.714 z" data-entity-id="53241" />
+<path d="M891.951,148.83 898.124,160.108 891.951,163.537 z" data-entity-id="53241" />
+<path d="M852.032,185.714 898.124,160.108 852.032,185.948 z" data-entity-id="53241" />
+<path d="M898.124,160.108 898.124,173.889 852.032,185.948 z" data-entity-id="53241" />
+<path d="M898.124,160.108 904.722,172.163 898.124,173.889 z" data-entity-id="53241" />
+<path d="M427.055,185.138 427.055,185.785 426.079,186.04 z" data-entity-id="53242" />
+<path d="M427.055,185.138 466.351,148.83 427.055,185.368 z" data-entity-id="53242" />
+<path d="M466.351,148.83 466.351,163.537 427.055,185.368 z" data-entity-id="53242" />
+<path d="M466.351,148.83 472.524,160.108 466.351,163.537 z" data-entity-id="53242" />
+<path d="M427.055,185.368 472.524,160.108 427.055,185.785 z" data-entity-id="53242" />
+<path d="M472.524,160.108 472.524,173.889 427.055,185.785 z" data-entity-id="53242" />
+<path d="M472.524,160.108 479.122,172.163 472.524,173.889 z" data-entity-id="53242" />
+</g>
+<g data-pin-nodes="true" transform="matrix(26.612743 0 0 26.612743 121.358965 159.6)"><g data-pin-id="20389" data-pin-x="0" data-pin-y="-6" visibility="hidden"><circle cx="0" cy="-6" r="0" /></g><g data-pin-id="20390" data-pin-x="0" data-pin-y="4" visibility="hidden"><circle cx="0" cy="4" r="0" /></g><g data-pin-id="20391" data-pin-x="16" data-pin-y="-6" visibility="hidden"><circle cx="16" cy="-6" r="0" /></g><g data-pin-id="20392" data-pin-x="16" data-pin-y="4" visibility="hidden"><circle cx="16" cy="4" r="0" /></g><g data-pin-id="20393" data-pin-x="32" data-pin-y="-6" visibility="hidden"><circle cx="32" cy="-6" r="0" /></g><g data-pin-id="20394" data-pin-x="32" data-pin-y="4" visibility="hidden"><circle cx="32" cy="4" r="0" /></g></g></g></svg>

@@ -1,0 +1,12 @@
+import { cp } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+
+/** Preserve module/worker locations used by the shared execution engine. */
+export async function copyCliPayload(source, target) {
+  await cp(join(source, 'dist'), join(target, 'dist'), { recursive: true, filter: file => {
+    const path = relative(join(source, 'dist'), file).replaceAll('\\', '/');
+    return !/^(?:builtin-skills|skill-runtimes)(?:\/|$)/.test(path) &&
+      !/^(?:app|main|api|a2a-api|document-worker|ocr-worker)\.(?:js|mjs)$/.test(path) && !path.endsWith('.map');
+  } });
+  for (const name of ['cli-entry.mjs', 'runtime-home.cjs', 'model-configuration.cjs']) await cp(join(source, name), join(target, name));
+}

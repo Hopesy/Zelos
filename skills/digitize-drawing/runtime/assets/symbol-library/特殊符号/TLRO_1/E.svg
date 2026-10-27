@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-31.25 -31.272727 1062.5 750.545455" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="5" data-variant-id="27"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="5" data-variant-id="27" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 688)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,688 0,688 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="62.5" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="62.5" data-cad-lineweight-mm="0.25">
+<circle cx="500" cy="187.75" r="187.5" data-entity-id="2776" />
+<polyline points="-0.181818000000021,187.636364 312.5,187.75" data-entity-id="2777" />
+<polyline points="1000.181818,187.636364 687.5,187.75" data-entity-id="2778" />
+</g>
+<g fill="rgb(0,0,255)" stroke="rgb(0,0,255)" stroke-width="62.5" data-cad-lineweight-mm="0.25">
+<polygon points="686.787,204.092 687.5,187.75 686.787,171.408 684.651,155.191 681.111,139.221 676.192,123.621 669.933,108.509 662.38,94 653.591,80.2044 643.633,67.2273 632.583,55.1675 620.523,44.1167 607.546,34.159 593.75,25.3702 579.241,17.8173 564.129,11.5576 548.529,6.63891 532.559,3.09855 516.342,0.963494 500,0.25 483.658,0.963494 467.441,3.09855 451.471,6.63891 435.871,11.5576 420.759,17.8173 406.25,25.3702 392.454,34.159 379.477,44.1167 367.417,55.1675 356.367,67.2273 346.409,80.2044 337.62,94 330.067,108.509 323.808,123.621 318.889,139.221 315.349,155.191 313.213,171.408 312.5,187.75 313.213,204.092 315.349,220.309 318.889,236.279 323.808,251.879 330.067,266.991 337.62,281.5 346.409,295.296 356.367,308.273 367.417,320.333 379.477,331.383 392.454,341.341 406.25,350.13 420.759,357.683 435.871,363.942 451.471,368.861 467.441,372.401 483.658,374.537 500,375.25 516.342,374.537 532.559,372.401 548.529,368.861 564.129,363.942 579.241,357.683 593.75,350.13 607.546,341.341 620.523,331.383 632.583,320.333 643.633,308.273 653.591,295.296 662.38,281.5 669.933,266.991 676.192,251.879 681.111,236.279 684.651,220.309 " data-entity-id="2779" />
+</g>
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="62.5" data-cad-lineweight-mm="0.25">
+<polyline points="500,687.818182 500,375.25" data-entity-id="2780" />
+</g>
+<g data-pin-nodes="true" transform="matrix(250.090909 0 0 250.090909 500 187.636364)"><g data-pin-id="2932" data-pin-x="-2" data-pin-y="0" visibility="hidden"><circle cx="-2" cy="0" r="0" /></g><g data-pin-id="2933" data-pin-x="0" data-pin-y="2" visibility="hidden"><circle cx="0" cy="2" r="0" /></g><g data-pin-id="2934" data-pin-x="2" data-pin-y="0" visibility="hidden"><circle cx="2" cy="0" r="0" /></g></g></g></svg>

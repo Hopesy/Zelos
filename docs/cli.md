@@ -1,0 +1,184 @@
+# Zelos 本机 CLI
+
+CLI 直接在调用方指定的工作目录运行，复用 Zelos 的 Pi 会话、主子任务调度、权限、资源加载及本机工具执行器。每个会话使用独立数据库；执行回执按任务和运行标识隔离，同一目录中未变化的只读资源共享内容寻址存储。CLI 首选以 `@zelos/cli` npm 包独立安装，使用 Node.js 24+；当前验收平台为 Windows x64。
+
+XDTerminal / XDTrace 可继续负责原件准备、任务提示、Skill、Recad 参数、候选成果检查与业务入库，通过子进程调用 Zelos。调用方将已有任务目录作为 `cwd`，将已有 Skill 路径传给 `--skill`，并通过环境变量传递原有 Python、Recad、字体等任务配置。模型仍会按项目规则调用这些资源。
+
+CLI 提供通用 Agent 执行能力。XDTerminal / XDTrace 继续提供项目的 Skill、MCP、业务脚本、Python、Recad、符号库和字体。包的内容与实测见 [打包方案](packaging.md)。
+
+## 安装与初始化
+
+发布到 npm 后使用：
+
+```powershell
+npm install -g @zelos/cli
+zelos init
+zelos configure --show
+```
+
+发布前可以安装已验收的本地文件：`npm install -g ./release/zelos-cli-0.1.0.tgz`。npm 自动生成 `zelos` 命令并安装通用执行依赖。新终端可执行 `zelos --version`；安装支持 `--ignore-scripts`。
+
+首次执行任何 CLI 命令都会初始化 `%USERPROFILE%/.zelos`，已有目录与配置保留；`ZELOS_HOME` 可统一指定位置。`zelos init` 可显式执行这一幂等操作。
+
+XDTerminal / XDTrace 支持发现 PATH 中 `@zelos/cli` 的 npm 命令，并直接使用 Node 启动其 manifest 声明的入口；npm 命令优先于桌面登记的 CLI。`XDTERMINAL_ZELOS_EXECUTABLE` / `XDTRACE_ZELOS_PATH` 显式路径仍优先。两个项目的任务提示、Skill 和业务流程继续沿用。
+
+桌面附带 CLI 和历史便携 ZIP 继续提供原入口；便携包使用 `bin/zelos.cmd` 与自带 Node，npm 包使用本机 Node。
+
+### 源码启动
+
+从 Zelos 仓库完成一次构建：
+
+```powershell
+pnpm --filter @zelos/server run build
+node scripts/zelos.mjs --help
+```
+
+在任意工作目录可用完整路径调用：
+
+```powershell
+node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs exec `
+  --cwd C:\path\to\xdtrace-task `
+  --skill C:\Users\zhouh\Desktop\XDTrace\skills\image-to-autocad `
+  --skill C:\Users\zhouh\Desktop\XDTrace\skills\handoff-to-autocad `
+  --permission-mode full --json `
+  "读取 TASK.md，按现有技能执行本次任务，完成候选提交后报告结果。"
+```
+
+根目录也提供 `pnpm run cli exec ...`。自动化调用建议直接启动 Node，以便 stdout 仅包含协议数据。需要 `zelos` 命令时，可在仓库执行 `pnpm link --global` 注册 package.json 的 bin 入口。
+
+`--permission-mode` 默认 `default`；无人值守测试显式指定 `full`。`plan` 按现有权限体系执行只读计划。工作目录内的权限规则和 hooks 继续生效。项目已有 `AGENTS.md`、`CLAUDE.md`、标准技能目录、`.mcp.json`、`.zelos` / `.claude` 配置按现有资源加载规则读取。`--skill` 可以重复，原目录通过快照加载；`--no-user-resources` 可关闭个人资源发现，便于复现项目测试。
+
+需要输出完整的大型 JSON 时，可传入 `--max-output-tokens 32768`（范围 256–65536）。该覆盖只作用于当前 CLI 会话，恢复会话时保留，供应商与桌面共享配置保持原值。模型实际输出被截断时，最终 `result` 包含 `error_code: "model_output_truncated"`，调用方可以保留本次记录并调整容量重试。
+
+CLI 启动参数里的文件路径相对于启动 CLI 时的目录解析；`--cwd` 控制 Agent 的工作目录。图片使用 `--image <PNG/JPEG/WebP/GIF>`，可重复。提示词为 `-` 或省略时读取 UTF-8 标准输入（最多 4 MiB）。大型任务内容适合保存为 TASK.md，让 Agent 在指定目录读取。
+
+### 模型缓存与用量
+
+同一业务任务的多次调用应复用 `--cwd` 和 `--home`。CLI 的 Skill 快照路径按内容 SHA256 固定，版本改变时生成新路径；每次执行仍核验固定版本。旧会话恢复时保留已有路径。自动化 CLI 沿用本地初始标题，省去额外的模型命名请求。
+
+JSONL 最终 `result.usage` 和 `status --json` 的 `usage` 返回会话累计用量（`scope=session_total`），覆盖根任务、后代任务和已记账辅助调用。字段包括 `calls`、`input_tokens`（未命中输入）、`output_tokens`、`cache_read_tokens`、`cache_write_tokens`、`input_total_tokens`、`cache_hit_rate`，并按 `models` 拆分。恢复会话后应比较累计值的增量，避免重复计费统计。
+
+命中率按 `cache_read_tokens / (input_tokens + cache_read_tokens + cache_write_tokens)` 计算。无输入用量或存在缓存用量未知的历史记录时返回 `null`，`unknown_cache_calls` 标明未知数量。`estimated_cost_usd` 累计已有价格的调用，`unpriced_calls` 标明缺少价格的调用数量；所有调用缺少价格时费用返回 `null`。外部统计可结合供应商的输入、缓存读写及输出价格、峰谷时段估算，并注明价格来源。CLI 保留原生 Pi 请求选项，缓存保温继续按用户配置执行。
+
+CLI 视觉附件直接随模型请求提交，附件说明会告知模型图片已经附带；需要局部放大时仍可使用 `read`。该说明减少对同一图片的重复工具读取。
+
+2026-10-23 的真实图纸裁剪对照：3 次变更目录调用累计命中率 53.24%，3 次固定目录调用累计 77.00%（包含首次），后两次固定目录调用合计 88.80%。模型为 `deepseek-flash`，两组均使用相同图片、提示、Skill、输出容量与思考级别；每轮交替先后顺序。样本用于验证前缀稳定性的效果，完整任务还包含不同图像、不同阶段及失败重试，另行记录实际用量。
+
+## 模型配置
+
+CLI 可以独立配置和执行。桌面与 CLI 共用 `%USERPROFILE%/.zelos`（或 `ZELOS_HOME`）下的文件：
+
+| 文件/目录 | 用途 |
+| --- | --- |
+| `settings.json` | 通用设置、桌面偏好、可选服务地址 |
+| `models.json` | 主模型、子模型、供应商参数及加密凭证 |
+| `runtime/models.key` | 本机凭证解密密钥，与 models.json 一起备份 |
+| `.env` | 兼容已有环境变量配置 |
+| `cli/sessions/` | 会话数据库、消息、执行回执与恢复记录 |
+
+全新安装先设置模型。例如在 PowerShell 中使用隐藏输入：
+
+```powershell
+$credential = Read-Host "模型 API Key" -AsSecureString
+[System.Net.NetworkCredential]::new('', $credential).Password | zelos configure --provider openai-completions --base-url https://供应商地址/v1 --model 模型名 --child-model 子模型名 --api-key-stdin
+```
+
+`--api-key-stdin` 通过标准输入接收密钥，命令输出展示模型和路径信息。再次 `configure --model <名称>` 时，同一连接可沿用已有凭证。`configure --show` 展示当前配置来源和主子模型。
+
+`exec` / `resume` 每次读取本机 models.json，桌面和服务关闭后仍可执行。桌面启动时同步 CLI 保存的本机配置；桌面保存模型或子模型后更新同一文件。同步核对服务地址与账号，网络请求期间出现的 CLI 配置修改会保留。
+
+旧版桌面安装只有账号配置时，CLI 使用已有登录进行一次导入，并将结果保存到本机共享文件。`zelos configure --sync` 可显式重新导入。可选的 `configure --server <地址>`、`login --email <邮箱> --password-stdin` 用于连接管理服务；独立配置入口为上述本机 configure。
+
+默认配置顺序为：显式 `--config` → 当前进程模型环境变量 → 共享 models.json → 已有桌面账号的一次导入 / 共享 .env。全新目录缺少模型时，会提示 configure 命令。
+
+显式覆盖用于自动化夹具或单次独立配置：
+
+- 进程环境变量：`AGENT_PROVIDER`、`AGENT_MODEL`、`AGENT_BASE_URL`、`AGENT_API_KEY`；可选 `AGENT_HEADERS_JSON` 和 `AGENT_VISION`。
+- JSON 配置：显式传入 `--config <文件> --profile <名称>`，使用 `defaultProfile` 或 `default`。默认读取入口为上述统一配置。
+
+配置示例：
+
+```json
+{
+  "defaultProfile": "deepseek",
+  "profiles": {
+    "deepseek": {
+      "provider": "openai-completions",
+      "baseUrl": "https://api.deepseek.com",
+      "apiKeyEnv": "ZELOS_DEEPSEEK_API_KEY",
+      "model": "deepseek-v4-flash",
+      "modelIds": ["deepseek-v4-flash", "deepseek-v4-pro"],
+      "childModel": "deepseek-v4-pro",
+      "vision": false
+    }
+  }
+}
+```
+
+模型 ID、视觉能力以实际供应商配置为准；真实图纸测试选择已验证的视觉模型。JSON 中通过环境变量名引用密钥。`--model` / `--child-model` 可覆盖选中配置中的主、子模型；这两个参数使用该配置的同一供应商连接。`--thinking` 支持 low、medium、high、xhigh、max。
+
+每个 CLI 会话保存执行所需的加密参数。显式配置文件路径和 profile 名记录在会话元数据中，恢复时重新加载；命令行上选择的主、子模型保留到该会话。默认调用持续读取共享 models.json 的当前配置。
+
+## 会话与恢复
+
+默认保存到 `%USERPROFILE%\.zelos\cli\sessions\<session-id>\`，可由 `ZELOS_CLI_HOME` 或 `--home` 指定。包含 session.json、PGlite 数据库、原生会话和工具回执。并行会话各自独立；同一会话由文件锁保证单进程执行。
+
+CLI 的运行时编译缓存默认位于会话内 `cache/jiti/`，避免多个安装目录及业务进程共享 Windows 临时目录缓存导致权限冲突。显式 `JITI_FS_CACHE` 设置继续生效。
+
+```powershell
+node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs status <session-id> --json
+node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs resume <session-id> "继续检查已有成果"
+node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs resume <session-id> --answer "答复内容" --json
+```
+
+`resume <id>` 保留原目录、资源与会话；失败、取消、中断及 blocked 状态继续原任务，完成状态返回已有结果。携带提示词时追加后续任务；待答复问题使用 `--answer`。恢复并从 stdin 追加提示词时显式传 `-`。`status` 在该会话进程退出后读取持久状态；运行中可消费 JSONL 事件流。
+
+Ctrl+C、SIGTERM 或 `--timeout <秒>` 会请求取消主任务及子任务并关闭本机执行器。强制结束进程后再次 resume 会走现有恢复逻辑。若中断时有操作效果待核对，`result` 和 `status` 的 `pending_receipts` 返回事件 ID、命令及记录。核对实际文件后可提交结论并接续：
+
+```powershell
+node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs resume <session-id> `
+  --resolve-receipt <eventId> --outcome not_applied `
+  --note "已检查输出目录，本次命令未产生文件" "继续执行"
+```
+
+结论可为 applied、partially_applied、not_applied；按人工实际核对结果填写。该记录保留在原审计链路中。
+
+## 子进程协议
+
+`--json`、`--output-format jsonl` 和 `--output-format stream-json` 输出相同的 Zelos JSONL 协议，每行一个 UTF-8 JSON 对象。日志写入 stderr。文本模式 stdout 为任务最终正文；`-o` / `--output-last-message` 将正文保存为指定文件。
+
+| type | 主要字段与用途 |
+| --- | --- |
+| session.started | session_id、task_id、cwd、resumed |
+| task.event | task_id、event_id、event、data、timestamp；包含主任务和直属子任务事件 |
+| input.required | question；宿主可结束当前子进程后收集答复再 resume |
+| result | status、exit_code、output、error、pending_receipts |
+| session.status | 状态查询，附带问题、回执和子任务 |
+| error | 启动、参数、配置等错误及 exit_code |
+
+各行包含 `version: 1` 和进程内递增的 `seq`。task.event 的 event_id 来自持久事件表；宿主按 session_id + event_id 去重。正常结束保存事件游标，异常退出后恢复可能重放上次游标之后的事件。event/data 沿用现有服务事件（例如 state、delta、tool_start、tool_end、usage、subtask）。宿主消费方应容忍新增事件和字段。
+
+退出码：0 完成，1 执行失败或 blocked，2 参数/配置/启动错误，3 等待输入，124 超时，130 中断。自动化调用同时检查进程退出码与 result，业务成果继续执行 XDTrace / XDTerminal 的原有校验。
+
+Node 调用示例：
+
+```js
+const child = spawn(process.execPath, [
+  'C:/Users/zhouh/Desktop/Zelos/scripts/zelos.mjs', 'exec',
+  '--cwd', runDirectory, '--skill', skillDirectory,
+  '--permission-mode', 'full', '--json', '-'
+], { cwd: runDirectory, env: taskEnvironment, windowsHide: true });
+child.stdin.end(taskPrompt, 'utf8');
+// 对 child.stdout 做逐行 JSON 解析；child.stderr 保存诊断日志。
+// 保存 session.started.session_id，用于状态查询、答复及恢复。
+```
+
+## 验证与接入记录
+
+运行 `pnpm run test:cli` 执行独立 CLI 进程测试，覆盖原目录文件操作、外部 Skill、中文路径/输入、JSONL、文本输出、跨进程恢复、问题答复、子模型、并发会话、取消核对、图片附件、项目 MCP、hooks 与原有脚本。模型响应由本机 HTTP 测试服务提供，实际 Agent 调度、数据库、工具和文件读写均运行生产实现。
+
+本轮后端构建通过，CLI 10 项、桌面 WebSocket 链路 17 项、权限恢复 9 项、资源与子模型 12 项共 48 项通过。桌面图纸交付回归使用已有 terminal-strip 缓存 Python 环境及其依赖。实际读取 XDTrace 的 image-to-autocad（112 个文件）和 handoff-to-autocad（5 个文件），资源诊断为空；证据保存在 `.qa/cli-resources-20261022/resource-check.json`。
+
+XDTerminal / XDTrace 已接入 Zelos CLI，并沿用各自业务 Skill、任务目录、识别与成果核验流程。接入和部署状态见 [2026-10-23 接入记录](cli-integrations-2026-10-23.md)。真实图纸的识别准确率和 Recad 完整交付按实际图纸运行记录验收。
+
+模型 profile 可用 `apiKeyFile` 代替 `apiKeyEnv`，二者选一。凭证文件采用 UTF-8，内容为密钥本身；相对路径从配置文件所在目录解析，适合后台服务启动。配置文件和凭证保存在仓库外，并限制为运行账户可读。`zelos --version` 可用于客户端安装探测。

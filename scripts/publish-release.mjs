@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { checkReleaseDraft } from './check-release-draft.mjs';
-import releaseRuntime from '../App/server/release-runtime.cjs';
+import releaseRuntime from '../apps/server/release-runtime.cjs';
 const manifest = releaseRuntime.validateRelease(JSON.parse(await readFile('release/release-manifest.json', 'utf8')));
 const tag = process.env.RELEASE_TAG;
 if (tag !== 'v' + manifest.version) throw Error('Release tag and manifest version differ');
@@ -14,13 +14,25 @@ if (manifest.images.app.split('@')[0] !== `ghcr.io/${repository}` || manifest.im
 const desktop = JSON.parse(await readFile('release/desktop-package.json', 'utf8'));
 const installer = `Zelos-${manifest.version}-win-x64-setup.exe`;
 if (desktop.version !== manifest.version || desktop.installer?.file !== installer) throw Error('Desktop package manifest differs from the release');
-const files = ['release-manifest.json', 'zelos-deploy.zip', installer, installer + '.sha256', 'desktop-package.json', 'verification.json'];
+const cli = JSON.parse(await readFile('release/cli-package.json', 'utf8'));
+const cliArchive = `zelos-cli-${manifest.version}-win-x64.zip`;
+if (cli.version !== manifest.version || cli.archive?.file !== cliArchive || cli.piVersion !== manifest.piVersion || cli.source?.revision !== manifest.revision || desktop.source?.revision !== manifest.revision)
+  throw Error('CLI, desktop and service must share the release revision, version and Pi SDK');
+const cliVerification = JSON.parse(await readFile('release/cli-verification.json', 'utf8'));
+if (cliVerification.ok !== true || cliVerification.archiveSha256 !== cli.archive.sha256) throw Error('CLI archive verification did not pass for this release');
+await writeFile('release/distribution-manifest.json', JSON.stringify({ schema: 1, version: manifest.version, revision: manifest.revision,
+  piVersion: manifest.piVersion, cliProtocolVersion: cli.protocolVersion, images: manifest.images,
+  desktop: { file: installer, sha256: desktop.installer.sha256, files: 'desktop-package.json' },
+  cli: { ...cli.archive, files: 'cli-package.json' } }, null, 2) + '\n');
+const files = ['release-manifest.json', 'distribution-manifest.json', 'zelos-deploy.zip', installer, installer + '.sha256', 'desktop-package.json', 'verification.json',
+  cliArchive, cliArchive + '.sha256', 'cli-package.json', 'cli-verification.json'];
 const sums = [];
 for (const file of files) {
   const hash = createHash('sha256');
   for await (const bytes of createReadStream('release/' + file)) hash.update(bytes);
   const digest = hash.digest('hex');
   if (file === installer && digest !== desktop.installer.sha256) throw Error('Installer checksum differs from the verified package');
+  if (file === cliArchive && digest !== cli.archive.sha256) throw Error('CLI archive checksum differs from the verified package');
   sums.push(`${digest}  ${file}`);
 }
 const verification = JSON.parse(await readFile('release/verification.json', 'utf8'));

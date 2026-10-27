@@ -1,0 +1,758 @@
+{
+  "schemaVersion": "1.0",
+  "format": "McDesign.SymbolSvgExchange",
+  "symbolId": "61",
+  "sourceLibrary": {
+    "id": "1",
+    "name": "标准符号",
+    "version": "1.0"
+  },
+  "name": "PV",
+  "description": "指示仪表,电压表",
+  "symbolType": {
+    "code": "ComponentSymbol",
+    "displayName": "元件"
+  },
+  "componentType": {
+    "code": "MLS.Voltmeter_2",
+    "displayName": "MLS.Voltmeter_2"
+  },
+  "category": "MLS.Voltmeter_2",
+  "tags": null,
+  "coordinateSystem": {
+    "unit": "localCadDrawingUnit",
+    "xAxis": "right",
+    "yAxis": "up",
+    "decimalPrecision": 6
+  },
+  "variants": [
+    {
+      "id": "370",
+      "name": "A",
+      "svgFile": "A.svg",
+      "viewBox": {
+        "minX": -13.34,
+        "minY": -20.0,
+        "width": 693.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -6.0,
+        "maxX": 4.0,
+        "maxY": 6.0,
+        "width": 8.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "18181",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bf317c5c2ea04bdf826e2025cc856a56",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "正接线柱（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "18182",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e0083c5e1c024ac09b48428f797203da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "负接线柱（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "8c64caf37445404db63ac7155aac9156",
+      "name": "B",
+      "svgFile": "B.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -13.34,
+        "width": 1040.0,
+        "height": 693.68
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -4.0,
+        "maxX": 6.0,
+        "maxY": 4.0,
+        "width": 12.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "c63608397e5946108899b84fd5e19124",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bf317c5c2ea04bdf826e2025cc856a56",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "正接线柱（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "3e84b7e97bc0463e95e04a66cf341d6f",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e0083c5e1c024ac09b48428f797203da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "负接线柱（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "706dd05c8fa644229acdeab2c19918e3",
+      "name": "C",
+      "svgFile": "C.svg",
+      "viewBox": {
+        "minX": -13.34,
+        "minY": -20.0,
+        "width": 693.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -6.0,
+        "maxX": 4.0,
+        "maxY": 6.0,
+        "width": 8.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "12c4ac40c24447009418f76ebebae6bd",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bf317c5c2ea04bdf826e2025cc856a56",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "正接线柱（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "90f3d0e10f804a1da849ad1cb430550d",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e0083c5e1c024ac09b48428f797203da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "负接线柱（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "b9249f5a68d14ee69d4518b3c88f5081",
+      "name": "D",
+      "svgFile": "D.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -13.34,
+        "width": 1040.0,
+        "height": 693.68
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -4.0,
+        "maxX": 6.0,
+        "maxY": 4.0,
+        "width": 12.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "7767cf52166a44c996937ad758ac9d1f",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bf317c5c2ea04bdf826e2025cc856a56",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "正接线柱（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "d4e4bbfb12c8481f9f5c5c86a9783329",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e0083c5e1c024ac09b48428f797203da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "负接线柱（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "74390820bb6d48319d24a62e63ebe8e6",
+      "name": "E",
+      "svgFile": "E.svg",
+      "viewBox": {
+        "minX": -13.34,
+        "minY": -20.0,
+        "width": 693.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -6.0,
+        "maxX": 4.0,
+        "maxY": 6.0,
+        "width": 8.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "d63ba5357313424091324b0d71f5d432",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bf317c5c2ea04bdf826e2025cc856a56",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "正接线柱（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "21d2565654c14ae0b90577efd349c7ca",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e0083c5e1c024ac09b48428f797203da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "负接线柱（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "daa92088fc1b4ee0ba419e46dbef02ff",
+      "name": "F",
+      "svgFile": "F.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -13.34,
+        "width": 1040.0,
+        "height": 693.68
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -4.0,
+        "maxX": 6.0,
+        "maxY": 4.0,
+        "width": 12.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "cdced640f310490880860730aed531cf",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bf317c5c2ea04bdf826e2025cc856a56",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "正接线柱（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "b34ed87444fb4eaf9f32cbd9d230d289",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e0083c5e1c024ac09b48428f797203da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "负接线柱（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "d8806fe681eb40638193557eea42f59e",
+      "name": "G",
+      "svgFile": "G.svg",
+      "viewBox": {
+        "minX": -13.34,
+        "minY": -20.0,
+        "width": 693.68,
+        "height": 1040.0
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -4.0,
+        "minY": -6.0,
+        "maxX": 4.0,
+        "maxY": 6.0,
+        "width": 8.0,
+        "height": 12.0
+      },
+      "pins": [
+        {
+          "id": "33f2da73b8c344efb4eca4ca6e2d93b3",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 0.0,
+          "y": -6.0,
+          "direction": {
+            "code": "Down",
+            "displayName": "下"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bf317c5c2ea04bdf826e2025cc856a56",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "正接线柱（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "d64663b1262a44d1a9767ff9ad266f8b",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": 0.0,
+          "y": 6.0,
+          "direction": {
+            "code": "Up",
+            "displayName": "上"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e0083c5e1c024ac09b48428f797203da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "负接线柱（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    },
+    {
+      "id": "8e8df0bacd124d4f99a809fdf4c5ead2",
+      "name": "H",
+      "svgFile": "H.svg",
+      "viewBox": {
+        "minX": -20.0,
+        "minY": -13.34,
+        "width": 1040.0,
+        "height": 693.68
+      },
+      "insertionOrigin": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "bounds": {
+        "minX": -6.0,
+        "minY": -4.0,
+        "maxX": 6.0,
+        "maxY": 4.0,
+        "width": 12.0,
+        "height": 8.0
+      },
+      "pins": [
+        {
+          "id": "2490de78513247ebb44807d6e97f65cc",
+          "name": "",
+          "description": "",
+          "order": 1,
+          "x": 6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Right",
+            "displayName": "右"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "bf317c5c2ea04bdf826e2025cc856a56",
+              "name": "1",
+              "order": 1,
+              "graphPinOrder": 1,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "正接线柱（+）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        },
+        {
+          "id": "9cc98518040d456da97ec1aa831b6443",
+          "name": "",
+          "description": "",
+          "order": 2,
+          "x": -6.0,
+          "y": 0.0,
+          "direction": {
+            "code": "Left",
+            "displayName": "左"
+          },
+          "pinRole": {
+            "code": "Outlet",
+            "displayName": "Outlet"
+          },
+          "connectToOrders": [],
+          "logicalPinMappings": [
+            {
+              "id": "e0083c5e1c024ac09b48428f797203da",
+              "name": "2",
+              "order": 2,
+              "graphPinOrder": 2,
+              "componentType": "MLS.Voltmeter_2",
+              "class": "TerminalPin",
+              "description": "负接线柱（-）",
+              "isActive": true,
+              "isOutside": false,
+              "subComponentIndex": null,
+              "subComponentPinName": null
+            }
+          ],
+          "propertyTexts": []
+        }
+      ]
+    }
+  ]
+}

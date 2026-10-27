@@ -1,0 +1,26 @@
+{
+    "revision":  "0.7.15-xdtrace-attr1-mask1-embedded1-eed1-constraint1-app1-recovery1",
+    "upstream":  {
+                     "repository":  "https://github.com/mlightcad/libredwg-web",
+                     "commit":  "18588818df66d4258b83fda19aa40fd892cdf49d",
+                     "tag":  "v0.7.15",
+                     "jsmnCommit":  "85695f3d5903b1cd5b4030efe50db3b4f5f3c928"
+                 },
+    "toolchain":  {
+                      "emscripten":  "4.0.23",
+                      "image":  "emscripten/emsdk:4.0.23@sha256:86537645c51e44899812d29820ee3b64b96c321ebb2aba4416a04ceeb1bcde62"
+                  },
+    "license":  "GPL-3.0-or-later",
+    "files":  {
+                  "attrib-tail.patch":  "99de9625b07aa8c700989ae9149eee44e2bd416dd2fc32cd845213673baf52a7",
+                  "source.tar.gz":  "0cdfaa633eab20499e3f5988447995159bf7ff5616ed16489777685cc5434659",
+                  "mtext-mask.patch":  "c5f4942be16584cc8f4cb63a0139f9b559227007a8fab3494ddb19cfefba370e",
+                  "embedded-mtext.patch":  "37350949f676eafefacff240d518b59e861aeb22ff520f6f222a3104ba625d17",
+                  "eed-binding.patch":  "c89aa0a6f2485c82bd614d9e1b9b7ca9bb0e6e1b65c4ad05e9b2b06919d23165",
+                  "constraint-group.patch":  "e03646290229bc2f3d29adb15a5734a7ecdf4e77cfabd9885f86a60f5c459ca7",
+                  "application-objects.patch":  "26e61b97c3f1358eebfa8712b3df8911730ca73586a717880891feaf7f8ae343",
+                  "object-recovery.patch":  "f673d388294de1e9ea4151dfc4ab5dd843f3b3f03e90dfbf5b0f82acf6ff258b",
+                  "libredwg-web.js":  "b6ee31b6b9fd101b3376cf7c78d896a8592f5653975f7f60db8ce3deec7f0d6a",
+                  "libredwg-web.wasm":  "a37d4f3b9ac656c5738e18dc40e4117622546d88d1e5220466243e026fbd86c3"
+              }
+}

@@ -1,0 +1,19 @@
+
+<svg viewBox="-16 -20 832 1040" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="28" data-variant-id="236"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="28" data-variant-id="236" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 800,0 800,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="25" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="25" data-cad-lineweight-mm="0.25">
+<polyline points="500,100 500,0 300,0 300,100 " data-entity-id="44958" />
+<polyline points="400,0 400,100 " data-entity-id="44959" />
+<polyline points="400,200 400,300 " data-entity-id="44960" />
+<polyline points="400,400 400,500 " data-entity-id="44961" />
+<polyline points="400,600 400,700 " data-entity-id="44962" />
+<polyline points="-5.68434e-014,800 200,800 650,950 " data-entity-id="44963" />
+<polyline points="800,800 600,800 600,1000 " data-entity-id="44964" />
+<polyline points="400,800 400,865 " data-entity-id="44965" />
+</g>
+<g data-pin-nodes="true" transform="matrix(100 0 0 100 400 800)"><g data-pin-id="18493" data-pin-x="4" data-pin-y="0" visibility="hidden"><circle cx="4" cy="0" r="0" /></g><g data-pin-id="18494" data-pin-x="-4" data-pin-y="0" visibility="hidden"><circle cx="-4" cy="0" r="0" /></g></g></g></svg>

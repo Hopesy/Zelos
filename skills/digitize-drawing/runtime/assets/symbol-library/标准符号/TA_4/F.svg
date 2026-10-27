@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4.38 -20 227.76 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="109" data-variant-id="738"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="109" data-variant-id="738" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 219,0 219,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="7.8125" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="7.8125" data-cad-lineweight-mm="0.25">
+<circle cx="0.125" cy="687.5" r="0" data-entity-id="64994" />
+<circle cx="56.375" cy="890.625" r="9.375" data-entity-id="64995" />
+<path d="M93.875,625  A62.5,62.5 0 0,1 93.875,500 " data-entity-id="64996" />
+<path d="M93.875,750  A62.5,62.5 0 0,1 93.875,625 " data-entity-id="64997" />
+<path d="M93.875,875  A62.5,62.5 0 0,1 93.875,750 " data-entity-id="64998" />
+<path d="M93.875,500  A62.5,62.5 0 0,1 93.875,375 " data-entity-id="64999" />
+<path d="M93.875,375  A62.5,62.5 0 0,1 93.875,250 " data-entity-id="65000" />
+<path d="M93.875,250  A62.5,62.5 0 0,1 93.875,125 " data-entity-id="65001" />
+<polyline points="93.875,875 218.928571,875.214284" data-entity-id="65002" />
+<polyline points="93.875,625 218.928571,625.071428" data-entity-id="65003" />
+<polyline points="93.875,375 218.928571,374.928572" data-entity-id="65004" />
+<polyline points="93.875,125 218.928571,124.785716" data-entity-id="65005" />
+<polyline points="93.875,1000 93.875,0 " data-entity-id="65006" />
+</g>
+<g data-pin-nodes="true" transform="matrix(31.267857 0 0 31.267857 93.857143 500)"><g data-pin-id="23402" data-pin-x="4" data-pin-y="12" visibility="hidden"><circle cx="4" cy="12" r="0" /></g><g data-pin-id="23403" data-pin-x="4" data-pin-y="4" visibility="hidden"><circle cx="4" cy="4" r="0" /></g><g data-pin-id="23404" data-pin-x="4" data-pin-y="-4" visibility="hidden"><circle cx="4" cy="-4" r="0" /></g><g data-pin-id="23405" data-pin-x="4" data-pin-y="-12" visibility="hidden"><circle cx="4" cy="-12" r="0" /></g></g></g></svg>

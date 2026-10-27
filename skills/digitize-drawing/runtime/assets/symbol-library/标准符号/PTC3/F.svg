@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -13.76 1040 715.52" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="127" data-variant-id="fc567604f4be426b9e33487ddb726633"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="127" data-variant-id="fc567604f4be426b9e33487ddb726633" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 688)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,688 0,688 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="15.622162" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="15.622162" data-cad-lineweight-mm="0.25">
+<polyline points="312.5,250.25 312.5,125.25 687.5,125.25 687.5,250.25 312.5,250.25 " data-entity-id="6dabd6c2dc3f42ce91b52548d8bd810e" />
+<polyline points="312.5,312.75 375,312.75 687.5,0.25 " data-entity-id="966211930af84274a4c8f2cbc68cc28a" />
+<polyline points="0.0454119999999421,187.46594 312.5,187.75" data-entity-id="32169d95aa044d86bb876a5867489852" />
+<polyline points="0.0454119999999421,687.420528 250,687.75 250,187.75" data-entity-id="b3f172a957c3407aac769a9386f8f474" />
+<polyline points="687.5,187.75 999.954588,187.46594" data-entity-id="fc8e9310e9cb4095b52f2b3dcf227d3b" />
+<polyline points="469.002,325.552 519.002,325.552 " data-entity-id="4c886b8ce1bd47efb494a6f6e9dee680" />
+<polyline points="494.002,350.552 494.002,288.052 506.502,275.552 519.002,288.052 " data-entity-id="4c886b8ce1bd47efb494a6f6e9dee680" />
+</g>
+<g data-pin-nodes="true" transform="matrix(62.4943235 0 0 62.4943235 500 187.46594)"><g data-pin-id="6a252d25ae9f406e90447510f7c9730b" data-pin-x="-8" data-pin-y="0" visibility="hidden"><circle cx="-8" cy="0" r="0" /></g><g data-pin-id="ecadb98613ac4822b000c1e5e1c4581c" data-pin-x="8" data-pin-y="0" visibility="hidden"><circle cx="8" cy="0" r="0" /></g><g data-pin-id="85baaeaf14604b93adea74206e629f9b" data-pin-x="-8" data-pin-y="8" visibility="hidden"><circle cx="-8" cy="8" r="0" /></g></g></g></svg>

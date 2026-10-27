@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -11.42 1040 593.84" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="125" data-variant-id="867"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="125" data-variant-id="867" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 571)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 1000,0 1000,571 0,571 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="8.921875" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="8.921875" data-cad-lineweight-mm="0.25">
+<polyline points="937.172,249.813 937.172,321.187 " data-entity-id="70367" />
+<circle cx="937.172" cy="285.5" r="62.4531" data-entity-id="70368" />
+<polyline points="642.75,285.5 500,285.5 " data-entity-id="70369" />
+<polyline points="428.625,285.5 268.031,285.5 " data-entity-id="70370" />
+<polyline points="196.656,285.5 0.375,285.5 0,-0.107144000000005" data-entity-id="70371" />
+<path d="M856.875,142.75  A71.375,71.375 0 0,1 714.125,142.75 " data-entity-id="70372" />
+<path d="M714.125,142.75  A71.375,71.375 0 0,1 571.375,142.75 " data-entity-id="70373" />
+<path d="M571.375,142.75  A71.375,71.375 0 0,1 428.625,142.75 " data-entity-id="70374" />
+<path d="M428.625,142.75  A71.375,71.375 0 0,1 285.875,142.75 " data-entity-id="70375" />
+<polyline points="856.875,142.75 856.821432,-0.107144000000005" data-entity-id="70376" />
+<polyline points="285.875,142.75 285.607144,-0.107144000000005" data-entity-id="70377" />
+<path d="M714.125,428.25  A71.375,71.375 0 0,1 856.875,428.25 " data-entity-id="70378" />
+<path d="M571.375,428.25  A71.375,71.375 0 0,1 714.125,428.25 " data-entity-id="70379" />
+<polyline points="856.875,428.25 856.821432,571.107144" data-entity-id="70380" />
+<path d="M428.625,428.25  A71.375,71.375 0 0,1 571.375,428.25 " data-entity-id="70381" />
+<path d="M285.875,428.25  A71.375,71.375 0 0,1 428.625,428.25 " data-entity-id="70382" />
+<polyline points="285.875,428.25 285.607144,571.107144" data-entity-id="70383" />
+<polyline points="955.016,258.734 955.016,312.266 " data-entity-id="70384" />
+<polyline points="972.859,267.656 972.859,303.344 " data-entity-id="70385" />
+<polyline points="714.125,285.5 937.172,285.5 " data-entity-id="70386" />
+</g>
+<g data-pin-nodes="true" transform="matrix(35.700893 0 0 35.700893 0 285.5)"><g data-pin-id="25104" data-pin-x="24" data-pin-y="-8" visibility="hidden"><circle cx="24" cy="-8" r="0" /></g><g data-pin-id="25105" data-pin-x="24" data-pin-y="8" visibility="hidden"><circle cx="24" cy="8" r="0" /></g><g data-pin-id="25106" data-pin-x="8" data-pin-y="-8" visibility="hidden"><circle cx="8" cy="-8" r="0" /></g><g data-pin-id="25107" data-pin-x="8" data-pin-y="8" visibility="hidden"><circle cx="8" cy="8" r="0" /></g><g data-pin-id="25108" data-pin-x="0" data-pin-y="-8" visibility="hidden"><circle cx="0" cy="-8" r="0" /></g></g></g></svg>

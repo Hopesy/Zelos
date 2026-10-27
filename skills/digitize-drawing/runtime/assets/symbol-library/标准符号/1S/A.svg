@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-13.875 -20 249.75 1040" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="59" data-variant-id="325"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="59" data-variant-id="325" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 222,0 222,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="27.75" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="27.75" data-cad-lineweight-mm="0.25">
+<circle cx="111" cy="722" r="111" data-entity-id="66373" />
+<circle cx="111" cy="278" r="111" data-entity-id="66374" />
+<polyline points="111,833 111,999.74999975" data-entity-id="66375" />
+<polyline points="111,167 111,0.250000250000028" data-entity-id="66376" />
+</g>
+<g data-pin-nodes="true" transform="matrix(111.0555555 0 0 111.0555555 111 500)"><g data-pin-id="23817" data-pin-x="0" data-pin-y="4.5" visibility="hidden"><circle cx="0" cy="4.5" r="0" /></g><g data-pin-id="23818" data-pin-x="0" data-pin-y="-4.5" visibility="hidden"><circle cx="0" cy="-4.5" r="0" /></g></g></g></svg>

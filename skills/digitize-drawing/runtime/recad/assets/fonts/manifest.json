@@ -1,0 +1,127 @@
+{
+  "fonts": [
+    {
+      "file": "LiberationMono-Bold.ttf",
+      "names": [
+        "Liberation Mono Bold",
+        "LiberationMono-Bold",
+        "LiberationMono-Bold.ttf"
+      ]
+    },
+    {
+      "file": "LiberationMono-BoldItalic.ttf",
+      "names": [
+        "Liberation Mono Bold Italic",
+        "LiberationMono-BoldItalic",
+        "LiberationMono-BoldItalic.ttf"
+      ]
+    },
+    {
+      "file": "LiberationMono-Italic.ttf",
+      "names": [
+        "Liberation Mono Italic",
+        "LiberationMono-Italic",
+        "LiberationMono-Italic.ttf"
+      ]
+    },
+    {
+      "file": "LiberationMono-Regular.ttf",
+      "names": [
+        "Liberation Mono",
+        "LiberationMono",
+        "LiberationMono-Regular",
+        "LiberationMono-Regular.ttf"
+      ]
+    },
+    {
+      "file": "LiberationSans-Bold.ttf",
+      "names": [
+        "Liberation Sans Bold",
+        "LiberationSans-Bold",
+        "LiberationSans-Bold.ttf"
+      ]
+    },
+    {
+      "file": "LiberationSans-BoldItalic.ttf",
+      "names": [
+        "Liberation Sans Bold Italic",
+        "LiberationSans-BoldItalic",
+        "LiberationSans-BoldItalic.ttf"
+      ]
+    },
+    {
+      "file": "LiberationSans-Italic.ttf",
+      "names": [
+        "Liberation Sans Italic",
+        "LiberationSans-Italic",
+        "LiberationSans-Italic.ttf"
+      ]
+    },
+    {
+      "file": "LiberationSans-Regular.ttf",
+      "names": [
+        "Liberation Sans",
+        "LiberationSans",
+        "LiberationSans-Regular",
+        "LiberationSans-Regular.ttf"
+      ]
+    },
+    {
+      "file": "LiberationSerif-Bold.ttf",
+      "names": [
+        "Liberation Serif Bold",
+        "LiberationSerif-Bold",
+        "LiberationSerif-Bold.ttf"
+      ]
+    },
+    {
+      "file": "LiberationSerif-BoldItalic.ttf",
+      "names": [
+        "Liberation Serif Bold Italic",
+        "LiberationSerif-BoldItalic",
+        "LiberationSerif-BoldItalic.ttf"
+      ]
+    },
+    {
+      "file": "LiberationSerif-Italic.ttf",
+      "names": [
+        "Liberation Serif Italic",
+        "LiberationSerif-Italic",
+        "LiberationSerif-Italic.ttf"
+      ]
+    },
+    {
+      "file": "LiberationSerif-Regular.ttf",
+      "names": [
+        "Liberation Serif",
+        "LiberationSerif",
+        "LiberationSerif-Regular",
+        "LiberationSerif-Regular.ttf"
+      ]
+    },
+    {
+      "file": "NotoSansSC-Bold.ttf",
+      "names": [
+        "Noto Sans SC Bold",
+        "NotoSansSC-Bold",
+        "NotoSansSC-Bold.ttf"
+      ]
+    },
+    {
+      "file": "NotoSansSC-Regular.ttf",
+      "names": [
+        "Noto Sans SC",
+        "NotoSansSC-Regular",
+        "NotoSansSC-Regular.ttf"
+      ]
+    },
+    {
+      "file": "NotoSerifSC-Regular.ttf",
+      "names": [
+        "Noto Serif SC",
+        "NotoSerifSC-Regular",
+        "NotoSerifSC-Regular.ttf"
+      ]
+    }
+  ]
+}

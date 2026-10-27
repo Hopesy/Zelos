@@ -1,10 +1,10 @@
 name: Packaging checks
 on:
   pull_request:
-    paths: ['.github/workflows/**', 'scripts/**', 'App/server/release-runtime.cjs', 'App/server/src/sandbox-policy.mjs', 'compose.cloud.yml', 'deploy/**', 'App/desktop/**', 'Dockerfile', 'sandbox/**', 'package*.json']
+    paths: ['.github/workflows/**', 'scripts/**', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs', 'deploy/**', 'apps/desktop/**', '.dockerignore', '.env.example', 'packages/execution-runtime/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
   push:
     branches: [main]
-    paths: ['.github/workflows/**', 'scripts/**', 'App/server/release-runtime.cjs', 'App/server/src/sandbox-policy.mjs', 'compose.cloud.yml', 'deploy/**', 'App/desktop/**', 'Dockerfile', 'sandbox/**', 'package*.json']
+    paths: ['.github/workflows/**', 'scripts/**', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs', 'deploy/**', 'apps/desktop/**', '.dockerignore', '.env.example', 'packages/execution-runtime/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          run_install: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - run: npm run test:release
+      - run: pnpm install --frozen-lockfile --filter zelos
+      - run: pnpm run test:release

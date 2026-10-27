@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-41.6875 -41.666667 750.375 1083.333333" version="1.1" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" xml:space="preserve" data-symbol-id="16" data-variant-id="116"><metadata data-format="McDesign.SymbolSvgExchange" data-schema-version="1.0" data-symbol-id="16" data-variant-id="116" /><g data-localcad-content="true" transform="matrix(1 0 0 -1 0 1000)">
+<defs>
+<clipPath id="clipId0">
+<path d="M0,0 667,0 667,1000 0,1000 z" />
+</clipPath>
+</defs>
+<g fill="none" stroke="rgb(0,0,0)" stroke-width="83.333333" data-cad-lineweight-mm="0.25" />
+<g fill="none" stroke="rgb(0,0,255)" stroke-width="83.333333" data-cad-lineweight-mm="0.25">
+<circle cx="333.5" cy="666.667" r="333.4163335" data-entity-id="2736" />
+<polyline points="333.5,333.2506665 333.5,1.13687e-13" data-entity-id="2737" />
+</g>
+<g data-pin-nodes="true" transform="matrix(333.4166665 0 0 333.4166665 333.5 666.666667)"><g data-pin-id="2895" data-pin-x="0" data-pin-y="1" visibility="hidden"><circle cx="0" cy="1" r="0" /></g></g></g></svg>

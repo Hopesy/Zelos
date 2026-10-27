@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {verifyPiRuntime} from './verify-pi-runtime.mjs';
 
-const root = fileURLToPath(new URL('../sandbox/', import.meta.url));
+const root = fileURLToPath(new URL('../packages/execution-runtime/', import.meta.url));
 export const runtimeSourceLabel = 'io.zelos.runtime-source';
 
 export async function runtimeSourceHash() {
@@ -12,6 +12,9 @@ export async function runtimeSourceHash() {
   const hash = createHash('sha256');
   hash.update('zelos-runtime-source-v2\0');
   const source = bytes => Buffer.from(bytes.toString('utf8').replaceAll('\r\n', '\n'));
+  for (const file of ['pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
+    hash.update(file + '\0'); hash.update(source(await readFile(new URL('../' + file, import.meta.url))));
+  }
   async function visit(directory, ignored = new Set()) {
     const entries = await readdir(directory, { withFileTypes: true });
     entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -32,7 +35,7 @@ export async function runtimeSourceHash() {
   await visit(fileURLToPath(new URL('scripts/cad_native/', drawingSkill)), new Set(['bin', 'obj']));
   hash.update('terminal-requirements\0');
   hash.update(source(await readFile(new URL('requirements.txt', drawingSkill))));
-  for (const file of ['scripts/prepare-document-mcp.mjs', 'scripts/prepare-cad-windows.mjs', 'App/server/src/document-mcp-command.mjs']) {
+  for (const file of ['scripts/normalize-deployment.mjs', 'scripts/prepare-document-mcp.mjs', 'scripts/prepare-cad-windows.mjs', 'apps/server/src/document-mcp-command.mjs']) {
     hash.update(file + '\0'); hash.update(source(await readFile(new URL('../' + file, import.meta.url))));
   }
   for(const file of compatibility.workerSources){hash.update(file+'\0');hash.update(source(await readFile(new URL('../'+file,import.meta.url))));}
@@ -42,5 +45,5 @@ export async function runtimeSourceHash() {
 export const runtimeBuildArgs = (image, hash) => [
   'build', '--label', `${runtimeSourceLabel}=${hash}`, '-t', image,
   ...(image === 'zelos-runtime:0.1.0' ? ['-t', `zelos-runtime:source-${hash}`] : []),
-  '-f','sandbox/Dockerfile','.',
+  '-f','packages/execution-runtime/Dockerfile','.',
 ];

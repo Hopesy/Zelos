@@ -1,0 +1,219 @@
+--- a/include/dwg.h
++++ b/include/dwg.h
+@@ -6410,6 +6410,16 @@
+   BITCODE_RC status;
+   BITCODE_BL num_connections;
+   BITCODE_BL *connections;
++  BITCODE_T classname;
++  unsigned int kind; /* 1: geometric constraint; 2: implicit point; 3: bounded line */
++  BITCODE_BL ownerid;
++  BITCODE_B is_implied, is_active;
++  BITCODE_H geom_dep;
++  BITCODE_BL geom_nodeid;
++  BITCODE_RC point_type;
++  BITCODE_BLd point_idx, curve_id;
++  BITCODE_3BD point, direction, start_pt, end_pt;
++  BITCODE_B is_ray;
+ } Dwg_CONSTRAINTGROUPNODE;
+ 
+ #define ACGEOMCONSTRAINT_fields                 \
+@@ -6475,6 +6485,7 @@
+   BITCODE_H h1; // 360
+   BITCODE_BL num_actions;// 90
+   BITCODE_H* actions;    // 360
++  BITCODE_BL max_node_id; // 90, not the number of nodes
+   BITCODE_BL num_nodes;  // 90 9
+   Dwg_CONSTRAINTGROUPNODE *nodes;
+ } Dwg_Object_ASSOC2DCONSTRAINTGROUP;
+--- a/src/dwg2.spec
++++ b/src/dwg2.spec
+@@ -5704,6 +5704,10 @@
+   HANDLE_UNKNOWN_BITS;
+   AcDbAssocAction_fields;
+   FIELD_BL (version, 90);       // 2
++  DECODER {
++    if (dat->from_version != R_2007 || _obj->version != 2)
++      return DWG_ERR_NOTYETSUPPORTED;
++  }
+   FIELD_B (b1, 70);             // 0
+   FIELD_3BD (workplane[0], 10); // 0,0,0
+   FIELD_3BD (workplane[1], 10); // 1,0,0
+@@ -5713,13 +5717,79 @@
+   VALUEOUTOFBOUNDS (num_actions, 100);
+   HANDLE_VECTOR (actions, num_actions, 4, 360);
+ 
+-  FIELD_BL (num_nodes, 90); // 9
++  FIELD_BL (max_node_id, 90);
++  FIELD_BL (num_nodes, 90);
++  VALUEOUTOFBOUNDS (num_nodes, 100000);
+   REPEAT (num_nodes, nodes, Dwg_CONSTRAINTGROUPNODE)
+   REPEAT_BLOCK
+-      AcConstraintGroupNode_fields (nodes[rcount1]);
++      SUB_FIELD_T (nodes[rcount1], classname, 1);
++      DECODER {
++        char *name = bit_convert_TU ((BITCODE_TU)_obj->nodes[rcount1].classname);
++        if (!name) return DWG_ERR_VALUEOUTOFBOUNDS;
++        if (!strcmp (name, "AcPointCurveConstraint")
++            || !strcmp (name, "AcPointCoincidenceConstraint")
++            || !strcmp (name, "AcMidPointConstraint"))
++          _obj->nodes[rcount1].kind = 1;
++        else if (!strcmp (name, "AcConstrainedImplicitPoint"))
++          _obj->nodes[rcount1].kind = 2;
++        else if (!strcmp (name, "AcConstrainedBoundedLine"))
++          _obj->nodes[rcount1].kind = 3;
++        free (name);
++        if (!_obj->nodes[rcount1].kind) return DWG_ERR_NOTYETSUPPORTED;
++      }
++      SUB_FIELD_BLd (nodes[rcount1], nodeid, 90);
++      SUB_FIELD_RC (nodes[rcount1], status, 70);
++      SUB_FIELD_BL (nodes[rcount1], num_connections, 90);
++      DECODER {
++        if (_obj->nodes[rcount1].num_connections > _obj->num_nodes)
++          return DWG_ERR_VALUEOUTOFBOUNDS;
++      }
++      FIELD_VECTOR (nodes[rcount1].connections, BL, nodes[rcount1].num_connections, 90);
++      if (_obj->nodes[rcount1].kind == 1)
++        {
++          SUB_FIELD_BL (nodes[rcount1], ownerid, 90);
++          SUB_FIELD_B (nodes[rcount1], is_implied, 290);
++          SUB_FIELD_B (nodes[rcount1], is_active, 290);
++        }
++      else
++        {
++          SUB_FIELD_HANDLE (nodes[rcount1], geom_dep, 4, 330);
++          SUB_FIELD_BL (nodes[rcount1], geom_nodeid, 90);
++          if (_obj->nodes[rcount1].kind == 2)
++            {
++              SUB_FIELD_RC (nodes[rcount1], point_type, 280);
++              SUB_FIELD_BLd (nodes[rcount1], point_idx, 90);
++              SUB_FIELD_BLd (nodes[rcount1], curve_id, 90);
++            }
++          else
++            {
++              SUB_FIELD_3BD (nodes[rcount1], point, 10);
++              SUB_FIELD_3BD (nodes[rcount1], direction, 10);
++              SUB_FIELD_B (nodes[rcount1], is_ray, 290);
++              SUB_FIELD_3BD (nodes[rcount1], start_pt, 10);
++              SUB_FIELD_3BD (nodes[rcount1], end_pt, 11);
++            }
++        }
+       SET_PARENT_OBJ (nodes[rcount1]);
++#ifdef IS_DECODER
++      DECODER {
++        if (bit_position (dat) > constraint_data_end (obj)
++            || bit_position (str_dat) > constraint_data_end (obj) + obj->stringstream_size
++            || bit_position (hdl_dat) > obj->size * 8)
++          return DWG_ERR_VALUEOUTOFBOUNDS;
++      }
++#endif
+   END_REPEAT_BLOCK
+   END_REPEAT (nodes)
++#ifdef IS_DECODER
++  DECODER {
++    if (_obj->b1 || bit_position (dat) != constraint_data_end (obj)
++        || (obj->has_strings && bit_position (str_dat) != constraint_data_end (obj) + obj->stringstream_size)
++        || bit_position (hdl_dat) > obj->size * 8
++        || obj->size * 8 - bit_position (hdl_dat) >= 8)
++      return DWG_ERR_VALUEOUTOFBOUNDS;
++  }
++#endif
+   START_OBJECT_HANDLE_STREAM;
+ DWG_OBJECT_END
+ 
+--- a/src/decode2.c
++++ b/src/decode2.c
+@@ -78,6 +78,16 @@
+ #undef DWG_OBJECT
+ #undef DWG_OBJECT_END
+ 
++/* R2007 strings end before their 16/32-bit length and has-strings bit. */
++static size_t
++constraint_data_end (const Dwg_Object *obj)
++{
++  size_t suffix = obj->has_strings
++    ? 17 + (obj->stringstream_size > 0x7fff ? 16 : 0) + obj->stringstream_size
++    : 1;
++  return obj->bitsize >= suffix ? obj->bitsize - suffix : 0;
++}
++
+ #include "dec_macros.h"
+ 
+ #include "dwg2.spec"
+--- /dev/null
++++ b/bindings/javascript/embind/binding_constraints.cpp
+@@ -0,0 +1,75 @@
++// XDTrace: retain decoded R2007 constraint graphs for saved-geometry inspection.
++// GPL-3.0-or-later, same license as the pinned decoder. No constraint solver.
++#include <emscripten/bind.h>
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++#include "dwg.h"
++#include "bits.h"
++using emscripten::val;
++
++static std::string hex_handle (BITCODE_RLL handle) {
++  char text[32]; snprintf(text, sizeof(text), "%llX", (unsigned long long)handle);
++  return text;
++}
++static std::string ref_handle (BITCODE_H ref) {
++  return hex_handle(ref ? ref->absolute_ref : 0);
++}
++static val point (const BITCODE_3BD &p) {
++  val a=val::array(); a.call<void>("push",p.x); a.call<void>("push",p.y); a.call<void>("push",p.z); return a;
++}
++static val constraint_groups (uintptr_t ptr) {
++  Dwg_Data *dwg=reinterpret_cast<Dwg_Data*>(ptr);
++  val groups=val::array();
++  for (BITCODE_BL i=0; i<dwg->num_objects; i++) {
++    Dwg_Object &o=dwg->object[i];
++    if(o.fixedtype!=DWG_TYPE_ASSOC2DCONSTRAINTGROUP) continue;
++    const auto *g=o.tio.object->tio.ASSOC2DCONSTRAINTGROUP;
++    val record=val::object(), nodes=val::array(), actions=val::array(), plane=val::array();
++    record.set("handle",hex_handle(o.handle.value)); record.set("owner",ref_handle(o.tio.object->ownerhandle));
++    record.set("version",g->version); record.set("geometryStatus",g->geometry_status);
++    record.set("owningNetwork",ref_handle(g->owningnetwork)); record.set("actionBody",ref_handle(g->actionbody));
++    record.set("classVersion",g->class_version); record.set("actionIndex",g->action_index);
++    record.set("maxDependencyIndex",g->max_assoc_dep_index); record.set("maxNodeId",g->max_node_id);
++    for(int j=0;j<3;j++) plane.call<void>("push",point(g->workplane[j]));
++    record.set("workplane",plane);
++    for(BITCODE_BL j=0;j<g->num_actions;j++) {
++      val action=val::object(); auto *object=dwg_ref_object(dwg,g->actions[j]);
++      action.set("handle",ref_handle(g->actions[j]));
++      action.set("type",std::string(object && object->name ? object->name : ""));
++      actions.call<void>("push",action);
++    }
++    for(BITCODE_BL j=0;j<g->num_nodes;j++) {
++      const auto &n=g->nodes[j]; val node=val::object(), connections=val::array();
++      char *name=bit_convert_TU((BITCODE_TU)n.classname);
++      node.set("type",std::string(name ? name : "")); free(name);
++      node.set("id",n.nodeid); node.set("status",n.status);
++      for(BITCODE_BL k=0;k<n.num_connections;k++) connections.call<void>("push",n.connections[k]);
++      node.set("connections",connections);
++      if(n.kind==1) {
++        node.set("ownerId",n.ownerid); node.set("implied",bool(n.is_implied)); node.set("active",bool(n.is_active));
++      } else {
++        node.set("dependency",ref_handle(n.geom_dep)); node.set("geometryNodeId",n.geom_nodeid);
++        if(n.kind==2) {
++          node.set("pointType",n.point_type); node.set("pointIndex",n.point_idx); node.set("curveId",n.curve_id);
++        } else {
++          node.set("point",point(n.point)); node.set("direction",point(n.direction));
++          node.set("ray",bool(n.is_ray)); node.set("start",point(n.start_pt)); node.set("end",point(n.end_pt));
++        }
++      }
++      nodes.call<void>("push",node);
++    }
++    // Retain the complete native object payload in addition to typed nodes.
++    std::string raw;
++    for(size_t j=0;j<(o.num_unknown_bits+7)/8;j++) {
++      char b[3]; snprintf(b,sizeof(b),"%02x",(unsigned char)o.unknown_bits[j]); raw+=b;
++    }
++    record.set("rawBitCount",o.num_unknown_bits); record.set("rawHex",raw);
++    record.set("nodes",nodes); record.set("actions",actions);
++    groups.call<void>("push",record);
++  }
++  return groups;
++}
++EMSCRIPTEN_BINDINGS(xdtrace_constraints) {
++  emscripten::function("xdtrace_constraint_groups", &constraint_groups);
++}
