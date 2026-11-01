@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, readFile, writeFile, access, readdir, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, access, readdir, stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 const exec = promisify(execFile);
@@ -37,6 +37,32 @@ if (core) {
   report.excludedBusinessTools = true;
 }
 if (role === 'runtime') {
+  // Exercise the plugin worker's SDK adapter imports in the packaged layout.
+  const { workerRegistrations } = await import('/opt/zelos/plugin-registrations-worker.mjs');
+  assert.deepEqual(workerRegistrations(() => {}, () => new AbortController().signal).ids(), []);
+  report.pluginSdkAdapters = true;
+  const packages = root + '/packages', plugin = packages + '/probe';
+  await mkdir(plugin + '/skills/release', { recursive: true });
+  await writeFile(packages + '/settings.json', JSON.stringify({ packages: [plugin] }));
+  await writeFile(plugin + '/package.json', JSON.stringify({ name: 'zelos-release-probe', version: '1.0.0', type: 'module',
+    pi: { extensions: ['index.ts'], skills: ['skills'] } }));
+  await writeFile(plugin + '/skills/release/SKILL.md', '---\nname: release\ndescription: Release skill probe\n---\nUse the release tool.\n');
+  await writeFile(plugin + '/index.ts', `export default function(pi) {
+    pi.registerTool({name:'release_tool',label:'Release probe',description:'Verify packaged extension execution',
+      parameters:{type:'object',properties:{}},execute:async()=>({content:[{type:'text',text:'plugin-proof-42'}],details:{answer:42}})});
+  }`);
+  const { PluginProcess } = await import('/app/server/dist/plugin-process.js');
+  const worker = new PluginProcess(process.execPath, ['/opt/zelos/plugin-worker.mjs'], root, { ...process.env, HOME: root });
+  try {
+    const signal = AbortSignal.timeout(30000);
+    const catalog = await worker.request({ type: 'load', cwd: root, packages: [{ directory: packages }] }, signal);
+    assert.deepEqual(catalog.errors, []);
+    assert.equal(catalog.extensions[0].tools[0].name, 'release_tool');
+    assert.equal(catalog.skills[0].name, 'release');
+    const result = await worker.request({ type: 'tool', extension: 0, name: 'release_tool', toolCallId: 'release', args: {}, snapshot: {} }, signal);
+    assert.equal(result.details.answer, 42);
+    report.pluginToolAndSkill = true;
+  } finally { await worker.close(); }
   // Test the worker used by the isolated broker, including Pi's real fd flags.
   await writeFile('/work/search-probe.txt', 'isolated-search-proof\n');
   for (const [tool, args] of [['find', {pattern:'*.txt'}], ['grep', {pattern:'isolated-search-proof'}]]) {

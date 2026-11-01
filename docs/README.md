@@ -14,8 +14,9 @@
 - [插件工作区实施与验证](plugin-workspace-implementation-2026-10-31.md)：P0–P5 实现、驻留 Pi 会话处理、回归、界面和桌面交付证据。
 - [场景插件与按需运行环境](scenario-plugins.md)：静态场景贡献、按需激活、任务版本固定、运行环境缓存及离线导入。
 - [场景插件实施计划](scenario-plugin-plan.md)：Pi 公开接口复用核对和 S1–S5 验收要求。
-- [场景插件交付验收](scenario-plugin-verification-2026-11-01.md)：基础包减重、独立能力资源、完整离线包与本机回归证据。
+- [场景插件交付验收](scenario-plugin-verification-2026-11-01.md)：基础包减重、独立能力资源、本机回归及当时的完整离线合集验收记录。
 - [桌面能力资源优化](desktop-capability-optimization.md)：OCR/CAD 按需加载、资源裁剪、系统字体及最终安装包验收。
+- [基础包体积审计](package-size-audit-2026-11-01.md)：安装程序实际压缩归因、服务镜像分层及后续精简依据。
 - [开发与验收待办](TODO.md)：当前实现、验收和接入安排。
 - [运行配置与运维](operations.md)：开发启动、用户数据、发布与恢复。
 - [统一存储与目录精简方案](storage-layout-plan.md)：Claude Code 对照、本地与云端的资源布局、会话存储和迁移验收设计。

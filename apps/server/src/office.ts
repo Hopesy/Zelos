@@ -2,6 +2,7 @@ import { Injectable, BadRequestException } from "@nestjs/common";
 import { z } from "zod";
 import { Type } from "typebox";
 import type { Paragraph, Table } from 'docx';
+import {importBuiltinDependency} from './builtin-capabilities.mjs';
 import { requireDocumentTools } from './image-profile.js';
 
 const text = (max: number) => z.string().max(max);
@@ -156,7 +157,7 @@ export class OfficeService {
     return buffer;
   }
   private async word(data: z.infer<typeof word>) {
-    const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, Footer, PageNumber, AlignmentType } = await import('docx');
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, Footer, PageNumber, AlignmentType } = await importBuiltinDependency('documents','docx') as typeof import('docx');
     const children: (Paragraph | Table)[] = [
       new Paragraph({
         text: data.title,
@@ -286,7 +287,7 @@ export class OfficeService {
       data.sheets.some((sheet) => /^'|'$/.test(sheet.name))
     )
       throw new BadRequestException("工作表名称不能重复或以单引号开头/结尾");
-    const { default: ExcelJS } = await import('exceljs');
+    const { default: ExcelJS } = await importBuiltinDependency('documents','exceljs') as {default:typeof import('exceljs')};
     const book = new ExcelJS.Workbook();
     book.creator = "Zelos";
     book.title = data.title;
@@ -361,7 +362,7 @@ export class OfficeService {
     return Buffer.from(await book.xlsx.writeBuffer());
   }
   private async slides(data: z.infer<typeof presentation>) {
-    const { default: pptxgen } = await import('pptxgenjs');
+    const { default: pptxgen } = await importBuiltinDependency('documents','pptxgenjs') as {default:typeof import('pptxgenjs')};
     const Presentation = pptxgen as unknown as typeof pptxgen.default;
     const deck = new Presentation();
     deck.layout = "LAYOUT_WIDE";

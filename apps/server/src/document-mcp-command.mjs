@@ -22,7 +22,8 @@ export function resolveDocumentMcp(connection, cwd, runtime) {
     const platforms = { 'win32-x64': 'win32-x64-msvc', 'linux-x64': 'linux-x64-gnu', 'linux-arm64': 'linux-arm64-gnu', 'darwin-x64': 'darwin-x64', 'darwin-arm64': 'darwin-arm64' };
     const platform = platforms[`${process.platform}-${process.arch}`];
     if (!platform) throw Error('当前平台暂不支持 PDF 连接器');
-    const pdfRequire = createRequire(require.resolve('@sylphx/anymd/package.json'));
+    const runtimeRequire=runtime?createRequire(join(runtime,'package.json')):require;
+    const pdfRequire = createRequire(runtimeRequire.resolve('@sylphx/anymd/package.json'));
     command = pdfRequire.resolve(`@sylphx/anymd-${platform}/anymd${windows ? '.exe' : ''}`);
     args = [`--allow-dir=${root}`];
   } else {

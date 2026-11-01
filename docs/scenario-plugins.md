@@ -2,6 +2,8 @@
 
 日期：2026-11-01。本轮面向桌面端，Pi 固定为 1.4.0，pi-code 为 1.5.2。
 
+当前交付采用精简基础程序与独立插件，场景、Skill、MCP 和业务运行环境按需加载。离线准备围绕单个插件及其依赖展开；完整工具镜像和全能力离线合集退出当前交付目标。日常开发使用源码与本机进程，基础安装器按明确发布需要构建。
+
 ## 使用方式
 
 基础桌面端保留轻量场景目录。选择图纸场景、显式选择业务 Skill 或发送 `/skill:技能名` 后，宿主才把相应内置业务 Skill 加入本轮 Pi 资源。普通会话省去这两项业务 Skill 的文件同步和模型目录开销。已启用的项目、账号 Skill 沿用 Pi 的资源发现规则。
@@ -42,22 +44,27 @@
 
 缓存位于 Zelos 数据目录的 `cache/capabilities`：`objects` 保存内容寻址对象，`runtimes` 保存已校验展开目录，`prepared` 保存准备记录。下载和导入使用临时文件与原子发布；共享准备按订阅者计数取消，最后一个调用退出时停止。跨进程文件锁支持取消等待。同一资源四路调用共用一次下载和展开；缓存损坏会重新校验修复。平台、大小、路径穿越、Windows 特殊路径、逐文件哈希及源码索引均进行核对。
 
-## 构建与验收
+## 本机回归与按需发布
+
+日常插件回归使用源码和独立本机测试目录：
 
 ```powershell
 pnpm install --frozen-lockfile
 pnpm run verify:pi
 pnpm run test:scenarios
 pnpm run test:pi
+```
+
+明确发布基础程序或进行安装验收时，再执行：
+
+```powershell
 pnpm run desktop:dist
 pnpm run desktop:verify
 pnpm run desktop:verify-capabilities
-pnpm run desktop:offline
-pnpm run desktop:verify-offline
 ```
 
-基础安装包携带轻量场景、Skill 及 OCR/CAD 版本引用，独立资源通过首次调用准备。OCR 保留中英文语言模型与 LSTM 引擎；CAD 继续通过 Pi MCP 调用 DWG MCP 的 UTF-8 worker。通用文档工具和 PDF 连接器随基础包交付。完整离线 ZIP 同时包含基础安装器、三类能力包、标准 Pi 业务包和导入说明。打包检查核对能力包哈希、技能/宿主引用、源码索引和安装器实际文件，并拒绝 OCR/CAD 重型依赖、旧转换器、完整 PingFang 字体及已替代图片进入基础包。实现与验收见 [桌面能力资源优化](desktop-capability-optimization.md)。
+基础安装包携带轻量场景、Skill 及 OCR/CAD 版本引用，独立资源通过首次调用准备。OCR 保留中英文语言模型与 LSTM 引擎；CAD 继续通过 Pi MCP 调用 DWG MCP 的 UTF-8 worker。通用文档工具和 PDF 连接器随基础包交付。插件及能力资源分别通过固定引用与清单分发；离线导入选择所需插件和依赖。打包检查核对能力包哈希、技能/宿主引用、源码索引和安装器实际文件，并拒绝 OCR/CAD 重型依赖、旧转换器、完整 PingFang 字体及已替代图片进入基础包。实现与历史交付验收见 [桌面能力资源优化](desktop-capability-optimization.md)。
 
-本机集成使用真实 Pi 会话、账号 API、插件 worker、DeviceExecution 与 LocalExecutor，实际写出 Skill 结果文件。后端测试使用独立临时目录和本地协议服务。真实图纸精度与四路长任务业务验收沿用项目 TODO，需在最终包上另行记录。
+本机集成使用真实 Pi 会话、账号 API、插件 worker、DeviceExecution 与 LocalExecutor，实际写出 Skill 结果文件。后端测试使用独立临时目录和本地协议服务。真实图纸精度与四路长任务业务验收沿用项目 TODO，记录源码、Pi、插件及能力资源版本；安装发布验收按实际基础程序和插件产物另行记录。
 
 本轮交付尺寸、文件校验及各组回归结果见 [2026-11-01 验收记录](scenario-plugin-verification-2026-11-01.md)。界面夹具 `apps/web/tests/capability-ui.html` 使用实际 Vue 组件，覆盖导入期间切换页面、完成刷新、取消和失败重试。

@@ -30,6 +30,9 @@ export class LocalDocuments {
     let temporary: string | undefined;
     try {
       const ocrRuntime=tool==='ocr_file'?await prepareBuiltinCapability('ocr',{signal,progress,cache:capabilityCache(this.stateDir)}):undefined;
+      const needsDocuments=tool!=='inspect_office'&&(tool!=='ocr_file'||/\.pdf$/i.test(source?.name||''))&&
+        (!['read_file','search_file'].includes(tool)||/\.(pdf|docx|xlsx|pptx)$/i.test(source?.name||''));
+      const builtinRuntimes=needsDocuments?{documents:await prepareBuiltinCapability('documents',{signal,progress,cache:capabilityCache(this.stateDir)})}:{};
       let path: string | undefined;
       if (source) {
         const parent = join(this.stateDir, "document-inputs"); await mkdir(parent, { recursive: true });
@@ -40,7 +43,7 @@ export class LocalDocuments {
       signal.throwIfAborted();
       const result: any = await new Promise((resolve, reject) => {
         const worker = new Worker(new URL("./document-worker.mjs", import.meta.url), {
-          workerData: { tool, args, path, name: source?.name, ocrRuntime }, execArgv: [],
+          workerData: { tool, args, path, name: source?.name, ocrRuntime,builtinRuntimes }, execArgv: [],
           resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32 },
         });
         let finished = false;

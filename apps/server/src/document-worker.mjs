@@ -2,8 +2,8 @@
 // thread in the same application, not a separately deployed service.
 import { parentPort, workerData } from "node:worker_threads";
 import { readFile } from "./guarded-fs.mjs";
-import { createRequire } from "node:module";
 import { dirname, join, posix } from "node:path";
+import {builtinCapabilityRequire,importBuiltinDependency} from './builtin-capabilities.mjs';
 
 const MAX_TEXT = 200000;
 const MAX_EXPANDED = 40 * 1024 * 1024;
@@ -179,8 +179,8 @@ async function pdf(buffer) {
   );
   if (!buffer.subarray(0, 1024).includes(Buffer.from("%PDF-")))
     throw new Error("不是有效的 PDF 文件");
-  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const require = createRequire(import.meta.url);
+  const { getDocument } = await importBuiltinDependency('documents','pdfjs-dist/legacy/build/pdf.mjs');
+  const require = await builtinCapabilityRequire('documents');
   const loading = getDocument({
     data: new Uint8Array(buffer),
     isEvalSupported: false,
@@ -244,7 +244,7 @@ async function pdf(buffer) {
 
 async function docx(buffer) {
   await inspectOffice(buffer, "word/document.xml");
-  const { default: mammoth } = await import("mammoth");
+  const { default: mammoth } = await importBuiltinDependency('documents','mammoth');
   const result = await mammoth.extractRawText(
     { buffer },
     { externalFileAccess: false },
@@ -272,7 +272,7 @@ function cellText(value) {
 }
 async function xlsx(buffer) {
   await inspectOffice(buffer, "xl/workbook.xml");
-  const { default: ExcelJS } = await import("exceljs");
+  const { default: ExcelJS } = await importBuiltinDependency('documents','exceljs');
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(buffer, {
     ignoreNodes: ["drawing", "picture", "extLst"],

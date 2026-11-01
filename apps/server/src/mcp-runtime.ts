@@ -217,8 +217,9 @@ export class McpRuntime {
       if (operation.action === 'catalog' && !session) return { connected: false };
       if (session && session.signature !== signature)
         throw Error("MCP 会话配置已变化，请开始新的执行");
-      const documentRuntime = !session && !input.container && connection.transport === 'stdio' && connection.command === 'zelos-document-mcp' && connection.args?.[0] === 'cad'
-        ? await prepareBuiltinCapability('cad',{signal,cache:capabilityCache(input.stateDir),progress:(value:any)=>update?.(preparationUpdate(value))}) : undefined;
+      const documentKind=connection.transport==='stdio'&&connection.command==='zelos-document-mcp'?connection.args?.[0]:undefined;
+      const documentRuntime = !session && !input.container && ['cad','pdf'].includes(documentKind || '')
+        ? await prepareBuiltinCapability(documentKind==='cad'?'cad':'pdf-connector',{signal,cache:capabilityCache(input.stateDir),progress:(value:any)=>update?.(preparationUpdate(value))}) : undefined;
       signal?.throwIfAborted();
       session ||= await this.create(key, signature, input);
       const active = session,

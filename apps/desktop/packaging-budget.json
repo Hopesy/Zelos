@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "maxPayloadMiB": 800,
-  "maxPayloadFiles": 33000,
+  "maxPayloadMiB": 700,
+  "maxPayloadFiles": 30000,
   "maxInstallerMiB": 200,
-  "maxServiceDependenciesMiB": 330
+  "maxServiceDependenciesMiB": 220
 }

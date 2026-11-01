@@ -6,11 +6,13 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { recordDesktopPackage } from './desktop-package.mjs';
+import {requireBuildSpace} from './build-scratch.mjs';
 
 const require = createRequire(new URL('../apps/desktop/package.json', import.meta.url));
 const { build, Platform, Arch } = require('electron-builder');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temporaryRoot = await realpath(tmpdir());
+await requireBuildSpace(temporaryRoot,3*1024**3);
 const directory = await mkdtemp(join(temporaryRoot, 'zelos-installer-'));
 const unpacked = join(root, 'release/win-unpacked');
 // The standalone extractor supports Unicode/deep paths for 7z as well as ZIP.

@@ -12,7 +12,8 @@ export const help = `Zelos CLI — 在本机项目中运行 Agent
       zelos configure --sync
       zelos configure --server <服务地址> | --show
       zelos login --email <邮箱> --password-stdin
-      zelos storage inspect | migrate | backup | gc [--home <目录>] [--dry-run]
+      zelos storage inspect | prepare | migrate | backup | gc [--home <目录>] [--dry-run]
+      zelos storage prepare --from <能力清单.capability.json> [--home <目录>]
 
   -C, --cwd <目录>                 工作目录（默认当前目录）
   --skill <目录或 SKILL.md>        加载现有技能，可重复

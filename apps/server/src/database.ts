@@ -7,6 +7,7 @@ import {
 import { Pool, type PoolClient } from "pg";
 import lockfile from "proper-lockfile";
 import type { PGlite } from "@electric-sql/pglite";
+import {importBuiltinDependency} from './builtin-capabilities.mjs';
 import { resolve } from "node:path";
 import { Config } from "./config.js";
 import { extensionsSchema } from "./extensions-schema.js";
@@ -209,7 +210,7 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
       } else if (storage.unified(this.config.dataDir)) {
         this.local = await localDatabase(this.config.dataDir, process.env.ZELOS_LOCAL_SCHEMA || 'public') as unknown as LocalSql;
       } else {
-        const { PGlite } = await import('@electric-sql/pglite');
+        const { PGlite } = await importBuiltinDependency('legacy-storage','@electric-sql/pglite') as typeof import('@electric-sql/pglite');
         this.local = new PGlite(storage.servicePath(this.config.dataDir, 'postgres'));
       }
       const guard=await this.one("SELECT to_regclass('harness_schema') AS name");

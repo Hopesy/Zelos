@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 
 import { existsSync } from "node:fs";
+import {importBuiltinDependency} from './builtin-capabilities.mjs';
 import { requireDocumentTools } from './image-profile.js';
 @Injectable()
 export class PdfService {
@@ -15,7 +16,7 @@ export class PdfService {
     ].find((path) => path && existsSync(path));
     if (!font)
       throw new BadRequestException("PDF 中文字体未安装，请配置 PDF_FONT_PATH");
-    const { default: PDFDocument } = await import('pdfkit');
+    const { default: PDFDocument } = await importBuiltinDependency('documents','pdfkit') as {default:typeof import('pdfkit')};
     const doc = new PDFDocument({
       size: "A4",
       margin: 54,

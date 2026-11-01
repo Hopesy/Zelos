@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import lockfile from 'proper-lockfile';
 import { send, receive } from './local-database-wire.mjs';
+import {createRequire} from 'node:module';
+import {prepareBuiltinCapability} from './builtin-capabilities.mjs';
+import {capabilityCache} from './capability-artifacts.mjs';
+const storage=createRequire(import.meta.url)('../storage-layout.cjs');
 
 async function connect(record, scope, recordPath) {
   const socket = createConnection(record.address);
@@ -54,6 +58,9 @@ export async function localDatabase(root, scope = 'public') {
     try { return await connect(record, scope, recordPath); } catch (error) { if (!['ENOENT', 'ECONNREFUSED', 'ECONNRESET'].includes(error.code)) throw error; }
   };
   const ready = await existing(); if (ready) return ready;
+  // Prepare before starting the broker's bounded readiness wait. A first-time
+  // legacy download can take longer than database startup itself.
+  if((storage.readLayout(root)?.version||0)<3)await prepareBuiltinCapability('legacy-storage',{cache:capabilityCache(root)});
   const unlock = await lockfile.lock(state, { lockfilePath: join(state, '.database-start.lock'), stale: 30000, retries: { retries: 100, minTimeout: 100, maxTimeout: 300, randomize: true } });
   try {
     const ready = await existing(); if (ready) return ready;

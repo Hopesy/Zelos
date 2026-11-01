@@ -1,5 +1,5 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { packageContainer } from './package-container.mjs';
 import { pruneContainer } from './prune-container.mjs';
 import { runtimeWorkerSources } from './verify-pi-runtime.mjs';
@@ -12,8 +12,12 @@ await packageContainer('app', profile, join(target, 'app/server'));
 await packageContainer('runtime', profile, join(target, 'opt/zelos'));
 for (const name of ['runner', 'command', 'preview-fetch', 'file-tools', 'browser', 'browser-proxy'])
   await cp(`packages/execution-runtime/${name}.mjs`, join(target, 'opt/zelos', name + '.mjs'));
-for (const source of await runtimeWorkerSources())
-  await cp(source, join(target, 'opt/zelos', source.split('/').at(-1)));
+for (const source of await runtimeWorkerSources()) {
+  // Workers keep source-relative imports, including the audited pi/ adapters.
+  const destination = join(target, 'opt/zelos', source.slice('apps/server/src/'.length));
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(source, destination);
+}
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 await writeFile(join(target, 'package.json'), JSON.stringify({ name: '@zelos/image', version }));
 const optimization = await pruneContainer(target);

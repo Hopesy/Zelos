@@ -1,10 +1,18 @@
 # Zelos 打包与分发方案
 
-服务端统一交付 `zelos-app`，A2A 与 Web/API 共用完整 Agent 引擎，隔离工具容器也复用此镜像。默认 core 提供 Node.js、Shell、Git、文件和 MCP 能力；可选 full 增加内置 CAD/PDF/Office/OCR/Python/浏览器工具。构建和验证见 [容器镜像与工具环境](container-profiles.md)。
+## 当前交付约定（2026-11-01）
 
-标准服务离线包入口为 `pnpm run deploy:offline:pack`，默认导出本地 `zelos-app:0.1.0`（core）、`postgres:17-bookworm` 和 `caddy:2-alpine`，生成 `release/zelos-app-offline-<版本>-<平台>-<时间>.zip` 及 `.sha256`。当前目标为 Windows Docker Desktop 的 Linux containers 模式，解压后根目录固定为 `runtime/`、`.env.example`、`install.cmd`、`README.md`；通过 `install.cmd` 安装与运维，镜像、校验文件和底层脚本归入 `runtime/`。包内也保留 Linux 启动脚本和内部 CA HTTPS 入口，支持 WebSocket 与流式响应，按实际镜像 ID 固定各角色；首次部署生成密钥和 CA，后续保留 `.env`、数据与证书卷。`up` 自动导出公开根证书供客户端信任。使用 `--app`、`--postgres`、`--caddy` 指定已构建的同平台镜像，`--output` 指定 `.zip` 或 `.tar.gz` 输出文件，两种格式都使用相同的包根目录结构。具体配置与升级步骤见 [离线部署](../deploy/offline/README.md)。
+- 基础程序提供界面、Pi Agent 核心、任务管理、插件加载及通用执行入口。场景、Skill、MCP 和业务运行环境通过插件声明，重型资源按需获取并复用固定版本缓存。
+- 插件、能力资源和基础程序分别分发、分别验证。离线使用按所需插件及其依赖导入；完整工具镜像、全能力安装包与完整离线合集退出当前交付目标。
+- 当前开发以源码、本机进程和独立测试目录为主。仅在明确发布或安装验收时构建基础程序，按插件变更准备所需资源，避免每轮回归积累安装副本与打包缓存。
+- 优先复用 Pi 公开包管理、资源加载、Skill、MCP 和扩展接口；Zelos 补充平台资源、下载校验、权限、任务版本固定及桌面呈现。合同见 [场景插件](scenario-plugins.md)。
+- 后续重点为插件资源托管、首次获取、版本兼容、更新与卸载、缓存复用和真实四路图纸长任务验收；独立服务及 A2A 按后续单独安排推进。
 
-记录日期：2026-10-23。本文记录发行形式、配置与资源组织、实施顺序及验收要求；开发状态统一跟踪在 [开发 TODO](TODO.md)。
+以下保留既有发行形式和历史验收记录，当前实施顺序与交付约定以本节和 [开发 TODO](TODO.md) 为准。
+
+2026-11-01 经用户单独安排，core 服务镜像已实测构建并完成容器验收：Docker Size **811.49 MiB**、压缩层合计 **192.99 MiB**；生产 PostgreSQL 初始化、HTTP 健康/Web/账号与路由、服务重启、Pi 插件与 Skill、基础工具及成果输出通过。统一镜像打包保留共享 worker 的 `pi/` 相对目录。可重复入口为 `node scripts/verify-core-image.mjs <本地core镜像>`，测试数据使用 tmpfs，容器和网络自动清理。完整数字与统计口径见 [体积审计](package-size-audit-2026-11-01.md)。
+
+既有容器部署使用 `zelos-app`、PostgreSQL 和 Caddy。`pnpm run deploy:offline:pack` 与 `pnpm run desktop:offline` 为单独调用的历史合集入口，供明确的特定交付任务使用。服务离线包目录与格式见 [离线部署](../deploy/offline/README.md)，镜像合同见 [容器镜像与工具环境](container-profiles.md)。
 
 ## 工作区与构建入口（2026-10-27）
 
@@ -28,13 +36,13 @@ Docker 通过 `scripts/package-container.mjs` 收集 pnpm 锁定的对应生产�
 
 ## 1. 发行方向
 
-CLI 的主要发行形式为独立 npm 包 `@zelos/cli`；桌面安装包继续附带 CLI，服务端继续通过 Docker 发布。桌面、CLI 与后端复用同一套 Agent 核心代码和配置规则，各发行形式按实际职责装配依赖。
+当前桌面交付采用基础程序与按需插件；CLI 的主要发行形式为独立 npm 包 `@zelos/cli`。桌面、CLI 与后端复用同一套 Agent 核心代码和配置规则，各发行形式按实际职责装配依赖。服务部署按后续单独安排开展。
 
 **2026-10-23 接入约定修正：Zelos CLI 是通用 Agent 执行器。XDTerminal / XDTrace 负责提供任务提示、已有 Skill、项目 MCP 配置、Python、Recad、符号库和字体；接入沿用业务项目现有环境。额外安装 Zelos 业务 Skill 包或 PDF/CAD/OCR 工具包不作为 CLI 接入前置条件。** CLI 保留模型会话、主子 Agent、文件读写与搜索、命令执行、图片输入、MCP 客户端、权限、hooks、状态恢复和结果协议。项目声明的外部工具由项目管理和启动。
 
 本机代码核对依据：XDTerminal 的 `drawing/api/skill_prompts.py` 从自身 Skill 读取提示词，`model_client.py` 将提示词、图片和 JSON 合同传入 Codex / Claude；XDTrace 的 `execution/recognition.ts` 将项目 Skill、Python、引擎和符号库快照路径写入任务，通过 stdin 交给 CLI，随后由 XDTrace 后端接续 Recad 核验。业务资源安装与维护均归属各自项目。
 
-当前优先交付可独立安装、配置和执行的 npm CLI，使用本机 Node.js 24+。XDTerminal、XDTrace 通过 CLI 使用各自已有的 Skill 和业务流程；真实图纸验收通过后，继续推进独立后端服务及 A2A 接入。
+npm CLI 使用本机 Node.js 24+，可独立安装、配置和执行。XDTerminal、XDTrace 通过 CLI 使用各自已有的 Skill 和业务流程；独立后端服务及 A2A 接入沿后续安排推进。
 
 | 发行形式 | 计划包含的内容 | 主要用途 |
 | --- | --- | --- |
@@ -53,9 +61,13 @@ CLI 保持命令式调用，使用 `exec`、`resume`、`status` 以及标准输�
 - 桌面已有 Electron + NSIS 安装包流程。配置在 [electron-builder.yml](../apps/desktop/electron-builder.yml)，根目录 `pnpm run desktop:dist` 负责准备运行环境、构建桌面程序和生成安装包。
 - 桌面构建缓存位于 `apps/desktop/.stage/`，发行产物位于 `release/`。现有构建会准备 Node、服务依赖、通用工具以及声明了运行环境的 Skill。
 - 桌面服务载荷复用生产裁剪规则：删除 `.d.ts/.d.mts/.d.cts`、源码映射、编译缓存和演示视频，保留运行时 TypeScript、原生模块、许可证与 SDK 文档。依赖复制及裁剪策略变化会使暂存缓存失效。`apps/desktop/.stage/pruning-report.json` 保存本轮裁剪统计。
-- Windows 完整安装器采用 7z/LZMA2 载荷，由内嵌的独立 7-Zip 引擎处理中文和长路径。`apps/desktop/packaging-budget.json` 限制安装器、安装内容、服务依赖与文件数量；构建记录清单时执行预算检查，并将按路径计算的真实体积写入 `desktop-package.json` 的 `footprint`。暂存目录中的硬链接共享单独记录。
+- Windows 基础安装器采用 7z/LZMA2 载荷，由内嵌的独立 7-Zip 引擎处理中文和长路径。`apps/desktop/packaging-budget.json` 限制安装器、安装内容、服务依赖与文件数量；构建记录清单时执行预算检查，并将按路径计算的真实体积写入 `desktop-package.json` 的 `footprint`。暂存目录中的硬链接共享单独记录。
 - CAD 读取统一为 DWG MCP；构建已移除 `zelos-cad` 和 .NET 发布步骤，打包校验会拒绝旧转换器、ACadSharp 及 coreclr/hostfxr/hostpolicy 运行库。Skill 转换和宿主原件核验复用 Pi MCP 公开 API，验收与已知解析问题见 [CAD 迁移记录](cad-mcp-migration.md)。
-- OCR 与 CAD 拆为独立能力包，桌面发行载荷只保留固定版本引用，首次调用复用下载、哈希校验、缓存与离线导入。`pnpm run desktop:offline` 生成含三类资源的完整交付，`pnpm run desktop:verify-offline` 核对安装器、宿主/Skill 引用和离线 ZIP；安装器预算收紧到 200 MiB。实现和最新体积见 [桌面能力资源优化](desktop-capability-optimization.md)。
+- OCR 与 CAD 拆为独立能力包，桌面发行载荷只保留固定版本引用，首次调用复用下载、哈希校验、缓存与离线导入。基础安装器预算为 200 MiB；独立能力资源按各自清单与 SHA256 验收。完整离线合集的既有验证归入历史交付记录。实现和已验收体积见 [桌面能力资源优化](desktop-capability-optimization.md)。
+- 2026-11-01 后续精简：文档处理 `documents`、PDF 连接器 `pdf-connector`、旧库兼容 `legacy-storage` 加入同一能力目录。桌面基础依赖直接从锁定工作区选择并复制，业务依赖分别生成能力包；包内校验拒绝重新夹带这些依赖。独立生成入口为 `node scripts/prepare-document-capabilities.mjs apps/server <输出目录> <能力名...>`，生成结果写入输出目录，源码运行目录保持原状。
+- 历史数据库的首次启动可先运行 `zelos storage prepare --from <清单.capability.json> --home <AgentHome>` 导入匹配的兼容能力，再启动桌面或运行 `storage migrate`。此入口可在后端启动前使用，复用相同缓存及固定哈希校验；已配置发布地址时也支持 `storage prepare --home <AgentHome>` 下载准备。
+- 构建空间门槛保留 8 GiB 用户空间，并为桌面准备、安装器及镜像入口分别预留工作预算。能力包串行生成，每个任务在 `finally` 中清理经过绝对路径及真实路径验证的临时目录；成功和失败均执行。`node scripts/verify-detached-runtime.mjs` 使用隔离临时目录验证基础闭包、Pi、文档与旧库能力，结束后删除全部验证副本，仅保存小型 JSON 证据。
+- 服务与执行镜像的最终阶段使用固定 Debian 基础，复制固定 Node 镜像中的 Node、npm 和许可文件，保留证书、Git、rg、fd 及执行合同；Yarn、Node 头文件和构建阶段内容留在构建层。容器实际发布验证按部署安排执行。
 - 2026-10-31 优化包 `0.1.0-67890d707295` 的安装器为 485.41 MiB，较同日原包减少 24.62%；安装内容为 1,194.51 MiB、31,325 个文件。分项统计、运行验证和本机升级记录见[桌面优化与安装验收](desktop-optimization-2026-10-31.md)。
 - 源码 CLI 入口为 [scripts/zelos.mjs](../scripts/zelos.mjs)，与桌面和独立包共用 [cli-entry.mjs](../apps/server/cli-entry.mjs)。桌面安装器登记用户 PATH 和安装描述文件，两个业务项目已支持发现正式安装；独立 ZIP 使用 `cli/runtime.ts` 装配任务执行上下文，按 `scripts/cli-dependencies.mjs` 的通用依赖清单和原锁文件打包。
 - 桌面与 CLI 已共用用户配置目录，并读取桌面当前账号的模型设置；实际接入与部署证据见 [2026-10-23 接入记录](cli-integrations-2026-10-23.md)。
@@ -88,7 +100,7 @@ npm 包的发布模板位于 `apps/cli/`，从共享执行核心构建。用户�
 
 Recad、数字化 Python 依赖、符号库和字体随数字化 Skill 管理。2026-11-01 已拆为独立能力资源包，使用 `zelos.skill-runtime.v2` 固定平台、架构、清单大小及 SHA256。基础桌面端携带轻量 Skill 和引用，按需准备运行环境；发布地址可通过 `ZELOS_CAPABILITY_BASE_URL` 配置，当前内部交付通过桌面扩展包页面离线导入。完整合同见 [场景插件与按需运行环境](scenario-plugins.md)。
 
-桌面构建由 `scripts/prepare-skill-capabilities.mjs` 生成 `release/capabilities/` 中的能力清单及 ZIP，并把数字化运行环境从基础安装器移出。逐文件哈希、源码索引与 Skill 引用共同进入打包核验。`pnpm run desktop:offline` 生成包含基础安装器、能力资源、标准 Pi 图纸插件及使用说明的完整离线 ZIP，`pnpm run desktop:verify-capabilities` 使用随包执行器导入并执行真实自检。最终尺寸和验证结果见 [交付验收](scenario-plugin-verification-2026-11-01.md)。
+现有桌面构建由 `scripts/prepare-skill-capabilities.mjs` 生成 `release/capabilities/` 中的能力清单及 ZIP，并把数字化运行环境从基础安装器移出。逐文件哈希、源码索引与 Skill 引用共同进入打包核验；`pnpm run desktop:verify-capabilities` 使用随包执行器导入并执行真实自检。后续进一步完善插件独立构建入口，使单项资源更新按其实际依赖准备。既有尺寸和验证结果见 [交付验收](scenario-plugin-verification-2026-11-01.md)。
 
 2026-10-23 全量 CLI 验收包为 496 MiB，解压后的清单文件合计约 1.22 GiB：数字化 Skill 私有环境与资源 572 MiB、服务依赖 456 MiB、Node/npm 100 MiB、通用本机工具 86 MiB、网页资源 34 MiB、其余核心文件 4 MiB。以上分项均为解压体积。该产物记录了直接复用完整后端的阶段性实现。轻量 CLI 已改用独立执行上下文、通用依赖白名单和项目资源加载，实际尺寸与验证结果记录在本节下方。
 
@@ -150,20 +162,20 @@ zelos configure --show
 
 ## 4. 统一版本和升级
 
-同一次发布统一记录 Zelos 版本、源码版本、Agent 核心及 Pi SDK 版本、CLI 协议版本和资源兼容信息。桌面、CLI、服务镜像与 Skill 包在发布清单中关联，运行时可查看实际版本。
+基础程序、插件和能力资源分别记录各自版本、源码版本、Pi SDK 版本及兼容信息，在清单中关联宿主与依赖要求，运行时可查看实际加载版本。旧任务沿已固定的插件 revision 和能力资源引用恢复。
 
-继续沿用现有安装包 SHA256、文件清单和镜像摘要核验机制，补充独立 CLI 与 Skill 资源包清单。每次发布保留可回退产物；涉及数据迁移时记录迁移版本和恢复方式。后续自动更新沿用该版本与校验机制。
+继续沿用 SHA256 和逐文件清单核验。按实际发布的基础程序、CLI、插件或能力资源保存版本及回退记录；涉及数据迁移时记录迁移版本和恢复方式。构建机的临时安装副本和展开目录在验收结束后清理，已发布产物按发布渠道管理。后续自动更新沿用版本与校验机制。
 
 ## 5. 实施顺序
 
-1. **桌面安装包附带 CLI。** 补齐命令入口、PATH 注册、业务项目发现逻辑和安装后的资源定位，重新生成 Windows 安装包。
-2. **独立 npm CLI。** 提取通用执行核心、初始化共享配置和必要执行工具，使用本机 Node；加载原项目资源完成调用、恢复、升级和卸载验收。
-3. **Zelos 自身场景的 Skill 分发。** 在现有 Skill 私有运行环境基础上补齐资源包安装、离线导入、兼容检查、版本选择和升级机制，作为独立交付事项推进。
-4. **统一发布流程。** 将桌面、CLI、服务镜像及 Skill 资源包纳入统一发布清单、构建核验和回退记录。
+1. **插件与能力资源独立准备。** 完善单项构建和发布入口，按插件声明与固定依赖生成资源，继续复用 Pi 包管理和资源加载。
+2. **按需分发与生命周期。** 配置 HTTPS 托管，补充首次获取、版本兼容、升级与卸载、失败恢复、缓存复用及单插件离线导入验收。
+3. **本机真实任务验收。** 在独立数据目录运行四路图纸长任务，记录任务推进、识别质量、恢复、成本与延迟及实际版本。
+4. **按发布需要交付基础程序。** 基础桌面和 npm CLI 分别构建、核验；关联实际插件与资源清单，按更新范围保存回退记录。
 
-具体待办及完成状态统一维护在 [开发 TODO](TODO.md#2026-10-23-打包与分发)。
+具体待办及完成状态统一维护在 [开发 TODO](TODO.md)。
 
-构建和验收命令：
+下列命令按明确的基础程序或 CLI 发布需要执行；日常插件回归入口见 [场景插件](scenario-plugins.md)：
 
 ```powershell
 pnpm run desktop:dist

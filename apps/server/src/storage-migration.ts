@@ -4,7 +4,9 @@ import { createReadStream } from 'node:fs';
 import { resolve, join, relative, dirname, basename, isAbsolute } from 'node:path';
 import { createHash, randomUUID, createDecipheriv } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
+import {importBuiltinDependency} from './builtin-capabilities.mjs';
+import {capabilityCache} from './capability-artifacts.mjs';
 import { Pool } from 'pg';
 import lockfile from 'proper-lockfile';
 import { databaseSchema, type Sql } from './database.js';
@@ -287,6 +289,7 @@ export async function migrateStorage(root:string,options:{dryRun?:boolean;onProg
   if(await exists(join(cliRoot,'sessions')))for(const id of await readdir(join(cliRoot,'sessions')))if(/^[a-f0-9-]{36}$/.test(id)&&await exists(join(cliRoot,'sessions',id,'session.json')))sessions.push({id,path:join(cliRoot,'sessions',id)});
   if(options.dryRun)return{status:'planned',sourceData,cliSessions:sessions.length,backup:'Sibling directory retained at cutover',...await inspectStorage(root)};
   if(process.env.DATABASE_URL)throw Error('云端迁移请使用 storage migrate --cloud；先完成服务停写与数据库快照');
+  const {PGlite}=await importBuiltinDependency('legacy-storage','@electric-sql/pglite',{cache:capabilityCache(root)}) as typeof import('@electric-sql/pglite');
   const release:((()=>Promise<void>))[]=[];
   const id=new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8),stage=join(dirname(root),'.'+basename(root)+'-migration-'+id),backup=join(dirname(root),basename(root)+'-backup-'+id);
   const report:any={version:2,startedAt:new Date().toISOString(),root,backup,stage,instances:[],status:'preparing'};

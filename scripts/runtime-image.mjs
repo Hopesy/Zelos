@@ -35,7 +35,7 @@ export async function runtimeSourceHash(profile = 'core') {
   const drawingSkill = new URL('../skills/terminal-strip/', import.meta.url);
   hash.update('terminal-requirements\0');
   hash.update(source(await readFile(new URL('requirements.txt', drawingSkill))));
-  for (const file of ['deploy/Dockerfile', 'scripts/package-image.mjs', 'scripts/verify-pi-runtime.mjs', 'scripts/cli-dependencies.mjs', 'scripts/package-container.mjs', 'scripts/prune-container.mjs', 'scripts/prepare-linux-tools.mjs', 'scripts/prepare-document-mcp.mjs', 'scripts/prepare-cad-windows.mjs', 'apps/server/src/document-mcp-command.mjs', 'apps/server/src/cad-mcp.mjs']) {
+  for (const file of ['deploy/Dockerfile', 'scripts/package-image.mjs', 'scripts/verify-pi-runtime.mjs', 'scripts/cli-dependencies.mjs', 'scripts/package-container.mjs', 'scripts/prune-container.mjs', 'scripts/runtime-pruning-policy.mjs', 'scripts/prepare-linux-tools.mjs', 'scripts/prepare-document-mcp.mjs', 'scripts/prepare-cad-windows.mjs', 'apps/server/src/document-mcp-command.mjs', 'apps/server/src/cad-mcp.mjs']) {
     hash.update(file + '\0'); hash.update(source(await readFile(new URL('../' + file, import.meta.url))));
   }
   for(const file of compatibility.workerSources){hash.update(file+'\0');hash.update(source(await readFile(new URL('../'+file,import.meta.url))));}

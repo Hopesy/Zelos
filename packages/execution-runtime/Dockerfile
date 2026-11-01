@@ -1,4 +1,6 @@
 ARG NODE_IMAGE=node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205
+ARG DEBIAN_IMAGE=debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3
+FROM ${NODE_IMAGE} AS node-runtime
 FROM ${NODE_IMAGE} AS runtime-deps
 RUN npm install --global pnpm@11.25.0
 WORKDIR /build
@@ -8,7 +10,7 @@ COPY apps/server/package.json apps/server/package.json
 COPY apps/desktop/package.json apps/desktop/package.json
 COPY apps/cli/package.json apps/cli/package.json
 COPY packages/execution-runtime/ packages/execution-runtime/
-COPY scripts/cli-dependencies.mjs scripts/package-container.mjs scripts/prune-container.mjs scripts/
+COPY scripts/cli-dependencies.mjs scripts/package-container.mjs scripts/prune-container.mjs scripts/runtime-pruning-policy.mjs scripts/
 RUN --mount=type=cache,id=zelos-pnpm,target=/pnpm/store pnpm install --store-dir /pnpm/store --frozen-lockfile --filter zelos --filter @zelos/execution-runtime --ignore-scripts
 FROM runtime-deps AS core-deps
 RUN node scripts/package-container.mjs runtime core /out/runtime
@@ -19,10 +21,18 @@ FROM ${NODE_IMAGE} AS search-tools
 COPY scripts/prepare-linux-tools.mjs /tmp/prepare-linux-tools.mjs
 RUN node /tmp/prepare-linux-tools.mjs /out
 
-FROM ${NODE_IMAGE} AS base
+FROM ${DEBIAN_IMAGE} AS base
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+COPY --from=node-runtime /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
 ENV DEBIAN_FRONTEND=noninteractive HOME=/tmp LANG=C.UTF-8
 ARG DEBIAN_MIRROR=deb.debian.org
-RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::Retries=3 update && apt-get install -y --no-install-recommends ca-certificates git ripgrep && rm -rf /var/lib/apt/lists/*
+RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::Retries=3 update && apt-get install -y --no-install-recommends ca-certificates libatomic1 libstdc++6 git ripgrep && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1000 node && useradd --uid 1000 --gid node --shell /bin/bash --create-home node \
+    && ln -s /usr/local/bin/node /usr/local/bin/nodejs \
+    && ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && node --version && npm --version
 COPY --from=search-tools /out/fd /usr/local/bin/fd
 COPY --from=search-tools /out/licenses/ /usr/local/share/licenses/fd/
 WORKDIR /opt/zelos

@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { createCanvas } from '@napi-rs/canvas';
-const require = createRequire(import.meta.url);
+import {builtinCapabilityRequire,importBuiltinDependency} from '../builtin-capabilities.mjs';
 
 export async function renderPdf(path, requested = [1]) {
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { getDocument } = await importBuiltinDependency('documents','pdfjs-dist/legacy/build/pdf.mjs');
+  const require=await builtinCapabilityRequire('documents');
+  // PDF.js Path2D and the destination canvas must use the same native instance.
+  const {createCanvas}=require('@napi-rs/canvas');
   const loading = getDocument({ data: new Uint8Array(await readFile(path)), isEvalSupported: false, useSystemFonts: false, disableFontFace: true, verbosity: 0,
     standardFontDataUrl: join(dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts').replaceAll('\\', '/') + '/',
     cMapUrl: join(dirname(require.resolve('pdfjs-dist/package.json')), 'cmaps').replaceAll('\\', '/') + '/', cMapPacked: true,

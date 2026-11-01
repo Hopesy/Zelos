@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-const toolsDir = fileURLToPath(new URL('../../desktop/.stage/service/executor-tools', import.meta.url));
+const toolsDir = process.env.ZELOS_TEST_SEARCH_TOOLS || fileURLToPath(new URL('../../desktop/.stage/service/executor-tools', import.meta.url));
 const staged = await access(join(toolsDir, 'bin/fd.exe')).then(() => true, () => false);
 if (staged) process.env.PI_CODING_AGENT_DIR = toolsDir;
 process.env.PI_OFFLINE = '1';

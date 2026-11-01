@@ -7,7 +7,9 @@
 - 使用根 `package.json` 固定的 pnpm 版本，通过 `pnpm-workspace.yaml` 管理 `apps/*` 与 `packages/*`，主工作区统一使用根 `pnpm-lock.yaml`。从根目录执行 `pnpm install --frozen-lockfile` 和开发、构建、打包、部署命令；通过 `pnpm --filter @zelos/<包名>` 选择项目。技能私有运行环境按各自合同维护独立依赖锁。
 - 应用 Dockerfile、Compose、Caddy 与云端环境模板统一放在 `deploy/`；根目录保留 `.dockerignore` 和源码部署的 `.env.example`。Compose 命令统一携带 `--project-directory .`，保持根目录构建上下文、环境文件与项目名称；使用 `pnpm run deploy:source <Compose 参数>` 等入口。`packages/execution-runtime/` 和技能目录各自维护其运行环境 Dockerfile。
 - 桌面构建缓存位于 `apps/desktop/.stage/`，发行产物位于根目录 `release/`。
-- 服务离线包统一放在 `release/`，采用 `zelos-app-offline-<版本>-<容器平台>-<构建时间>.zip` 命名。当前目标为 Windows Docker Desktop 的 Linux containers 模式；包根目录固定为 `runtime/`、`.env.example`、`install.cmd`、`README.md`，镜像、Compose、校验文件及底层脚本归入 `runtime/`，由 `install.cmd` 提供安装与运维入口。
+- 当前交付路线为精简基础程序与独立插件。场景、Skill、MCP 和业务运行环境按插件声明及固定版本按需加载、获取与缓存；离线准备按单个插件及其依赖提供资源包。
+- 当前开发使用源码和本机测试。基础程序与插件按明确的发布或验收需要分别构建；完整工具镜像、全能力安装包和完整离线合集退出当前交付目标，后续优化聚焦插件的安装、更新、卸载、版本兼容与按需准备。
+- 既有服务容器及离线部署方式按后续单独部署安排使用，其目录与交付格式见 `docs/packaging.md` 和 `deploy/offline/README.md`。
 
 ## Pi SDK 复用优先
 

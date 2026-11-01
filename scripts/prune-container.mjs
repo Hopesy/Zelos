@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { lstat, readdir, readFile, link, rename, unlink } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import {runtimePruningReason} from './runtime-pruning-policy.mjs';
 
 /** Keep resolution paths/peer contexts intact; share only byte-identical files. */
 export async function pruneContainer(target) {
@@ -9,16 +10,20 @@ export async function pruneContainer(target) {
   if (!manifest.name?.startsWith('@zelos/')) throw Error('Expected a staged Zelos package');
   const stats = { removedFiles: 0, removedBytes: 0, linkedFiles: 0, sharedBytes: 0, retainedBytes: 0, retainedFiles: 0 };
   const candidates = new Map();
-  async function visit(directory) {
+  async function visit(directory,owner) {
+    if(/(?:^|[\\/])node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+$/.test(directory)){
+      const pkg=await readFile(join(directory,'package.json'),'utf8').then(JSON.parse).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+      owner=pkg?{pkg,directory}:undefined;
+    }
     for (const entry of (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
       const file = join(directory, entry.name), path = relative(target, file).replaceAll('\\', '/');
       if (entry.isSymbolicLink()) throw Error(`Unexpected link in staged dependency: ${path}`);
-      if (entry.isDirectory()) { await visit(file); continue; }
+      if (entry.isDirectory()) { await visit(file,owner); continue; }
       if (!entry.isFile()) throw Error(`Unexpected staged file: ${path}`);
       const info = await lstat(file);
       // .ts sources are intentionally retained: Pi extensions use jiti/tsx.
       // Preserve licenses and SDK docs that can be referenced at runtime.
-      const remove = /\.d\.(ts|mts|cts)$|\.map$|\.tsbuildinfo$/.test(entry.name) ||
+      const remove = runtimePruningReason(owner?.pkg,owner?relative(owner.directory,file):entry.name) ||
         /(^|\/)node_modules\/pi-web-access\/pi-web-fetch-demo\.mp4$/.test(path);
       if (remove) { await unlink(file); stats.removedFiles++; stats.removedBytes += info.size; continue; }
       stats.retainedBytes += info.size; stats.retainedFiles++;

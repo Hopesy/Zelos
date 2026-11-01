@@ -116,13 +116,13 @@ export async function recordDesktopPackage({ installerRequired = true, installer
   for (const file of config.files.filter(file => file !== 'package.json'))
     assert.ok(asar.extractFile(archive, join(...file.split('/'))).equals(await readFile(join(root, file))), `Stale or missing desktop resource: ${file}`);
   const payload = await inventory(unpacked);
-  assert.ok(!payload.some(file => /\/node_modules\/(?:@dmytro-prototypes\/dwg-mcp-server|tesseract\.js(?:-core)?|@tesseract\.js-data\/[^/]+)\//.test(file.path)), 'On-demand document tools found in the base package');
+  assert.ok(!payload.some(file => file.path.startsWith('resources/service/node_modules/')&&/\/node_modules\/(?:@dmytro-prototypes\/dwg-mcp-server|tesseract\.js(?:-core)?|@tesseract\.js-data\/[^/]+|@sylphx\/anymd(?:-[^/]+)?|@electric-sql\/pglite|pdfjs-dist|pdfkit|exceljs|docx|pptxgenjs|mammoth|ssf)\//.test(file.path)), 'On-demand dependencies found in the base package');
   const assetManifest=JSON.parse(await readFile(join(root,'apps/web/src/data/asset-provenance.json'),'utf8'));
   const obsoleteAssets=new Set(Object.values(assetManifest).filter(item=>item.optimizedFrom).map(item=>'resources/web/assets/'+item.optimizedFrom));
   assert.ok(!payload.some(file=>file.path.startsWith('resources/web/fonts/pingfang/')||obsoleteAssets.has(file.path)),'Obsolete frontend resources found in the package');
   const builtinCapabilities=JSON.parse(await readFile(join(unpacked,'resources/service/dist/builtin-capabilities.json'),'utf8'));
   assert.equal(builtinCapabilities.schema,1);
-  for(const name of ['cad','ocr']){
+  for(const name of ['cad','ocr','documents','pdf-connector','legacy-storage']){
     const reference=builtinCapabilities.capabilities[name],file=join(output,'capabilities',reference.manifest.sha256+'.capability.json');
     assert.equal(await sha256(file),reference.manifest.sha256);assert.equal((await stat(file)).size,reference.manifest.bytes);
     const manifest=JSON.parse(await readFile(file,'utf8')),archive=join(output,'capabilities',manifest.archive.sha256+'.zip');

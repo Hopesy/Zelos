@@ -1,5 +1,7 @@
 # Build with the repository root as context: docker build -f deploy/Dockerfile .
 ARG NODE_IMAGE=node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205
+ARG DEBIAN_IMAGE=debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3
+FROM ${NODE_IMAGE} AS node-runtime
 FROM ${NODE_IMAGE} AS workspace
 RUN npm install --global pnpm@11.25.0
 WORKDIR /build
@@ -32,12 +34,21 @@ FROM ${NODE_IMAGE} AS search-tools
 COPY scripts/prepare-linux-tools.mjs /tmp/prepare-linux-tools.mjs
 RUN node /tmp/prepare-linux-tools.mjs /out
 
-FROM ${NODE_IMAGE} AS base
+# Keep Node/npm and their notices; Yarn and headers stay in build stages.
+FROM ${DEBIAN_IMAGE} AS base
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+COPY --from=node-runtime /usr/local/LICENSE /usr/local/share/licenses/node/LICENSE
 LABEL io.zelos.harness-schema="1"
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3100 DATA_DIR=/app/data WEB_DIST=/app/web
 ENV DEBIAN_FRONTEND=noninteractive HOME=/tmp LANG=C.UTF-8
 ARG DEBIAN_MIRROR=deb.debian.org
-RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::Retries=3 update && apt-get install -y --no-install-recommends ca-certificates git ripgrep && rm -rf /var/lib/apt/lists/*
+RUN sed -i "s|deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::Retries=3 update && apt-get install -y --no-install-recommends ca-certificates libatomic1 libstdc++6 git ripgrep && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1000 node && useradd --uid 1000 --gid node --shell /bin/bash --create-home node \
+    && ln -s /usr/local/bin/node /usr/local/bin/nodejs \
+    && ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && node --version && npm --version
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=search-tools /out/fd /usr/local/bin/fd
 COPY --from=search-tools /out/licenses/ /usr/local/share/licenses/fd/

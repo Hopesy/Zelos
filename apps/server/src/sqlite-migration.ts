@@ -2,7 +2,9 @@ import { mkdir, readdir, readFile, rename, rm, realpath, lstat } from 'node:fs/p
 import { join, resolve, dirname, basename } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import lockfile from 'proper-lockfile';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
+import {importBuiltinDependency} from './builtin-capabilities.mjs';
+import {capabilityCache} from './capability-artifacts.mjs';
 import { storage, atomicFile } from './storage.js';
 import { copyVerified, migrateStorage } from './storage-migration.js';
 import { SqliteDatabase } from './sqlite-database.mjs';
@@ -24,6 +26,7 @@ export async function migrateSqliteStorage(root:string,options:{dryRun?:boolean;
   if(layout?.scope!=='local')throw Error('请选择 scope=local 的本地 AgentHome');
   if(layout.version===3)return {status:'current',root,layout};
   if(options.dryRun)return {status:'planned',root,from:'PGlite',to:'SQLite',backup:'完整原目录保留为同级备份',database:join(root,'state','state.sqlite')};
+  const {PGlite}=await importBuiltinDependency('legacy-storage','@electric-sql/pglite',{cache:capabilityCache(root)}) as typeof import('@electric-sql/pglite');
   const id=new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8);
   const stage=join(dirname(root),basename(root)+'-sqlite-stage-'+id),backup=join(dirname(root),basename(root)+'-backup-sqlite-'+id);
   const marker=join(root,'state','migration-active.json');

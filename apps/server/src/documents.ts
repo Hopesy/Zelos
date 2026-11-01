@@ -7,6 +7,7 @@ import { lstat, readFile } from "./guarded-fs.mjs";
 import { extname } from "node:path";
 import { Worker } from "node:worker_threads";
 import { requireDocumentTools } from './image-profile.js';
+import {prepareBuiltinCapability} from './builtin-capabilities.mjs';
 
 export interface DocumentContent {
   content: string;
@@ -46,6 +47,7 @@ export class DocumentsService {
   private cache = new Map<string, DocumentContent>();
   private pending = new Map<string, Promise<DocumentContent>>();
   private workers = new Set<Worker>();
+  private preparations = new Set<AbortController>();
 
   read(
     path: string,
@@ -135,13 +137,18 @@ export class DocumentsService {
         "暂不支持提取此格式。支持 PDF、DOCX、XLSX、PPTX 和 UTF-8 文本；旧版 DOC/XLS/PPT 请另存为新格式，其他文件可下载查看",
       );
     requireDocumentTools();
-    if (this.workers.size >= 2)
+    if (this.workers.size+this.preparations.size >= 2)
       throw new ServiceUnavailableException("文档正在处理中，请稍后重试");
+    const preparing=new AbortController();this.preparations.add(preparing);
+    let documentRuntime:string|null;
+    try{documentRuntime=await prepareBuiltinCapability('documents',{signal:preparing.signal});}
+    finally{this.preparations.delete(preparing);}
+    preparing.signal.throwIfAborted();
     return new Promise((resolve, reject) => {
       const worker = new Worker(
         new URL("./document-worker.mjs", import.meta.url),
         {
-          workerData: { path, format: ext.slice(1) },
+          workerData: { path, format: ext.slice(1),builtinRuntimes:{documents:documentRuntime} },
           execArgv: [],
           resourceLimits: {
             maxOldGenerationSizeMb: 192,
@@ -187,6 +194,7 @@ export class DocumentsService {
     });
   }
   async onApplicationShutdown() {
+    for(const preparation of this.preparations)preparation.abort();
     await Promise.all([...this.workers].map((worker) => worker.terminate()));
     this.cache.clear();
   }

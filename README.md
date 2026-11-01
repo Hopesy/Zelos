@@ -1,5 +1,7 @@
 # Zelos
 
+当前采用精简基础程序与独立插件的交付方式。场景、Skill、MCP 和业务运行环境按需加载，插件与资源按固定版本独立分发、校验和缓存；离线准备使用所需插件及其依赖包。开发使用源码和本机进程，基础程序按明确发布需要构建。当前安排见 [插件合同](docs/scenario-plugins.md) 和 [打包与分发](docs/packaging.md)。
+
 本地、CLI 和容器使用统一存储布局。已有目录可通过 `pnpm run storage:migrate --dry-run` 预检，再执行 `pnpm run storage:migrate`；迁移保留原始备份。目录说明、云端升级和恢复操作见 [统一存储布局](docs/storage-layout.md)。
 
 ## 项目目录
@@ -102,9 +104,11 @@ Pi 工具按当前权限、资源选择和执行环境提供，支持原生技�
 
 MCP 通用接入、文件配置和 PDF/CAD 连接器已实现，实际能力取决于配置、权限与执行环境。云端助手具备事项、跟进、事件订阅和浏览器接管；正式回调、目标网站登录及独立云主机仍需实际验收。不同供应商和具体业务连接器不能由一次协议测试一概认定可用。完整备份仍通过管理员命令使用，当前边界统一见 [开发 TODO](docs/TODO.md)。
 
-新增工具的配置、限制和隔离环境部署见 [工具与团队说明](apps/web/docs/EXTENSIONS.md)。`pnpm run image:build` 构建统一的 `zelos-app` 镜像，包含 Web、API/A2A、完整 Agent 引擎和 Node.js、Bash、Git、文件搜索执行环境。服务容器和隔离工具容器使用同一镜像。内置 Python、浏览器和文档转换可选择 `pnpm run image:build full`；详见 [镜像配置](docs/container-profiles.md)。桌面本机工具继续按原配置运行。
+新增业务能力优先通过插件声明 Skill、MCP 和运行环境，复用 Pi SDK 的资源加载与工具管线。桌面插件与独立能力包见 [场景插件合同](docs/scenario-plugins.md)；已有隔离环境配置见 [工具与团队说明](apps/web/docs/EXTENSIONS.md)。容器部署按后续单独安排开展。
 
-## 生产部署
+## 既有服务部署方式
+
+以下保留既有容器服务的部署操作，供单独部署任务使用。当前开发与交付以基础程序和按需插件为主，完整镜像与完整离线合集已退出当前工作计划。
 
 统一的 `zelos-app` 镜像包含网页、API/A2A、调度器、Pi 和隔离工具执行程序。PostgreSQL 是数据依赖；可以使用托管数据库，或通过 Compose 一并启动。
 
@@ -129,7 +133,7 @@ pnpm run deploy:offline:pack
 
 服务容器和工具执行容器共用包内的 `zelos-app`。可通过 `--app`、`--postgres`、`--caddy` 指定同平台的本地 core 应用、PostgreSQL 17 与 Caddy 2 镜像，通过 `--output release/自定义名称.zip` 指定输出文件；每次使用新的构建时间。也支持显式指定 `.tar.gz`。Windows 自带 tar 用于构建 ZIP，Linux 构建机另需 zip。
 
-当前 Windows Docker Desktop 交付包为 `release/zelos-app-offline-0.1.0-linux-amd64-20261030.zip`，已包含 Web 的“服务任务”分组；镜像 ID、SHA256 和验收证据见 [当前镜像交付](docs/container-profiles.md)。文件名中的 `linux-amd64` 表示容器平台。默认在 Docker Desktop 中显示为一个 `zelos` Compose 组，包含应用、数据库、HTTPS 入口及按需执行容器。
+2026-10-30 的 Windows Docker Desktop 验收包记录为 `release/zelos-app-offline-0.1.0-linux-amd64-20261030.zip`，包含 Web 的“服务任务”分组；当时的镜像 ID、SHA256 和验收证据见 [镜像交付记录](docs/container-profiles.md)。本机产物可按空间清理安排删除。文件名中的 `linux-amd64` 表示容器平台。该部署方式在 Docker Desktop 中显示为一个 `zelos` Compose 组，包含应用、数据库、HTTPS 入口及按需执行容器。
 
 生成后可从仓库根目录验证整个包，将下例中的文件名替换为实际产物：
 

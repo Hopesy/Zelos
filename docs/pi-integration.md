@@ -4,6 +4,8 @@
 
 ## 1. 职责与依赖方向
 
+2026-11-01 基础包精简核对：已检查 Pi 1.4.0 的 `DefaultPackageManager`、`DefaultResourceLoader`、`loadSkills` 和 MCP 公开入口。业务运行二进制的固定哈希归档、离线导入、平台匹配和宿主文档 worker 的 Node 依赖解析继续由既有能力资源适配提供。此次扩展 `documents`、`pdf-connector`、`legacy-storage`，复用原有准备、共享、取消、校验及缓存流程；Pi 的包管理、技能加载、会话和工具生命周期沿用现有 SDK 接口。
+
 Pi `AgentSession` 持续承担模型会话主循环、原生会话投影、工具调用管线、扩展生命周期、上下文压缩及原生重试。Zelos 将任务、权限、持久消息、执行环境和交付合同接入这些能力。
 
 ```mermaid

@@ -6,6 +6,27 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { pruneContainer } from '../../scripts/prune-container.mjs';
+import {copyInstalledDependencies} from '../../scripts/cli-dependencies.mjs';
+import {withBuildScratch} from '../../scripts/build-scratch.mjs';
+
+test('pinned Node packages retain runnable entries and notices while pruning development and browser files before copying',async()=>{
+  await withBuildScratch(tmpdir(),'zelos-pruning-policy-',async root=>{
+    const source=join(root,'source'),target=join(root,'target');await mkdir(source);await mkdir(target);
+    await writeFile(join(target,'package.json'),JSON.stringify({name:'@zelos/pruning-fixture'}));
+    const cases=[['pdfkit','0.20.2','.yarn/releases/yarn.cjs'],['exceljs','4.4.0','dist/exceljs.min.js'],['pi-web-access','0.36.0','banner.png']];
+    for(const [name,version,removed]of cases){
+      const directory=join(source,'node_modules',name);await mkdir(join(directory,removed,'..'),{recursive:true});
+      await writeFile(join(directory,'package.json'),JSON.stringify({name,version,main:'index.cjs'}));
+      await writeFile(join(directory,'index.cjs'),'module.exports = 42');await writeFile(join(directory,'LICENSE'),'retain license');await writeFile(join(directory,removed),'unused');
+    }
+    await copyInstalledDependencies(source,target,cases.map(([name])=>name));
+    const require=createRequire(join(target,'package.json'));
+    for(const [name,,removed]of cases){assert.equal(require(name),42);assert.equal(await readFile(join(target,'node_modules',name,'LICENSE'),'utf8'),'retain license');await assert.rejects(stat(join(target,'node_modules',name,removed)),{code:'ENOENT'});}
+    // An upstream version change requires a renewed review of path-based rules.
+    const next=join(target,'node_modules/exceljs');await writeFile(join(next,'package.json'),JSON.stringify({name:'exceljs',version:'5.0.0'}));await mkdir(join(next,'dist'),{recursive:true});await writeFile(join(next,'dist/entry.js'),'new entry');
+    await pruneContainer(target);assert.equal(await readFile(join(next,'dist/entry.js'),'utf8'),'new entry');
+  });
+});
 
 test('container dedup preserves distinct peer resolution, executable modes and runtime TS resources', async t => {
   const root = await mkdtemp(join(tmpdir(), 'zelos-prune-'));

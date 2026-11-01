@@ -5,13 +5,15 @@ import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import lockfile from 'proper-lockfile';
 import { send, receive } from './local-database-wire.mjs';
+import {importBuiltinDependency} from './builtin-capabilities.mjs';
+import {capabilityCache} from './capability-artifacts.mjs';
 const storage = createRequire(import.meta.url)('../storage-layout.cjs');
 const root = resolve(process.argv[2]), state = join(root, 'state');
 await mkdir(state, { recursive: true, mode: 0o700 });
 const release = await lockfile.lock(root, { lockfilePath: storage.servicePath(root, 'lock'), stale: 30000, update: 5000, retries: 0 });
 const sqlite = storage.readLayout(root)?.version >= 3;
 const database = sqlite ? new (await import('./sqlite-database.mjs')).SqliteDatabase(join(state,'state.sqlite'))
-  : new (await import('@electric-sql/pglite')).PGlite(storage.servicePath(root, 'postgres'));
+  : new (await importBuiltinDependency('legacy-storage','@electric-sql/pglite',{cache:capabilityCache(root)})).PGlite(storage.servicePath(root, 'postgres'));
 await database.waitReady;
 const digest = createHash('sha256').update(root).digest('hex').slice(0, 24);
 const address = process.platform === 'win32' ? '\\\\.\\pipe\\zelos-db-' + digest : join(state, 'database.sock');

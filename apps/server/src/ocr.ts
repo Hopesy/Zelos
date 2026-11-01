@@ -31,13 +31,17 @@ export class OcrService {
       throw new ServiceUnavailableException("已有 OCR 任务运行，请稍后重试");
     signal?.throwIfAborted();
     const preparing=new AbortController();this.preparations.add(preparing);
-    let runtime;
-    try { runtime=preparedRuntime===undefined ? await prepareBuiltinCapability('ocr',{signal:signal?AbortSignal.any([signal,preparing.signal]):preparing.signal}) : preparedRuntime; }
+    let runtime:string|null|undefined,documentRuntime:string|null|undefined;
+    try {
+      const options={signal:signal?AbortSignal.any([signal,preparing.signal]):preparing.signal};
+      runtime=preparedRuntime===undefined ? await prepareBuiltinCapability('ocr',options) : preparedRuntime;
+      if(/\.pdf$/i.test(name))documentRuntime=await prepareBuiltinCapability('documents',options);
+    }
     finally {this.preparations.delete(preparing);}
     signal?.throwIfAborted();preparing.signal.throwIfAborted();
     return new Promise((resolve, reject) => {
       const worker = new Worker(new URL("./ocr-worker.mjs", import.meta.url), {
-        workerData: { path, name, language, runtime },
+        workerData: { path, name, language, runtime,builtinRuntimes:{documents:documentRuntime} },
         execArgv: [],
         resourceLimits: {
           maxOldGenerationSizeMb: 256,

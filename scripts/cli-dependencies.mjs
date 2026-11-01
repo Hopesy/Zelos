@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
+import {runtimePruningReason} from './runtime-pruning-policy.mjs';
 
 // Runtime dependencies of the shared task engine, generic executor and MCP client.
 // Business parsers/renderers and MCP servers belong to the calling project.
@@ -57,7 +58,7 @@ export async function copyInstalledDependencies(source, target, dependencies, ex
     await mkdir(dirname(destination), { recursive: true });
     await cp(directory, destination, { recursive: true, dereference: true, filter: file => {
       const parts = relative(directory, file).split(/[\\/]/);
-      return !parts.some(p => ['node_modules', 'test', 'tests', '__tests__', 'examples', '.git'].includes(p)) && !file.endsWith('.map');
+      return !parts.some(p => ['node_modules', 'test', 'tests', '__tests__', 'examples', '.git'].includes(p)) && !runtimePruningReason(pkg,relative(directory,file));
     } });
     records.push({ name: pkg.name, version: pkg.version, path: path.replaceAll('\\', '/') });
     for (const dependency of Object.keys(pkg.dependencies || {})) await copy(dependency, directory, destination, dependency in (pkg.optionalDependencies || {}));

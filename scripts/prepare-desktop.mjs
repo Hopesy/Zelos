@@ -1,15 +1,16 @@
-import { cp, copyFile, mkdir, readFile, writeFile, rm, stat, rename } from 'node:fs/promises';
+import { cp, copyFile, mkdir, readFile, writeFile, rm, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { dirname, join, resolve, relative } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {verifyPi} from '../apps/server/scripts/verify-pi.mjs';
 import { prepareDesktopIcons } from './prepare-desktop-icons.mjs';
 import release from '../apps/server/release-runtime.cjs';
-import { pnpmCommand, npmCliPath } from './package-manager.mjs';
-import { copyInstalledDependencies } from './cli-dependencies.mjs';
-import { normalizeDeployment } from './normalize-deployment.mjs';
+import { npmCliPath } from './package-manager.mjs';
 import { pruneContainer as pruneRuntimePayload } from './prune-container.mjs';
+import {prepareDocumentCapabilities} from './prepare-document-capabilities.mjs';
+import {packageDesktopDependencies} from './package-desktop-service.mjs';
+import {requireBuildSpace,cleanBuildPath} from './build-scratch.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stage = join(root, 'apps/desktop', '.stage');
@@ -18,41 +19,27 @@ const runtime = join(stage, 'runtime');
 const assets = join(root, 'apps/desktop', 'assets');
 if (process.platform !== 'win32' || process.arch !== 'x64' || Number(process.versions.node.split('.')[0]) < 24)
   throw new Error('Use Windows x64 and Node >= 24 to prepare the desktop runtime.');
+await requireBuildSpace(stage,4*1024**3);
 await Promise.all([mkdir(service, { recursive: true }), mkdir(runtime, { recursive: true }), mkdir(assets, { recursive: true })]);
 // Only ever remove generated directories inside the known staging directory.
 async function clean(target) {
-  const path = resolve(target);
-  if (relative(stage, path).startsWith('..') || path === stage) throw new Error('Unsafe staging path');
-  await rm(path, { recursive: true, force: true });
+  await cleanBuildPath(stage,target);
 }
 const lock = await readFile(join(root, 'pnpm-lock.yaml'));
 const dependencyHash = createHash('sha256').update(lock).update(await readFile(join(root, 'pnpm-workspace.yaml'))).update(process.version);
 // Invalidate the pruned cache when the copy/pruning policy changes, so newly
 // retained resources can be restored from the installed dependency closure.
-for (const script of ['cli-dependencies.mjs', 'prune-container.mjs', 'prepare-desktop.mjs'])
+for (const script of ['cli-dependencies.mjs', 'prune-container.mjs', 'runtime-pruning-policy.mjs', 'prepare-document-capabilities.mjs', 'package-desktop-service.mjs', 'prepare-desktop.mjs'])
   dependencyHash.update(await readFile(join(root, 'scripts', script)));
 const hash = dependencyHash.digest('hex');
 let previous;
 try { previous = await readFile(join(stage, 'dependencies.sha256'), 'utf8'); } catch {}
 if (previous !== hash || !await stat(join(service, 'node_modules')).catch(() => false)) {
   await clean(service);
-  const [command, args] = pnpmCommand(['--filter', '@zelos/server', '--prod', 'deploy', service]);
-  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', windowsHide: true });
-  if (result.status !== 0) throw new Error('Failed to install production server dependencies');
-  // Windows installers contain ordinary files, with each pnpm dependency link
-  // resolved inside the verified deployment before creating the release image.
-  const flat = join(stage, 'service-dependencies');
-  await clean(flat);
-  await mkdir(flat, { recursive: true });
-  const manifest = JSON.parse(await readFile(join(service, 'package.json'), 'utf8'));
-  await copyInstalledDependencies(service, flat, Object.keys(manifest.dependencies));
-  await clean(join(service, 'node_modules'));
-  await rename(join(flat, 'node_modules'), join(service, 'node_modules'));
-  await clean(flat);
+  await packageDesktopDependencies(join(root,'apps/server'),service);
   await writeFile(join(stage, 'dependencies.sha256'), hash);
 }
 await clean(join(service, 'dist'));
-await normalizeDeployment(service);
 const buildIdentity = JSON.parse(await readFile(join(stage, 'build-info.json'), 'utf8'));
 const webIdentity = JSON.parse(await readFile(join(root, 'apps/web/dist/build-info.json'), 'utf8'));
 if (buildIdentity.buildId !== webIdentity.buildId) throw Error('Desktop and frontend build identities differ; run pnpm run build');
@@ -82,8 +69,6 @@ if (releaseFile) {
   await writeFile(join(service, 'release-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 } else await rm(join(service, 'release-manifest.json'), { force: true });
 await copyFile(process.execPath, join(runtime, 'node.exe'));
-const documentMcp = spawnSync(process.execPath, [join(root, 'scripts/prepare-document-mcp.mjs'), service], { stdio: 'inherit', windowsHide: true });
-if (documentMcp.status !== 0) throw Error('Failed to prepare document connectors');
 // Package installation must also work on computers without Node/npm installed.
 await clean(join(runtime,'node_modules','npm'));
 await cp(dirname(dirname(npmCliPath())),join(runtime,'node_modules','npm'),{recursive:true});
@@ -101,7 +86,7 @@ if (!await stat(join(runtime, 'LICENSE.txt')).catch(() => false) || previous !==
 }
 await prepareDesktopIcons();
 const pruning = await pruneRuntimePayload(service);
-await (await import('./prepare-document-capabilities.mjs')).prepareDocumentCapabilities(service,join(root,'release'));
+await prepareDocumentCapabilities(join(root,'apps/server'),join(root,'release'),undefined,{descriptorDirectory:join(service,'dist')});
 await writeFile(join(stage, 'pruning-report.json'), JSON.stringify({ createdAt: new Date().toISOString(), ...pruning }, null, 2) + '\n');
 console.log(`Desktop runtime pruning: ${pruning.removedFiles} files / ${(pruning.removedBytes / 1024 ** 2).toFixed(2)} MiB removed; identical files share staging storage.`);
 console.log(`Desktop staging prepared with ${process.version}. No source .env or user data is included.`);

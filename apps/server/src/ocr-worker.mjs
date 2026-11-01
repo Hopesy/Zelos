@@ -2,9 +2,8 @@ import { parentPort, workerData } from "node:worker_threads";
 import { readFile } from "./guarded-fs.mjs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { createCanvas } from "@napi-rs/canvas";
 import { imageSize } from "image-size";
-const require = createRequire(import.meta.url);
+import {builtinCapabilityRequire,importBuiltinDependency} from './builtin-capabilities.mjs';
 const ocrRequire = createRequire(workerData.runtime ? join(workerData.runtime,'package.json') : import.meta.url);
 const {createWorker}=ocrRequire('tesseract.js');
 let worker, loading;
@@ -28,7 +27,9 @@ try {
     warnings = ["OCR 可能误识别数字、表格或手写内容，请核对原文件。"];
   let totalPages = 1;
   if (workerData.name.toLowerCase().endsWith(".pdf")) {
-    const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const { getDocument } = await importBuiltinDependency('documents','pdfjs-dist/legacy/build/pdf.mjs');
+    const require=await builtinCapabilityRequire('documents');
+    const {createCanvas}=require('@napi-rs/canvas');
     loading = getDocument({
       data: new Uint8Array(buffer),
       isEvalSupported: false,
