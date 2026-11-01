@@ -20,6 +20,9 @@ backups/
 release/
 apps/desktop/.stage/
 apps/desktop/.qa/
+apps/server/.qa/
+apps/server/build-info.json
+apps/web/build-info.json
 logs/
 apps/web/.qa/
 **/__pycache__/
@@ -35,3 +38,4 @@ AGENTS.local.md
 .zelos/runtime/
 skills/**/cad_native/bin/
 skills/**/cad_native/obj/
+/scripts/.verify-offline-ui-20261030.mjs

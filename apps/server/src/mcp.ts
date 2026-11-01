@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import {
   BadRequestException,
   Body,
@@ -49,6 +50,7 @@ import {orderedMcpExposure,toolExposure} from './mcp-exposure.js';
 import {mcpRegistration} from './mcp-registration.js';
 import { documentConnectors, documentConnection } from './document-mcp.js';
 import { documentMcpCommand } from './document-mcp-command.mjs';
+import { coreImage } from './image-profile.js';
 import { saveDocumentImages } from './document-mcp-images.js';
 import { workspacePath } from './workspace.js';
 
@@ -147,7 +149,7 @@ export class McpService implements OnModuleDestroy {
         ? await this.devices.call(row.owner_id, { id, taskId: row.id, runId: 'mcp-auth', ...this.deviceScope(row.owner_id,row),
             tool: 'mcp_auth', authorized: true, deadline: Date.now() + row.timeout_ms + 15000,
             args: { name: row.name, serverId: row.id, version: row.version, connection, operation, timeoutMs: row.timeout_ms } }, combined)
-        : await this.runtime.request({ connection, operation, cloud: true, stateDir: join(this.config.dataDir, 'runtime', row.owner_id), timeoutMs: row.timeout_ms }, combined);
+        : await this.runtime.request({ connection, operation, cloud: true, stateDir: storage.userPath(this.config.dataDir,row.owner_id,'runtime'), timeoutMs: row.timeout_ms }, combined);
     } finally { this.active.delete(id); }
   }
   async login(owner: string, id: string, body: unknown, redirectUrl: string, signal?: AbortSignal) {
@@ -278,6 +280,9 @@ export class McpService implements OnModuleDestroy {
       }
       return;
     }
+    // Core deployments keep account/project MCP configuration intact.
+    // Built-in document connectors are installed only by the full distribution.
+    if (coreImage()) return;
     let pending = this.defaults.get(owner);
     if (!pending) {
       pending = this.db.transaction(async tx => {
@@ -470,7 +475,7 @@ export class McpService implements OnModuleDestroy {
       const connection=JSON.parse(this.config.decrypt(row.connection));row={...row,target:row.target==='auto'?(row.transport==='http'?'cloud':row.directory_target||current?.execution_target||'cloud'):row.target,registered_name:row.extension_task_id?row.name:undefined,exposure:connection.exposure||'deferred',description:connection.description,tool_exposure:orderedMcpExposure(row)};
       const catalog = taskId ? this.catalogs.get(this.catalogKey(owner, row, taskId)) : undefined;
       return catalog?.tools ? { ...row, catalog: catalog.tools, capabilities: catalog.capabilities } : row;
-    });
+    }).filter(row => !coreImage() || row.target !== 'cloud' || JSON.parse(this.config.decrypt(row.connection)).command !== documentMcpCommand);
   }
   async workspaceOverride(_owner:string,_id:string,_workspaceId:string,_body:unknown){
     throw new BadRequestException('连接器已按账号统一管理，请在插件中修改连接器');
@@ -585,10 +590,10 @@ export class McpService implements OnModuleDestroy {
         const taskBound = connection.command === documentMcpCommand;
         const scope=await this.db.one('SELECT parent_task_id,subtask_spec,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2',[context.id,owner]);
         if(scope?.subtask_spec?.workspace==='isolated' && row.workspace_id!==scope.workspace_id)throw Error('独立子任务不能使用其他目录的连接器');
-        const root=row.workspace_id||taskBound?taskWorkspaceRoot(this.config.dataDir,{...scope,id:context.id,owner_id:owner,workspace_id:row.workspace_id}):join(this.config.dataDir,'connectors',owner,row.id);await mkdir(root,{recursive:true});
+        const root=row.workspace_id||taskBound?taskWorkspaceRoot(this.config.dataDir,{...scope,id:context.id,owner_id:owner,workspace_id:row.workspace_id}):storage.userPath(this.config.dataDir,owner,'connectors',row.id);await mkdir(root,{recursive:true});
         const cwd=posix.resolve('/work',connection.cwd||'.');if(cwd!=='/work'&&!cwd.startsWith('/work/'))throw Error('云端 MCP 启动目录必须位于所选工作空间');
         const input=join(root,'input');await mkdir(input,{recursive:true});
-        container={image:process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0',mounts:[await this.workspaces.mount(root,'/work',false),await this.workspaces.mount(input,'/work/input',true)],cwd,namespace:this.namespace()};
+        container={image:process.env.SANDBOX_IMAGE||'zelos-app:0.1.0',mounts:[await this.workspaces.mount(root,'/work',false),await this.workspaces.mount(input,'/work/input',true)],cwd,namespace:this.namespace()};
       }
       const request = async (retry = false) =>
         row.target === "desktop"
@@ -623,7 +628,7 @@ export class McpService implements OnModuleDestroy {
               {
                 connection,
                 operation,
-                stateDir: join(this.config.dataDir, "runtime", owner),
+                stateDir: storage.userPath(this.config.dataDir,owner,'runtime'),
                 cloud: true,
                 container,
                 timeoutMs: row.timeout_ms,

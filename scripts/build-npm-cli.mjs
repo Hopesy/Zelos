@@ -43,6 +43,7 @@ assert.equal(result.status, 0, result.stderr);
 const [packed] = JSON.parse(result.stdout);
 const paths = packed.files.map(file => file.path);
 assert.ok(paths.includes('dist/cli/main.js'));
+for(const file of ['storage-layout.cjs','credential-store.cjs','dist/local-database.mjs','dist/local-database-worker.mjs','dist/local-database-wire.mjs','dist/cli/storage.js'])assert.ok(paths.includes(file),'Missing storage runtime: '+file);
 assert.ok(!paths.some(path => /(?:^|\/)(?:node_modules|builtin-skills|skill-runtimes|\.cache|\.env|\.encryption-key|settings\.json|desktop-session\.json|node\.exe)(?:\/|$)/.test(path)));
 const archive = join(output, packed.filename), sha256 = createHash('sha256').update(await readFile(archive)).digest('hex');
 const git = args => spawnSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true }).stdout?.trim();

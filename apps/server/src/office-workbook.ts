@@ -1,5 +1,5 @@
-import ExcelJS from 'exceljs';
-import SSF from 'ssf';
+import type ExcelJS from 'exceljs';
+import { requireDocumentTools } from './image-profile.js';
 import { z } from 'zod';
 import { inspectOffice } from './executor/office-inspect.mjs';
 
@@ -19,6 +19,8 @@ const rgb = (value?: Partial<ExcelJS.Color>) => value?.argb && /^[0-9a-f]{8}$/i.
 
 /** Bounded, read-only extraction. Formula results come from the saved workbook. */
 export async function readOfficeWorkbook(path: string): Promise<OfficeWorkbook> {
+  requireDocumentTools();
+  const [{ default: ExcelJS }, { default: SSF }] = await Promise.all([import('exceljs'), import('ssf')]);
   await inspectOffice(path, 'xlsx');
   const book = new ExcelJS.Workbook();
   await book.xlsx.readFile(path, { ignoreNodes:['drawing','picture','extLst'] });

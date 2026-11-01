@@ -1,7 +1,7 @@
+import { loadPiInternal } from './pi/compatibility.mjs';
 import { createHash } from 'node:crypto';
 import { lstat } from './guarded-fs.mjs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { minimatch } from 'minimatch';
 import { z } from 'zod';
 import { readSkillBytes, type SkillRoot } from './workspace-skill-reader.js';
@@ -9,8 +9,7 @@ import { workspacePath } from './workspace.js';
 import {harnessSettingsSchema,mergeHarnessSettings,type HarnessSettings} from './harness-settings.js';
 import { envSchema, permissionsSchema, hooksSchema, hookPolicySchema, emptyExecutionSettings, mergeExecutionSettings, validPermissionRule, type ExecutionSettings } from './workspace-execution-settings.js';
 
-const sdkDist = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-const { resolvePath } = await import(pathToFileURL(join(sdkDist, 'utils/paths.js')).href);
+const { resolvePath } = await loadPiInternal('resourcePaths');
 const entries = z.array(z.string().min(1).max(4096)).max(512).default([]);
 const schema = harnessSettingsSchema.partial().extend({ skills: entries, prompts: entries, mcp: entries }).strip();
 const posix = (path: string) => path.split(sep).join('/');

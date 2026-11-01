@@ -1,8 +1,8 @@
+import { loadPiInternal } from './pi/compatibility.mjs';
 import './executor/tool-runtime.js';
 import { createHash } from 'node:crypto';
 import { access, lstat, mkdir, open, readdir, realpath } from './guarded-fs.mjs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, relative, resolve, sep } from 'node:path';
 import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createLsToolDefinition, createFindToolDefinition, createGrepToolDefinition, defineTool, type ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { Check } from 'typebox/value';
 import { Type } from 'typebox';
@@ -13,9 +13,8 @@ import { readResultMetadata } from './tool-summary.js';
 import { managedExecution } from './managed-execution.mjs';
 import { isolatedFileTool } from './isolated-file-tools.mjs';
 
-const sdkDist = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-const { resolveToCwd } = await import(pathToFileURL(join(sdkDist, 'core/tools/path-utils.js')).href);
-const { detectSupportedImageMimeType } = await import(pathToFileURL(join(sdkDist, 'utils/mime.js')).href);
+const { resolveToCwd } = await loadPiInternal('toolPaths');
+const { detectSupportedImageMimeType } = await loadPiInternal('imageMime');
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const canonical = (path: string) => process.platform === 'win32' ? path.toLowerCase() : path;
 type Host = {

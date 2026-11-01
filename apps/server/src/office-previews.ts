@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import { BadRequestException, Controller, Get, Inject, Injectable, Param, Query, Req, Res, ServiceUnavailableException } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 import { createHash, randomUUID } from "node:crypto";
@@ -14,6 +15,7 @@ import { LocalOffice } from "./executor/office.js";
 import { SandboxService } from "./sandbox.js";
 import { officePage, officePreviewExtension, officePreviewError, renderOfficePage, type OfficePage } from "./office-preview-format.js";
 import { workbookSchema, type OfficeWorkbook } from './office-workbook.js';
+import { requireDocumentTools } from './image-profile.js';
 
 @Injectable()
 export class OfficePreviews {
@@ -23,13 +25,14 @@ export class OfficePreviews {
   private cache = new Map<string, { value: OfficePage; expires: number }>();
   private documentsCache = new Map<string, { value: Buffer | OfficeWorkbook; size:number; expires:number }>();
   constructor(@Inject(Config) config: Config, @Inject(FilesService) private files: FilesService, @Inject(ArtifactShares) private shares: ArtifactShares, @Inject(DeviceExecution) private devices: DeviceExecution, @Inject(SandboxService) private sandbox: SandboxService) {
-    const state = join(config.dataDir, "office-previews");
+    const state = storage.servicePath(config.dataDir,'office-previews');
     this.documents = new LocalDocuments(state);
     this.office = new LocalOffice(state, this.documents, process.env.ZELOS_OFFICE_ROOT);
   }
   async render(input: { owner: string; id: string } | { token: string }, page: number, signal: AbortSignal) {
     const get = () => "token" in input ? this.shares.resolve(input.token) : this.files.get(input.owner, input.id);
     const file = await get();
+    if (!file.device_id) requireDocumentTools();
     if (!officePreviewExtension(file.name) || Number(file.size) > 20 * 1024 * 1024) throw new BadRequestException("仅支持 20 MiB 以内的 DOCX/XLSX/PPTX/ODT/ODS/ODP 版式预览");
     if (this.active.size >= 4) throw new ServiceUnavailableException("文档预览正忙，请稍后重试");
     const controller = new AbortController(), abort = () => controller.abort();
@@ -84,6 +87,7 @@ export class OfficePreviews {
   async document(input: { owner:string; id:string } | { token:string }, mode:'pdf'|'workbook', signal:AbortSignal):Promise<Buffer|OfficeWorkbook> {
     const get=()=> 'token' in input ? this.shares.resolve(input.token) : this.files.get(input.owner,input.id);
     const file=await get();
+    if (!file.device_id) requireDocumentTools();
     if(!officePreviewExtension(file.name)||Number(file.size)>20*1024*1024)throw new BadRequestException('仅支持 20 MiB 以内的 Office 文档预览');
     if(mode==='workbook'&&!/\.xlsx$/i.test(file.name))throw new BadRequestException('表格视图目前支持 XLSX 文件');
     if(this.active.size>=4)throw new ServiceUnavailableException('文档预览正忙，请稍后重试');

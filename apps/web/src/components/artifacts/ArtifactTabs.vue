@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import type { ArtifactTab } from "@/lib/artifact-state";
 import { artifactIcon } from "@/lib/artifact-actions";
-defineProps<{ tabs: ArtifactTab[]; active: string }>();
-const emit = defineEmits<{ select: [key: string]; close: [key: string] }>();
+const props=defineProps<{ tabs: ArtifactTab[]; active: string }>();
+const emit = defineEmits<{ select: [key: string]; close: [key: string]; reorder:[key:string,target:string] }>();
+let dragged='';
 function navigate(event: KeyboardEvent) {
   const root = event.currentTarget as HTMLElement,
     tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   const at = tabs.indexOf(event.target as HTMLButtonElement);
+  if(at<0)return;
+  if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();emit('close',props.tabs[at]!.key);return;}
+  if(event.altKey&&['ArrowLeft','ArrowRight'].includes(event.key)){
+    const target=props.tabs[at+(event.key==='ArrowLeft'?-1:1)];if(target){event.preventDefault();emit('reorder',props.tabs[at]!.key,target.key);}return;
+  }
   const next =
     event.key === "ArrowRight"
       ? (at + 1) % tabs.length
@@ -36,6 +42,7 @@ function navigate(event: KeyboardEvent) {
       :key="tab.key"
       class="artifact-tab"
       :class="{ selected: active === tab.key }"
+      draggable="true" @dragstart="dragged=tab.key" @dragover.prevent @drop.prevent="emit('reorder',dragged,tab.key)" @dragend="dragged=''" @auxclick.middle.prevent="emit('close',tab.key)"
     >
       <button
         role="tab"
@@ -45,7 +52,7 @@ function navigate(event: KeyboardEvent) {
         @click="emit('select', tab.key)"
       >
         <Icon
-          :name="tab.kind === 'diff' ? 'GitBranch' : artifactIcon(tab.title)"
+          :name="tab.view?.renderer==='native-browser' ? 'Globe' : tab.kind === 'diff' ? 'GitBranch' : artifactIcon(tab.title)"
           :size="14"
         /><span>{{ tab.title }}</span
         ><small v-if="tab.kind === 'diff'">变更</small></button

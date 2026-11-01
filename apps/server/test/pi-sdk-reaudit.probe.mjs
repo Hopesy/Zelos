@@ -157,7 +157,7 @@ try {
     warmLevel, coldLevel: cold.session.thinkingLevel,
     nativeAfterCold: cold.sessionManager.buildSessionContext().thinkingLevel });
   await cold.release();
-  const report = JSON.stringify({ sdk: '1.3.0', scope: 'isolated real SDK and plugin worker; no user database or external model', observations }, null, 2);
+  const report = JSON.stringify({ sdk: '1.4.0', scope: 'isolated real SDK and plugin worker; no user database or external model', observations }, null, 2);
   await mkdir(new URL('../../../logs/', import.meta.url), { recursive: true });
   await writeFile(new URL('../../../logs/pi-sdk-reaudit-probes.json', import.meta.url), report + '\n', 'utf8');
   console.log(report);

@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import {
   BadRequestException,
   ConflictException,
@@ -176,24 +177,14 @@ export class ConversationBranchesService {
         ]);
     if (!row?.session_path)
       throw new BadRequestException("该对话尚无可分支的模型会话");
-    const source = resolve(
-      this.config.dataDir,
-      "runtime",
-      task.owner_id,
-      task.id,
-    );
+    const source = storage.session(this.config.dataDir, {...task,session_path:row.session_path});
     const path = await workspacePath(
       source,
       row.session_path.slice(source.length + 1),
     );
     if (resolve(row.session_path) !== path)
       throw new BadRequestException("会话路径无效");
-    const runtime = resolve(
-      this.config.dataDir,
-      "runtime",
-      task.owner_id,
-      destinationId,
-    );
+    const runtime = storage.session(this.config.dataDir, {...task,id:destinationId});
     await mkdir(runtime, { recursive: true });
     return SessionManager.open(
       path,
@@ -334,8 +325,8 @@ export class ConversationBranchesService {
     if (source.project_id)
       await this.projects.get(owner, source.project_id, "write");
     const childId = randomUUID(),
-      root = resolve(this.config.dataDir, "workspaces", owner, childId),
-      runtime = resolve(this.config.dataDir, "runtime", owner, childId);
+      root = storage.workspace(this.config.dataDir, owner, childId),
+      runtime = storage.session(this.config.dataDir, {owner_id:owner,id:childId});
     let created = false;
     try {
       return await this.db.transaction(async (tx) => {

@@ -12,7 +12,7 @@ import { consumeRunnerOutput } from './runner-output.js';
 import type { CommandOutputSink } from './command-logs.js';
 import { executionTimeoutMs } from './execution-timing.js';
 import { createRequire } from 'node:module';
-import { sandboxIsolation } from './sandbox-policy.mjs';
+import { transientIsolation } from './sandbox-policy.mjs';
 import { SandboxBrokerClient } from './sandbox-broker-client.mjs';
 import { managedExecution } from './managed-execution.mjs';
 import type { Readable, Writable } from 'node:stream';
@@ -37,7 +37,7 @@ export class SandboxService {
   private readonly broker = process.env.ZELOS_SANDBOX_BROKER_SOCKET || managedExecution()
     ? new SandboxBrokerClient(process.env.ZELOS_SANDBOX_BROKER_SOCKET, process.env.ZELOS_SANDBOX_BROKER_TOKEN) : undefined;
   private brokerProcesses = new Set<ReturnType<SandboxBrokerClient['spawn']>>();
-  private readonly image = process.env.SANDBOX_IMAGE || "zelos-runtime:0.1.0";
+  private readonly image = process.env.SANDBOX_IMAGE || "zelos-app:0.1.0";
   private readonly namespace = createHash("sha256")
     .update(runtimeHome.layout().dataDir)
     .digest("hex")
@@ -149,14 +149,15 @@ export class SandboxService {
           name,
           "--label",
           "zelos.runtime=" + this.namespace,
-          ...sandboxIsolation('transient'),
+          ...transientIsolation(config.kind),
           "--ulimit",
           "nofile=256:256",
           "--tmpfs",
           "/work:rw,size=96m,uid=1000,gid=1000,mode=0700",
           "--tmpfs",
           "/tmp:rw,size=192m,uid=1000,gid=1000,mode=1777",
-          this.image,
+          "--workdir", "/work", "--entrypoint", "node",
+          this.image, "/opt/zelos/runner.mjs",
         ];
         const brokerChild = this.broker?.spawn();
         if (brokerChild) this.brokerProcesses.add(brokerChild);

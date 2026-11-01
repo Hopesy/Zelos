@@ -60,11 +60,11 @@ export function createManagedBroker({ image, runtime, dataVolume, dataRoot, name
     entries.set(spec.name, entry);
     entry.creating = (async () => {
       const args = ['create', '-i', '--name', name, '--label', `zelos.managed=${namespace}`, '--label', `zelos.execution-volume=${volumeKey}`, '--label', spec.labels[0],
-        ...sandboxIsolation(['installer', 'files'].includes(spec.role) ? 'plugin' : spec.role, { ZELOS_SANDBOX_RUNTIME: runtime }),
+        ...sandboxIsolation(['installer', 'files'].includes(spec.role) ? 'plugin' : spec.role, { ...process.env, ZELOS_SANDBOX_RUNTIME: runtime }),
         '--log-driver', 'none', '--ulimit', 'nofile=512:512', '--ulimit', 'fsize=134217728:134217728',
         '--tmpfs', '/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777'];
       for (const mount of spec.mounts) args.push('--mount', `type=volume,source=${dataVolume},volume-nocopy,volume-subpath=${mount.path},target=${mount.target}${mount.readOnly ? ',readonly' : ''}`);
-      if (spec.cwd) args.push('--workdir', spec.cwd);
+      args.push('--workdir', spec.cwd || '/work');
       if (spec.role === 'installer') args.push('-e', 'ZELOS_INSTALLER_NETWORK=1');
       const worker = { plugin: 'plugin-worker.mjs', installer: 'plugin-worker.mjs', mcp: 'mcp-command.mjs', browser: 'browser.mjs', files: 'file-tools.mjs' }[spec.role];
       if(spec.role==='skill'){
@@ -237,7 +237,7 @@ export function createManagedBroker({ image, runtime, dataVolume, dataRoot, name
       try {
         await writeFile(join(dataRoot, marker), proof, { flag: 'wx', mode: 0o600 });
         // Only this fixed, trusted bootstrap probe sees the volume root.
-        const output = await docker(['run', '--rm', '--name', probe, ...sandboxIsolation('plugin', { ZELOS_SANDBOX_RUNTIME: runtime }),
+        const output = await docker(['run', '--rm', '--name', probe, ...sandboxIsolation('plugin', { ...process.env, ZELOS_SANDBOX_RUNTIME: runtime }),
           '--mount', `type=volume,source=${dataVolume},target=/volume,readonly,volume-nocopy`, '--entrypoint', 'node', image,
           '-e', 'process.stdout.write(require("node:fs").readFileSync(process.argv[1]))', '/volume/' + marker]);
         if (output.stdout !== proof) throw Error('Execution data mount does not match the configured volume');

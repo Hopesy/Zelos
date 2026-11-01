@@ -1,17 +1,31 @@
 import { resolve, relative, isAbsolute } from 'node:path';
 export const executionAreas = Object.freeze(['workspaces', 'plugins', 'connectors', 'browser-profiles', 'browser-downloads', 'skill-runs']);
 export const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+export function canonicalExecutionPath(input) {
+  if (typeof input !== 'string') return input;
+  const p=input.split('/');
+  if(p[0]==='accounts' && uuid.test(p[1]||'')) {
+    const owner=p[1];
+    if(p[2]==='projects' && (uuid.test(p[3]||'')||p[3]==='_account') && p[4]==='workspace')return ['workspaces',owner,p[3],...p.slice(5)].join('/');
+    if(p[2]==='plugins' && ['packages','legacy'].includes(p[3]))return ['plugins',owner,p[3]==='packages'?'_account':'_personal',...p.slice(4)].join('/');
+    if(p[2]==='state' && ['connectors','browsers'].includes(p[3]))return [p[3]==='browsers'?'browser-profiles':'connectors',owner,...p.slice(4)].join('/');
+    if(p[2]==='cache' && p[3]==='downloads')return ['browser-downloads',owner,...p.slice(4)].join('/');
+  }
+  if(p[0]==='cache' && p[1]==='skill-runs')return p.slice(1).join('/');
+  return input;
+}
 export function executionPath(input, allowArea = false) {
   if (typeof input !== 'string' || input.length > 4096 || /[\\\x00-\x1f:,]/.test(input)) throw Error('Invalid execution storage path');
-  const parts = input.split('/');
+  if(input.split('/').some(p=>!p||p==='.'||p==='..'))throw Error('Invalid execution path component');
+  const parts = canonicalExecutionPath(input).split('/');
   if (parts.some(p => !p || p === '.' || p === '..') || !executionAreas.includes(parts[0]) ||
       (parts.length < 2 ? !allowArea : !uuid.test(parts[1]))) throw Error('Invalid execution storage scope');
-  return { path: parts.join('/'), area: parts[0], owner: parts[1], parts };
+  return { path: input, area: parts[0], owner: parts[1], parts };
 }
 export function relativeExecutionPath(dataDir, path, allowArea = false) {
   if (typeof path !== 'string') return undefined;
   const sub = relative(resolve(dataDir), resolve(path)).replaceAll('\\', '/');
-  if (isAbsolute(sub) || sub.startsWith('../') || !executionAreas.includes(sub.split('/')[0])) return undefined;
+  if (isAbsolute(sub) || sub.startsWith('../') || !executionAreas.includes(canonicalExecutionPath(sub).split('/')[0])) return undefined;
   return executionPath(sub, allowArea).path;
 }
 export function logicalMount(path, target, readOnly = false) {
@@ -32,7 +46,8 @@ export function decodeMount(value) {
 export function validateContainerSpec(spec) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec) || Object.keys(spec).some(k => !['role', 'name', 'mounts', 'labels', 'cwd','image'].includes(k)) || !['workspace', 'plugin', 'installer', 'mcp', 'browser', 'files','skill'].includes(spec.role) ||
       typeof spec.name !== 'string' || !/^zelos-[a-z0-9-]{1,120}$/.test(spec.name)) throw Error('Invalid execution role');
-  const mounts = spec.mounts;
+  const physicalMounts = spec.mounts;
+  const mounts = Array.isArray(physicalMounts) ? physicalMounts.map(m=>({...m,path:canonicalExecutionPath(m?.path)})) : physicalMounts;
   if (!Array.isArray(mounts) || !mounts.length || mounts.length > 4) throw Error('Invalid execution mounts');
   const owner = executionPath(mounts[0]?.path).owner, seen = new Set();
   for (const mount of mounts) {
@@ -73,5 +88,6 @@ export function validateContainerSpec(spec) {
   if (!Array.isArray(spec.labels) || spec.labels.length !== 1 || !/^zelos\.(workspace|plugin|mcp|browser|files|skill)=[a-f0-9]{12,20}$/.test(spec.labels[0])) throw Error('Invalid execution label');
   const expected = ['plugin', 'installer'].includes(spec.role) ? 'plugin' : spec.role;
   if (!spec.labels[0].startsWith(`zelos.${expected}=`)) throw Error('Execution label does not match role');
-  return { ...spec, mounts: mounts.map(m => ({ ...m })) };
+  for(const mount of physicalMounts)executionPath(mount.path);
+  return { ...spec, mounts: physicalMounts.map(m => ({ ...m })) };
 }

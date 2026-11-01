@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import { defaultContextWindow } from "./agent-policy.js";
 import { agentPolicy, conversationRuntimeSettings } from './agent-policy.js';
 import { AgentRecovery, type RecoveryState } from './agent-recovery.js';
@@ -12,7 +13,7 @@ import { ModelsService, type ModelConfig } from './models.js';
 import { ProjectsService } from './projects.js';
 import { UsageService } from './usage.js';
 import { createModelRuntime, recordSessionModelSelection } from './model-runtime.js';
-import { streamSummary } from './model-summary.js';
+import { streamSummary, runtimeSummaryOptions } from './model-summary.js';
 import { modelSecrets, redactModelSecrets } from './model-headers.js';
 import { workspacePath } from './workspace.js';
 import { requireActiveWorkspace } from './workspace-lifecycle.js';
@@ -28,6 +29,8 @@ import {harnessVersions} from './harness-diagnostics.js';
 import {nativeHarnessSettings} from './harness-settings.js';
 import {sessionModelProvider,storedThinkingLevel} from './session-model.js';
 import {observeModelUsage} from './model-stream-usage.js';
+import {observeModelRequest} from './model-observation.js';
+import {executionTiming} from './execution-scheduler.js';
 import {taskWorkspaceRoot} from './workspace-catalog.js';
 import {summaryPreparation} from './summary-preparation.js';
 import {getCurrentTools} from './model-context-guard.js';
@@ -45,6 +48,7 @@ type Operation = {
   recovery?: RecoveryState;
   pricing?: ModelPricing;
   modelCalls?:{id:string;model:string;provider:string;pricing?:ModelPricing;usage:any}[];
+  measurement?:{source:'host-monotonic';durationMs:number;tokenSource:'pi-sdk-estimate';settings:ReturnType<SettingsManager['getCompactionSettings']>|ReturnType<SettingsManager['getBranchSummarySettings']>};
 };
 type Active = { controller: AbortController; done: Promise<void>; canCancel: boolean; reason?: 'user' | 'shutdown' };
 function contextError(error: any, secrets: string[]) {
@@ -73,7 +77,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(AgentService) private agent: AgentService) {}
 
   private async paths(task: any, operationId?: string) {
-    const directory = await workspacePath(this.config.dataDir, `runtime/${task.owner_id}/${task.id}`);
+    const directory = storage.session(this.config.dataDir, task);
     if (!task.session_path) throw new BadRequestException('该任务尚无已保存的模型会话');
     const source = await workspacePath(directory, relative(directory, resolve(task.session_path)).replaceAll('\\','/'));
     if (source !== resolve(task.session_path)) throw new BadRequestException('原生会话路径无效');
@@ -111,6 +115,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       model:{ name:task.model || model.model, provider:model.provider, contextWindow:window }, canCompact:false, version:null,
       context:savedContext ? { ...savedContext, contextWindow:window, percent:typeof savedTokens === 'number' ? savedTokens / window * 100 : null } : null,
       history:[], reason:'',runtime:this.agent.runtimeDiagnostics(task.id) };
+    value.requests=(await this.db.rows("SELECT data FROM events WHERE task_id=$1 AND type='model_request' ORDER BY id DESC LIMIT 20",[task.id])).map(event=>event.data);
     if (executing) {
       value.reason = '请等待任务结束或先停止，再手动压缩';
       value.history = (await this.db.rows("SELECT data,created FROM events WHERE task_id=$1 AND type='agent_compaction' ORDER BY id DESC LIMIT 10", [task.id])).map(event => ({...event.data, timestamp:event.created}));
@@ -118,6 +123,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     }
     try {
       const effective=await this.compactionSettings(current,model);
+      value.compactionSettings=effective;
       const paths = await this.paths(current),info=await stat(paths.source,{bigint:true});
       const identity=capacityIdentity(task.id,model);
       const signature=JSON.stringify([String(info.ino),String(info.size),String(info.mtimeNs),String(info.ctimeNs),window,effective,identity]);
@@ -142,18 +148,24 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
     return value;
   }
   async diagnostics(task:any){
-    const [versions,space,plugins,mcp,events,usage,operations]=await Promise.all([
+    const [versions,space,plugins,mcp,events,usage,operations,requests,catalog,executions]=await Promise.all([
       harnessVersions(),this.db.one('SELECT w.execution_target,s.operation AS plugin_operation,w.plugin_runtime FROM workspace_catalog w LEFT JOIN pi_package_state s ON s.owner_id=w.owner_id WHERE w.id=$1 AND w.owner_id=$2',[task.workspace_id,task.owner_id]),
       this.db.rows("SELECT id,revision,scope,metadata,enabled FROM pi_packages WHERE owner_id=$1 AND scope='account'",[task.owner_id]),
       this.db.rows('SELECT id,name,target,version,enabled,checked_at,catalog,error FROM mcp_servers WHERE owner_id=$1 AND (workspace_id=$2 OR workspace_id IS NULL)',[task.owner_id,task.workspace_id]),
       this.db.rows('SELECT type,count(*)::int AS count FROM events WHERE task_id=$1 GROUP BY type ORDER BY type',[task.id]),
       this.db.rows("SELECT provider,model,purpose,count(*)::int AS calls,sum(input_tokens)::text AS input,sum(output_tokens)::text AS output,sum(cache_tokens)::text AS cache FROM usage_entries WHERE resource_id=$1 AND owner_id=$2 GROUP BY provider,model,purpose ORDER BY provider,model,purpose",[task.id,task.owner_id]),
       this.db.one('SELECT status,permission_mode,extension_operation,resource_refresh,file_checkpoint_operation,agent_state FROM tasks WHERE id=$1 AND owner_id=$2',[task.id,task.owner_id]),
+      this.db.rows("SELECT data FROM events WHERE task_id=$1 AND type='model_request' ORDER BY id DESC LIMIT 100",[task.id]),
+      this.db.one("SELECT data FROM events WHERE task_id=$1 AND type='capability_catalog' ORDER BY id DESC LIMIT 1",[task.id]),
+      this.db.rows("SELECT id,status,result FROM execution_calls WHERE task_id=$1 AND owner_id=$2 ORDER BY updated DESC LIMIT 100",[task.id,task.owner_id]),
     ]);
     const operation=(value:any)=>value?{id:value.id,status:value.status,startedAt:value.startedAt,finishedAt:value.finishedAt,failed:!!value.error}:undefined;
-    const runtime=space?.plugin_runtime;
+    const runtime=space?.plugin_runtime,live=this.agent.runtimeDiagnostics(task.id);
     return {format:'zelos-harness-diagnostics',version:1,createdAt:new Date().toISOString(),versions,
-      task:{id:task.id,status:operations?.status,permission:operations?.permission_mode,target:space?.execution_target||'cloud'},runtime:this.agent.runtimeDiagnostics(task.id),
+      task:{id:task.id,status:operations?.status,permission:operations?.permission_mode,target:space?.execution_target||'cloud'},runtime:live,
+      requests:requests.map(row=>row.data),requestLimit:100,
+      capabilities:'capabilities' in live?live.capabilities:catalog?.data,
+      executions:executions.map(row=>({id:row.id,status:row.status,scheduling:executionTiming(row.result?.scheduling)})),
       operations:{context:operation(operations?.agent_state?.contextOperation),extension:operation(operations?.extension_operation),resources:operation(operations?.resource_refresh),checkpoint:operation(operations?.file_checkpoint_operation),packages:operation(space?.plugin_operation)},
       plugins:{installed:plugins.map(row=>({id:row.id,revision:row.revision,scope:row.scope,enabled:row.enabled,restoreRequired:!!row.metadata?.restoreRequired})),
         lastLoad:runtime?.version?{sdkVersion:runtime.sdkVersion,target:runtime.target,platform:runtime.platform,node:runtime.node,checkedAt:runtime.checkedAt,
@@ -279,13 +291,16 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       session.agent.streamFunction=async(selected,context,options)=>{
         operation.model=selected.id;operation.provider=selected.provider==='zelos'?model.provider:selected.provider;
         operation.pricing=selected.provider==='zelos'?model.pricing:resolveModelPricing({model:selected.id},selected);
-        return streamSummary(async (target,input,request) => observeModelUsage(await summaryStream(target,input,request),async message=>{
+        return streamSummary(async (target,input,request) => observeModelUsage(observeModelRequest(summaryStream,target,input,request,
+          {runId:operation.id,purpose:operation.kind==='tree'?'branch':'compaction'},value=>{
+            updates=updates.then(()=>this.db.query("INSERT INTO events(task_id,type,data) VALUES($1,'model_request',$2)",[task.id,JSON.stringify(value)])).then(()=>{});
+          }),async message=>{
           const provider=message.provider==='zelos'?model.provider:message.provider||selected.provider,modelId=message.model||selected.id;
           const call={id:operation.usageId+':'+(operation.modelCalls?.length||0),provider,model:modelId,pricing:message.provider==='zelos'?model.pricing:resolveModelPricing({model:modelId},runtime.getModel(message.provider,modelId)||selected),usage:message.usage};
           (operation.modelCalls||=[]).push(call);const snapshot=structuredClone(operation);
           updates=updates.then(()=>this.db.transaction(async tx=>{await this.usage.record(task.owner_id,task.id,call.usage,{...call,sql:tx,purpose:operation.kind==='tree'?'branch':'compaction'});await this.save(tx,task.id,snapshot);}));
           await updates;
-        }),selected,context,options,change=>{
+        }),selected,context,runtimeSummaryOptions(options),change=>{
           if(change.contextWindow){
             manager.appendCustomEntry('zelos:provider-capacity',{...capacityIdentity(task.id,model),provider:selected.provider,model:selected.id,contextWindow:change.contextWindow});
             applyReportedCapacity(session!,change.contextWindow,selected);
@@ -308,6 +323,9 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
         recovery.observe(event, undefined, signal.aborted);
       });
       signal.throwIfAborted();
+      const summaryStarted=performance.now();
+      operation.measurement={source:'host-monotonic',durationMs:0,tokenSource:'pi-sdk-estimate',settings:operation.kind==='tree'?session.settingsManager.getBranchSummarySettings():session.settingsManager.getCompactionSettings(session.model)};
+      try {
       if (operation.kind === 'tree') {
         const result = await session.navigateTree(operation.targetId!, { summarize: operation.summarize, customInstructions: instructions || undefined });
         if (result.cancelled) { signal.throwIfAborted(); throw Error('节点切换已取消'); }
@@ -332,6 +350,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
             [operation.viewId, task.id, operation.entryId, view.cutoff, JSON.stringify(view.messages), JSON.stringify(view.events), JSON.stringify(view.draft)]);
         });
       } else operation.result = publicCompaction(await session.compact(instructions || undefined), secrets);
+      } finally { operation.measurement.durationMs=Math.round(performance.now()-summaryStarted); }
       await updates;
       if (updateError) throw updateError;
       signal.throwIfAborted();

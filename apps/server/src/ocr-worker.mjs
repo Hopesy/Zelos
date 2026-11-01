@@ -2,10 +2,11 @@ import { parentPort, workerData } from "node:worker_threads";
 import { readFile } from "./guarded-fs.mjs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { createWorker } from "tesseract.js";
 import { createCanvas } from "@napi-rs/canvas";
 import { imageSize } from "image-size";
 const require = createRequire(import.meta.url);
+const ocrRequire = createRequire(workerData.runtime ? join(workerData.runtime,'package.json') : import.meta.url);
+const {createWorker}=ocrRequire('tesseract.js');
 let worker, loading;
 try {
   const buffer = await readFile(workerData.path);
@@ -17,7 +18,7 @@ try {
       throw new Error("图片超过 1200 万像素，请缩小后重试");
   }
   const language = workerData.language === "eng" ? "eng" : "chi_sim";
-  const languageData = require("@tesseract.js-data/" + language);
+  const languageData = ocrRequire("@tesseract.js-data/" + language);
   worker = await createWorker(language, 1, {
     langPath: languageData.langPath,
     cacheMethod: "none",

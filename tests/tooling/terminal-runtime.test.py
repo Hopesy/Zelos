@@ -17,6 +17,7 @@ SCRIPTS = ROOT / 'skills/terminal-strip/scripts'
 sys.path.insert(0, str(SCRIPTS))
 import runtime
 import runtime_support
+import cad_mcp
 from drawing_conversion.pipeline import convert_directory, inventory
 from prepare_pages import prepare_pages
 from PIL import Image
@@ -68,9 +69,9 @@ class RuntimeTest(unittest.TestCase):
         with patch.dict(os.environ, {'POPPLER_PATH': str(self.root / 'missing')}):
             with self.assertRaisesRegex(RuntimeError, 'Poppler directory'):
                 runtime_support.poppler_executable('pdftoppm')
-        with patch.dict(os.environ, {'TERMINAL_CAD_CONVERTER': str(self.root / 'missing')}):
-            with self.assertRaisesRegex(RuntimeError, 'CAD converter'):
-                runtime_support.cad_executable()
+        with patch.dict(os.environ, {'ZELOS_CAD_MCP_BRIDGE': str(self.root / 'missing')}):
+            with self.assertRaisesRegex(RuntimeError, 'CAD MCP'):
+                cad_mcp.bridge_command()
         with patch.dict(os.environ, {'TERMINAL_CAD_FONT': str(self.root / 'missing')}):
             with self.assertRaisesRegex(RuntimeError, 'font missing'):
                 runtime_support.cad_font()

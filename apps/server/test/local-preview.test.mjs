@@ -16,7 +16,7 @@ async function fixture(t, render) {
   const grant = { id: randomUUID(), root, name: 'preview' }, taskId = randomUUID();
   const executor = new LocalExecutor(state, [grant], async () => assert.fail('static preview must not start a shell'), { render });
   const cleanup = [];
-  t.after(async () => { executor.close(); for (const finish of cleanup) await finish(); await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+  t.after(async () => { await executor.close(); for (const finish of cleanup) await finish(); await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
   const call = (tool, args = {}) => ({ version: 1, id: randomUUID(), taskId, runId: 'preview', workspaceId: grant.id, tool, args, deadline: Date.now() + 60000 });
   const execute = async (tool, args) => ok(await executor.execute(call(tool, args)));
   await mkdir(join(root, 'dist')); await writeFile(join(root, 'dist/index.html'), '<!doctype html><title>Local preview</title><script type="module" src="./app.js"></script><h1>网页预览</h1>');

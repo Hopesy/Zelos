@@ -98,3 +98,18 @@ snapshots:
   assert.deepEqual(lock.snapshots['shared@2.0.0(peer@1.0.0)'], {dependencies: {peer: '1.0.0'}});
   await normalizeDeployment(root);
 });
+
+test('container exclusions omit an optional peer but reject a required dependency', async t => {
+  const root = await fixture(t), source = join(root, 'app');
+  for (const name of ['adapter', 'static']) {
+    const path = join(source, 'node_modules', name);
+    await mkdir(path, {recursive:true});
+    await writeFile(join(path, 'package.json'), JSON.stringify({name,version:'1.0.0',main:'index.cjs',
+      ...(name === 'adapter' ? {peerDependencies:{static:'*'},peerDependenciesMeta:{static:{optional:true}}} : {})}));
+    await writeFile(join(path, 'index.cjs'), 'module.exports = 42;');
+  }
+  const records = await copyInstalledDependencies(source, join(root, 'optional'), ['adapter'], ['static']);
+  assert.deepEqual(records.map(item => item.name), ['adapter']);
+  await writeFile(join(source, 'node_modules/adapter/package.json'), JSON.stringify({name:'adapter',version:'1.0.0',dependencies:{static:'*'}}));
+  await assert.rejects(copyInstalledDependencies(source, join(root, 'required'), ['adapter'], ['static']), /dependency entered CLI closure/);
+});

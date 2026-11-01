@@ -1,3 +1,4 @@
+import { coreImage, imageProfile } from './image-profile.js';
 import {
   Controller,
   Get,
@@ -112,8 +113,9 @@ export class ExtensionsController {
         kind,
         configured: configs.some((c) => c.kind === kind && c.enabled),
       })),
-      ocr: true,
-      pdf: true,
+      ocr: !coreImage(),
+      pdf: !coreImage(),
+      imageProfile: imageProfile(),
     };
   }
   @Get("jobs") listJobs(@Req() req: Request) {

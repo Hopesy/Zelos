@@ -18,7 +18,7 @@ test('plugin MCP registration reaches the real Pi loop, uses owner-scoped encryp
   const delta=step?{role:'assistant',tool_calls:[{index:0,id:'dynamic-'+count,type:'function',function:{name:step[0],arguments:JSON.stringify(step[1])}}]}:{role:'assistant',content:'DYNAMIC_DONE'};
   res.writeHead(200,{'content-type':'text/event-stream'});res.end('data: '+JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta,finish_reason:step?'tool_calls':'stop'}]})+'\n\ndata: [DONE]\n\n');});
  await Promise.all([new Promise(resolve=>remote.listen(0,'127.0.0.1',resolve)),new Promise(resolve=>mcp.listen(0,'127.0.0.1',resolve))]);
- Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',ZELOS_TEST_ALLOW_LOOPBACK:'true',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'model-private-secret',AGENT_BASE_URL:`http://127.0.0.1:${remote.address().port}/v1`});
+ Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:process.env.ZELOS_TEST_DATABASE_URL || '',NODE_ENV:'test',ZELOS_TEST_ALLOW_LOOPBACK:'true',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'model-private-secret',AGENT_BASE_URL:`http://127.0.0.1:${remote.address().port}/v1`});
  const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{PluginPackages}=await import('../dist/plugin-packages.js'),{McpService}=await import('../dist/mcp.js');const app=await createApp(true),http=app.getHttpAdapter().getInstance(),db=app.get(Database),plugins=app.get(PluginPackages),service=app.get(McpService);let cookie,worker,catalog;
  const api=async(method,path,payload)=>{const result=await http.inject({method,url:'/api'+path,payload,headers:cookie?{cookie}:{}});assert.ok(result.statusCode<400,result.body);return result;};
  try{
@@ -36,6 +36,14 @@ test('plugin MCP registration reaches the real Pi loop, uses owner-scoped encryp
   assert.ok(requests[0].tools.some(tool=>tool.function.name==='mcp__dynamic_fixture__echo'));
   assert.ok(!requests[2].tools.some(tool=>tool.function.name==='mcp__dynamic_fixture__echo'));
   assert.match(JSON.stringify(requests[1]),/DYNAMIC_RESULT/);assert.equal(JSON.stringify(requests).includes('dynamic-mcp-secret'),false);
+  const observed=events.filter(event=>event.type==='model_request');assert.equal(observed.length,requests.length);
+  assert.equal(new Set(observed.map(event=>event.data.requestId)).size,requests.length);
+  assert.ok(observed.every(event=>event.data.native.source==='pi.ai.request'&&event.data.timing.durationMs>=0));
+  const catalogs=events.filter(event=>event.type==='capability_catalog');assert.ok(catalogs.length>=2);
+  assert.ok(catalogs[0].data.tools.some(tool=>tool.name==='mcp__dynamic_fixture__echo'&&tool.source==='mcp'&&tool.declaredInLastRequest));
+  assert.ok(!catalogs.at(-1).data.tools.some(tool=>tool.name==='mcp__dynamic_fixture__echo'&&tool.declaredInLastRequest));
+  const diagnostic=(await api('GET',`/tasks/${task.id}/context/diagnostics`)).json();assert.equal(diagnostic.requests.length,requests.length);
+  assert.ok(!JSON.stringify([observed,catalogs,diagnostic]).includes('dynamic-mcp-secret'));
   const extensionServices=async(account,taskId)=>(await service.available(account,null,taskId)).filter(server=>server.registered_name===registration.name);
   assert.equal((await extensionServices(owner,task.id)).length,0);
   const context={id:task.id,owner_id:owner,workspace_id:null};await service.syncExtensions(context,[registration],'verify');

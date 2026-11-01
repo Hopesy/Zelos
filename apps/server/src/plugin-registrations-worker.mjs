@@ -1,9 +1,7 @@
-import {dirname,resolve} from 'node:path';
-import {fileURLToPath,pathToFileURL} from 'node:url';
+import { loadPiInternal } from './pi/compatibility.mjs';
 import {access} from 'node:fs/promises';
-const sdk=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-const {composeModelProvider,validateExtensionProvider}=await import(pathToFileURL(resolve(sdk,'core/provider-composer.js')).href);
-const {ModelConfig}=await import(pathToFileURL(resolve(sdk,'core/model-config.js')).href);
+const { composeModelProvider,validateExtensionProvider } = await loadPiInternal('providerComposer');
+const { ModelConfig } = await loadPiInternal('modelConfig');
 const emptyConfig=await ModelConfig.load(undefined);
 
 /** Functions stay with approved extension code. The host gets declarative

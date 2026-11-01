@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {answerTitleRequest} from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
-import { mkdtemp,rm,readFile } from 'node:fs/promises';
+import { mkdtemp,rm,readFile,mkdir,writeFile,stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 test('native skill packages: validation, isolation, Pi expansion and immutable run snapshots',{timeout:60000},async t=>{
   const dir=await mkdtemp(join(tmpdir(),'zelos-skills-'));Object.assign(process.env,{DATA_DIR:dir,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'skill-fixture',AGENT_API_KEY:'fixture-skills-only',AGENT_PROVIDER:'openai-completions'});
+  await mkdir(join(dir,'state'));await writeFile(join(dir,'state','layout.json'),JSON.stringify({version:2,scope:'accounts'}));
   let requests=[];
   const remote=createServer(async(req,res)=>{let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);if(answerTitleRequest(input,res))return;requests.push(input);const n=input.messages.flatMap(m=>m.tool_calls||[]).length;
     const text=input.messages.map(m=>typeof m.content==='string'?m.content:(m.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n')).join('\n');
@@ -39,7 +40,11 @@ test('native skill packages: validation, isolation, Pi expansion and immutable r
       const updated=files.map(f=>f.path==='SKILL.md'?file('SKILL.md',Buffer.from(f.data,'base64').toString().replace('Native-body-marker','Updated-marker')):f);
       assert.equal((await api('POST','/skill-packages',{name:'report-review',files:updated})).status,201);assert.equal(await readFile(first.skills[0].filePath,'utf8'),original);
       await api('PATCH','/skill-packages/'+installed.data.id,{enabled:false});assert.ok(!(await app.get(SkillPackagesService).forTask(owner.data.id,root,randomUUID())).skills.some(skill=>skill.name==='report-review'));
+      const discovered=[{name:'report-review',path:'$ZELOS_HOME/skills/report-review/SKILL.md',entryPath:'SKILL.md',files:updated}];
+      assert.ok(!(await app.get(SkillPackagesService).forTask(owner.data.id,root,randomUUID(),discovered)).skills.some(skill=>skill.name==='report-review'));
       await app.close();app=await createApp(true);server=app.getHttpAdapter().getInstance();assert.equal((await api('GET','/skill-packages/'+installed.data.id)).data.package_files.length,3);
+      assert.equal((await api('DELETE','/skills/'+installed.data.id)).status,200);
+      assert.equal(await stat(join(dir,'accounts',owner.data.id,'skills','report-review')).catch(()=>null),null);
     });
   }finally{await app.close();remote.closeAllConnections();await new Promise(r=>remote.close(r));await rm(dir,{recursive:true,force:true});}
 });

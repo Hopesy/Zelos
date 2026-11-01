@@ -12,11 +12,12 @@ import {sendWireAsync,WireReceiver} from './plugin-wire.mjs';
 import {executionIdentity,type RuntimeShell} from './execution-identity.js';
 import { isolatedSubtask } from './subtask-workspace.js';
 import {executionContext} from './workspace-execution-settings.js';
+import {executionTiming} from './execution-scheduler.js';
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;settingsVersion?:string;accountScope?:string;subtaskInputs?:string[];subtaskRetryOf?:string;subtaskSource?:import('./project-sources.js').ProjectSource;subtaskLayout?:number };
-type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number };
+export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; projectId?: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;settingsVersion?:string;accountScope?:string;subtaskInputs?:string[];subtaskRetryOf?:string;subtaskSource?:import('./project-sources.js').ProjectSource;subtaskLayout?:number };
+type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number; accepting?: boolean };
 export interface EmbeddedExecutor {
   execute(call: DeviceCall, update: (result: any) => void): Promise<{ result?: any; error?: { message: string; code: string } }>;
   cancel(id: string): void;
@@ -184,7 +185,7 @@ export class DeviceExecution implements OnModuleDestroy {
       if (!data || typeof data.id !== "string") return;
       const pending = this.pending.get(data.id);
       if (!pending || pending.device !== id || this.sockets.get(id) !== ws) return;
-      if (data.type === "update" && Number.isSafeInteger(data.seq) && data.seq > pending.seq) {
+      if (data.type === "update" && !pending.accepting && Number.isSafeInteger(data.seq) && data.seq > pending.seq) {
         pending.seq = data.seq; pending.update?.(data.result); return;
       }
       if (data.type !== "result") return;
@@ -199,6 +200,7 @@ export class DeviceExecution implements OnModuleDestroy {
     }
   }
   async call(owner: string, input: Omit<DeviceCall, "version" | "deadline"> & { deadline?: number | null }, signal?: AbortSignal, update?: (result: any) => void) {
+    if (this.closing) throw new DeviceExecutionError('服务正在关闭，本机调用尚未派发', 'EXECUTOR_CLOSED');
     signal?.throwIfAborted();
     let target;
     if(input.accountScope){
@@ -224,14 +226,16 @@ export class DeviceExecution implements OnModuleDestroy {
         if(!embedded&&!this.settingsExecutors.has(socket))throw new DeviceExecutionError('本机执行器尚不支持 hooks、env 和权限配置，请重启更新后的桌面端','EXECUTOR_UPDATE_REQUIRED');
         call.settingsVersion=execution.version;
       }
-      if(execution.authorized&&['bash','powershell','workspace_hook','run_skill'].includes(call.tool))call.authorized=true;
+      if(execution.authorized&&['bash','powershell','workspace_hook','run_skill','browser'].includes(call.tool))call.authorized=true;
     }
     // The server derives execution scope from persisted tasks, never model tool arguments.
     delete call.subtaskInputs;
     delete call.subtaskRetryOf;
     delete call.subtaskSource;
     delete call.subtaskLayout;
-    const scope = await this.db.one('SELECT parent_task_id,subtask_spec,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2',[call.taskId,owner]);
+    delete call.projectId;
+    const scope = await this.db.one('SELECT parent_task_id,subtask_spec,workspace_id,project_id FROM tasks WHERE id=$1 AND owner_id=$2',[call.taskId,owner]);
+    if(scope?.project_id)call.projectId=scope.project_id;
     if (scope && isolatedSubtask(scope)) {
       if (call.workspaceId!==scope.workspace_id || call.accountScope) throw new DeviceExecutionError('独立子任务不能使用其他目录的连接器','TOOL_ERROR');
       call.subtaskInputs=scope.subtask_spec.inputFiles||[];
@@ -240,7 +244,7 @@ export class DeviceExecution implements OnModuleDestroy {
       if(scope.subtask_spec.workspaceLayout>=2)call.subtaskLayout=scope.subtask_spec.workspaceLayout;
       if(call.subtaskLayout===3&&!embedded&&!this.externalRuntimeExecutors.has(socket))throw new DeviceExecutionError('本机执行器尚不支持项目外运行目录，请更新并重启桌面端','EXECUTOR_UPDATE_REQUIRED');
     }
-    if (["bash", "powershell", "run_skill"].includes(call.tool) && call.authorized !== true) {
+    if (["bash", "powershell", "run_skill", "browser"].includes(call.tool) && call.authorized !== true) {
       const task = await this.db.one("SELECT permission_mode FROM tasks WHERE id=$1 AND owner_id=$2 AND workspace_id=$3", [call.taskId, owner, call.workspaceId]);
       const decision = await this.db.one("SELECT allowed FROM task_tool_permissions WHERE task_id=$1 AND name=$2 AND digest IN ($3,$4) ORDER BY (digest=$3) DESC LIMIT 1", [call.taskId, call.tool, permissionDigest(call.args), permissionScope(call.tool, call.args)]);
       if (!task || decision?.allowed === false || (!decision?.allowed && task.permission_mode !== "full"))
@@ -258,21 +262,33 @@ export class DeviceExecution implements OnModuleDestroy {
       }
     } else if (!ephemeral) await this.db.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'started')", [call.id, owner, target.device_id, call.accountScope ? null : call.workspaceId, call.taskId, signature]);
     if (this.pending.has(call.id)) throw Error("工具调用已在进行中");
+    if (this.closing) throw new DeviceExecutionError('服务正在关闭，本机调用尚未派发', 'EXECUTOR_CLOSED');
     return new Promise<any>((resolve, reject) => {
-      const finish = (action: () => void) => { this.pending.get(call.id)?.cleanup(); this.pending.delete(call.id); action(); };
+      let pending: Pending;
+      const finish = (action: () => void) => {
+        // A cancelled call can be looked up again while its old database write
+        // settles. Only this exact waiter owns its timer and map entry.
+        if (this.pending.get(call.id) !== pending) return;
+        pending.cleanup(); this.pending.delete(call.id); action();
+      };
       const cancel = () => {
+        if (this.pending.get(call.id) !== pending) return;
         this.send(target.device_id, { type: "cancel", id: call.id });
         finish(() => reject(new DeviceExecutionError(ephemeral ? "预览读取已取消或超时" : "本机调用已请求取消；写入可能已经完成，请核对结果", ephemeral ? "TOOL_ERROR" : "EXECUTION_UNCERTAIN")));
       };
       const stopTimer = executionDeadlineTimer(call.deadline, cancel);
-      this.pending.set(call.id, { device: target.device_id, call, seq: -1, update,
+      pending = { device: target.device_id, call, seq: -1, update,
         resolve: value => finish(() => resolve(value)), reject: error => finish(() => reject(error)),
-        cleanup: () => { stopTimer(); signal?.removeEventListener("abort", cancel); } });
+        cleanup: () => { stopTimer(); signal?.removeEventListener("abort", cancel); } };
+      this.pending.set(call.id, pending);
       signal?.addEventListener("abort", cancel, { once: true });
       if (signal?.aborted) cancel(); else this.send(target.device_id, { type: "call", call });
     });
   }
   private acceptResult(pending: Pending, data: any) {
+    if (this.pending.get(pending.call.id) !== pending || pending.accepting) return;
+    data={...data,scheduling:executionTiming(data.scheduling)};
+    pending.accepting = true;
     void (previewReads.has(pending.call.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','workspace_resources','plugin_rpc','plugin_reply','plugin_close'].includes(pending.call.tool) ? Promise.resolve() : this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [pending.call.id, data.error ? "failed" : "completed", JSON.stringify(data)]))
       .then(() => data.error ? pending.reject(Object.assign(new DeviceExecutionError(String(data.error.message).slice(0, 200000), data.error.code || "TOOL_ERROR"), { authChallenge: data.error.authChallenge })) : pending.resolve(data.result))
       .catch(() => pending.reject(new DeviceExecutionError("本机结果保存失败，执行状态未知，请先核对文件", "EXECUTION_UNCERTAIN")));

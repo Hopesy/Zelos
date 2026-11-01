@@ -5,10 +5,18 @@ export interface ExecutionStatus { online: boolean; phase?: string; error?: stri
 export interface ConnectionRecovery { phase: 'idle' | 'connecting' | 'waiting' | 'connected' | 'blocked'; attempt: number; error: string; nextRetryAt: number | null }
 export interface ConnectionStatus { mode: 'embedded' | 'cloud'; origin: string; configuredMode: 'embedded' | 'cloud'; configuredUrl: string; locked: boolean; environmentUrl: string; pendingRestart: boolean; startupError?: string; recovery?: ConnectionRecovery }
 export interface ConnectionInput { mode: 'embedded' | 'cloud'; url?: string }
+export interface DesktopRuntimeStatus { desktop: {version?:string;buildId?:string;builtAt?:string;channel?:string}; service: {ok:boolean;error?:string;latencyMs?:number;version?:string;build?:{buildId?:string;builtAt?:string;version?:string}}; execution: ExecutionStatus; activity:{active?:number;scheduled?:number;unknown?:boolean};browser?:{pages:{busy:boolean;mode:string}[];workingSetMiB:number;limits:{total:number}};mode:'embedded'|'cloud';origin:string;processes:{type:string;workingSetMiB:number}[] }
+export interface BrowserPage {pageId:string;taskId:string;workspaceId:string;profile:string;url:string;title:string;mode:'human'|'agent';version:number;busy:boolean;crashed?:boolean;lease?:string;downloads:{id:string;name:string;status:string;bytes:number}[]}
+export interface DesktopBrowser {list:(input:{taskId:string})=>Promise<BrowserPage[]>;open:(input:{taskId:string;profile?:string})=>Promise<BrowserPage>;display:(input:{taskId:string;pageId:string;token:string;bounds:{x:number;y:number;width:number;height:number}})=>Promise<BrowserPage|undefined>;hide:(input:{taskId:string;pageId:string;token:string})=>Promise<void>;takeover:(input:{taskId:string;pageId:string;version:number})=>Promise<BrowserPage>;release:(input:{taskId:string;pageId:string;lease:string})=>Promise<BrowserPage>;navigate:(input:{taskId:string;pageId:string;lease:string;action:'navigate'|'back'|'forward'|'reload';url?:string})=>Promise<BrowserPage>;close:(input:{taskId:string;pageId:string;version:number})=>Promise<{closed:boolean}>;onChanged:(callback:(value:{ownerId:string;page:BrowserPage;reveal?:boolean;closed?:boolean})=>void)=>()=>void}
 declare global {
   interface Window {
     zelosDesktop?: Readonly<{ platform: string; local: boolean; fileAction: (id: string, action: "open" | "reveal" | "save") => Promise<{ ok: boolean; cancelled?: boolean }>;
+      browser?:Readonly<DesktopBrowser>;
+      capabilities?:Readonly<{status:()=>Promise<{active:boolean;progress?:{phase:string;bytes?:number;total?:number};items:{name:string;sha256:string;platform:string;arch:string;bytes:number;ready:boolean}[]}>;import:()=>Promise<{ready?:boolean;cancelled?:boolean;name?:string}>;cancel:()=>Promise<{cancelled:boolean}>;onChanged:(callback:(value:{phase:string;bytes?:number;total?:number}|undefined)=>void)=>()=>void}>;
       models?: Readonly<{ sync: (preferLocal?: boolean) => Promise<{ configured: boolean; changedDuringSync?: boolean }> }>;
+      runtime?: Readonly<{status:() => Promise<DesktopRuntimeStatus>;diagnostics:() => Promise<{saved?:boolean;cancelled?:boolean}>;update:() => Promise<{installing?:boolean;cancelled?:boolean}>}>;
+      cancelFileAction?: () => Promise<void>;
+      onFileProgress?: (callback: (value: {id:string;name?:string;received?:number;total?:number;done?:boolean}) => void) => () => void;
       general?: Readonly<{ status: () => Promise<GeneralPreferences>; save: (value: Partial<GeneralPreferences>) => Promise<GeneralPreferences> }>;
       openLink?: (url: string, mode: string) => Promise<void>;
       setTheme?: (theme: string) => Promise<void>;

@@ -15,12 +15,12 @@ import subprocess
 import sys
 import tempfile
 
-from runtime_support import cad_executable, cad_font, poppler_executable
+from runtime_support import cad_font, poppler_executable
+from cad_mcp import bridge_command, request_cad
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / 'scripts'
 REQUIREMENTS = ROOT / 'requirements.txt'
-NATIVE = SCRIPTS / 'cad_native'
 PACKAGES = {'jsonschema': 'jsonschema', 'openpyxl': 'openpyxl', 'pdf2image': 'pdf2image',
             'pdfplumber': 'pdfplumber', 'pypdf': 'pypdf', 'Pillow': 'PIL'}
 COMMANDS = ('prepare_pages', 'drawing_inventory', 'inspect_drawing', 'convert_drawings', 'crop_terminal_regions',
@@ -31,9 +31,6 @@ COMMANDS = ('prepare_pages', 'drawing_inventory', 'inspect_drawing', 'convert_dr
 def cache_path(explicit=None):
     base = Path(explicit or os.getenv('TERMINAL_SKILL_CACHE') or Path.home() / '.cache' / 'zelos' / 'terminal-tools')
     digest = hashlib.sha256(REQUIREMENTS.read_bytes())
-    for source in sorted(NATIVE.iterdir()):
-        if source.is_file():
-            digest.update(source.name.encode()); digest.update(source.read_bytes())
     digest.update(f'{sys.version_info[:2]}-{sys.platform}-{platform.machine()}'.encode())
     return base.expanduser().resolve() / digest.hexdigest()[:16]
 
@@ -52,9 +49,6 @@ def environment(cache):
             raise RuntimeError(f'Invalid native dependency settings: {settings}')
         if not env.get('POPPLER_PATH'):
             env['POPPLER_PATH'] = value['poppler_path']
-    binary = cache / 'cad' / ('zelos-cad.exe' if os.name == 'nt' else 'zelos-cad')
-    if binary.is_file() and not env.get('TERMINAL_CAD_CONVERTER'):
-        env['TERMINAL_CAD_CONVERTER'] = str(binary)
     return env
 
 
@@ -120,11 +114,8 @@ def check(cad=False):
             result['problems'].append(str(error))
     if cad:
         try:
-            binary = cad_executable()
-            probe = subprocess.run([str(binary)], capture_output=True, timeout=15,
-                                   creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
-            if probe.returncode != 2 or b'Usage: zelos-cad ' not in probe.stderr:
-                raise RuntimeError('CAD executable is not the bundled zelos-cad protocol')
+            request_cad({'check': True})
+            binary = bridge_command()[1]
             from PIL import ImageFont
             font = cad_font()
             ImageFont.truetype(str(font), 16)
@@ -188,27 +179,7 @@ def install(args, cache):
             temporary.write_text(json.dumps({'poppler_path': poppler}), encoding='utf-8')
             temporary.replace(settings)
         if args.cad:
-            binary = cache / 'cad' / ('zelos-cad.exe' if os.name == 'nt' else 'zelos-cad')
-            if not binary.exists() and not os.getenv('TERMINAL_CAD_CONVERTER') and not shutil.which('zelos-cad'):
-                dotnet = shutil.which('dotnet')
-                if not dotnet:
-                    raise RuntimeError('Building CAD requires .NET SDK 10; install it or provide a published zelos-cad via TERMINAL_CAD_CONVERTER.')
-                machine = platform.machine().lower()
-                arch = 'x64' if machine in ('amd64', 'x86_64') else 'arm64' if machine in ('aarch64', 'arm64') else None
-                system = 'win' if os.name == 'nt' else 'linux' if sys.platform == 'linux' else sys.platform
-                rid = f'{system}-{arch}'
-                if rid not in ('win-x64', 'linux-x64', 'linux-arm64'):
-                    raise RuntimeError(f'CAD source build is not configured for {sys.platform}/{machine}. Provide a compatible executable.')
-                # Build outside the installed skill. Skill packages stay portable and read-only.
-                with tempfile.TemporaryDirectory(prefix='cad-build-', dir=cache) as temporary:
-                    build = Path(temporary)
-                    shutil.copytree(NATIVE, build / 'source')
-                    command = [dotnet, 'publish', build / 'source/CadConverter.csproj', '-c', 'Release', '-r', rid,
-                               '--self-contained', 'true', '-p:RestoreLockedMode=true',
-                               '-o', build / 'publish']
-                    if execute(command, env=environment(cache)).returncode:
-                        raise RuntimeError('CAD build failed. Its Python dependency cache remains usable.')
-                    (build / 'publish').rename(cache / 'cad')
+            request_cad({'check': True})
     return python
 
 

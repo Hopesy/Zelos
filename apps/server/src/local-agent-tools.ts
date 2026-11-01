@@ -10,10 +10,12 @@ import { diagnostic } from "./agent-observation.js";
 import { localPreviewTools } from "./local-preview-tools.js";
 import type { CommandLogs } from './command-logs.js';
 import type {RuntimeShell} from './execution-identity.js';
+import {browserToolDefinition} from './browser-tools.js';
 
-export function localAgentTools(devices: DeviceExecution, files: FilesService, task: any, platform: string, runId: string, emit: (type: string, data: any) => Promise<void>, halt: (reason: string) => void, vision: boolean | (()=>boolean) = false, logging?: { logs: CommandLogs; secrets: string[] },shell?:RuntimeShell): ToolDefinition<any, any>[] {
+export function localAgentTools(devices: DeviceExecution, files: FilesService, task: any, platform: string, runId: string, emit: (type: string, data: any) => Promise<void>, halt: (reason: string) => void, vision: boolean | (()=>boolean) = false, logging?: { logs: CommandLogs; secrets: string[] },shell?:RuntimeShell,browser=false): ToolDefinition<any, any>[] {
   const definitions: ToolDefinition<any, any>[] = [createReadToolDefinition("."), createWriteToolDefinition("."), createEditToolDefinition("."), createBashToolDefinition("."), createGrepToolDefinition("."), createFindToolDefinition("."), createLsToolDefinition("."), ...(platform === "win32" ? [createPowerShellToolDefinition(".")] : []),
     ...(executionOnly() ? [] : [...localDocumentTools, ...localPreviewTools]).map(tool => ({ ...tool, execute: async () => { throw Error("工具必须通过本机执行器运行"); } })),
+    ...(browser ? [{...browserToolDefinition,execute:async()=>{throw Error('浏览器通过本机执行器运行');}}] : []),
   ];
   const labels: Record<string, string> = { read: "读取本机文件", write: "写入本机文件", edit: "编辑本机文件", bash: "运行本机 Bash", powershell: "运行本机 PowerShell", grep: "搜索本机内容", find: "查找本机文件", ls: "列出本机目录" };
   const invoke = async (id: string, tool: string, args: any, signal?: AbortSignal, update?: (value: any) => void) => {
@@ -27,14 +29,19 @@ export function localAgentTools(devices: DeviceExecution, files: FilesService, t
     }
   };
   return [
-    ...(executionOnly() ? [] : [skillRuntimeTool((id,args,signal)=>invoke(id,'run_skill',args,signal),emit)]),
+    ...(executionOnly() ? [] : [skillRuntimeTool((id,args,signal,update)=>invoke(id,'run_skill',args,signal,update),emit)]),
     ...definitions.map(definition => ({
       ...definition, label: labels[definition.name] || definition.label, executionMode: "sequential" as const,
       // Keep Pi schema/argument preparation/prompt metadata intact. No execute
       // closure from the local filesystem factory is invoked on the cloud host.
       execute: async (id: string, args: any, signal: AbortSignal | undefined, update: any) => {
         const result = await invoke(id, definition.name, ["render_artifact", "inspect_preview"].includes(definition.name) ? { ...args, includeImages: typeof vision==='function'?vision():vision } : args, signal, update);
+        if(definition.name==='browser'&&args.action==='screenshot'&&!(typeof vision==='function'?vision():vision)){
+          result.content=result.content.filter((item:any)=>item.type!=='image');
+          result.content.push({type:'text',text:'页面截图已捕获。当前模型使用文字输入，请通过 observe 获取页面结构进行检查。'});
+        }
         try {
+          if (result.browserPage) { await emit('workspace_browser', {version:1,taskId:task.id,runId,page:result.browserPage,reveal:result.browserReveal===true,closed:result.browserClosed===true}); delete result.browserPage; delete result.browserReveal; delete result.browserClosed; }
           if (result.preview) { await emit("workspace_preview", { ...result.preview, executionTarget: "desktop" }); delete result.preview; }
           for (const change of result.localChanges || []) {
             await emit("file_change", { id, runId, change: JSON.parse(diagnostic(change, [], 1000000).text) });

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { storage } from '../dist/storage.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, mkdir, rm, readFile, readdir } from 'node:fs/promises';
@@ -215,11 +216,12 @@ test('Official MCP client: actual HTTP, desktop stdio, Pi loop, permissions, iso
 
     });
     await t.test('cancel stops request, removes private runtime directories, and marks uncertain effects',async()=>{
-      const existing = await readdir(join(dir,'cloud/runtime',user.id,'mcp'));
+      const runtime = storage.userPath(join(dir, 'cloud'), user.id, 'runtime', 'mcp');
+      const existing = await readdir(runtime);
       const controller=new AbortController();const count=calls.filter(c=>c.method==='tools/call'&&c.params.name==='slow').length;
       const pending=call(cloud,'slow',{},controller.signal);const caught=assert.rejects(pending,error=>error.code==='EXECUTION_UNCERTAIN');
       await wait(()=>calls.filter(c=>c.method==='tools/call'&&c.params.name==='slow').length>count);controller.abort();await caught;
-      assert.deepEqual(await readdir(join(dir,'cloud/runtime',user.id,'mcp')),existing);
+      assert.deepEqual(await readdir(runtime),existing);
       const changed=ok(await api('PATCH',`/mcp/${cloud.id}/enabled`,{version:cloud.version,enabled:false}));cloud=changed;
       await assert.rejects(call(cloud,'echo',{text:'disabled'}),/未启用/);
       assert.equal((await api('DELETE',`/mcp/${cloud.id}`,{version:cloud.version},other.cookie)).status,404);

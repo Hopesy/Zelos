@@ -14,6 +14,7 @@ export interface TaskScene {
   connectors?: string[];
   guidance: string;
   templates: SceneTemplate[];
+  provider?: {packageId:string;revision:string;sceneId:string;name:string;version?:string;checksum:string};
 }
 export interface SceneSelection {
   id: string;
@@ -46,7 +47,7 @@ export function browseTaskScenes(
   const favoriteIds = new Set(favorites);
   return catalog.filter(scene => {
     if (options.onlyFavorites && !favoriteIds.has(scene.id)) return false;
-    if (!query) return featuredSceneIds.has(scene.id) || favoriteIds.has(scene.id);
+    if (!query) return !!scene.provider || featuredSceneIds.has(scene.id) || favoriteIds.has(scene.id);
     return [scene.name, scene.guidance, ...scene.templates.map(template => template.title)]
       .join(' ').toLowerCase().includes(query);
   }).sort((a, b) => Number(favoriteIds.has(b.id)) - Number(favoriteIds.has(a.id)));

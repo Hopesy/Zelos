@@ -1,0 +1,98 @@
+import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import { sqliteCatalog } from './sqlite-catalog.mjs';
+import { SqliteCompiler, quote, parseSql, typeOf } from './sqlite-sql.mjs';
+import { canonical, registerFunctions } from './sqlite-functions.mjs';
+const lit=value=>"'"+String(value).replaceAll("'","''")+"'";
+const sequenceKey=(scope,table,column)=>scope+'__'+table+'.'+column;
+export class SqliteDatabase {
+  constructor(file,{readOnly=false}={}) {
+    this.file=file;this.db=new DatabaseSync(file,{readOnly,enableForeignKeyConstraints:true,timeout:5000});
+    this.chain=Promise.resolve();this.scope='public';this.transactionTime=null;this.compilers=new Map();
+    registerFunctions(this.db,()=>this.transactionTime||new Date().toISOString());
+    this.db.function('pg_nextval',key=>{const row=this.db.prepare('UPDATE _zelos_sequences SET value=value+1 WHERE name=? RETURNING value').get(key);if(!row)throw Error('Missing local sequence');return row.value;});
+    this.db.exec('PRAGMA trusted_schema=ON; PRAGMA busy_timeout=5000;');
+    if(!readOnly){this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;');
+      this.db.exec('CREATE TABLE IF NOT EXISTS _zelos_scopes(name TEXT PRIMARY KEY,version INTEGER NOT NULL,source_hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS _zelos_sequences(name TEXT PRIMARY KEY,value INTEGER NOT NULL);');}
+    this.waitReady=Promise.resolve();
+  }
+  compiler(scope=this.scope){if(!this.compilers.has(scope))this.compilers.set(scope,new SqliteCompiler(scope));return this.compilers.get(scope);}
+  async transaction(callback){const run=this.chain.then(async()=>{
+    this.db.exec('BEGIN IMMEDIATE');this.transactionTime=new Date().toISOString();
+    try{const value=await callback({query:(sql,params)=>this.queryDirect(sql,params),exec:sql=>this.execDirect(sql)});this.db.exec('COMMIT');return value;}
+    catch(error){this.db.exec('ROLLBACK');throw error;}finally{this.transactionTime=null;}
+  });this.chain=run.catch(()=>{});return run;}
+  query(sql,params=[]){return this.transaction(tx=>tx.query(sql,params));}
+  exec(sql){return this.transaction(tx=>tx.exec(sql));}
+  initializeScope(scope){
+    if(!/^(public|cli_[a-f0-9]{32})$/.test(scope))throw Error('Invalid SQLite scope');
+    const current=this.db.prepare('SELECT * FROM _zelos_scopes WHERE name=?').get(scope);
+    if(current){if(current.version!==sqliteCatalog.version||current.source_hash!==sqliteCatalog.sourceHash)throw Error('SQLite schema version requires an explicit compatible migration');return;}
+    const compiler=this.compiler(scope);
+    for(const [name,table] of Object.entries(sqliteCatalog.tables)){
+      const columns=table.columns.map(column=>{
+        const type=typeOf(column.type),serial=column.default?.startsWith('nextval('),physical=compiler.physical(name);
+        let sql=quote(column.name)+' '+(column.type==='ARRAY'?'TEXT':type==='json'||type==='timestamp'||type==='text'||type==='numeric'?'TEXT':type==='boolean'||/int/.test(column.type)?'BIGINT':'REAL');
+        if(!column.nullable)sql+=' NOT NULL';
+        if(serial){const key=sequenceKey(scope,name,column.name);this.db.prepare('INSERT OR IGNORE INTO _zelos_sequences VALUES(?,0)').run(key);sql+=' DEFAULT (pg_nextval('+lit(key)+'))';}
+        else if(column.default!==null)sql+=' DEFAULT ('+(column.type==='ARRAY'&&column.default==="'{}'::text[]"?"'[]'":compiler.expression(column.default,name))+')';
+        if(type==='json')sql+=' CHECK ('+quote(column.name)+' IS NULL OR json_valid('+quote(column.name)+'))';
+        if(type==='boolean')sql+=' CHECK ('+quote(column.name)+' IN (0,1))';
+        return sql;
+      });
+      for(const constraint of table.constraints){const definition=constraint.definition;
+        if(constraint.type==='n')continue;
+        if(constraint.type==='p'||constraint.type==='u')columns.push('CONSTRAINT '+quote(constraint.name)+' '+definition);
+        else if(constraint.type==='c')columns.push('CONSTRAINT '+quote(constraint.name)+' CHECK ('+compiler.expression(definition.replace(/^CHECK\s*\(/,'').replace(/\)$/,''),name)+')');
+        else if(constraint.type==='f')columns.push('CONSTRAINT '+quote(constraint.name)+' '+definition.replace(/REFERENCES (?:public\.)?([\w"]+)/,(_,target)=>'REFERENCES '+quote(compiler.physical(target.replaceAll('"','')))));
+        else throw Error('Unsupported catalog constraint: '+constraint.type);
+      }
+      this.db.exec('CREATE TABLE '+quote(compiler.physical(name))+' ('+columns.join(',')+')');
+    }
+    for(const [name,table] of Object.entries(sqliteCatalog.tables))for(const index of table.indexes){
+      const [ast]=parseSql(index.definition),ctx=compiler.context();compiler.bind(ctx,name,compiler.tableColumns(name));
+      const expressions=ast.expressions.map(x=>compiler.expr(x.expression,ctx).sql+(x.order?' '+x.order:'')).join(',');
+      this.db.exec('CREATE '+(ast.unique?'UNIQUE ':'')+'INDEX '+quote(scope+'__'+index.name)+' ON '+quote(compiler.physical(name))+' ('+expressions+')'+(ast.where?' WHERE '+compiler.expr(ast.where,ctx).sql:''));
+    }
+    this.db.prepare('INSERT INTO _zelos_scopes VALUES(?,?,?)').run(scope,sqliteCatalog.version,sqliteCatalog.sourceHash);
+    // New schemas start after these idempotent historical PostgreSQL transitions.
+    this.db.prepare('INSERT INTO '+quote(compiler.physical('harness_schema'))+'(id,version) VALUES(1,1)').run();
+    this.db.prepare('INSERT INTO '+quote(compiler.physical('schema_migrations'))+'(id) VALUES(?)').run('vision-default-on-v1');
+  }
+  async execDirect(sql){
+    if(createHash('sha256').update(sql.replaceAll('\r\n','\n')).digest('hex')===sqliteCatalog.sourceHash){this.initializeScope(this.scope);return [];}
+    const schema=sql.match(/^\s*(?:CREATE SCHEMA IF NOT EXISTS|SET LOCAL search_path TO)\s+"?(public|cli_[a-f0-9]{32})"?\s*;?$/i);
+    if(schema){this.scope=schema[1];this.initializeScope(this.scope);return [];}
+    const result=[];for(const statement of parseSql(sql))result.push(this.executeAst(statement,[]));return result;
+  }
+  async queryDirect(sql,params=[]){
+    try{
+      if(/\bto_regclass\('harness_schema'\)/i.test(sql))return {rows:[{name:this.db.prepare('SELECT name FROM _zelos_scopes WHERE name=?').get(this.scope)?'harness_schema':null}]};
+      if(/\bFROM pg_namespace\b/i.test(sql))return {rows:this.db.prepare("SELECT name AS nspname FROM _zelos_scopes WHERE name LIKE 'cli_%'").all()};
+      if(/\bFROM information_schema\.columns\b/i.test(sql))return {rows:Object.entries(sqliteCatalog.tables).filter(([name])=>!['harness_schema','schema_migrations'].includes(name)).flatMap(([table_name,t])=>t.columns.map((c,i)=>({table_name,column_name:c.name,data_type:c.type,ordinal_position:i+1})))};
+      if(/^\s*SELECT setval\(/i.test(sql)){
+        for(const [table,column]of [['events','id'],['audit_log','id'],['assistant_events','sequence']]){const max=this.db.prepare('SELECT max('+quote(column)+') AS n FROM '+quote(this.compiler().physical(table))).get().n||0;this.db.prepare('UPDATE _zelos_sequences SET value=? WHERE name=?').run(max,sequenceKey(this.scope,table,column));}
+        return {rows:[{setval:1}]};
+      }
+      const parsed=parseSql(sql);if(parsed.length!==1)throw Error('SQLite query requires one statement');return this.executeAst(parsed[0],params);
+    }catch(error){if(process.env.ZELOS_SQLITE_TRACE==='1'){error.message+='\nSQLite query: '+sql;process.stderr.write(error.stack+'\n');}throw this.normalizeError(error);}
+  }
+  executeAst(ast,params){
+    const compiler=this.compiler();
+    // The main schema is generated atomically; these two guard statements are
+    // retained by Database for compatibility with older PostgreSQL databases.
+    if(ast.type==='create table'&&ast.name?.name==='harness_schema')return {rows:[]};
+    const result=compiler.statement(ast),statement=this.db.prepare(result.sql);
+    statement.setAllowUnknownNamedParameters(true);statement.setReadBigInts(true);
+    const bindings=Object.fromEntries(params.map((value,i)=>['$'+(i+1),value===undefined||value===null?null:value instanceof Date?value.toISOString():typeof value==='boolean'?Number(value):typeof value==='object'&&!ArrayBuffer.isView(value)?canonical(value):value]));
+    const columns=statement.columns();
+    if(!columns.length){const value=statement.run(bindings);return {rows:[],affectedRows:Number(value.changes)};}
+    const rows=statement.all(bindings).map(row=>Object.fromEntries(Object.entries(row).map(([name,value])=>{
+      const type=result.columns.find(c=>c.name===name)?.type;
+      return [name,value===null?null:type==='json'||type==='array'?JSON.parse(value):type==='boolean'?Boolean(value):type==='timestamp'?new Date(value):type==='numeric'?String(value):typeof value==='bigint'?Number(value):value];
+    })));
+    return {rows};
+  }
+  normalizeError(error){const map={1555:'23505',2067:'23505',787:'23503',275:'23514',1299:'23502',5:'SQLITE_BUSY'};if(map[error.errcode])error.code=map[error.errcode];return error;}
+  async close(){await this.chain;this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');this.db.close();}
+}

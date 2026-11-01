@@ -7,9 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
-import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -18,43 +16,24 @@ from pypdf import PdfReader
 from terminal_common import ContractError, load_json
 from prepare_pages import sha256_file
 from verify_delivery import artifact_path, verify_delivery
-from runtime_support import cad_executable, filesystem_path
+from runtime_support import filesystem_path
+from cad_mcp import read_cad
 from cad_diagnostics import parser_diagnostics
-from drawing_conversion.coverage import layout_coverage
-from drawing_conversion.renderer import font_path
 
 
-def cad_source_inventory(original: Path) -> dict:
-    """Parse the original again on the host; never trust the supplied scene or
-    conversion manifest to tell us which layouts existed in the source."""
+def cad_source_inventory(original: Path, max_side=4096) -> dict:
+    """Re-open the original through the same MCP engine using a fresh session."""
     try:
-        executable = cad_executable()
-        with tempfile.TemporaryDirectory(prefix='zelos-cad-coverage-') as temporary:
-            scene_path = Path(temporary) / 'source-scene.json'
-            result = subprocess.run([str(executable), str(original), str(scene_path)],
-                capture_output=True, text=True, encoding='utf-8', timeout=180,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
-            if result.returncode or not scene_path.is_file():
-                raise ContractError('原件 CAD 独立解析失败：' + result.stderr[-1000:])
-            scene = load_json(scene_path)
-        diagnostics = parser_diagnostics(scene.get('parserWarnings', []), scene.get('converter'))
-        layouts = layout_coverage(scene, str(font_path()))
-        for layout in layouts:
+        inventory = read_cad(original, max_side=max_side)
+        diagnostics = parser_diagnostics(inventory['parserWarnings'], inventory['converter'])
+        for layout in inventory['layouts']:
             for page in layout['pages']:
-                for issue in page['quality']['issues']:
-                    diagnostics.append({**issue, 'message': layout['name'] + '：' + issue['reason'], 'layout': layout['name']})
-            if not layout['pages'] and layout['issues']:
-                diagnostics.append({'code': 'cad-layout-entities', 'severity': 'blocking', 'scope': 'layout',
-                    'message': '原件 CAD 布局包含待处理实体：' + layout['name'], 'layout': layout['name'], 'issues': layout['issues']})
-            if layout['emptyVerified']:
-                diagnostics.append({'code': 'cad-empty-layout', 'severity': 'info', 'scope': 'layout',
-                    'message': '宿主确认布局无可见图形：' + layout['name'], 'layout': layout['name'], 'viewports': layout['viewports']})
-        if not layouts or len({layout['name'] for layout in layouts}) != len(layouts):
-            raise ContractError('原件 CAD 布局清单为空或重名')
-        return {'parserSha256': sha256_file(executable), 'converter': scene.get('converter'),
-                'parserWarnings': scene.get('parserWarnings', []), 'diagnostics': diagnostics, 'layouts': layouts}
-    except (OSError, RuntimeError, subprocess.TimeoutExpired, KeyError, TypeError) as error:
-        raise ContractError('无法独立核对原件 CAD 布局：' + str(error)) from error
+                diagnostics.extend({**issue, 'message': layout['name']+'：'+issue['reason'], 'layout':layout['name']}
+                                   for issue in page['quality']['issues'])
+        inventory['diagnostics'] = diagnostics
+        return inventory
+    except (OSError, RuntimeError, subprocess.TimeoutExpired, KeyError, TypeError, ValueError) as error:
+        raise ContractError('CAD MCP 原件核验失败：'+str(error)) from error
 
 
 def verify_project_delivery(root: Path, request: dict) -> dict:
@@ -102,7 +81,7 @@ def verify_project_delivery(root: Path, request: dict) -> dict:
         diagnostics = parser_diagnostics(record.get('parser_warnings', []), record.get('rendering', {}).get('converter'))
         pages = record['pages']
         try:
-            inventory = cad_source_inventory(original)
+            inventory = cad_source_inventory(original, record.get('rendering', {}).get('max_side', 4096))
         except ContractError as error:
             inventory = {'layouts': []}
             diagnostics.append({'code': 'cad-source-parse', 'severity': 'blocking', 'scope': 'source', 'message': str(error)})
@@ -148,6 +127,15 @@ def verify_project_delivery(root: Path, request: dict) -> dict:
             image_name = prefix + page['image']
             converted = artifact_path(root, image_name)
             extra[image_name] = converted
+            if host_page and host_page.get('imageSha256') and sha256_file(converted) != host_page['imageSha256']:
+                errors.append('CAD 转换图片与宿主重新渲染原件的内容不一致')
+            if host_page and host_page.get('svgSha256'):
+                if not page.get('svg'):
+                    errors.append('CAD 转换缺少 MCP 矢量证据')
+                else:
+                    svg_name = prefix + page['svg']; svg = artifact_path(root, svg_name); extra[svg_name] = svg
+                    if sha256_file(svg) != host_page['svgSha256']:
+                        errors.append('CAD 矢量证据与宿主重新读取原件的内容不一致')
             pdf_name = prefix + page['pdf']
             pdf = artifact_path(root, pdf_name)
             extra[pdf_name] = pdf

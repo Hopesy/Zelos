@@ -1,8 +1,8 @@
 /* Neutral surfaces; blue is reserved for actions, selection and active state. */
 :root {
   --wb-font:
-    "Zelos PingFang", "PingFang SC", -apple-system, BlinkMacSystemFont,
-    "Microsoft YaHei", sans-serif;
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-sans: var(--wb-font);
   --font-heading: var(--wb-font);
   --wb-brand: #2563eb;

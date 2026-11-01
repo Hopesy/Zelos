@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import {SkillRuntime,skillRuntimeManifest} from './skill-runtime.js';
 import { mkdtemp, mkdir, writeFile, rm, readdir, stat, access } from 'node:fs/promises';
 import { tmpdir, homedir } from 'node:os';
@@ -32,8 +33,8 @@ export const verificationReport = z.object({ schema_version: z.literal('zelos.dr
 async function trustedBundle(digital = false) {
   const complete = await builtinSkill('terminal-strip');
   const required = new Set(['requirements.txt','references/terminal-result.schema.json','references/layout.schema.json',
-    ...['runtime','runtime_support','cad_diagnostics','quality_audit','drawing_inventory','conductor_labels','verify_project_delivery','verify_delivery','export_results','prepare_pages','build_review','terminal_common'].map(name=>`scripts/${name}.py`)]);
-  const bundle = {...complete,files:complete.files.filter(file=>required.has(file.path)||file.path.startsWith('scripts/cad_native/')||
+    ...['runtime','runtime_support','cad_mcp','cad_diagnostics','quality_audit','drawing_inventory','conductor_labels','verify_project_delivery','verify_delivery','export_results','prepare_pages','build_review','terminal_common'].map(name=>`scripts/${name}.py`)]);
+  const bundle = {...complete,files:complete.files.filter(file=>required.has(file.path)||
     ['__init__','coverage','quality','renderer','sheets','mtext'].some(name=>file.path===`scripts/drawing_conversion/${name}.py`))};
   return { bundle, checksum: createHash('sha256').update(JSON.stringify(bundle)).digest('hex') };
 }
@@ -63,7 +64,7 @@ export async function verifyLocalDelivery(root: string, raw: unknown, signal: Ab
     const command = digital ? ['-I','-B','-X','utf8',join(temporary,'scripts/verify_delivery.py'),'--request',parameters]
       : [join(temporary,'scripts/runtime.py'),'run','verify_project_delivery','--request',parameters];
     const result = await promisify(execFile)(python, command,
-      { signal, windowsHide:true, cwd:temporary, maxBuffer:32*1024*1024, encoding:'utf8' });
+      { signal, windowsHide:true, cwd:temporary, maxBuffer:32*1024*1024, encoding:'utf8', env:{...process.env,ZELOS_CAD_MCP_NODE:process.execPath,ZELOS_CAD_MCP_BRIDGE:fileURLToPath(new URL('./cad-mcp.mjs',import.meta.url))} });
     return {...verificationReport.parse(JSON.parse(result.stdout)),verifierChecksum:checksum};
   } finally { await rm(temporary,{recursive:true,force:true,maxRetries:3}); }
 }

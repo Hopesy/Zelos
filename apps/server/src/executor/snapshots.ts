@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, realpath, rename, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { putContent, getContent } from './content-store.js';
 
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 
@@ -30,8 +31,9 @@ export class LocalSnapshots {
     try {
       const info = await lstat(target);
       if (!info.isFile() || info.isSymbolicLink()) throw Error("成果快照不是普通文件");
-      if (info.size > limit) throw Error("成果快照超过单次传输上限");
-      const bytes = await readFile(target);
+      if (info.size > Math.max(limit,512)) throw Error("成果快照超过单次传输上限");
+      let bytes = await readFile(target);
+      if(bytes.length<512){let reference;try{reference=JSON.parse(bytes.toString('utf8'));}catch{}if(reference?.storageVersion===2&&reference.hash===digest)bytes=await getContent(this.stateDir,reference,limit);}
       if (bytes.length > limit || hash(bytes) !== digest) throw Error("成果快照校验失败，请核对本机文件");
       return bytes;
     } catch (error: any) {
@@ -48,7 +50,7 @@ export class LocalSnapshots {
     const temp = target + "." + randomUUID() + ".tmp";
     try {
       const handle = await open(temp, "wx", 0o600);
-      try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
+      try { await handle.writeFile(JSON.stringify({storageVersion:2,...await putContent(this.stateDir,bytes)})); await handle.sync(); } finally { await handle.close(); }
       await rename(temp, target);
     } finally { await unlink(temp).catch(error => { if (error.code !== "ENOENT") throw error; }); }
     return digest;

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import { excludedCliPackages } from './cli-dependencies.mjs';
 import { npmCliPath } from './package-manager.mjs';
 
@@ -124,6 +125,10 @@ try {
   await succeed(process.execPath, [...installArgs, '--force']);
   result = await succeed(process.execPath, [entry, 'resume', session, '--home', home, '--json', 'CONTINUE_LIFECYCLE'], { env: taskEnv });
   assert.match(result.stdout, /NPM_LIFECYCLE_OK/);
+  // Wait for the shared store to flush and release its transient process records.
+  // npm lifecycle checks compare a quiescent data directory on both sides.
+  for (let attempt = 0; attempt < 100 && (await exists(join(home, 'state', 'database-broker.json')) || await exists(join(home, 'state', '.zelos.lock'))); attempt++) await delay(100);
+  assert.equal(await exists(join(home, 'state', '.zelos.lock')), false, 'Local store is still active');
   const before = await footprint(home);
   await succeed(process.execPath, [npm, 'uninstall', '--global', '--prefix', prefix, '--ignore-scripts', '--no-audit', '--no-fund', metadata.name]);
   assert.deepEqual(await readFile(join(env.ZELOS_HOME, 'settings.json')), settings);

@@ -4,12 +4,13 @@ const { join, resolve, relative, isAbsolute, dirname } = require('node:path');
 const { homedir } = require('node:os');
 const { parseEnv } = require('node:util');
 const { randomUUID, createHash } = require('node:crypto');
+const storage = require('./storage-layout.cjs');
 
 const defaultHome = () => join(homedir(), '.zelos');
 function layout(env = process.env) {
   const home = resolve(env.ZELOS_HOME || env.ZELOS_USER_DATA || defaultHome());
   return { home, settingsFile: join(home, 'settings.json'), envFile: resolve(env.DOTENV_CONFIG_PATH || join(home, '.env')),
-    dataDir: resolve(env.DATA_DIR || join(home, 'data')), logsDir: join(home, 'logs'), skillsDir: join(home, 'skills'), pluginsDir: join(home, 'plugins'),
+    dataDir: resolve(env.DATA_DIR || (storage.unified(home) ? home : join(home, 'data'))), logsDir: join(home, 'logs'), skillsDir: join(home, 'skills'), pluginsDir: join(home, 'plugins'),
     source: env.ZELOS_HOME ? 'ZELOS_HOME' : env.ZELOS_USER_DATA ? 'ZELOS_USER_DATA（兼容）' : '用户主目录默认值' };
 }
 function json(path, fallback) {
@@ -37,7 +38,7 @@ function atomicJson(path, value) {
 function writeSettings(home, update) {
   const path = join(home, 'settings.json'), current = readSettings(home);
   if (fs.existsSync(path)) {
-    const backups = join(home, 'backups', 'settings'); fs.mkdirSync(backups, { recursive: true });
+    const backups = storage.localPath(home, 'settingsBackups'); fs.mkdirSync(backups, { recursive: true });
     fs.copyFileSync(path, join(backups, Date.now() + '-' + randomUUID() + '.json'));
     const entries = fs.readdirSync(backups).filter(name => /^\d+-[a-f0-9-]+\.json$/.test(name)).sort();
     for (const name of entries.slice(0, -10)) fs.unlinkSync(join(backups, name));
@@ -62,10 +63,16 @@ function copyTree(source, target) {
   walk(source, target);
 }
 function initializeHome({ env = process.env, legacyServer, legacyDesktop } = {}) {
-  const paths = layout(env), explicit = !!(env.ZELOS_HOME || env.ZELOS_USER_DATA);
+  let paths = layout(env); const explicit = !!(env.ZELOS_HOME || env.ZELOS_USER_DATA);
+  const fresh = !fs.existsSync(paths.home) || fs.readdirSync(paths.home).length === 0;
   fs.mkdirSync(paths.home, { recursive: true });
-  for (const directory of ['skills', 'plugins', 'runtime', 'cache', 'logs', 'backups']) fs.mkdirSync(join(paths.home, directory), { recursive: true });
-  const marker = join(paths.home, 'migration.json');
+  const legacyData = !explicit && [legacyServer, legacyDesktop].filter(Boolean).some(root => fs.existsSync(join(root, 'data', 'postgres')));
+  if (fresh && !env.ZELOS_MIGRATE_FROM && !legacyData) {
+    atomicJson(join(paths.home, 'state', 'layout.json'), { version: storage.VERSION, scope: storage.scope(env), createdAt: new Date().toISOString() });
+    paths = layout(env);
+  }
+  for (const directory of ['skills', 'plugins', 'cache', 'logs', 'state']) fs.mkdirSync(join(paths.home, directory), { recursive: true });
+  const marker = storage.localPath(paths.home, 'migration');
   let migration = json(marker, { version: 1, completed: false, sources: [] });
   const legacy = !explicit ? legacyDesktop : undefined;
   if (!fs.existsSync(paths.settingsFile)) {
@@ -107,9 +114,9 @@ function loadEnvironment({ env = process.env, legacyServer, legacyDesktop } = {}
   return { ...paths, settings, origins, loadedAt: new Date().toISOString() };
 }
 function migrateData({ home, dataDir }, { env = process.env, legacyServer, legacyDesktop } = {}) {
-  const marker = join(home, 'migration.json'), previous = json(marker, { version: 1, sources: [] });
+  const marker = storage.localPath(home, 'migration'), previous = json(marker, { version: 1, sources: [] });
   if (fs.existsSync(join(dataDir, 'postgres')) || fs.existsSync(join(dataDir, '.encryption-key'))) return previous;
-  if (dataDir !== join(home, 'data') || env.DATABASE_URL) return previous;
+  if ((dataDir !== join(home, 'data') && dataDir !== home) || env.DATABASE_URL) return previous;
   const candidates = env.ZELOS_MIGRATE_FROM ? [resolve(env.ZELOS_MIGRATE_FROM)] : (env.ZELOS_HOME || env.ZELOS_USER_DATA) ? [] : [legacyServer && join(legacyServer, 'data'), legacyDesktop && join(legacyDesktop, 'data')].filter(Boolean);
   const sources = [...new Set(candidates.map(p => resolve(p)))].filter(p => p !== dataDir && (fs.existsSync(join(p, 'postgres')) || fs.existsSync(join(p, '.encryption-key'))));
   if (env.ZELOS_MIGRATE_FROM && !sources.length) throw Error('ZELOS_MIGRATE_FROM 未指向已有 Zelos 数据目录');
@@ -142,7 +149,7 @@ function describeHome(home) {
   const paths = layout({ ...process.env, ZELOS_HOME: home });
   const errors = []; let settings;
   try { settings = readSettings(home); } catch (error) { errors.push(error.message); }
-  let migration; try { migration = json(join(home, 'migration.json'), null); } catch (error) { errors.push(error.message); }
+  let migration; try { migration = json(storage.localPath(home, 'migration'), null); } catch (error) { errors.push(error.message); }
   return { home, settingsFile: paths.settingsFile, envFile: paths.envFile, logsDir: paths.logsDir, skillsDir: paths.skillsDir, pluginsDir: paths.pluginsDir, errors, migration,
     server: Object.fromEntries(Object.entries(settings?.server || {}).filter(([key]) => ['dataDir', 'host', 'port', 'webOrigins', 'allowRegistration'].includes(key))), desktop: { serverUrl: settings?.desktop?.serverUrl || '' } };
 }

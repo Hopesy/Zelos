@@ -4,11 +4,13 @@
 
 ## 1. 正式成果与检查预览
 
+Pi 插件可通过公开 `pi.events` 声明和展示成果、HTML、diff、项目预览及子任务视图。协议、权限、回执与完整扩展示例见 [插件工作区协议 v1](plugin-workspace-api.md)，分阶段实现及验证见 [工作区实施计划](plugin-workspace-plan.md)。宿主视图目录附加到统一能力目录，工具、Skill、MCP 和扩展执行继续沿用 Pi 原生加载结果。
+
 HTML、文档、图纸渲染及用户要求的图片可以是正式产物，预览直接打开其真实文件。为了检查网页/文档而临时抓取的截图只是视觉输入，不写入项目、不登记成果、不计文件变更。
 
 本机临时检查返回图片字节，云端检查使用容器 `/tmp` 独立目录并在成功/异常后清理。不生成 `.zelos-preview`、`.zelos-review` 或替代的 review 工作目录；旧记录从默认成果/finish_task 校验排除，历史操作仍可查看。Electron `zelos-preview-*` 是非持久内存 session partition 名称，不是项目文件夹。
 
-MCP 返回的整页和局部图保留原始字节与 SHA256，本机保存到应用数据的 `executor/<deviceId>/projects/<项目路径哈希>/mcp/<调用标识>/`，不再自动创建项目 `output/mcp`。这只是工具证据缓存；正式交付由任务复制所需证据到成果包。旧 `output/mcp` 引用优先读取原位置，迁移后由文件适配器解析到缓存，历史记录不重写。
+MCP 返回的整页和局部图保留原始字节与 SHA256，本机 v2 保存到应用数据的 `state/executors/<deviceId>/projects/<项目路径哈希>/mcp/<调用标识>/`。正式交付由任务复制所需证据到成果包。旧 `output/mcp` 引用优先读取原位置，迁移后由文件适配器解析到缓存，历史记录保留原文。
 
 ## 2. 项目层级与运行数据
 
@@ -45,7 +47,7 @@ your-project/
 | `.zelos/mcp.local.json` | 旧私有 MCP 配置兼容入口 |
 | `.zelos/hooks/` / `.claude/hooks/` | 脚本目录约定，不因存在该目录而执行 |
 
-本机新运行写入 `$ZELOS_HOME/executor/<deviceId>/projects/<项目路径哈希>/{inputs,skills,mcp,tasks}`。项目根目录和 `.zelos/` 不再生成运行文件。输入和技能版本仍受标准文件工具的只读保护，独立子任务只访问自己的工作目录。
+本机 v2 新运行写入 `$ZELOS_HOME/state/executors/<deviceId>/projects/<项目路径哈希>/{inputs,skills,mcp,tasks}`。输入和技能版本仍受标准文件工具的只读保护，独立子任务只访问自己的工作目录。旧布局通过 [存储迁移](storage-layout.md) 更新路径。
 
 传输协议保留 `.zelos/runtime/...` 作为文件工具的**逻辑引用**，桌面适配器将其解析到项目外；它不意味着创建同名项目目录。技能和 MCP 图片提供真实绝对路径；附件提供逻辑 path 和可供命令使用的 absolutePath。Shell 不重写逻辑引用。旧位置已存在的文件优先按原位置读取，旧技能 manifest 仍按原哈希校验；不是删除旧记录后重新生成。
 
@@ -151,7 +153,7 @@ MCP 图片保存原字节、路径与 SHA256，不重绘坐标。`terminal-strip
 
 `defaultMode` 支持 default、acceptEdits、bypassPermissions、plan、dontAsk：分别对应逐次确认、允许普通编辑但命令需许可、完全访问、只读计划、缺少 allow 时直接拒绝。Zelos 默认文件编辑本来就不逐次询问，因此 acceptEdits 与 default 在文件工具上相同。`disableBypassPermissionsMode: "disable"` 禁止本项目使用完全访问。配置 ask 即使在完全访问模式下也会询问；deny 始终拒绝。变更配置版本会使旧的自动许可不再覆盖新的执行环境。
 
-hooks 使用 Claude 的事件分组格式，基于 Pi 1.3.0 和 pi-code 1.5.2 宿主适配，支持 **command、HTTP、prompt、agent**，command 可设 **async / asyncRewake**。事件包括 SessionStart、UserPromptSubmit、PreToolUse、PermissionRequest、PostToolUse、PostToolUseFailure、Stop、SubagentStart、SubagentStop、SessionEnd。脚本通过 settings 中的声明运行。pi-code matcher 支持工具别名、`|`/`,` 列表、正则及 `if` 条件；无 matcher 表示全部匹配。同一事件、matcher 和完整执行配置的重复声明只执行一次。
+hooks 使用 Claude 的事件分组格式，基于 Pi 1.4.0 和 pi-code 1.5.2 宿主适配，支持 **command、HTTP、prompt、agent**，command 可设 **async / asyncRewake**。事件包括 SessionStart、UserPromptSubmit、PreToolUse、PermissionRequest、PostToolUse、PostToolUseFailure、Stop、SubagentStart、SubagentStop、SessionEnd。脚本通过 settings 中的声明运行。pi-code matcher 支持工具别名、`|`/`,` 列表、正则及 `if` 条件；无 matcher 表示全部匹配。同一事件、matcher 和完整执行配置的重复声明只执行一次。
 
 ```json
 {

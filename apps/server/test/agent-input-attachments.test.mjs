@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createCanvas } from '@napi-rs/canvas';
 import { attachmentPreparer } from '../dist/agent-attachments.js';
+import { storage } from '../dist/storage.js';
 
 const wait = async operation => { for (let n = 0; n < 600; n++) { const result = await operation(); if (result) return result; await delay(20); } throw Error('Fixture timed out'); };
 const images = request => request.messages.flatMap(message => Array.isArray(message.content) ? message.content : []).filter(part => part.type === 'image_url');
@@ -99,7 +100,7 @@ test('queued attachments reach the actual Pi provider with durable identity and 
       assert.doesNotMatch(text(requests[offset + 1]), /FOLLOW_DOC|补充资料|WITHDRAWN/);
       second.resolve(); const done = await finished(task.id); assert.equal(done.status, 'completed', done.error);
       assert.match(text(requests.at(-1)), /EDITED_FOLLOW_DOC/); assert.doesNotMatch(text(requests.at(-1)), /WITHDRAWN/);
-      const path = join(directory, 'workspaces', owner.data.id, task.workspace_id, 'input', `${doc.id.slice(0, 8)}-${doc.name}`);
+      const path = join(storage.workspace(directory,owner.data.id,task.workspace_id), 'input', `${doc.id.slice(0, 8)}-${doc.name}`);
       assert.equal(await readFile(path, 'utf8'), 'ATTACHED_DOCUMENT_BODY');
       const encoded = images(requests[offset + 1])[0].image_url.url.split(',')[1];
       assert.ok(!JSON.stringify(done.events).includes(encoded), 'image data stays in native model context, not event logs');
@@ -124,7 +125,7 @@ test('queued attachments reach the actual Pi provider with durable identity and 
       const task=(await api('POST','/tasks',{prompt:'INITIAL_IMAGE_RESUME',fileIds:[png.id,doc.id]})).data;
       await wait(()=>requests.length>offset);
       await api('POST',`/tasks/${task.id}/cancel`,{});await finished(task.id);first.resolve();await agent.releaseSession(task.id);
-      const path=join(directory,'workspaces',owner.data.id,task.workspace_id,'input',`${doc.id.slice(0,8)}-${doc.name}`);
+      const path=join(storage.workspace(directory,owner.data.id,task.workspace_id),'input',`${doc.id.slice(0,8)}-${doc.name}`);
       await writeFile(path,'KEEP_LOCAL_EDITS');respond=async()=>({role:'assistant',content:'Resumed'});
       const before=requests.length;await api('POST',`/tasks/${task.id}/resume`,{idempotencyKey:randomUUID()});
       assert.equal((await finished(task.id)).status,'completed');
@@ -147,7 +148,7 @@ test('queued attachments reach the actual Pi provider with durable identity and 
       const final = requests.at(-1); assert.ok(requests.length > before); assert.equal(images(final).length, 1);
       assert.equal(final.messages.filter(message => message.role === 'user' && (typeof message.content==='string'?message.content:message.content.filter(part=>part.type==='text').map(part=>part.text).join('')).startsWith('RECOVER_IMAGE')).length, 1);
       assert.equal(done.events.filter(event => event.type === 'input_delivered' && event.data.key === key).length, 1);
-      const path = join(directory, 'workspaces', owner.data.id, task.workspace_id, 'input', `${png.id.slice(0, 8)}-${png.name}`);
+      const path = join(storage.workspace(directory,owner.data.id,task.workspace_id), 'input', `${png.id.slice(0, 8)}-${png.name}`);
       await writeFile(path, 'KEEP_WORKSPACE_EDIT'); await agent.releaseSession(task.id);
       await api('POST', `/tasks/${task.id}/messages`, { prompt: 'Keep the existing workspace changes' });
       assert.equal((await finished(task.id)).status, 'completed');

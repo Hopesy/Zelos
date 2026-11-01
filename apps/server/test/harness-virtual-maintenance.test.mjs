@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {randomUUID} from 'node:crypto';import {createServer} from 'node:http';import {setTimeout as delay} from 'node:timers/promises';
 import {SessionManager} from '@earendil-works/pi-coding-agent';import {PluginProcess} from '../dist/plugin-process.js';
+import {storage} from '../dist/storage.js';
+import {ModelAccounts} from '../dist/model-accounts.js';
 
 test('manual compaction and branch summary route virtual selections and bill their actual physical model',{timeout:60000},async()=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-virtual-maintenance-'));let calls=0;const requested=[];
@@ -9,12 +11,13 @@ test('manual compaction and branch summary route virtual selections and bill the
  const api=async(method,path,payload)=>{const value=await http.inject({method,url:'/api'+path,payload,headers:{cookie}});assert.ok(value.statusCode<400,value.body);return value.json();};
  try{
   const registered=await http.inject({method:'POST',url:'/api/auth/register',payload:{email:'virtual-maintenance@fixture.test',name:'Summary',password:randomUUID()}});cookie=registered.cookies.map(c=>c.name+'='+c.value).join('; ');const owner=registered.json().id,workspace=(await db.one('SELECT id FROM workspace_catalog WHERE owner_id=$1 LIMIT 1',[owner])).id;
+  await app.get(ModelAccounts).credentials(owner).modify('summary-physical',()=>({type:'api_key',key:'fixture'}));
   const install=join(directory,'fixture'),pkg=join(install,'package');await mkdir(pkg,{recursive:true});await writeFile(join(install,'settings.json'),JSON.stringify({packages:[pkg]}));await writeFile(join(pkg,'package.json'),JSON.stringify({name:'route',version:'1',pi:{extensions:['index.ts']}}));
   await writeFile(join(pkg,'index.ts'),`export default pi=>{let routes=0;pi.registerProvider('summary-physical',{api:'openai-completions',baseUrl:${JSON.stringify(url)},apiKey:'fixture',models:['summary-model','summary-alternate'].map(id=>({id,name:id,reasoning:false,input:['text'],contextWindow:200000,maxTokens:4096,cost:{input:1,output:2,cacheRead:0,cacheWrite:0}}))});pi.registerVirtualModel({provider:'summary-route',id:'auto',name:'Summary route',contextWindow:200000,route:(request,ctx)=>{pi.appendEntry('route-observation',{reason:request.reason,hasState:!!request.state});return {model:ctx.modelRegistry.find('summary-physical',routes++%2?'summary-alternate':'summary-model'),thinkingLevel:'off',state:{directStateMustNotPersist:true}};}});};`);
   plugins.enabled=async()=>[{source:'fixture',revision:'1'}];plugins.prepare=async()=>{const worker=PluginProcess.local(directory);workers.push(worker);return {catalog:await worker.request({type:'load',cwd:directory,packages:[{directory:install}]}),request:worker.request,release:()=>worker.close()};};
   for(const kind of ['compaction','branch']){
    const beforeCalls=calls;
-   const id=randomUUID(),runtime=join(directory,'runtime',owner,id);await mkdir(runtime,{recursive:true});const manager=SessionManager.create(runtime,runtime);manager.appendModelChange('summary-route','auto');const base=manager.getLeafId();
+   const id=randomUUID(),runtime=storage.session(directory,{id,owner_id:owner,workspace_id:workspace});await mkdir(runtime,{recursive:true});const manager=SessionManager.create(runtime,runtime);manager.appendModelChange('summary-route','auto');const base=manager.getLeafId();
    const usage={input:20000,output:10,cacheRead:0,cacheWrite:0,totalTokens:20010,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}};
    const message=n=>({role:'assistant',provider:'summary-physical',model:'summary-model',api:'openai-completions',content:[{type:'text',text:'Details '+n+'x'.repeat(10000)}],stopReason:'stop',timestamp:1,usage});
    let target;if(kind==='branch'){manager.appendMessage({role:'user',content:'Other branch',timestamp:1});target=manager.appendMessage(message('other'));manager.branch(base);}

@@ -1,3 +1,4 @@
+import { storage, putObject, objectPath } from './storage.js';
 import {
   Inject,
   Injectable,
@@ -66,10 +67,9 @@ export class FilesService {
       basename(name.replaceAll("\\", "/"))
         .replace(/[\x00-\x1f]/g, "")
         .slice(0, 180) || "file.txt";
-    const id = randomUUID(),
-      path = resolve(this.config.dataDir, "uploads", owner, id);
-    await mkdir(resolve(path, ".."), { recursive: true });
-    await writeFile(path, buffer, { flag: "wx", mode: 0o600 });
+    const id = randomUUID(), shared = storage.unified(this.config.dataDir);
+    const path = shared ? (await putObject(this.config.dataDir, owner, buffer)).path : resolve(this.config.dataDir, "uploads", owner, id);
+    if (!shared) { await mkdir(resolve(path, ".."), { recursive: true }); await writeFile(path, buffer, { flag: "wx", mode: 0o600 }); }
     try {
       return await this.db.transaction(async tx => {
         // Serialize versions per owner, including concurrent agent jobs.
@@ -91,7 +91,7 @@ export class FilesService {
       )).rows[0];
       });
     } catch (error) {
-      await rm(path, { force: true });
+      if (!shared) await rm(path, { force: true });
       throw error;
     }
   }
@@ -146,7 +146,7 @@ export class FilesService {
   async materialize(owner: string, id: string) {
     const file = await this.get(owner, id);
     if (!file.device_id) return file;
-    const bytes = await this.bytes(owner, id), path = resolve(this.config.dataDir, "local-previews", file.id);
+    const bytes = await this.bytes(owner, id), path = storage.servicePath(this.config.dataDir,'local-previews',file.id);
     await mkdir(resolve(path, ".."), { recursive: true });
     await writeFile(path, bytes, { mode: 0o600 });
     return { ...file, path };
@@ -173,8 +173,8 @@ export class FilesService {
       id,
       file.owner_id,
     ]);
-    if (!file.device_id) await rm(file.path, { force: true });
-    else await rm(resolve(this.config.dataDir, "local-previews", file.id), { force: true });
+    if (!file.device_id && !(file.content_hash && file.path === objectPath(this.config.dataDir, file.owner_id, file.content_hash))) await rm(file.path, { force: true });
+    else await rm(storage.servicePath(this.config.dataDir,'local-previews',file.id), { force: true });
     return { ok: true };
   }
 }

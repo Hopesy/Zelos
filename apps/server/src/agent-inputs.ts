@@ -1,3 +1,4 @@
+import { discardPendingNextTurnMessages } from './pi/session-compat.js';
 import { createReadStream } from './guarded-fs.mjs';
 import { createInterface } from "node:readline";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
@@ -68,8 +69,7 @@ export class AgentInputs {
     this.restore();
     // Pi has no public removal API for nextTurn. The durable outbox owns
     // these entries, so never carry its unconsumed copies into an idle lease.
-    const native=this.session as any,pending=native._pendingNextTurnMessages;
-    if(Array.isArray(pending))native._pendingNextTurnMessages=pending.filter((message:any)=>!message.details?.zelosInput?.key);
+    discardPendingNextTurnMessages(this.session, message => !!(message.details as any)?.zelosInput?.key);
     nextTurnInputs.delete(this.session);
   }
   private async acknowledge(input:{key:string},handled=false,entryId?:string){

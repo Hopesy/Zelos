@@ -1,3 +1,5 @@
+import {isDigitizationScene} from './scene-workflow.js';
+import { storage } from './storage.js';
 import {SkillRuntime,skillRuntimeManifest} from './skill-runtime.js';
 import {join} from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -29,7 +31,7 @@ export async function projectCompletionProblem(db:Sql,taskId:string) {
   return missing.length?'原图仍待分类、派发或交付核验；用 get_task_state 查询清单，逐图调用 verify_project_delivery：'+missing.slice(0,5).map(row=>row.sourceId).join(', '):relationsProblem(parent.project_relations,entries);
 }
 
-export function requiresDigitizationProject(task:any){return !!task&&!task.parent_task_id&&task.scene_context?.id==='digitize-drawings'&&![ 'screen','review' ].includes(task.scene_context?.templateId);}
+export function requiresDigitizationProject(task:any){return !!task&&!task.parent_task_id&&isDigitizationScene(task.scene_context)&&![ 'screen','review' ].includes(task.scene_context?.templateId);}
 
 export class ProjectDelivery {
   constructor(private db:Database, private config:Config, private files:FilesService, private devices:DeviceExecution, private workspaces:WorkspacesService) {}
@@ -82,7 +84,7 @@ export class ProjectDelivery {
     const {taskId:_,...paths}=input;
     const requireQualityAudit=child.scene_context?.qualityPolicy==='zelos.terminal-quality.v1';
     const requireConnectivity=child.scene_context?.connectivityRequired===true;
-    const digital=child.scene_context?.id==='digitize-drawings';
+    const digital=isDigitizationScene(child.scene_context);
     const viewed=requireQualityAudit||digital?(await this.db.query("SELECT DISTINCT data->>'sha256' AS hash FROM events WHERE task_id=$1 AND type='visual_observation'",[child.id])).rows:[];
     const receipts=digital?(await this.db.query("SELECT data FROM events WHERE task_id=$1 AND type='digitization_receipt' ORDER BY id",[child.id])).rows.map(row=>row.data):[];
     const request={...paths,sourcePath,sha256:source.sha256,bytes:source.bytes,
@@ -94,7 +96,7 @@ export class ProjectDelivery {
       rawReport=await this.devices.call(parent.owner_id,{id:randomUUID(),taskId:child.id,runId:'project-delivery',workspaceId:child.workspace_id,tool:'verify_project_delivery',args:request},signal);
       verifierChecksum=rawReport.verifierChecksum;
     } else if(digital) {
-      const runtime=new SkillRuntime(join(this.config.dataDir,'skill-verifiers',child.id),{mount:(...args)=>this.workspaces.mount(...args),privateRoot:join(this.config.dataDir,'skill-runs')});
+      const runtime=new SkillRuntime(storage.servicePath(this.config.dataDir,'skill-verifiers',child.id),{mount:(...args)=>this.workspaces.mount(...args),privateRoot:storage.servicePath(this.config.dataDir,'skill-runs')});
       try {const root=taskWorkspaceRoot(this.config.dataDir,child);
         rawReport=(await runtime.execute(root,{id:randomUUID(),taskId:child.id,ownerId:child.owner_id,args:{skill:'digitize-drawing',command:'verify',args:request}},signal)).value;
         verifierChecksum=(await skillRuntimeManifest('digitize-drawing')).checksum;

@@ -22,7 +22,7 @@ try {
   } else if (tool === "ocr_file") {
     const { OcrService } = await import("../ocr.js");
     service = new OcrService();
-    result = { document: await service.read(path, name, args.language || "chi_sim") };
+    result = { document: await service.read(path, name, args.language || "chi_sim",undefined,workerData.ocrRuntime) };
   } else if (tool === "create_pdf") {
     const { PdfService } = await import("../pdf.js");
     result = { bytes: await new PdfService().create(args.title, args.content) };

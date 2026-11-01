@@ -1,0 +1,25 @@
+import {mkdir,readFile,copyFile,cp,writeFile,stat} from 'node:fs/promises';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+import {spawnSync} from 'node:child_process';
+import {sha256} from './desktop-package.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url)),release=join(root,'release');
+const report=JSON.parse(await readFile(join(release,'desktop-package.json'),'utf8'));
+if(!report.installer||await sha256(join(release,report.installer.file))!==report.installer.sha256)throw Error('请先生成并核验桌面安装包');
+const directory=join(release,`Zelos-${report.build.buildId}-offline`);await mkdir(directory,{recursive:true});
+for(const name of [report.installer.file,'desktop-package.json',report.installer.file+'.sha256'])await copyFile(join(release,name),join(directory,name));
+const catalog=JSON.parse(await readFile(join(release,'capabilities','catalog.json'),'utf8'));await mkdir(join(directory,'capabilities'),{recursive:true});
+for(const item of catalog.entries)for(const name of [item.manifest,item.archive])await copyFile(join(release,'capabilities',name),join(directory,'capabilities',name));
+await copyFile(join(release,'capabilities','catalog.json'),join(directory,'capabilities','catalog.json'));
+await cp(join(release,'plugins'),join(directory,'plugins'),{recursive:true});
+const labels={cad:'CAD 图纸解析',ocr:'OCR 文字识别','digitize-drawing':'图纸数字化'};
+await writeFile(join(directory,'README.md'),`# Zelos 完整离线包\n\n版本 ${report.build.buildId}，内部测试渠道。\n\n1. 运行 ${report.installer.file} 安装基础桌面端。\n2. 打开设置 → 扩展包 → 本机运行环境 → 导入资源包，按所需能力选择下表中的清单。ZIP 与清单保留在同一目录。\n3. 导入后即可调用相应工具或场景；同一版本的环境跨任务复用。\n4. plugins/zelos-drawing-scenes 是可单独导入的标准 Pi 资源包，可通过扩展包的导入文件夹入口安装。基础桌面端已保留相同场景的轻量入口。\n\n| 能力 | capabilities 中的清单 | 资源包体积 |\n| --- | --- | --- |\n${catalog.entries.map(item=>`| ${labels[item.name]||item.name} | ${item.manifest} | ${(item.bytes/1048576).toFixed(2)} MiB |`).join('\n')}\n\n运行环境均以 SHA256 固定版本，导入时校验并展开。图纸转换使用 CAD 资源，图纸数字化按任务需要同时导入对应资源。模型服务及业务外部连接按各自配置访问。\n`);
+const require=createRequire(new URL('../apps/desktop/package.json',import.meta.url)),builder=createRequire(require.resolve('electron-builder'));
+const {getPath7za}=builder('app-builder-lib/out/toolsets/7zip.js'),archive=directory+'.zip';
+// A unique build identity names this immutable offline delivery.
+if(await stat(archive).catch(()=>false))throw Error('本次源码版本的离线包已经存在：'+archive);
+const result=spawnSync(await getPath7za(),['a','-tzip','-mx=0',archive,'.'],{cwd:directory,windowsHide:true,encoding:'utf8'});
+if(result.status!==0)throw Error(result.stderr||'离线包生成失败');
+await writeFile(archive+'.sha256',`${await sha256(archive)}  ${archive.split(/[\\/]/).at(-1)}\n`);
+console.log(archive);

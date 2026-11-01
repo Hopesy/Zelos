@@ -33,14 +33,6 @@ def poppler_executable(name):
     return candidate
 
 
-def cad_executable(explicit=None):
-    configured = explicit or os.getenv('TERMINAL_CAD_CONVERTER')
-    candidate = str(Path(configured).expanduser().resolve()) if configured else shutil.which('zelos-cad')
-    if not candidate or not Path(candidate).is_file() or not os.access(candidate, os.X_OK):
-        raise RuntimeError('CAD converter missing or not executable; run runtime.py setup --cad or set TERMINAL_CAD_CONVERTER. See references/runtime.md')
-    return Path(candidate)
-
-
 def cad_font():
     explicit = os.getenv('TERMINAL_CAD_FONT')
     candidates = [explicit] if explicit else [

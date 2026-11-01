@@ -18,6 +18,7 @@ import { remoteRequest } from "./http.js";
 import { randomUUID, createHash } from "node:crypto";
 import { visionImage } from "./vision.js";
 import { CommandLogs, type CommandOutputSink } from './command-logs.js';
+import { coreImage } from './image-profile.js';
 export const cloudRuntimeTools = new Set([
   "bash", "run_code", "browse_url", "convert_document", "render_artifact",
   "workspace_exec", "install_dependencies", "import_repository", "start_preview", "inspect_preview",
@@ -433,10 +434,10 @@ export class ExtensionTools {
         name: "run_code",
         label: "隔离执行代码",
         description:
-          "在无网络的临时容器执行 Python、JavaScript 或 shell，默认不设执行超时，内存 768 MB，产物保存到 /work。files 列出需要复制的工作空间相对路径，输入合计 20 MB。",
+          `在无网络的临时容器执行 ${coreImage() ? 'JavaScript 或 shell' : 'Python、JavaScript 或 shell'}，默认不设执行超时，内存 768 MB，产物保存到 /work。files 列出需要复制的工作空间相对路径，输入合计 20 MB。`,
         parameters: Type.Object({
           language: Type.Union([
-            Type.Literal("python"),
+            ...(coreImage() ? [] : [Type.Literal("python")]),
             Type.Literal("javascript"),
             Type.Literal("shell"),
           ]),

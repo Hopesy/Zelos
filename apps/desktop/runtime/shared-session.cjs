@@ -1,3 +1,4 @@
+const storage = require('../../server/storage-layout.cjs');
 const { join } = require('node:path');
 const runtimeHome = require('../../server/runtime-home.cjs');
 const localModels = require('../../server/model-configuration.cjs');
@@ -9,7 +10,7 @@ async function publishDesktopSession(home, session, origin, ownerId) {
   const cookies = await session.cookies.get({ url: url.origin, name: 'zelos_session' });
   const cookie = cookies.find(value => value.value && (!value.expirationDate || value.expirationDate * 1000 > Date.now()));
   if (!cookie) return;
-  runtimeHome.atomicJson(join(home, 'runtime', 'desktop-session.json'), {
+  runtimeHome.atomicJson(storage.localPath(home, 'desktopSession'), {
     version: 1, origin: url.origin, ownerId, token: cookie.value,
     ...(cookie.expirationDate ? { expiresAt: cookie.expirationDate * 1000 } : {}),
   });

@@ -22,7 +22,7 @@
 
 ```powershell
 $env:DATA_DIR = (Resolve-Path .\server\data).Path
-# 标准 PostgreSQL 在这里填对应连接地址；开发 PGlite 不设置 DATABASE_URL。
+# 标准 PostgreSQL 在这里填对应连接地址；本地 SQLite 与旧 PGlite 留空 DATABASE_URL。
 Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
 $backupSecret = Read-Host '输入独立的备份口令（至少 16 字符）' -AsSecureString
 $env:ZELOS_BACKUP_PASSPHRASE = [System.Net.NetworkCredential]::new('', $backupSecret).Password
@@ -72,8 +72,10 @@ docker compose --project-directory . -f deploy/compose.yaml -p zelos-restore --e
 
 ## 已验证范围
 
-`test/workflow.test.mjs` 验证 PGlite 离线恢复、上一版结构迁移、文件和凭据解密、任务/定时器暂停、旧会话失效、错误口令、归档篡改、越界路径、文件哈希损坏和禁止覆盖。
+`test/workflow.test.mjs` 验证本地数据库离线恢复、上一版结构迁移、文件和凭据解密、任务/定时器暂停、旧会话失效、错误口令、归档篡改、越界路径、文件哈希损坏和禁止覆盖。
 
 `pnpm run test:production` 使用一次性 Docker 网络、三个独立数据卷和 PostgreSQL 17，实际运行镜像内的 `create / verify / restore`，启动恢复后的实例并检查账号、项目、中文 PDF 和作业。真实云部署、证书、远程备份存储与灾难切换仍需在选定环境验收。
 
 2026-09-27：归档同时保存 Agent 执行状态、模型能力设置、恢复码哈希及正文索引。旧版归档仅允许白名单内的新增字段缺失，恢复时补默认值；列比较不依赖 PostgreSQL 物理追加顺序。恢复码属于账号凭据，应与加密归档一样保护。
+
+本机多 CLI 会话的完整备份使用 `zelos storage backup --destination <新目录>`，保留配置、全部会话、SQLite 状态库与成果文件。SQLite v3、旧数据迁移和自动清理规则见[存储合同](../../../docs/storage-layout.md)。

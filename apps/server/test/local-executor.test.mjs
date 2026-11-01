@@ -10,10 +10,25 @@ import { LocalSnapshots } from '../dist/executor/snapshots.js';
 import { localAgentTools } from '../dist/local-agent-tools.js';
 import { AgentExecution } from '../dist/agent-execution.js';
 import { createCanvas } from '@napi-rs/canvas';
+import { storeReceipt,loadReceipt } from '../dist/executor/content-store.js';
 
 process.env.PI_OFFLINE = '1';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const content = result => result.result?.content?.filter(c => c.type === 'text').map(c => c.text).join('\n');
+test('compressed receipts and snapshots share verified objects; missing receipts never replay effects',async t=>{
+  const {root,state,executor,call,grant}=await fixture(t);
+  await writeFile(join(root,'large.txt'),'immutable-evidence\n'.repeat(3000));
+  const request=call('read',{path:'large.txt'}),result=await executor.execute(request);
+  assert.equal(result.status,'completed');
+  const receipt=JSON.parse(await readFile(join(state,'receipts',request.id+'.json'),'utf8'));
+  assert.equal(receipt.storageVersion,2);assert.deepEqual((await loadReceipt(state,receipt)).result,result.result);
+  const repeated=await storeReceipt(state,{result:result.result});assert.equal(receipt.resultObject.hash,repeated.resultObject.hash);
+  await rm(join(state,'objects','sha256',receipt.resultObject.hash.slice(0,2),receipt.resultObject.hash+'.gz'));
+  await writeFile(join(root,'large.txt'),'changed source');
+  await assert.rejects(executor.execute(request),/ENOENT/);
+  const snapshots=new LocalSnapshots(state),small=Buffer.from('a');const digest=await snapshots.put(grant.id,root,'small.txt',small);
+  assert.deepEqual(await snapshots.get(grant.id,root,'small.txt',digest,1),small);
+});
 async function fixture(t, approve = async () => false) {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-executor-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

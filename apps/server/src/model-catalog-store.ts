@@ -1,8 +1,6 @@
-import {dirname,join} from 'node:path';
-import {fileURLToPath,pathToFileURL} from 'node:url';
+import { loadPiInternal } from './pi/compatibility.mjs';
 // Pi ignores modelsStorePath with modelsPath:null. Supply its store explicitly
 // while retaining the ban on ambient models.json/auth.json discovery.
-const sdk=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-const {FileModelsStore,InMemoryCodingAgentModelsStore}=await import(pathToFileURL(join(sdk,'core/models-store.js')).href);
+const { FileModelsStore,InMemoryCodingAgentModelsStore } = await loadPiInternal('modelsStore');
 export const modelCatalogStore=(path:string)=>new FileModelsStore(path);
 export const memoryModelCatalogStore=()=>new InMemoryCodingAgentModelsStore();

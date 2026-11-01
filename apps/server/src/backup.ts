@@ -20,6 +20,7 @@ import {
 import { resolve, relative, sep, isAbsolute } from "node:path";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
+import { storage,atomicFile } from './storage.js';
 const derive = promisify(scrypt),
   zip = promisify(gzip),
   unzip = promisify(gunzip);
@@ -128,13 +129,14 @@ export async function createBackup(
   password(passphrase);
   const root = await realpath(dataDir);
   if (!process.env.ENCRYPTION_KEY)
-    await lstat(resolve(root, ".encryption-key"));
+    await lstat(storage.servicePath(root,'key'));
   const config = new Config(),
     db = new Database(config);
   if (config.dataDir !== resolve(dataDir) || config.databaseUrl !== databaseUrl)
     throw Error("备份配置不一致");
   await db.onModuleInit();
   try {
+    if(!databaseUrl&&storage.unified(root)&&(await db.rows("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'cli_%'")).length)throw Error('当前目录包含 CLI 历史，请使用 zelos storage backup --destination <新目录> 完整备份');
     const schema = await layout(db),
       rows: Record<string, any[]> = {};
     let rowCount = 0;
@@ -155,6 +157,8 @@ export async function createBackup(
     let size = 0;
     async function walk(path: string) {
       for (const entry of await readdir(path, { withFileTypes: true })) {
+        const sub=relative(root,resolve(path,entry.name)).replaceAll('\\','/');
+        if(storage.unified(root)&&(/^state\/(postgres|backups|legacy|executors|maintenance)(\/|$)/.test(sub)||/^state\/(\.zelos\.lock|database-broker\.json|database\.sock|\.database-start\.lock)$/.test(sub)||sub==='state/auth/encryption.key'||/^state\/state\.sqlite(?:-wal|-shm)?$/.test(sub)||sub==='cache'||sub==='logs'||sub==='deployments'||/^accounts\/[^/]+\/cache$/.test(sub)||/^(?:accounts\/[^/]+\/)?plugins\/packages$/.test(sub)))continue;
         if (
           path === root &&
           ["postgres", ".zelos.lock", ".encryption-key", "plugins"].includes(entry.name)
@@ -285,6 +289,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
       names.has(folded) ||
       file.name === ".encryption-key" ||
       file.name.startsWith("postgres/") ||
+      (/^state\/state\.sqlite(?:-wal|-shm)?$/.test(file.name)) || file.name.startsWith('state/postgres/') || file.name==='state/auth/encryption.key' ||
       file.name.startsWith(".zelos.lock")
     )
       throw Error("备份存在重复或保留路径");
@@ -336,7 +341,10 @@ export async function restoreBackup(
   if (process.env.ENCRYPTION_KEY && process.env.ENCRYPTION_KEY !== bundle.key)
     throw Error("ENCRYPTION_KEY 与备份不匹配，请使用备份密钥或取消该环境变量");
   await mkdir(root, { recursive: true });
-  await writeFile(resolve(root, ".encryption-key"), bundle.key, {
+  const layoutFile=bundle.files.find((file:any)=>file.name==='state/layout.json');
+  if(layoutFile){const value=JSON.parse(Buffer.from(layoutFile.data,'base64').toString('utf8'));if(![2,3].includes(value.version)||!['accounts','local'].includes(value.scope))throw Error('备份存储布局无效');await atomicFile(resolve(root,'state','layout.json'),value);}
+  const encryptionFile=storage.servicePath(root,'key');await mkdir(resolve(encryptionFile,'..'),{recursive:true});
+  await writeFile(encryptionFile, bundle.key, {
     flag: "wx",
     mode: 0o600,
   });
@@ -361,7 +369,8 @@ export async function restoreBackup(
       workspace_catalog: { execution_target: 'cloud', device_id: null,plugin_operation:{},plugin_runtime:{},runtime_settings:{},instructions:'' },
       projects:{legacy_document_id:null},
       mcp_servers:{capabilities:{},tool_exposure:{},tool_exposure_order:[],extension_task_id:null,extension_path:null,extension_active:false,account_migrated:false,legacy_scope:null},
-      skills: { package_files: [] },
+      skills: { package_files: [],package_path:null,package_checksum:null },
+      tool_result_assets:{object_hash:null},
       pi_packages: {installation:'',filters:{},scope:'workspace',execution_target:'cloud',bundle:null},
       command_logs: { source: 'cloud', local_context: null },
     };
@@ -390,6 +399,7 @@ export async function restoreBackup(
       if (await db.one(`SELECT 1 FROM "${table}" LIMIT 1`))
         throw Error("恢复目标数据库非空，已拒绝覆盖");
     for (const file of bundle.files) {
+      if(file.name==='state/layout.json'||file.name==='logs/database-worker.log')continue;
       const path = safePath(root, file.name);
       await mkdir(resolve(path, ".."), { recursive: true });
       await writeFile(path, Buffer.from(file.data, "base64"), {

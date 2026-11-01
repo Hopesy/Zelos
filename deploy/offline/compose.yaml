@@ -1,0 +1,88 @@
+# Run with the extracted package root as project-directory; install.cmd does this.
+name: ${COMPOSE_PROJECT_NAME:-zelos}
+services:
+  app:
+    image: ${ZELOS_OFFLINE_APP_IMAGE:?Use the offline deployment launcher}
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "${ZELOS_BIND_ADDRESS:-127.0.0.1}:${ZELOS_PORT:-3100}:3100"
+    environment:
+      ZELOS_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-zelos}
+      ZELOS_COMPOSE_SERVICE: app
+      DATABASE_URL: postgresql://zelos:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/zelos
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY}
+      WEB_ORIGINS: ${ZELOS_PUBLIC_URL:-https://localhost}
+      A2A_PUBLIC_URL: ${ZELOS_PUBLIC_URL:-https://localhost}
+      TRUST_PROXY: uniquelocal
+      A2A_MAX_FILE_MB: ${A2A_MAX_FILE_MB:-128}
+      AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-4}
+      CLOUD_ENVIRONMENT_CAPACITY: ${CLOUD_ENVIRONMENT_CAPACITY:-5}
+      ALLOW_REGISTRATION: "false"
+      DOCKER_HOST: unix:///var/run/docker.sock
+      SANDBOX_IMAGE: ${ZELOS_OFFLINE_APP_IMAGE:?Use the offline deployment launcher}
+      ZELOS_SANDBOX_RUNTIME: ${ZELOS_SANDBOX_RUNTIME:-runc}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - zelos-data:/app/data
+      - type: bind
+        source: ${DOCKER_SOCKET:?Set DOCKER_SOCKET}
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+    group_add:
+      - ${DOCKER_GID:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 30s
+  db:
+    image: ${ZELOS_OFFLINE_POSTGRES_IMAGE:?Use the offline deployment launcher}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zelos
+      POSTGRES_USER: zelos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zelos -d zelos"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  edge:
+    image: ${ZELOS_OFFLINE_CADDY_IMAGE:?Use the offline deployment launcher}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      ZELOS_TLS_HOST: ${ZELOS_TLS_HOST:-localhost}
+    ports:
+      - "${ZELOS_HTTPS_BIND_ADDRESS:-127.0.0.1}:${ZELOS_HTTPS_PORT:-443}:443"
+    volumes:
+      - type: bind
+        source: ./runtime/deploy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /data/caddy/pki/authorities/local/root.crt && wget -q -O /dev/null http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+volumes:
+  zelos-data:
+    name: ${ZELOS_DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_zelos-data}
+  postgres-data:
+    name: ${ZELOS_POSTGRES_VOLUME:-${COMPOSE_PROJECT_NAME}_postgres-data}
+  caddy-data:
+    name: ${ZELOS_CADDY_DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_caddy-data}
+  caddy-config:
+    name: ${ZELOS_CADDY_CONFIG_VOLUME:-${COMPOSE_PROJECT_NAME}_caddy-config}

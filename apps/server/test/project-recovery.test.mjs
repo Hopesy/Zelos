@@ -9,7 +9,7 @@ import {SessionManager} from '@earendil-works/pi-coding-agent';
 
 test('project recovery is bounded, durable, model-only and never replays uncertain tools',async()=>{
   const directory=await mkdtemp(join(tmpdir(),'zelos-project-recovery-'));
-  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1'});
+  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:process.env.ZELOS_TEST_DATABASE_URL || '',NODE_ENV:'test',PI_OFFLINE:'1'});
   const {Config}=await import('../dist/config.js'),{Database}=await import('../dist/database.js');
     const {ModelRequestFailure,scheduleProjectRecovery,projectResumeBlock,reconcileUnstartedProjectCalls}=await import('../dist/project-recovery.js');
   const db=new Database(new Config());await db.onModuleInit();

@@ -71,10 +71,10 @@ CLI 可以独立配置和执行。桌面与 CLI 共用 `%USERPROFILE%/.zelos`（
 | 文件/目录 | 用途 |
 | --- | --- |
 | `settings.json` | 通用设置、桌面偏好、可选服务地址 |
-| `models.json` | 主模型、子模型、供应商参数及加密凭证 |
-| `runtime/models.key` | 本机凭证解密密钥，与 models.json 一起备份 |
+| `models.json` | 主模型、子模型、供应商参数及凭据引用 |
+| `state/auth/` | 加密凭据、解密密钥和登录状态，与 models.json 一起备份 |
 | `.env` | 兼容已有环境变量配置 |
-| `cli/sessions/` | 会话数据库、消息、执行回执与恢复记录 |
+| `projects/`、`state/cli-sessions/`、`state/state.sqlite` | 项目会话、CLI 索引与共享状态库 |
 
 全新安装先设置模型。例如在 PowerShell 中使用隐藏输入：
 
@@ -121,7 +121,7 @@ $credential = Read-Host "模型 API Key" -AsSecureString
 
 ## 会话与恢复
 
-默认保存到 `%USERPROFILE%\.zelos\cli\sessions\<session-id>\`，可由 `ZELOS_CLI_HOME` 或 `--home` 指定。包含 session.json、PGlite 数据库、原生会话和工具回执。并行会话各自独立；同一会话由文件锁保证单进程执行。
+默认与桌面共用 `%USERPROFILE%\.zelos`；`projects/<项目 ID>/sessions/<session-id>/` 保存 session.json 与原生会话，`state/cli-sessions/` 保存恢复索引，执行回执在 `state/executors/`。共享 SQLite 使用独立表前缀保存各 CLI 会话状态，同一会话由锁保证单进程执行。`ZELOS_HOME` 同时选择模型配置和运行目录；兼容选项 `ZELOS_CLI_HOME` / `--home` 仅另选 CLI 运行目录，模型仍按统一配置解析。
 
 CLI 的运行时编译缓存默认位于会话内 `cache/jiti/`，避免多个安装目录及业务进程共享 Windows 临时目录缓存导致权限冲突。显式 `JITI_FS_CACHE` 设置继续生效。
 
@@ -182,3 +182,10 @@ child.stdin.end(taskPrompt, 'utf8');
 XDTerminal / XDTrace 已接入 Zelos CLI，并沿用各自业务 Skill、任务目录、识别与成果核验流程。接入和部署状态见 [2026-10-23 接入记录](cli-integrations-2026-10-23.md)。真实图纸的识别准确率和 Recad 完整交付按实际图纸运行记录验收。
 
 模型 profile 可用 `apiKeyFile` 代替 `apiKeyEnv`，二者选一。凭证文件采用 UTF-8，内容为密钥本身；相对路径从配置文件所在目录解析，适合后台服务启动。配置文件和凭证保存在仓库外，并限制为运行账户可读。`zelos --version` 可用于客户端安装探测。
+## 统一存储与历史迁移
+
+本机数据库由一个共享存储进程管理，SQLite 各会话使用独立表前缀保留原有调度与权限语义。需要同时隔离模型、用户资源和会话时设置 `ZELOS_HOME`。
+
+旧目录先执行 `zelos storage migrate --dry-run` 查看，再执行 `zelos storage migrate`。`zelos storage inspect` 查看容量；关闭运行进程后可用 `zelos storage backup --destination <新目录>` 做完整校验备份。详见 [统一存储布局 v3](storage-layout.md)。
+
+`zelos storage gc --dry-run` 查看过期缓存与日志，`zelos storage gc` 在本机服务退出后执行清理。自动规则和设置见[自动清理](storage-layout.md#自动清理)。

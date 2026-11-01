@@ -44,7 +44,7 @@ async function connect(signal) {
   await closeClient();
   catalog = undefined;
   const { cwd, timeoutMs,container } = configuration;
-  const connection = container ? configuration.connection : resolveDocumentMcp(configuration.connection, cwd);
+  const connection = container ? configuration.connection : resolveDocumentMcp(configuration.connection, cwd,configuration.documentRuntime);
   const containerProcess = container ? executionProcess(['run','--rm','-i','--name',container.name,'--label','zelos.mcp='+container.namespace,...sandboxIsolation('mcp'),'--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777',...container.mounts.flatMap(mount=>['--mount',mount]),'--workdir',container.cwd,'--entrypoint','node',container.image,'/opt/zelos/mcp-command.mjs']) : undefined;
   const transport = connection.transport === "http"
     ? new StreamableHttpTransport({ url: connection.url, headers: connection.headers, fetch: guardedFetch, maxMessageBytes,

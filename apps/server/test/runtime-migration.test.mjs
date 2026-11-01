@@ -12,6 +12,8 @@ test('relocating a real database retains accounts, encrypted model credentials, 
   Object.assign(process.env, { ZELOS_HOME: home, DATA_DIR: source, NODE_ENV: 'test', DATABASE_URL: '' });
   const { Config } = await import('../dist/config.js'), { Database } = await import('../dist/database.js');
   const { LocalSnapshots } = await import('../dist/executor/snapshots.js');
+  // This fixture exercises the v1 relocation reader; fresh homes now use SQLite.
+  await mkdir(join(source,'postgres'),{recursive:true});
   const oldConfig = new Config(), old = new Database(oldConfig); await old.onModuleInit();
   const user = randomUUID(), task = randomUUID(), file = randomUUID();
   const session = join(source, 'runtime', 'history.jsonl'), artifact = join(source, 'uploads', 'example.txt');

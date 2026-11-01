@@ -841,11 +841,13 @@ onBeforeUnmount(() => {
       :task-id="task.id"
       :read-only="task.readOnly"
       :has-subtasks="hasSubtasks"
+      :assistant="task.kind==='assistant_main'"
       :running="running"
       :subtask-revision="String(task.events.filter(event => ['subtask','project_sources','project_delivery','project_output','project_relations','project_run'].includes(event.type)).at(-1)?.id || '') + ':' + task.status"
       @subtask-progress="subtaskProgress = $event"
       @share="shareFile = $event"
       @attach="attach"
+      @draft="text=>composer?.setPrompt([composer?.getPrompt(),text].filter(Boolean).join('\n\n'))"
       @collapsed="focusArtifactToggle"
     />
   </div>

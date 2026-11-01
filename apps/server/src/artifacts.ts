@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import {
   BadRequestException,
   Body,
@@ -93,7 +94,7 @@ export class ArtifactShares {
     const file = await this.files.get(owner, fileId, true);
     const id = randomUUID(),
       token = randomBytes(32).toString("base64url");
-    const path = resolve(this.config.dataDir, "shares", id);
+    const path = storage.servicePath(this.config.dataDir,'shares',id);
     await mkdir(resolve(path, ".."), { recursive: true });
     if (file.device_id) await writeFile(path, await this.files.bytes(owner, fileId), { flag: "wx", mode: 0o600 });
     else await copyFile(file.path, path);

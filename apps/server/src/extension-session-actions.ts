@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import { Inject,Injectable,type OnApplicationBootstrap } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {storedThinkingLevel} from './session-model.js';
@@ -64,7 +65,7 @@ export class ExtensionSessionActions implements OnApplicationBootstrap {
     });
     let entered=false;
     try{
-      const directory=resolve(this.config.dataDir,'runtime',source.owner_id,target.id),cwd=taskWorkspaceRoot(this.config.dataDir,target);await mkdir(directory,{recursive:true});await mkdir(cwd,{recursive:true});
+      const directory=storage.session(this.config.dataDir,target),cwd=taskWorkspaceRoot(this.config.dataDir,target);await mkdir(directory,{recursive:true});await mkdir(cwd,{recursive:true});
       let manager:SessionManager;
       if(request.kind==='resume'){
         const snapshot=await conversationSnapshot(this.config.dataDir,target);if(!snapshot)throw Error('会话记录缺失');

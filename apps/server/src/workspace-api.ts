@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import {
   Controller,
   Get,
@@ -76,14 +77,14 @@ export class WorkspaceController {
     if (body?.fileId) {
       const file = await this.files.get(req.user.id, body.fileId);
       if (file.task_id !== id || !file.relative_path || !/\.html?$/i.test(file.name)) throw new BadRequestException('网站入口不属于当前会话');
-      const directory = join(this.config.dataDir, 'project-preview-manifests');
+      const directory = storage.servicePath(this.config.dataDir,'project-preview-manifests');
       const saved = join(directory, file.id + '.json');
       if (body.historical) {
         try { manifest = JSON.parse(await readFile(saved, 'utf8')); }
         catch { throw new BadRequestException('此历史版本未保存配套资源，可查看源代码或下载文件'); }
       } else {
         const root = taskWorkspaceRoot(this.config.dataDir, task);
-        manifest = local ? await this.localCall(task, 'preview_snapshot', { entry: file.relative_path }) : await capturePreview(file.relative_path, path => workspacePath(root, isAbsolute(path) ? relative(root, path) : path), new LocalSnapshots(join(this.config.dataDir, 'project-preview-cache')), task.workspace_id || task.id, root);
+        manifest = local ? await this.localCall(task, 'preview_snapshot', { entry: file.relative_path }) : await capturePreview(file.relative_path, path => workspacePath(root, isAbsolute(path) ? relative(root, path) : path), new LocalSnapshots(storage.servicePath(this.config.dataDir,'project-preview-cache')), task.workspace_id || task.id, root);
         const entry = manifest!.resources.find(resource => resource.path === manifest!.entry);
         if (entry?.hash !== file.content_hash) throw new BadRequestException('网页入口正在更新，请稍后重试');
         await mkdir(directory, { recursive: true });
@@ -166,7 +167,7 @@ export class WorkspaceController {
       if (!resource) return reply.code(404).type('text/plain').send('页面或资源不可用');
       const fullPath = [grant.manifest.root, resource.path].filter(Boolean).join('/');
       const root = taskWorkspaceRoot(this.config.dataDir, task);
-      const data = local ? await this.localCall(task, 'preview_resource', { path: fullPath, hash: resource.hash }) : { body: (await new LocalSnapshots(join(this.config.dataDir, 'project-preview-cache')).get(task.workspace_id || task.id, root, fullPath, resource.hash, 8 * 1024 * 1024))?.toString('base64') };
+      const data = local ? await this.localCall(task, 'preview_resource', { path: fullPath, hash: resource.hash }) : { body: (await new LocalSnapshots(storage.servicePath(this.config.dataDir,'project-preview-cache')).get(task.workspace_id || task.id, root, fullPath, resource.hash, 8 * 1024 * 1024))?.toString('base64') };
       if (data.body == null) throw new BadRequestException('网站资源快照不可用');
       result = { status: 200, type: resource.type, body: data.body };
     } else result = local ? await this.localCall(task, "preview_fetch", { previewId: grant.previewId, path }) : await this.workspaces.preview(task, "/" + path);

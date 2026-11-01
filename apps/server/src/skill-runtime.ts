@@ -10,20 +10,28 @@ import {builtinSkill} from './builtin-skills.js';
 import {workspacePath} from './workspace.js';
 import {sandboxIsolation} from './sandbox-policy.mjs';
 import {executionDocker,executionSpawn} from './managed-execution.mjs';
+import {prepareNativeRuntime,safeRuntimePath} from './native-runtime.mjs';
+import {capabilityReference,prepareCapability,capabilityCache} from './capability-artifacts.mjs';
 
 const hash=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex');
 const name=z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64);
 export const skillCall=z.object({skill:name,command:name,args:z.record(z.string(),z.unknown()).default({})}).strict();
-const manifestSchema=z.object({format:z.literal('zelos.skill-runtime.v1'),entry:z.string().regex(/^[a-z0-9.-]+\.mjs$/),
-  checksum:z.string().regex(/^[a-f0-9]{64}$/),image:z.string().regex(/^zelos-skill-[a-z0-9-]+:[a-f0-9]{16}$/),
+const manifestSchema=z.object({format:z.enum(['zelos.skill-runtime.v1','zelos.skill-runtime.v2']),entry:z.string().regex(/^[a-z0-9.-]+\.mjs$/),
+  checksum:z.string().regex(/^[a-f0-9]{64}$/),image:z.string().regex(/^zelos-skill-[a-z0-9-]+:[a-f0-9]{16}$/).optional(),
+  native:z.array(capabilityReference).max(16).optional(),runtimeDirectory:z.string().regex(/^[a-zA-Z0-9_-]+$/).default('runtime'),
   commands:z.record(name,z.object({parameters:z.record(z.string(),z.unknown()),paths:z.array(z.object({field:z.string(),access:z.enum(['read','write'])})),sourceField:z.string().optional(),receiptEvent:z.string().regex(/^[a-z_]+$/).optional(),idempotent:z.boolean().optional()}))});
 export async function skillRuntimeManifest(skill:string){
   const bundle=await builtinSkill(skill),file=bundle.files.find(f=>f.path==='runtime.json');
   if(!file)throw Error('该技能未提供独立运行包');
   return manifestSchema.parse(JSON.parse(Buffer.from(file.data,'base64').toString('utf8')));
 }
-export async function validateSkillCall(root:string,raw:unknown,guard?:(path:string,write:boolean)=>Promise<unknown>,source?:{sha256:string;bytes:number}){
-  const call=skillCall.parse(raw),manifest=await skillRuntimeManifest(call.skill),command=manifest.commands[call.command];
+export type SkillRuntimeBinding={manifest:z.infer<typeof manifestSchema>;directory:string};
+export async function skillRuntimeBinding(directory:string):Promise<SkillRuntimeBinding>{
+  const manifest=manifestSchema.parse(JSON.parse(await readFile(join(directory,'runtime.json'),'utf8')));
+  return {manifest,directory:join(directory,manifest.runtimeDirectory)};
+}
+export async function validateSkillCall(root:string,raw:unknown,guard?:(path:string,write:boolean)=>Promise<unknown>,source?:{sha256:string;bytes:number},binding?:SkillRuntimeBinding){
+  const call=skillCall.parse(raw),manifest=binding?.manifest||await skillRuntimeManifest(call.skill),command=manifest.commands[call.command];
   if(!command)throw Error('技能命令未声明');
   const validate=new Ajv({strict:false}).compile(command.parameters);
   if(!validate(call.args))throw Error('技能命令参数无效：'+JSON.stringify(validate.errors));
@@ -63,13 +71,13 @@ export class SkillRuntime {
   }
   async flush(){for(const record of await this.records())if(['running','cleanup-pending'].includes(record.status)&&!this.running.has(record.id)){await this.stop(record);record.status='interrupted';await this.save(record);}}
   async close(){this.closing=true;for(const run of this.running.values())run.controller.abort();await Promise.all([...this.running.values()].map(run=>run.done));await this.flush();}
-  async execute(root:string,input:{id:string;taskId:string;ownerId?:string;args:unknown},signal:AbortSignal):Promise<SkillExecution>{
+  async execute(root:string,input:{id:string;taskId:string;ownerId?:string;args:unknown;binding?:SkillRuntimeBinding},signal:AbortSignal,progress?:(value:any)=>void):Promise<SkillExecution>{
     if(!/^[a-f0-9-]{16,64}$/.test(input.id))throw Error('技能调用标识无效');
     if(this.cloud&&!z.uuid().safeParse(input.ownerId).success)throw Error('技能执行账户无效');
     await this.flush();signal.throwIfAborted();if(this.closing)throw Error('技能执行器正在停止');
     if(this.running.has(input.id))throw Error('技能调用正在执行');
-    const {call,manifest,command}=await validateSkillCall(root,input.args);
-    const signature=hash(JSON.stringify({root,call,checksum:manifest.checksum}));
+    const {call,manifest,command}=await validateSkillCall(root,input.args,undefined,undefined,input.binding);
+    const signature=hash(JSON.stringify({root,call,manifest}));
     const records=await this.records();
     const prior=command.idempotent?records.find(r=>r.taskId===input.taskId&&r.signature===signature&&r.status==='completed'):undefined;
     if(prior?.result?.receipt){
@@ -89,6 +97,7 @@ export class SkillRuntime {
       const parameters=join(privateDir,'request.json');await writeFile(parameters,JSON.stringify(request));record.request=parameters;
       await this.save(record);
       if(this.cloud){
+        if(!manifest.image)throw Error('该技能运行包未声明当前执行环境');
         const image=JSON.parse((await executionDocker(['image','inspect',manifest.image],{timeout:10000})).stdout)[0];
         if(image.Config.Labels?.['io.zelos.skill-runtime']!==manifest.checksum)throw Error('技能执行镜像与固定版本不匹配，请更新技能运行包');
         record.container='zelos-skill-'+hash(this.stateDir).slice(0,12)+'-'+randomUUID();await this.save(record);
@@ -98,8 +107,16 @@ export class SkillRuntime {
           '--mount',await this.cloud.mount(root,'/work'), '--mount',await this.cloud.mount(join(root,'input'),'/work/input',true),
           '--mount',await this.cloud.mount(privateDir,'/private'),'--workdir','/work',image.Id,'/private/request.json'],{windowsHide:true});
       }else{
-        const runtime=fileURLToPath(new URL(import.meta.url.endsWith('.ts')?`../../../skills/${call.skill}/runtime/`:`./skill-runtimes/${call.skill}/`,import.meta.url));
+        const sourceRuntime=input.binding?.manifest.format==='zelos.skill-runtime.v2'?input.binding.directory:fileURLToPath(new URL(import.meta.url.endsWith('.ts')?`../../../skills/${call.skill}/runtime/`:`./skill-runtimes/${call.skill}/`,import.meta.url));
+        let runtime:string;
+        if(manifest.native?.length){
+          const ref=manifest.native.find(value=>value.platform===process.platform&&value.arch===process.arch);
+          if(!ref)throw Error('该技能运行包尚未提供本机平台版本');
+          const prepared=await prepareCapability(ref,capabilityCache(this.stateDir),signal,progress);
+          if(prepared.checksum!==manifest.checksum)throw Error('运行环境与技能固定版本不匹配');runtime=prepared.runtime;
+        }else runtime=await prepareNativeRuntime(sourceRuntime,join(this.stateDir,'cache','native-runtimes'),signal);
         const index=JSON.parse(await readFile(join(runtime,'runtime-manifest.json'),'utf8'));
+        if(!index.files||!Object.hasOwn(index.files,manifest.entry)||Object.keys(index.files).some(path=>!safeRuntimePath(path)))throw Error('技能资源索引路径无效');
         if(hash(JSON.stringify(index.files))!==manifest.checksum)throw Error('技能资源索引版本不匹配');
         for(const [path,digest] of Object.entries(index.files))if(hash(await readFile(join(runtime,path)))!==digest)throw Error('技能资源被修改：'+path);
         child=spawn(process.execPath,[join(runtime,manifest.entry),parameters],{cwd:root,windowsHide:true,detached:process.platform!=='win32',stdio:['ignore','pipe','pipe']});
@@ -115,7 +132,9 @@ export class SkillRuntime {
       if(result.receipt){
         if(!command.receiptEvent)throw Error('该技能命令未声明可信回执');
         for(const [path,digest] of Object.entries(result.receipt.files||{}))if(hash(await readFile(await workspacePath(root,path)))!==digest)throw Error('技能成果哈希不匹配');
-        result.receipt={...result.receipt,id:input.id,taskId:input.taskId,owner:randomUUID(),toolchainChecksum:manifest.checksum};result.event=command.receiptEvent;
+        const official=await skillRuntimeManifest(call.skill).catch(()=>null);
+        const trusted=official?.checksum===manifest.checksum&&official.entry===manifest.entry&&JSON.stringify(official.commands[call.command])===JSON.stringify(command);
+        result.receipt={...result.receipt,id:input.id,taskId:input.taskId,owner:randomUUID(),toolchainChecksum:manifest.checksum};result.event=trusted?command.receiptEvent:'skill_receipt';
       }
       record.result=result;record.status='completed';await this.save(record);return result;
     }catch(error){

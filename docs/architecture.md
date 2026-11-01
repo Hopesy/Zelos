@@ -1,12 +1,12 @@
 # Agent 架构与 A2A 合同
 
-更新：2026-10-18。当前源码基线：一个 Zelos 应用、Pi SDK 1.3.0、pi-code 1.5.2 宿主 hook 适配，包含持久原图清单、派发去重、问题查询和宿主交付门槛。第五轮真实图纸验收已按用户要求停止并判定失败；XDTerminal 暂缓，当前进展见 [TODO](TODO.md)。
+更新：2026-10-31。当前源码基线：一个 Zelos 应用、Pi SDK 1.4.0、pi-code 1.5.2 宿主 hook 适配，包含持久原图清单、派发去重、问题查询和宿主交付门槛。最新上游对照与兼容修复见 [Pi 1.4 架构复审](pi-sdk-audit-2026-10-31.md)；实际部署、真实图纸验收及 XDTerminal 项目级 A2A 接入进展见 [TODO](TODO.md)。
 
 ## 1. 系统边界
 
-2026-10-22 新增本机 [CLI](cli.md)：`exec / resume / status` 在指定项目目录执行，复用应用的 TasksService、AgentService 和 LocalExecutor。CLI 会话使用独立 PGlite 数据库，通过进程内 DeviceExecution 传输保留目录授权、任务作用域与回执，启动时延后队列直到模型和执行器就绪。调用方可直接传入现有业务 Skill、任务提示及环境。CLI 的 stdout JSONL 用于本机子进程接入，已有 A2A 合同继续用于独立后端服务接入。
+本机 [CLI](cli.md) 的 `exec / resume / status` 在指定项目目录执行，复用应用的 TasksService、AgentService 和 LocalExecutor。v3 存储由本机管道服务管理共享 SQLite，各 CLI 会话使用独立表前缀；通过进程内 DeviceExecution 传输保留目录授权、任务作用域与回执，启动时延后队列直到模型和执行器就绪。调用方可直接传入现有业务 Skill、任务提示及环境。CLI 的 stdout JSONL 用于本机子进程接入，A2A 用于独立后端服务接入。完整目录合同见 [统一存储布局](storage-layout.md)。
 
-Vue 工作空间与 Electron 共享 NestJS/Fastify API。Pi `AgentSession` 嵌入服务进程，不另建一套模型主循环。生产使用 PostgreSQL；本地开发和内置服务支持 PGlite。普通任务、常驻云端助手和项目主 Agent 共用会话、权限、文件、模型、工具、输入 outbox 与执行回执能力。
+Vue 工作空间与 Electron 共享 NestJS/Fastify API。Pi `AgentSession` 嵌入服务进程，不另建一套模型主循环。生产使用 PostgreSQL；本地开发和内置服务使用 SQLite，保留旧 PGlite 迁移读取器。普通任务、常驻云端助手和项目主 Agent 共用会话、权限、文件、模型、工具、输入 outbox 与执行回执能力。
 
 一个 Agent 是独立任务和模型会话，不是另一套 Zelos 桌面。当前保持单应用实例写入数据库和原生会话；执行租约用于隔离失效回调，不表示已经支持多副本 worker 集群。执行器可位于云端容器或已授权的桌面目录；可选独立执行服务的职责见 [运行部署](operations.md)。
 
@@ -27,6 +27,12 @@ flowchart TB
 
 主 Agent 负责业务预检、分类、任务范围、必要参考材料和汇总；子 Agent 执行场景 Skill 并交付；宿主代码负责授权、调度、持久化、取消、消息和文件归属。XDTerminal 管理业务项目、原件与转换资产、人工复核及入库。
 
+## Pi 接入与升级
+
+Pi `AgentSession` 持续管理模型会话主循环、原生投影、工具管线、扩展生命周期及上下文压缩。Zelos 负责主子任务、权限、持久消息、执行传输和交付。接入优先使用公开 API；当前 19 项内部模块和四组会话成员适配集中在 `apps/server/src/pi/`，运行时和构建共用同一合同清单。
+
+后端构建自动检查分散的 SDK 深层导入、内部成员访问、固定版本及接口形状，实际行为由真实 Pi 会话与 worker 回归覆盖。公开入口、保留适配的原因、升级步骤和本轮验证记录见 [Pi 接入与上游升级合同](pi-integration.md)。
+
 ## 2. 常驻助手与项目协调器
 
 常驻助手使用 `assistant_main` 固定主对话，后台任务有自己的会话。事项（responsibility）、实际执行任务、周期/单次跟进、证据工作记录和长期偏好分别持久保存，不能把一段聊天或连接成功当成已经开始持续监控。
@@ -34,6 +40,10 @@ flowchart TB
 现有 `assistant-store.ts`、`assistant-work.ts`、`assistant-tools.ts`、`assistant-subscriptions.ts` 实现事项、跟进、幂等事件与工作记录；`assistant-browser.ts` 管理持久浏览器、观察与用户接管。暂停助手、停止一个任务、取消未来跟进和撤销授权是不同动作，按版本/墓碑阻止旧事件启动新工作。浏览器 profile 可保留，但网站登录/MFA 和有效期仍取决于网站。
 
 图纸项目协调器负责本轮项目范围内的任务，由 `coordination_id` 标识本轮运行。项目主任务与常驻助手共用一个预留协调槽；全局工作槽 `AGENT_CONCURRENCY` 默认 4，每个父任务最多同时执行 4 个子任务，其余任务自动排队接续。实际工具执行同时受云端环境容量约束。
+
+本机 `LocalExecutor` 另外管理工具调用容量：普通工具默认最多占用 8 个执行槽、128 个等待位。独立子任务之间允许并行，同一子任务内保留读写顺序，共享目录写入独占普通工具调度器。文件上下文查询使用 4 个槽和 24 个等待位；插件 RPC 使用 8 个槽和 32 个等待位；插件应答、轮询与关闭使用独立的 8 个槽和 24 个等待位，使等待宿主答复的插件仍可接收控制消息。日志及预览资源读取沿用单独的 24 请求上限。队列满时返回 `EXECUTOR_BUSY`，当前调用尚未进入工具实现。
+
+显式执行截止时间从进入本机调度开始计算，排队取消会立即移出队列并保存终态回执；相同调用 ID 的后续查询沿用回执。运行中的调用在工具退出、清理及回执保存完成后释放执行槽。关闭执行器采用单次清理流程并停止接收新调用。服务侧回执保存按等待实例核对归属，同一等待实例只接收一次终态结果，迟到回调保留当前等待者。2026-10-31 的实现与验证见 [执行层优化记录](execution-optimization-2026-10-31.md)。
 
 ## 3. 派发、上下文与输入
 
@@ -71,7 +81,7 @@ flowchart TB
 | 模型、权限与资源 | provider/model 按派发参数、Agent 角色、账号子任务默认配置、父任务的顺序选择，使用该供应商的账号凭证；默认继承思考等级、场景和资源选择；只读子任务降为 plan；在自身上下文加载 Skill/MCP |
 | `inputFiles` | 父目录内明确的普通文件，复制到子目录 `input/`；保留相对路径，记录大小和 SHA256 |
 | `inputFileIds` | 父任务显式附件的子集；不默认继承父附件全集或项目近期文件 |
-| 目录 | 本机新任务 workspaceLayout=3 使用应用数据 `executor/<deviceId>/projects/<项目哈希>/tasks/<taskId>/`；`.zelos/runtime/tasks` 只作为逻辑引用。旧 layout=2 / 缺省 layout 保持历史目录兼容。云端仍在私有工作区内隔离。独立目录只含显式输入和本任务成果；公共资源从父项目加载 |
+| 目录 | 本机 v2 的 workspaceLayout=3 任务使用应用数据 `state/executors/<deviceId>/projects/<项目哈希>/tasks/<taskId>/`；`.zelos/runtime/tasks` 为协议逻辑引用。旧 layout=2 / 缺省 layout 保持历史目录兼容。云端仍在私有工作区内隔离。独立目录含显式输入和本任务成果；公共资源从父项目加载 |
 | 工具、图片与产物 | 每个子任务独立回执、MCP 会话和结果；主 Agent 按摘要及引用读取，不全量接收图片和日志 |
 
 `project_sources` 保存版本化 `zelos.project-sources.v1` 清单。已登记项目按 `coordination_id + sourceId` 唯一约束派发，每项必须携带完整原件，其他输入必须在清单中且为 reference，不能以拆分页替代或一次混入多份原图。派发后冻结来源和引用集合；快照哈希不符拒绝新建，恢复使用已验证快照。页数和 CAD 转换覆盖在交付时再次检查。目录分离与宿主附件筛选不是对完全权限 Shell 的操作系统隔离承诺。

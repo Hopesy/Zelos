@@ -37,7 +37,7 @@ export async function executionRequest(operation, signal) {
 // a typed role/scope, never this argv list, and rebuilds Docker arguments itself.
 export function containerSpec(args) {
   const flags = new Map(), repeated = new Map(); let i = 1;
-  const booleans = new Set(['--rm', '-i', '--interactive', '-d', '--read-only']);
+  const booleans = new Set(['--rm', '-i', '--interactive', '-d', '--read-only', '--no-healthcheck']);
   const values = new Set(['--name', '--label', '--user', '--runtime', '--network', '--cap-drop', '--security-opt', '--ipc', '--pids-limit', '--memory', '--memory-swap', '--cpus', '--ulimit', '--tmpfs', '--mount', '--workdir', '--entrypoint', '-e']);
   for (; i < args.length && args[i].startsWith('-'); i++) {
     const flag = args[i];

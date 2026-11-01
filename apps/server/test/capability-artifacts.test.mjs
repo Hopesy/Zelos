@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile,writeFile,readdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import {prepareCapability,importCapability,listCapabilities,manifestSchema} from '../src/capability-artifacts.mjs';
+import {capabilityFixture} from './helpers/capability-fixture.mjs';
+
+async function server(t){
+  const counts={},http=createServer(async(req,res)=>{counts[req.url]=(counts[req.url]||0)+1;await handler(req,res);});let handler=()=>{};
+  await new Promise(resolve=>http.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{http.closeAllConnections();await new Promise(resolve=>http.close(resolve));});
+  return {url:`http://127.0.0.1:${http.address().port}`,counts,serve:fn=>handler=fn};
+}
+test('four callers fetch each object once, one cancellation leaves peers running and cache survives restart',async t=>{
+  const http=await server(t),fixture=await capabilityFixture(t,{url:http.url}),controller=new AbortController(),phases=[];
+  http.serve(async(req,res)=>{await delay(70);res.end(req.url==='/manifest'?fixture.manifestBytes:fixture.archive);});
+  const first=prepareCapability(fixture.ref,fixture.cache,controller.signal);const rejected=assert.rejects(first,/cancelled/);
+  const peers=Array.from({length:3},()=>prepareCapability(fixture.ref,fixture.cache,undefined,value=>phases.push(value.phase)));
+  await delay(30);controller.abort(Error('cancelled'));await rejected;
+  const results=await Promise.all(peers);assert.ok(results.every(value=>value.runtime===results[0].runtime));
+  assert.deepEqual(http.counts,{'/manifest':1,'/archive':1});assert.ok(phases.includes('extracting'));assert.ok(phases.includes('ready'));
+  const cached=await prepareCapability(fixture.ref,fixture.cache);assert.equal(cached.runtime,results[0].runtime);
+  assert.deepEqual(http.counts,{'/manifest':1,'/archive':1});assert.equal((await listCapabilities(fixture.cache))[0].ready,true);
+  await writeFile(join(cached.runtime,'entry.mjs'),'corrupt');
+  await prepareCapability(fixture.ref,fixture.cache);assert.equal(await readFile(join(cached.runtime,'entry.mjs'),'utf8'),fixture.body);
+});
+test('all callers can cancel an in-flight transfer, and retry publishes a complete cache',async t=>{
+  const http=await server(t),fixture=await capabilityFixture(t,{url:http.url});let streaming;
+  const started=new Promise(resolve=>streaming=resolve);
+  http.serve(async(req,res)=>{if(req.url==='/manifest')res.end(fixture.manifestBytes);else{res.write(fixture.archive.subarray(0,10));streaming();await delay(180);res.end(fixture.archive.subarray(10));}});
+  const controllers=[new AbortController(),new AbortController()];
+  const promises=controllers.map(c=>assert.rejects(prepareCapability(fixture.ref,fixture.cache,c.signal),/cancelled/));
+  await started;controllers.forEach(c=>c.abort(Error('cancelled')));await Promise.all(promises);
+  const result=await prepareCapability(fixture.ref,fixture.cache);assert.equal(await readFile(join(result.runtime,'entry.mjs'),'utf8'),fixture.body);
+  assert.equal((await readdir(join(fixture.cache,'objects'))).some(file=>file.endsWith('.partial')||file.endsWith('.lock')),false);
+});
+test('offline import verifies content, platform, file paths and source identity',async t=>{
+  const fixture=await capabilityFixture(t);
+  await assert.rejects(prepareCapability(fixture.ref,fixture.cache),/导入运行环境/);
+  const imported=await importCapability(fixture.file,fixture.cache);assert.equal(imported.manifest.sha256,fixture.ref.manifest.sha256);
+  await importCapability(fixture.file,fixture.cache);assert.equal((await listCapabilities(fixture.cache)).length,1);
+  await assert.rejects(prepareCapability({...fixture.ref,arch:'wrong'},fixture.cache),/平台/);
+  for(const path of ['../outside','C:/outside','engine/CON','engine/file:stream','engine/file.'])assert.throws(()=>manifestSchema.parse({...fixture.manifest,files:[{...fixture.manifest.files[0],path}]}));
+  assert.throws(()=>manifestSchema.parse({...fixture.manifest,sourceIndex:{checksum:'0'.repeat(64),files:fixture.manifest.sourceIndex.files}}));
+  await writeFile(join(fixture.root,fixture.manifest.archive.sha256+'.zip'),'bad');
+  await assert.rejects(importCapability(fixture.file,fixture.cache),/完整资源归档/);
+});
+test('a failed hash check leaves no published object and a corrected source retries successfully',async t=>{
+  const http=await server(t),fixture=await capabilityFixture(t,{url:http.url});let bad=true;
+  http.serve((req,res)=>res.end(req.url==='/manifest'?fixture.manifestBytes:bad?Buffer.alloc(fixture.archive.length):fixture.archive));
+  await assert.rejects(prepareCapability(fixture.ref,fixture.cache),/校验失败/);bad=false;
+  const result=await prepareCapability(fixture.ref,fixture.cache);assert.equal(result.checksum,fixture.checksum);
+});

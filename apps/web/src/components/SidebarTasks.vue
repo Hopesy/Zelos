@@ -35,6 +35,7 @@ function toggle(id: string) {
   else expanded.value.add(id);
 }
 function title(group: Group) {
+  if (group.id === 'service') return '通过 A2A 服务接口发起的任务';
   return group.id === 'legacy' ? '早期任务各自保存文件，尚未归入工作空间' : [group.name, group.workspace?.execution_target === 'desktop' ? '本地文件夹' : '云端工作空间', paths.value[group.id]].filter(Boolean).join('\n');
 }
 function create(group: Group) {
@@ -67,7 +68,7 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
     <div v-else class="directory-heading">
       <button class="directory-toggle" :aria-expanded="expanded.has(group.id)" :aria-controls="'directory-' + group.id" :title="title(group)" @click="toggle(group.id)">
         <Icon name="ChevronRight" :size="11" class="directory-chevron" :class="{ expanded: expanded.has(group.id) }" />
-        <Icon :name="group.id === 'legacy' ? 'History' : 'Folder'" :size="14" />
+        <Icon :name="group.id === 'service' ? 'Network' : group.id === 'legacy' ? 'History' : 'Folder'" :size="14" />
         <span>{{ group.name }}</span><small>{{ group.tasks.length }}</small>
       </button>
       <button v-if="canCreate(group)" class="directory-new" :aria-label="'在' + group.name + '中新建聊天'" title="新聊天" @click="create(group)"><Icon name="Plus" :size="13" /></button>

@@ -1,6 +1,8 @@
+import { storage } from './storage.js';
+import { mkdir } from 'node:fs/promises';
 import { Inject, Injectable } from "@nestjs/common";
 import { randomUUID, createHash } from "node:crypto";
-import { relative, posix } from 'node:path';
+import { relative, posix, join } from 'node:path';
 import { Config } from "./config.js";
 import { Database } from "./database.js";
 import { DeviceExecution } from "./device-execution.js";
@@ -29,9 +31,12 @@ export class AgentResources {
     }
     const root = taskWorkspaceRoot(this.config.dataDir, task), required = task.scene_context?.requiredSkills || [];
     const roleSkills:string[]=(task as any).subtask_spec?.agentDefinition?.skills||[];
-    const skillSnapshot = await this.packages.forTask(task.owner_id, root, runId, [...resources.discoveredSkills,...(plugins?.bundles||[])], required);
+    const choices = (task as any).agent_state?.resourceChoices || [];
+    const command = /^\/skill:([a-z0-9-]+)(?=\s|$)/.exec((task as any).prompt || '')?.[1];
+    const selected = [...(task.scene_context?.skills || []), ...roleSkills, ...choices.filter((value:any)=>value.kind==='skill').map((value:any)=>value.name), ...(command?[command]:[])];
+    const skillSnapshot = await this.packages.forTask(task.owner_id, root, runId, [...resources.discoveredSkills,...(plugins?.bundles||[])], required, selected, !task.scene_context?.provider);
     const localSkills = resources.metadata.target === 'desktop' ? await syncLocalSkills(skillSnapshot, this.devices, task, runId, signal) : null;
-    const skills = (await this.db.rows("SELECT name,instructions FROM skills WHERE owner_id=$1 AND enabled=true AND package_files='[]'::jsonb ORDER BY name", [task.owner_id])).filter(skill => !required.includes(skill.name));
+    const skills = (await this.db.rows("SELECT name,instructions FROM skills WHERE owner_id=$1 AND enabled=true AND package_files='[]'::jsonb AND package_path IS NULL ORDER BY name", [task.owner_id])).filter(skill => !required.includes(skill.name));
     const nativeSkills = localSkills ?? skillSnapshot;
     const sceneBlocks = [...new Set([...required,...roleSkills])].map(name => {
       const skill = nativeSkills.skills.find(value => value.name === name);
@@ -54,9 +59,11 @@ export class AgentResources {
   async snapshot(task: SubtaskScope & { id: string; owner_id: string; workspace_id?: string | null }, runId: string, signal?: AbortSignal) {
     const workspace = await requireActiveWorkspace(this.db, task.owner_id, task.workspace_id);
     const desktop = workspace?.execution_target === "desktop";
+    const userHome = storage.unified(this.config.dataDir) ? storage.account(this.config.dataDir,task.owner_id) : this.config.localRuntime ? this.config.home : undefined;
+    if(userHome)await mkdir(userHome,{recursive:true,mode:0o700});
     const raw = desktop
       ? await this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, workspaceId: task.workspace_id!, runId, tool: "workspace_resources", args: {}, deadline: Date.now() + 30000 }, signal)
-      : await this.workspaces.withFrozenFiles(task, () => readWorkspaceResources(path => workspacePath(taskWorkspaceRoot(this.config.dataDir, isolatedSubtask(task)?{...task,id:task.parent_task_id!,subtask_spec:null}:task), path), signal, this.config.localRuntime ? this.config.home : undefined));
+      : await this.workspaces.withFrozenFiles(task, () => readWorkspaceResources(path => workspacePath(taskWorkspaceRoot(this.config.dataDir, isolatedSubtask(task)?{...task,id:task.parent_task_id!,subtask_spec:null}:task), path), signal, userHome, undefined, storage.readLayout(this.config.dataDir)?.scope === 'accounts' ? join(userHome!,'.compatibility','.agents') : undefined));
     if(desktop&&!(raw as any)?.executionSettings)throw Error('本机执行器版本较旧，无法加载 hooks、env 和权限配置，请重启更新后的桌面端');
     return compileWorkspaceResources(raw, desktop ? "desktop" : "cloud");
   }

@@ -9,6 +9,7 @@ import release from '../apps/server/release-runtime.cjs';
 import { pnpmCommand, npmCliPath } from './package-manager.mjs';
 import { copyInstalledDependencies } from './cli-dependencies.mjs';
 import { normalizeDeployment } from './normalize-deployment.mjs';
+import { pruneContainer as pruneRuntimePayload } from './prune-container.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stage = join(root, 'apps/desktop', '.stage');
@@ -25,7 +26,12 @@ async function clean(target) {
   await rm(path, { recursive: true, force: true });
 }
 const lock = await readFile(join(root, 'pnpm-lock.yaml'));
-const hash = createHash('sha256').update(lock).update(await readFile(join(root, 'pnpm-workspace.yaml'))).update(process.version).digest('hex');
+const dependencyHash = createHash('sha256').update(lock).update(await readFile(join(root, 'pnpm-workspace.yaml'))).update(process.version);
+// Invalidate the pruned cache when the copy/pruning policy changes, so newly
+// retained resources can be restored from the installed dependency closure.
+for (const script of ['cli-dependencies.mjs', 'prune-container.mjs', 'prepare-desktop.mjs'])
+  dependencyHash.update(await readFile(join(root, 'scripts', script)));
+const hash = dependencyHash.digest('hex');
 let previous;
 try { previous = await readFile(join(stage, 'dependencies.sha256'), 'utf8'); } catch {}
 if (previous !== hash || !await stat(join(service, 'node_modules')).catch(() => false)) {
@@ -47,12 +53,20 @@ if (previous !== hash || !await stat(join(service, 'node_modules')).catch(() => 
 }
 await clean(join(service, 'dist'));
 await normalizeDeployment(service);
+const buildIdentity = JSON.parse(await readFile(join(stage, 'build-info.json'), 'utf8'));
+const webIdentity = JSON.parse(await readFile(join(root, 'apps/web/dist/build-info.json'), 'utf8'));
+if (buildIdentity.buildId !== webIdentity.buildId) throw Error('Desktop and frontend build identities differ; run pnpm run build');
+await copyFile(join(stage, 'build-info.json'), join(service, 'build-info.json'));
 await cp(join(root, 'apps/server', 'dist'), join(service, 'dist'), { recursive: true, filter: path => !path.endsWith('.map') });
 const skillRuntimes=spawnSync(process.execPath,[join(root,'scripts/prepare-skill-runtimes.mjs'),join(service,'dist')],{cwd:root,stdio:'inherit',windowsHide:true});
 if(skillRuntimes.status!==0)throw Error('Failed to prepare private skill runtimes');
+await (await import('./compress-skill-runtimes.mjs')).compressSkillRuntimes(join(service,'dist'));
+const capabilities=await (await import('./prepare-skill-capabilities.mjs')).prepareSkillCapabilities(join(service,'dist'),join(root,'release'));
+console.log(`Independent skill resources: ${capabilities.map(value=>`${value.name} ${(value.bytes/1048576).toFixed(2)} MiB`).join(', ')}`);
 await copyFile(join(root, 'apps/desktop', 'runtime', 'server-entry.mjs'), join(service, 'desktop-entry.mjs'));
 await copyFile(join(root, 'apps/server', 'runtime-home.cjs'), join(service, 'runtime-home.cjs'));
 await copyFile(join(root, 'apps/server', 'model-configuration.cjs'), join(service, 'model-configuration.cjs'));
+for (const name of ['storage-layout.cjs','credential-store.cjs']) await copyFile(join(root,'apps/server',name),join(service,name));
 await copyFile(join(root, 'apps/server', 'local-resources.cjs'), join(service, 'local-resources.cjs'));
 await copyFile(join(root, 'apps/server', 'release-runtime.cjs'), join(service, 'release-runtime.cjs'));
 await copyFile(join(root, 'apps/server', 'cli-entry.mjs'), join(service, 'cli-entry.mjs'));
@@ -76,14 +90,8 @@ await cp(dirname(dirname(npmCliPath())),join(runtime,'node_modules','npm'),{recu
 await writeFile(join(runtime,'npm.cmd'),'@echo off\r\n"%~dp0node.exe" "%~dp0node_modules\\npm\\bin\\npm-cli.js" %*\r\n');
 await writeFile(join(service,'pi-runtime.json'),JSON.stringify(await verifyPi(service),null,2));
 await import('./prepare-executor-tools.mjs');
-const cad = join(service, 'executor-tools', 'cad');
-await clean(cad);
-const cadBuild = spawnSync('dotnet', ['publish', join(root, 'skills/terminal-strip/scripts/cad_native/CadConverter.csproj'),
-  '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-p:RestoreLockedMode=true', '-o', cad],
-  { stdio: 'inherit', windowsHide: true });
-if (cadBuild.status !== 0) throw Error('CAD packaging requires .NET SDK 10 on the build machine');
-const cadCheck = spawnSync(join(cad, 'zelos-cad.exe'), [], { encoding: 'utf8', windowsHide: true });
-if (cadCheck.status !== 2 || !cadCheck.stderr.includes('Usage: zelos-cad ')) throw Error('Packaged CAD converter failed to start');
+// Remove the retired converter from a previously prepared staging directory.
+await clean(join(service, 'executor-tools', 'cad'));
 await writeFile(join(runtime, 'version.txt'), `${process.version} (${process.platform}-${process.arch})\n`);
 // Ship the exact Node release's third-party license notices beside its binary.
 if (!await stat(join(runtime, 'LICENSE.txt')).catch(() => false) || previous !== hash) {
@@ -92,4 +100,8 @@ if (!await stat(join(runtime, 'LICENSE.txt')).catch(() => false) || previous !==
   await writeFile(join(runtime, 'LICENSE.txt'), await response.text());
 }
 await prepareDesktopIcons();
+const pruning = await pruneRuntimePayload(service);
+await (await import('./prepare-document-capabilities.mjs')).prepareDocumentCapabilities(service,join(root,'release'));
+await writeFile(join(stage, 'pruning-report.json'), JSON.stringify({ createdAt: new Date().toISOString(), ...pruning }, null, 2) + '\n');
+console.log(`Desktop runtime pruning: ${pruning.removedFiles} files / ${(pruning.removedBytes / 1024 ** 2).toFixed(2)} MiB removed; identical files share staging storage.`);
 console.log(`Desktop staging prepared with ${process.version}. No source .env or user data is included.`);

@@ -5,6 +5,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { verifyDesktopPayload, sameGeneratedCommandShim } from '../../scripts/desktop-package.mjs';
+import { verifyDesktopFootprint } from '../../scripts/desktop-footprint.mjs';
+
+test('desktop size budgets count all shipped paths and preserve runtime TypeScript while rejecting development payload', () => {
+  const budget = { schema: 1, maxPayloadMiB: 4, maxPayloadFiles: 4, maxInstallerMiB: 2, maxServiceDependenciesMiB: 2 };
+  const payload = [{ path: 'Zelos.exe', bytes: 1024 ** 2 }, { path: 'resources/service/node_modules/plugin/runtime.ts', bytes: 1024 ** 2 }];
+  const result = verifyDesktopFootprint(payload, { bytes: 1024 ** 2 }, budget);
+  assert.equal(result.payloadBytes, 2 * 1024 ** 2); assert.equal(result.groups.serviceDependencies.bytes, 1024 ** 2);
+  assert.throws(() => verifyDesktopFootprint(payload, { bytes: 3 * 1024 ** 2 }, budget), /installer exceeds/);
+  assert.throws(() => verifyDesktopFootprint([...payload, payload[0], payload[0], payload[0]], null, budget), /payload exceeds/);
+  assert.throws(() => verifyDesktopFootprint(payload, null, { ...budget, maxPayloadFiles: 1 }), /files/);
+  assert.throws(() => verifyDesktopFootprint(payload, null, { ...budget, maxServiceDependenciesMiB: 0.5 }), /dependencies exceed/);
+  assert.throws(() => verifyDesktopFootprint(payload, null, { ...budget, maxInstallerMiB: NaN }), /Invalid desktop budget/);
+  for (const name of ['types.d.ts', 'types.d.mts', 'types.d.cts', 'index.js.map', 'build.tsbuildinfo', 'pi-web-access/pi-web-fetch-demo.mp4'])
+    assert.throws(() => verifyDesktopFootprint([...payload, { path: 'resources/service/node_modules/' + name, bytes: 1 }], null, budget), /Unpruned/);
+});
 
 test('relocated npm shell shims retain identical executable text', () => {
   const script = '#!/bin/sh\nexec node "$basedir/../tool/index.js" "$@"\n';

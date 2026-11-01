@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,readFile,stat} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawn} from 'node:child_process';
+const root=fileURLToPath(new URL('../',import.meta.url)),resources=resolve(process.argv[2]||join(root,'release/win-unpacked/resources'));
+const qa=await mkdtemp(join(root,'.qa/scenario-package-')),probe=join(qa,'probe.mjs');
+await writeFile(probe,`import assert from 'node:assert/strict';import {readFile,mkdir} from 'node:fs/promises';import {join} from 'node:path';import {pathToFileURL} from 'node:url';import {randomUUID} from 'node:crypto';
+const [service,artifacts,qa]=process.argv.slice(2),load=name=>import(pathToFileURL(join(service,'dist',name)).href);
+const {importCapability,prepareCapability,listCapabilities}=await load('capability-artifacts.mjs'),{builtinSkill}=await load('builtin-skills.js'),{skillChecksum}=await load('skill-bundle.js'),{LocalExecutor}=await load('executor/local.js');
+const catalog=JSON.parse(await readFile(join(artifacts,'catalog.json'),'utf8')),cache=join(qa,'cache','capabilities');process.env.ZELOS_CAPABILITY_CACHE=cache;
+const item=catalog.entries.find(value=>value.name==='digitize-drawing');assert.ok(item);
+await assert.rejects(prepareCapability({...item.reference,manifest:{...item.reference.manifest,urls:[]}},cache),/导入运行环境/);
+await importCapability(join(artifacts,item.manifest),cache);
+const prepared=await Promise.all(Array.from({length:4},()=>prepareCapability(item.reference,cache)));assert.ok(prepared.every(value=>value.runtime===prepared[0].runtime));
+const workspace=join(qa,'workspace');await mkdir(workspace);const workspaceId=randomUUID(),taskId=randomUUID(),runId=randomUUID(),executor=new LocalExecutor(join(qa,'state'),[{id:workspaceId,name:'Packaged skill',root:workspace}],async()=>true);
+const call=(tool,args)=>({version:2,id:randomUUID(),taskId,runId,workspaceId,tool,args,authorized:true,deadline:null});
+try{const bundle=await builtinSkill('digitize-drawing');let result=await executor.execute(call('install_skill',{...bundle,checksum:skillChecksum(bundle.files)}));assert.equal(result.status,'completed',JSON.stringify(result.error));
+const updates=[];result=await executor.execute(call('run_skill',{skill:'digitize-drawing',command:'doctor',args:{}}),value=>updates.push(value));assert.equal(result.status,'completed',JSON.stringify(result.error));assert.equal(result.result.value.ready,true);assert.ok(updates.some(value=>value.runtimePreparation?.phase==='ready'));
+console.log(JSON.stringify({ok:true,node:process.version,platform:process.platform,arch:process.arch,items:await listCapabilities(cache),doctor:result.result.value,checks:['base requires separate capability','offline import','four-way shared runtime','packaged Skill snapshot','packaged native doctor','tool progress']}));}finally{await executor.close();}
+`);
+assert.equal(await stat(join(resources,'service/dist/skill-runtimes/digitize-drawing/native-runtime.zip')).then(()=>true,()=>false),false,'Base installer still contains the detached runtime');
+const child=spawn(join(resources,'runtime/node.exe'),[probe,join(resources,'service'),join(root,'release/capabilities'),qa],{windowsHide:true,stdio:['ignore','pipe','pipe']});
+let stdout='',stderr='';child.stdout.on('data',value=>stdout+=value);child.stderr.on('data',value=>stderr+=value);
+await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error(stderr||stdout||String(code))));});
+const report=JSON.parse(stdout.trim());await writeFile(join(qa,'verification.json'),JSON.stringify(report,null,2)+'\n');
+console.log(JSON.stringify({qa,...report},null,2));

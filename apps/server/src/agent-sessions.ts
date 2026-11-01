@@ -1,3 +1,5 @@
+import { rebindSessionManager } from './pi/session-compat.js';
+import { restoreToolNamesFromBranch } from './pi/tool-loadout.js';
 import { createHash } from 'node:crypto';
 import { readFile } from './guarded-fs.mjs';
 import { createAgentSession, SessionManager, type AgentSession, type CreateAgentSessionOptions, type Extension, type ResourceLoader, type SessionEntry } from '@earendil-works/pi-coding-agent';
@@ -8,6 +10,7 @@ import type { ExtensionInput } from './extension-inputs.js';
 import { sessionFileHash,readSessionJsonl } from './session-jsonl.js';
 import {HarnessEventBus,sessionEventBus} from './plugin-events.js';
 import {sessionDiagnostics} from './harness-diagnostics.js';
+import {capabilityCatalog} from './capability-catalog.js';
 import {overridablePluginTools} from './plugin-tools.js';
 import {conversationRuntimeSettings,type AgentPolicy} from './agent-policy.js';
 
@@ -171,6 +174,7 @@ export class AgentSessions {
       if(options.noTools==='builtin'){
         let previousDefaults=options.settingsManager?.getDefaultTools();
         if(previousDefaults)holder.session.setActiveToolsByName([...holder.session.getActiveToolNames().filter(name=>!overridablePluginTools.has(name)||previousDefaults!.includes(name)),...previousDefaults]);
+        if(options.tools===undefined)holder.session.setActiveToolsByName(restoreToolNamesFromBranch(holder.session.sessionManager.getBranch(),holder.session.getActiveToolNames(),new Set(holder.session.getAllTools().map(tool=>tool.name))));
         const reload=holder.session.reload.bind(holder.session);
         holder.session.reload=async(...args)=>{const before=holder.session.getActiveToolNames();await reload(...args);const next=options.settingsManager?.getDefaultTools();
           if(next)holder.session.setActiveToolsByName([...before,...holder.session.getActiveToolNames(),...next.filter(name=>!previousDefaults?.includes(name))]);previousDefaults=next;
@@ -199,6 +203,7 @@ export class AgentSessions {
     const current = entry;
     return {
       session: current.session,
+      capabilities:()=>capabilityCatalog(current.session,current.metadata),
       toolMetadata: (name: string) => current.metadata?.get(name),
       refreshTools:()=>current.refreshTools?.(),
       refreshMcp:(signal?:AbortSignal)=>current.refreshMcp?.(signal),
@@ -278,7 +283,7 @@ export class AgentSessions {
     const idle:string[]=[];for(const [key,entry]of this.entries)if(entry.owner===owner){entry.retire=true;entry.enqueue=undefined;entry.session.setCacheWarmingMode('off');if(!entry.leased)idle.push(key);}
     await Promise.allSettled(idle.map(key=>this.drop(key)));
   }
-  diagnostics(key:string){const entry=this.entries.get(key);return entry?{state:entry.leased?'running':'idle',resident:!!entry.resident,...sessionDiagnostics(entry.session)}:{state:'dormant',resident:false};}
+  diagnostics(key:string){const entry=this.entries.get(key);return entry?{state:entry.leased?'running':'idle',resident:!!entry.resident,...sessionDiagnostics(entry.session,entry.metadata)}:{state:'dormant',resident:false};}
   modelRuntime(key:string){const entry=this.entries.get(key);if(!entry||entry.retire)throw Error('请先加载会话插件');return entry.session.modelRuntime;}
   runtimeSettings(key:string){const entry=this.entries.get(key);if(!entry||entry.retire)throw Error('请先加载会话插件');return entry.options.settingsManager?.getSettings()||{};}
   async selectIdle(key:string,provider:string,modelId:string,thinking:any){
@@ -300,8 +305,8 @@ export class AgentSessions {
     try{await flushUsage(entry);}catch(error){entry.maintenance=false;throw error;}
     let finishMaintenance!:()=>void;entry.maintenanceDone=new Promise<void>(done=>{finishMaintenance=done;});
     const rebind=(next:SessionManager)=>{
-      (session as any).sessionManager=next;(session.extensionRunner as any).sessionManager=next;
-      entry.options.sessionManager=next;(session as any)._refreshFinalizedContext();
+      rebindSessionManager(session, next);
+      entry.options.sessionManager=next;
     };
     rebind(manager);
     const sendUser=session.sendUserMessage,sendCustom=session.sendCustomMessage;

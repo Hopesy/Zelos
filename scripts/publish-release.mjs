@@ -9,9 +9,10 @@ const manifest = releaseRuntime.validateRelease(JSON.parse(await readFile('relea
 const tag = process.env.RELEASE_TAG;
 if (tag !== 'v' + manifest.version) throw Error('Release tag and manifest version differ');
 const repository = process.env.GITHUB_REPOSITORY?.toLowerCase();
-if (manifest.images.app.split('@')[0] !== `ghcr.io/${repository}` || manifest.images.runtime.split('@')[0] !== `ghcr.io/${repository}-runtime`)
+if (manifest.images.app.split('@')[0] !== `ghcr.io/${repository}-app` || manifest.images.runtime !== manifest.images.app)
   throw Error('Release images belong to a different repository');
 const desktop = JSON.parse(await readFile('release/desktop-package.json', 'utf8'));
+if (desktop.installer?.signature?.status !== 'Valid' || desktop.executable?.signature?.status !== 'Valid') throw Error('Public desktop releases require valid application and installer signatures');
 const installer = `Zelos-${manifest.version}-win-x64-setup.exe`;
 if (desktop.version !== manifest.version || desktop.installer?.file !== installer) throw Error('Desktop package manifest differs from the release');
 const cli = JSON.parse(await readFile('release/cli-package.json', 'utf8'));
@@ -40,12 +41,12 @@ if (verification.ok !== true) throw Error('Desktop installation verification did
 if (verification.package?.installerSha256 !== desktop.installer.sha256) throw Error('Desktop verification belongs to a different installer');
 await writeFile('release/SHA256SUMS', sums.join('\n') + '\n');
 const exec = promisify(execFile), draft = await checkReleaseDraft();
-for (const key of ['runtime', 'app']) {
-  const image = manifest.images[key], repository = image.split('@')[0];
+for (const image of new Set([manifest.images.app, manifest.images.runtime])) {
+  const repository = image.split('@')[0];
   await exec('docker', ['buildx', 'imagetools', 'create', '--tag', `${repository}:${manifest.version}`, image]);
 }
 if (!draft) {
-  const notes = `Zelos ${manifest.version}\n\n- Linux amd64 application and execution images are pinned in release-manifest.json.\n- CAD, PDF, Office, browser and file search checks passed before publication.\n- Windows x64 installer includes Node, PDF/CAD connectors and the CAD converter; the installed files and application passed verification.\n- Deployment instructions: docs/operations.md in zelos-deploy.zip.\n- Windows installer signature: ${desktop.installer.signature.status}. Automatic desktop upgrades are not enabled.\n`;
+  const notes = `Zelos ${manifest.version}\n\n- One Linux amd64 image serves application and execution roles; its digest is pinned in release-manifest.json.\n- CAD, PDF, Office, browser and file search checks passed before publication.\n- Windows x64 installer includes Node, PDF/CAD connectors and the CAD converter; the installed files and application passed verification.\n- Deployment instructions: docs/operations.md in zelos-deploy.zip.\n- Windows installer signature: ${desktop.installer.signature.status}. Automatic desktop upgrades are not enabled.\n`;
   await writeFile('release/notes.txt', notes);
   await exec('gh', ['release', 'create', tag, '--verify-tag', '--draft', '--title', `Zelos ${manifest.version}`, '--notes-file', 'release/notes.txt',
     ...(manifest.version.includes('-') ? ['--prerelease'] : [])]);

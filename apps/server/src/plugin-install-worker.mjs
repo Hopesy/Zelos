@@ -16,6 +16,17 @@ export async function captureInstalledPackage(directory,cwd,publicPrefix){
  return capturePackageBundle(actual);
 }
 
+export async function installedPackageRoot(directory,cwd){
+ const saved=JSON.parse(await readFile(resolve(directory,'settings.json'),'utf8'));
+ if(saved.zelosLocalSource)return packageLocalRoot(cwd,saved.zelosLocalSource);
+ const configured=saved.packages?.[0],source=typeof configured==='string'?configured:configured?.source;
+ if(!source)throw Error('插件安装配置缺少来源');
+ const manager=new DefaultPackageManager({cwd:directory,agentDir:directory,settingsManager:SettingsManager.inMemory(saved)});
+ const path=await realpath(manager.getInstalledPath(source,'user')||source),inside=relative(await realpath(directory),path);
+ if(inside.startsWith('..')||isAbsolute(inside))throw Error('插件清单超出安装目录');
+ return (await lstat(path)).isFile()?resolve(path,'..'):path;
+}
+
 export async function packageLocalRoot(cwd,path){
  const base=await realpath(cwd),candidate=resolve(base,path),inside=relative(base,candidate);
  if(!path||inside==='..'||inside.startsWith('..\\')||inside.startsWith('../')||isAbsolute(inside))throw Error('本地插件必须位于所选工作空间内');

@@ -4,6 +4,9 @@ import { extname, join } from "node:path";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { DocumentContent } from "../documents.js";
 import type { OfficeWorkbook } from '../office-workbook.js';
+import { requireDocumentTools } from '../image-profile.js';
+import {prepareBuiltinCapability} from '../builtin-capabilities.mjs';
+import {capabilityCache} from '../capability-artifacts.mjs';
 
 type Source = { bytes: Buffer; name: string };
 export type RenderedDocument = { totalPages: number; pages: { page: number; bytes: Uint8Array; width: number; height: number }[] };
@@ -13,8 +16,9 @@ export class LocalDocuments {
   private cache = new Map<string, DocumentContent>();
   constructor(private stateDir: string) {}
 
-  async execute(tool: string, args: any, signal: AbortSignal, source?: Source): Promise<{ document?: DocumentContent; bytes?: Buffer; rendered?: RenderedDocument; workbook?: OfficeWorkbook }> {
+  async execute(tool: string, args: any, signal: AbortSignal, source?: Source, progress?: (value:any)=>void): Promise<{ document?: DocumentContent; bytes?: Buffer; rendered?: RenderedDocument; workbook?: OfficeWorkbook }> {
     signal.throwIfAborted();
+    if (!['read_file', 'search_file'].includes(tool)) requireDocumentTools();
     const key = source && ["read_file", "search_file", "ocr_file"].includes(tool) ? JSON.stringify([tool === "ocr_file" ? "ocr" : "extract", args.language || "chi_sim", extname(source.name).toLowerCase(), createHash("sha256").update(source.bytes).digest("hex")]) : undefined;
     if (key && this.cache.has(key)) {
       const document = this.cache.get(key)!;
@@ -25,6 +29,7 @@ export class LocalDocuments {
     // this device; extensions come from the validated filename, never a path.
     let temporary: string | undefined;
     try {
+      const ocrRuntime=tool==='ocr_file'?await prepareBuiltinCapability('ocr',{signal,progress,cache:capabilityCache(this.stateDir)}):undefined;
       let path: string | undefined;
       if (source) {
         const parent = join(this.stateDir, "document-inputs"); await mkdir(parent, { recursive: true });
@@ -35,7 +40,7 @@ export class LocalDocuments {
       signal.throwIfAborted();
       const result: any = await new Promise((resolve, reject) => {
         const worker = new Worker(new URL("./document-worker.mjs", import.meta.url), {
-          workerData: { tool, args, path, name: source?.name }, execArgv: [],
+          workerData: { tool, args, path, name: source?.name, ocrRuntime }, execArgv: [],
           resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32 },
         });
         let finished = false;

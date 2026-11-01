@@ -1,4 +1,4 @@
-import { mkdtemp, copyFile, readdir, rm, realpath, mkdir } from 'node:fs/promises';
+import { mkdtemp, copyFile, readdir, rm, realpath, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,16 +13,37 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const temporaryRoot = await realpath(tmpdir());
 const directory = await mkdtemp(join(temporaryRoot, 'zelos-installer-'));
 const unpacked = join(root, 'release/win-unpacked');
-// Direct ZIP extraction avoids Shell CopyFiles retries for the normal ASCII
-// runtime tree. Use the Unicode-capable 7z path if a dependency adds such names.
-const useZip = !(await readdir(unpacked, { recursive: true })).some(name => /[^\x00-\x7f]/.test(name));
+// The standalone extractor supports Unicode/deep paths for 7z as well as ZIP.
+// Solid LZMA2 also compresses identical dependency files across module paths.
+const useZip = false;
 process.env.ELECTRON_BUILDER_COMPRESSION_LEVEL ??= '5';
 console.log(`Installer payload: ${useZip ? 'zip' : '7z'}; compression level ${process.env.ELECTRON_BUILDER_COMPRESSION_LEVEL}`);
 // NSIS executes a generated helper while building its uninstaller. Keep that
 // executable outside the checkout, whose execution environment can differ.
 try {
+  const builderRequire = createRequire(require.resolve('electron-builder'));
+  assert.equal(builderRequire('app-builder-lib/package.json').version, '26.17.0', 'Review the NSIS extraction override when updating electron-builder');
+  const { getPath7za } = builderRequire('app-builder-lib/out/toolsets/7zip.js');
+  const { nsisTemplatesDir } = builderRequire('app-builder-lib/out/targets/nsis/nsisUtil.js');
+  const { nsisEscapeString } = builderRequire('app-builder-lib/out/targets/nsis/nsisScriptGenerator.js');
+  const extractor = await getPath7za();
+  const includes = join(directory, 'nsis-includes');
+  await mkdir(includes);
+  const template = await readFile(join(nsisTemplatesDir, 'include/extractAppPackage.nsh'), 'utf8');
+  const macro = /^!macro decompress\r?\n[\s\S]*?^!macroend/gm;
+  assert.equal([...template.matchAll(macro)].length, 1, 'NSIS extraction template changed');
+  const replacement = await readFile(join(root, 'apps/desktop/installer-extract.nsh'), 'utf8');
+  await writeFile(join(includes, 'extractAppPackage.nsh'), template.replace(macro, () => replacement));
   await build({ projectDir: root, prepackaged: unpacked,
     targets: Platform.WINDOWS.createTarget(['nsis'], Arch.x64),
+    // Compiler include paths precede builder's header includes. The customInstall
+    // guard fails compilation if that search order ever stops selecting ours.
+    // Stock installer/uninstaller generation and signing remain in effect.
+    effectiveOptionComputed: async ([defines, commands]) => {
+      defines.ZELOS_7ZA_PATH = extractor;
+      commands['!addincludedir'] = `"${nsisEscapeString(includes)}"`;
+      return false;
+    },
     config: { extends: join(root, 'apps/desktop/electron-builder.yml'), electronVersion: require('electron/package.json').version, directories: { output: directory }, nsis: { useZip },
       forceCodeSigning: process.env.ZELOS_REQUIRE_CODE_SIGNING === '1' } });
   const artifacts = await readdir(directory);
@@ -35,8 +56,6 @@ try {
   // metadata in the working directory can be rebased while packaging runs.
   const payloadDirectory = join(directory, 'verified-payload');
   await mkdir(payloadDirectory);
-  const builderRequire = createRequire(require.resolve('electron-builder'));
-  const { getPath7za } = builderRequire('app-builder-lib/out/toolsets/7zip.js');
   const installer = artifacts.find(name => /^Zelos-[\w.+-]+-win-x64-setup\.exe$/.test(name));
   const extracted = spawnSync(await getPath7za(), ['x', '-y', '-bso0', '-bsp0', join(directory, installer), '-o' + payloadDirectory],
     { encoding: 'utf8', windowsHide: true });

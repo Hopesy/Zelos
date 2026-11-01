@@ -1,13 +1,24 @@
 name: Business checks
 on:
   pull_request:
-    paths: ['.github/workflows/business-checks.yml', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
+    paths: ['.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
   push:
     branches: [main]
-    paths: ['.github/workflows/business-checks.yml', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
+    paths: ['.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
 permissions:
   contents: read
 jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:desktop
   business:
     strategy:
       fail-fast: false
@@ -70,9 +81,9 @@ jobs:
           sudo -u "$test_user" -g '#1000' test -r apps/server/package.json
           sudo -u "$test_user" -g '#1000' test -w "$ZELOS_HOME"
           sudo -u "$test_user" -g '#1000' docker version --format '{{.Server.Version}}'
-      - name: Build required cloud execution image
+      - name: Build the unified image with full tools for business tests
         if: matrix.target == 'server'
-        run: docker build -f packages/execution-runtime/Dockerfile -t zelos-runtime:0.1.0 .
+        run: docker build --target full -f deploy/Dockerfile -t zelos-app:0.1.0 .
       - name: Prepare the host delivery verifier tests
         if: matrix.target == 'server'
         run: |

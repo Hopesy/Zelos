@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import { SessionManager, parseSessionEntries, type SessionEntry } from '@earendil-works/pi-coding-agent';
 import { resolve, relative } from 'node:path';
 import { readNativeContext } from './agent-context-native.js';
@@ -9,7 +10,7 @@ import { diagnostic } from './agent-observation.js';
  * source file, discover resources, start tools or change the live SDK leaf. */
 export async function conversationSnapshot(dataDir: string, task: { id: string; owner_id: string; session_path?: string }) {
   if (!task.session_path) return null;
-  const directory = await workspacePath(dataDir, `runtime/${task.owner_id}/${task.id}`);
+  const directory = storage.session(dataDir, task);
   const path = await workspacePath(directory, relative(directory, resolve(task.session_path)).replaceAll('\\', '/'));
   if (path !== resolve(task.session_path)) throw Error('原生会话路径无效');
   const snapshot = await readNativeContext(path, defaultContextWindow);

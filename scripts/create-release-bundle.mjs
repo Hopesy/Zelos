@@ -11,6 +11,7 @@ const archive = resolve('release', `zelos-deploy-${randomUUID()}.zip`);
 try {
   const files = ['deploy/compose.cloud.yml', 'deploy/compose.cloud.isolated.yml', 'deploy/Caddyfile', 'deploy/cloud.env.example', 'deploy/README.md', 'deploy/zelos-email-code.html',
     'README.md', 'docs/architecture.md', 'docs/operations.md', 'docs/resources.md', 'docs/interface.md', 'docs/TODO.md',
+    'docs/container-profiles.md', 'docs/sandbox.md', 'docs/xdterminal-service-deployment.md',
     'scripts/pull-release.mjs', 'scripts/cloud-preflight.mjs', 'scripts/verify-production.mjs', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs'];
   for (const file of files) { await mkdir(dirname(join(directory, file)), { recursive: true }); await cp(file, join(directory, file)); }
   await cp('release/release-manifest.json', join(directory, 'release-manifest.json'));

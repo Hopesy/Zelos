@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, type OnModuleDestroy } from '@nestjs/common';
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { randomUUID } from 'node:crypto';
@@ -70,7 +71,7 @@ export class ModelAccounts implements OnModuleDestroy {
     };
   }
   async runtime(owner:string,secrets:string[]=[]){
-    const runtime=await ModelRuntime.create({credentials:this.credentials(owner,secrets),modelsPath:null,modelsStore:modelCatalogStore(resolve(this.config.dataDir,'runtime',owner,'model-accounts','catalog.json')),allowModelNetwork:false,refreshOnCreate:false});
+    const runtime=await ModelRuntime.create({credentials:this.credentials(owner,secrets),modelsPath:null,modelsStore:modelCatalogStore(storage.userPath(this.config.dataDir,owner,'model-accounts','catalog.json')),allowModelNetwork:false,refreshOnCreate:false});
     registerLlamaProvider(runtime);isolateModelAuth(runtime);await runtime.refresh({allowNetwork:false});return runtime;
   }
   async list(owner:string,sessionProviders:{id:string;name:string;oauth?:boolean;apiKey?:boolean;oauthLabel?:string}[]=[],ready=false){

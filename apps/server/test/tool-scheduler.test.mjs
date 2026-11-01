@@ -4,6 +4,49 @@ import { AgentExecution } from '../dist/agent-execution.js';
 import { ToolScheduler, isReadOnlyTool } from '../dist/tool-scheduler.js';
 import { Type } from 'typebox';
 
+test('bounded scheduler removes cancelled waiters and keeps capacity until active cleanup settles', async () => {
+  const scheduler = new ToolScheduler({ concurrency: 2, maxQueued: 2 });
+  const active = new AbortController(), cancelled = new AbortController();
+  let release, started = [];
+  const held = new Promise(resolve => { release = resolve; });
+  const first = scheduler.run(true, async () => { started.push('first'); await held; }, active.signal);
+  const second = scheduler.run(true, async () => { started.push('second'); await held; });
+  const waiting = scheduler.run(false, async () => started.push('cancelled'), cancelled.signal);
+  const rejected = assert.rejects(waiting, { name: 'AbortError' });
+  const last = scheduler.run(true, async () => started.push('last'));
+  try {
+    await assert.rejects(scheduler.run(true, async () => started.push('overflow')), { code: 'EXECUTOR_BUSY' });
+    assert.equal(scheduler.running, 2); assert.equal(scheduler.waiting, 2);
+    cancelled.abort(); await rejected;
+    assert.equal(scheduler.waiting, 1);
+    active.abort(); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(scheduler.running, 2, 'running work owns capacity until it returns after cleanup');
+    assert.deepEqual(started, ['first', 'second']);
+  } finally { release(); await Promise.all([first, second, last]); }
+  assert.deepEqual(started, ['first', 'second', 'last']);
+  assert.equal(scheduler.running, 0); assert.equal(scheduler.waiting, 0);
+});
+
+test('cancelling a queued writer releases following reads without waiting for earlier reads', async () => {
+  const scheduler = new ToolScheduler(), controller = new AbortController();
+  let release;
+  const first = scheduler.run(true, () => new Promise(resolve => { release = resolve; }));
+  const writer = scheduler.run(false, async () => assert.fail('cancelled writer executed'), controller.signal);
+  const rejected = assert.rejects(writer, { name: 'AbortError' });
+  const next = scheduler.run(true, async () => 'responsive');
+  try { controller.abort(); await rejected; assert.equal(await next, 'responsive'); }
+  finally { release(); await first; }
+});
+
+test('zero queue capacity allows immediate admission and validates capacity settings', async () => {
+  for (const options of [{ concurrency: 0 }, { concurrency: NaN }, { concurrency: 1.5 }, { maxQueued: -1 }]) assert.throws(() => new ToolScheduler(options));
+  const scheduler = new ToolScheduler({ concurrency: 1, maxQueued: 0 });
+  const first = scheduler.run(true, async () => 'first');
+  await assert.rejects(scheduler.run(true, async () => 'overflow'), { code: 'EXECUTOR_BUSY' });
+  assert.equal(await first, 'first');
+  assert.equal(await scheduler.run(false, async () => 'next'), 'next');
+});
+
 test('host reads overlap while a queued mutation excludes later reads', { timeout: 3000 }, async () => {
   const calls = []; let releaseReads, releaseWrite;
   const reads = new Promise(done => releaseReads = done), write = new Promise(done => releaseWrite = done);
@@ -33,6 +76,23 @@ test('scheduler releases failed operations without authorizing unknown or MCP to
   await assert.rejects(failed, /write failed/); await next;
   assert.deepEqual(calls, ['next']);
   assert.equal(isReadOnlyTool('mcp_call'), false); assert.equal(isReadOnlyTool('new_plugin_tool'), false);
+});
+
+test('Agent host cancellation reaches its queue before a blocked tool is dispatched', { timeout: 3000 }, async () => {
+  const run = new AgentExecution({ query: async () => {}, one: async () => undefined }, { id: 'fixture', owner_id: 'owner', permission_mode: 'full' }, { autoCompact: true, retries: 0 }, async () => {}, () => {});
+  let release, started;
+  const ready = new Promise(resolve => { started = resolve; });
+  const reader = run.wrap({ name: 'read', parameters: Type.Object({}), execute: async () => {
+    started(); await new Promise(resolve => { release = resolve; }); return { content: [], details: {} };
+  } });
+  const writer = run.wrap({ name: 'write', parameters: Type.Object({}), execute: async () => assert.fail('cancelled host tool dispatched') });
+  const first = reader.execute('reading', {}), controller = new AbortController();
+  try {
+    await ready;
+    const cancelled = writer.execute('cancelled', {}, controller.signal);
+    const rejected = assert.rejects(cancelled, { name: 'AbortError' });
+    controller.abort(); await rejected;
+  } finally { release(); await first; }
 });
 
 test('orchestration does not hold the child scheduler and nested reads still overlap before a write', { timeout: 3000 }, async () => {

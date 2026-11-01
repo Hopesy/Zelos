@@ -1,5 +1,6 @@
+import { storage } from './storage.js';
 import {BadRequestException,ConflictException,NotFoundException} from '@nestjs/common';
-import {mkdir,readFile,rm,realpath} from './guarded-fs.mjs';
+import {mkdir,readFile,writeFile,rename,rm,realpath} from './guarded-fs.mjs';
 import {resolve,relative,isAbsolute} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import type {Database} from './database.js';
@@ -10,6 +11,7 @@ import {pluginSource,packageFiltersSchema,packageInstallationSchema} from './plu
 import {harnessSettingsSchema} from './harness-settings.js';
 import {validatePackageBundle} from './plugin-bundle.mjs';
 import {captureInstalledPackage} from './plugin-install-worker.mjs';
+import { writePluginIndex } from './resource-files.js';
 
 export type PackageChange={action:'install'|'update'|'remove'|'enable'|'configure';id?:string;source?:string;enabled?:boolean;filters?:any;installation?:any;bundle?:any;idempotencyKey:string;scope?:string};
 type Host={execution_target:string;id:string;device_id?:string};
@@ -27,7 +29,26 @@ export class AccountPackageStore {
   await this.migrate();
  }
  async stop(){this.stopping=true;for(const item of this.active.values())item.controller.abort();await Promise.allSettled([...this.active.values()].map(item=>item.done));await Promise.allSettled(this.preparing.values());}
- private base(owner:string){return resolve(this.config.dataDir,'plugins',owner,'_account');}
+ private base(owner:string){return storage.userPath(this.config.dataDir,owner,'plugins');}
+ private async publishIndex(owner:string){
+  if(!storage.unified(this.config.dataDir)||process.env.NODE_ENV==='cli')return;
+  await writePluginIndex(storage.account(this.config.dataDir,owner),await this.db.rows("SELECT * FROM pi_packages WHERE owner_id=$1 AND scope='account' ORDER BY created",[owner]));
+ }
+ private async readIndex(owner:string){
+  if(!storage.unified(this.config.dataDir)||process.env.NODE_ENV==='cli')return;
+  if((await this.db.one("SELECT operation->>'status' AS status FROM pi_package_state WHERE owner_id=$1",[owner]))?.status==='running')return;
+  const file=resolve(storage.account(this.config.dataDir,owner),'plugins','installed.json');
+  const value=await readFile(file,'utf8').then(JSON.parse).catch((error:any)=>{if(error.code==='ENOENT')return null;throw error;});
+  if(!value){await this.publishIndex(owner);return;}
+  if(value.version!==1||!Array.isArray(value.packages))throw Error('插件安装清单格式无效');
+  const rows=await this.db.rows("SELECT id,source,revision,enabled,filters FROM pi_packages WHERE owner_id=$1 AND scope='account'",[owner]);
+  for(const item of value.packages){
+   const row=rows.find(row=>row.id===item.id);if(!row)throw Error('插件清单包含尚未安装的包，请通过安装入口导入');
+   if(item.source!==row.source||item.revision!==row.revision)throw Error('插件清单版本已变化，请通过安装入口更新');
+   if(typeof item.enabled!=='boolean')throw Error('插件启用状态无效');const filters=packageFiltersSchema.parse(item.filters||{});
+   if(item.enabled!==row.enabled||JSON.stringify(filters)!==JSON.stringify(row.filters))await this.db.query('UPDATE pi_packages SET enabled=$3,filters=$4,updated=now() WHERE id=$1 AND owner_id=$2',[row.id,owner,item.enabled,JSON.stringify(filters)]);
+  }
+ }
  async migrate(owner?:string){
   const owners=owner?[{owner_id:owner}]:await this.db.rows("SELECT DISTINCT owner_id FROM pi_packages WHERE scope IN ('workspace','personal')");
   for(const {owner_id}of owners)await this.db.transaction(async tx=>{
@@ -45,14 +66,37 @@ export class AccountPackageStore {
     await tx.query("UPDATE pi_packages SET scope='account',workspace_id=NULL,execution_target='account',revision=$2,metadata=$3 WHERE id=$1",[chosen.id,prior?chosen.revision:randomUUID(),JSON.stringify(metadata)]);
    }
   });
+  if(owner)await this.readIndex(owner);
  }
  async list(owner:string){
   await this.migrate(owner);
   const rows=await this.db.rows("SELECT id,source,revision,enabled,filters,metadata,created,updated FROM pi_packages WHERE owner_id=$1 AND scope='account' ORDER BY created DESC",[owner]);
   const state=await this.db.one('SELECT operation,runtimes FROM pi_package_state WHERE owner_id=$1',[owner]);
-  return {packages:rows.map(({metadata,...row})=>({...row,metadata:{resources:metadata.resources,restoreRequired:metadata.restoreRequired},effective_enabled:row.enabled,effective_filters:row.filters})),operation:state?.operation||{},runtimes:Object.values(state?.runtimes||{})};
+  return {packages:rows.map(({metadata,...row})=>({...row,metadata:{resources:metadata.resources,contributions:metadata.contributions,restoreRequired:metadata.restoreRequired},effective_enabled:row.enabled,effective_filters:row.filters})),operation:state?.operation||{},runtimes:Object.values(state?.runtimes||{})};
  }
- async enabled(owner:string){await this.migrate(owner);return this.db.rows("SELECT * FROM pi_packages WHERE owner_id=$1 AND scope='account' AND enabled=true AND NOT COALESCE((metadata->>'restoreRequired')::boolean,false) ORDER BY created",[owner]);}
+ private revisionPath(owner:string,id:string,revision:string){
+  if(![id,revision].every(value=>/^[a-f0-9-]{36}$/.test(value)))throw Error('插件固定版本标识无效');
+  return resolve(this.base(owner),'.revisions',id,revision+'.json');
+ }
+ private async remember(row:any){
+  if(!row?.id||!row.revision)return;
+  const file=this.revisionPath(row.owner_id,row.id,row.revision),directory=resolve(file,'..');await mkdir(directory,{recursive:true});
+  if(await realpath(directory)!==directory)throw Error('插件版本目录包含链接');
+  const temp=file+'.'+randomUUID()+'.tmp';await writeFile(temp,JSON.stringify(row),{flag:'wx',mode:0o600});await rename(temp,file);
+ }
+ async enabled(owner:string,pin?:{packageId:string;revision:string}){
+  await this.migrate(owner);
+  const rows=await this.db.rows("SELECT * FROM pi_packages WHERE owner_id=$1 AND scope='account' AND enabled=true AND NOT COALESCE((metadata->>'restoreRequired')::boolean,false) ORDER BY created",[owner]);
+  if(pin){
+   const index=rows.findIndex(row=>row.id===pin.packageId);if(index<0)throw new ConflictException('任务所需插件已停用或移除，请启用原插件后继续');
+   if(rows[index].revision!==pin.revision){
+    const saved=await readFile(this.revisionPath(owner,pin.packageId,pin.revision),'utf8').then(JSON.parse).catch(()=>null);
+    if(!saved||saved.owner_id!==owner||saved.id!==pin.packageId||saved.revision!==pin.revision)throw new ConflictException('任务的固定插件版本暂不可用，请恢复原版本');
+    rows[index]={...saved,enabled:true};
+   }
+  }
+  return rows;
+ }
  async report(owner:string,value:any){await this.db.query("INSERT INTO pi_package_state(owner_id,runtimes) VALUES($1,jsonb_build_object($2::text,$3::jsonb)) ON CONFLICT(owner_id) DO UPDATE SET runtimes=pi_package_state.runtimes||EXCLUDED.runtimes",[owner,value.target,JSON.stringify(value)]);}
  private async host(owner:string):Promise<Host>{
   const spaces=await this.db.rows("SELECT id,device_id,execution_target FROM workspace_catalog WHERE owner_id=$1 AND execution_target='desktop' AND archived_at IS NULL AND deleted_at IS NULL ORDER BY updated DESC",[owner]);
@@ -63,10 +107,12 @@ export class AccountPackageStore {
   if(row.bundle)return validatePackageBundle(row.bundle);
   for(const legacy of row.metadata?.legacy||[]){
    if(legacy.target==='cloud'){
-    const dir=resolve(this.config.dataDir,'plugins',row.owner_id,legacy.scope==='personal'?'_personal':legacy.workspace,legacy.id,legacy.revision);
+    const original=resolve(this.config.dataDir,'plugins',row.owner_id,legacy.scope==='personal'?'_personal':legacy.workspace,legacy.id,legacy.revision);
+    let dir=storage.unified(this.config.dataDir)?resolve(storage.account(this.config.dataDir,row.owner_id),'plugins',legacy.scope==='personal'?'legacy':'workspaces',...(legacy.scope==='personal'?[]:[storage.segment(legacy.workspace)]),legacy.id,legacy.revision):original;
+    if(dir!==original&&!await realpath(dir).catch((error:any)=>{if(error.code==='ENOENT')return null;throw error;}))dir=original;
     try{
      if(await realpath(dir)!==dir)throw Error('旧扩展目录包含链接');
-     const cwd=resolve(this.config.dataDir,'workspaces',row.owner_id,legacy.workspace||'_account'),prefix=(legacy.scope==='personal'?'/personal-plugins/':'/plugins/')+legacy.id+'/'+legacy.revision;
+     const cwd=storage.workspace(this.config.dataDir,row.owner_id,legacy.workspace||'_account'),prefix=(legacy.scope==='personal'?'/personal-plugins/':'/plugins/')+legacy.id+'/'+legacy.revision;
      const value=await captureInstalledPackage(dir,cwd,prefix);await this.db.query('UPDATE pi_packages SET bundle=$2 WHERE id=$1 AND owner_id=$3',[row.id,JSON.stringify(value),row.owner_id]);return value;
     }catch(error){if((error as any).code!=='ENOENT')throw error;}
    }else{
@@ -146,6 +192,8 @@ export class AccountPackageStore {
      if(row.source.startsWith('local:'))row.bundle=await this.bundle(row,controller.signal);
      const host=await this.host(owner),metadata=await this.install(row,host,controller.signal);
      controller.signal.throwIfAborted();
+     await this.remember(prior);
+     await this.remember({...row,scope:'account',execution_target:'account',metadata,filters:filters??prior?.filters??{}});
      await this.db.transaction(async tx=>{
       await tx.query("INSERT INTO pi_packages(id,owner_id,source,revision,scope,execution_target,metadata,installation,filters,bundle) VALUES($1,$2,$3,$4,'account','account',$5,$6,$7,$8) ON CONFLICT(id) DO UPDATE SET revision=$4,metadata=$5,installation=$6,filters=$7,bundle=$8,updated=now()",[row.id,owner,row.source,row.revision,JSON.stringify(metadata),row.installation,JSON.stringify(filters??prior?.filters??{}),row.bundle?JSON.stringify(row.bundle):null]);
       await tx.query('INSERT INTO pi_package_deployments(package_id,environment,revision,metadata) VALUES($1,$2,$3,$4) ON CONFLICT(package_id,environment) DO UPDATE SET revision=$3,metadata=$4',[row.id,host.execution_target==='desktop'?'desktop:'+host.device_id:'cloud',row.revision,JSON.stringify(metadata)]);
@@ -160,7 +208,7 @@ export class AccountPackageStore {
     }
     operation.status='completed';
    }catch(error){operation.status=controller.signal.aborted?'interrupted':'failed';Object.assign(operation,{error:String((error as Error).message).slice(0,2000)});}
-   finally{Object.assign(operation,{finishedAt:new Date().toISOString()});await this.db.query('UPDATE pi_package_state SET operation=$2 WHERE owner_id=$1',[owner,JSON.stringify(operation)]);}
+   finally{try{await this.publishIndex(owner);}catch(error){operation.status='failed';Object.assign(operation,{error:'插件索引写入失败：'+String((error as Error).message).slice(0,1000)});}Object.assign(operation,{finishedAt:new Date().toISOString()});await this.db.query('UPDATE pi_package_state SET operation=$2 WHERE owner_id=$1',[owner,JSON.stringify(operation)]);}
   })().finally(()=>this.active.delete(operation.id));
   this.active.set(operation.id,{controller,done});void done.catch(error=>console.error('Account package operation:',error.message));return operation;
  }

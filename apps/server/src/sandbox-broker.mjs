@@ -9,7 +9,7 @@ import { createConnection } from 'node:net';
 import lockfile from 'proper-lockfile';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sandboxIsolation, validateSandboxHost } from './sandbox-policy.mjs';
+import { transientIsolation, validateSandboxHost } from './sandbox-policy.mjs';
 import { createManagedBroker } from './managed-broker.mjs';
 
 const exec = promisify(execFile);
@@ -57,7 +57,6 @@ export async function startSandboxBroker({ socketPath, token, image, runtime = '
     if (!info.isDirectory() || info.isSymbolicLink() || await realpath(parent) !== parent || info.uid !== process.getuid() || (info.mode & 0o077))
       throw Error('Use an owned, private directory for the broker socket');
   } else if (!socketPath.startsWith('\\\\.\\pipe\\')) throw Error('Use a named pipe for Windows development');
-  const policy = sandboxIsolation('transient', { ZELOS_SANDBOX_RUNTIME: runtime });
   const namespace = createHash('sha256').update(dataVolume ? `${socketPath}\0${dataVolume}` : socketPath).digest('hex').slice(0, 20);
   const jobs = new Map(); let accepting = false, faulted = false, stopping, releaseSocketLease;
   const managed = dataVolume ? createManagedBroker({ image, runtime, dataVolume, dataRoot, namespace, fault: () => { faulted = true; void managed.close().catch(() => {}); } }) : undefined;
@@ -123,8 +122,8 @@ export async function startSandboxBroker({ socketPath, token, image, runtime = '
             const config = validateTransientRequest(frame); started = true; clearTimeout(handshake);
             // Everything that controls Docker is operator-owned. No host data
             // or credentials are mounted; files arrive through the input pipe.
-            creating = docker(['create', '--rm', '-i', '--name', name, '--label', `zelos.broker=${namespace}`, ...policy,
-              '--log-driver', 'none',
+            creating = docker(['create', '--rm', '-i', '--name', name, '--label', `zelos.broker=${namespace}`, ...transientIsolation(config.kind, { ...process.env, ZELOS_SANDBOX_RUNTIME: runtime }),
+              '--log-driver', 'none', '--workdir', '/work',
               '--ulimit', 'nofile=256:256', '--tmpfs', '/work:rw,size=96m,uid=1000,gid=1000,mode=0700',
               '--tmpfs', '/tmp:rw,size=192m,uid=1000,gid=1000,mode=1777', '--entrypoint', 'node', image, '/opt/zelos/runner.mjs'], 30000);
             await creating;

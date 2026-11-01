@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { verifyDesktopFootprint } from './desktop-footprint.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'release');
@@ -52,6 +53,40 @@ async function matchesBuild(directory, prefix, payload, unpacked, allowAdditiona
     !/(?:^|\/)\.env[^/]*$|(?:^|\/)\.encryption-key$|(?:^|\/)node_modules\/.*\/(?:test|tests|__tests__|example|examples)\//.test(file.path));
   const actual = payload.filter(file => file.path.startsWith(prefix)).map(file => ({ ...file, path: file.path.slice(prefix.length) }));
   const actualMap = new Map(actual.map(file => [file.path, file]));
+  if (allowAdditional) {
+    // Desktop staging replaces heavyweight skill payloads with content-bound
+    // capability references. Verify the detached payload and the exact source
+    // index before accepting this explicit packaging transformation.
+    for(const item of actual.filter(file=>/^builtin-skills\/[^/]+\.json$/.test(file.path))){
+      const bundle=JSON.parse(await readFile(join(unpacked,prefix,item.path),'utf8'));
+      const runtimeFile=bundle.files.find(file=>file.path==='runtime.json');if(!runtimeFile)continue;
+      const runtime=JSON.parse(Buffer.from(runtimeFile.data,'base64').toString());if(!runtime.native?.length)continue;
+      assert.equal(runtime.format,'zelos.skill-runtime.v2');
+      for(const reference of runtime.native){
+        const manifestFile=join(output,'capabilities',reference.manifest.sha256+'.capability.json');
+        assert.equal(await sha256(manifestFile),reference.manifest.sha256);assert.equal((await stat(manifestFile)).size,reference.manifest.bytes);
+        const manifest=JSON.parse(await readFile(manifestFile,'utf8')),archive=join(output,'capabilities',manifest.archive.sha256+'.zip');
+        assert.equal(await sha256(archive),manifest.archive.sha256);assert.equal((await stat(archive)).size,manifest.archive.bytes);
+        assert.equal(manifest.sourceIndex.checksum,runtime.checksum);
+        for(const [path,digest]of Object.entries(manifest.sourceIndex.files)){
+          const file=manifest.files.find(value=>value.path===path);assert.equal(file?.sha256,digest);
+          actualMap.set(`skill-runtimes/${bundle.name}/${path}`,{sha256:digest,bytes:file.bytes});
+        }
+        const index=Buffer.from(JSON.stringify(manifest.sourceIndex));
+        actualMap.set(`skill-runtimes/${bundle.name}/runtime-manifest.json`,{sha256:createHash('sha256').update(index).digest('hex'),bytes:index.length});
+      }
+      const original=JSON.parse(await readFile(join(directory,item.path),'utf8')),sourceFile=original.files.find(file=>file.path==='runtime.json');
+      const source=JSON.parse(Buffer.from(sourceFile.data,'base64').toString());
+      const {native,format,...rest}=runtime;assert.deepEqual(rest,((({format,...rest})=>rest)(source)));
+      runtimeFile.data=sourceFile.data;assert.deepEqual(bundle,original);
+      actualMap.set(item.path,expected.find(file=>file.path===item.path));
+    }
+    for (const item of actual.filter(file => file.path.endsWith('/native-runtime.json'))) {
+      const bundle=JSON.parse(await readFile(join(unpacked,prefix,item.path),'utf8'));
+      const folder=item.path.slice(0,-'native-runtime.json'.length);
+      for(const file of bundle.files)actualMap.set(folder+file.path,file);
+    }
+  }
   const differences = [];
   for (const file of expected) {
     const packed = actualMap.get(file.path);
@@ -81,6 +116,19 @@ export async function recordDesktopPackage({ installerRequired = true, installer
   for (const file of config.files.filter(file => file !== 'package.json'))
     assert.ok(asar.extractFile(archive, join(...file.split('/'))).equals(await readFile(join(root, file))), `Stale or missing desktop resource: ${file}`);
   const payload = await inventory(unpacked);
+  assert.ok(!payload.some(file => /\/node_modules\/(?:@dmytro-prototypes\/dwg-mcp-server|tesseract\.js(?:-core)?|@tesseract\.js-data\/[^/]+)\//.test(file.path)), 'On-demand document tools found in the base package');
+  const assetManifest=JSON.parse(await readFile(join(root,'apps/web/src/data/asset-provenance.json'),'utf8'));
+  const obsoleteAssets=new Set(Object.values(assetManifest).filter(item=>item.optimizedFrom).map(item=>'resources/web/assets/'+item.optimizedFrom));
+  assert.ok(!payload.some(file=>file.path.startsWith('resources/web/fonts/pingfang/')||obsoleteAssets.has(file.path)),'Obsolete frontend resources found in the package');
+  const builtinCapabilities=JSON.parse(await readFile(join(unpacked,'resources/service/dist/builtin-capabilities.json'),'utf8'));
+  assert.equal(builtinCapabilities.schema,1);
+  for(const name of ['cad','ocr']){
+    const reference=builtinCapabilities.capabilities[name],file=join(output,'capabilities',reference.manifest.sha256+'.capability.json');
+    assert.equal(await sha256(file),reference.manifest.sha256);assert.equal((await stat(file)).size,reference.manifest.bytes);
+    const manifest=JSON.parse(await readFile(file,'utf8')),archive=join(output,'capabilities',manifest.archive.sha256+'.zip');
+    assert.equal(await sha256(archive),manifest.archive.sha256);assert.equal((await stat(archive)).size,manifest.archive.bytes);
+  }
+  assert.ok(!payload.some(file => /(?:^|\/)(?:zelos-cad(?:\.[^/]*)?|ACadSharp\.dll|(?:lib)?(?:coreclr|hostfxr|hostpolicy)\.(?:dll|so|dylib)|cad_native)(?:\/|$)/i.test(file.path)), 'Removed CAD converter or .NET runtime found in the package');
   await matchesBuild(join(root, 'apps/server/dist'), 'resources/service/dist/', payload, unpacked, true);
   await matchesBuild(join(root, 'apps/desktop/.stage/service/dist'), 'resources/service/dist/', payload, unpacked);
   await matchesBuild(join(root, 'apps/web/dist'), 'resources/web/', payload, unpacked);
@@ -94,7 +142,7 @@ export async function recordDesktopPackage({ installerRequired = true, installer
       await copyFile(source, target);
     }
   }
-  for (const file of ['bin/zelos.cmd', 'resources/service/cli-entry.mjs', 'resources/service/cli-registration.cjs', 'resources/runtime/node.exe', 'resources/service/desktop-entry.mjs', 'resources/service/pi-runtime.json', 'resources/service/executor-tools/cad/zelos-cad.exe', 'resources/web/index.html'])
+  for (const file of ['bin/zelos.cmd', 'resources/service/cli-entry.mjs', 'resources/service/cli-registration.cjs', 'resources/runtime/node.exe', 'resources/service/desktop-entry.mjs', 'resources/service/pi-runtime.json', 'resources/service/dist/cad-mcp.mjs', 'resources/web/index.html'])
     assert.ok(payload.some(item => item.path === file && item.bytes > 0), `Missing runtime resource: ${file}`);
   for (const file of ['cli-entry.mjs', 'cli-registration.cjs'])
     assert.equal(await sha256(join(unpacked, 'resources/service', file)), await sha256(join(root, 'apps/server', file)), `Stale CLI entry: ${file}`);
@@ -110,9 +158,11 @@ export async function recordDesktopPackage({ installerRequired = true, installer
   }
   const git = args => spawnSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true }).stdout?.trim();
   const desktop = JSON.parse(await readFile(join(root, 'apps/desktop/package.json'), 'utf8'));
+  const footprint = verifyDesktopFootprint(payload, installer, JSON.parse(await readFile(join(root, 'apps/desktop/packaging-budget.json'), 'utf8')));
   const report = { schema: 1, version: pkg.version, electron: desktop.devDependencies.electron, builder: desktop.devDependencies['electron-builder'], createdAt: new Date().toISOString(),
+    build: JSON.parse(await readFile(join(unpacked, 'resources/build-info.json'), 'utf8')),
     source: { revision: git(['rev-parse', 'HEAD']) || null, dirty: Boolean(git(['status', '--porcelain'])) },
-    executable: { file: 'Zelos.exe', signature: signature(join(unpacked, 'Zelos.exe')) }, installer, payload };
+    executable: { file: 'Zelos.exe', signature: signature(join(unpacked, 'Zelos.exe')) }, installer, footprint, payload };
   await writeFile(manifestPath, JSON.stringify(report, null, 2) + '\n');
   console.log(`Package recorded: ${payload.length} files; ${installer ? installerName : 'unpacked'}; executable signature ${report.executable.signature.status}`);
   return report;

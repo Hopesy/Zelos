@@ -11,16 +11,21 @@ import {sessionEventBus} from './plugin-events.js';
 import {overridablePluginTools} from './plugin-tools.js';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {restoreMutation} from './plugin-mutations.mjs';
+import {createHash,randomUUID} from 'node:crypto';
+import {workspaceRequestChannel,workspaceResponseChannel,type WorkspaceBinding} from './workspace-views.js';
+const workspaceGenerations=new WeakMap<object,string>();
 
 export type PluginBinding={session:()=>AgentSession;signal:AbortSignal;wrap:(tool:ToolDefinition)=>ToolDefinition;sanitize:(value:any)=>any;refresh:()=>void;
  runtime?:ModelRuntime;catalogChanged?:()=>Promise<void>;
  modelCall?:(method:string,args:any[],signal:AbortSignal,update:(value:any)=>Promise<void>,ctx:any)=>Promise<any>;
  inputHandled?:()=>void;
+ workspace?:WorkspaceBinding;
  mcpChanged?:(servers:any[])=>Promise<void>;
  validateSelection?:(model:any,thinking:string)=>Promise<void>;selectionChanged?:()=>Promise<void>;resourcesDiscovered?:(resources:any)=>Promise<void>};
 /** Serializes portable extension APIs; the real SDK context remains on the
  * authenticated host. Functions, keys and model transports never cross. */
 export function pluginExtensions(catalog:any,request:PluginRequest,binding:PluginBinding):Extension[]{
+ const viewGeneration=workspaceGenerations.get(catalog)||randomUUID();workspaceGenerations.set(catalog,viewGeneration);
  let extensions:Extension[]=[];
  const select=selectionTransaction();
  let disconnectEvents:(()=>void)|undefined;
@@ -74,7 +79,18 @@ export function pluginExtensions(catalog:any,request:PluginRequest,binding:Plugi
   const host=async(call:any):Promise<any>=>{
    const args=call.args||[],method=String(call.method);
    if(method==='update'){update?.(args[0]);return;}
-   if(method==='events.emit'){sessionEventBus(binding.session()).emit(args[0],binding.sanitize(args[1]),'worker');return;}
+   if(method==='events.emit'){
+    if(args[0]===workspaceRequestChannel){
+     // Origin comes from the host-dispatched callback, not plugin JSON.
+     const entry=catalog.extensions.find((entry:any)=>entry.index===message.extension);
+     const owner=entry?createHash('sha256').update(entry.path).digest('hex').slice(0,24):'';
+     const response=entry&&binding.workspace?await binding.workspace.request(owner,viewGeneration,binding.sanitize(args[1])):
+      {version:1,requestId:String(args[1]?.requestId||'').slice(0,128),status:'error',error:entry?'当前宿主未提供工作区视图':'请在扩展会话事件、命令或工具回调中请求工作区视图'};
+     await invoke({type:'eventbus',extension:message.extension,channel:workspaceResponseChannel,value:response},ctx);return;
+    }
+    if(args[0]===workspaceResponseChannel)throw Error('工作区回执由宿主发送');
+    sessionEventBus(binding.session()).emit(args[0],binding.sanitize(args[1]),'worker');return;
+   }
    if(method==='provider.callback')return registrations.callback(args[0],args[1],args[2]);
    if(!ctx){if(method==='catalog'&&bootstrap){registrations.sync(args[0].registrations,bootstrap);catalog.registrations=args[0].registrations;return;}throw Error('插件模型目录正在初始化，尚不能操作会话');}
    if(method==='mcp.sync'){await binding.mcpChanged?.(args[0]);catalog.mcpServers=args[0];return;}
@@ -190,6 +206,7 @@ export function pluginExtensions(catalog:any,request:PluginRequest,binding:Plugi
  }));
  const first=built[0];if(first){
   for(const name of ['session_start','before_agent_start'] as const)first.handlers.set(name,[async(_event:any,ctx:any)=>{
+   await binding.workspace?.start(viewGeneration);
    registrations.sync(catalog.registrations,ctx.modelRegistry);await binding.mcpChanged?.(catalog.mcpServers||[]);connect();
    disconnectEvents?.();disconnectEvents=sessionEventBus(binding.session()).port('worker',async(channel,value)=>{await invoke({type:'eventbus',channel,value:binding.sanitize(value)},binding.session().extensionRunner.createContext());});
    await invoke({type:'eventbus',flush:true},ctx);
@@ -198,7 +215,7 @@ export function pluginExtensions(catalog:any,request:PluginRequest,binding:Plugi
   first.handlers.set('message_end',[async(event:any)=>{connect();if(event.message.role==='assistant'){prepared.clear();for(const part of event.message.content)if(part.type==='toolCall')await prepareArguments(part.name,part.arguments);}},...(first.handlers.get('message_end')||[])] as any);
  }
  const last=built.at(-1);if(last)last.handlers.set('session_shutdown',[...(last.handlers.get('session_shutdown')||[]),async(_event:any,ctx:any)=>{
-  try{await invoke({type:'lifecycle',name:'shutdown'},ctx);}finally{disconnectEvents?.();bindPluginPresentation(binding.session());registrations.clear(ctx.modelRegistry);autocompleteBases.clear();histories.clear();prepared.clear();loadouts.clear();}
+  try{await invoke({type:'lifecycle',name:'shutdown'},ctx);}finally{disconnectEvents?.();bindPluginPresentation(binding.session());registrations.clear(ctx.modelRegistry);autocompleteBases.clear();histories.clear();prepared.clear();loadouts.clear();await binding.workspace?.dispose(viewGeneration);}
  }] as any);
  return built;};
  extensions=build();if(bootstrap)registrations.sync(catalog.registrations,bootstrap);return extensions;

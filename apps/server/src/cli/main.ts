@@ -8,6 +8,7 @@ import { parseOptions, help, configSchema, sessionSchema, type Options, type Cli
 import type { INestApplicationContext } from '@nestjs/common';
 import { loadSharedEnvironment, readDesktopConfiguration } from './configuration.js';
 import { cliUsage } from './usage.js';
+import { storage, atomicFile } from '../storage.js';
 
 // Reserve stdout for the CLI protocol, including diagnostics from dependencies.
 globalThis.console = new Console({ stdout: process.stderr, stderr: process.stderr });
@@ -47,8 +48,19 @@ async function run(options: Options): Promise<number> {
   if (stopRequested) throw Error('CLI 已中断');
   if (options.command === 'exec' && !prompt.trim()) throw Error('提示词为空');
   const sharedRuntime = loadSharedEnvironment();
-  const home = resolve(options.home || process.env.ZELOS_CLI_HOME || join(sharedRuntime.home, 'cli'));
-  const id = options.session || randomUUID(), directory = join(home, 'sessions', id), metadata = join(directory, 'session.json');
+  const home = resolve(options.home || process.env.ZELOS_CLI_HOME || (storage.unified(sharedRuntime.home) ? sharedRuntime.home : join(sharedRuntime.home,'cli')));
+  for(const candidate of new Set([home,sharedRuntime.home]))if(await stat(join(candidate,'state','migration-active.json')).catch(()=>null))throw Error('数据迁移尚在执行，请等待完成后启动 CLI');
+  if (!storage.unified(home) && !await stat(join(home,'sessions')).catch(()=>null) && !await stat(join(home,'cli')).catch(()=>null))
+    await atomicFile(join(home,'state','layout.json'), {version:storage.VERSION,scope:'local',createdAt:new Date().toISOString()});
+  const unified = storage.unified(home), id = options.session || randomUUID();
+  const cwd = options.session ? undefined : await realpath(resolve(options.cwd || process.cwd()));
+  const projectHash = cwd && storage.projectKey(cwd);
+  const workspaceId = projectHash ? `${projectHash.slice(0,8)}-${projectHash.slice(8,12)}-4${projectHash.slice(13,16)}-8${projectHash.slice(17,20)}-${projectHash.slice(20)}` : undefined;
+  const index = join(home,'state','cli-sessions',id+'.json');
+  const location = options.session && unified ? JSON.parse(await readFile(index,'utf8')) : undefined;
+  const directory = unified ? location ? resolve(home,location.directory) : join(home,'projects',workspaceId!,'sessions',id) : join(home,'sessions',id);
+  if (!storage.inside(home,directory)) throw Error('CLI 会话索引路径无效');
+  const metadata = join(directory, 'session.json');
   if (options.session) await stat(metadata);
   else await mkdir(directory, { recursive: true, mode: 0o700 });
   // Each CLI session owns its transpiler cache. Separate installations and
@@ -58,22 +70,22 @@ async function run(options: Options): Promise<number> {
   let app: INestApplicationContext | undefined;
   try {
     const session: CliSession = options.session ? sessionSchema.parse(JSON.parse(await readFile(metadata, 'utf8'))) : {
-      version: 1, id, ownerId: randomUUID(), deviceId: randomUUID(), workspaceId: randomUUID(),
-      cwd: await realpath(resolve(options.cwd || process.cwd())), skills: [], userResources: !options['no-user-resources'], cursor: 0, created: new Date().toISOString(),
+      version: 1, id, ownerId: randomUUID(), deviceId: randomUUID(), workspaceId: workspaceId || randomUUID(),
+      cwd: cwd!, skills: [], userResources: !options['no-user-resources'], cursor: 0, created: new Date().toISOString(),
     };
     if (session.id !== id) throw Error('会话目录与记录 ID 不一致');
     if (options.cwd && await realpath(resolve(options.cwd)) !== session.cwd) throw Error('恢复时请使用该会话原工作目录');
-    if (!(await stat(session.cwd)).isDirectory()) throw Error('工作目录无效');
+    if (options.command!=='status' && !(await stat(session.cwd)).isDirectory()) throw Error('工作目录无效');
     if (options.skill) session.skills = await Promise.all(options.skill.map(path => realpath(resolve(path))));
     if (options['no-user-resources']) session.userResources = false;
-    const resourceRoots = await Promise.all(session.skills.map(async path => {
+    const resourceRoots = await Promise.all((options.command==='status'?[]:session.skills).map(async path => {
       const info = await stat(path); if (!info.isDirectory() && basename(path) !== 'SKILL.md') throw Error('--skill 请选择目录或 SKILL.md');
       return info.isDirectory() ? path : dirname(path);
     }));
     const configPath = options.config ? resolve(options.config) : session.config;
     let profile: ReturnType<typeof configSchema.parse>['profiles'][string] | undefined;
     if (options.profile && !configPath) throw Error('--profile 请同时指定 --config；默认沿用 Zelos 桌面共享配置');
-    if (configPath) {
+    if (configPath && options.command!=='status') {
       const config = configSchema.parse(JSON.parse((await readFile(configPath, 'utf8')).replace(/^\uFEFF/, '')));
       const name = options.profile || session.profile || config.defaultProfile || 'default';
       profile = config.profiles[name]; if (!profile) throw Error(`模型配置不存在：${name}`);
@@ -92,10 +104,15 @@ async function run(options: Options): Promise<number> {
     if (options.model) session.modelOverride = options.model;
     if (options['child-model']) session.childModelOverride = options['child-model'];
     if (options.maxOutputTokens !== undefined) session.maxOutputTokensOverride = options.maxOutputTokens;
-    await saveSession(metadata, session);
-    // Each session has a private PGlite database and executor receipts. A CLI
-    // launched from a service shell must never inherit that service's database.
-    Object.assign(process.env, { DATA_DIR: join(directory, 'data'), DATABASE_URL: '', NODE_ENV: 'cli', PI_OFFLINE: '1' });
+    if(options.command!=='status')await saveSession(metadata, session);
+    if (unified && options.command!=='status') {
+      await atomicFile(index, {...location,version:2,directory:directory.slice(home.length+1),schema:'cli_'+id.replaceAll('-','')});
+      await atomicFile(join(home,'projects',session.workspaceId,'project.json'),{version:1,id:session.workspaceId,path:session.cwd,name:basename(session.cwd),source:'local'});
+    }
+    // One local engine, with a schema lease for each CLI session. Recovery and
+    // queue scans stay within that session while physical storage is shared.
+    Object.assign(process.env, { DATA_DIR: unified ? home : join(directory, 'data'), DATABASE_URL: '', NODE_ENV: 'cli', PI_OFFLINE: '1',
+      ZELOS_LOCAL_SCHEMA: unified ? 'cli_'+id.replaceAll('-','') : '' });
     delete process.env.ENCRYPTION_KEY;
     const [{ createCliRuntime }, { Database }, { TasksService }, { DeviceExecution }, { LocalExecutor }, { ModelsService }, { FilesService }, { defaultModelOptions }] = await Promise.all([
       import('./runtime.js'), import('../database.js'), import('../tasks.js'), import('../device-execution.js'), import('../executor/local.js'), import('../models.js'), import('../files.js'), import('../agent-policy.js'),
@@ -116,7 +133,7 @@ async function run(options: Options): Promise<number> {
     if (options.command === 'status') {
       if (!session.taskId) throw Error('该会话尚未创建任务');
       const task = await tasks.get(session.ownerId, session.taskId);
-      const data = { session_id: id, task_id: task.id, cwd: session.cwd, status: task.status, output: await lastOutput(task), error: task.error,
+      const data = { session_id: id, task_id: task.id, cwd: session.cwd, workspace_available: await stat(session.cwd).then(info=>info.isDirectory(),()=>false), status: task.status, output: await lastOutput(task), error: task.error,
         question: task.agent_state?.question || null, pending_receipts: await pendingReceipts(), subtasks: await tasks.subtasks(session.ownerId, task.id), usage: await cliUsage(db, session.ownerId, task.id) };
       if (json) emit('session.status', data); else process.stdout.write(JSON.stringify(data, null, 2) + '\n');
       return 0;
@@ -133,7 +150,8 @@ async function run(options: Options): Promise<number> {
     // retain their independent identities.
     const legacyExecutor = join(directory, 'executor');
     const executorDirectory = options.session && await stat(legacyExecutor).then(() => true, () => false)
-      ? legacyExecutor : join(home, 'executors', createHash('sha256').update(process.platform === 'win32' ? session.cwd.toLowerCase() : session.cwd).digest('hex'));
+      ? legacyExecutor : unified ? location?.executorDirectory ? resolve(home,location.executorDirectory) : storage.localPath(home,'executor','cli-'+session.workspaceId) : join(home, 'executors', createHash('sha256').update(process.platform === 'win32' ? session.cwd.toLowerCase() : session.cwd).digest('hex'));
+    if(!storage.inside(home,executorDirectory))throw Error('CLI 执行器索引路径无效');
     const executor = new LocalExecutor(executorDirectory, [
       { id: session.workspaceId, root: session.cwd, name: 'CLI' },
       ...resourceRoots.map((root, index) => ({ id: 'cli-resource-' + index, root, name: 'Skill resource' })),
@@ -198,7 +216,7 @@ async function run(options: Options): Promise<number> {
       else if (['failed', 'cancelled', 'interrupted', 'blocked'].includes(task.status) && !task.agent_state?.question)
         await tasks.resume(session.ownerId, task.id, randomUUID(), options.permission);
     } else {
-      const task = await tasks.create(session.ownerId, { prompt, workspaceId: session.workspaceId, permissionMode: options.permission || 'default', model: options.model, thinkingLevel: options.thinking, fileIds });
+      const task = await tasks.create(session.ownerId, { prompt, workspaceId: session.workspaceId, permissionMode: options.permission || 'default', model: options.model, thinkingLevel: options.thinking, fileIds },false,false,undefined,unified?id:undefined);
       session.taskId = task.id;
     }
     await saveSession(metadata, session);

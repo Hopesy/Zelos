@@ -1,8 +1,10 @@
 import type { StoredFile } from "../stores/zelos.ts";
 import type { FileChange } from "./agent-types.ts";
+import {validWorkspaceView,workspaceViewKey,allowPresentation,type WorkspaceView,type WorkspacePresentation} from './workspace-views.ts';
 export type ArtifactTab = {
   key: string;
-  kind: "file" | "diff" | "project";
+  kind: "file" | "diff" | "project" | "view";
+  view?: WorkspaceView;
   fileId?: string;
   changeId?: string;
   title: string;
@@ -28,6 +30,11 @@ export type ArtifactSession = {
   projectAvailable: boolean;
   pendingFileIds: string[];
   deliveryReady: boolean;
+  views: WorkspaceView[];
+  viewGeneration: string;
+  viewRequests: string[];
+  pendingViews: WorkspacePresentation[];
+  viewError:string;
 };
 export function freshArtifacts(): ArtifactSession {
   return {
@@ -49,6 +56,7 @@ export function freshArtifacts(): ArtifactSession {
     projectAvailable: false,
     pendingFileIds: [],
     deliveryReady: false,
+    views: [], viewGeneration: '', viewRequests: [], pendingViews: [],viewError:'',
   };
 }
 export function latestArtifacts(files: StoredFile[]) {
@@ -104,6 +112,41 @@ export function applyArtifactEvent(
   event: { id: string; type: string; data: any },
   live = true,
 ) {
+  if(event.type==='workspace_browser'){
+    const data=event.data,page=data?.page;
+    if(data?.version!==1||!page||typeof page.pageId!=='string'||!/^[a-f0-9-]{36}$/i.test(page.pageId))return;
+    if(data.closed){state.tabs=state.tabs.filter(tab=>tab.view?.resource?.pageId!==page.pageId);if(!state.tabs.some(tab=>tab.key===state.active))state.active=state.tabs[0]?.key||'';return;}
+    const view:WorkspaceView={id:'browser-page',owner:'host',generation:'1',renderer:'native-browser',title:String(page.title||'任务浏览器').slice(0,120),resource:{pageId:page.pageId}};
+    const old=state.tabs.find(tab=>tab.view?.resource?.pageId===page.pageId);
+    if(old){old.title=view.title;return;}
+    if(live&&data.reveal)openWorkspaceView(state,view,false);
+    return;
+  }
+  if(event.type==='workspace_catalog'){
+    if(event.data?.version!==1||!Array.isArray(event.data.views))return;
+    if(live&&event.data.runId&&state.runId&&event.data.runId!==state.runId)return;
+    if(event.data.retiredGeneration&&event.data.retiredGeneration!==state.viewGeneration)return;
+    state.views=event.data.views.filter(validWorkspaceView).slice(0,64);state.viewGeneration=event.data.generation;
+    if(live){state.tabs=state.tabs.filter(tab=>!tab.view||tab.view.owner==='host'||state.views.some(view=>workspaceViewKey(view)===workspaceViewKey(tab.view!)&&view.generation===tab.view!.generation));
+      if(!state.tabs.some(tab=>tab.key===state.active))state.active=state.tabs[0]?.key||'';}
+    state.pendingViews=state.pendingViews.filter(item=>item.generation===state.viewGeneration);return;
+  }
+  if(event.type==='workspace_present'){
+    const data=event.data as WorkspacePresentation;
+    if(data?.version!==1||typeof data.requestId!=='string'||!validWorkspaceView(data.view))return;
+    const identity=`${data.generation}:${data.requestId}`;if(state.viewRequests.includes(identity))return;
+    state.viewRequests.push(identity);state.viewRequests=state.viewRequests.slice(-2048);
+    if(data.generation!==state.viewGeneration)return;
+    if(!state.views.some(view=>workspaceViewKey(view)===workspaceViewKey(data.view)&&view.generation===data.generation))return;
+    const definition=state.views.find(view=>workspaceViewKey(view)===workspaceViewKey(data.view));if(definition)definition.resource=data.view.resource;
+    if(!live||data.runId!==state.runId)return;
+    if(data.timing==='passive'){
+      for(const tab of state.tabs)if(tab.view&&workspaceViewKey(tab.view)===workspaceViewKey(data.view)&&JSON.stringify(tab.view.resource)===JSON.stringify(data.view.resource)){tab.title=data.view.title;tab.view=data.view;}return;
+    }
+    if(data.timing==='delivery'&&!state.deliveryReady){state.pendingViews.push(data);return;}
+    if(data.timing==='delivery'&&!allowPresentation(state,'delivery'))return;
+    openWorkspaceView(state,data.view,false);if(!state.presentedRuns.includes(state.runId))state.presentedRuns.push(state.runId);return;
+  }
   if (
     ![
       "execution",
@@ -136,8 +179,13 @@ export function applyArtifactEvent(
     state.runId = event.data.runId;
     state.pendingFileIds = [];
     state.deliveryReady = false;
+    state.pendingViews=[];
   }
   if ((['message_frame','message_patch'].includes(event.type) && event.data.runId === state.runId) || (event.type === 'state' && event.data.status === 'completed')) state.deliveryReady = true;
+  if(live&&state.deliveryReady&&state.pendingViews.length){
+    const pending=state.pendingViews.splice(0).filter(item=>item.runId===state.runId&&item.generation===state.viewGeneration);
+    if(allowPresentation(state,'delivery')&&pending.length){openWorkspaceView(state,pending[0]!.view,false);if(!state.presentedRuns.includes(state.runId))state.presentedRuns.push(state.runId);}
+  }
   if (event.type === "workspace_preview") {
     // A successful start is an explicit request to show the website now,
     // independent of final-answer delivery and earlier manual panel actions.
@@ -152,7 +200,7 @@ export function applyArtifactEvent(
       if (first) state.presentedRuns.push(presentation);
       // Final delivery must not reopen a preview the reader has since closed.
       if (!state.presentedRuns.includes(previewRun)) state.presentedRuns.push(previewRun);
-      if (live && first) openProject(state, false);
+      if (allowPresentation(state,'explicit',live) && first) openProject(state, false);
     }
   }
   if (event.type === "artifact") {
@@ -178,7 +226,7 @@ export function applyArtifactEvent(
     const project = state.projectAvailable && state.presentedRuns.includes('project:' + runId);
     if (!file && !project) return;
     state.presentedRuns.push(runId);
-    if (state.manualRun === state.runId || state.pinned) return;
+    if (!allowPresentation(state,'delivery')) return;
     // Open one primary deliverable once, after final output begins. All other
     // files remain available in the cards/overview without stealing focus.
     if (project) openProject(state, false);
@@ -192,4 +240,26 @@ export function openProject(state: ArtifactSession, manual = true) {
   state.open = true;
   state.section = 'artifacts';
   if (manual) state.manualRun = state.runId;
+}
+
+export function openWorkspaceView(state:ArtifactSession,view:WorkspaceView,manual=true){
+  if(!validWorkspaceView(view))return;
+  const resource=view.resource||{};
+  if(view.renderer==='native-browser'){
+    if(!resource.pageId)return;
+    const existing=state.tabs.find(tab=>tab.view?.renderer==='native-browser'&&tab.view.resource?.pageId===resource.pageId);
+    if(existing){state.active=existing.key;state.open=true;state.section='artifacts';if(manual)state.manualRun=state.runId;return;}
+  }
+  if(view.renderer==='subtasks'){state.section='subtasks';state.open=true;if(manual)state.manualRun=state.runId;return;}
+  if(view.renderer==='file'&&!state.files.some(file=>file.id===resource.fileId))return;
+  if(view.renderer==='diff'&&!state.changes.some(change=>change.id===resource.changeId))return;
+  if(view.renderer==='subtask'&&!resource.taskId)return;
+  if(view.renderer==='html'&&!state.files.some(file=>file.id===resource.fileId))return;
+  const key=`view:${workspaceViewKey(view)}:${view.instance==='singleton'?'singleton':resource.fileId||resource.taskId||resource.changeId||resource.pageId||'default'}`;
+  const tab:ArtifactTab={key,kind:view.renderer==='file'?'file':view.renderer==='diff'?'diff':'view',title:view.title,view,
+    fileId:view.renderer==='file'?resource.fileId:undefined,changeId:resource.changeId,followLatest:false};
+  const at=state.tabs.findIndex(item=>item.key===key);
+  if(at<0&&state.tabs.length>=30){state.viewError='工作区已打开 30 个标签，请先关闭部分标签，再从视图入口打开。';return;}
+  state.viewError='';if(at<0)state.tabs.push(tab);else state.tabs[at]=tab;
+  state.active=key;state.open=true;state.section='artifacts';if(manual)state.manualRun=state.runId;
 }

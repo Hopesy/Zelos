@@ -24,7 +24,7 @@ export async function backendManifest(directory) {
     }
   }
   await walk('dist');
-  for (const file of ['package.json', 'runtime-home.cjs', 'local-resources.cjs', 'release-runtime.cjs']) await hash(file);
+  for (const file of ['package.json', 'runtime-home.cjs', 'local-resources.cjs', 'release-runtime.cjs', 'storage-layout.cjs', 'credential-store.cjs', 'model-configuration.cjs']) await hash(file);
   return files;
 }
 

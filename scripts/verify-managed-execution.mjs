@@ -9,9 +9,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 const exec = promisify(execFile), id = randomUUID(), label = 'io.zelos.test=managed-' + id;
 const docker = args => exec('docker', args, { windowsHide: true, timeout: 300000, maxBuffer: 4 * 1024 * 1024 });
 const data = 'zelos-managed-data-' + id, ipc = 'zelos-managed-ipc-' + id, broker = 'zelos-managed-service-' + id, client = 'zelos-managed-client-' + id;
-const app = process.env.VERIFY_APP_IMAGE || 'zelos-app:local', runtime = process.env.SANDBOX_IMAGE || 'zelos-runtime:sandbox-check';
+const app = process.env.VERIFY_APP_IMAGE || 'zelos-app:0.1.0', runtime = process.env.SANDBOX_IMAGE || app;
 const token = randomBytes(32).toString('hex');
-const source = ['--mount', `type=bind,source=${resolve('apps/server/dist')},target=/app/server/dist,readonly`, '--mount', `type=bind,source=${resolve('apps/server/test')},target=/app/server/test,readonly`];
+// Use the shipped backend by default. Source-mode verification is explicit.
+const source = [...(process.env.VERIFY_USE_HOST_DIST === '1' ? ['--mount', `type=bind,source=${resolve('apps/server/dist')},target=/app/server/dist,readonly`] : []), '--mount', `type=bind,source=${resolve('apps/server/test')},target=/app/server/test,readonly`];
 const env = ['-e', 'NODE_ENV=test', '-e', 'ZELOS_SANDBOX_BROKER_MODE=all', '-e', 'ZELOS_SANDBOX_BROKER_SOCKET=/ipc/execution.sock', '-e', `ZELOS_SANDBOX_BROKER_TOKEN=${token}`];
 if(process.env.ZELOS_SKILL_IMAGES)env.push('-e','ZELOS_SKILL_IMAGES='+process.env.ZELOS_SKILL_IMAGES);
 if (process.env.ZELOS_SANDBOX_RUNTIME) env.push('-e', `ZELOS_SANDBOX_RUNTIME=${process.env.ZELOS_SANDBOX_RUNTIME}`);

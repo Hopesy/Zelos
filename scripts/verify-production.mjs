@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const suffix = randomUUID().slice(0, 8),
   network = `zelos-verify-${suffix}`;
 const appImage = process.env.VERIFY_APP_IMAGE || 'zelos-app:0.1.0';
-const runtimeImage = process.env.VERIFY_RUNTIME_IMAGE || 'zelos-runtime:0.1.0';
+const runtimeImage = process.env.VERIFY_RUNTIME_IMAGE || 'zelos-app:0.1.0';
 const postgresImage = process.env.VERIFY_POSTGRES_IMAGE || 'postgres:17-bookworm';
 const database = `${network}-db`,
   application = `${network}-app`;
@@ -42,7 +42,8 @@ function docker(args) {
   });
 }
 async function wait(check, description) {
-  for (let i = 0; i < 60; i++) {
+  // Cold Docker Desktop filesystems can need more than 30s after image unpack.
+  for (let i = 0; i < 120; i++) {
     try {
       if (await check()) return;
     } catch {}
@@ -96,6 +97,8 @@ try {
         "exec",
         database,
         "pg_isready",
+        "-h",
+        "127.0.0.1",
         "-U",
         "zelos",
         "-d",
@@ -135,6 +138,7 @@ try {
     () => fetch(base + "/api/health").then((r) => r.ok),
     "Application",
   );
+  const imageProfile = (await fetch(base + '/api/health').then(r => r.json())).imageProfile;
   assert.match(await fetch(base).then((r) => r.text()), /Zelos/);
   const workspaceEvidence=await docker(['exec',application,'node','--input-type=module','-e',`
     import {WorkspacesService} from './dist/workspaces.js'; import {Config} from './dist/config.js'; import {SandboxService} from './dist/sandbox.js';
@@ -185,67 +189,86 @@ try {
   const project = (
     await api("/projects", "POST", { title: "Persistent production project" })
   ).content;
-  const job = (
-    await api("/jobs", "POST", {
-      kind: "pdf",
-      request: {
-        title: "中文生产验收",
-        prompt: "PostgreSQL 与 Linux 中文字体验收。",
-      },
-    })
-  ).content;
-  let result;
-  await wait(async () => {
-    result = (await api("/jobs/" + job.id)).content;
-    return result.status === "completed";
-  }, "PDF generation");
-  const fileId = result.result.files[0].id;
-  const document = (await api("/files/" + fileId + "/content")).content;
-  assert.equal(document.totalPages, 1);
-  assert.match(document.content, /中文生产验收/);
-  await wait(async () => (await api('/search?q=' + encodeURIComponent('PostgreSQL 与 Linux'))).content.items.some(r => r.id === fileId), 'Document body index');
-  assert.equal((await api("/capabilities")).content.sandbox.available, true);
-  const png = await docker([
-    "exec",
-    application,
-    "node",
-    "--input-type=module",
-    "-e",
-    "import {createCanvas} from '@napi-rs/canvas'; const c=createCanvas(650,140),x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,650,140);x.fillStyle='black';x.font='48px sans-serif';x.fillText('ZELOS DOCUMENT 2026',20,85);console.log(c.toBuffer('image/png').toString('base64'));",
-  ]);
-  const upload = new FormData();
-  upload.append(
-    "file",
-    new Blob([Buffer.from(png, "base64")], { type: "image/png" }),
-    "scan.png",
-  );
-  const uploaded = await fetch(base + "/api/files", {
-    method: "POST",
-    headers: { cookie },
-    body: upload,
-  });
-  assert.ok(uploaded.ok);
-  const scan = await uploaded.json();
-  const recognition = (
-    await api("/jobs", "POST", {
-      kind: "ocr",
-      request: { fileId: scan.id, language: "eng" },
-    })
-  ).content;
-  await wait(async () => {
-    result = (await api("/jobs/" + recognition.id)).content;
-    return result.status === "completed";
-  }, "Linux OCR");
-  assert.match(result.result.text, /ZELOS DOCUMENT 2026/i);
-  assert.equal((await api("/jobs")).content.length, 2);
+  const core = imageProfile !== 'full';
+  let job, fileId;
+  if (!core) {
+    job = (
+      await api("/jobs", "POST", {
+        kind: "pdf",
+        request: {
+          title: "中文生产验收",
+          prompt: "PostgreSQL 与 Linux 中文字体验收。",
+        },
+      })
+    ).content;
+    let result;
+    await wait(async () => {
+      result = (await api("/jobs/" + job.id)).content;
+      return result.status === "completed";
+    }, "PDF generation");
+    fileId = result.result.files[0].id;
+    const document = (await api("/files/" + fileId + "/content")).content;
+    assert.equal(document.totalPages, 1);
+    assert.match(document.content, /中文生产验收/);
+    await wait(async () => (await api('/search?q=' + encodeURIComponent('PostgreSQL 与 Linux'))).content.items.some(r => r.id === fileId), 'Document body index');
+    assert.equal((await api("/capabilities")).content.sandbox.available, true);
+    const png = await docker([
+      "exec",
+      application,
+      "node",
+      "--input-type=module",
+      "-e",
+      // Use a named bundled font: LibreOffice adds symbol fonts that can win
+      // Skia's generic fallback, turning the OCR fixture into missing glyphs.
+      "import {createCanvas} from '@napi-rs/canvas'; const c=createCanvas(650,140),x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,650,140);x.fillStyle='black';x.font='48px Liberation Sans';x.fillText('ZELOS DOCUMENT 2026',20,85);console.log(c.toBuffer('image/png').toString('base64'));",
+    ]);
+    const upload = new FormData();
+    upload.append(
+      "file",
+      new Blob([Buffer.from(png, "base64")], { type: "image/png" }),
+      "scan.png",
+    );
+    const uploaded = await fetch(base + "/api/files", {
+      method: "POST",
+      headers: { cookie },
+      body: upload,
+    });
+    assert.ok(uploaded.ok);
+    const scan = await uploaded.json();
+    const recognition = (
+      await api("/jobs", "POST", {
+        kind: "ocr",
+        request: { fileId: scan.id, language: "eng" },
+      })
+    ).content;
+    await wait(async () => {
+      result = (await api("/jobs/" + recognition.id)).content;
+      return result.status === "completed";
+    }, "Linux OCR");
+    assert.match(result.result.text, /ZELOS DOCUMENT 2026/i);
+    assert.equal((await api("/jobs")).content.length, 2);
+  } else {
+    const upload = new FormData();
+    upload.append('file', new Blob(['中文生产验收：PostgreSQL 与 Linux 核心服务文件持久化。'], {type:'text/plain'}), '中文生产验收.txt');
+    const response = await fetch(base + '/api/files', {method:'POST',headers:{cookie},body:upload});
+    assert.ok(response.ok, await response.clone().text());
+    fileId = (await response.json()).id;
+    assert.match((await api('/files/' + fileId + '/content')).content.content, /中文生产验收/);
+    const caps = (await api('/capabilities')).content;
+    assert.equal(caps.sandbox.available, true);
+    assert.equal(caps.ocr, false); assert.equal(caps.pdf, false);
+    const rejected = await fetch(base + '/api/jobs', {method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({kind:'pdf',request:{title:'optional',prompt:'optional'}})});
+    assert.equal(rejected.status, 503);
+    await wait(async () => (await api('/search?q=' + encodeURIComponent('PostgreSQL 与 Linux'))).content.items.some(r => r.id === fileId), 'Text body index');
+  }
   const usage = (await api("/usage")).content;
   assert.ok(Array.isArray(usage.models));
   assert.ok(Array.isArray(usage.trend));
   assert.ok(!('jobs' in usage), 'Usage contains model calls only');
   const notices = (await api("/notifications")).content;
-  assert.equal(notices.unread, 2);
-  await api(`/notifications/${notices.items[0].id}/read`, "POST");
-  assert.equal((await api("/notifications?unread=true")).content.unread, 1);
+  assert.equal(notices.unread, core ? 0 : 2);
+  if (!core) await api(`/notifications/${notices.items[0].id}/read`, "POST");
+  assert.equal((await api("/notifications?unread=true")).content.unread, core ? 0 : 1);
   assert.equal(
     (await api("/search?q=Persistent")).content.items[0].id,
     project.id,
@@ -275,7 +298,7 @@ try {
     (await api("/projects/" + project.id)).content.title,
     "Persistent production project",
   );
-  assert.equal((await api("/jobs/" + job.id)).content.status, "completed");
+  if (job) assert.equal((await api("/jobs/" + job.id)).content.status, "completed");
   assert.equal((await api('/assistant')).content.main_task_id, assistant.main_task_id);
   assert.equal((await api('/assistant/work')).content.responsibilities[0].id, responsibility.id);
   assert.ok((await api(`/workspaces/${pluginWorkspace.id}/plugins`)).content.packages.some(item=>item.id===installedPlugin.id&&item.enabled));
@@ -284,7 +307,8 @@ try {
       headers: { cookie },
     }).then((r) => r.arrayBuffer()),
   );
-  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  if (core) assert.match(pdf.toString(), /中文生产验收/);
+  else assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   // A real offline round trip through the image's operator CLI and PostgreSQL.
   await docker(["stop", application]);
   const archivePassword = "production-backup-" + randomUUID();
@@ -375,11 +399,11 @@ try {
     (await api("/files/" + fileId + "/content")).content.content,
     /中文生产验收/,
   );
-  assert.equal((await api("/jobs/" + job.id)).content.status, "completed");
+  if (job) assert.equal((await api("/jobs/" + job.id)).content.status, "completed");
   const restoredNotices = (await api("/notifications")).content;
-  assert.equal(restoredNotices.items.length, 2);
-  assert.equal(restoredNotices.unread, 1);
-  assert.ok(
+  assert.equal(restoredNotices.items.length, core ? 0 : 2);
+  assert.equal(restoredNotices.unread, core ? 0 : 1);
+  if (!core) assert.ok(
     restoredNotices.items.find((n) => n.id === notices.items[0].id).read_at,
   );
   assert.equal(
@@ -387,7 +411,7 @@ try {
     project.id,
   );
   console.log(
-    "PASS: production image, PostgreSQL, static web, Chinese PDF, Linux OCR, usage, search, notifications, schedule preview, native plugin installation/restart, persistent assistant goals, and encrypted CLI backup/restore with paused assistant and disabled followups.",
+    `PASS: ${imageProfile}, ${core ? 'text artifacts and optional-tool errors' : 'Chinese PDF and Linux OCR'}, PostgreSQL, static web, usage, search, notifications, schedule preview, native plugin installation/restart, persistent assistant goals, and encrypted CLI backup/restore with paused assistant and disabled followups.`,
   );
 } catch (error) {
   const logs = await docker(["logs", "--tail", "35", application]).catch(

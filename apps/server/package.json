@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/verify-pi.mjs && tsc -p tsconfig.json && node --import tsx scripts/bundle-skills.mjs",
+    "build": "node scripts/verify-pi-boundary.mjs && node scripts/verify-pi.mjs && tsc -p tsconfig.json && node ../../scripts/generate-sqlite-catalog.mjs --check && node --import tsx scripts/bundle-skills.mjs",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "backup": "node dist/backup-cli.js",
-    "test:executor": "pnpm run build && node --test --test-concurrency=1 test/local-executor.test.mjs test/local-documents.test.mjs test/local-render.test.mjs test/local-preview.test.mjs test/local-skills.test.mjs test/executor-search.test.mjs test/device-execution.test.mjs",
+    "test:pi": "pnpm run build && node --test --test-concurrency=1 test/pi-compatibility.test.mjs test/pi-release-behavior.test.mjs test/model-observation.test.mjs test/execution-scheduler.test.mjs test/capability-catalog.test.mjs test/workspace-views.test.mjs test/browser-contract.test.mjs test/presentation-files.test.mjs test/workspace-plugin.test.mjs test/harness-sdk-gate.test.mjs test/pi-harness-conformance.test.mjs test/harness-tool-overrides.test.mjs test/harness-plugin-reload.test.mjs test/harness-maintenance-models.test.mjs test/harness-virtual-maintenance.test.mjs test/harness-dynamic-mcp.test.mjs test/harness-llama.test.mjs test/harness-diagnostics.test.mjs test/harness-enterprise-models.test.mjs test/agent-context.test.mjs test/model-summary.test.mjs test/model-context-recovery.test.mjs test/local-skills.test.mjs test/workspace-resources.test.mjs test/executor-search.test.mjs test/executor-admission.test.mjs test/agent-input-edit.test.mjs test/agent-input-attachments.test.mjs test/harness-audit-regressions.test.mjs test/agent-codemode.test.mjs test/agent-durability.test.mjs test/agent-coordination-contract.test.mjs test/scenario-plugins.test.mjs test/scene-skills.test.mjs",
+    "test:executor": "pnpm run build && node ../../scripts/prepare-skill-runtimes.mjs dist && node --test --test-concurrency=1 test/tool-scheduler.test.mjs test/executor-admission.test.mjs test/device-receipt-lifecycle.test.mjs test/local-executor.test.mjs test/local-documents.test.mjs test/local-render.test.mjs test/local-preview.test.mjs test/local-skills.test.mjs test/executor-search.test.mjs test/device-execution.test.mjs",
     "test": "pnpm run build && node --test --test-concurrency=1 test/*.test.mjs"
   },
   "engines": {
@@ -17,11 +18,12 @@
   "dependencies": {
     "@a2a-js/sdk": "1.3.0",
     "@dmytro-prototypes/dwg-mcp-server": "0.2.3",
-    "@earendil-works/pi-agent-core": "1.3.0",
-    "@earendil-works/pi-codemode": "1.3.0",
-    "@earendil-works/pi-coding-agent": "1.3.0",
-    "@earendil-works/pi-mcp": "1.3.0",
-    "@earendil-works/pi-tui": "1.3.0",
+    "@earendil-works/pi-agent-core": "1.4.0",
+    "@earendil-works/pi-ai": "1.4.0",
+    "@earendil-works/pi-codemode": "1.4.0",
+    "@earendil-works/pi-coding-agent": "1.4.0",
+    "@earendil-works/pi-mcp": "1.4.0",
+    "@earendil-works/pi-tui": "1.4.0",
     "@electric-sql/pglite": "0.5.8",
     "@fastify/cookie": "11.1.2",
     "@fastify/multipart": "10.1.2",
@@ -40,6 +42,7 @@
     "exceljs": "4.4.0",
     "fast-xml-parser": "5.11.1",
     "fastify": "5.12.5",
+    "https-proxy-agent": "7.0.6",
     "ignore": "7.0.8",
     "image-size": "2.0.4",
     "ipaddr.js": "2.5.0",
@@ -50,6 +53,7 @@
     "pdfjs-dist": "6.3.289",
     "pdfkit": "0.20.2",
     "pg": "8.23.0",
+    "pgsql-ast-parser": "12.0.2",
     "pi-code": "1.5.2",
     "pi-web-access": "0.36.0",
     "pptxgenjs": "4.0.1",
@@ -57,6 +61,7 @@
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "smol-toml": "1.9.0",
+    "socks-proxy-agent": "8.0.5",
     "ssf": "0.11.2",
     "tencentcloud-sdk-nodejs-ses": "4.1.271",
     "tesseract.js": "7.0.0",
@@ -68,14 +73,14 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.11",
     "@types/node": "26.6.3",
     "@types/pdfkit": "0.17.6",
     "@types/pg": "8.23.1",
     "@types/proper-lockfile": "4.1.4",
     "@types/ws": "8.18.1",
-    "typescript": "7.0.2",
-    "@earendil-works/pi-ai": "1.3.0",
-    "gaxios": "7.3.1"
+    "gaxios": "7.3.1",
+    "typescript": "7.0.2"
   },
   "files": [
     "dist/",

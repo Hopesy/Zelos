@@ -1,0 +1,14 @@
+{
+	# All certificates are issued by this deployment's persistent local CA.
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+https://{$ZELOS_TLS_HOST:localhost}:443 {
+	tls internal
+	reverse_proxy app:3100 {
+		# WebSocket upgrade is handled by Caddy. Flush each streaming write.
+		flush_interval -1
+		stream_close_delay 5m
+	}
+}

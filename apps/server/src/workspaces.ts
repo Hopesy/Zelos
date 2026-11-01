@@ -162,7 +162,7 @@ export class WorkspacesService {
       const input = await workspacePath(root, 'input');
       await mkdir(input, { recursive: true });
       const inputMount = await this.mount(input, '/work/input', true);
-      const image=JSON.parse((await docker(['image','inspect',process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0'])).stdout)[0].Id;
+      const image=JSON.parse((await docker(['image','inspect',process.env.SANDBOX_IMAGE||'zelos-app:0.1.0'])).stdout)[0].Id;
       if(this.db)await this.db.query(`INSERT INTO cloud_environments(name,owner_id,task_id,workspace_id,root,image,state) VALUES($1,$2,$3,$4,$5,$6,'starting')
         ON CONFLICT(name) DO UPDATE SET root=$5,image=$6,state='starting',busy=false,preview_port=NULL,updated=now()`,[name,task.owner_id,task.id,task.workspace_id||null,root,image]);
       try {

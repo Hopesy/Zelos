@@ -6,7 +6,7 @@ import {
 } from "@nestjs/common";
 import { Pool, type PoolClient } from "pg";
 import lockfile from "proper-lockfile";
-import { PGlite } from "@electric-sql/pglite";
+import type { PGlite } from "@electric-sql/pglite";
 import { resolve } from "node:path";
 import { Config } from "./config.js";
 import { extensionsSchema } from "./extensions-schema.js";
@@ -17,6 +17,8 @@ import { authEmailSchema } from './auth-email-schema.js';
 import { a2aSchema } from './a2a-schema.js';
 import { coordinationSchema } from './agent-coordination.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { storage } from './storage.js';
+import { localDatabase } from './local-database.mjs';
 
 export type ExecutionFence = { id: string; taskId: string; owner: string; epoch: number };
 export class ExecutionLeaseLost extends Error {
@@ -123,6 +125,7 @@ CREATE TABLE IF NOT EXISTS memories (
  created timestamptz NOT NULL DEFAULT now(), updated timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS memory_owner ON memories(owner_id, updated DESC);
 ALTER TABLE files ADD COLUMN IF NOT EXISTS relative_path text;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS starred boolean NOT NULL DEFAULT false;
 ALTER TABLE files ADD COLUMN IF NOT EXISTS artifact_key text;
 ALTER TABLE files ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
 ALTER TABLE files ADD COLUMN IF NOT EXISTS content_hash text;
@@ -142,11 +145,17 @@ CREATE TABLE IF NOT EXISTS conversation_shares (
  created timestamptz NOT NULL DEFAULT now(), expires timestamptz NOT NULL, revoked timestamptz);
 CREATE INDEX IF NOT EXISTS conversation_share_task ON conversation_shares(task_id,owner_id,created DESC);
 `;
+export const databaseSchema = schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema + coordinationSchema + `
+ALTER TABLE skills ADD COLUMN IF NOT EXISTS package_path text;
+ALTER TABLE skills ADD COLUMN IF NOT EXISTS package_checksum text;
+ALTER TABLE tool_result_assets ADD COLUMN IF NOT EXISTS object_hash text;
+`;
+interface LocalSql extends Sql { exec(sql: string): Promise<unknown>; transaction<T>(callback: (sql: Sql) => Promise<T>): Promise<T>; close(): Promise<unknown> }
 
 @Injectable()
 export class Database implements OnModuleInit, OnApplicationShutdown {
   private pg?: Pool;
-  private local?: PGlite;
+  private local?: LocalSql;
   private release?: () => Promise<void>;
   private lease?: PoolClient;
   private execution = new AsyncLocalStorage<ExecutionFence | undefined>();
@@ -173,9 +182,9 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
   async assertExecution() { if(this.execution.getStore()) await this.transaction(async()=>{}); }
   constructor(@Inject(Config) readonly config: Config) {}
   async onModuleInit() {
-    this.release = await lockfile
+    if (!storage.unified(this.config.dataDir) || this.config.databaseUrl) this.release = await lockfile
       .lock(this.config.dataDir, {
-        lockfilePath: resolve(this.config.dataDir, ".zelos.lock"),
+        lockfilePath: storage.servicePath(this.config.dataDir, 'lock'),
         stale: 30000,
         update: 5000,
         retries: 0,
@@ -197,14 +206,19 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
         );
         if (!result.rows[0].acquired)
           throw new Error("数据库正在被另一个 Zelos 应用或备份程序使用");
-      } else this.local = new PGlite(resolve(this.config.dataDir, "postgres"));
-      const guard=await this.one("SELECT to_regclass('public.harness_schema') AS name");
+      } else if (storage.unified(this.config.dataDir)) {
+        this.local = await localDatabase(this.config.dataDir, process.env.ZELOS_LOCAL_SCHEMA || 'public') as unknown as LocalSql;
+      } else {
+        const { PGlite } = await import('@electric-sql/pglite');
+        this.local = new PGlite(storage.servicePath(this.config.dataDir, 'postgres'));
+      }
+      const guard=await this.one("SELECT to_regclass('harness_schema') AS name");
       if(guard?.name){
         const version=await this.one('SELECT version FROM harness_schema WHERE id=1');
         if(Number(version?.version)>1)throw new Error('数据库由更新版本的 Zelos 创建，当前版本不能写入；请使用匹配版本或恢复升级前备份');
       }
-      if (this.pg) await this.pg.query(schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema + coordinationSchema);
-      else await this.local!.exec(schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema + coordinationSchema);
+      if (this.pg) await this.pg.query(databaseSchema);
+      else await this.local!.exec(databaseSchema);
       await this.query('CREATE TABLE IF NOT EXISTS harness_schema (id integer PRIMARY KEY CHECK(id=1),version integer NOT NULL)');
       await this.query('INSERT INTO harness_schema(id,version) VALUES(1,1) ON CONFLICT(id) DO NOTHING');
       await finishDataMigration(this);

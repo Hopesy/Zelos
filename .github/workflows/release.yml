@@ -60,60 +60,56 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build the Linux execution image (including CAD)
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: packages/execution-runtime/Dockerfile
-          platforms: linux/amd64
-          load: true
-          tags: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-          labels: |
-            io.zelos.runtime-source=${{ steps.meta.outputs.source }}
-            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.revision }}
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          cache-from: type=gha,scope=runtime-amd64
-          cache-to: type=gha,mode=max,scope=runtime-amd64
-      - name: Verify PDF, CAD, Python, Office and browser offline
-        env:
-          VERIFY_RUNTIME_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-        run: node scripts/verify-release-images.mjs
-      - name: Verify sandbox boundaries and installer egress
-        env:
-          SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-        run: node --test apps/server/test/browser-network.test.mjs apps/server/test/installer-network.test.mjs apps/server/test/plugin-wire.test.mjs apps/server/test/sandbox-security.verify.mjs
-      - name: Verify optional independent execution and existing sandbox behavior
-        env:
-          SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-        run: node --test --test-concurrency=1 apps/server/test/sandbox-broker.test.mjs apps/server/test/sandbox-broker.verify.mjs apps/server/test/sandbox.verify.mjs
-      - name: Push the tested runtime candidate
-        id: runtime
-        env:
-          IMAGE: ${{ steps.meta.outputs.runtime }}:${{ env.CANDIDATE }}
-        run: |
-          docker push "$IMAGE"
-          ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
-          echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
-      - name: Build the application pinned to that runtime
+      - name: Build the unified Zelos application and execution image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: deploy/Dockerfile
+          target: core
           platforms: linux/amd64
           load: true
           tags: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
+          labels: |
+            io.zelos.runtime-source=${{ steps.meta.outputs.source }}
           build-args: |
             ZELOS_VERSION=${{ steps.meta.outputs.version }}
             ZELOS_REVISION=${{ steps.meta.outputs.revision }}
-            ZELOS_RUNTIME_IMAGE=${{ steps.meta.outputs.runtime }}@${{ steps.runtime.outputs.digest }}
+            ZELOS_RUNTIME_IMAGE=${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
           cache-from: type=gha,scope=app-amd64
           cache-to: type=gha,mode=max,scope=app-amd64
-      - name: Verify all execution roles without a Docker socket in the application
+      - name: Verify both roles and the real Pi Agent with PostgreSQL
         env:
           VERIFY_APP_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
-          SANDBOX_IMAGE: ${{ steps.meta.outputs.runtime }}@${{ steps.runtime.outputs.digest }}
+          VERIFY_RUNTIME_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
+        run: |
+          node scripts/verify-release-images.mjs
+          node scripts/verify-app-agent.mjs
+      - name: Verify isolated execution using the same core image
+        env:
+          VERIFY_APP_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
+          SANDBOX_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
         run: node scripts/verify-managed-execution.mjs
+      - name: Build optional full tools for compatibility checks
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: full
+          platforms: linux/amd64
+          load: true
+          tags: zelos-app:full-check
+          cache-from: type=gha,scope=app-full-amd64
+          cache-to: type=gha,mode=max,scope=app-full-amd64
+      - name: Verify full tools, sandbox boundaries and managed execution
+        env:
+          VERIFY_APP_IMAGE: zelos-app:full-check
+          VERIFY_RUNTIME_IMAGE: zelos-app:full-check
+          SANDBOX_IMAGE: zelos-app:full-check
+        run: |
+          node scripts/verify-release-images.mjs
+          node --test apps/server/test/browser-network.test.mjs apps/server/test/installer-network.test.mjs apps/server/test/plugin-wire.test.mjs apps/server/test/sandbox-security.verify.mjs
+          node --test --test-concurrency=1 apps/server/test/sandbox-broker.test.mjs apps/server/test/sandbox-broker.verify.mjs apps/server/test/sandbox.verify.mjs
+          node scripts/verify-managed-execution.mjs
       - name: Pull and record infrastructure image digests
         id: infrastructure
         run: |
@@ -128,14 +124,13 @@ jobs:
       - name: Verify application search and production persistence
         env:
           VERIFY_APP_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
-          VERIFY_RUNTIME_IMAGE: ${{ steps.meta.outputs.runtime }}@${{ steps.runtime.outputs.digest }}
+          VERIFY_RUNTIME_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
         run: |
           node scripts/verify-release-images.mjs
           node scripts/verify-production.mjs
       - name: Push the tested app and create the release manifest
         env:
           IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
-          RUNTIME_DIGEST: ${{ steps.runtime.outputs.digest }}
           POSTGRES_DIGEST: ${{ steps.infrastructure.outputs.postgres }}
           CADDY_DIGEST: ${{ steps.infrastructure.outputs.caddy }}
         run: |
@@ -162,7 +157,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
       WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-      ZELOS_REQUIRE_CODE_SIGNING: ${{ vars.ZELOS_REQUIRE_CODE_SIGNING }}
+      ZELOS_REQUIRE_CODE_SIGNING: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -186,6 +181,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:release
       - run: pnpm --filter @zelos/web test
+      - run: pnpm run test:desktop
       - run: pnpm run desktop:dist
       - name: Package and verify the standalone CLI execution core
         run: |

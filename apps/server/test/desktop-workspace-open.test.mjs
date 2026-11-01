@@ -1,11 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, realpath, rename, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, copyFile, rm, realpath, rename, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 const {createExecution,workspaceDirectoryStates}=createRequire(import.meta.url)('../../desktop/runtime/execution.cjs');
+
+test('desktop worker uses system CA trust while filtering TLS bypass and Node injection environment', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'zelos-worker-trust-'));
+  const resources = join(directory, 'resources'), dataRoot = join(directory, 'data'), device = randomUUID();
+  await mkdir(join(resources, 'runtime'), { recursive: true });
+  await mkdir(join(resources, 'service/dist/executor'), { recursive: true });
+  await mkdir(dataRoot);
+  await copyFile(process.execPath, join(resources, 'runtime/node.exe'));
+  await writeFile(join(resources, 'service/dist/executor/worker.js'), `
+    const fs = require('node:fs'), path = require('node:path');
+    process.on('message', message => {
+      if (message.type === 'shutdown') process.exit(0);
+      if (message.type !== 'start') return;
+      fs.writeFileSync(path.join(message.settings.stateDir, 'trust-check.json'), JSON.stringify({ args: process.execArgv,
+        tlsBypass: process.env.NODE_TLS_REJECT_UNAUTHORIZED, nodeOptions: process.env.NODE_OPTIONS, secret: process.env.AGENT_API_KEY }));
+      process.send({ type: 'status', online: true, phase: 'online' });
+    });
+  `);
+  const execution = createExecution({ dataRoot, resources, log: () => {}, origin: () => 'https://zelos.internal',
+    win: () => ({ webContents: { session: { fetch: async url => {
+      if (url.endsWith('/auth/me')) return Response.json({ id: 'owner' });
+      if (url.endsWith('/devices/register')) return Response.json({ id: device, ownerId: 'owner', token: 'fixture' });
+      if (url.endsWith('/workspaces')) return Response.json([]);
+      throw Error('Unexpected test request');
+    } } } }) });
+  const names = ['NODE_TLS_REJECT_UNAUTHORIZED', 'NODE_OPTIONS', 'AGENT_API_KEY'];
+  const saved = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  try {
+    Object.assign(process.env, { NODE_TLS_REJECT_UNAUTHORIZED: '0', NODE_OPTIONS: '--trace-warnings', AGENT_API_KEY: 'fixture-secret' });
+    assert.equal((await execution.connect(true)).online, true);
+    const report = JSON.parse(await readFile(join(dataRoot, 'executor', device, 'trust-check.json'), 'utf8'));
+    assert.ok(report.args.includes('--use-system-ca'));
+    assert.equal(report.tlsBypass, undefined); assert.equal(report.nodeOptions, undefined); assert.equal(report.secret, undefined);
+  } finally {
+    for (const name of names) { if (saved[name] === undefined) delete process.env[name]; else process.env[name] = saved[name]; }
+    await execution.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test('directory status detects missing projects and recovers after a folder returns without recreating it', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-directory-state-'));

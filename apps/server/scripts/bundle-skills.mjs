@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import { builtinSkill, builtinSkillNames } from '../src/builtin-skills.ts';
 const output = new URL('../dist/builtin-skills/', import.meta.url);
 await mkdir(output, { recursive: true });
+await cp(new URL('../../../packages/scene-library/',import.meta.url),new URL('../dist/scenario-packages/scene-library/',import.meta.url),{recursive:true});
 for (const name of builtinSkillNames) {
   const source=fileURLToPath(new URL(`../../../skills/${name}/runtime/`,import.meta.url));
   if(await stat(source).catch(()=>null)){

@@ -7,10 +7,12 @@ import SettingsPanel from "@/components/SettingsPanel.vue";
 import GlobalSearch from "@/components/GlobalSearch.vue";
 import AccountDialogs from "@/components/AccountDialogs.vue";
 import NotificationDelivery from "@/components/NotificationDelivery.vue";
+import DesktopTransfer from "@/components/DesktopTransfer.vue";
 import { useArtifacts } from "@/stores/artifacts";
 import { useMediaQuery } from "@vueuse/core";
 const artifactStore = useArtifacts(), narrowArtifactLayout = useMediaQuery("(max-width: 900px)");
 const desktop = Boolean(window.zelosDesktop);
+const windowDesktopLocal = window.zelosDesktop?.local === true;
 const zelos = useZelos(),
   route = useRoute(),
   router = useRouter(),
@@ -108,6 +110,7 @@ onUnmounted(() => {
 });
 </script>
 <template>
+  <DesktopTransfer v-if="desktop" />
   <div
     class="app-shell"
     :class="{
@@ -128,6 +131,7 @@ onUnmounted(() => {
       ><button class="titlebar-menu" @click="zelos.openSettings('about')">帮助(H)</button
       ><button class="titlebar-menu" @click="zelos.openSettings('about')">关于(A)</button>
       <div class="flex-1" />
+      <button v-if="desktop" class="titlebar-menu" aria-label="查看运行状态" @click="zelos.openSettings('about')">{{ windowDesktopLocal ? '本机服务' : '远端服务' }} · {{ zelos.executionStatus?.online ? '本机在线' : '本机待连接' }}</button>
       <div class="window-buttons" :class="{ 'native-window-buttons': desktop }" aria-hidden="true">
         <span><Icon name="Minus" :size="12" /></span
         ><span><Icon name="Square" :size="9" /></span

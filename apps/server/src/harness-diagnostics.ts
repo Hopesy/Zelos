@@ -1,10 +1,11 @@
+import { VERSION } from '@earendil-works/pi-coding-agent';
+import { loadPiInternal } from './pi/compatibility.mjs';
 import type {AgentSession} from '@earendil-works/pi-coding-agent';
 import {readFile} from './guarded-fs.mjs';
-import {dirname,resolve} from 'node:path';
-import {fileURLToPath,pathToFileURL} from 'node:url';
-const sdkDirectory=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-const cacheStats=await import(pathToFileURL(resolve(sdkDirectory,'core/cache-stats.js')).href);
+import {capabilityCatalog} from './capability-catalog.js';
+import type {NativeToolMetadata} from './agent-native-extensions.js';
 
+const cacheStats = await loadPiInternal('cacheStats');
 const reasons:Record<string,string>={
  'waiting for first request':'等待首次模型请求','cache warming disabled':'缓存预热已关闭','conversation context changed':'上下文已变化，等待下一次请求建立缓存',
  'cache economics unavailable':'缺少缓存价格或提示长度，无法评估预热收益','request cannot be replayed safely':'当前请求不能安全地作为预热请求重放',
@@ -19,11 +20,12 @@ export function cacheDiagnostics(session:Pick<AgentSession,'cacheWarmingStatus'|
   extensionOverride:!!status?.extensionOverride,decision:decision?{phase:decision.phase,action:decision.action,warmCost:decision.warmCost,missCost:decision.missCost,
    continuationProbability:decision.continuationProbability,expectedSavings:decision.expectedSavings,economicsAvailable:decision.economicsAvailable}:undefined};
 }
-export function sessionDiagnostics(session:AgentSession){
+export function sessionDiagnostics(session:AgentSession,metadata?:Map<string,NativeToolMetadata>){
  const settings=session.settingsManager.getSettings(),pick=(keys:string[])=>Object.fromEntries(keys.filter(key=>(settings as any)[key]!==undefined).map(key=>[key,(settings as any)[key]]));
  let waste;let statisticsError;try{waste=cacheStats.computeCacheWaste(session.sessionManager.getEntries(),session.modelRuntime);}catch{statisticsError='历史用量数据不完整，缓存统计暂不可用';}
  return {sessionId:session.sessionId,model:session.model?{provider:session.model.provider,id:session.model.id,thinkingLevel:session.thinkingLevel}:undefined,
   cache:{...cacheDiagnostics(session),waste,statisticsError},tools:session.getAllTools().map(tool=>({name:tool.name,exposure:tool.exposure})),activeTools:session.getActiveToolNames(),
+  capabilities:capabilityCatalog(session,metadata),compaction:session.settingsManager.getCompactionSettings(session.model),
   settings:pick(['transport','httpIdleTimeoutMs','websocketConnectTimeoutMs','compaction','branchSummary','retry','thinkingBudgets','codemode','defaultTools','images','enableSkillCommands','showCacheMissNotices']),
   flags:[...session.extensionRunner.getFlagValues().keys()],
   resources:{skills:session.resourceLoader.getSkills().skills.map(skill=>skill.name),prompts:session.resourceLoader.getPrompts().prompts.map(prompt=>prompt.name),extensions:session.extensionRunner.getRegisteredCommands().map(command=>command.invocationName)},
@@ -38,6 +40,6 @@ export function cacheMissNotice(session:AgentSession,message:any){
 }
 let versions:Promise<{sdk:string;app:string;node:string;platform:string;arch:string}>|undefined;
 export function harnessVersions(){return versions ||= (async()=>({
- sdk:JSON.parse(await readFile(resolve(dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent'))),'../package.json'),'utf8')).version,
+ sdk:VERSION,
  app:JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version,node:process.version,platform:process.platform,arch:process.arch,
  }))();}

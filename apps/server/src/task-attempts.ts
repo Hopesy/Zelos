@@ -32,7 +32,7 @@ export class TaskAttempts {
     await tx.query(`INSERT INTO task_attempts(id,task_id,epoch,worker_id,lease_until)
       VALUES($1,$2,$3,$4,clock_timestamp()+$5*interval '1 second')`,[id,task.id,current.execution_epoch,this.worker,leaseSeconds]);
     const packages=(await tx.query("SELECT id,revision,scope,execution_target FROM pi_packages WHERE owner_id=$1 AND enabled=true AND scope='account' ORDER BY id",[task.owner_id])).rows;
-    await tx.query('UPDATE task_attempts SET snapshot=$2 WHERE id=$1',[id,JSON.stringify({model:task.model,provider:task.model_provider,thinkingLevel:task.thinking_level,permissionMode:task.permission_mode,authorizationVersion:task.assistant_version,responsibilityVersion:task.responsibility_version,packages,runtimeImage:process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0'})]);
+    await tx.query('UPDATE task_attempts SET snapshot=$2 WHERE id=$1',[id,JSON.stringify({model:task.model,provider:task.model_provider,thinkingLevel:task.thinking_level,permissionMode:task.permission_mode,authorizationVersion:task.assistant_version,responsibilityVersion:task.responsibility_version,packages,runtimeImage:process.env.SANDBOX_IMAGE||'zelos-app:0.1.0'})]);
     task.execution_epoch=current.execution_epoch;
     return {id,taskId:task.id,owner:task.owner_id,epoch:current.execution_epoch};
   }

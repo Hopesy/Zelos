@@ -134,7 +134,7 @@ async function ensureCloudRuntime(buildFromSource = false) {
   const release = manifestPath ? releaseRuntime.validateRelease(JSON.parse(readFileSync(manifestPath, 'utf8')),
     JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version) : null;
   const configuredImage = process.env.SANDBOX_IMAGE || settings.SANDBOX_IMAGE;
-  const image = release ? releaseRuntime.releaseImage(release, configuredImage) : configuredImage || 'zelos-runtime:0.1.0';
+  const image = release ? releaseRuntime.releaseImage(release, configuredImage) : configuredImage || 'zelos-app:0.1.0';
   process.env.SANDBOX_IMAGE = image;
   if (release) process.env.ZELOS_VERSION = release.version;
   const docker = args => exec('docker', args, { env, windowsHide: true, timeout: 5000, maxBuffer: 16_384 });
@@ -182,12 +182,12 @@ async function ensureCloudRuntime(buildFromSource = false) {
     labels = JSON.parse((await docker(['image', 'inspect', image, '--format', '{{json .Config.Labels}}'])).stdout) || {};
     available = true;
   } catch { /* Missing images are built below. */ }
-  if (image !== 'zelos-runtime:0.1.0' && !available) throw Error(`配置的执行镜像 ${image} 不可用，请先准备该镜像。`);
-  const sourceHash = image === 'zelos-runtime:0.1.0' ? await runtimeSourceHash() : null;
+  if (image !== 'zelos-app:0.1.0' && !available) throw Error(`配置的执行镜像 ${image} 不可用，请先准备该镜像。`);
+  const sourceHash = image === 'zelos-app:0.1.0' ? await runtimeSourceHash() : null;
   if (sourceHash && (!available || labels[runtimeSourceLabel] !== sourceHash)) {
     if (!buildFromSource) {
       // Do not let a new source backend execute against an incompatible old image.
-      process.env.SANDBOX_IMAGE = `zelos-runtime:source-${sourceHash}`;
+      process.env.SANDBOX_IMAGE = `zelos-app:source-${sourceHash}`;
       throw Error('开发执行镜像缺失或与源码不一致，请执行 pnpm run sandbox:build；也可使用 --build-runtime 显式构建。');
     }
     console.log(available ? '执行镜像需要更新，正在按当前源码增量构建…' : '首次启动：构建云端执行镜像，下载依赖可能需要几分钟…');

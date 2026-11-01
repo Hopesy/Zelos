@@ -13,7 +13,7 @@ export class AgentResourcesController {
   constructor(@Inject(AgentResources) private resources: AgentResources, @Inject(TasksService) private tasks: TasksService, @Inject(WorkspaceCatalog) private catalog: WorkspaceCatalog, @Inject(Database) private db: Database,
     @Inject(AgentResourceRefresh) private refresh: AgentResourceRefresh) {}
   @Get('resource-choices') async choices(@Req() req: any) {
-    const skills = await this.db.rows("SELECT name,instructions AS description,package_files<>'[]'::jsonb AS native FROM skills WHERE owner_id=$1 AND enabled=true ORDER BY name", [req.user.id]);
+    const skills = await this.db.rows("SELECT name,instructions AS description,(package_path IS NOT NULL OR package_files<>'[]'::jsonb) AS native FROM skills WHERE owner_id=$1 AND enabled=true ORDER BY name", [req.user.id]);
     return { skills: [...skills, ...builtinSkillChoices.filter(item => !skills.some(skill => skill.name === item.name))] };
   }
   @Get('tasks/:id/resources/status') async status(@Req() req: any, @Param('id') id: string) {
@@ -32,7 +32,7 @@ export class AgentResourcesController {
   @Get("workspaces/:id/resources") async workspace(@Req() req: any, @Param("id") id: string) {
     await this.catalog.get(req.user.id, id);
     const resources = (await this.resources.snapshot({ id: randomUUID(), owner_id: req.user.id, workspace_id: id }, "resource-preview")).metadata;
-    const skills = await this.db.rows("SELECT name,instructions AS description FROM skills WHERE owner_id=$1 AND enabled=true AND package_files<>'[]'::jsonb ORDER BY name", [req.user.id]);
+    const skills = await this.db.rows("SELECT name,instructions AS description FROM skills WHERE owner_id=$1 AND enabled=true AND (package_path IS NOT NULL OR package_files<>'[]'::jsonb) ORDER BY name", [req.user.id]);
     const available = [...resources.skills, ...skills.map(skill => ({ ...skill, native: true }))];
     return { ...resources, skills: available.filter((skill, index) => available.findIndex(other => other.name === skill.name) === index) };
   }

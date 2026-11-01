@@ -32,6 +32,8 @@ services:
       - /tmp:rw,size=64m,uid=1000,gid=1000,mode=1777
     environment:
       DOCKER_HOST: unix:///var/run/docker.sock
+      ZELOS_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-zelos}
+      ZELOS_COMPOSE_SERVICE: execution
       SANDBOX_IMAGE: ${ZELOS_RUNTIME_IMAGE:?Set an immutable runtime image digest}
       ZELOS_SANDBOX_RUNTIME: ${ZELOS_SANDBOX_RUNTIME:-runsc}
       ZELOS_SANDBOX_BROKER_MODE: all

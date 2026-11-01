@@ -1,9 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
 import { createRequire } from "node:module";
 const runtimeHome = createRequire(import.meta.url)('../runtime-home.cjs');
+const storage = createRequire(import.meta.url)('../storage-layout.cjs');
 
 @Injectable()
 export class Config {
@@ -24,9 +25,19 @@ export class Config {
   );
   readonly subtaskConcurrency = 4;
   readonly secret: Buffer;
+  accountHome(owner: string): string { return storage.account(this.dataDir, owner); }
   constructor() {
     mkdirSync(this.dataDir, { recursive: true });
-    const keyFile = resolve(this.dataDir, ".encryption-key");
+    // A fresh local DATA_DIR uses SQLite, including isolated service test homes.
+    if (!this.databaseUrl && !storage.unified(this.dataDir) && !existsSync(resolve(this.dataDir,'postgres')) && !existsSync(resolve(this.dataDir,'state','postgres'))) {
+      const scope=process.env.ZELOS_STORAGE_SCOPE||(this.localRuntime||process.env.NODE_ENV==='cli'?'local':'accounts');
+      runtimeHome.atomicJson(resolve(this.dataDir,'state','layout.json'), {version:storage.VERSION,scope,createdAt:new Date().toISOString()});
+    }
+    if (existsSync(resolve(this.dataDir,'state','migration-active.json'))) throw Error('数据迁移尚在执行，请完成 storage migrate 后启动服务');
+    const schema = process.env.NODE_ENV === 'cli' ? process.env.ZELOS_LOCAL_SCHEMA : undefined;
+    if (schema && !/^cli_[a-f0-9]{32}$/.test(schema)) throw Error('CLI 存储范围无效');
+    const keyFile = schema && storage.unified(this.dataDir) ? resolve(this.dataDir, 'state', 'auth', 'scopes', schema + '.key') : storage.servicePath(this.dataDir, 'key');
+    mkdirSync(dirname(keyFile), { recursive: true, mode: 0o700 });
     if (process.env.ENCRYPTION_KEY)
       this.secret = Buffer.from(process.env.ENCRYPTION_KEY, "base64");
     else if (existsSync(keyFile))

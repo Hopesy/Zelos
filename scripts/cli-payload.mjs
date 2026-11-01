@@ -8,5 +8,5 @@ export async function copyCliPayload(source, target) {
     return !/^(?:builtin-skills|skill-runtimes)(?:\/|$)/.test(path) &&
       !/^(?:app|main|api|a2a-api|document-worker|ocr-worker)\.(?:js|mjs)$/.test(path) && !path.endsWith('.map');
   } });
-  for (const name of ['cli-entry.mjs', 'runtime-home.cjs', 'model-configuration.cjs']) await cp(join(source, name), join(target, name));
+  for (const name of ['cli-entry.mjs', 'runtime-home.cjs', 'model-configuration.cjs', 'storage-layout.cjs', 'credential-store.cjs']) await cp(join(source, name), join(target, name));
 }

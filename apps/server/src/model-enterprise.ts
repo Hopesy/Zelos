@@ -63,7 +63,9 @@ export function enterpriseStream(method:string,model:any,context:any,options:any
     value={worker:new PluginProcess(process.execPath,[fileURLToPath(new URL('./model-enterprise-worker.mjs',import.meta.url))],directory,env),directory,active:0};if(key)cachedWorkers.set(key,value);
   }
   clearTimeout(value.timer);value.active++;const {worker}=value;
-  const callbacks=['onPayload','onResponse','onProviderStreamEvent','transformHeaders'],portable={...options,signal:undefined,fetch:undefined,telemetryContext:undefined};
+  // Telemetry spans are process-local handles. Pi 1.4 renamed this option;
+  // forwarding a JSON copy loses methods (or fails on cyclic adapter state).
+  const callbacks=['onPayload','onResponse','onProviderStreamEvent','transformHeaders'],portable={...options,signal:undefined,fetch:undefined,telemetry:undefined,telemetryContext:undefined};
   for(const key of callbacks)portable[key]=typeof options[key]==='function';
   try{return await worker.request({type:'model',method,model,context,options:portable},options.signal,async call=>{
     if(call.method==='update'){update(call.args[0]);return;}

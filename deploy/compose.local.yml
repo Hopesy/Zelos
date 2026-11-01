@@ -1,0 +1,11 @@
+# Local Docker Desktop integration. Apply after compose.yaml from the repository root.
+# Keep one app writer and a dedicated Compose project/data volume.
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:${ZELOS_LOCAL_PORT:-3110}:3100"
+    environment:
+      ZELOS_SANDBOX_RUNTIME: runc
+      CLOUD_ENVIRONMENT_CAPACITY: ${CLOUD_ENVIRONMENT_CAPACITY:-5}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

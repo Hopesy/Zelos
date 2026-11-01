@@ -6,12 +6,12 @@ import { LATEST_PROTOCOL_VERSION, type JsonRpcMessage, type McpTransport,
 } from '@earendil-works/pi-mcp';
 import { join } from 'node:path';
 import { readFile } from './guarded-fs.mjs';
-import { fileURLToPath } from 'node:url';
+import { piCodemodeDocumentation } from './pi/compatibility.mjs';
 import { codemodePresentation } from './agent-codemode.js';
 import { mcpDefinitionKey } from './mcp-catalog.js';
 import { permissionDigest } from './tool-permissions.js';
 import type {HarnessEventBus} from './plugin-events.js';
-import { projectedToolNames } from './agent-context-native.js';
+import { restoreToolNamesFromBranch } from './pi/tool-loadout.js';
 
 export type NativeMcpServer = { id: string; name: string; registered_name?:string;version: number; target: 'cloud' | 'desktop'; timeout_ms: number; catalog: Tool[]; description?:string;exposure?:'direct'|'deferred'|'codemode'|'hidden';capabilities?: { resources?: object;instructions?:string }; tool_exposure?: Record<string, 'direct' | 'deferred' | 'codemode' | 'hidden'> };
 export type NativeToolMetadata = { serverId: string; serverName: string; toolName: string; label: string; target: 'cloud' | 'desktop'; definitionKey: string };
@@ -105,7 +105,7 @@ export function nativeExtensionOptions(cwd: string, directory: string, servers: 
       });
       const registry: ExtensionFactory = pi => {
         pi.registerTool({name:'read_harness_docs',label:'阅读运行说明',description:'Read the installed harness documentation. Use topic codemode before calling models from scripts.',parameters:{type:'object',properties:{topic:{type:'string',enum:['codemode']}},required:['topic']},executionMode:'parallel',
-          execute:async()=>({content:[{type:'text',text:await readFile(fileURLToPath(new URL('../docs/codemode.md',import.meta.resolve('@earendil-works/pi-coding-agent'))),'utf8')}],details:{topic:'codemode'}})});
+          execute:async()=>({content:[{type:'text',text:await readFile(await piCodemodeDocumentation(),'utf8')}],details:{topic:'codemode'}})});
         for (const [name, server] of entries) pi.registerMcpServer(name, registration(server));
         const refresh = async (signal?: AbortSignal) => {
           if (!current().refreshMcp) return;
@@ -134,12 +134,11 @@ export function nativeExtensionOptions(cwd: string, directory: string, servers: 
           if (restoreCatalogLoadout) {
             // createAgentSession supplies an explicit initial tool set, so Pi
             // does not restore the transcript's loadout in its constructor.
-            // Restore only still-available MCP declarations; host tool defaults
-            // and user-disabled/removed connectors keep their current policy.
+            // Finish replay after the asynchronous MCP catalog is registered.
+            // The complete branch retains pre-compaction declarations/removals.
             const available = new Set(pi.getAllTools().filter(tool => tool.exposure !== 'hidden' &&
               (metadata.has(tool.name) || ['list_mcp_resources', 'list_mcp_resource_templates', 'read_mcp_resource'].includes(tool.name))).map(tool => tool.name));
-            const restored = projectedToolNames(ctx.sessionManager.buildSessionProjection()).filter(name => available.has(name));
-            pi.setActiveTools([...new Set([...pi.getActiveTools(), ...restored])]);
+            pi.setActiveTools(restoreToolNamesFromBranch(ctx.sessionManager.getBranch(),pi.getActiveTools(),available));
             restoreCatalogLoadout = false;
           }
         });

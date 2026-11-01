@@ -1,5 +1,7 @@
 # 运行、部署与发布
 
+服务端统一交付 `zelos-app`，A2A 与 Web/API 共用完整 Agent 引擎，隔离工具容器也复用此镜像。默认 core 提供 Node.js、Shell、Git、文件和 MCP 能力；可选 full 增加内置 CAD/PDF/Office/OCR/Python/浏览器工具。构建和验证见 [容器镜像与工具环境](container-profiles.md)。
+
 更新：2026-10-14。面向当前源码和部署配置；历史构建/镜像验证不代表已经更新运行中的服务。资源发现细则见 [资源与工具](resources.md)，未完成部署验收见 [TODO](TODO.md)。
 
 ## 1. 启动方式与目录
@@ -15,14 +17,17 @@
 | `settings.json` | desktop 窗口/服务地址、server 非敏感启动参数、个人资源路径；启动参数重启生效，资源按会话刷新 |
 | `.env` | 部署参数和模型启动默认值，重启生效 |
 | `AGENTS.md`、`skills/`、`mcp.json` | 本机用户规则/资源；托管生产不注入宿主个人规则 |
-| `data/` | 数据库、加密密钥、上传文件、会话与云端工作目录 |
-| `executor.json`、`executor/` | 当前电脑账号连接、目录授权、执行回执，不随账号跨设备复制 |
-| `office-engine/` | 按需安装的本机文档引擎 |
-| `runtime/`、`cache/`、`logs/`、`backups/` | 执行资源、可重建缓存、日志、配置备份 |
+| `models.json`、`state/auth/` | 模型供应商配置、加密凭据及登录状态 |
+| `projects/`、`objects/`、`state/state.sqlite` | 会话文件、内容对象、本机共享状态库 |
+| `state/devices/`、`state/executors/` | 当前电脑连接、目录授权、执行回执与快照 |
+| `cache/tools/libreoffice/` | 按需安装的本机文档引擎 |
+| `cache/`、`logs/`、`state/backups/` | 可重建缓存、日志、配置备份 |
 
 默认 Electron 登录存储沿用 `%APPDATA%\Zelos`；显式 ZELOS_HOME 新测试环境使用 `<home>/cache/desktop`，兼容旧测试目录约定。启动器日志在 `~/.zelos/logs/launch-*.log`。页面开发修改自动更新，后端和 Electron 主进程改动需要重新加载对应进程；安装包需要重新构建。
 
 ## 2. 配置优先级与迁移
+
+已有 `.zelos` 使用 `pnpm run storage:migrate --dry-run` 预检，再执行 `pnpm run storage:migrate`。CLI、桌面和云端 v2 路径与备份恢复步骤见 [统一存储布局](storage-layout.md)。以下旧来源自动导入仅用于兼容早期安装。
 
 服务启动配置：进程环境变量 → `~/.zelos/.env` → settings.json.server → 默认值。`DOTENV_CONFIG_PATH` 可显式选择环境文件；ZELOS_HOME 仅从启动环境读取，不能由环境文件改变自身位置。配置文件中的相对 dataDir/DATA_DIR 相对该配置目录，显式进程 DATA_DIR 保持部署语义。
 
@@ -83,7 +88,7 @@ broker 入口 `node apps/server/dist/sandbox-broker.mjs`（应用镜像内 `node
 
 ## 6. 版本打包与发布
 
-`.github/workflows/release.yml` 由 v* 标签触发：GHCR 保存 Linux amd64 应用/runtime，GitHub Release 保存 Windows x64 安装包、部署 ZIP、release-manifest.json 与 SHA256SUMS。尚无 ARM64、Windows 发布者签名及桌面自动更新。
+`.github/workflows/release.yml` 由 v* 标签触发：GHCR 保存 Linux amd64 统一 `zelos-app` 镜像，GitHub Release 保存 Windows x64 安装包、部署 ZIP、release-manifest.json 与 SHA256SUMS。尚无 ARM64、Windows 发布者签名及桌面自动更新。
 
 发布前配置 Actions 的 packages/contents 写权限；匿名拉取需要将 GHCR 包设为 Public，仓库公开不自动代表镜像公开。私有部署使用 Docker 现有登录，应用不保存仓库密码。保护标签，固定版本不可覆盖。
 
@@ -97,7 +102,7 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-这些是发布者显式操作说明，不代表本轮执行。版本命令同步根/server/web/sandbox 与锁文件；CI 核对标签、提交、Pi 版本。先构建/离线验证 runtime，再固定 runtime 摘要构建 app，验证 PostgreSQL/持久化/备份，生成四个镜像摘要清单，再打包并验证 Windows。全部成功才公开 Release；失败候选镜像不是正式版本，预发布不替代 latest。
+这些是发布者显式操作说明，不代表本轮执行。版本命令同步根/server/web/sandbox 与锁文件；CI 核对标签、提交、Pi 版本。构建统一镜像，验证服务与执行角色、PostgreSQL/持久化/备份，生成发布清单；app/runtime 两个兼容字段写入相同摘要，基础设施保留各自摘要，再打包并验证 Windows。全部成功才公开 Release；失败候选镜像不是正式版本，预发布不替代 latest。
 
 桌面携带 Node、rg/fd、PDF/DWG MCP、Windows CAD converter；CAD 使用不要求用户装 .NET SDK，技能 Python 和 Office 引擎仍按对应流程准备。使用者拉取成品 runtime，不在识别中 npx 下载。
 

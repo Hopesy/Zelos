@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import {Inject,Injectable,NotFoundException} from '@nestjs/common';
 import {mkdir,lstat,readFile,writeFile,rename,copyFile,unlink,readdir,open} from './guarded-fs.mjs';
 import {basename,dirname,resolve} from 'node:path';
@@ -11,7 +12,7 @@ type Manifest={id:string;toolId:string;runId:string;status:'pending'|'completed'
 export class CodemodeOutputs{
  private locks=new Map<string,Promise<unknown>>();
  constructor(@Inject(Config) private config:Config,@Inject(FilesService) private files:FilesService){}
- private directory(task:any){return resolve(this.config.dataDir,'runtime',task.owner_id,task.id,'codemode-output');}
+ private directory(task:any){return resolve(storage.session(this.config.dataDir, task),'codemode-output');}
  private path(task:any,id:string,suffix:string){if(!/^[a-f0-9-]{36}$/.test(id))throw new NotFoundException('输出记录不存在');return resolve(this.directory(task),id+suffix);}
  private public(value:Manifest){const {secrets,source,...publicValue}=value;return publicValue;}
  private async save(task:any,value:Manifest){const path=this.path(task,value.id,'.json');await writeFile(path+'.tmp',JSON.stringify(value),{mode:0o600});await rename(path+'.tmp',path);}

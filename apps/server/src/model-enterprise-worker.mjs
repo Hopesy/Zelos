@@ -1,7 +1,7 @@
 import {createInterface} from 'node:readline';
 import {writeFile} from 'node:fs/promises';
-import {join,dirname,resolve} from 'node:path';
-import {fileURLToPath,pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+import {loadPiInternal} from './pi/compatibility.mjs';
 import {randomUUID} from 'node:crypto';
 import {ModelRuntime} from '@earendil-works/pi-coding-agent';
 import {sendWire,WireReceiver} from './plugin-wire.mjs';
@@ -18,7 +18,7 @@ lines.on('line',line=>{let message;try{message=receiver.receive(JSON.parse(line)
   try{
    const runtime=await ModelRuntime.create({modelsPath:null,authPath:join(process.cwd(),'auth.json'),modelsStorePath:join(process.cwd(),'models.json'),allowModelNetwork:false,refreshOnCreate:false});
    const options={...message.options,signal:controller.signal};
-   if(options.zelosHttpProxy||options.zelosHttpIdleTimeoutMs!==undefined){const sdk=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent'))),{configureHttpDispatcher}=await import(pathToFileURL(resolve(sdk,'core/http-dispatcher.js')).href);configureHttpDispatcher(options.zelosHttpIdleTimeoutMs??300000);}
+   if(options.zelosHttpProxy||options.zelosHttpIdleTimeoutMs!==undefined){const {configureHttpDispatcher}=await loadPiInternal('httpDispatcher');configureHttpDispatcher(options.zelosHttpIdleTimeoutMs??300000);}
    let provider=runtime.getProvider(message.model.api==='bedrock-converse-stream'?'amazon-bedrock':message.model.api==='google-vertex'?'google-vertex':'');
    if(!provider){runtime.registerProvider('zelos-proxy',{api:message.model.api,baseUrl:message.model.baseUrl,models:[message.model]});provider=runtime.getProvider('zelos-proxy');}
    if(options.env?.ZELOS_VERTEX_CREDENTIAL_JSON){const path=join(process.cwd(),'credential.json');await writeFile(path,options.env.ZELOS_VERTEX_CREDENTIAL_JSON,{mode:0o600,flag:'wx'});options.env={...options.env,GOOGLE_APPLICATION_CREDENTIALS:path};delete options.env.ZELOS_VERTEX_CREDENTIAL_JSON;}

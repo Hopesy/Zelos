@@ -37,6 +37,7 @@ test('bundled release missing is development; malformed release is an error', as
 test('installed releases replace the legacy default but reject mutable custom overrides', () => {
   const value = manifest();
   assert.equal(release.releaseImage(value), value.images.runtime);
+  assert.equal(release.releaseImage(value, 'zelos-app:0.1.0'), value.images.runtime);
   assert.equal(release.releaseImage(value, 'zelos-runtime:0.1.0'), value.images.runtime);
   assert.throws(() => release.releaseImage(value, 'custom:latest'));
   const custom = 'ghcr.io/company/runtime@sha256:' + digest;
@@ -46,6 +47,24 @@ test('a cached compatible runtime works offline without pull or build', async ()
   const calls = [], docker = async args => { calls.push(args); return args[0] === 'version' ? '29' : JSON.stringify({ [release.sourceLabel]: hash }); };
   await release.ensureRuntimeImage({ image: manifest().images.runtime, expectedSource: hash, docker });
   assert.deepEqual(calls.map(args => args[0]), ['version', 'image']);
+});
+
+test('unified release roles pull one Zelos image and pin both deployment references to it', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zelos-unified-release-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, 'cloud.env'), value = manifest(), calls = [];
+  value.images.runtime = value.images.app;
+  await writeFile(file, 'ENCRYPTION_KEY=preserved\n');
+  await pullRelease(value, file, { log: () => {}, docker: async args => {
+    calls.push(args);
+    return args[0] === 'image' ? JSON.stringify({ [release.sourceLabel]: hash }) : '29';
+  } });
+  assert.equal(calls.filter(args => args[0] === 'pull').length, 3);
+  assert.equal(calls.filter(args => args[0] === 'pull' && args[1] === value.images.app).length, 1);
+  const env = await readFile(file, 'utf8');
+  assert.ok(env.includes('ENCRYPTION_KEY=preserved'));
+  assert.ok(env.includes('ZELOS_APP_IMAGE=' + value.images.app));
+  assert.ok(env.includes('ZELOS_RUNTIME_IMAGE=' + value.images.app));
 });
 test('missing runtime pulls only the immutable image and verifies its source', async () => {
   const calls = []; let present = false;

@@ -1,3 +1,4 @@
+import { storage } from '../dist/storage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -32,7 +33,7 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
   const api=async(method,path,body,cookie)=>{const response=await http.inject({method,url:'/api'+path,payload:body,headers:cookie?{cookie}:{}});return{status:response.statusCode,data:response.json(),cookie:response.cookies.map(c=>`${c.name}=${c.value}`).join('; ')};};
   const owner=await api('POST','/auth/register',{email:'context@test.example',name:'Context',password:randomUUID()}),other=await api('POST','/auth/register',{email:'other-context@test.example',name:'Other',password:randomUUID()});
   const seeded=async(options={})=>{
-    const id=randomUUID(),runtime=join(directory,'runtime',owner.data.id,id);await mkdir(runtime,{recursive:true});
+    const id=randomUUID(),runtime=storage.session(directory,{id,owner_id:owner.data.id,workspace_id:options.workspaceId});await mkdir(runtime,{recursive:true});
     const manager=SessionManager.create(runtime,runtime);manager.appendModelChange('zelos','fixture');manager.appendThinkingLevelChange('off');
     for(let n=0;n<(options.small?1:9);n++){manager.appendMessage({role:'user',content:`TURN_${n} `+'u'.repeat(options.small?30:8000),timestamp:Date.now()});manager.appendMessage(assistant(`ANSWER_${n} `+'a'.repeat(options.small?30:8000)));}
     const state={runId:randomUUID(),phase:'interrupted',goal:'ORIGINAL_GOAL',request:'CURRENT_REQUIREMENT',steps:[{id:'verify',title:'继续核对',status:'pending'}],tools:1,turns:2,tokens:300,policy:{maxTurns:30,maxTools:60,maxTokens:200000},retryCount:0,compactions:0};
@@ -110,6 +111,9 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
       const after=await readNativeContext(task.path,64000);assert.notEqual(after.version,contextHash(before));assert.equal(after.branch.filter(e=>e.type==='compaction').length,1);assert.equal(after.branch.filter(e=>e.type==='message').length,18);assert.equal(after.context.tokens,null);assert.ok(after.context.estimatedTokens>0);
       const stored=await db.one('SELECT status,agent_state FROM tasks WHERE id=$1',[task.id]);assert.equal(stored.status,'cancelled');for(const key of ['goal','request','steps','tools','turns','tokens'])assert.deepEqual(stored.agent_state[key],task.state[key]);
       const usageRows=await db.rows("SELECT * FROM usage_entries WHERE resource_id=$1 AND kind='tokens'",[task.id]);assert.equal(usageRows.length,1);assert.ok(usageRows[0].output_tokens>0);assert.equal(usageRows[0].model,'fixture');assert.equal(usageRows[0].provider,'openai-completions');
+      const observations=await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='model_request' ORDER BY id",[task.id]);
+      assert.equal(observations.length,requests.length-count);assert.ok(observations.every(row=>row.data.purpose==='compaction'&&row.data.runId===operation.id));
+      assert.ok(operation.measurement.durationMs>0);assert.equal(operation.measurement.tokenSource,'pi-sdk-estimate');
       const countAfter=requests.length;assert.ok(countAfter>count);assert.ok(requests.slice(count).every(item=>!item.tools?.length));assert.doesNotMatch(JSON.stringify(requests.slice(count)),/PENDING_DO_NOT_LEAK/);
       assert.equal((await start(task,req)).status,201);assert.equal(requests.length,countAfter);
       assert.equal((await start(task,{...req,instructions:'different'})).status,409);

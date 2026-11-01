@@ -3,13 +3,17 @@
 # Run from the repository root with --project-directory . (pnpm run deploy:source ...).
 services:
   app:
+    image: ${ZELOS_APP_IMAGE:-zelos-app:0.1.0}
     build:
       context: .
       dockerfile: deploy/Dockerfile
+      target: core
     restart: unless-stopped
     ports:
       - "127.0.0.1:3100:3100"
     environment:
+      ZELOS_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-zelos}
+      ZELOS_COMPOSE_SERVICE: app
       DATABASE_URL: postgresql://zelos:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/zelos
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a 32-byte base64 ENCRYPTION_KEY in .env}
       WEB_ORIGINS: ${WEB_ORIGINS:?Set your HTTPS application origin}
@@ -17,7 +21,7 @@ services:
       A2A_MAX_FILE_MB: ${A2A_MAX_FILE_MB:-128}
       AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-4}
       DOCKER_HOST: unix:///var/run/docker.sock
-      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-zelos-runtime:0.1.0}
+      SANDBOX_IMAGE: ${ZELOS_APP_IMAGE:-zelos-app:0.1.0}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       TENCENT_SES_SECRET_ID: ${TENCENT_SES_SECRET_ID:-}
       TENCENT_SES_SECRET_KEY: ${TENCENT_SES_SECRET_KEY:-}

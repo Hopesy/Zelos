@@ -1,93 +1,149 @@
 {
-  "QQ-D7Q6t6NY.png": {
+  "QQ-D7Q6t6NY.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/QQ-D7Q6t6NY.png",
-    "sha256": "244f479d1b6dc1b83f9313720fd0ebb84f2e105837c8c4122b8a07a2c695cea2",
-    "bytes": 98603
+    "sha256": "a445fe2bcac33097eed661d56b37a3b4e15460cc7328dc70bf1ea87f6e9a87d2",
+    "bytes": 47136,
+    "originalSha256": "244f479d1b6dc1b83f9313720fd0ebb84f2e105837c8c4122b8a07a2c695cea2",
+    "originalBytes": 98603,
+    "optimizedFrom": "QQ-D7Q6t6NY.png",
+    "optimization": "lossless-webp"
   },
-  "assistant-avatar-C3supGLS.png": {
+  "assistant-avatar-C3supGLS.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/assistant-avatar-C3supGLS.png",
-    "sha256": "966653aef63d5ec0eb655643f11c5eb18ca2cebf7fa4ee82a6f1245c882aacb8",
-    "bytes": 4918
+    "sha256": "2860a8f703857c70f75a1489d0bce708e61d3b1b8b68854a736cafa58e4b6268",
+    "bytes": 3038,
+    "originalSha256": "966653aef63d5ec0eb655643f11c5eb18ca2cebf7fa4ee82a6f1245c882aacb8",
+    "originalBytes": 4918,
+    "optimizedFrom": "assistant-avatar-C3supGLS.png",
+    "optimization": "lossless-webp"
   },
-  "banner-bg-CI6w0487.png": {
+  "banner-bg-CI6w0487.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/banner-bg-CI6w0487.png",
-    "sha256": "cf033844b24a53e3b7d1aff58c628f7094d127a086c2f521835c4867309c2538",
-    "bytes": 146530
+    "sha256": "22feaf1da2ee3101273bf5d502fcd74f6fdf1b7caad5415fc8b97d0d4393cfb6",
+    "bytes": 73708,
+    "originalSha256": "cf033844b24a53e3b7d1aff58c628f7094d127a086c2f521835c4867309c2538",
+    "originalBytes": 146530,
+    "optimizedFrom": "banner-bg-CI6w0487.png",
+    "optimization": "lossless-webp"
   },
   "card-hero-GhjWaUYt.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/card-hero-GhjWaUYt.webp",
     "sha256": "eb77fa533ffb6b6f1d0d0e8763adfd4658d4b42adbc3c8e5266e0ad039760e51",
     "bytes": 15198
   },
-  "card1-CQErPK1E.png": {
+  "card1-CQErPK1E.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/card1-CQErPK1E.png",
-    "sha256": "255d9d3cbbe068831b770e14928eb1773dc621b31d396898887eef78694d4215",
-    "bytes": 382751
+    "sha256": "d0bedc099ba2716d682e5bebb7012770567f57f49c437b6055c84a28fe014240",
+    "bytes": 354226,
+    "originalSha256": "255d9d3cbbe068831b770e14928eb1773dc621b31d396898887eef78694d4215",
+    "originalBytes": 382751,
+    "optimizedFrom": "card1-CQErPK1E.png",
+    "optimization": "lossless-webp"
   },
-  "card2-Cn-awAWZ.png": {
+  "card2-Cn-awAWZ.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/card2-Cn-awAWZ.png",
-    "sha256": "e9385955698bc6bd11a412c59ce7c77da56200dc4e63dc2ea76524f6a141aa48",
-    "bytes": 353859
+    "sha256": "bb537235b6cf0e89dbc1d61e23cfcc6a484f5e3a7a6b756a8c3bb7da0247c9c5",
+    "bytes": 333646,
+    "originalSha256": "e9385955698bc6bd11a412c59ce7c77da56200dc4e63dc2ea76524f6a141aa48",
+    "originalBytes": 353859,
+    "optimizedFrom": "card2-Cn-awAWZ.png",
+    "optimization": "lossless-webp"
   },
-  "card3-6UEfxHo_.png": {
+  "card3-6UEfxHo_.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/card3-6UEfxHo_.png",
-    "sha256": "909b7e44e383d480973f91e8437db1c3f40528818efcae2667b0770e12426d67",
-    "bytes": 259779
+    "sha256": "6d98c1554deb8d0df4f05ac52a4645d4336984e3a7c73f69920d8c3d8c613353",
+    "bytes": 248550,
+    "originalSha256": "909b7e44e383d480973f91e8437db1c3f40528818efcae2667b0770e12426d67",
+    "originalBytes": 259779,
+    "optimizedFrom": "card3-6UEfxHo_.png",
+    "optimization": "lossless-webp"
   },
-  "claw-BWFmEGSx.png": {
+  "claw-BWFmEGSx.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/claw-BWFmEGSx.png",
-    "sha256": "50c39ec16c4dd5471ecc5d4f7a494330984229a8e5f590577baf4ff8ab6e3d35",
-    "bytes": 380141
+    "sha256": "249f3c203eb670af2bfbd015d42519125007662dbbf7eff524e96f054cde730f",
+    "bytes": 196802,
+    "originalSha256": "50c39ec16c4dd5471ecc5d4f7a494330984229a8e5f590577baf4ff8ab6e3d35",
+    "originalBytes": 380141,
+    "optimizedFrom": "claw-BWFmEGSx.png",
+    "optimization": "lossless-webp"
   },
-  "claw-trial-team-visual-CrBEkpgF.png": {
+  "claw-trial-team-visual-CrBEkpgF.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/claw-trial-team-visual-CrBEkpgF.png",
-    "sha256": "f73e296cffe7fb02aa8ecd5035d6108c6e285cae21533cbb2e29f9a480806a58",
-    "bytes": 59844
+    "sha256": "08f8852d463587d7fed8e0eea402e1a935d577117cfb59737c334fd45031a38d",
+    "bytes": 31406,
+    "originalSha256": "f73e296cffe7fb02aa8ecd5035d6108c6e285cae21533cbb2e29f9a480806a58",
+    "originalBytes": 59844,
+    "optimizedFrom": "claw-trial-team-visual-CrBEkpgF.png",
+    "optimization": "lossless-webp"
   },
   "claw-welcome-light-DIM0nkzP.svg": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/claw-welcome-light-DIM0nkzP.svg",
     "sha256": "60a631c6e7a80075491aca5ea99849e0e5185e05fd2f30376a9e9883e1c9d0c0",
     "bytes": 1628878
   },
-  "claw-welcome-unicorn-dark-Bwt8FXbw.png": {
+  "claw-welcome-unicorn-dark-Bwt8FXbw.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/claw-welcome-unicorn-dark-Bwt8FXbw.png",
-    "sha256": "2d79e21f1d34d5479b6216bbad4a5bc645db8f4b696d7b31408d6bb16a1eefb8",
-    "bytes": 139499
+    "sha256": "d4eed2d43868495f03d29c2a5b70ff0333a308298a2a66cf4a3d3eab61d2e550",
+    "bytes": 77624,
+    "originalSha256": "2d79e21f1d34d5479b6216bbad4a5bc645db8f4b696d7b31408d6bb16a1eefb8",
+    "originalBytes": 139499,
+    "optimizedFrom": "claw-welcome-unicorn-dark-Bwt8FXbw.png",
+    "optimization": "lossless-webp"
   },
-  "cloud-assistant-illustration-CovbOgaO.png": {
+  "cloud-assistant-illustration-CovbOgaO.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/cloud-assistant-illustration-CovbOgaO.png",
-    "sha256": "46116929c06ecd975fe15d73845aac0125785fb18e043c5c98ceb6fdf31ae24e",
-    "bytes": 90458
+    "sha256": "0e84315f0d9596712320460bf2708c9ed90abd56730aaea998995a4d5f56b9d1",
+    "bytes": 60776,
+    "originalSha256": "46116929c06ecd975fe15d73845aac0125785fb18e043c5c98ceb6fdf31ae24e",
+    "originalBytes": 90458,
+    "optimizedFrom": "cloud-assistant-illustration-CovbOgaO.png",
+    "optimization": "lossless-webp"
   },
   "creator-avatar-official-DhYeldhS.svg": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/creator-avatar-official-DhYeldhS.svg",
     "sha256": "d8c85b83c6769970e4c4b06e3c9345312ee5ff9560ca59ba038ef6ae5d91ff47",
     "bytes": 4240
   },
-  "default-account-logo-DBnjou1P.png": {
+  "default-account-logo-DBnjou1P.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/default-account-logo-DBnjou1P.png",
-    "sha256": "8a2c903e1f0fb4c297a99f7407f574097dc411120157ff8371025aaece642486",
-    "bytes": 12164
+    "sha256": "afddc243634e4e25b9d9fd9bd061a8ac19f9c52865086834a333f59bf5203dc8",
+    "bytes": 11434,
+    "originalSha256": "8a2c903e1f0fb4c297a99f7407f574097dc411120157ff8371025aaece642486",
+    "originalBytes": 12164,
+    "optimizedFrom": "default-account-logo-DBnjou1P.png",
+    "optimization": "lossless-webp"
   },
-  "default-miao-BlTmPevf.png": {
+  "default-miao-BlTmPevf.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/default-miao-BlTmPevf.png",
-    "sha256": "d164ac0e6e54438ea2a26a26e8ef622de3d911a674f55086d465ce10b011641d",
-    "bytes": 37953
+    "sha256": "2fcdf1e13b6fa2c84318fedfcdd0c1d73da6fd901b8874514302d0b6b671c650",
+    "bytes": 26084,
+    "originalSha256": "d164ac0e6e54438ea2a26a26e8ef622de3d911a674f55086d465ce10b011641d",
+    "originalBytes": 37953,
+    "optimizedFrom": "default-miao-BlTmPevf.png",
+    "optimization": "lossless-webp"
   },
-  "dingtalk-Czodz828.png": {
+  "dingtalk-Czodz828.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/dingtalk-Czodz828.png",
-    "sha256": "c87f571f49ab34a6364261120f1ba9ad6d1dd461736dfe8e981f9030bfd2827d",
-    "bytes": 19497
+    "sha256": "3c0a7749b59cf9cdcf6735c4b97f308278f3b05a4e6440c5b6d6ef8ff08e1dd7",
+    "bytes": 11988,
+    "originalSha256": "c87f571f49ab34a6364261120f1ba9ad6d1dd461736dfe8e981f9030bfd2827d",
+    "originalBytes": 19497,
+    "optimizedFrom": "dingtalk-Czodz828.png",
+    "optimization": "lossless-webp"
   },
   "empty-CopzwuXE.svg": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/empty-CopzwuXE.svg",
     "sha256": "60697e4aea16f8dd172ebe3244e41f7480a3be27fd063654d6642a86116e51fe",
     "bytes": 4260
   },
-  "empty-no-files-Bg7fPSxV.png": {
+  "empty-no-files-Bg7fPSxV.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/empty-no-files-Bg7fPSxV.png",
-    "sha256": "8f237a87ffc8f71c10b71bcd073d378ec83dee1067358a27e302cf0bee82f157",
-    "bytes": 40826
+    "sha256": "81c2d85836c4a9b8aeb4c4ea96a351a0ec5d20dda0ffc9a59105fcd8d16030bd",
+    "bytes": 26496,
+    "originalSha256": "8f237a87ffc8f71c10b71bcd073d378ec83dee1067358a27e302cf0bee82f157",
+    "originalBytes": 40826,
+    "optimizedFrom": "empty-no-files-Bg7fPSxV.png",
+    "optimization": "lossless-webp"
   },
   "genie-home-empty-CjKT3ugJ.svg": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/genie-home-empty-CjKT3ugJ.svg",
@@ -124,65 +180,105 @@
     "sha256": "470dc2fd63639bbf574a2e97707b6286b9a5631668db4f57366a3fa8b966ad5f",
     "bytes": 5627
   },
-  "inspiration-fallback-1-m8CwnVTg.png": {
+  "inspiration-fallback-1-m8CwnVTg.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/inspiration-fallback-1-m8CwnVTg.png",
-    "sha256": "e65218153e27b70e43d0f86dbce91e1cf0bdb19299e2b6efc3d795c23f54565e",
-    "bytes": 1331748
+    "sha256": "d2751485c72a8559ab8f00d576c655919188ff1285d414d82fd3e6527e0e4885",
+    "bytes": 1069658,
+    "originalSha256": "e65218153e27b70e43d0f86dbce91e1cf0bdb19299e2b6efc3d795c23f54565e",
+    "originalBytes": 1331748,
+    "optimizedFrom": "inspiration-fallback-1-m8CwnVTg.png",
+    "optimization": "lossless-webp"
   },
-  "inspiration-fallback-2-BjuVRAev.png": {
+  "inspiration-fallback-2-BjuVRAev.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/inspiration-fallback-2-BjuVRAev.png",
-    "sha256": "dab61090a1a2c69da809de9d92034bbd00dac7ecf86136daf0f869f1d25b4253",
-    "bytes": 1344603
+    "sha256": "8e21256d01bdb9d32913a72d6a41851337eae09edda02674c1e7e455e280e757",
+    "bytes": 1043784,
+    "originalSha256": "dab61090a1a2c69da809de9d92034bbd00dac7ecf86136daf0f869f1d25b4253",
+    "originalBytes": 1344603,
+    "optimizedFrom": "inspiration-fallback-2-BjuVRAev.png",
+    "optimization": "lossless-webp"
   },
-  "inspiration-fallback-3-CnnWP50C.png": {
+  "inspiration-fallback-3-CnnWP50C.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/inspiration-fallback-3-CnnWP50C.png",
-    "sha256": "98c7b4b3483f03811f6bd0f1bf538daafba51805c460a8ad8ea8cc6d38b58dce",
-    "bytes": 1456482
+    "sha256": "6d58a7007a6a19282fd6098bb502cf3cc1e6903b2eddfadd9f88d536f5afe9b2",
+    "bytes": 1126546,
+    "originalSha256": "98c7b4b3483f03811f6bd0f1bf538daafba51805c460a8ad8ea8cc6d38b58dce",
+    "originalBytes": 1456482,
+    "optimizedFrom": "inspiration-fallback-3-CnnWP50C.png",
+    "optimization": "lossless-webp"
   },
-  "landing-hero-B6659kdy.png": {
+  "landing-hero-B6659kdy.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/landing-hero-B6659kdy.png",
-    "sha256": "b382831ec55658c051fed7031302c37e9af8c9199a4becdf8277f962419d1b47",
-    "bytes": 629281
+    "sha256": "0d371e5567dcbd23344338c12036d9bb87335efd38d0e3172c57416704271cce",
+    "bytes": 362882,
+    "originalSha256": "b382831ec55658c051fed7031302c37e9af8c9199a4becdf8277f962419d1b47",
+    "originalBytes": 629281,
+    "optimizedFrom": "landing-hero-B6659kdy.png",
+    "optimization": "lossless-webp"
   },
-  "lark-D6tGQOWd.png": {
+  "lark-D6tGQOWd.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/lark-D6tGQOWd.png",
-    "sha256": "8654ca64c696c5c11cd7e5e8a2649e658629e51db1fad013dca7bea9b0df2f65",
-    "bytes": 15418
+    "sha256": "cc8df9238e640c4a7667f27ac20cb9565d13155c2398cf8e3decebbd828d1769",
+    "bytes": 7346,
+    "originalSha256": "8654ca64c696c5c11cd7e5e8a2649e658629e51db1fad013dca7bea9b0df2f65",
+    "originalBytes": 15418,
+    "optimizedFrom": "lark-D6tGQOWd.png",
+    "optimization": "lossless-webp"
   },
-  "logo-qq-bot-C2LCAdlJ.png": {
+  "logo-qq-bot-C2LCAdlJ.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/logo-qq-bot-C2LCAdlJ.png",
-    "sha256": "2e68ba56c7caea5544135cbe6515541f8a9b78d2f5e6e83de679feccc5c45582",
-    "bytes": 7787
+    "sha256": "078c097ebc0d558f6d9db90d3cff6905bb7c58304095184734352dac5e86ae97",
+    "bytes": 6100,
+    "originalSha256": "2e68ba56c7caea5544135cbe6515541f8a9b78d2f5e6e83de679feccc5c45582",
+    "originalBytes": 7787,
+    "optimizedFrom": "logo-qq-bot-C2LCAdlJ.png",
+    "optimization": "lossless-webp"
   },
   "logo-workbuddy-BUNGQxi-.svg": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/logo-workbuddy-BUNGQxi-.svg",
     "sha256": "ade134028e69e03453bff956059a0e7f23c7341a0295f16994cecd8d03fc2fd4",
     "bytes": 4119
   },
-  "mascot-new-0kxfQU7k.png": {
+  "mascot-new-0kxfQU7k.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/mascot-new-0kxfQU7k.png",
-    "sha256": "b4f819660170b45a13abdd9e9a5b82931c4e4f84bcc624f24698addb7da99614",
-    "bytes": 704896
+    "sha256": "a76d390950d77643ab6d788a1b43eadb91c818dd624877bd69f07d13d914ba64",
+    "bytes": 358942,
+    "originalSha256": "b4f819660170b45a13abdd9e9a5b82931c4e4f84bcc624f24698addb7da99614",
+    "originalBytes": 704896,
+    "optimizedFrom": "mascot-new-0kxfQU7k.png",
+    "optimization": "lossless-webp"
   },
   "page-bg-Dc0SKSwj.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/page-bg-Dc0SKSwj.webp",
     "sha256": "6f042a57aeb60c4d9e6b6e04961944796812af3de17d1b203ea0b3398ff36a6e",
     "bytes": 570988
   },
-  "preview-dark-CXQX3TZX.png": {
+  "preview-dark-CXQX3TZX.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/preview-dark-CXQX3TZX.png",
-    "sha256": "ca133c7200b03a49170658e9661f4b64d8ecdf30f8c6395b7f07dc25eff653b6",
-    "bytes": 109347
+    "sha256": "7a2d93a8d2eef07e8b8ed0d560c9438c0bdc9672786137148cd1799a3c6261e7",
+    "bytes": 41314,
+    "originalSha256": "ca133c7200b03a49170658e9661f4b64d8ecdf30f8c6395b7f07dc25eff653b6",
+    "originalBytes": 109347,
+    "optimizedFrom": "preview-dark-CXQX3TZX.png",
+    "optimization": "lossless-webp"
   },
-  "preview-light-BbpPCukh.png": {
+  "preview-light-BbpPCukh.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/preview-light-BbpPCukh.png",
-    "sha256": "0b1f24f382c53fa6d3b364bf89d0bbe62b4c6c403dc5a6263c9c5b7fcec7f925",
-    "bytes": 113024
+    "sha256": "4c1cb6888de2b98fc9888a459361724da65c73ea31706c51933acb2f05021d1f",
+    "bytes": 43538,
+    "originalSha256": "0b1f24f382c53fa6d3b364bf89d0bbe62b4c6c403dc5a6263c9c5b7fcec7f925",
+    "originalBytes": 113024,
+    "optimizedFrom": "preview-light-BbpPCukh.png",
+    "optimization": "lossless-webp"
   },
-  "qrcode-workbuddy-app-Cju32Aid.png": {
+  "qrcode-workbuddy-app-Cju32Aid.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/qrcode-workbuddy-app-Cju32Aid.png",
-    "sha256": "b13d4475bbc1735f59b810df117cc203a1e273fc10f2d750fb2407fd964c9c42",
-    "bytes": 45726
+    "sha256": "82e257db066b468a628f5a19fbbd55a9c7f8ad590ce91117a09f96444ac327f7",
+    "bytes": 23360,
+    "originalSha256": "b13d4475bbc1735f59b810df117cc203a1e273fc10f2d750fb2407fd964c9c42",
+    "originalBytes": 45726,
+    "optimizedFrom": "qrcode-workbuddy-app-Cju32Aid.png",
+    "optimization": "lossless-webp"
   },
   "qrcode-workbuddy-ioa-DWwd01T1.jpg": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/qrcode-workbuddy-ioa-DWwd01T1.jpg",
@@ -199,10 +295,14 @@
     "sha256": "8d3f0a9468353c5b9363c0ffa2a4ed1344fa25dcccc1b6e49ef10f384e293766",
     "bytes": 100126
   },
-  "qrcode-workbuddy-tencent-channel-CZJ1kNkO.png": {
+  "qrcode-workbuddy-tencent-channel-CZJ1kNkO.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/qrcode-workbuddy-tencent-channel-CZJ1kNkO.png",
-    "sha256": "a0c826f6285b6e6827006ec5fbdc1191f2c21fa26c9dc2314aece07a9adf687e",
-    "bytes": 148025
+    "sha256": "8f6b250927d43019356e95830c623379e65d7d4ff4dffea154315f2eef8669a4",
+    "bytes": 69630,
+    "originalSha256": "a0c826f6285b6e6827006ec5fbdc1191f2c21fa26c9dc2314aece07a9adf687e",
+    "originalBytes": 148025,
+    "optimizedFrom": "qrcode-workbuddy-tencent-channel-CZJ1kNkO.png",
+    "optimization": "lossless-webp"
   },
   "qrcode-workbuddy-video-account-D4GHmKfO.jpg": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/qrcode-workbuddy-video-account-D4GHmKfO.jpg",
@@ -214,10 +314,14 @@
     "sha256": "9b42fb8d89a69c735353f73d72fa58b21ac4d9ae606cff168b2843f916832873",
     "bytes": 290494
   },
-  "tencent-meeting-skill-BfIZXfyY.png": {
+  "tencent-meeting-skill-BfIZXfyY.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/tencent-meeting-skill-BfIZXfyY.png",
-    "sha256": "8ade6cf606bf1f8e311faebb88a6cb7bb61cb47ff32ed3a4dd7600b140ece9ec",
-    "bytes": 109215
+    "sha256": "b5e525e7e2d4610384673efc08d763f1aa0d7f1bdd0eb0bef40eacd9711cbc55",
+    "bytes": 59528,
+    "originalSha256": "8ade6cf606bf1f8e311faebb88a6cb7bb61cb47ff32ed3a4dd7600b140ece9ec",
+    "originalBytes": 109215,
+    "optimizedFrom": "tencent-meeting-skill-BfIZXfyY.png",
+    "optimization": "lossless-webp"
   },
   "wechat-CBAGT3Wz.png": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/wechat-CBAGT3Wz.png",
@@ -229,25 +333,37 @@
     "sha256": "5a0d574a8e19675d24bf48ffd61fc478e9feb03dbb242aa3f70a73650b1ef796",
     "bytes": 5046
   },
-  "wecom-C_h5l9ct.png": {
+  "wecom-C_h5l9ct.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/wecom-C_h5l9ct.png",
-    "sha256": "78e4e52135d5bddec106b51cd6a0ddfc7d8393f9df0fc2545aac1d3c364f4e41",
-    "bytes": 30076
+    "sha256": "40e2c77daa1918983b1294fbc891ef80d5d788266c98d24b3c18b28a2a2a912c",
+    "bytes": 7408,
+    "originalSha256": "78e4e52135d5bddec106b51cd6a0ddfc7d8393f9df0fc2545aac1d3c364f4e41",
+    "originalBytes": 30076,
+    "optimizedFrom": "wecom-C_h5l9ct.png",
+    "optimization": "lossless-webp"
   },
   "wecom-Dg_RkTaX.png": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/wecom-Dg_RkTaX.png",
     "sha256": "f4fb5210b26d32ce267850d5dedac422d29b3df0c7e06abcb7d1857fa2070939",
     "bytes": 21648
   },
-  "workbuddy-logo-WhgOvEF7.png": {
+  "workbuddy-logo-WhgOvEF7.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/workbuddy-logo-WhgOvEF7.png",
-    "sha256": "8458707673cda7528abac36908e6ac0c82d2b1f7558ba6344a676a68db83f44f",
-    "bytes": 272739
+    "sha256": "3ee461f53c2aef965dc5238c67df82e0147f02813b09e7427a40467b35948060",
+    "bytes": 181126,
+    "originalSha256": "8458707673cda7528abac36908e6ac0c82d2b1f7558ba6344a676a68db83f44f",
+    "originalBytes": 272739,
+    "optimizedFrom": "workbuddy-logo-WhgOvEF7.png",
+    "optimization": "lossless-webp"
   },
-  "workbuddy-logo-dark-A2u-xgBI.png": {
+  "workbuddy-logo-dark-A2u-xgBI.webp": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/workbuddy-logo-dark-A2u-xgBI.png",
-    "sha256": "4ad5bf5e88330b1cef87545d002eb28cd3d4642269da4dbeaee830f3a65e57a5",
-    "bytes": 272126
+    "sha256": "67521d291eea51a43eefca1a759c844b2964e370ab908c88058633fc6a99a389",
+    "bytes": 182692,
+    "originalSha256": "4ad5bf5e88330b1cef87545d002eb28cd3d4642269da4dbeaee830f3a65e57a5",
+    "originalBytes": 272126,
+    "optimizedFrom": "workbuddy-logo-dark-A2u-xgBI.png",
+    "optimization": "lossless-webp"
   },
   "wxwork-D_ShrHbU.svg": {
     "source": "WorkBuddy v5.6.2 / renderer/assets/wxwork-D_ShrHbU.svg",

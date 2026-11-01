@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CapabilityResources from './CapabilityResources.vue';
 import {ref,computed,watch,onBeforeUnmount} from 'vue';import {useZelos} from '@/stores/zelos';import {api,post} from '@/lib/api';
 const zelos=useZelos(),source=ref(''),packages=ref<any[]>([]),operation=ref<any>({}),runtimes=ref<any[]>([]),error=ref(''),busy=ref(false),removeId=ref('');
 const registry=ref(''),token=ref(''),username=ref(''),filterId=ref(''),filterText=ref('');
@@ -29,7 +30,7 @@ async function selectLocal(event:Event){
  }catch(e){if(version===epoch)importError.value=(e as Error).message;}finally{if(version===epoch)importing.value=false;}
 }
 async function importLocal(){if(!importBundle.value||importing.value)return;if(await change({action:'install',source:'local:'+importName.value,bundle:importBundle.value,installation:installation()})){importOpen.value=false;importBundle.value=null;}else importError.value=error.value;}
-const resourceCount=(item:any)=>Object.entries(item.metadata?.resources||{}).filter(([,value])=>Array.isArray(value)&&value.length).map(([key,value])=>`${(value as any[]).length} ${{extensions:'扩展',skills:'技能',prompts:'模板',themes:'主题资源'}[key]||key}`).join(' · ');
+const resourceCount=(item:any)=>[...Object.entries(item.metadata?.resources||{}).filter(([,value])=>Array.isArray(value)&&value.length).map(([key,value])=>`${(value as any[]).length} ${{extensions:'扩展',skills:'技能',prompts:'模板',themes:'主题资源'}[key]||key}`),...(item.metadata?.contributions?.scenes?.length?[`${item.metadata.contributions.scenes.length} 场景`]:[]),...(item.metadata?.contributions?.activation==='on-demand'?['按需加载']:[])].join(' · ');
 </script>
 <template>
   <section class="extension-packages">
@@ -96,6 +97,7 @@ const resourceCount=(item:any)=>Object.entries(item.metadata?.resources||{}).fil
         <p v-if="!runtimes.length">在会话首次加载插件后，这里会显示运行环境、能力适配、参数及加载错误。</p>
       </div>
     </details></Modal>
+    <CapabilityResources/>
     <Modal :open="importOpen" title="导入本地扩展包" @update:open="importOpen=$event">
       <div class="package-import">
         <p>选择扩展包文件夹，或单个 JavaScript / TypeScript 扩展文件。</p>

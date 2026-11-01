@@ -66,6 +66,6 @@ node --test apps/web/tests/preview-request.test.mjs apps/web/tests/office-workbo
 node apps/web/tests/office-reader-ui.mjs --production
 ```
 
-`office-reader.test.mjs` 使用真实隔离 LibreOffice 转换，需 Docker 和现有 `zelos-runtime` 镜像。`office-preview.test.mjs` 的原生引擎部分在没有引擎时跳过，验证时应明确设置引擎目录。测试数据库、账号与文件均位于隔离临时目录。
+`office-reader.test.mjs` 使用真实隔离 LibreOffice 转换，需 Docker 和已构建的 `zelos-app:0.1.0-full` 镜像（通过 SANDBOX_IMAGE 指定）。`office-preview.test.mjs` 的原生引擎部分在没有引擎时跳过，验证时应明确设置引擎目录。测试数据库、账号与文件均位于隔离临时目录。
 
 UI 验收使用正式构建的实际组件与真实后端，检查 Word 搜索及选字、PPT 缩略图和翻页、3,000 行 XLSX 的格式/公式/虚拟滚动/选区复制数据、移动端深色布局、损坏文件及快速切换。离屏 UI 测试拦截剪贴板写入边界，不修改用户剪贴板。截图生成到忽略目录 `apps/web/.qa/office-reader/`。

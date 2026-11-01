@@ -10,7 +10,14 @@ import {
 import { useArtifacts } from "@/stores/artifacts";
 import type { StoredFile } from "@/stores/zelos";
 import { api } from '@/lib/api';
-import { addArtifact, openProject } from '@/lib/artifact-state';
+import { addArtifact, openProject,openWorkspaceView } from '@/lib/artifact-state';
+import {builtinViews,allowPresentation, type WorkspaceView} from '@/lib/workspace-views';
+import SubtaskTranscript from './SubtaskTranscript.vue';
+import FileCheckpoints from '../FileCheckpoints.vue';
+import AssistantComputer from '../AssistantComputer.vue';
+import NativeBrowser from './NativeBrowser.vue';
+import {useZelos} from '@/stores/zelos';
+import type {Task} from '@/stores/zelos';
 import ArtifactTabs from "./ArtifactTabs.vue";
 import ArtifactToolbar from "./ArtifactToolbar.vue";
 import ArtifactOverview from "./ArtifactOverview.vue";
@@ -23,10 +30,11 @@ import {
   PopoverTrigger,
   PopoverContent,
 } from "@/components/ui/popover";
-const props = defineProps<{ taskId: string; readOnly?: boolean; revision?: string; hasSubtasks?: boolean; running?: boolean; subtaskRevision?: string }>();
+const props = defineProps<{ taskId: string; readOnly?: boolean; revision?: string; hasSubtasks?: boolean; running?: boolean; subtaskRevision?: string; assistant?:boolean }>();
 const emit = defineEmits<{
   share: [file: StoredFile];
   attach: [file: StoredFile];
+  draft:[text:string];
   collapsed: [];
   subtaskProgress: [value: { total: number; completed: number; active: number; waiting: number; batchId: string }];
 }>();
@@ -36,10 +44,42 @@ const store = useArtifacts(),
   dragging = ref(false),
   pane = ref<HTMLElement | null>(null);
 const progress = ref({ total: 0, completed: 0, active: 0, waiting: 0, batchId: '' });
+const launcher=ref(false),checkpointTask=ref<Task>(),checkpointOpen=ref(false),workspaceError=ref('');
+const extraTabs=computed(()=>state.value.tabs.filter(tab=>tab.kind==='view'&&tab.view));
+const nativeBrowser=window.zelosDesktop?.browser,zelos=useZelos();
+const nativeAvailable=ref(false);let removeBrowserListener:(()=>void)|undefined;
+async function restoreBrowsers(){
+  const taskId=props.taskId;if(!nativeBrowser||props.readOnly)return;
+  try{
+    const pages=await nativeBrowser.list({taskId});if(taskId!==props.taskId)return;nativeAvailable.value=true;
+    const saved={active:state.value.active,open:state.value.open,manualRun:state.value.manualRun,section:state.value.section};
+    state.value.tabs=state.value.tabs.filter(tab=>tab.view?.renderer!=='native-browser'||pages.some(page=>page.pageId===tab.view?.resource?.pageId));
+    for(const page of pages)openWorkspaceView(state.value,{id:'browser-page',owner:'host',generation:'1',renderer:'native-browser',title:page.title||'任务浏览器',resource:{pageId:page.pageId}},false);
+    Object.assign(state.value,saved);if(!state.value.tabs.some(tab=>tab.key===state.value.active))state.value.active=state.value.tabs[0]?.key||'';
+  }catch{if(taskId===props.taskId)nativeAvailable.value=false;}
+}
+async function newBrowser(){try{const taskId=props.taskId;const page=await nativeBrowser?.open({taskId});if(page&&taskId===props.taskId)view({id:'browser-page',owner:'host',generation:'1',renderer:'native-browser',title:page.title||'任务浏览器',resource:{pageId:page.pageId}});}catch(e){workspaceError.value=(e as Error).message;}}
+async function closeTab(key:string){
+  const tab=state.value.tabs.find(item=>item.key===key),taskId=props.taskId;
+  if(tab?.view?.renderer==='native-browser'&&nativeBrowser){try{const page=(await nativeBrowser.list({taskId})).find(page=>page.pageId===tab.view?.resource?.pageId);if(page)await nativeBrowser.close({taskId,pageId:page.pageId,version:page.version});}catch(e){workspaceError.value=(e as Error).message;return;}}
+  store.close(taskId,key);
+}
+onMounted(()=>{void restoreBrowsers();removeBrowserListener=nativeBrowser?.onChanged(value=>{
+  if(value.ownerId!==zelos.user?.id||value.page.taskId!==props.taskId)return;
+  store.event(props.taskId,{type:'workspace_browser',data:{version:1,taskId:props.taskId,page:value.page,reveal:value.reveal,closed:value.closed}});
+});});
+watch(()=>props.taskId,()=>{nativeAvailable.value=false;void restoreBrowsers();});
+watch(launcher,value=>{if(value)void restoreBrowsers();});
+onBeforeUnmount(()=>removeBrowserListener?.());
+function view(definition:WorkspaceView){openWorkspaceView(state.value,definition);launcher.value=false;}
+function inspect(child:{id:string;title:string}){view({id:'subtask',owner:'host',generation:'1',renderer:'subtask',title:child.title.slice(0,120),resource:{taskId:child.id}});}
+function launch(id:string){launcher.value=false;if(id==='native-browser'){void newBrowser();return;}if(id==='browser'&&props.assistant)view({id:'browser',owner:'host',generation:'1',renderer:'browser',title:'助手浏览器'});else if(id==='project')project();else if(id==='subtasks')subtasks();else overview(id==='changes'?'changes':'files');}
+async function checkpoints(){const id=props.taskId;try{const task=await api<Task>(`/tasks/${id}`);if(id!==props.taskId)return;checkpointTask.value=task;checkpointOpen.value=true;workspaceError.value='';}catch(e){if(id===props.taskId)workspaceError.value=(e as Error).message;}}
+watch(()=>props.taskId,()=>{launcher.value=false;checkpointOpen.value=false;checkpointTask.value=undefined;workspaceError.value='';visited.value.clear();});
 function updateProgress(value: typeof progress.value) {
   const newBatch = value.batchId && value.batchId !== progress.value.batchId;
   progress.value = value; emit('subtaskProgress', value);
-  if (newBatch && value.active && props.running && state.value.manualRun !== state.value.runId && window.innerWidth > 900) {
+  if (newBatch && value.active && props.running && allowPresentation(state.value,'subtasks') && window.innerWidth > 900) {
     state.value.section = 'subtasks'; state.value.open = true;
   }
 }
@@ -266,8 +306,9 @@ onBeforeUnmount(() => {
         :tabs="state.tabs"
         :active="state.active"
         @select="choose"
-        @close="store.close(taskId, $event)"
-      /><button
+        @close="closeTab"
+        @reorder="(key,target)=>store.reorder(taskId,key,target)"
+      /><button class="icon-button" aria-label="打开工作区视图" title="打开工作区视图" :aria-expanded="launcher" @click="launcher=!launcher"><Icon name="Plus" :size="16" /></button><button
         class="icon-button"
         :title="state.fullscreen ? '退出全屏' : '全屏预览'"
         :aria-label="state.fullscreen ? '退出全屏预览' : '全屏预览'"
@@ -288,11 +329,17 @@ onBeforeUnmount(() => {
         <Icon name="PanelRightClose" :size="17" />
       </button>
     </header>
+    <div v-if="launcher" class="workspace-launcher" aria-label="工作区视图">
+      <button v-for="entry in builtinViews.filter(entry=>(entry.id!=='subtasks'||hasSubtasks)&&(entry.id!=='browser'||assistant&&!readOnly)&&(entry.id!=='native-browser'||nativeAvailable&&!readOnly))" :key="entry.id" @click="launch(entry.id)"><Icon :name="entry.icon" :size="16" />{{entry.title}}</button>
+      <button v-for="entry in state.views" :key="`${entry.owner}/${entry.id}`" :disabled="['file','html','diff','subtask'].includes(entry.renderer)&&!entry.resource" @click="view(entry)"><Icon name="Puzzle" :size="16" />{{entry.title}}</button>
+    </div>
+    <p v-if="workspaceError||state.viewError" class="artifact-notice" role="alert">{{workspaceError||state.viewError}}</p>
+    <FileCheckpoints v-if="checkpointTask" :task="checkpointTask" v-model:open="checkpointOpen" />
     <nav v-if="hasSubtasks" class="panel-sections" aria-label="侧边栏内容">
       <button type="button" :aria-pressed="state.section === 'subtasks'" @click="selectSection('subtasks')"><Icon name="GitBranch" :size="14" />子任务<span v-if="progress.total">{{ progress.completed }}/{{ progress.total }}</span><i v-if="progress.waiting" title="有子任务等待答复" /></button>
       <button type="button" :aria-pressed="state.section === 'artifacts'" @click="selectSection('artifacts')"><Icon name="Files" :size="14" />成果</button>
     </nav>
-    <AgentSubtasks v-if="hasSubtasks" v-show="state.section === 'subtasks'" :task-id="taskId" :running="!!running" :enabled="hasSubtasks" :read-only="readOnly" :revision="subtaskRevision" @progress="updateProgress" />
+    <AgentSubtasks v-if="hasSubtasks" v-show="state.section === 'subtasks'" :task-id="taskId" :running="!!running" :enabled="hasSubtasks" :read-only="readOnly" :revision="subtaskRevision" @progress="updateProgress" @inspect="inspect" />
     <div v-show="state.section === 'artifacts'" class="artifact-panel-body">
       <div v-if="state.pinned && active" class="artifact-pinned">
         <ArtifactOverview
@@ -326,6 +373,12 @@ onBeforeUnmount(() => {
           <ArtifactPreview v-if="visited.has(item.viewerKey)" :file="item.file" :task-id="item.file.task_id || taskId" :revision="revision" :follow-latest="item.file.task_id && item.file.task_id !== taskId ? false : item.tab.followLatest" :active="state.open && state.section === 'artifacts' && state.active === item.tab.key" />
         </div>
         <div v-if="state.tabs.some(tab => tab.kind === 'project')" class="artifact-tab-view" :inert="active?.kind !== 'project'" :aria-hidden="active?.kind !== 'project'"><ProjectPreview :task-id="taskId" :revision="revision" :active="state.open && state.section === 'artifacts' && active?.kind === 'project'" /></div>
+        <div v-for="tab in extraTabs" :key="tab.key" class="artifact-tab-view" :inert="active?.key!==tab.key" :aria-hidden="active?.key!==tab.key">
+          <SubtaskTranscript v-if="tab.view?.renderer==='subtask'" :parent-id="taskId" :task-id="tab.view.resource!.taskId!" :active="state.open&&state.section==='artifacts'&&active?.key===tab.key" :read-only="readOnly" />
+          <AssistantComputer v-else-if="tab.view?.renderer==='browser'&&assistant&&!readOnly" embedded :active="state.open&&state.section==='artifacts'&&active?.key===tab.key" />
+          <NativeBrowser v-else-if="tab.view?.renderer==='native-browser'&&!readOnly" :task-id="taskId" :page-id="tab.view.resource!.pageId!" :active="state.open&&state.section==='artifacts'&&active?.key===tab.key&&!dragging&&!launcher&&!popover" />
+          <ProjectPreview v-else-if="tab.view?.renderer==='project'||tab.view?.renderer==='html'" :task-id="state.files.find(file=>file.id===tab.view?.resource?.fileId)?.task_id||taskId" :file-id="tab.view.resource?.fileId" :follow-latest="false" :revision="revision" :active="state.open&&state.section==='artifacts'&&active?.key===tab.key" :interactive="tab.view.renderer==='html'&&!readOnly" @draft="emit('draft',$event)" />
+        </div>
         <template v-if="change"
           ><div class="artifact-toolbar">
             <div class="artifact-toolbar-name">
@@ -341,6 +394,7 @@ onBeforeUnmount(() => {
                 }}</small
               >
             </div>
+            <button v-if="!readOnly" class="tool-text" @click="checkpoints">检查点与恢复</button>
           </div>
           <ArtifactDiff :change="change.change"
         /></template>
@@ -372,4 +426,5 @@ onBeforeUnmount(() => {
 .artifact-tab-view { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .artifact-tab-view[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
 .artifact-tab-view > :deep(.artifact-preview) { flex: 1; min-height: 0; }
+.workspace-launcher{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:12px;border-bottom:1px solid var(--wb-line)}.workspace-launcher button{display:flex;align-items:center;gap:8px;text-align:left;padding:9px;border-radius:6px;font-size:12px;background:var(--wb-hover)}.workspace-launcher button:disabled{opacity:.5}
 </style>

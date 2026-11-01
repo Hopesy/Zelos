@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import { BadRequestException, ConflictException, Controller, Get, Post, Param, Query, Req, Res, Inject, Injectable } from '@nestjs/common';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile, rm, open, rename } from './guarded-fs.mjs';
@@ -39,7 +40,7 @@ export class ConversationArchive {
       if (!value) throw new BadRequestException('会话尚无原生记录，请先完成一次回复');
       conversationTree(value.manager, []); return { ...value, scene: row.scene_context };
     });
-    const root = await workspacePath(this.config.dataDir, `runtime/${task.owner_id}/${id}`);
+    const root = storage.session(this.config.dataDir, task);
     const directory = await mkdtemp(join(root, 'export-'));
     let runtime;
     try {
@@ -67,7 +68,7 @@ export class ConversationArchive {
   }
 
   async importStream(owner:string,stream:AsyncIterable<Buffer>,value:{idempotencyKey:string;workspaceId?:string;title?:string}) {
-    const root=await workspacePath(this.config.dataDir,`runtime/${owner}/imports`);await mkdir(root,{recursive:true});
+    const root=storage.userPath(this.config.dataDir,owner,'runtime','imports');await mkdir(root,{recursive:true});
     const directory=await mkdtemp(join(root,'upload-')),path=join(directory,'source.jsonl');
     try{const file=await open(path,'wx',0o600);try{for await(const chunk of stream)await file.writeFile(chunk);await file.sync();}finally{await file.close();}
       const snapshot=await readSessionJsonl(path).catch(error=>{throw new BadRequestException(`无法导入会话：${error.message}`);});
@@ -82,7 +83,7 @@ export class ConversationArchive {
     let scene = null;
     if (selection.success) { try { scene = resolveScene(selection.data); } catch { /* Removed scenes cannot prevent reading old history. */ } }
     const model = await this.models.resolve(owner), secrets = modelSecrets(model), id = randomUUID();
-    const directory = await workspacePath(this.config.dataDir, `runtime/${owner}/${id}`), uploads: string[] = [];
+    const directory = storage.session(this.config.dataDir, {id,owner_id:owner,workspace_id:value.workspaceId}), uploads: string[] = [];
     let committed = false, runtime: Awaited<ReturnType<typeof archiveRuntime>> | undefined;
     try {
       const result = await this.db.transaction(async tx => {

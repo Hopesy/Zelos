@@ -11,6 +11,7 @@ import { officeInputs } from '../apps/server/test/office-model.mjs';
 import officeRuntimeModule from '../apps/desktop/runtime/office-runtime.cjs';
 import {verifyPi} from '../apps/server/scripts/verify-pi.mjs';
 import releaseRuntime from '../apps/server/release-runtime.cjs';
+import storageLayout from '../apps/server/storage-layout.cjs';
 import { verifyDesktopPayload } from './desktop-package.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -22,6 +23,18 @@ const profile = await mkdtemp(join(qaRoot, 'package-'));
 const checks = [];
 await writeFile(join(qaRoot, 'verification.json'), JSON.stringify({ ok: false, startedAt: new Date().toISOString(), exe, checks }, null, 2));
 const checked = message => { checks.push(message); console.log('PASS', message); };
+async function importDocumentCapabilities(cache){
+  const code=`import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {join} from 'node:path';import {importCapability} from './dist/capability-artifacts.mjs';import {prepareBuiltinCapability} from './dist/builtin-capabilities.mjs';
+    const [directory,cache]=process.argv.slice(1),catalog=JSON.parse(await readFile(join(directory,'catalog.json'),'utf8'));
+    const entries=catalog.entries.filter(item=>item.kind==='builtin');assert.deepEqual(entries.map(item=>item.name).sort(),['cad','ocr']);
+    for(const entry of entries){
+      if(!entry.reference.manifest.urls.length)await assert.rejects(prepareBuiltinCapability(entry.name,{cache}),/导入运行环境/);
+      await importCapability(join(directory,entry.manifest),cache);
+    }
+    console.log('document-capabilities-imported');`;
+  const result=spawnSync(join(resources,'runtime/node.exe'),['--input-type=module','-e',code,join(root,'release/capabilities'),cache],{cwd:join(resources,'service'),encoding:'utf8',windowsHide:true,timeout:180000});
+  assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/document-capabilities-imported/);
+}
 let instance, cloud, executor, cookie = '', base, packageManifest;
 function launch(userData, serverUrl = '') {
   const env = { ...process.env, ZELOS_USER_DATA: userData, ZELOS_SERVER_URL: serverUrl, ZELOS_SMOKE_TEST: '1', ZELOS_SMOKE_KEEP_OPEN: '1' };
@@ -125,13 +138,15 @@ try {
   checked('Bundled Node, native canvas, Pi SDK and PGlite load without system dependencies');
   const pluginRoot=join(profile,'package-install');await mkdir(pluginRoot,{recursive:true});
   const pluginEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^(path|node_options|node_path)$/i.test(name)));pluginEnv.PATH=join(process.env.SystemRoot||'C:/Windows','System32');
+  const capabilityCache=join(profile,'cache','capabilities');await importDocumentCapabilities(capabilityCache);
+  checked('Detached OCR and CAD capabilities import into the isolated profile');
   const documents = spawnSync(join(resources, 'runtime', 'node.exe'), ['--input-type=module', '-'], {
-    cwd: service, encoding: 'utf8', windowsHide: true, timeout: 60000,
+    cwd: service, encoding: 'utf8', windowsHide: true, timeout: 120000,
     input: `const cadFixture = Buffer.from('${(await readFile(join(root, 'tests/tooling/fixtures/release-probe.dwg'))).toString('base64')}', 'base64');\n` + await readFile(join(root, 'scripts/desktop-document-probe.mjs'), 'utf8'),
-    env: { ...pluginEnv, ZELOS_DOCUMENT_PROBE_ROOT: join(profile, 'document-connectors') },
+    env: { ...pluginEnv, ZELOS_CAPABILITY_CACHE:capabilityCache, ZELOS_DOCUMENT_PROBE_ROOT: join(profile, 'document-connectors') },
   });
   assert.equal(documents.status, 0, documents.stderr); assert.match(documents.stdout, /packaged-documents-passed/);
-  checked('Packaged CAD converter reads a Unicode DWG without a system SDK; PDF and CAD MCP render real pages');
+  checked('Detached OCR recognizes Chinese and English; CAD reads a Unicode path; PDF/CAD MCP render real pages');
   const pluginCheck=spawnSync(join(resources,'runtime','node.exe'),['--input-type=module','-e',`
     import {PluginProcess} from './dist/plugin-process.js';
     const root=${JSON.stringify(pluginRoot)},worker=PluginProcess.local(root,true);
@@ -147,6 +162,13 @@ try {
   checked('Packaged executable starts its backend and serves the built frontend');
   const account = { email: 'desktop-test@example.test', password: randomUUID(), name: 'Desktop QA' };
   const user = await api('/auth/register', 'POST', account);
+  const health = await api('/health');
+  assert.equal(health.build.buildId, packageManifest.build.buildId);
+  const webBuild = await (await fetch(base + '/build-info.json')).json();
+  assert.equal(webBuild.buildId, health.build.buildId);
+  assert.deepEqual(await api('/desktop/activity'), {active: 0, scheduled: 0});
+  assert.deepEqual(await api('/desktop/activity?deviceId=' + randomUUID()), {active: 0, scheduled: 0});
+  checked('Desktop, frontend and service build identities agree; authenticated activity API works for local and device scopes');
   const workspace = await api('/workspaces', 'POST', { name: 'Desktop smoke workspace' });
   const project = await api('/projects', 'POST', { title: 'Desktop smoke project' });
   const form = new FormData(); form.append('file', new Blob(['Desktop upload proof']), 'desktop-upload.txt');
@@ -163,7 +185,7 @@ try {
   }
   assert.equal(result.status, 'completed', JSON.stringify({ status: result.status, error: result.error }));
   assert.ok(result.events.some(event => event.type === 'tool_end' && event.data.name === 'read' && JSON.stringify(event).includes('Pi package tools work.')));
-  assert.match(await readFile(join(profile, 'data', 'workspaces', user.id, workspace.id, 'desktop-proof.md'), 'utf8'), /Pi package tools work/);
+  assert.match(await readFile(join(storageLayout.workspace(storageLayout.unified(profile) ? profile : join(profile,'data'), user.id, workspace.id), 'desktop-proof.md'), 'utf8'), /Pi package tools work/);
   checked('Packaged Pi agent calls real write/read tools and completes a persisted task using a local protocol fixture');
   assert.ok(result.events.some(event => event.type === 'artifact_present' && event.data.fileIds.includes(result.files[0].id)));
   assert.equal(result.files[0].relative_path, 'desktop-proof.md');
@@ -178,6 +200,7 @@ try {
   await stop(cloud); cloud = null;
   checked('Cloud client mode connects to the configured service without starting another backend');
   const executorProfile = await mkdtemp(join(qaRoot, 'executor-')), localRoot = join(executorProfile, 'authorized-project');
+  await importDocumentCapabilities(join(executorProfile,'cache','capabilities'));
   await mkdir(localRoot);
   if (process.env.ZELOS_TEST_OFFICE_ROOT) {
     const engine = officeRuntimeModule.createOfficeRuntime(executorProfile);
@@ -189,7 +212,7 @@ try {
     "import {createCanvas} from '@napi-rs/canvas'; import {writeFileSync} from 'node:fs'; const canvas=createCanvas(900,180),ctx=canvas.getContext('2d'); ctx.fillStyle='#fff';ctx.fillRect(0,0,900,180);ctx.fillStyle='#000';ctx.font='bold 64px Arial';ctx.fillText('LOCAL BUDGET 12800',20,110);writeFileSync(process.argv[1],canvas.toBuffer('image/png'));", join(localRoot, 'scan.png')],
     { cwd: service, encoding: 'utf8', windowsHide: true, env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' } });
   assert.equal(scanFixture.status, 0, scanFixture.stderr);
-  const windowFixture = { isDestroyed: () => false, webContents: { session: { fetch: (url, options) => fetch(url, { ...options, headers: { ...options.headers, cookie } }) } } };
+  const windowFixture = { isDestroyed: () => false, webContents: { session: { resolveProxy: async () => 'DIRECT', fetch: (url, options) => fetch(url, { ...options, headers: { ...options.headers, cookie } }) } } };
   executor = executionModule.createExecution({ dataRoot: executorProfile, resources, win: () => windowFixture, origin: () => base, log: console.log,
     dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [localRoot] }), showMessageBox: async (_win, options) => {
       // The test accepts only its known directory; it never approves arbitrary commands.
@@ -234,13 +257,13 @@ try {
   assert.ok(!localEntries.includes('.zelos-review') && !localEntries.includes('.zelos-preview'));
   if (process.env.ZELOS_TEST_OFFICE_ROOT) assert.equal((await readFile(join(localRoot, 'office-export.pdf'))).subarray(0, 4).toString(), '%PDF');
   checked(process.env.ZELOS_TEST_OFFICE_ROOT ? 'Packaged executor uses the verified on-demand LibreOffice engine, converts a real DOCX and renders a local page with persisted review metadata' : 'Packaged executor renders a real PDF locally with persisted review metadata (Office engine not configured in this test)');
-  assert.equal((await readFile(join(executorProfile, 'executor.json'), 'utf8')).includes('token'), false);
+  assert.equal((await readFile(storageLayout.localPath(executorProfile, 'executorConfig'), 'utf8')).includes('token'), false);
   await executor.revokeWorkspace(deviceSpace.id);
   assert.equal((await api('/workspaces')).find(space => space.id === deviceSpace.id).device_id, null);
   await executor.stop(); executor = null;
   checked('Packaged local executor registers a native directory grant, runs Pi write/read/find over WebSocket, resolves artifacts and revokes the grant');
   await stop(instance); instance = null;
-  assert.equal(await stat(join(profile, 'data', '.zelos.lock')).catch(() => null), null);
+  assert.equal(await stat(storageLayout.servicePath(profile,'lock')).catch(() => null), null);
   await assert.rejects(fetch(base + '/api/health', { signal: AbortSignal.timeout(1500) }));
   checked('Exit shuts down the child process and releases the database lock');
   await unlink(join(profile, 'smoke-result.json'));

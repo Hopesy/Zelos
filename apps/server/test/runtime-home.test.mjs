@@ -47,7 +47,7 @@ test('two legacy databases require an explicit source and never create a merged 
   for (const directory of [legacyServer, legacyDesktop]) { await mkdir(join(directory, 'data', 'postgres'), { recursive: true }); }
   const paths = runtime.initializeHome({ env: f.env });
   assert.throws(() => runtime.migrateData(paths, { env: {}, legacyServer, legacyDesktop }), /多份旧数据/);
-  assert.equal(await stat(paths.dataDir).catch(() => null), null);
+  assert.equal(await stat(join(paths.dataDir,'postgres')).catch(() => null), null);
 });
 test('local discovery imports skill assets and parses Codex/Claude MCP without returning credentials or executing scripts', async t => {
   const f = await fixture(t), personal = join(f.root, 'personal');

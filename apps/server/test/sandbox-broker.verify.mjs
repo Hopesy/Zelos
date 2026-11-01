@@ -49,7 +49,7 @@ test('independent broker: real Docker execution with no Docker access in the cli
       const content = '图纸识别：端子排 42\n'.repeat(4000), progress = [];
       const result = await sandbox.run({ kind: 'code', language: 'python',
         files: [{ name: 'input/图纸.txt', data: Buffer.from(content).toString('base64') }],
-        code: "import os,time\nassert os.getuid()==1000\nassert not os.path.exists('/var/run/docker.sock')\nassert not os.path.exists('/app/server')\nprint('checkpoint',flush=True)\ntime.sleep(0.5)\nopen('/work/成果.txt','wb').write(open('/work/input/图纸.txt','rb').read())\nprint('done',flush=True)" }, undefined, p => progress.push(p));
+        code: "import os,time\nassert os.getuid()==1000\nassert not os.path.exists('/var/run/docker.sock')\nassert not os.listdir('/app/data')\nassert 'DATABASE_URL' not in os.environ\nassert 'AGENT_API_KEY' not in os.environ\nprint('checkpoint',flush=True)\ntime.sleep(0.5)\nopen('/work/成果.txt','wb').write(open('/work/input/图纸.txt','rb').read())\nprint('done',flush=True)" }, undefined, p => progress.push(p));
       assert.equal(result.result.exitCode, 0);
       assert.ok(progress.some(p => p.stdout.includes('checkpoint') && !p.stdout.includes('done')));
       assert.equal(Buffer.from(result.files.find(f => f.name === '成果.txt').data, 'base64').toString(), content);

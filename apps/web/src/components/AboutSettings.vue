@@ -5,6 +5,8 @@ import { useZelos } from '@/stores/zelos';
 import { brand } from '@/config/brand';
 import { asset } from '@/lib/assets';
 import DesktopConnectionSettings from './DesktopConnectionSettings.vue';
+import DesktopRuntime from './DesktopRuntime.vue';
+import { frontendBuild } from '@/config/build';
 
 const zelos = useZelos(), router = useRouter(), connectionOpen = ref(false);
 const desktop = Boolean(window.zelosDesktop?.connection);
@@ -19,9 +21,10 @@ function openTools() { zelos.settingsOpen = false; void router.push('/tools'); }
         <img :src="asset('zelos-logo')" alt="" />
         <h1>{{ brand.name }}</h1>
         <p>你的 AI 工作伙伴</p>
-        <span class="about-version">版本 {{ brand.version }}</span>
+        <span class="about-version">版本 {{ frontendBuild.version }} · {{ frontendBuild.channel === 'internal' ? '内部测试' : frontendBuild.channel === 'development' ? '开发版本' : '正式版本' }}</span>
       </div>
       <div class="about-info">
+        <DesktopRuntime v-if="desktop" />
         <div class="about-row"><span><Icon name="Server" :size="16" />服务状态</span><span class="about-status" :class="{ error: zelos.connectionError }"><i />{{ zelos.connectionError ? '连接异常' : '已连接' }}</span></div>
         <details class="about-disclosure">
           <summary><span><Icon name="Code2" :size="16" />开源致谢</span><Icon name="ChevronRight" :size="14" /></summary>

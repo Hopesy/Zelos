@@ -1,3 +1,4 @@
+import { storage } from '../storage.js';
 import { parseArgs } from 'node:util';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -111,7 +112,7 @@ export async function setupCommand(argv: string[]): Promise<number> {
     if (!token) throw Error('Zelos 服务未返回登录凭证');
     const expires = cookie?.match(/(?:^|;)\s*Expires=([^;]+)/i)?.[1];
     const expiresAt = expires ? Date.parse(expires) : undefined;
-    runtimeHome.atomicJson(join(runtime.home, 'runtime', 'desktop-session.json'), {
+    runtimeHome.atomicJson(storage.localPath(runtime.home,'desktopSession'), {
       version: 1, origin, ownerId: user.id, token: decodeURIComponent(token),
       ...(expiresAt && Number.isFinite(expiresAt) ? { expiresAt } : {}),
     });

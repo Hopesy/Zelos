@@ -21,12 +21,15 @@ if (process.argv.length === 3 && process.argv[2] === '--version') {
 } else {
   process.env.PATH = [dirname(process.execPath), join(tools, 'bin'), process.env.PATH || ''].join(delimiter);
   if (existsSync(tools)) process.env.PI_CODING_AGENT_DIR = tools;
-  const cad = join(tools, 'cad', 'zelos-cad.exe');
-  if (existsSync(cad)) process.env.TERMINAL_CAD_CONVERTER ??= cad;
+  process.env.ZELOS_CAD_MCP_BRIDGE ??= join(service, 'dist', 'cad-mcp.mjs');
+  process.env.ZELOS_CAD_MCP_NODE ??= process.execPath;
   const entry = new URL('./dist/cli/main.js', import.meta.url);
   if (!existsSync(entry)) {
     process.stderr.write('Zelos CLI 运行文件缺失，请重新安装；源码环境请运行 npm --prefix apps/server run build\n');
     process.exitCode = 2;
+  } else if (process.argv[2] === 'storage') {
+    try { const { storageCommand } = await import('./dist/cli/storage.js'); process.exitCode = await storageCommand(process.argv.slice(3)); }
+    catch (error) { process.stderr.write(error.message+'\n'); process.exitCode=2; }
   } else if (['init', 'configure', 'login', 'serve'].includes(process.argv[2])) {
     if (process.argv[2] === 'serve' && pkg.zelos?.distribution === 'cli') {
       process.stderr.write('轻量 CLI 连接已有 Zelos 服务读取共享配置；启动服务请使用桌面版或服务端发行包。\n');

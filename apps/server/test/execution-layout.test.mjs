@@ -2,10 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { executionPath, decodeMount, validateContainerSpec } from '../dist/execution-layout.mjs';
-import { managedExecution } from '../dist/managed-execution.mjs';
+test('unified account directories preserve role and account mount checks',()=>{
+  const value=valid();value.mounts=value.mounts.map(m=>({...m,path:m.path.replace(`workspaces/${owner}/${workspace}`,`accounts/${owner}/projects/${workspace}/workspace`)}));
+  assert.deepEqual(validateContainerSpec(value).mounts,value.mounts);
+  const other=structuredClone(value);other.mounts[1].path=other.mounts[1].path.replace(owner,randomUUID());assert.throws(()=>validateContainerSpec(other),/Cross-account/);
+  for(const path of [`accounts/${owner}/state/auth`,`accounts/${owner}/projects/${workspace}/sessions`,`accounts/${owner}/projects/${workspace}/workspace/../sessions`])assert.throws(()=>executionPath(path));
+});
+import { managedExecution, containerSpec } from '../dist/managed-execution.mjs';
+import { sandboxIsolation, deploymentLabels } from '../dist/sandbox-policy.mjs';
 const owner = randomUUID(), workspace = randomUUID();
 const valid = () => ({ role: 'workspace', name: 'zelos-test-' + randomUUID(), labels: ['zelos.workspace=abcdef123456'],
   mounts: [{ path: `workspaces/${owner}/${workspace}`, target: '/work', readOnly: false }, { path: `workspaces/${owner}/${workspace}/input`, target: '/work/input', readOnly: true }] });
+
+test('deployment grouping preserves the managed execution scope and mount authority', () => {
+  const name = 'zelos-test-' + randomUUID();
+  const args = env => ['run', '-d', '--name', name, '--label', 'zelos.workspace=abcdef123456', ...sandboxIsolation('workspace', env),
+    '--mount', `type=zelos,source=workspaces/${owner}/${workspace},target=/work`,
+    '--mount', `type=zelos,source=workspaces/${owner}/${workspace}/input,target=/work/input,readonly`,
+    '--entrypoint', 'node', 'fixture-image', '-e', 'setInterval(()=>{},60000)'];
+  assert.deepEqual(containerSpec(args({ ZELOS_COMPOSE_PROJECT: 'zelos' })), containerSpec(args({})));
+  assert.ok(args({ ZELOS_COMPOSE_PROJECT: 'zelos' }).includes('com.docker.compose.oneoff=True'));
+  for (const project of ['../other', 'two groups', 'bad\nlabel']) assert.throws(() => deploymentLabels({ ZELOS_COMPOSE_PROJECT: project }));
+});
 
 test('skill execution accepts only a private account scope and immutable image identity',()=>{
  const spec={...valid(),role:'skill',labels:['zelos.skill=abcdef123456'],image:'sha256:'+'a'.repeat(64)};

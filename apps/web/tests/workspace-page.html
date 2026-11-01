@@ -1,0 +1,5 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>body{font:14px system-ui;padding:24px;color:#222;background:#fff}button{padding:10px}</style><h1>图纸复核页面</h1><p>端子排 X1：12 个端子，等待复核。</p><label>页面状态 <input id="state" value="切换标签后保留"></label><p><button id="submit" disabled>提交复核意见</button></p><output id="receipt"></output><script>
+let nonce;addEventListener('message',event=>{if(event.source!==parent)return;if(event.data.type==='zelos-workspace-ready'){nonce=event.data.nonce;document.querySelector('#submit').disabled=false;}if(event.data.type==='zelos-workspace-response')document.querySelector('#receipt').textContent=event.data.status;});
+parent.postMessage({type:'zelos-preview-ready'},'*');
+document.querySelector('#submit').onclick=()=>parent.postMessage({type:'zelos-workspace-request',version:1,nonce,requestId:'review-1',action:'draft',text:'A 柜 X1 端子排的 12 个端子已复核，请继续汇总交付。'},'*');
+</script></html>

@@ -14,6 +14,8 @@
     "cli-entry.mjs",
     "runtime-home.cjs",
     "model-configuration.cjs",
+    "storage-layout.cjs",
+    "credential-store.cjs",
     "dist/",
     "executor-tools/"
   ],

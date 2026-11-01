@@ -1,3 +1,4 @@
+import { SkillPackagesService } from './skill-packages.js';
 import {
   Controller,
   Get,
@@ -30,10 +31,12 @@ import { projectRunRequest } from './project-runs.js';
 import {projectJsonSchemas} from './project-contracts.js';
 import { SchedulesService } from "./schedules.js";
 import { agentPolicySchema, modelOptionsSchema, thinkingLevelSchema } from "./agent-policy.js";
-import { taskScenes, matchingSceneSkills } from './task-scenes.js';
+import { availableTaskScenes, matchingSceneSkills } from './task-scenes.js';
 import {AgentService} from './agent.js';
 import { AgentResources } from './agent-resources.js';
 import { builtinSkillNames } from './builtin-skills.js';
+import { imageProfile } from './image-profile.js';
+import { serverBuild } from './build-info.js';
 import { resourceChoicesSchema } from './resource-request.js';
 
 const str = (max = 200) => z.string().trim().min(1).max(max);
@@ -142,10 +145,21 @@ export class ApiController {
     @Inject(SchedulesService) private schedules: SchedulesService,
     @Inject(AgentService) private agent:AgentService,
     @Inject(AgentResources) private resources: AgentResources,
+    @Inject(SkillPackagesService) private skillPackages: SkillPackagesService,
   ) {}
   @Public() @Get("health") async health() {
     await this.db.query("SELECT 1");
-    return { ok: true, service: "Zelos", version: process.env.ZELOS_VERSION || "0.1.0" };
+    return { ok: true, service: "Zelos", version: process.env.ZELOS_VERSION || "0.1.0", imageProfile: imageProfile(), build: serverBuild() };
+  }
+  @Get('desktop/activity') async desktopActivity(@Req() req: Request, @Query('deviceId') deviceId?: string) {
+    if (deviceId !== undefined && !/^[0-9a-f-]{36}$/i.test(deviceId)) throw new BadRequestException('设备标识无效');
+    const parameters = deviceId ? [req.user.id, deviceId] : [req.user.id];
+    const scope = deviceId ? ' AND workspace_id IN (SELECT id FROM workspace_catalog WHERE owner_id=$1 AND device_id=$2)' : '';
+    const [tasks, schedules] = await Promise.all([
+      this.db.one(`SELECT COUNT(*) AS count FROM tasks WHERE owner_id=$1 AND status IN ('running','queued','waiting')${scope}`, parameters),
+      this.db.one(`SELECT COUNT(*) AS count FROM schedules WHERE owner_id=$1 AND enabled=true${scope}`, parameters),
+    ]);
+    return { active: Number(tasks.count), scheduled: Number(schedules.count) };
   }
   @Public() @Get("auth/status") status() {
     return this.auth.status();
@@ -231,6 +245,7 @@ export class ApiController {
       [req.user.id, JSON.stringify(settings), settings.nickname || null],
     );
     if(settings.agent)this.agent.applyPolicy(req.user.id,saved.settings.agent);
+    await this.models.publishConfiguration(req.user.id);
     return saved;
   }
   @Get("models") model(@Req() req: Request) {
@@ -323,9 +338,10 @@ export class ApiController {
   ) {
     return this.projects.remove(req.user.id, id);
   }
-  @Public() @Get('task-scenes') taskScenes() { return taskScenes; }
+  @Public() @Get('task-scenes') async taskScenes(@Req() req: Request) { const user=await this.auth.current(req.cookies.zelos_session);return availableTaskScenes(this.db,user?.id); }
   @Patch('task-scenes/:id/favorite') async favoriteScene(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
     const { favorite } = parse(z.object({ favorite: z.boolean() }).strict(), body);
+    const taskScenes=await availableTaskScenes(this.db,req.user.id);
     if (!taskScenes.some(scene => scene.id === id)) throw new BadRequestException('场景已不可用，请刷新后重试');
     return this.db.transaction(async tx => {
       const row = (await tx.query('SELECT settings FROM users WHERE id=$1 FOR UPDATE', [req.user.id])).rows[0];
@@ -338,10 +354,11 @@ export class ApiController {
     });
   }
   @Get('task-scenes/skills') async sceneSkills(@Req() req: Request, @Query('workspaceId') workspaceId?: string) {
+    const taskScenes=await availableTaskScenes(this.db,req.user.id);
     const rows = await this.db.rows('SELECT name FROM skills WHERE owner_id=$1 AND enabled=true', [req.user.id]);
     const workspace = workspaceId ? await this.resources.snapshot({ id: randomUUID(), owner_id: req.user.id, workspace_id: parse(z.uuid(), workspaceId) }, 'scene-preview') : null;
     const names = [...new Set([...rows.map(row => row.name), ...(workspace?.metadata.skills.map(skill => skill.name) || [])])];
-    return Object.fromEntries(taskScenes.map(scene => [scene.id, matchingSceneSkills(scene, [...new Set([...names, ...(scene.requiredSkills || []).filter(name => (builtinSkillNames as readonly string[]).includes(name))])])]));
+    return Object.fromEntries(taskScenes.map(scene => [scene.id, matchingSceneSkills(scene, [...new Set([...names, ...(scene.provider?scene.skills:(scene.requiredSkills || []).filter(name => (builtinSkillNames as readonly string[]).includes(name)))])])]));
   }
   @Get("tasks") listTasks(@Req() req: Request) {
     return this.tasks.list(req.user.id);
@@ -593,7 +610,7 @@ export class ApiController {
   }
   @Get("skills") listSkills(@Req() req: Request) {
     return this.db.rows(
-      "SELECT id,name,instructions,kind,enabled,jsonb_array_length(package_files)>0 AS native FROM skills WHERE owner_id=$1 ORDER BY created",
+      "SELECT id,name,instructions,kind,enabled,(package_path IS NOT NULL OR jsonb_array_length(package_files)>0) AS native FROM skills WHERE owner_id=$1 ORDER BY created",
       [req.user.id],
     );
   }
@@ -608,7 +625,7 @@ export class ApiController {
       body,
     );
     const saved = await this.db.one(
-      "INSERT INTO skills(id,owner_id,name,instructions,kind,enabled) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(owner_id,name) DO UPDATE SET instructions=$4,kind=$5,enabled=$6 WHERE skills.package_files='[]'::jsonb RETURNING id,name,instructions,kind,enabled",
+      "INSERT INTO skills(id,owner_id,name,instructions,kind,enabled) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(owner_id,name) DO UPDATE SET instructions=$4,kind=$5,enabled=$6 WHERE skills.package_files='[]'::jsonb AND skills.package_path IS NULL RETURNING id,name,instructions,kind,enabled",
       [randomUUID(), req.user.id, v.name, v.instructions, v.kind, v.enabled],
     );
     if (!saved) throw new BadRequestException('已存在同名原生技能包，请在技能包入口更新或使用其他名称');
@@ -618,10 +635,6 @@ export class ApiController {
     @Req() req: Request,
     @Param("id") id: string,
   ) {
-    await this.db.query("DELETE FROM skills WHERE id=$1 AND owner_id=$2", [
-      id,
-      req.user.id,
-    ]);
-    return { ok: true };
+    return this.skillPackages.remove(req.user.id,id);
   }
 }

@@ -2,11 +2,12 @@ import { readFile, readdir } from './guarded-fs.mjs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { skillPackageSchema, validateSkillFiles, type PackageFile } from './skill-bundle.js';
+import { coreImage } from './image-profile.js';
 
 // Application-owned capabilities, bundled into dist for both Docker and Electron.
 // No account mutation or network installation is involved in selecting a scene.
-export const builtinSkillNames = ['terminal-strip', 'digitize-drawing'] as const;
-export const builtinSkillChoices = [
+export const builtinSkillNames: readonly string[] = coreImage() ? [] : ['terminal-strip', 'digitize-drawing'];
+export const builtinSkillChoices = coreImage() ? [] : [
   { name: 'terminal-strip', native: true, description: '从 PDF、DWG 图纸中查找端子排，查看局部并识别导出' },
   { name: 'digitize-drawing', native: true, description: '复用 XDTrace 工具将电气图数字化为 DXF 和 MCDESIGN 单 JSON，核对原图与连接' },
 ];

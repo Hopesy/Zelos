@@ -40,7 +40,7 @@ const mockBash = (root, output, exitCode = 0, error) => createBashToolDefinition
 });
 
 test('Pi dependency version and independent output limits are pinned', async () => {
-  assert.equal(JSON.parse(await readFile(packageFile, 'utf8')).version, '1.3.0');
+  assert.equal(JSON.parse(await readFile(packageFile, 'utf8')).version, '1.4.0');
   assert.equal(DEFAULT_MAX_LINES, 2000);
   assert.equal(DEFAULT_MAX_BYTES, 50 * 1024);
 });

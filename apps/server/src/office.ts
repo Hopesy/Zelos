@@ -2,6 +2,7 @@ import { Injectable, BadRequestException } from "@nestjs/common";
 import { z } from "zod";
 import { Type } from "typebox";
 import type { Paragraph, Table } from 'docx';
+import { requireDocumentTools } from './image-profile.js';
 
 const text = (max: number) => z.string().max(max);
 const table = z.object({
@@ -131,6 +132,7 @@ export const officeParameters = {
 @Injectable()
 export class OfficeService {
   async generate(kind: OfficeKind, input: unknown): Promise<Buffer> {
+    requireDocumentTools();
     if (JSON.stringify(input).length > 180000)
       throw new BadRequestException("内容超过生成上限，请拆分文件");
     const schema = { docx: word, xlsx: spreadsheet, pptx: presentation }[kind];

@@ -5,7 +5,7 @@ import AgentQuestion from './AgentQuestion.vue';
 import SubtaskActivity from './SubtaskActivity.vue';
 import { activeSubtask, sortedSubtasks, subtaskGroups, subtaskProgress, subtaskLabel, type Subtask } from '@/lib/subtask-progress';
 const props = defineProps<{ taskId: string; running: boolean; enabled?: boolean; readOnly?: boolean; revision?: string }>();
-const emit = defineEmits<{ progress: [value: { total: number; completed: number; active: number; waiting: number; batchId: string }] }>();
+const emit = defineEmits<{ progress: [value: { total: number; completed: number; active: number; waiting: number; batchId: string }]; inspect:[child:{id:string;title:string}] }>();
 const items = ref<Subtask[]>([]), error = ref(''), loading = ref(false), stopping = ref(new Set<string>());
 let timer: ReturnType<typeof setTimeout> | undefined, controller: AbortController | undefined, request = 0;
 const groups = computed(() => subtaskGroups(items.value));
@@ -61,6 +61,7 @@ onBeforeUnmount(() => { request++; controller?.abort(); clearTimeout(timer); });
         <div class="subtask-heading">
           <Icon :name="child.status === 'completed' ? 'CircleCheck' : child.status === 'running' ? 'LoaderCircle' : child.status === 'queued' ? 'Clock3' : child.status === 'cancelled' ? 'Pause' : 'CircleAlert'" :class="{ spinning: child.status === 'running' && !child.question }" :size="16" />
           <RouterLink :to="`/task/${child.id}`" :title="child.title">{{ child.title }}</RouterLink>
+          <button type="button" :aria-label="`在侧栏查看：${child.title}`" title="在侧栏查看完整对话" @click="emit('inspect',child)"><Icon name="PanelRightOpen" :size="14" /></button>
           <button v-if="!readOnly && activeSubtask(child)" type="button" :disabled="stopping.has(child.id)" :aria-label="`停止子任务：${child.title}`" @click="cancel(child)"><Icon :name="stopping.has(child.id) ? 'LoaderCircle' : 'Square'" :size="12" /></button>
         </div>
         <div v-if="child.permission_mode === 'plan'" class="subtask-status">只读</div>

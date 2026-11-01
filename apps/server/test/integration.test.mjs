@@ -527,6 +527,7 @@ test(
               "register_project_sources",
               "render_artifact",
               "run_code",
+              "run_skill",
               "search_file",
               "send_agent_message",
               "spawn_agents",

@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { ref, watch, onBeforeUnmount } from 'vue';
 import { post } from '@/lib/api';
-const props = defineProps<{ taskId: string; fileId?: string; revision?: string; followLatest?: boolean; active?: boolean }>();
+import {WorkspacePageBridge} from '@/lib/workspace-page-bridge';
+const props = defineProps<{ taskId: string; fileId?: string; revision?: string; followLatest?: boolean; active?: boolean; interactive?:boolean }>();
+const emit=defineEmits<{draft:[text:string]}>();
+let bridge=new WorkspacePageBridge();const pageDrafts=ref<{id:string;text:string}[]>([]);
+function pageLoaded(){bridge.close();bridge=new WorkspacePageBridge();pageDrafts.value=[];if(props.interactive)iframe.value?.contentWindow?.postMessage({type:'zelos-workspace-ready',version:1,nonce:bridge.nonce,actions:['draft']},'*');}
+function resolveDraft(id:string,accepted:boolean){const item=pageDrafts.value.find(item=>item.id===id);if(!item||!props.interactive||props.active===false)return;
+  if(accepted)emit('draft',item.text);const reply=bridge.complete(id,accepted);if(reply)iframe.value?.contentWindow?.postMessage(reply,'*');pageDrafts.value=pageDrafts.value.filter(item=>item.id!==id);}
 const iframe = ref<HTMLIFrameElement | null>(null), url = ref(''), busy = ref(false), error = ref(''), renewalError = ref(''), warning = ref(false);
 let generation = 0, projectRevision = '', expires = 0, savedState: any, disposed = false;
 let pendingCapture: { nonce: string; finish: (state?: any) => void } | undefined;
@@ -19,6 +25,7 @@ function capture() {
 }
 function message(event: MessageEvent) {
   if (event.source !== iframe.value?.contentWindow || !event.data) return;
+  if(props.interactive){const result=bridge.receive(event.data,true,props.active!==false);if(result){iframe.value?.contentWindow?.postMessage(result.reply,'*');if(result.draft)pageDrafts.value.push(result.draft);return;}}
   if (event.data.type === 'zelos-preview-state' && event.data.nonce === pendingCapture?.nonce) pendingCapture?.finish(event.data.state);
   if (event.data.type === 'zelos-preview-warning') warning.value = true;
   if (event.data.type === 'zelos-preview-ready') {
@@ -65,18 +72,20 @@ watch(() => [props.taskId, props.fileId, props.followLatest, props.followLatest 
   clearTimeout(refreshTimer);
   if (props.active !== false) refreshTimer = setTimeout(() => void refresh(), url.value ? 600 : 0);
 }, { immediate: true });
-onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); clearTimeout(refreshTimer); clearTimeout(renewal); clearTimeout(loading); pendingCapture?.finish(); window.removeEventListener('message', message); document.removeEventListener('visibilitychange', visibility); });
+onBeforeUnmount(() => { bridge.close();disposed = true; generation++; controller?.abort(); clearTimeout(refreshTimer); clearTimeout(renewal); clearTimeout(loading); pendingCapture?.finish(); window.removeEventListener('message', message); document.removeEventListener('visibilitychange', visibility); });
 </script>
 <template>
   <div class="project-preview" :aria-busy="busy">
     <div class="project-preview-status" role="status"><span>{{ busy ? (url ? '正在更新网站…' : '正在加载网站…') : followLatest === false ? '历史版本' : '项目预览' }}</span><span v-if="warning">部分资源未能加载</span><button type="button" @click="refresh(true)" :disabled="busy">刷新</button></div>
     <div v-if="error || renewalError" class="project-preview-error" role="alert">{{ error || renewalError }} <button @click="refresh(true)">重试</button></div>
-    <iframe v-if="url" ref="iframe" :src="url" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="网站项目预览" />
+    <div v-for="draft in pageDrafts" :key="draft.id" class="project-preview-draft"><p>{{draft.text}}</p><button @click="resolveDraft(draft.id,true)">添加到输入框</button><button @click="resolveDraft(draft.id,false)">忽略</button></div>
+    <iframe v-if="url" ref="iframe" :src="url" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="网站项目预览" @load="pageLoaded" />
     <div v-else-if="busy" class="project-preview-loading">正在准备网页和配套资源…</div>
   </div>
 </template>
 <style scoped>
 .project-preview { display: flex; flex: 1; flex-direction: column; min-height: 0; height: 100%; }
+.project-preview-draft{padding:10px 12px;border-bottom:1px solid var(--wb-line);font-size:12px;max-height:160px;overflow:auto}.project-preview-draft p{white-space:pre-wrap}.project-preview-draft button{margin-right:16px;text-decoration:underline}
 .project-preview iframe { flex: 1; width: 100%; min-height: 280px; border: 0; background: white; }
 .project-preview-status { display: flex; align-items: center; gap: 12px; padding: 7px 12px; font-size: 11px; color: var(--wb-tertiary); border-bottom: 1px solid var(--wb-line); }
 .project-preview-status button { margin-left: auto; }

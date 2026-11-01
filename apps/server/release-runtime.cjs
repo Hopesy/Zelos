@@ -28,7 +28,7 @@ function loadRelease(directory, expectedVersion) {
 function releaseImage(manifest, override) {
   validateRelease(manifest);
   // The old default may be left in a user's environment by a development build.
-  if (!override || override === 'zelos-runtime:0.1.0') return manifest.images.runtime;
+  if (!override || ['zelos-app:0.1.0', 'zelos-runtime:0.1.0'].includes(override)) return manifest.images.runtime;
   if (!digestPattern.test(override)) throw Error('发布执行镜像必须使用不可变摘要');
   return override;
 }

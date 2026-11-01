@@ -17,7 +17,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import * as guarded from '../dist/guarded-fs.mjs';
 import { CloudFileTools } from '../dist/cloud-file-tools.js';
 import { readWorkspaceResources } from '../dist/workspace-resource-reader.js';
+import { compileWorkspaceResources } from '../dist/workspace-resources.js';
 import { workspacePath } from '../dist/workspace.js';
+const core = process.env.ZELOS_IMAGE_PROFILE === 'core';
+const codeRequest = (python, javascript) => ({ kind: 'code', language: core ? 'javascript' : 'python', code: core ? javascript : python });
 
 test('all execution roles work in an application container without a Docker socket', { timeout: 180000 }, async t => {
   assert.equal(process.env.DATA_DIR, '/qa'); assert.equal(process.env.ZELOS_SANDBOX_BROKER_MODE, 'all');
@@ -31,13 +34,24 @@ test('all execution roles work in an application container without a Docker sock
   try {
     await t.test('transient compatibility and service capability detection', async () => {
       assert.equal((await sandbox.status('workspace')).available, true);
-      assert.equal((await sandbox.run({ kind: 'code', language: 'python', code: "print('隔离服务')" })).result.exitCode, 0);
+      assert.equal((await sandbox.run(codeRequest("print('隔离服务')", "console.log('隔离服务')"))).result.exitCode, 0);
+      if (!core) {
+        process.env.ZELOS_TEST_ALLOW_LOOPBACK = 'true';
+        const web = createServer((_req, res) => { res.setHeader('content-type', 'text/html'); res.end('<title>transient browser</title><h1>Browser thread budget</h1>'); });
+        web.listen(0, '127.0.0.1'); await once(web, 'listening');
+        try {
+          const output = await sandbox.run({ kind: 'browser', url: `http://127.0.0.1:${web.address().port}` });
+          assert.equal(output.result.title, 'transient browser');
+          assert.match(output.result.text, /Browser thread budget/);
+          assert.ok(output.files.some(file => file.name === 'browser.png'));
+        } finally { await new Promise(resolve => web.close(resolve)); delete process.env.ZELOS_TEST_ALLOW_LOOPBACK; }
+      }
     });
     await t.test('persistent workspace writes, read-only input, isolation and sequential reuse', async () => {
-      const result = await workspaces.run(task, { kind: 'code', language: 'python', code: "import os, pathlib\nassert os.getuid()==1000\nassert 'AGENT_API_KEY' not in os.environ\nassert not pathlib.Path('/var/run/docker.sock').exists()\nassert not pathlib.Path('/qa').exists()\ntry:\n pathlib.Path('/work/input/blocked').write_text('no')\n raise RuntimeError('input writable')\nexcept OSError: pass\npathlib.Path('/work/result.txt').write_text('多轮持久成果')\nprint('saved')" });
+      const result = await workspaces.run(task, codeRequest("import os, pathlib\nassert os.getuid()==1000\nassert 'AGENT_API_KEY' not in os.environ\nassert not pathlib.Path('/var/run/docker.sock').exists()\nassert not pathlib.Path('/qa').exists()\ntry:\n pathlib.Path('/work/input/blocked').write_text('no')\n raise RuntimeError('input writable')\nexcept OSError: pass\npathlib.Path('/work/result.txt').write_text('多轮持久成果')\nprint('saved')", "const fs=require('fs'),assert=require('assert/strict'); assert.equal(process.getuid(),1000);assert.ok(!('AGENT_API_KEY' in process.env));assert.ok(!fs.existsSync('/var/run/docker.sock'));assert.ok(!fs.existsSync('/qa'));assert.throws(()=>fs.writeFileSync('/work/input/blocked','no'));fs.writeFileSync('/work/result.txt','多轮持久成果');console.log('saved')"));
       assert.equal(result.result.exitCode, 0);
       assert.equal(await readFile(join(root, 'result.txt'), 'utf8'), '多轮持久成果');
-      const next = await workspaces.run(task, { kind: 'code', language: 'python', code: "from pathlib import Path\nassert Path('result.txt').read_text()=='多轮持久成果'\nprint('reused')" });
+      const next = await workspaces.run(task, codeRequest("from pathlib import Path\nassert Path('result.txt').read_text()=='多轮持久成果'\nprint('reused')", "require('assert/strict').equal(require('fs').readFileSync('result.txt','utf8'),'多轮持久成果');console.log('reused')"));
       assert.equal(next.result.exitCode, 0);
       const info = (await executionRequest({ action: 'inspect', name: workspaces.identity(task) }))[0];
       assert.equal(info.HostConfig.NetworkMode, 'none'); assert.equal(info.Config.User, '1000:1000');
@@ -45,14 +59,16 @@ test('all execution roles work in an application container without a Docker sock
     });
     await t.test('preview survives normal command completion and freeze resumes correctly', async () => {
       await writeFile(join(root, 'index.html'), '<h1>managed preview</h1>');
-      await workspaces.startPreview(task, 'python3 -m http.server 8123', 8123);
+      await writeFile(join(root, 'preview.cjs'), "require('http').createServer((q,s)=>s.end(require('fs').readFileSync('/work/index.html'))).listen(8123,'0.0.0.0')");
+      await workspaces.startPreview(task, 'node preview.cjs', 8123);
       const preview = await workspaces.preview(task, '/');
       assert.match(Buffer.from(preview.body, 'base64').toString(), /managed preview/);
       assert.equal(await workspaces.withFrozenFiles(task, () => readFile(join(root, 'result.txt'), 'utf8')), '多轮持久成果');
     });
     await t.test('service rejects arbitrary images, Docker flags, cross-owner mounts and host exec', async () => {
       const spec = { role: 'workspace', name: 'zelos-probe-' + randomUUID(), labels: ['zelos.workspace=aaaaaaaaaaaa'], mounts: [{ path: `workspaces/${owner}/${task.id}`, target: '/work', readOnly: false }, { path: `workspaces/${owner}/${task.id}/input`, target: '/work/input', readOnly: true }] };
-      for (const extra of [{ image: 'evil' }, { privileged: true }, { env: { KEY: 'secret' } }]) await assert.rejects(executionRequest({ action: 'create', spec: { ...spec, ...extra } }), /Invalid/);
+      await assert.rejects(executionRequest({ action: 'create', spec: { ...spec, image: 'evil' } }), /Unexpected runtime image/);
+      for (const extra of [{ privileged: true }, { env: { KEY: 'secret' } }]) await assert.rejects(executionRequest({ action: 'create', spec: { ...spec, ...extra } }), /Invalid/);
       await assert.rejects(executionRequest({ action: 'create', spec: { ...spec, mounts: [spec.mounts[0], { ...spec.mounts[1], path: `workspaces/${randomUUID()}/${task.id}/input` }] } }), /Cross-account/);
       await assert.rejects(executionRequest({ action: 'exec', name: workspaces.identity(task), command: ['sh', '-c', 'id'] }), /Arbitrary/);
       await assert.rejects(executionRequest({ action: 'inspect', name: 'zelos-app' }), /not available/);
@@ -87,7 +103,7 @@ test('all execution roles work in an application container without a Docker sock
       assert.ok((await guarded.readdir(join(root, 'nested-list'), { recursive: true })).includes('child/file.txt'));
       await guarded.rmdir(join(root, 'nested-list'), { recursive: true });
     });
-    await t.test('mounting a child freezes ancestor writers until Docker pins the verified directories', async () => {
+    await t.test('mounting a child freezes ancestor writers until Docker pins the verified directories', { skip: core ? 'Python race fixture runs in the full tools check' : false }, async () => {
       const id = randomUUID(), foreignOwner = randomUUID(), foreignTask = randomUUID(), childRoot = join(root, '.zelos-tasks', id);
       await mkdir(join(childRoot, 'input'), { recursive: true }); await writeFile(join(childRoot, 'proof.txt'), 'SAFE_MOUNT');
       const foreign = join(dataDir, 'workspaces', foreignOwner, foreignTask);
@@ -149,11 +165,12 @@ test('all execution roles work in an application container without a Docker sock
       assert.equal(await readFile(join(root, 'pi-proof.txt'), 'utf8'), 'beta token\n');
       await guarded.writeFile(join(root, 'AGENTS.md'), 'Managed project instructions');
       const resources = await readWorkspaceResources(path => workspacePath(root, path));
-      assert.ok(resources.agents.some(file => file.content.includes('Managed project instructions')));
+      assert.equal(resources.version, 5);
+      assert.ok(compileWorkspaceResources(resources, 'cloud').agentsFiles.some(file => file.content.includes('Managed project instructions')));
     });
-    await t.test('official MCP transport runs the PDF server in the isolated runtime', async () => {
+    await t.test('official MCP transport runs in the isolated runtime with scoped credentials', async () => {
       const input = { connection: { transport: 'stdio', command: 'zelos-document-mcp', args: ['pdf'], env: {} }, operation: { action: 'scan' }, cwd: root, stateDir: '/qa/test-state', cloud: true, timeoutMs: 30000, sessionKey: 'managed-pdf', container: { image: process.env.SANDBOX_IMAGE, mounts: [await workspaces.mount(root), await workspaces.mount(join(root, 'input'), '/work/input', true)], cwd: '/work', namespace: 'aaaaaaaaaaaa' } };
-      const catalog = await mcp.request(input); assert.ok(catalog.tools.some(tool => tool.name === 'inspect'));
+      if (!core) { const catalog = await mcp.request(input); assert.ok(catalog.tools.some(tool => tool.name === 'inspect')); }
       const fixture = join(root, 'input', 'mcp-probe.mjs');
       await writeFile(fixture, `import{createInterface}from'node:readline';const send=(id,result)=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',id,result})+'\\n');createInterface({input:process.stdin}).on('line',line=>{const q=JSON.parse(line);if(q.id===undefined)return;if(q.method==='initialize')send(q.id,{protocolVersion:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'probe',version:'1'}});else if(q.method==='tools/list')send(q.id,{tools:[{name:'inspect',inputSchema:{type:'object',properties:{}}}]});else send(q.id,{content:[{type:'text',text:JSON.stringify({modelKey:!!process.env.AGENT_API_KEY,brokerKey:!!process.env.ZELOS_SANDBOX_BROKER_TOKEN,uid:process.getuid(),cwd:process.cwd()})}]});});`);
       const probe = await mcp.request({ ...input, sessionKey: 'managed-credentials', connection: { transport: 'stdio', command: 'node', args: ['/work/input/mcp-probe.mjs'], env: {} }, operation: { action: 'call', tool: 'inspect', args: {} } });
@@ -175,7 +192,7 @@ test('all execution roles work in an application container without a Docker sock
       assert.ok(result); assert.ok((await guarded.readFile(join(dataDir, 'plugins', owner, '_account', id, revision, 'settings.json'), 'utf8')).includes('local'));
       await plugin.close(); plugin = undefined;
     });
-    await t.test('real browser uses the existing authorized network broker and preserves profile', async () => {
+    await t.test('real browser uses the existing authorized network broker and preserves profile', { skip: core ? 'Chromium is included in the optional full tools image' : false }, async () => {
       process.env.ZELOS_TEST_ALLOW_LOOPBACK = 'true';
       const web = createServer((_req, res) => { res.setHeader('content-type', 'text/html'); res.end('<title>managed browser</title><h1>browser evidence</h1>'); });
       web.listen(0, '127.0.0.1'); await once(web, 'listening');
@@ -190,15 +207,15 @@ test('all execution roles work in an application container without a Docker sock
       } finally { web.closeAllConnections(); await new Promise(done => web.close(done)); }
     });
     await t.test('explicit cancellation removes compute while preserving files', async () => {
-      await assert.rejects(workspaces.run(task, { kind: 'code', language: 'python', code: 'import time; time.sleep(120)' }, AbortSignal.timeout(800)), /停止/);
+      await assert.rejects(workspaces.run(task, { kind: 'code', language: 'javascript', code: 'setTimeout(()=>{},120000)' }, AbortSignal.timeout(800)), /停止/);
       assert.equal((await workspaces.status(task)).running, false);
       assert.equal(await readFile(join(root, 'result.txt'), 'utf8'), '多轮持久成果');
-      assert.equal((await workspaces.run(task, { kind: 'code', language: 'python', code: "print('recovered')" })).result.exitCode, 0);
+      assert.equal((await workspaces.run(task, { kind: 'code', language: 'javascript', code: "console.log('recovered')" })).result.exitCode, 0);
     });
     await t.test('parallel tasks retain separate workspaces and independent results', async () => {
       const tasks = [0, 1].map(() => ({ owner_id: owner, id: randomUUID() }));
       try {
-        const results = await Promise.all(tasks.map((task, index) => workspaces.run(task, { kind: 'code', language: 'python', code: `import pathlib,time\npathlib.Path('parallel.txt').write_text('${index}')\ntime.sleep(0.3)` })));
+        const results = await Promise.all(tasks.map((task, index) => workspaces.run(task, { kind: 'code', language: 'javascript', code: `require('fs').writeFileSync('parallel.txt','${index}');setTimeout(()=>{},300)` })));
         assert.ok(results.every(value => value.result.exitCode === 0));
         for (let i = 0; i < tasks.length; i++) assert.equal(await guarded.readFile(join(dataDir, 'workspaces', owner, tasks[i].id, 'parallel.txt'), 'utf8'), String(i));
       } finally { await Promise.all(tasks.map(task => workspaces.stopTask(task))); }

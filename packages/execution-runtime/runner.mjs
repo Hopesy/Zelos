@@ -171,6 +171,9 @@ async function browse(config) {
   }
 }
 async function run(config) {
+  if (process.env.ZELOS_IMAGE_PROFILE === 'core' &&
+      (['convert', 'review', 'browser'].includes(config.kind) || config.kind === 'code' && config.language === 'python'))
+    throw Error('当前为核心执行环境。Python、文档转换和浏览器工具请配置外部服务或使用 full 执行镜像。');
   if(config.env!==undefined){
     if(!config.env||typeof config.env!=='object'||Array.isArray(config.env)||Object.keys(config.env).length>128||JSON.stringify(config.env).length>32768||Object.entries(config.env).some(([key,value])=>!/^[_a-zA-Z][_a-zA-Z0-9]*$/.test(key)||typeof value!=='string'||value.includes('\0')))throw Error('Invalid session environment');
     sessionEnv={...config.env};

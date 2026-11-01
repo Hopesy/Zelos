@@ -1,3 +1,4 @@
+import { storage } from '../storage.js';
 import { createRequire } from 'node:module';
 import { readFile, access } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -27,7 +28,7 @@ export async function readDesktopConfiguration(runtime: ReturnType<typeof loadSh
   const local = localModels.read(runtime.home);
   if (local) return sharedModelSchema.parse({ ...local, ownerId: local.ownerId || randomUUID() });
   // Existing .env installations also run directly, without an account service.
-  if (process.env.AGENT_MODEL && process.env.AGENT_API_KEY && !await access(join(runtime.home, 'runtime', 'desktop-session.json')).then(() => true, () => false)) return undefined;
+  if (process.env.AGENT_MODEL && process.env.AGENT_API_KEY && !await access(storage.localPath(runtime.home,'desktopSession')).then(() => true, () => false)) return undefined;
   return importDesktopConfiguration(runtime);
 }
 
@@ -37,7 +38,7 @@ export async function importDesktopConfiguration(runtime: ReturnType<typeof load
   let session;
   try {
     session = z.object({ version: z.literal(1), origin: z.url(), ownerId: z.uuid(), token: z.string().min(1), expiresAt: z.number().optional() })
-      .parse(JSON.parse(await readFile(join(runtime.home, 'runtime', 'desktop-session.json'), 'utf8')));
+      .parse(JSON.parse(await readFile(storage.localPath(runtime.home,'desktopSession'), 'utf8')));
   } catch (error: any) {
     if (error.code === 'ENOENT' && !configuredOrigin) return undefined;
     throw Error('请在 Zelos 桌面版登录并连接本机执行器，或通过 zelos configure / login 使用同一服务配置');

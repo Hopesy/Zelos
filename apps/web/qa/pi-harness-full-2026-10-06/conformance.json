@@ -1,5 +1,5 @@
 {
-  "basis": "1.3.0",
+  "basis": "1.4.0",
   "native": {
     "modelMethods": {
       "getAvailable": true,

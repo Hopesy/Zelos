@@ -1,5 +1,7 @@
 # Sandbox：执行环境、隔离与部署
 
+服务和工具容器统一使用 `zelos-app`，通过入口与运行权限区分角色。默认采用 `core`：提供 Node.js、Bash、Git 和文件搜索。本文涉及的内置 Python、CAD、PDF、Office 和浏览器工具通过显式 `full` 环境提供，或由项目接入外部服务。构建和验证见 [镜像配置](container-profiles.md)。
+
 更新：2026-10-14。本文是沙箱相关内容的独立副本，汇集现有运行和部署说明；新增本文不修改其他文档。当前运行说明见 [operations.md](operations.md)，部署命令源见 [deploy/README.md](../deploy/README.md)。
 
 ## 1. 沙箱负责什么
@@ -54,7 +56,7 @@ MCP、浏览器和扩展使用各自执行入口及运行时策略。资源容�
 
 部署步骤：
 
-1. 准备固定摘要的应用/runtime 镜像、数据库、域名与受限环境文件；保留 `ENCRYPTION_KEY`。
+1. 准备固定摘要的统一 Zelos 镜像、数据库、域名与受限环境文件；保留 `ENCRYPTION_KEY`。
 2. 设置独立 `ZELOS_SANDBOX_BROKER_TOKEN`，核对 `ZELOS_EXECUTION_DATA_VOLUME` 的真实卷名。全新环境可创建新卷；已有部署不能用空卷替代业务卷。
 3. 使用 `cloud-preflight --isolated --host` 检查实际合并配置和主机。检查应用无 Docker socket、IPC 只读、无额外补充组，以及 broker 的运行时、数据卷和能力。
 4. 如果迁移已有部署，先停止派发，等待任务结束，停止 app 及旧任务、插件、MCP、浏览器容器，保留备份。
@@ -109,4 +111,4 @@ docker compose --project-directory . --env-file /secure/zelos/cloud.env up -d ap
 | [managed-execution.mjs](../apps/server/src/managed-execution.mjs) | 完整模式执行管理 |
 | [deploy/compose.cloud.isolated.yml](../deploy/compose.cloud.isolated.yml) | 应用与执行服务的隔离部署 |
 | [cloud-preflight.mjs](../scripts/cloud-preflight.mjs) | 配置与主机预检 |
-| [packages/execution-runtime/Dockerfile](../packages/execution-runtime/Dockerfile) | runtime 依赖和镜像构建 |
+| [deploy/Dockerfile](../deploy/Dockerfile) | 统一服务/执行镜像构建；runtime 源码仍位于 packages/execution-runtime |

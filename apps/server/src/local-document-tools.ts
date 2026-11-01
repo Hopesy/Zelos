@@ -59,7 +59,7 @@ export const localDocumentTools = [
   },
 ];
 
-export const localToolNames = new Set(["read", "write", "edit", "ls", "find", "grep", "bash", "powershell", "publish_file", ...localDocumentTools.map(tool => tool.name), ...localPreviewTools.map(tool => tool.name)]);
+export const localToolNames = new Set(["read", "write", "edit", "ls", "find", "grep", "bash", "powershell", "publish_file", "browser", ...localDocumentTools.map(tool => tool.name), ...localPreviewTools.map(tool => tool.name)]);
 export const localDocumentFormats: Record<string, "docx" | "xlsx" | "pptx" | "pdf"> = {
   create_document: "docx", create_spreadsheet: "xlsx", create_presentation: "pptx", create_pdf: "pdf",
 };

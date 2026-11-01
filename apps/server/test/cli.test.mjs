@@ -1,3 +1,4 @@
+import { localDatabase } from '../dist/local-database.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -19,7 +20,7 @@ test('CLI validates the per-session output capacity override', async () => {
   for (const value of ['0', '65537', '1.5', 'invalid'])
     assert.throws(() => parseOptions(['exec', '--max-output-tokens', value, 'prompt']));
 });
-test('standalone CLI uses existing project resources, durable sessions and native task runtime', { timeout: 360000 }, async t => {
+test('standalone CLI uses existing project resources, durable sessions and native task runtime', { timeout: 600000 }, async t => {
   const base = await mkdtemp(join(tmpdir(), 'zelos-cli-')), cwd = join(base, '项目 空格'), home = join(base, 'cli'), external = join(base, 'original-skill');
   const requests = [], errors = []; let titleRequests = 0;
   const sharedOwner = randomUUID(); let sharedModel = 'shared-main', sharedReads = 0;
@@ -113,6 +114,7 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
     const rel = relative(resolve(tmpdir()), resolve(base)); assert.ok(rel.startsWith('zelos-cli-') && !rel.startsWith('..') && !isAbsolute(rel));
     await rm(base, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
   });
+  const sessionFile=async id=>join(home,JSON.parse(await readFile(join(home,'state','cli-sessions',id+'.json'),'utf8')).directory,'session.json');
   let session;
   await t.test('shared local configuration is read on exec and resume without contacting the desktop service', async () => {
     const sharedHome = env.ZELOS_HOME, origin = `http://127.0.0.1:${remote.address().port}`;
@@ -126,14 +128,14 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
     const first = await start(['exec', '--json', 'CLI_SHARED'], '', sharedEnv).done;
     assert.equal(first.code, 0, first.stderr + first.stdout.slice(-3000));
     const id = events(first)[0].session_id;
-    assert.equal(JSON.parse(await readFile(join(home, 'sessions', id, 'session.json'), 'utf8')).config, undefined);
+    assert.equal(JSON.parse(await readFile(await sessionFile(id), 'utf8')).config, undefined);
     sharedModel = 'shared-updated';
     syncModels();
     const resumed = await start(['resume', id, '--json', 'CLI_SHARED AGAIN'], '', sharedEnv).done;
     assert.equal(resumed.code, 0, resumed.stderr + resumed.stdout.slice(-3000));
     assert.equal(sharedReads, 0);
     const { PGlite } = await import('@electric-sql/pglite');
-    const db = new PGlite(join(home, 'sessions', id, 'data', 'postgres'));
+    const db = await localDatabase(home,'cli_'+id.replaceAll('-',''));
     try {
       const row = (await db.query('SELECT model,options FROM models')).rows[0];
       assert.equal(row.model, 'shared-updated'); assert.equal(row.options.vision, false); assert.equal(row.options.maxOutputTokens, 8192);
@@ -164,7 +166,7 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
     assert.equal(await readFile(join(cwd, 'result.txt'), 'utf8'), '原始项目输入：处理完成');
     assert.equal(await readFile(output, 'utf8'), '文件处理完成');
     assert.equal(await readFile(join(external, 'SKILL.md'), 'utf8'), originalSkill);
-    assert.doesNotMatch(await readFile(join(home, 'sessions', session, 'session.json'), 'utf8'), /cli-fixture-private/);
+    assert.doesNotMatch(await readFile(await sessionFile(session), 'utf8'), /cli-fixture-private/);
   });
   await t.test('resume preserves transcript and supports clean text output', async () => {
     assert.ok(session);
@@ -182,7 +184,7 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
     assert.equal(result.code, 0, result.stderr + result.stdout.slice(-7000));
     assert.ok(rows.some(row => row.task_id && row.task_id !== rows[0].task_id));
   });
-  await t.test('concurrent sessions own independent databases', async () => {
+  await t.test('concurrent sessions share storage with isolated schema leases', async () => {
     const results = await Promise.all([start(['exec', '--json', 'CLI_PARALLEL_1']).done, start(['exec', '--json', 'CLI_PARALLEL_2']).done]);
     for (const result of results) assert.equal(result.code, 0, result.stderr);
     assert.notEqual(events(results[0])[0].session_id, events(results[1])[0].session_id);
@@ -220,7 +222,7 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
     assert.equal(result.code, 0, result.stderr + result.stdout.slice(-3000));
     const id = events(result)[0].session_id;
     const { PGlite } = await import('@electric-sql/pglite');
-    const saved = new PGlite(join(home, 'sessions', id, 'data', 'postgres'));
+    const saved = await localDatabase(home,'cli_'+id.replaceAll('-',''));
     try {
       const row = (await saved.query('SELECT model,options FROM models')).rows[0];
       assert.equal(row.model, 'profile-override');

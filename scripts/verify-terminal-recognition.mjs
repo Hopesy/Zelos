@@ -45,7 +45,7 @@ const home = await mkdtemp(join(tmpdir(), 'zelos-terminal-'));
 const runDir = join(reportDir, `${mode}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
 await mkdir(runDir);
 Object.assign(process.env, { ZELOS_HOME: home, DATA_DIR: join(home, 'data'), DATABASE_URL: '', NODE_ENV: 'test',
-  ALLOW_REGISTRATION: 'true', PI_OFFLINE: '1', AGENT_CONCURRENCY: '2', SANDBOX_IMAGE: arg('runtime-image') || 'zelos-runtime:0.1.0',
+  ALLOW_REGISTRATION: 'true', PI_OFFLINE: '1', AGENT_CONCURRENCY: '2', SANDBOX_IMAGE: arg('runtime-image') || 'zelos-app:0.1.0',
   AGENT_MODEL: model.model, AGENT_PROVIDER: model.provider, AGENT_BASE_URL: model.baseUrl, AGENT_API_KEY: model.apiKey,
   AGENT_HEADERS_JSON: JSON.stringify(model.headers || {}) });
 delete process.env.ENCRYPTION_KEY;

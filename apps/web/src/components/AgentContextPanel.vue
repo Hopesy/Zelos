@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { api, post } from '@/lib/api';
 import { useZelos } from '@/stores/zelos';
 import ContextUsageRing from './ContextUsageRing.vue';
+import ModelRequestMetrics,{type ModelRequestMetric} from './ModelRequestMetrics.vue';
 import AgentRecoveryNotice from './AgentRecoveryNotice.vue';
 import type { RecoveryState } from '@/lib/agent-recovery';
 import { compactTokens, usageRows, type ContextUsage } from '@/lib/context-usage';
@@ -12,7 +13,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/compon
 type Context = ContextUsage;
 type Operation = { id: string; kind?: 'tree'; summarize?: boolean; status: string; error?: string; model?: string; startedAt?: string; finishedAt?: string; result?: Summary; recovery?: RecoveryState };
 type Summary = { entryId?: string; timestamp?: string; summary?: string; summaryTruncated?: boolean; tokensBefore?: number; estimatedTokensAfter?: number; reason?: string; success?: boolean; aborted?: boolean; error?: string; usage?: {input:number;output:number;cacheRead:number;cacheWrite:number} };
-type View = { busy: boolean; executing?: boolean; canCompact: boolean; reason: string; version: string | null; context: Context | null; operation: Operation | null; history: Summary[]; model: {name:string;provider:string;contextWindow:number};runtime?:{state:string;resident:boolean;cache?:{mode:string;state:string;reasonText?:string;nextWarmAt?:number;extensionOverride?:boolean;statisticsError?:string;waste?:{missedTokens:number;missedCost:number;missCount:number};decision?:{warmCost:number;missCost:number;continuationProbability:number;expectedSavings:number;economicsAvailable:boolean}}} };
+type View = { requests?:ModelRequestMetric[];compactionSettings?:{enabled:boolean;reserveTokens:number;keepRecentTokens:number}; busy: boolean; executing?: boolean; canCompact: boolean; reason: string; version: string | null; context: Context | null; operation: Operation | null; history: Summary[]; model: {name:string;provider:string;contextWindow:number};runtime?:{compaction?:{enabled:boolean;reserveTokens:number;keepRecentTokens:number};state:string;resident:boolean;cache?:{mode:string;state:string;reasonText?:string;nextWarmAt?:number;extensionOverride?:boolean;statisticsError?:string;waste?:{missedTokens:number;missedCost:number;missCount:number};decision?:{warmCost:number;missCost:number;continuationProbability:number;expectedSavings:number;economicsAvailable:boolean}}} };
 const props = defineProps<{taskId:string; operation?:Operation; context?:Context; refreshKey?:string | number; readOnly?:boolean}>();
 const emit = defineEmits<{busy:[value:boolean]; changed:[]}>();
 const zelos = useZelos(), open = ref(false), value = ref<View>(), loading = ref(false), sending = ref(false), cancelling = ref(false), error = ref('');
@@ -152,6 +153,7 @@ defineExpose({ compact: async (instructions = '') => {
        <p v-if="cache.waste?.missCount">本会话 {{cache.waste.missCount}} 次显著未命中，{{compactNumber(cache.waste.missedTokens)}} 个提示 token 被重新计费<template v-if="cache.waste.missedCost>0">，额外费用约 {{money(cache.waste.missedCost)}}</template>。</p>
        <p v-if="cache.statisticsError">{{cache.statisticsError}}</p>
       </details>
+      <ModelRequestMetrics :requests="value?.requests||[]" :compaction="value?.compactionSettings||value?.runtime?.compaction" />
     </PopoverContent>
   </Popover>
 </template>

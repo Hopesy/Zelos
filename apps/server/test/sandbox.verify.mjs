@@ -24,7 +24,7 @@ test(
           const output = await sandbox.run({
             kind: "code",
             language: "python",
-            code: `import os,socket,json\nassert os.getuid() == 1000\nassert not os.path.exists('/app/server')\ntry:\n open('/outside.txt','w').write('no')\n raise Exception('root writable')\nexcept OSError: pass\ns=socket.socket();s.settimeout(1)\ntry:\n s.connect(('1.1.1.1',443))\n raise Exception('network allowed')\nexcept OSError: pass\nopen('/work/evidence.txt','w').write('42')\nprint('ISOLATED',6*7)`,
+            code: `import os,socket,json\nassert os.getuid() == 1000\nassert not os.listdir('/app/data')\nassert 'DATABASE_URL' not in os.environ\nassert 'AGENT_API_KEY' not in os.environ\ntry:\n open('/outside.txt','w').write('no')\n raise Exception('root writable')\nexcept OSError: pass\ns=socket.socket();s.settimeout(1)\ntry:\n s.connect(('1.1.1.1',443))\n raise Exception('network allowed')\nexcept OSError: pass\nopen('/work/evidence.txt','w').write('42')\nprint('ISOLATED',6*7)`,
           });
           assert.equal(output.result.exitCode, 0, JSON.stringify(output));
           assert.match(output.result.stdout, /ISOLATED 42/);

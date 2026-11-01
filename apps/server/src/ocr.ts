@@ -6,15 +6,20 @@ import {
 import { Worker } from "node:worker_threads";
 import { lstat } from "./guarded-fs.mjs";
 import type { DocumentContent } from "./documents.js";
+import { requireDocumentTools } from './image-profile.js';
+import {prepareBuiltinCapability} from './builtin-capabilities.mjs';
 @Injectable()
 export class OcrService {
   private workers = new Set<Worker>();
+  private preparations = new Set<AbortController>();
   async read(
     path: string,
     name: string,
     language = "chi_sim",
     signal?: AbortSignal,
+    preparedRuntime?: string | null,
   ): Promise<DocumentContent> {
+    requireDocumentTools();
     if (!/\.(pdf|png|jpe?g)$/i.test(name))
       throw new BadRequestException("OCR 支持 PDF、PNG、JPEG");
     const stat = await lstat(path);
@@ -22,12 +27,17 @@ export class OcrService {
       throw new BadRequestException("OCR 文件无效或超过 20 MB");
     if (!["chi_sim", "eng"].includes(language))
       throw new BadRequestException("请选择简体中文或英文识别");
-    if (this.workers.size >= 1)
+    if (this.workers.size + this.preparations.size >= 1)
       throw new ServiceUnavailableException("已有 OCR 任务运行，请稍后重试");
     signal?.throwIfAborted();
+    const preparing=new AbortController();this.preparations.add(preparing);
+    let runtime;
+    try { runtime=preparedRuntime===undefined ? await prepareBuiltinCapability('ocr',{signal:signal?AbortSignal.any([signal,preparing.signal]):preparing.signal}) : preparedRuntime; }
+    finally {this.preparations.delete(preparing);}
+    signal?.throwIfAborted();preparing.signal.throwIfAborted();
     return new Promise((resolve, reject) => {
       const worker = new Worker(new URL("./ocr-worker.mjs", import.meta.url), {
-        workerData: { path, name, language },
+        workerData: { path, name, language, runtime },
         execArgv: [],
         resourceLimits: {
           maxOldGenerationSizeMb: 256,
@@ -67,6 +77,7 @@ export class OcrService {
     });
   }
   async onApplicationShutdown() {
+    for(const controller of this.preparations)controller.abort();
     await Promise.all([...this.workers].map((worker) => worker.terminate()));
   }
 }

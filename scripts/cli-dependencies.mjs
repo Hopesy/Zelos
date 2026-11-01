@@ -4,11 +4,11 @@ import { dirname, join, relative, resolve } from 'node:path';
 // Runtime dependencies of the shared task engine, generic executor and MCP client.
 // Business parsers/renderers and MCP servers belong to the calling project.
 export const cliDependencies = [
-  '@earendil-works/pi-coding-agent', '@earendil-works/pi-codemode', '@earendil-works/pi-mcp',
+  '@earendil-works/pi-ai', '@earendil-works/pi-coding-agent', '@earendil-works/pi-codemode', '@earendil-works/pi-mcp',
   '@electric-sql/pglite', '@nestjs/common', '@nestjs/core', '@napi-rs/canvas',
   'ajv', 'cron-parser', 'dotenv', 'fast-xml-parser', 'ignore', 'image-size', 'ipaddr.js',
-  'jiti', 'jszip', 'minimatch', 'pg', 'pi-code', 'proper-lockfile', 'reflect-metadata',
-  'rxjs', 'smol-toml', 'typebox', 'undici', 'ws', 'yauzl', 'zod',
+  'jiti', 'jszip', 'minimatch', 'pg', 'pgsql-ast-parser', 'pi-code', 'proper-lockfile', 'reflect-metadata',
+  'rxjs', 'smol-toml', 'typebox', 'undici', 'ws', 'yauzl', 'zod', 'https-proxy-agent', 'socks-proxy-agent',
 ];
 
 export const excludedCliPackages = [
@@ -62,7 +62,10 @@ export async function copyInstalledDependencies(source, target, dependencies, ex
     records.push({ name: pkg.name, version: pkg.version, path: path.replaceAll('\\', '/') });
     for (const dependency of Object.keys(pkg.dependencies || {})) await copy(dependency, directory, destination, dependency in (pkg.optionalDependencies || {}));
     for (const dependency of Object.keys(pkg.optionalDependencies || {})) await copy(dependency, directory, destination, true);
-    for (const dependency of Object.keys(pkg.peerDependencies || {})) await copy(dependency, directory, destination, true);
+    for (const dependency of Object.keys(pkg.peerDependencies || {})) {
+      if (excluded.includes(dependency) && pkg.peerDependenciesMeta?.[dependency]?.optional) continue;
+      await copy(dependency, directory, destination, true);
+    }
   }
   source = resolve(source);
   target = resolve(target);

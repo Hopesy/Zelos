@@ -280,7 +280,7 @@ test('project coordination contracts: messages, A2A questions, retries, cancella
     assert.equal((await tasks.agentMessages(owner,parent.id,{unresolvedOnly:true})).messages[0].injected,false,'committed outbox is not a native receipt');
     let manager=SessionManager.create(directory,join(directory,randomUUID()));
     manager.appendMessage({role:'user',content:'Start project',timestamp:1});
-    const native=()=>({get sessionFile(){return manager.getSessionFile();},get sessionManager(){return manager;},isIdle:true,isStreaming:false,clearQueue(){},
+    const native=()=>({_pendingNextTurnMessages:[],get sessionFile(){return manager.getSessionFile();},get sessionManager(){return manager;},isIdle:true,isStreaming:false,clearQueue(){},
       sendCustomMessage:async value=>{manager.appendCustomMessageEntry(value.customType,value.content,value.display,value.details);}});
     let failAck=true;
     const broken=new Proxy(db,{get(target,key){if(key==='query')return async(sql,values)=>{if(failAck&&sql.includes("'input_delivered'")){failAck=false;throw Error('crash after native append');}return target.query(sql,values);};const value=target[key];return typeof value==='function'?value.bind(target):value;}});
@@ -303,7 +303,7 @@ test('project coordination contracts: messages, A2A questions, retries, cancella
     await state(parent.id,'running');await state(child.id,'waiting',{phase:'coordinating'});
     const answer=await coordination.send(owner,parent.id,'answer-after-compaction',{to:child.id,kind:'answer',requestId:question.messageId,content:'Use X1'});
     const childManager=SessionManager.create(directory,join(directory,randomUUID()));childManager.appendMessage({role:'user',content:'Resume child',timestamp:1});
-    const childNative={sessionManager:childManager,sessionFile:childManager.getSessionFile(),isIdle:true,isStreaming:false,clearQueue(){},sendCustomMessage:async value=>{childManager.appendCustomMessageEntry(value.customType,value.content,value.display,value.details);}};
+    const childNative={_pendingNextTurnMessages:[],sessionManager:childManager,sessionFile:childManager.getSessionFile(),isIdle:true,isStreaming:false,clearQueue(){},sendCustomMessage:async value=>{childManager.appendCustomMessageEntry(value.customType,value.content,value.display,value.details);}};
     const childQueue=new AgentInputs(db,child.id,childNative),answerInput=await childQueue.next();assert.equal(answerInput.key,answer.messageId);await childQueue.deliver(answerInput,false);childQueue.dispose();
     const reopened=SessionManager.open(childManager.getSessionFile()),resumed=new AgentInputs(db,child.id,{...childNative,sessionManager:reopened,sessionFile:reopened.getSessionFile()});
     assert.equal(await resumed.next(),undefined);resumed.dispose();await coordination.acknowledge(owner,child.id,answer.messageId);

@@ -12,7 +12,7 @@ export async function verifyPiRuntime(){
  await verifyPi(resolve(root,'packages/execution-runtime'),{installed:false,reference:service.version});
  const sources=await runtimeWorkerSources(),included=new Set(sources.map(source=>resolve(root,source)));
  for(const source of sources){const path=resolve(root,source),code=await readFile(path,'utf8');
-  for(const match of code.matchAll(/(?:from\s*|import\s*\()\s*['"](\.\/[^'"]+\.mjs)['"]/g)){
+  for(const match of code.matchAll(/(?:from\s*|import\s*\()\s*['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)){
    const dependency=resolve(dirname(path),match[1]);await access(dependency);if(!included.has(dependency))throw Error(`执行镜像缺少插件依赖：${source} → ${match[1]}`);
   }
  }

@@ -4,6 +4,17 @@ import type { DeviceCall } from "../device-execution.js";
 import { randomUUID } from "node:crypto";
 import type { PreviewRender } from "./previews.js";
 import {sendWireAsync,WireReceiver} from '../plugin-wire.mjs';
+import { proxyRoutes, proxyAgent } from './network-proxy.mjs';
+import type {BrowserExecute} from '../browser-tools.js';
+
+const browsers=new Map<string,(value:any)=>void>();
+const browser:BrowserExecute=(request,signal)=>new Promise((resolve,reject)=>{
+  const id=randomUUID();let settled=false;
+  const finish=(value:any)=>{if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);browsers.delete(id);value.error?reject(Object.assign(Error(value.error),{code:value.code||'TOOL_ERROR'})):resolve(value.result);};
+  const abort=()=>{process.send?.({type:'browser-cancel',id});finish({error:'浏览器操作已中断，请重新观察并核对结果',code:'EXECUTION_UNCERTAIN'});};
+  const timer=setTimeout(abort,60000);browsers.set(id,finish);signal.addEventListener('abort',abort,{once:true});
+  if(signal.aborted)abort();else process.send?.({type:'browser-call',id,request});
+});
 
 let socket: WebSocket | undefined, executor: LocalExecutor | undefined, closing = false;
 let reconnect: NodeJS.Timeout | undefined, disconnectTimeout: NodeJS.Timeout | undefined;
@@ -16,8 +27,18 @@ const render: PreviewRender = (request, signal) => new Promise((resolve, reject)
   renders.set(id, finish); signal.addEventListener("abort", abort, { once: true });
   if (signal.aborted) abort(); else process.send?.({ type: "preview-render", id, request });
 });
-let settings: { origin: string; token: string; stateDir: string; grants: LocalGrant[]; officeRoot?: string; userHome?: string; userAgentsHome?: string };
+let settings: { origin: string; token: string; stateDir: string; grants: LocalGrant[]; officeRoot?: string; userHome?: string; userAgentsHome?: string; desktopProxy?: boolean; browser?:boolean };
 let activeCalls = 0;
+const proxyRequests = new Map<string, (value: any) => void>();
+let routeIndex = 0, connecting = false, networkEpoch = 0;
+function resolveProxy(): Promise<string> {
+  if (!settings.desktopProxy) return Promise.resolve('DIRECT');
+  return new Promise((resolve, reject) => {
+    const id = randomUUID(), timer = setTimeout(() => { proxyRequests.delete(id); reject(Error('读取桌面网络代理超时')); }, 10000);
+    proxyRequests.set(id, value => { clearTimeout(timer); proxyRequests.delete(id); value.error ? reject(Error(value.error)) : resolve(value.proxy); });
+    process.send?.({ type: 'resolve-proxy', id });
+  });
+}
 function shutdown(){
   if(closing)return;
   closing=true;clearTimeout(reconnect);clearTimeout(disconnectTimeout);socket?.close();
@@ -36,12 +57,27 @@ const send = (value: any) => {
   if (socket.bufferedAmount > 32 * 1024 * 1024) { socket.terminate(); return; }
   socket.send(data);
 };
-function connect() {
-  if (closing) return;
+async function connect() {
+  if (closing || connecting || (socket && socket.readyState < WebSocket.CLOSING)) return;
+  connecting = true;
+  const epoch = networkEpoch;
+  let agent;
+  try {
+    const routes = proxyRoutes(await resolveProxy());
+    agent = proxyAgent(routes[routeIndex % routes.length]);
+  } catch {
+    connecting = false;
+    if (!closing) { process.send?.({ type: 'status', online: false, phase: 'reconnecting', error: '代理配置暂不可用，正在重试' }); reconnect = setTimeout(connect, 1500); }
+    return;
+  }
+  connecting = false;
+  if (closing) { agent?.destroy(); return; }
+  if (epoch !== networkEpoch) { agent?.destroy(); void connect(); return; }
   const url = new URL("/api/devices/connect", settings.origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   framing=false;const receiver=new WireReceiver();
-  const current = socket = new WebSocket(url, { headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1','X-Zelos-Workspace-Layout':'3','X-Zelos-Execution-Settings':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
+  const current = socket = new WebSocket(url, { agent, headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1','X-Zelos-Workspace-Layout':'3','X-Zelos-Execution-Settings':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
+  let ready = false;
   let connectionError = '';
   current.on("error", (error: Error & {code?: string}) => {
     if (closing) return;
@@ -49,11 +85,13 @@ function connect() {
     process.send?.({ type: "status", online: false, phase: "reconnecting", error: connectionError });
   });
   current.on("close", code => {
+    agent?.destroy();
+    if (!ready && epoch === networkEpoch) routeIndex++;
     receiver.close();
     process.send?.({ type: "status", online: false, phase: code === 4003 ? "revoked" : code === 4002 ? "error" : "reconnecting", error: code === 4003 ? "设备凭据已更新或授权已撤销，请重新连接并核对授权" : code === 4002 ? "设备连接被另一连接替代" : connectionError || "设备通道已断开，正在自动重连" });
     if (code === 4003 || code === 4002) { shutdown(); return; }
     disconnectTimeout ??= setTimeout(() => { executor?.cancelAll(); disconnectTimeout = undefined; }, 30000);
-    if (!closing) reconnect = setTimeout(connect, 1500);
+    if (!closing) { clearTimeout(reconnect); reconnect = setTimeout(connect, epoch === networkEpoch ? 1500 : 0); }
   });
   current.on("unexpected-response", (_req, response) => {
     const status = response.statusCode;
@@ -63,7 +101,7 @@ function connect() {
   });
   current.on("message", async data => {
     let message: any; try { const frame=JSON.parse(data.toString());message=framing?receiver.receive(frame):frame;if(!message)return; } catch { current.close(1007); return; }
-    if (message.type === "ready") { framing=message.framing===1;clearTimeout(disconnectTimeout); disconnectTimeout = undefined; process.send?.({ type: "status", online: true, deviceId: message.deviceId }); return; }
+    if (message.type === "ready") { ready=true;framing=message.framing===1;clearTimeout(disconnectTimeout); disconnectTimeout = undefined; process.send?.({ type: "status", online: true, deviceId: message.deviceId }); return; }
     if (message.type === "cancel") { executor?.cancel(message.id); return; }
     if (message.type === "revoke-workspace" && typeof message.workspaceId === "string") { executor?.revokeGrant(message.workspaceId); process.send?.({ type: "grant-revoked", workspaceId: message.workspaceId }); return; }
     if (message.type !== "call" || !executor) return;
@@ -72,22 +110,25 @@ function connect() {
     activeCalls++; process.send?.({ type: "activity", activeCalls });
     try {
       const receipt = await executor.execute(call, result => send({ type: "update", id: call.id, seq: Date.now() * 1000 + seq++, result }));
-      send({ type: "result", id: call.id, result: receipt.result, error: receipt.error });
+      send({ type: "result", id: call.id, result: receipt.result, error: receipt.error, scheduling:receipt.scheduling });
     } catch (error: any) { send({ type: "result", id: call?.id, error: { code: "EXECUTION_UNCERTAIN", message: error.message } }); }
     finally { activeCalls--; process.send?.({ type: "activity", activeCalls }); }
   });
 }
 process.on("message", (message: any) => {
+  if (message?.type === 'proxy-result') { proxyRequests.get(message.id)?.(message); return; }
+  if (message?.type === 'network-changed') { networkEpoch++; routeIndex = 0; clearTimeout(reconnect); if (socket && socket.readyState !== WebSocket.CLOSED) socket.terminate(); else if (settings) void connect(); return; }
   if (message?.type === "start" && !settings) {
     settings = message.settings;
     // The authenticated server checks the same conversation permissions for
     // local and cloud tools. Never create a second desktop approval dialog.
     executor = new LocalExecutor(settings.stateDir, settings.grants,
       async (call, _grant, signal) => !signal.aborted && call.authorized === true,
-      { officeRoot: settings.officeRoot, render, userHome: settings.userHome, userAgentsHome: settings.userAgentsHome });
+      { officeRoot: settings.officeRoot, render, browser:settings.browser?browser:undefined,userHome: settings.userHome, userAgentsHome: settings.userAgentsHome });
     connect();
   } else if (message?.type === "grants") executor?.setGrants(message.grants);
   else if (message?.type === "preview-result") renders.get(message.id)?.(message);
+  else if (message?.type === 'browser-result') browsers.get(message.id)?.(message);
   else if (message?.type === "shutdown") {
     shutdown();
   }

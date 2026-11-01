@@ -48,7 +48,7 @@ test('real cloud installer cannot access sibling packages, write inputs, get roo
 });
 
 test('an unavailable selected runtime fails without falling back', { timeout: 30000 }, async () => {
-  const image = process.env.SANDBOX_IMAGE || 'zelos-runtime:0.1.0';
+  const image = process.env.SANDBOX_IMAGE || 'zelos-app:0.1.0';
   await assert.rejects(docker(['run', '--rm', ...sandboxIsolation('transient', { ZELOS_SANDBOX_RUNTIME: 'zelos-missing-' + randomUUID() }), '--entrypoint', 'node', image, '-e', 'process.exit(0)']), /runtime/i);
 });
 
@@ -57,7 +57,7 @@ test('cloud MCP also preserves the selected runtime across its sanitized host wo
   await chmod(directory,0o777);
   const input={connection:{transport:'stdio',command:'zelos-document-mcp',args:['pdf'],env:{}},operation:{action:'scan'},
     cwd:directory,stateDir:join(directory,'state'),cloud:true,timeoutMs:15000,
-    container:{image:process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0',mounts:[`type=bind,source=${directory},target=/work`],cwd:'/work',namespace:'security-'+randomUUID()}};
+    container:{image:process.env.SANDBOX_IMAGE||'zelos-app:0.1.0',mounts:[`type=bind,source=${directory},target=/work`],cwd:'/work',namespace:'security-'+randomUUID()}};
   try {
     const catalog=await runtime.request({...input,sessionKey:'known-good'});assert.ok(catalog.tools.some(tool=>tool.name==='inspect'));
     process.env.ZELOS_SANDBOX_RUNTIME='zelos-missing-'+randomUUID();

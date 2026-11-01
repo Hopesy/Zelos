@@ -1,3 +1,4 @@
+import storage from '../storage-layout.cjs';
 import test from 'node:test';
 import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
@@ -13,8 +14,9 @@ import { LocalExecutor } from '../dist/executor/local.js';
 
 async function fixture(t) {
   const base = await mkdtemp(join(tmpdir(), 'zelos-resources-')), root = join(base, 'authorized'); await mkdir(root);
-  t.after(async () => { const rel = relative(resolve(tmpdir()), resolve(base)); if (rel.startsWith('zelos-resources-') && !isAbsolute(rel) && !rel.startsWith('..')) await rm(base, { recursive: true, force: true }); });
-  return { base, root, read: () => readWorkspaceResources(path => workspacePath(root, path)) };
+  const context = { base, root, read: () => readWorkspaceResources(path => workspacePath(root, path)), close: async () => {} };
+  t.after(async () => { await context.close(); const rel = relative(resolve(tmpdir()), resolve(base)); if (rel.startsWith('zelos-resources-') && !isAbsolute(rel) && !rel.startsWith('..')) await rm(base, { recursive: true, force: true }); });
+  return context;
 }
 test('workspace resource snapshots follow Pi precedence without reading parent or home files', async t => {
   const f = await fixture(t);
@@ -88,12 +90,12 @@ test('Pi receives native workspace context and templates; metadata remains isola
   Object.assign(process.env, { DATA_DIR: join(f.base, 'data'), DATABASE_URL: '', NODE_ENV: 'test', ALLOW_REGISTRATION: 'true', AGENT_MODEL: 'fixture', AGENT_API_KEY: 'resource-fixture-only', AGENT_BASE_URL: `http://127.0.0.1:${model.address().port}/v1`, AGENT_HEADERS_JSON: '{}', PI_OFFLINE: '1' });
   const { createApp } = await import('../dist/app.js'), { Database } = await import('../dist/database.js');
   const app = await createApp(true), server = app.getHttpAdapter().getInstance(), db = app.get(Database);
-  t.after(async () => { release(); await app.close(); model.closeAllConnections(); await new Promise(done => model.close(done)); });
+  f.close = async () => { release(); await app.close(); model.closeAllConnections(); await new Promise(done => model.close(done)); };
   const api = async (method, path, body, cookie) => { const r = await server.inject({ method, url: '/api' + path, payload: body, headers: cookie ? { cookie } : {} }); return { status: r.statusCode, data: r.json(), cookie: r.cookies.map(c => `${c.name}=${c.value}`).join('; ') }; };
   const owner = await api('POST', '/auth/register', { email: 'resources@test.example', name: 'Resources', password: randomUUID() });
   const other = await api('POST', '/auth/register', { email: 'other-resources@test.example', name: 'Other', password: randomUUID() });
   const space = await api('POST', '/workspaces', { name: 'Resource workspace' }, owner.cookie); assert.equal(space.status, 201);
-  const root = join(process.env.DATA_DIR, 'workspaces', owner.data.id, space.data.id); await mkdir(join(root, '.pi', 'prompts'), { recursive: true });
+  const root = storage.workspace(process.env.DATA_DIR,owner.data.id,space.data.id); await mkdir(join(root, '.pi', 'prompts'), { recursive: true });
   await writeFile(join(root, 'AGENTS.md'), 'RULE_VERSION_ONE');
   await writeFile(join(root, '.pi', 'prompts', 'review.md'), '---\ndescription: Inspect a file\n---\nInspect $1 and ${2:-check defaults}.');
   const meta = await api('GET', `/workspaces/${space.data.id}/resources`, undefined, owner.cookie); assert.equal(meta.status, 200); assert.equal(meta.data.prompts[0].name, 'review'); assert.ok(!JSON.stringify(meta.data).includes('RULE_VERSION_ONE'));

@@ -55,9 +55,7 @@ test('task management persists owner-scoped names and reversible archives withou
       assert.equal(registered.statusCode,201,registered.body);
       const historyOwner=registered.json().id,historyCookie=registered.cookies.map(c=>`${c.name}=${c.value}`).join('; ');
       const rows=Array.from({length:505},(_,index)=>({id:randomUUID(),created:new Date(Date.UTC(2026,9,15,0,index)).toISOString()}));
-      await db.query(`INSERT INTO tasks(id,owner_id,title,prompt,status,created,updated)
-        SELECT r.id,$1,'History','History','completed',r.created,r.created
-        FROM jsonb_to_recordset($2::jsonb) AS r(id uuid,created timestamptz)`,[historyOwner,JSON.stringify(rows)]);
+      await db.transaction(async tx=>{for(const row of rows)await tx.query("INSERT INTO tasks(id,owner_id,title,prompt,status,created,updated) VALUES($1,$2,'History','History','completed',$3,$3)",[row.id,historyOwner,row.created]);});
       const resumed=rows[0].id,pinned=rows[1].id;
       await db.query("UPDATE tasks SET updated='2026-10-16T00:00:00Z' WHERE id=$1",[resumed]);
       await db.query("UPDATE tasks SET pinned_at='2026-10-01T00:00:00Z' WHERE id=$1",[pinned]);

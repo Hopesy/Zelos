@@ -12,6 +12,7 @@ export const help = `Zelos CLI — 在本机项目中运行 Agent
       zelos configure --sync
       zelos configure --server <服务地址> | --show
       zelos login --email <邮箱> --password-stdin
+      zelos storage inspect | migrate | backup | gc [--home <目录>] [--dry-run]
 
   -C, --cwd <目录>                 工作目录（默认当前目录）
   --skill <目录或 SKILL.md>        加载现有技能，可重复
@@ -28,7 +29,7 @@ export const help = `Zelos CLI — 在本机项目中运行 Agent
   --resolve-receipt <事件 ID>      resume 时提交人工核对结论
   --outcome <applied|partially_applied|not_applied> --note <核对依据>
   --timeout <秒>                  到期取消任务（默认持续运行）
-  --home <目录>                   CLI 会话目录
+  --home <目录>                   Agent 数据目录（默认共享 ~/.zelos）
   --no-user-resources             仅加载项目及显式指定资源
   -h, --help                      显示帮助
 

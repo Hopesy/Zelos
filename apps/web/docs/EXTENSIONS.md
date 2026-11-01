@@ -10,6 +10,12 @@
 - 项目详情的共享入口：将个人项目共享给团队；所有者/管理员可管理共享，成员可编辑，viewer 只读。移除成员会撤销共享项目、资料与历史任务的访问权限，个人模型凭据不会共享。
 - “设置 → 用量与记录”：仅展示供应商返回的 Token、趋势及调用明细，按本机日期和模型筛选，每页 10 条。不再记录任务次数、统计文件与工具作业用量，也不再记录账号操作；旧月任务额度配置不再生效。此页不是支付或费用账单。
 
+## Pi 插件与右侧工作区
+
+对话右侧通过“+”入口打开成果、变更、项目预览、子任务和当前插件声明的视图；助手主会话还提供已有浏览器的接管入口。标签支持拖动、Alt+方向键排序、中键关闭，以及独立查看子任务完整对话。变更视图可进入既有检查点与恢复流程。
+
+插件使用 Pi 的工具、命令和事件总线，通过 `zelos.workspace.request/response` 声明视图并取得回执。HTML 成果沿用授权预览，可向宿主提出草稿，用户确认后追加到对话输入框。页面隐藏保留表单状态，关闭释放 iframe；浏览器隐藏保留执行与接管，关闭释放本标签持有的租约。开发合同和示例见 [插件工作区协议 v1](../../../docs/plugin-workspace-api.md)，实施及验收见 [完整计划](../../../docs/plugin-workspace-plan.md)。
+
 ## 执行与限制
 
 | 能力 | 实现与边界 |
@@ -44,25 +50,25 @@ Agent 创建的媒体作业显示在原对话中，独立于文本输出持续�
 开发机启动 Docker Desktop 后，在根目录运行：
 
 ```powershell
-pnpm run sandbox:build
+pnpm run image:build full
+$env:SANDBOX_IMAGE = 'zelos-app:0.1.0-full'
 pnpm run test:sandbox
 ```
 
 若 Debian 默认镜像在当前网络不可达，可使用签名保持启用的镜像站：
 
 ```powershell
-docker build -f packages/execution-runtime/Dockerfile --build-arg DEBIAN_MIRROR=mirrors.aliyun.com -t zelos-runtime:0.1.0 .
+docker build --target full -f deploy/Dockerfile --build-arg DEBIAN_MIRROR=mirrors.aliyun.com -t zelos-app:0.1.0-full .
 ```
 
-源码部署的 `deploy/compose.yaml` 已包含业务应用、PostgreSQL 和工具执行环境接入。在 Linux 上准备专用 rootless Docker daemon，按根目录 `.env.example` 配置 `DOCKER_SOCKET`、`DOCKER_GID` 与 `SANDBOX_IMAGE`。当前 Docker 客户端必须使用同一个 daemon，例如以下路径须与 `.env` 的 `DOCKER_SOCKET` 一致：
+源码部署的 `deploy/compose.yaml` 已包含业务应用、PostgreSQL 和工具执行环境接入。在 Linux 上准备专用 rootless Docker daemon，按根目录 `.env.example` 配置 `DOCKER_SOCKET`、`DOCKER_GID` 与 `ZELOS_APP_IMAGE`。当前 Docker 客户端必须使用同一个 daemon，例如以下路径须与 `.env` 的 `DOCKER_SOCKET` 一致：
 
 ```sh
 export DOCKER_HOST=unix:///run/user/1000/docker.sock
-pnpm run sandbox:build
 pnpm run deploy:source up -d --build
 ```
 
-`pnpm run sandbox:build` 构建默认的 `zelos-runtime:0.1.0`；自定义 `SANDBOX_IMAGE` 需预先准备。`DOCKER_GID` 是 socket 在 rootless 容器内映射后的组 ID，通常为 `0`，应用仍以非 root 运行。拥有 Docker socket 即拥有该 daemon 的控制权，因此不要连接承载无关敏感工作负载的 rootful daemon。临时执行容器不是第二套业务后端，不需要单独维护 Agent API。应用启动会清理同一数据目录标记下遗留的执行容器。
+`pnpm run image:build` 构建统一的 `zelos-app:0.1.0`，服务与工具容器复用该镜像；内置 Python、浏览器及文档工具使用 `pnpm run image:build full`，并设置 `SANDBOX_IMAGE=zelos-app:0.1.0-full`。`DOCKER_GID` 是 socket 在 rootless 容器内映射后的组 ID，通常为 `0`，应用仍以非 root 运行。拥有 Docker socket 即拥有该 daemon 的控制权，因此不要连接承载无关敏感工作负载的 rootful daemon。临时执行容器不是第二套业务后端，不需要单独维护 Agent API。应用启动会清理同一数据目录标记下遗留的执行容器。
 
 使用固定摘要发布镜像和 Caddy HTTPS 时，直接使用独立的 `deploy/compose.cloud.yml`，无需叠加上述配置，详见 [云端部署](../../../deploy/README.md)。
 

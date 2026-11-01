@@ -7,7 +7,6 @@ import {
 } from "@nestjs/platform-fastify";
 import cookie from "@fastify/cookie";
 import multipart from "@fastify/multipart";
-import fastifyStatic from "@fastify/static";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { Config } from "./config.js";
@@ -231,7 +230,7 @@ export async function createApp(quiet = false, options: { headless?: boolean } =
   });
   const webRoot = resolve(process.env.WEB_DIST || "../web/dist");
   if (existsSync(resolve(webRoot, "index.html")))
-    await server.register(fastifyStatic, {
+    await server.register((await import('@fastify/static')).default, {
       root: webRoot,
       prefix: "/",
       wildcard: true,

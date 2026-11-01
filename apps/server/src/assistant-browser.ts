@@ -1,5 +1,7 @@
+import { storage } from './storage.js';
 import {BadRequestException,ConflictException,Controller,Get,Post,Body,Req,Res,Inject,Injectable} from '@nestjs/common';
 import type {ChildProcessWithoutNullStreams} from 'node:child_process';
+import { coreImage } from './image-profile.js';
 import {executionDocker,executionSpawn} from './managed-execution.mjs';
 import {createInterface} from 'node:readline';
 import {randomUUID,createHash} from 'node:crypto';
@@ -67,6 +69,7 @@ export class AssistantBrowser {
     });
   }
   private async ensure(a:any,signal?:AbortSignal):Promise<Runtime>{
+    if (coreImage()) throw new BadRequestException('云端浏览器需要 full 应用和执行镜像；核心服务可通过项目 MCP 连接外部浏览器。');
     if(this.closing)throw new ConflictException('服务正在重启');
     const existing=this.runtimes.get(a.id);if(existing&&existing.grant===a.authorization_version)return existing;if(existing)await this.stop(a.id);
     // Idle agent sessions may sleep; an active command or human takeover is
@@ -83,13 +86,13 @@ export class AssistantBrowser {
       if(this.closing||latest.authorization_version!==a.authorization_version)throw new ConflictException('浏览器授权已变化，请重新连接');
       // Revocation advances the grant generation. A newly authorized assistant
       // gets a fresh login profile; old cookies are never silently remounted.
-      const path=resolve(this.config.dataDir,'browser-profiles',a.owner_id,String(a.authorization_version));await mkdir(path,{recursive:true,mode:0o700});
+      const path=storage.userPath(this.config.dataDir,a.owner_id,'browser-profiles',String(a.authorization_version));await mkdir(path,{recursive:true,mode:0o700});
       if(await realpath(path)!==path)throw new BadRequestException('浏览器资料目录不能是链接');
       await docker(['rm','-f',name]).catch(()=>{});
       const mount=await this.workspaces.mount(path,'/profile');
-      const downloadPath=resolve(this.config.dataDir,'browser-downloads',a.owner_id);await mkdir(downloadPath,{recursive:true,mode:0o700});if(await realpath(downloadPath)!==downloadPath)throw new BadRequestException('Invalid download directory');
+      const downloadPath=storage.userPath(this.config.dataDir,a.owner_id,'browser-downloads');await mkdir(downloadPath,{recursive:true,mode:0o700});if(await realpath(downloadPath)!==downloadPath)throw new BadRequestException('Invalid download directory');
       const downloadMount=await this.workspaces.mount(downloadPath,'/downloads');
-      const child=executionSpawn(['run','--rm','-i','--name',name,'--label',`zelos.browser=${namespace}`,...sandboxIsolation('browser'),'--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',downloadMount,'--mount',mount,'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0','/opt/zelos/browser.mjs'],{windowsHide:true,stdio:['pipe','pipe','pipe']});
+      const child=executionSpawn(['run','--rm','-i','--name',name,'--label',`zelos.browser=${namespace}`,...sandboxIsolation('browser'),'--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',downloadMount,'--mount',mount,'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-app:0.1.0','/opt/zelos/browser.mjs'],{windowsHide:true,stdio:['pipe','pipe','pipe']});
       const runtime:Runtime={name,assistantId:a.id,grant:a.authorization_version,child,pending:new Map(),network:new BrowserNetwork(value=>!child.stdin.destroyed&&child.stdin.write(JSON.stringify(value)+'\n'),resume=>child.stdin.once('drain',resume),async()=>{const authority=await this.db.one('SELECT a.state,a.authorization_version,b.mode FROM assistants a JOIN assistant_browsers b ON b.assistant_id=a.id WHERE a.id=$1',[a.id]);return !!authority&&authority.authorization_version===a.authorization_version&&(authority.state==='active'||authority.mode==='human');}),lastUsed:Date.now()};this.runtimes.set(a.id,runtime);
       await new Promise<void>((ready,reject)=>{
         const timeout=setTimeout(()=>reject(new Error('云端浏览器启动超时')),30000);

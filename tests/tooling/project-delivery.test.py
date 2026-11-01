@@ -117,6 +117,19 @@ class ProjectDeliveryTests(unittest.TestCase):
         report = verify_project_delivery(self.root, request)
         self.assertTrue(report['delivery_valid'], report['errors'])
         self.assertEqual(report['scope']['coverageBasis'], 'host-cad-parse-and-conversion-pages')
+        # Host-rendered PNG/SVG evidence must match bytes from the conversion.
+        svg = converted/'page.svg'; svg.write_text('<svg/>', encoding='utf-8')
+        record['pages'][0].update(svg='page.svg', cad_bounds=[0, 0, 600, 700])
+        inventory.return_value['layouts'][0]['pages'] = [{'box':[0, 0, 600, 700],
+            'quality':{'issues':[]}, 'imageSha256':sha256_file(converted/'page.png'), 'svgSha256':sha256_file(svg)}]
+        manifest.write_text(json.dumps({'files':[record]}), encoding='utf-8')
+        self.assertTrue(verify_project_delivery(self.root, request)['delivery_valid'])
+        svg.write_text('<svg>changed</svg>', encoding='utf-8')
+        self.assertIn('CAD 矢量证据与宿主重新读取原件的内容不一致', verify_project_delivery(self.root, request)['errors'])
+        svg.write_text('<svg/>', encoding='utf-8')
+        inventory.return_value['layouts'][0]['pages'][0]['imageSha256'] = '0'*64
+        self.assertIn('CAD 转换图片与宿主重新渲染原件的内容不一致', verify_project_delivery(self.root, request)['errors'])
+        del inventory.return_value['layouts'][0]['pages']
         inventory.return_value['layouts'].append({'name': 'MissingSheet', 'entityCount': 1, 'viewportCount': 0, 'paperSpace': True})
         self.assertIn('CAD 转换布局与宿主独立解析原件的布局全集不一致', verify_project_delivery(self.root, request)['errors'])
         inventory.return_value['layouts'].pop()

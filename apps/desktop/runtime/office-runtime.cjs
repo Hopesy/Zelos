@@ -1,3 +1,4 @@
+const storage = require('../../server/storage-layout.cjs');
 const { mkdir, mkdtemp, open, rename, rm, stat, readdir } = require('node:fs/promises');
 const { join, resolve, relative, sep } = require('node:path');
 const { createHash } = require('node:crypto');
@@ -5,7 +6,7 @@ const { spawn } = require('node:child_process');
 const manifest = require('./office-runtime.json');
 
 function createOfficeRuntime(dataRoot) {
-  const root = resolve(dataRoot, 'office-engine'), directory = join(root, manifest.version);
+  const root = storage.localPath(dataRoot, 'office'), directory = join(root, manifest.version);
   let state = { phase: 'idle', received: 0, total: manifest.bytes }, controller, pending;
   async function status() {
     const managed = await stat(join(directory, 'program', 'soffice.com')).then(s => s.isFile()).catch(() => false);

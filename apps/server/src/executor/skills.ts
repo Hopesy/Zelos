@@ -6,9 +6,10 @@ import type { DeviceCall } from "../device-execution.js";
 import { z } from 'zod';
 import { discoveredSkillSchema } from '../workspace-skill-snapshot.js';
 import { skillCacheDirectory } from '../workspace-internals.js';
+import {skillRuntimeBinding} from '../skill-runtime.js';
 
 type Guard = (path: string, write?: boolean) => Promise<string>;
-type PinnedSkill = { name: string; checksum: string; path: string; files: { path: string; hash: string; size: number }[] };
+type PinnedSkill = { name: string; checksum: string; path: string; entryPath?:string; files: { path: string; hash: string; size: number }[] };
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 
 /** Run manifests live in private executor state, outside the granted directory. */
@@ -35,6 +36,14 @@ export class LocalSkills {
   async verifyRun(call: DeviceCall, guard: Guard, signal: AbortSignal) {
     for (const skill of await this.load(call)) await this.verify(skill, guard, signal);
   }
+  async runtime(call:DeviceCall,name:string,guard:Guard,signal:AbortSignal){
+    const skill=(await this.load(call)).find(item=>item.name===name);
+    if(!skill)throw Error('该技能尚未在本次任务加载，请先选择或启用技能');
+    const entry = skill.entryPath || 'SKILL.md', prefix = dirname(entry).replaceAll('\\','/');
+    if(!skill.files.some(file=>file.path===(prefix==='.'?'runtime.json':prefix+'/runtime.json')))throw Error('该技能未声明独立运行环境');
+    await this.verify(skill,guard,signal);
+    return skillRuntimeBinding(await guard(prefix==='.'?skill.path:`${skill.path}/${prefix}`));
+  }
   async install(call: DeviceCall, guard: Guard, signal: AbortSignal) {
     if (!/^[a-f0-9-]{36}$/i.test(call.runId)) throw Error("技能运行标识无效");
     const automatic = typeof call.args?.entryPath === 'string';
@@ -47,7 +56,7 @@ export class LocalSkills {
     // runs. Run manifests still pin and verify every file before execution.
     const path = previous?.path || `${skillCacheDirectory}/${checksum}/${automatic ? 'discovered-' + hash(bundle.name + '\0' + bundle.entryPath) : bundle.name}`;
     if (previous && previous.checksum !== checksum) throw Error("运行中的技能版本已固定，不能覆盖");
-    const pinned: PinnedSkill = { name: bundle.name, checksum, path, files: bundle.files.map(file => { const bytes = Buffer.from(file.data, "base64"); return { path: file.path, hash: hash(bytes), size: bytes.length }; }) };
+    const pinned: PinnedSkill = { name: bundle.name, checksum, path, entryPath:bundle.entryPath, files: bundle.files.map(file => { const bytes = Buffer.from(file.data, "base64"); return { path: file.path, hash: hash(bytes), size: bytes.length }; }) };
     const target = await guard(path, true);
     const exists = await lstat(target).then(() => true).catch((error: any) => { if (error.code !== "ENOENT") throw error; return false; });
     if (previous || exists) await this.verify(pinned, guard, signal);

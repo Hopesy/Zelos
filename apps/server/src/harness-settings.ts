@@ -1,9 +1,8 @@
+import { loadPiInternal } from './pi/compatibility.mjs';
 import { z } from 'zod';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { SettingsManager } from '@earendil-works/pi-coding-agent';
 type Settings=ReturnType<SettingsManager['getSettings']>;
-const {resolveModelScopeFromModels}=await import(pathToFileURL(join(dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent'))),'core/model-resolver.js')).href);
+const { resolveModelScopeFromModels } = await loadPiInternal('modelScope');
 const integer=z.number().int().nonnegative().max(2147483647),strings=z.array(z.string().min(1).max(4096)).max(1024);
 const thinking=z.enum(['low','medium','high','xhigh','max']);
 const retention=z.object({reserveTokens:integer.optional(),keepRecentTokens:integer.optional()}).strict();

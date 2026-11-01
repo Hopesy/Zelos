@@ -1,4 +1,11 @@
-const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain, session, powerSaveBlocker, Notification } = require('electron');
+const storageLayout = require('../server/storage-layout.cjs');
+const { app, BrowserWindow, WebContentsView, Menu, Tray, dialog, shell, nativeTheme, ipcMain, session, powerSaveBlocker, Notification } = require('electron');
+const { BrowserHost } = require('./main/browser-host.cjs');
+const { createBrowserBridge } = require('./main/browser-bridge.cjs');
+const { createLifecycle } = require('./main/lifecycle.cjs');
+const { createLogger } = require('./main/logging.cjs');
+const { diagnosticReport } = require('./main/diagnostics.cjs');
+const { stageUpdate, windowsSignature, launchUpdate } = require('./main/updates.cjs');
 const { createStorage } = require('./main/storage.cjs');
 const { createNotifications } = require('./main/notifications.cjs');
 const { createGeneralPreferences } = require('./main/general-preferences.cjs');
@@ -7,14 +14,14 @@ const { loginItemOptions, windowsCommandLine } = require('./login-startup.cjs');
 const { ensureSourceIdentity } = require('./main/windows-identity.cjs');
 const { createPreviewRenderer } = require('./main/preview-renderer.cjs');
 const { installWindowPermissions } = require('./main/permissions.cjs');
-const { cloudUrl, testConnection, createConnectionSettings, createConnectionRecovery } = require('./main/connection.cjs');
+const { cloudUrl, testConnection, createConnectionSettings, createConnectionRecovery, workspaceUrl } = require('./main/connection.cjs');
 const { pathToFileURL } = require('node:url');
 const { prepareFile, performFileAction } = require('./main/file-actions.cjs');
 const { createExecution } = require('./runtime/execution.cjs');
 const { createOfficeRuntime } = require('./runtime/office-runtime.cjs');
 const { spawn } = require('node:child_process');
 const { join, resolve, dirname } = require('node:path');
-const { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync } = require('node:fs');
+const { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } = require('node:fs');
 const runtimeHome = require('../server/runtime-home.cjs');
 
 // A branded Electron executable still runs source entries via default_app.
@@ -35,10 +42,15 @@ mkdirSync(join(dataRoot, 'logs'), { recursive: true });
 const logPath = join(dataRoot, 'logs', 'desktop.log');
 const configPath = runtimePaths.settingsFile;
 function readJson(path) { try { return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; } }
-function log(message) {
-  try { appendFileSync(logPath, `[${new Date().toISOString()}] ${String(message)}\n`); } catch {}
-}
+const logger = createLogger(logPath);
+const log = message => logger.write(message);
 let win, backend, origin, stopping = false, stopped = false;
+const browserHost=new BrowserHost({BrowserWindow,WebContentsView,session,win:()=>win,dataRoot,profileNamespace:scope=>localMode?'embedded:'+dataRoot:scope.origin,emit:value=>{
+  if(win&&!win.isDestroyed()&&value.scope.origin===origin)win.webContents.send('browser:changed',{...value,ownerId:value.scope.ownerId,scope:undefined});
+}});
+const browserBridge=createBrowserBridge({host:browserHost,win:()=>win,origin:()=>origin,execution:()=>execution});
+const browserSweep=setInterval(()=>{void browserBridge.sweep().catch(()=>{});},30000);browserSweep.unref();
+for(const name of ['list','open','display','hide','takeover','release','navigate','close'])ipcMain.handle('browser:'+name,async(event,input)=>{requireMainFrame(event);return browserBridge.call(name,input);});
 const windowAppearance = createWindowAppearance(() => win, nativeTheme);
 const settings = runtimeHome.readSettings(dataRoot).desktop || {};
 // With no explicit server address, the desktop owns and starts its bundled
@@ -69,7 +81,7 @@ ipcMain.handle('notifications:show', (event, input) => { requireMainFrame(event)
 ipcMain.handle('notifications:reset', event => { requireMainFrame(event); notifications.reset(); });
 ipcMain.handle('notifications:sync', (event,input) => { requireMainFrame(event); return notifications.sync(input); });
 ipcMain.handle('general:status', event => { requireMainFrame(event); return generalPreferences.status(); });
-ipcMain.handle('general:save', (event, input) => { requireMainFrame(event); return generalPreferences.save(input); });
+ipcMain.handle('general:save', async (event, input) => { requireMainFrame(event); const value = await generalPreferences.save(input); execution.networkChanged(); return value; });
 ipcMain.handle('appearance:theme', (event, theme) => {
   requireMainFrame(event);
   windowAppearance.setTheme(theme);
@@ -77,6 +89,7 @@ ipcMain.handle('appearance:theme', (event, theme) => {
 ipcMain.handle('appearance:modal', (event, open) => {
   requireMainFrame(event);
   windowAppearance.setModalOpen(open);
+  browserHost.setBlocked(open);
 });
 ipcMain.handle('links:open', async (event, url, mode) => {
   requireMainFrame(event);
@@ -96,21 +109,63 @@ ipcMain.handle('links:open', async (event, url, mode) => {
   win.once('closed', () => { if (!preview.isDestroyed()) preview.destroy(); });
   await preview.loadURL(target.href);
 });
-let fileOperation = false;
+let fileOperation;
+ipcMain.handle('artifact:cancel', event => { requireMainFrame(event); fileOperation?.abort(); });
 ipcMain.handle('artifact:file-action', async (event, id, action) => {
   if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame || !origin || new URL(event.senderFrame.url).origin !== origin)
     throw new Error('无法在此页面操作文件');
   if (!['open', 'reveal', 'save'].includes(action) || typeof id !== 'string') throw new Error('文件操作无效');
   if (fileOperation) throw new Error('正在处理文件，请稍候');
-  fileOperation = true;
+  const controller = fileOperation = new AbortController();
+  const progress = value => { if (!win?.isDestroyed()) win.webContents.send('artifact:progress', { id, ...value }); };
   try {
-    const prepared = await prepareFile({ id, origin, local: localMode, dataRoot, localArtifact: meta => execution.localArtifact(meta), fetch: (url, options) => win.webContents.session.fetch(url, { ...options, credentials: 'include', signal: AbortSignal.timeout(30000) }) });
+    const prepared = await prepareFile({ id, origin, local: localMode, dataRoot, localArtifact: meta => execution.localArtifact(meta), signal: controller.signal, progress,
+      fetch: (url, options) => win.webContents.session.fetch(url, { ...options, credentials: 'include', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(url.endsWith('/location') ? 30000 : 1800000)]) }) });
+    controller.signal.throwIfAborted();
     return await performFileAction({ action, prepared, win, dialog, shell, downloads: app.getPath('downloads') });
-  } finally { fileOperation = false; }
+  } catch (error) { if (controller.signal.aborted) return { ok: false, cancelled: true }; throw error; }
+  finally { fileOperation = undefined; progress({ done: true }); }
 });
 const resources = packaged ? process.resourcesPath : join(__dirname, '.stage');
+let updating = false;
+ipcMain.handle('runtime:update', async event => {
+  requireMainFrame(event);
+  if (!packaged) throw Error('请在安装版中使用离线升级');
+  if (updating) throw Error('正在准备升级'); updating = true;
+  try {
+    const selected = await dialog.showOpenDialog(win, { title: '选择 Zelos 安装包（同目录须有 desktop-package.json）', properties: ['openFile'], filters: [{ name: 'Zelos 安装包', extensions: ['exe'] }] });
+    if (selected.canceled || !selected.filePaths[0]) return { cancelled: true };
+    const allowUnsigned = readJson(join(resources, 'build-info.json')).channel === 'internal';
+    const candidate = await stageUpdate(selected.filePaths[0], { allowUnsigned, signature: windowsSignature, helper: join(resources, 'install-desktop-update.ps1') });
+    const answer = await dialog.showMessageBox(win, { type: 'question', title: '安装更新', message: `安装 Zelos ${candidate.buildId}？`, detail: `文件 SHA256 已验证。${candidate.signature === 'Valid' ? '签名有效。' : '内部测试包，未签名。'}\n升级将退出应用并停止本机任务，保留用户数据和原程序备份。`, buttons: ['取消', '退出并安装'], defaultId: 0, cancelId: 0, noLink: true });
+    if (answer.response !== 1) return { cancelled: true };
+    await launchUpdate(candidate, { destination: dirname(process.execPath), pid: process.pid, allowUnsigned });
+    lifecycle.approve(); app.quit(); return { installing: true };
+  } finally { updating = false; }
+});
+async function runtimeStatus() {
+  const [service, state, activity] = await Promise.all([
+    testConnection(origin, (url, options) => session.defaultSession.fetch(url, options)).catch(error => ({ ok: false, error: error.message })),
+    execution.checkedStatus(), runtimeActivity().catch(() => ({ unknown: true })),
+  ]);
+  const processes=app.getAppMetrics().map(value=>({pid:value.pid,type:value.type,workingSetMiB:Math.round(value.memory.workingSetSize/1024)}));
+  const browser=browserHost.diagnostics(),browserPids=new Set(browser.pages.map(page=>page.pid));
+  return { desktop: readJson(join(resources, 'build-info.json')), service, execution: state, activity,
+    browser:{...browser,workingSetMiB:processes.filter(value=>browserPids.has(value.pid)).reduce((sum,value)=>sum+value.workingSetMiB,0)},mode: localMode ? 'embedded' : 'cloud', origin,processes };
+}
+ipcMain.handle('runtime:status', async event => { requireMainFrame(event); return runtimeStatus(); });
+ipcMain.handle('runtime:diagnostics', async event => {
+  requireMainFrame(event);
+  const report = diagnosticReport(await runtimeStatus());
+  const target = await dialog.showSaveDialog(win, { title: '保存运行诊断', defaultPath: join(app.getPath('downloads'), 'zelos-diagnostics.json'), filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (target.canceled || !target.filePath) return { cancelled: true };
+  await require('node:fs/promises').writeFile(target.filePath, JSON.stringify(report, null, 2), { mode: 0o600 });
+  return { saved: true };
+});
 const webRoot = packaged ? join(resources, 'web') : resolve(__dirname, '../web/dist');
 const development = !packaged && process.env.ZELOS_DEV_NODE ? { node: resolve(process.env.ZELOS_DEV_NODE), service: resolve(__dirname, '../server') } : undefined;
+const capabilityResources=require('./main/capability-resources.cjs').createCapabilityResources({dataRoot,service:development?.service||join(resources,'service'),dialog,win:()=>win,changed:value=>{if(win&&!win.isDestroyed())win.webContents.send('capabilities:changed',value);}});
+for(const name of ['status','import','cancel'])ipcMain.handle('capabilities:'+name,event=>{requireMainFrame(event);return capabilityResources[name]();});
 const localResources = require(packaged ? join(resources, 'service', 'local-resources.cjs') : '../server/local-resources.cjs').createLocalResources({ home: dataRoot });
 ipcMain.handle('resources:list', async event => { requireMainFrame(event); return localResources.list(); });
 ipcMain.handle('resources:prepare', async (event, id) => { requireMainFrame(event); return localResources.prepare(id); });
@@ -131,7 +186,7 @@ ipcMain.handle('resources:install-skill', async (event, id) => {
   catch { warning = '技能已导入，但本机来源清单写入失败'; }
   return { name: item.name, id: installed.id, warning };
 });
-const execution = createExecution({ dataRoot, resources, development, win: () => win, origin: () => origin, dialog, shell, log, storage,
+const execution = createExecution({ dataRoot, resources, development, win: () => win, origin: () => origin, dialog, shell, log, storage,browserHost,
   shareSession: async (user, url) => {
     const shared = require('./runtime/shared-session.cjs');
     await shared.publishDesktopSession(dataRoot, win.webContents.session, url, user.id);
@@ -169,7 +224,7 @@ const connection = createConnectionSettings({ settings, save: persistSettings, e
         : '重启会断开本机执行器、停止本机工具和预览；内置模式的任务也会中断。请先保存编辑内容并结束正在运行的任务。已写入文件保留，云端独立任务可继续运行。',
       buttons: ['取消', change.kind === 'save' ? '保存配置' : '重启应用'], defaultId: 0, cancelId: 0, noLink: true });
     return answer.response === 1;
-  }, restart: async () => { app.relaunch(); setImmediate(() => app.quit()); },
+  }, restart: async () => { lifecycle.approve(); app.relaunch(); setImmediate(() => app.quit()); },
   request: (url, options) => session.defaultSession.fetch(url, options),
 });
 for (const name of ['status', 'test', 'save', 'restart', 'retry']) ipcMain.handle('connection:' + name, async (event, input) => {
@@ -191,8 +246,9 @@ function startBackend() {
     }
     Object.assign(env, {
       NODE_ENV: 'desktop', HOST: '127.0.0.1', PORT: '0', DATABASE_URL: '',
-      DATA_DIR: join(dataRoot, 'data'), WEB_DIST: webRoot, WEB_ORIGINS: 'http://127.0.0.1',
-      ZELOS_OFFICE_ROOT: join(dataRoot, 'office-engine', require('./runtime/office-runtime.json').version),
+      DATA_DIR: runtimeHome.layout({ ...process.env, ZELOS_HOME:dataRoot }).dataDir, WEB_DIST: webRoot, WEB_ORIGINS: 'http://127.0.0.1',
+      ZELOS_OFFICE_ROOT: storageLayout.localPath(dataRoot, 'office', require('./runtime/office-runtime.json').version),
+      ZELOS_CAPABILITY_CACHE: join(dataRoot,'cache','capabilities'),
       ALLOW_REGISTRATION: 'false', NO_COLOR: '1',
     });
     backend = spawn(runtime, [join(service, 'desktop-entry.mjs')], {
@@ -250,7 +306,7 @@ const recovery = createConnectionRecovery({ automatic: !localMode,
     }
     await testConnection(origin, (url, options) => session.defaultSession.fetch(url, options));
     if (stopping || !win || win.isDestroyed()) return;
-    await win.loadURL(lastWorkspaceUrl || origin);
+    await win.loadURL(workspaceUrl(origin, lastWorkspaceUrl));
     startupError = '';
     log(`Window loaded (${localMode ? 'local' : 'cloud'})`);
     if (development && process.connected) process.send({ type: 'zelos-launcher-ready', origin });
@@ -270,6 +326,35 @@ function openExternal(url) {
       void shell.openExternal(parsed.href).catch(error => log(error.message));
   } catch {}
 }
+let tray;
+const showWindow = () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } };
+async function runtimeActivity() {
+  if (!origin || !win) return { active: 0, scheduled: 0 };
+  const deviceId = execution.status().deviceId;
+  if (!localMode && !deviceId) return { active: execution.status().activeCalls, scheduled: 0 };
+  const response = await win.webContents.session.fetch(origin + '/api/desktop/activity' + (localMode ? '' : '?deviceId=' + encodeURIComponent(deviceId)), { credentials: 'include', signal: AbortSignal.timeout(5000) });
+  if (response.status === 401 && !localMode) return { active: execution.status().activeCalls, scheduled: 0 };
+  if (!response.ok) throw Error('任务状态暂不可用');
+  const value = await response.json();
+  return { active: Math.max(Number(value.active) || 0, execution.status().activeCalls), scheduled: Number(value.scheduled) || 0 };
+}
+const lifecycle = createLifecycle({ activity: runtimeActivity, show: showWindow, quit: () => app.quit(), onError: error => log(error.message),
+  background: () => {
+    if (!tray) {
+      tray = new Tray(windowIcon); tray.setToolTip('Zelos · 后台运行');
+      tray.setContextMenu(Menu.buildFromTemplate([{ label: '打开 Zelos', click: showWindow }, { type: 'separator' }, { label: '退出 Zelos', click: () => void lifecycle.request('quit') }]));
+      tray.on('double-click', showWindow);
+    }
+    win.hide();
+  },
+  choose: async state => {
+    const choices = state.background ? ['后台继续运行', '停止本机任务并退出', '返回工作空间'] : ['返回工作空间', '停止本机任务并退出'];
+    const value = await dialog.showMessageBox(win, { type: 'question', title: '退出 Zelos', message: state.unknown ? '任务状态暂不可用，请选择退出方式' : `当前有 ${state.active} 项活动任务、${state.scheduled} 项定时任务`,
+      detail: localMode ? '后台运行会保留内置服务与本机执行器。退出会中断本机运行任务，已保存的文件与历史保留。' : '后台运行会保留本机执行器。退出会中断依赖这台电脑的操作，远端独立任务继续执行。',
+      buttons: choices, defaultId: 0, cancelId: state.background ? 2 : 0, noLink: true });
+    return value.response === 1 ? 'quit' : state.background && value.response === 0 ? 'background' : 'cancel';
+  },
+});
 function createWindow() {
   const saved = settings.window || {};
   win = new BrowserWindow({
@@ -286,7 +371,8 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   nativeTheme.themeSource = 'light';
-  win.on('close', () => {
+  win.on('close', event => {
+    if (!stopping && !lifecycle.approved() && process.env.ZELOS_SMOKE_TEST !== '1') { event.preventDefault(); void lifecycle.request(); }
     if (!origin) return;
     try { settings.window = { ...win.getNormalBounds(), maximized: win.isMaximized() }; runtimeHome.writeSettings(dataRoot, current => ({ ...current, desktop: { ...current.desktop, window: settings.window } })); } catch (error) { log(error.message); }
   });
@@ -324,7 +410,7 @@ function createWindow() {
   win.webContents.on('did-navigate-in-page', (event, url, isMainFrame) => { if (isMainFrame) rememberWorkspace(event, url); });
   installWindowPermissions(win, () => origin, dialog);
   win.webContents.on('did-start-navigation', details => {
-    if (details.isMainFrame && !details.isSameDocument) windowAppearance.setModalOpen(false);
+    if (details.isMainFrame && !details.isSameDocument) { browserBridge.invalidate();browserHost.setBlocked(false);windowAppearance.setModalOpen(false); fileOperation?.abort(); }
   });
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r'))) {
@@ -334,6 +420,7 @@ function createWindow() {
     }
   });
   win.webContents.on('render-process-gone', (_event, detail) => {
+    browserBridge.invalidate();browserHost.setBlocked(false);
     windowAppearance.setModalOpen(false);
     if (!stopping) { log(`Page process exited (${detail.reason})`); void recovery.retry(); }
   });
@@ -348,21 +435,24 @@ function createWindow() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  if (development) process.on('message', message => { if (message?.type === 'zelos-launcher-stop') app.quit(); });
+  if (development) process.on('message', message => { if (message?.type === 'zelos-launcher-stop') { lifecycle.approve(); app.quit(); } });
   if (process.env.ZELOS_SMOKE_TEST === '1' && process.env.ZELOS_USER_DATA)
     process.on('message', message => { if (message?.type === 'smoke-stop') app.quit(); });
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+  app.on('second-instance', showWindow);
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', event => {
     windowAppearance.setModalOpen(false);
     if (stopped) return;
     event.preventDefault();
+    if (!lifecycle.approved() && process.env.ZELOS_SMOKE_TEST !== '1') { void lifecycle.request('quit'); return; }
     if (stopping) return;
     stopping = true;
+    fileOperation?.abort(); tray?.destroy();
     recovery.stop();
     notifications.reset();
     generalPreferences?.stop();
-    void Promise.all([execution.stop(), officeRuntime.stop()]).then(() => stopBackend()).finally(() => { stopped = true; app.quit(); });
+    clearInterval(browserSweep);
+    void Promise.all([execution.stop(), officeRuntime.stop(),browserHost.dispose()]).then(() => stopBackend()).finally(async () => { await logger.flush(); stopped = true; app.quit(); });
   });
   app.whenReady().then(async () => {
     const networkSessions = [session.defaultSession, session.fromPartition('zelos-links')];

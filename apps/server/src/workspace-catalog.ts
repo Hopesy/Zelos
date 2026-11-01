@@ -24,6 +24,7 @@ import { workspacePath } from "./workspace.js";
 import { isolatedSubtask, subtaskDirectory, type SubtaskScope } from './subtask-workspace.js';
 import { DeviceExecution } from "./device-execution.js";
 import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-lifecycle.js";
+import { storage } from './storage.js';
 
 export type WorkspaceScope = SubtaskScope & {
   id: string;
@@ -32,10 +33,7 @@ export type WorkspaceScope = SubtaskScope & {
 };
 export function taskWorkspaceRoot(dataDir: string, task: WorkspaceScope) {
   return resolve(
-    dataDir,
-    "workspaces",
-    task.owner_id,
-    task.workspace_id || (isolatedSubtask(task) ? task.parent_task_id! : task.id),
+    storage.workspace(dataDir, task.owner_id, task.workspace_id || (isolatedSubtask(task) ? task.parent_task_id! : task.id)),
     ...(isolatedSubtask(task) ? [subtaskDirectory(task.id,task.subtask_spec)] : []),
   );
 }

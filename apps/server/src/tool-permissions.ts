@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
+import {browserPermission} from './browser-tools.js';
 export type PermissionMode = "default" | "full" | "plan";
 export const permissionTools: Record<string, string> = {
+  browser:'使用任务浏览器',
   run_skill:'运行技能独立执行包',
   run_workspace_hook:'执行工作空间配置的 Hook 脚本',
   connect_workspace_mcp: '连接配置文件中的 MCP 服务（可能启动本机进程或访问远程服务）',
@@ -25,6 +27,7 @@ export const permissionTools: Record<string, string> = {
 // server/tool, never all connected services.
 export function permissionScope(name: string, args: any):string {
   if(args.policyVersion){const {policyVersion,...input}=args;return 'always:'+permissionDigest({scope:permissionScope(name,input),policyVersion});}
+  if(name==='browser')return 'always:'+permissionDigest({tool:name,capability:browserPermission(args),profile:args.profile||'default'});
   if(name==='run_workspace_hook')return 'always:'+permissionDigest({tool:name,workspace:args.workspace,version:args.version});
   if (name === 'connect_workspace_mcp') return 'always:' + permissionDigest({tool:name,workspace:args.workspace,version:args.version});
   return "always:" + (name==='bash'&&args.shellRuntime?permissionDigest({tool:name,shellRuntime:args.shellRuntime}):['model_complete','model_classify','model_generate_images'].includes(name) ? permissionDigest({tool:name,provider:args.provider,model:args.model}) : name === 'run_plugin' ? permissionDigest({tool:name,packages:args.packages,workspace:args.workspace}) : name === "mcp_call" ? permissionDigest({ serverId: args.serverId, tool: args.tool, ...(args.definitionKey ? { definitionKey: args.definitionKey } : {}) })

@@ -1,3 +1,4 @@
+import {isDrawingScene} from './scene-workflow.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Database, Sql } from './database.js';
@@ -122,7 +123,7 @@ export async function sourceForDispatch(tx: Sql, parent: any, spec: any): Promis
   const manifest = parent.project_sources as ProjectSourceManifest | null;
   if (!manifest) {
     if (spec.sourceId) throw Error('请先用 register_project_sources 登记原图清单');
-    if (['drawings','digitize-drawings'].includes(parent.scene_context?.id)) {
+    if (isDrawingScene(parent.scene_context)) {
       // Existing projects predate the inventory contract. Let recovery retain
       // their original child; new dispatches still require a source inventory.
       const prior = spec.retryOf && (await tx.query('SELECT subtask_spec FROM tasks WHERE id=$1 AND parent_task_id=$2 AND owner_id=$3 AND coordination_id=$4',

@@ -1,4 +1,7 @@
 !macro customInstall
+  !ifndef ZELOS_LONG_PATH_EXTRACTOR
+    !error "Use scripts/build-desktop-installer.mjs to embed the long-path extractor"
+  !endif
   nsExec::ExecToLog '"$INSTDIR\resources\runtime\node.exe" "$INSTDIR\resources\service\cli-registration.cjs" install "$INSTDIR"'
   Pop $0
   ${If} $0 != 0

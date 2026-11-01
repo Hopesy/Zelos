@@ -24,7 +24,7 @@ export async function pullRelease(manifest, target, { docker = async args => (aw
   const values = releaseEnvironment(manifest), original = await readFile(target, 'utf8');
   // Never start, stop or upgrade a service here. Only pin an entirely downloaded release.
   await docker(['version', '--format', '{{.Server.Version}}']);
-  for (const name of ['app', 'runtime', 'postgres', 'caddy']) { log(`Pulling ${name} for Zelos ${manifest.version}…`); await docker(['pull', manifest.images[name]]); }
+  for (const image of new Set(Object.values(manifest.images))) { log(`Pulling ${image} for Zelos ${manifest.version}…`); await docker(['pull', image]); }
   await release.ensureRuntimeImage({ image: manifest.images.runtime, expectedSource: manifest.runtimeSource, docker });
   if (await readFile(target, 'utf8') !== original) throw Error('Configuration changed during download; no configuration was overwritten');
   const temporary = `${target}.${randomUUID()}.tmp`;

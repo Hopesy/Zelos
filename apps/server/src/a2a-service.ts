@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { coreImage } from './image-profile.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { AgentCard, Artifact, Message, Role, Task, TaskState, taskStateToJSON,
   type SendMessageRequest, type GetTaskRequest, type ListTasksRequest, type ListTasksResponse,
@@ -47,8 +48,10 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
       defaultOutputModes:['text/plain','application/json','application/octet-stream'],
       securitySchemes:{serviceToken:{httpAuthSecurityScheme:{scheme:'Bearer'}}},securityRequirements:[{schemes:{serviceToken:{list:[]}}}],
       skills:[{id:'task',name:'云端任务',description:'通过 zelos.task.v1 选择场景、输入文件和输出 Schema；executionMode=project 使用主 Agent 协调多个独立子任务',tags:['agent','tools','multi-agent']},
-        {id:'drawings',name:'图纸识别',description:'加载 terminal-strip Skill，按需查看 PDF、CAD、局部图和原生文字',tags:['pdf','cad','terminal-strip']},
-        {id:'digitize-drawings',name:'数字化图纸',description:'加载 digitize-drawing Skill，使用 Skill 随包提供的 XDTrace 工具和 Recad 生成 DXF、MCDESIGN 单 JSON 与核验成果',tags:['pdf','cad','xdtrace','mcdesign']}],
+        ...(coreImage() ? [] : [
+          {id:'drawings',name:'图纸识别',description:'加载 terminal-strip Skill，按需查看 PDF、CAD、局部图和原生文字',tags:['pdf','cad','terminal-strip']},
+          {id:'digitize-drawings',name:'数字化图纸',description:'加载 digitize-drawing Skill，使用 Skill 随包提供的 XDTrace 工具和 Recad 生成 DXF、MCDESIGN 单 JSON 与核验成果',tags:['pdf','cad','xdtrace','mcdesign']},
+        ])],
     });
   }
   async getAuthenticatedExtendedAgentCard():Promise<AgentCard>{throw new ExtendedAgentCardNotConfiguredError();}

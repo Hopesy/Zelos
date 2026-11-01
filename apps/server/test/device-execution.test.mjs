@@ -15,6 +15,9 @@ import { pdfFixture } from './document-fixtures.mjs';
 import { createCanvas } from '@napi-rs/canvas';
 import { electronRenderer } from './preview-electron.mjs';
 import { dialogueMessages } from './model-context.mjs';
+import { storage } from '../dist/storage.js';
+
+const directoryEntries = path => readdir(path).catch(error => { if (error.code === 'ENOENT') return []; throw error; });
 
 test('cloud Pi loop routes complete tools over authenticated WebSocket to a separate desktop process', { timeout: 150000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-device-e2e-')), root = join(dir, 'desktop-files'); await mkdir(root);
@@ -167,7 +170,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       assert.ok(changes[1].data.change.lines.some(line => line.kind === 'remove' && line.text === 'desktop-first'));
       assert.ok(changes[1].data.change.lines.some(line => line.kind === 'add' && line.text === 'desktop-final'));
       assert.ok(task.events.some(event => event.type === 'tool_start' && event.data.id === changes[1].data.id));
-      assert.ok(!(await readdir(join(dir, 'cloud-data/workspaces', user.data.id, workspaceId))).includes('proof.txt'));
+      assert.ok(!(await directoryEntries(storage.workspace(join(dir, 'cloud-data'), user.data.id, workspaceId))).includes('proof.txt'));
     });
     await t.test('local tree, explicit download and immutable share use the execution device', async () => {
       const tree = await api('GET', `/tasks/${task.id}/workspace-files`); assert.ok(tree.data.entries.some(f => f.path === 'proof.txt'));
@@ -277,7 +280,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       assert.equal(files.length, process.platform === 'win32' ? 4 : 3);
       assert.ok(files.every(file => file.path === '' && file.device_id === device.id));
       for (const file of files) assert.equal((await readFile(join(root, file.relative_path))).length, Number(file.size));
-      assert.ok(!(await readdir(join(dir, 'cloud-data/workspaces', user.data.id, workspaceId))).some(name => /\.(docx|xlsx|pptx|pdf)$/.test(name)));
+      assert.ok(!(await directoryEntries(storage.workspace(join(dir, 'cloud-data'), user.data.id, workspaceId))).some(name => /\.(docx|xlsx|pptx|pdf)$/.test(name)));
       const file = files.find(file => file.name.endsWith('.docx'));
       const preview = await api('GET', `/files/${file.id}/content`);
       assert.equal(preview.status, 200); assert.match(preview.data.content, /12800/);

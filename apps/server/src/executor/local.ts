@@ -1,15 +1,18 @@
+import { detectSupportedImageMimeTypeFromFile } from '@earendil-works/pi-coding-agent';
+import { loadPiInternal } from '../pi/compatibility.mjs';
 import { executionOnly } from '../execution-profile.js';
+import { storeReceipt, loadReceipt } from './content-store.js';
 import { isInternalInput, isInputTransferPath } from '../workspace-internals.js';
 import { access, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createHash, randomUUID } from "node:crypto";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { Check } from "typebox/value";
 import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createPowerShellToolDefinition, createLocalPowerShellOperations, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { DeviceCall } from "../device-execution.js";
 import { windowsGlob } from "./find.js";
 import { readResultMetadata } from '../tool-summary.js';
 import { LocalDocuments } from "./documents.js";
+import {preparationUpdate} from '../resource-preparation.mjs';
 import { LocalSkills } from "./skills.js";
 import { LocalOffice, findOffice } from "./office.js";
 import { localDocumentTools, localDocumentFormats } from "../local-document-tools.js";
@@ -25,7 +28,8 @@ import { saveDocumentImages } from '../document-mcp-images.js';
 import { mcpConnection, mcpOperation, redactMcp } from "../mcp-schema.js";
 import { readWorkspaceResources } from "../workspace-resources.js";
 import { capturePreview, previewPath } from './project-preview.js';
-import { isReadOnlyTool, ToolScheduler } from '../tool-scheduler.js';
+import { isReadOnlyTool, ToolQueueFullError, ToolScheduler } from '../tool-scheduler.js';
+import { ExecutionScheduler, executionClass } from '../execution-scheduler.js';
 import { LocalCommandLogs } from './command-logs.js';
 import { localBashOperations } from './bash.js';
 import { executionDeadlineTimer, executionTimeoutMs, validExecutionDeadline } from '../execution-timing.js';
@@ -42,17 +46,16 @@ import {localHook,httpHookAllowed} from '../workspace-hooks.js';
 import {writeProjectOutput} from '../project-output.js';
 import {outputSchema} from '../project-contracts.js';
 import {SkillRuntime,validateSkillCall} from '../skill-runtime.js';
+import {browserArguments,type BrowserExecute} from '../browser-tools.js';
 
 // Pin this helper to the same installed SDK as the tools: drive/file URL/@/Unicode
 // path semantics must be resolved on the execution OS, never on the cloud server.
-const sdkDist = dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")));
-const { resolveToCwd } = await import(pathToFileURL(join(sdkDist, "core/tools/path-utils.js")).href);
-const { detectSupportedImageMimeTypeFromFile } = await import(pathToFileURL(join(sdkDist, "utils/mime.js")).href);
+const { resolveToCwd } = await loadPiInternal('toolPaths');
 const sha = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const text = (value: unknown) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }], details: {} });
 export type LocalGrant = { id: string; root: string; name: string; parentRoot?: string };
 type Approval = (call: DeviceCall, grant: LocalGrant, signal: AbortSignal) => Promise<boolean>;
-type Receipt = { digest: string; status: string; result?: any; error?: { message: string; code: string } };
+type Receipt = { digest: string; status: string; result?: any; scheduling?: {source:string;category:string;queueMs:number;executionMs:number;cancellationCleanupMs:number}; error?: { message: string; code: string } };
 
 /** Dedicated desktop process: no model, account session or provider credentials. */
 export class LocalExecutor {
@@ -62,8 +65,11 @@ export class LocalExecutor {
   private mcp = new McpRuntime();
   private mcpClosures = new Set<Promise<void>>();
   private active = new Map<string, { digest: string; controller: AbortController; result: Promise<Receipt> }>();
-  private scheduler = new ToolScheduler();
-  private scopedSchedulers = new Map<string, { scheduler: ToolScheduler; pending: number }>();
+  private scheduler: ExecutionScheduler;
+  private contextScheduler = new ToolScheduler({ concurrency: 4, maxQueued: 24 });
+  private pluginScheduler = new ToolScheduler({ concurrency: 8, maxQueued: 32 });
+  private controlScheduler = new ToolScheduler({ concurrency: 8, maxQueued: 24 });
+  private closing?: Promise<void>;
   private scopedRoots = new Map<string, Promise<string>>();
   private async executionGrant(call: DeviceCall): Promise<LocalGrant | undefined> {
     const grant=this.grants.get(call.workspaceId);
@@ -88,13 +94,24 @@ export class LocalExecutor {
   private previews: LocalPreviews;
   private previewReadCount = 0;
   private commandLogs: LocalCommandLogs;
-  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; userHome?: string; userAgentsHome?: string; explicitSkills?: string[] } = {}) { this.skillRuntime=new SkillRuntime(stateDir);this.plugins=new LocalPlugins(stateDir);this.commandLogs = new LocalCommandLogs(stateDir); this.previews = new LocalPreviews(options.render); this.setGrants(grants); this.documents = new LocalDocuments(stateDir); this.skills = new LocalSkills(stateDir); this.office = new LocalOffice(stateDir, this.documents, options.officeRoot); }
+  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; browser?:BrowserExecute; userHome?: string; userAgentsHome?: string; explicitSkills?: string[]; executionLimits?: { concurrency?: number; maxQueued?: number } } = {}) {
+    this.scheduler = new ExecutionScheduler(options.executionLimits);
+    this.skillRuntime = new SkillRuntime(stateDir);
+    this.plugins = new LocalPlugins(stateDir);
+    this.commandLogs = new LocalCommandLogs(stateDir);
+    this.previews = new LocalPreviews(options.render);
+    this.setGrants(grants);
+    this.documents = new LocalDocuments(stateDir);
+    this.skills = new LocalSkills(stateDir);
+    this.office = new LocalOffice(stateDir, this.documents, options.officeRoot);
+  }
   setGrants(grants: LocalGrant[]) {
     if ([...this.grants.values()].some(old => !grants.some(grant => grant.id === old.id && grant.root === old.root))) this.cancelAll();
     this.grants = new Map(grants.map(grant => [grant.id, grant]));
   }
   revokeGrant(id: string) { this.setGrants([...this.grants.values()].filter(grant => grant.id !== id)); }
   cancel(id: string) { this.active.get(id)?.controller.abort(); }
+  diagnostics() { return this.scheduler.diagnostics(); }
   cancelAll() {
     for (const item of this.active.values()) item.controller.abort();
     this.previews.stopAll();
@@ -108,17 +125,28 @@ export class LocalExecutor {
     // processes exit. A final shutdown must also await those prior runtimes.
     return Promise.all([pluginClose,...this.mcpClosures,...[...this.active.values()].map(item=>item.result.catch(()=>{}))]).then(()=>this.skillRuntime.flush());
   }
-  close() { const closing = this.cancelAll(); this.previews.close(); return closing.then(()=>this.skillRuntime.close()); }
+  close() {
+    return this.closing ??= Promise.resolve().then(async () => {
+      this.previews.close();
+      await this.cancelAll();
+      await this.skillRuntime.close();
+    });
+  }
   async execute(call: DeviceCall, update: (result: any) => void = () => {}): Promise<Receipt> {
+    if (this.closing) throw Object.assign(Error('本机执行器正在关闭'), { code: 'EXECUTOR_CLOSED' });
     if (![1, 2].includes(call.version) || !/^[a-f0-9-]{16,80}$/i.test(call.id) || !/^[a-f0-9-]{16,80}$/i.test(call.taskId) || !validExecutionDeadline(call.deadline) || call.version === 1 && call.deadline === null) throw Error("Invalid execution envelope");
     if(call.runtimeShell){if(call.tool!=='bash')throw Error('Shell 配置仅适用于 Bash 工具');call.runtimeShell=runtimeShellSchema.parse(call.runtimeShell);}
     const signature = executionIdentity(call);
+    const running = this.active.get(call.id);
+    if (running) {
+      if (running.digest !== signature) throw Error("调用标识与参数冲突");
+      return running.result;
+    }
     let accountGrant: LocalGrant | undefined;
     if(call.accountScope){
       if(!/^[a-f0-9-]{36}$/i.test(call.accountScope) || call.workspaceId!==`mcp-account:${sha(call.accountScope)}` || !['mcp_request','mcp_auth','mcp_catalog','mcp_close'].includes(call.tool) || call.authorized!==true)
         throw Error('账号连接器请求无效');
       const root=join(this.stateDir,'connectors',sha(call.accountScope));
-      await mkdir(root,{recursive:true});
       accountGrant={id:call.workspaceId,root,name:'连接器'};
     }
     if (call.tool === 'command_log') {
@@ -176,25 +204,31 @@ export class LocalExecutor {
       finally { this.previewReadCount--; }
     }
     if(['plugin_reply','plugin_close','plugin_poll'].includes(call.tool)){
-      const grant=await this.executionGrant(call);if(!grant)throw Error('Workspace authorization revoked');
-      const controller=new AbortController(),result=(async()=>{
-        try{return {digest:signature,status:'completed',result:await this.plugins.execute(call,await this.path(grant,'.'),controller.signal,update)};}
-        catch(error:any){return {digest:signature,status:'failed',error:{code:'EXECUTION_UNCERTAIN',message:error.message}};}
-      })().finally(()=>this.active.delete(call.id));
+      const controller=new AbortController();
+      const stopTimer=executionDeadlineTimer(call.deadline,()=>controller.abort());
+      if(call.deadline!==null&&Date.now()>=call.deadline)controller.abort();
+      // Replies and teardown must progress while plugin RPCs await host input.
+      const result=this.controlScheduler.run(true,async()=>{
+        const grant=await this.executionGrant(call);if(!grant)throw Error('Workspace authorization revoked');
+        controller.signal.throwIfAborted();
+        return {digest:signature,status:'completed',result:await this.plugins.execute(call,await this.path(grant,'.'),controller.signal,update)};
+      },controller.signal).catch((error:any)=>({digest:signature,status:'failed',error:{code:error.code==='EXECUTOR_BUSY'?error.code:'EXECUTION_UNCERTAIN',message:error.message}}))
+        .finally(()=>{stopTimer();this.active.delete(call.id);});
       this.active.set(call.id,{digest:signature,controller,result});return result;
     }
-    const running = this.active.get(call.id);
-    if (running) {
-      if (running.digest !== signature) throw Error("调用标识与参数冲突");
-      return running.result;
-    }
     const controller = new AbortController();
-    if (call.tool === 'workspace_context' && this.active.size >= 24) throw Error('文件搜索请求过多，请稍后重试');
-    const operation = async (): Promise<Receipt> => {
+    const queuedAt=performance.now();let admittedAt:number|undefined,cancelledAt:number|undefined;
+    const cancelled=()=>{cancelledAt??=performance.now();};controller.signal.addEventListener('abort',cancelled,{once:true});
+    const scheduling=()=>({source:'host-monotonic',category:executionClass(call.tool),queueMs:(admittedAt??performance.now())-queuedAt,
+      executionMs:admittedAt===undefined?0:performance.now()-admittedAt,cancellationCleanupMs:cancelledAt===undefined||admittedAt===undefined?0:performance.now()-cancelledAt});
+    const stopTimer = executionDeadlineTimer(call.deadline, () => controller.abort());
+    if (call.deadline !== null && Date.now() >= call.deadline) controller.abort();
+    const operation = async (admissionError?: unknown): Promise<Receipt> => {
       const directory = join(this.stateDir, "receipts");
       if (!ephemeral) await mkdir(directory, { recursive: true });
       const file = join(directory, call.id + ".json");
-      const previous: Receipt | undefined = ephemeral ? undefined : await readFile(file, "utf8").then(JSON.parse).catch((error: any) => { if (error.code !== "ENOENT") throw error; });
+      const stored = ephemeral ? undefined : await readFile(file, "utf8").then(JSON.parse).catch((error: any) => { if (error.code !== "ENOENT") throw error; });
+      const previous: Receipt | undefined = stored === undefined ? undefined : await loadReceipt(this.stateDir,stored);
       if (previous) {
         if (previous.digest !== signature) throw Error("调用标识与持久化参数冲突");
         if (previous.status !== "started") return previous;
@@ -204,34 +238,45 @@ export class LocalExecutor {
         if (ephemeral) return;
         const temp = file + "." + randomUUID() + ".tmp";
         const handle = await open(temp, "wx", 0o600);
-        try { await handle.writeFile(JSON.stringify(value)); await handle.sync(); } finally { await handle.close(); }
+        try { await handle.writeFile(JSON.stringify(await storeReceipt(this.stateDir,value))); await handle.sync(); } finally { await handle.close(); }
         await rename(temp, file);
       };
-      const stopTimer = executionDeadlineTimer(call.deadline, () => controller.abort());
       let effectStarted = false;
       try {
+        if (admissionError) throw admissionError;
         if (call.deadline !== null && Date.now() >= call.deadline) controller.abort();
         controller.signal.throwIfAborted();
+        if (accountGrant) await mkdir(accountGrant.root, { recursive: true });
         const grant = accountGrant || await this.executionGrant(call);
         if (!grant) throw Error("此工作空间尚未在本机授权或授权已撤销");
+        controller.signal.throwIfAborted();
         await persist({ digest: signature, status: "started" });
         const result = await this.invoke(call, grant, controller.signal, update, () => { effectStarted = true; });
-        const completed: Receipt = { digest: signature, status: "completed", result };
+        const completed: Receipt = { digest: signature, status: "completed", result, scheduling:scheduling() };
         await persist(completed);
         return completed;
       } catch (error: any) {
         const failed: Receipt = { digest: signature, status: "failed", error: { code: ['MCP_AUTH_REQUIRED', 'MCP_CATALOG_CHANGED'].includes(error.code) ? error.code : !ephemeral && (effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN") ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error), ...(error.code === 'MCP_AUTH_REQUIRED' ? { authChallenge: error.authChallenge } : {}) } };
+        failed.scheduling=scheduling();
         await persist(failed);
         return failed;
-      } finally { stopTimer(); }
+      }
     };
     // User context selection remains responsive during a long command. Its
     // reader checks versions and never mutates workspace files.
-    const scoped=call.subtaskInputs ? this.scopedSchedulers.get(call.taskId)||{scheduler:new ToolScheduler(),pending:0}:undefined;
-    if(scoped){scoped.pending++;this.scopedSchedulers.set(call.taskId,scoped);}
-    const scheduled = () => scoped ? scoped.scheduler.run(isReadOnlyTool(call.tool),operation) : operation();
-    const pending = (['workspace_context','plugin_rpc'].includes(call.tool) ? scheduled() : this.scheduler.run(!!scoped||isReadOnlyTool(call.tool), scheduled)).finally(()=>{
-      if(scoped && --scoped.pending===0)this.scopedSchedulers.delete(call.taskId);
+    let entered = false;
+    const admitted = () => { entered = true; admittedAt=performance.now();return operation(); };
+    const lane = call.tool === 'workspace_context' ? this.contextScheduler : call.tool === 'plugin_rpc' ? this.pluginScheduler : undefined;
+    const pending = (lane ? lane.run(true,admitted,controller.signal) : this.scheduler.run({workspace:call.workspaceId,project:call.projectId||call.workspaceId,
+      task:call.taskId,category:executionClass(call.tool),readOnly:isReadOnlyTool(call.tool),isolated:!!call.subtaskInputs||call.tool==='browser'},admitted,controller.signal)).catch(error => {
+      if (entered) throw error;
+      if (error instanceof ToolQueueFullError) return { digest: signature, status: 'failed', scheduling:scheduling(),error: { code: error.code, message: error.message } };
+      // A cancelled waiter has made no workspace changes. Record its terminal
+      // receipt immediately, so reconnecting the same ID never starts it later.
+      return operation(error);
+    }).finally(()=>{
+      stopTimer();
+      controller.signal.removeEventListener('abort',cancelled);
     });
     this.active.set(call.id, { digest: signature, controller, result: pending });
     try { return await pending; } finally {
@@ -337,12 +382,13 @@ export class LocalExecutor {
       }
       catch (error: any) { throw Object.assign(Error(redactMcp(String(error.message), connection, [args.accessToken || ''])), { code: error.code, authChallenge: error.authChallenge }); }
     }
-    if (call.tool === "workspace_info") return { cwd: root, runtimeDirectory:runtimeRoot(this.stateDir,root), platform: process.platform, executionOnly: executionOnly(), office: !executionOnly() && !!await findOffice(this.options.officeRoot), pdfRendering: !executionOnly(), htmlRendering: !executionOnly() && !!this.options.render, staticPreview: !executionOnly(), commandLogs: true };
+    if (call.tool === "workspace_info") return { cwd: root, runtimeDirectory:runtimeRoot(this.stateDir,root), platform: process.platform, executionOnly: executionOnly(), browser:!!this.options.browser, office: !executionOnly() && !!await findOffice(this.options.officeRoot), pdfRendering: !executionOnly(), htmlRendering: !executionOnly() && !!this.options.render, staticPreview: !executionOnly(), commandLogs: true };
     const guard = (path: string, write = false) => this.path(grant, path, write);
     if(call.tool==='run_skill'){
       if(call.authorized!==true)throw Error('技能执行尚未授权');
-      const {call:request}=await validateSkillCall(root,args,guard,call.subtaskSource);
-      markEffect();return this.skillRuntime.execute(root,{...call,args:request},signal);
+      const binding=await this.skills.runtime(call,args.skill,guard,signal);
+      const {call:request}=await validateSkillCall(root,args,guard,call.subtaskSource,binding);
+      markEffect();return this.skillRuntime.execute(root,{...call,args:request,binding},signal,value=>update({runtimePreparation:value}));
     }
     if(call.tool==='project_source_inventory')return sourceInventory(guard,args.directory,signal);
     if(call.tool==='project_output'){
@@ -464,6 +510,30 @@ export class LocalExecutor {
       if (capture) await snapshots.put(grant.id, root, relativePath(path), buffer);
       return { path: relativePath(path), name: basename(path), size: buffer.length, hash: sha(buffer) };
     };
+    if (call.tool === 'browser') {
+      if (!this.options.browser) throw Error('此执行设备尚未提供浏览器');
+      const input=browserArguments.parse(args);
+      if (!await this.approve(call,grant,signal)) throw Error('浏览器调用尚未获得任务授权');
+      const uploadPath=input.action==='upload'?await this.path(grant,input.path!):undefined;
+      if(uploadPath && !(await lstat(uploadPath)).isFile())throw Error('请选择普通文件上传');
+      signal.throwIfAborted();
+      const result=await this.options.browser({taskId:call.taskId,workspaceId:call.workspaceId,runId:call.runId,args:{...input,...(uploadPath?{uploadPath}:{})}},signal);
+      if (!this.validGrant(grant)) throw Error('本机目录授权已撤销');
+      signal.throwIfAborted();
+      const {image,mimeType,download,...metadata}=result;
+      let localFile;
+      if(download){
+        if(!/^[a-f0-9-]{36}$/i.test(download.id)||typeof download.bytes!=='string'||download.bytes.length>90*1024*1024)throw Error('下载结果格式无效');
+        const name=String(download.name).replace(/[^\p{L}\p{N}_.-]/gu,'_').slice(-100)||'download';
+        const output=`deliverables/browser-${download.id}-${name}`,destination=await this.path(grant,output,true);
+        await mkdir(dirname(destination),{recursive:true});signal.throwIfAborted();markEffect();
+        await writeFile(destination,Buffer.from(download.bytes,'base64'),{flag:'wx'});
+        localFile=await inspect(output);
+      }
+      return {content:[{type:'text',text:JSON.stringify(metadata)},...(image?[{type:'image',data:image,mimeType}]:[])],details:{},
+        ...(localFile?{localFile}:{}),...(result.page?{browserPage:result.page,browserReveal:['open','navigate'].includes(input.action)}:{}),
+        ...(result.closed?{browserPage:{pageId:result.pageId},browserClosed:true}:{})};
+    }
     if (call.tool === "office_preview") {
       const mode = args.mode ?? 'page';
       if (typeof args.path !== "string" || args.path.length > 240 || !/^[a-f0-9]{64}$/.test(args.hash) || !['page','pdf','workbook'].includes(mode) || (mode === 'page' && (!Number.isInteger(args.page) || args.page < 1 || args.page > 200))) throw Error("文档预览参数无效");
@@ -620,7 +690,7 @@ export class LocalExecutor {
       if (info.size > 20 * 1024 * 1024) throw Error("文档提取上限为 20 MiB");
       const buffer = await bytes(path), hash = sha(buffer);
       update(text(call.tool === "ocr_file" ? "正在本机识别扫描文字…" : "正在本机提取文档内容…"));
-      const { document } = await this.documents.execute(call.tool, args, signal, { bytes: buffer, name: basename(path) });
+      const { document } = await this.documents.execute(call.tool, args, signal, { bytes: buffer, name: basename(path) },value=>update(preparationUpdate(value)));
       if (!document) throw Error("文档提取未返回有效结果");
       signal.throwIfAborted();
       if (sha(await bytes(path)) !== hash) throw Error("文件在提取期间被其他程序修改，请重新读取");

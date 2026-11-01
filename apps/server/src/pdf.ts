@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 
 import { existsSync } from "node:fs";
+import { requireDocumentTools } from './image-profile.js';
 @Injectable()
 export class PdfService {
   async create(title: string, content: string) {
+    requireDocumentTools();
     if (!title.trim() || title.length > 150 || content.length > 100000)
       throw new BadRequestException("PDF 标题最多 150 字，正文最多 100,000 字");
     const font = [

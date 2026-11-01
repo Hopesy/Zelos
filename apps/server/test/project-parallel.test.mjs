@@ -11,7 +11,7 @@ test('default project runs four children, keeps coordinator available and starts
   const root = await mkdtemp(join(tmpdir(), 'zelos-project-parallel-'));
   const previousConcurrency = process.env.AGENT_CONCURRENCY;
   delete process.env.AGENT_CONCURRENCY;
-  Object.assign(process.env, { DATA_DIR: root, DATABASE_URL: '', NODE_ENV: 'test', PI_OFFLINE: '1', AGENT_MODEL: 'fixture', AGENT_API_KEY: 'fixture', AGENT_BASE_URL: 'http://127.0.0.1:1/v1' });
+  Object.assign(process.env, { DATA_DIR: root, DATABASE_URL: process.env.ZELOS_TEST_DATABASE_URL || '', NODE_ENV: 'test', PI_OFFLINE: '1', AGENT_MODEL: 'fixture', AGENT_API_KEY: 'fixture', AGENT_BASE_URL: 'http://127.0.0.1:1/v1' });
   const { createApp } = await import('../dist/app.js');
   const { Config } = await import('../dist/config.js');
   const { Database } = await import('../dist/database.js');
@@ -48,7 +48,7 @@ test('default project runs four children, keeps coordinator available and starts
         manager.appendMessage({ role: 'user', content: task.prompt, timestamp: 1 });
         managers.set(task.id, manager);
       }
-      const inputs = new AgentInputs(db, task.id, { sessionFile: manager.getSessionFile(), sessionManager: manager, isIdle: true, isStreaming: false, clearQueue() {},
+      const inputs = new AgentInputs(db, task.id, { sessionFile: manager.getSessionFile(), sessionManager: manager, isIdle: true, isStreaming: false, _pendingNextTurnMessages:[],clearQueue() {},
         sendCustomMessage: async value => manager.appendCustomMessageEntry(value.customType, value.content, value.display, value.details) });
       try { let input; while (input = await inputs.next()) await inputs.deliver(input, false); }
       finally { inputs.dispose(); }

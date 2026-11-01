@@ -6,6 +6,7 @@ import {
 import { lstat, readFile } from "./guarded-fs.mjs";
 import { extname } from "node:path";
 import { Worker } from "node:worker_threads";
+import { requireDocumentTools } from './image-profile.js';
 
 export interface DocumentContent {
   content: string;
@@ -133,6 +134,7 @@ export class DocumentsService {
       throw new BadRequestException(
         "暂不支持提取此格式。支持 PDF、DOCX、XLSX、PPTX 和 UTF-8 文本；旧版 DOC/XLS/PPT 请另存为新格式，其他文件可下载查看",
       );
+    requireDocumentTools();
     if (this.workers.size >= 2)
       throw new ServiceUnavailableException("文档正在处理中，请稍后重试");
     return new Promise((resolve, reject) => {

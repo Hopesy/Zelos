@@ -364,7 +364,7 @@ test(
       await t.test(
         "running applications prevent backup; encrypted archives verify all files",
         async () => {
-          await assert.rejects(createBackup(source, "", passphrase), /正在被/);
+          await assert.rejects(createBackup(source, "", passphrase), /正在.*使用/);
           await app.get(ModelsService).save(owner.data.id, {
             provider: "openai-completions",
             model: "fixture",

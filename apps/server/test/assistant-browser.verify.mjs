@@ -11,7 +11,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 test('isolated browser: real Chromium, network broker, takeover, profiles and files',{timeout:150000},async t=>{
   const root=await mkdtemp(join(tmpdir(),'zelos-browser-'));
-  Object.assign(process.env,{DATA_DIR:root,DATABASE_URL:'',NODE_ENV:'test',ZELOS_TEST_ALLOW_LOOPBACK:'true',SANDBOX_IMAGE:process.env.VERIFY_BROWSER_IMAGE||process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0'});
+  Object.assign(process.env,{DATA_DIR:root,DATABASE_URL:'',NODE_ENV:'test',ZELOS_TEST_ALLOW_LOOPBACK:'true',SANDBOX_IMAGE:process.env.VERIFY_BROWSER_IMAGE||process.env.SANDBOX_IMAGE||'zelos-app:0.1.0'});
   let writes=0,lastCookie='';
   const web=createServer((req,res)=>{
     if(req.url==='/write'){writes++;res.end('Saved');return;}

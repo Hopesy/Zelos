@@ -1,3 +1,4 @@
+import { requireDocumentTools } from './image-profile.js';
 import {
   BadRequestException,
   Inject,
@@ -155,6 +156,7 @@ export class JobsService {
     return job;
   }
   async create(owner: string, kind: JobKind, request: any, taskId?: string) {
+    if (!request.workspaceId && ['pdf', 'ocr', 'convert'].includes(kind)) requireDocumentTools();
     const linkedTask = taskId ? await this.taskAccess(owner, taskId, true) : null;
     if (request.workspaceId) {
       if (!localJobKinds.has(kind)) throw new BadRequestException("该工具暂不支持本机执行");

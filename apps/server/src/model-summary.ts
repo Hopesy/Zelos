@@ -6,6 +6,14 @@ type Stream = NonNullable<AgentSession['agent']['streamFunction']>;
 type Args = Parameters<Stream>;
 type Adjustment=(change:{reason:'length'|'context';maxTokens:number;contextWindow?:number})=>void;
 
+/** Pi 1.4 pre-resolves summary auth, then its SDK stream resolves it again.
+ * Keep OAuth resolution in ModelRuntime instead of treating the resolved token
+ * as an explicit API key (upstream #11520). Use only with SDK-owned streams. */
+export function runtimeSummaryOptions(options: Args[2]): Args[2] {
+  const { apiKey: _apiKey, headers: _headers, env: _env, ...request } = options ?? {};
+  return request;
+}
+
 /** Reduce every source segment in order; only the request copy changes. Pi
  * commits the final summary, so a failed intermediate call loses no history. */
 async function reduceInput(stream:Stream,model:Args[0],context:Args[1],options:Args[2],budget:number,adjusted?:Adjustment):Promise<Args[1]>{
@@ -13,10 +21,16 @@ async function reduceInput(stream:Stream,model:Args[0],context:Args[1],options:A
   const last=messages.at(-1);
   if(last?.role!=='user')throw Error('摘要输入格式不支持分段处理');
   const source=typeof last.content==='string'?last.content:last.content.filter(part=>part.type==='text').map(part=>part.text).join('\n');
-  const start=source.indexOf('<conversation>'),end=source.lastIndexOf('</conversation>');
-  const prefix=start>=0?source.slice(0,start+14):'<conversation>\n';
-  const suffix=end>start?source.slice(end):'\n</conversation>\nCreate a complete structured summary preserving goals, constraints, decisions, work completed, pending work and exact file paths.';
-  let body=start>=0&&end>start?source.slice(start+14,end):source;
+  // Pi uses XML for history/branch summaries and Markdown for a split turn.
+  // Keep its instruction suffix verbatim while reducing only conversation data.
+  const xmlStart=source.indexOf('<conversation>'),xmlEnd=source.lastIndexOf('</conversation>');
+  const turnStart='# Conversation\n',turnEnd=source.lastIndexOf('\n\n# Instructions\n');
+  const markdown=source.startsWith(turnStart)&&turnEnd>=turnStart.length;
+  const xml=!markdown&&xmlStart>=0&&xmlEnd>=xmlStart+14;
+  const start=markdown?turnStart.length:xml?xmlStart+14:0,end=markdown?turnEnd:xml?xmlEnd:source.length;
+  const prefix=markdown||xml?source.slice(0,start):'<conversation>\n';
+  const suffix=markdown||xml?source.slice(end):'\n</conversation>\nCreate a complete structured summary preserving goals, constraints, decisions, work completed, pending work and exact file paths.';
+  let body=source.slice(start,end);
   const build=(text:string)=>({...context,messages:[...messages.slice(0,-1),{...last,content:[{type:'text' as const,text:prefix+text+suffix}]}]}) as Args[1];
   const overhead=estimateContextTokens(build('')).tokens;
   const chunkBudget=Math.floor((budget-overhead)*0.75);

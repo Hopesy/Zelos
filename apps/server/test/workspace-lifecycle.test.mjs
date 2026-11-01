@@ -104,7 +104,7 @@ test('workspace lifecycle protects execution, schedules and retained history', {
     });
     await t.test('cloud creation, device binding and trash restoration share the 100-space limit', async () => {
       const limitOwner=other.json().id, ids=Array.from({length:99},()=>randomUUID());
-      await db.query("INSERT INTO workspace_catalog(id,owner_id,name) SELECT unnest($2::text[]),$1,'配额测试'",[limitOwner,ids]);
+      await db.transaction(async tx=>{for(const id of ids)await tx.query("INSERT INTO workspace_catalog(id,owner_id,name) VALUES($1,$2,'配额测试')",[id,limitOwner]);});
       let limit=success(await api('POST','/workspaces',{name:'第100个'},otherCookie));
       assert.equal((await api('POST','/workspaces',{name:'超出'},otherCookie)).statusCode,400);
       const devices=app.get(DeviceExecution), device=await devices.register(limitOwner,{name:'测试设备',platform:process.platform});

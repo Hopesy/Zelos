@@ -1,10 +1,8 @@
-import {dirname,resolve} from 'node:path';
-import {fileURLToPath,pathToFileURL} from 'node:url';
+import { loadPiInternal } from './pi/compatibility.mjs';
 import type {ModelRuntime} from '@earendil-works/pi-coding-agent';
-const sdk=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-export const {LlamaClient,normalizeLlamaServerUrl}=await import(pathToFileURL(resolve(sdk,'extensions/llama/client.js')).href);
-export const {HuggingFaceClient}=await import(pathToFileURL(resolve(sdk,'extensions/llama/huggingface.js')).href);
-const {createLlamaProvider}=await import(pathToFileURL(resolve(sdk,'extensions/llama/provider.js')).href);
+export const { LlamaClient,normalizeLlamaServerUrl } = await loadPiInternal('llamaClient');
+export const { HuggingFaceClient } = await loadPiInternal('huggingFace');
+const { createLlamaProvider } = await loadPiInternal('llamaProvider');
 /** The native provider is installed explicitly; its terminal UI is replaced by
  * the authenticated desktop management panel. Never read ambient HF tokens. */
 export function llamaServerUrl(value:string){const url=new URL(value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)throw Error('请输入不含凭据和查询参数的 HTTP(S) 地址');return normalizeLlamaServerUrl(url.href);}

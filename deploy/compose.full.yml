@@ -1,0 +1,10 @@
+# Optional built-in CAD, document and browser tools. Apply after compose.yaml.
+services:
+  app:
+    image: ${ZELOS_APP_IMAGE:-zelos-app:0.1.0-full}
+    build:
+      target: full
+      args:
+        ZELOS_RUNTIME_IMAGE: ${ZELOS_APP_IMAGE:-zelos-app:0.1.0-full}
+    environment:
+      SANDBOX_IMAGE: ${ZELOS_APP_IMAGE:-zelos-app:0.1.0-full}

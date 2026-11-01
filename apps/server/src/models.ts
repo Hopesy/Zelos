@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import {
   BadRequestException,
   ConflictException,
@@ -7,6 +8,10 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { resolve } from "node:path";
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const configurationFile = createRequire(import.meta.url)('../model-configuration.cjs');
+const homeConfiguration = createRequire(import.meta.url)('../runtime-home.cjs');
 import { modelConnectionKey, modelSpecifications, type ModelSpecifications } from './model-specifications.js';
 import {selectedModelConfig} from './session-model.js';
 import { createModelRuntime } from "./model-runtime.js";
@@ -61,10 +66,29 @@ export class ModelsService {
   ) { this.unwatchAccounts=accounts.onChanged(owner => { for (const listener of this.changes) listener(owner); }); }
   onModuleDestroy() { this.unwatchAccounts(); }
   private async capabilities(user:string,value:ModelConfig){return resolveModelCapabilities(value,value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined);}
-  async resolve(user: string): Promise<ModelConfig> {
-    const row = await this.db.one("SELECT * FROM models WHERE user_id=$1", [
+  private fileHome(user: string): string | undefined {
+    return storage.unified(this.config.dataDir) && process.env.NODE_ENV !== 'cli' ? storage.account(this.config.dataDir,user) : undefined;
+  }
+  private fileSecret() { return storage.readLayout(this.config.dataDir)?.scope === 'accounts' ? this.config.secret : undefined; }
+  async publishConfiguration(user: string) {
+    const home=this.fileHome(user); if(!home)return;
+    const settings=await this.db.one('SELECT settings FROM users WHERE id=$1',[user]);
+    homeConfiguration.writeSettings(home,(current:any)=>({...current,...settings?.settings,version:1,desktop:current.desktop||{},server:current.server||{}}));
+    const row=await this.db.one('SELECT user_id FROM models WHERE user_id=$1',[user]);if(!row)return;
+    const model=await this.resolve(user,true);
+    if(model.model&&(model.apiKey||model.accountProvider))configurationFile.write(home,{model,subtaskModel:settings?.settings?.subtaskModel||null},{source:'service',ownerId:user,secret:this.fileSecret()});
+  }
+  async resolve(user: string, databaseOnly = false): Promise<ModelConfig> {
+    let row = await this.db.one("SELECT * FROM models WHERE user_id=$1", [
       user,
     ]);
+    const home=this.fileHome(user);
+    if(home&&!databaseOnly&&existsSync(resolve(home,'models.json'))){
+      const saved=configurationFile.read(home,{secret:this.fileSecret()});
+      if(saved){const model=saved.model;row={...row,provider:model.provider,model:model.model,base_url:model.baseUrl,model_ids:model.modelIds,
+        api_key:model.apiKey?this.config.encrypt(model.apiKey):'',request_headers:Object.keys(model.headers||{}).length?this.config.encrypt(JSON.stringify(model.headers)):'',
+        options:model.options,account_provider:model.accountProvider||null};}
+    }
     const runtimeSecrets: string[] = [];
     const credentials = this.accounts.credentials(user, runtimeSecrets);
     const credential = row?.account_provider ? await credentials!.read(row.account_provider) : undefined;
@@ -101,7 +125,7 @@ export class ModelsService {
             vision: process.env.AGENT_VISION !== "false",
           },
           credentials, runtimeSecrets,
-        }),modelCatalogPath:resolve(this.config.dataDir,'runtime',user,'model-accounts','catalog.json')};
+        }),modelCatalogPath:storage.userPath(this.config.dataDir,user,'model-accounts','catalog.json')};
     if (!config.accountProvider && row?.specifications?.connection === modelConnectionKey(config)) config.modelSpecifications = row.specifications.models;
     return this.capabilities(user,config);
   }
@@ -126,6 +150,13 @@ export class ModelsService {
     return { ownerId: user, model: { provider, baseUrl, apiKey, headers, options, modelIds, model: model.model }, subtaskModel };
   }
   async revealKey(user:string,value:{provider:string;baseUrl:string}) {
+    const home=this.fileHome(user);
+    if(home&&existsSync(resolve(home,'models.json'))){
+      const model=configurationFile.read(home,{secret:this.fileSecret()})?.model;
+      if(model){if(!model.apiKey||model.accountProvider)throw new NotFoundException('当前账号没有保存自定义 API Key');
+        if(model.provider!==value.provider||model.baseUrl.replace(/\/+$/,'')!==value.baseUrl.replace(/\/+$/,''))throw new ConflictException('连接配置已变化，请刷新后查看密钥');
+        return{apiKey:model.apiKey};}
+    }
     const row=await this.db.one('SELECT provider,base_url,api_key,account_provider FROM models WHERE user_id=$1',[user]);
     // Only the account's saved custom key can be revealed. Instance defaults
     // and OAuth credentials are never returned by this endpoint.
@@ -162,6 +193,7 @@ export class ModelsService {
       [user, JSON.stringify(selection)],
     );
     if (!row) return this.save(user, { ...config, options: { ...defaultModelOptions, ...config.options, ...selection } });
+    await this.publishConfiguration(user);
     for (const listener of this.changes) listener(user);
     return this.public(user);
   }
@@ -232,6 +264,7 @@ export class ModelsService {
         JSON.stringify(modelIds),
       ],
     );
+    await this.publishConfiguration(user);
     for (const listener of this.changes) listener(user);
     return this.public(user);
   }
@@ -302,11 +335,13 @@ export class ModelsService {
     await this.db.query(`INSERT INTO models(user_id,provider,model,base_url,api_key,options,model_ids,account_provider)
       VALUES($1,$2,$3,$4,'',$5,$6,$7) ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key='',request_headers='',model_ids=$6,account_provider=$7,updated=now()`,
       [user,first.api,first.id,first.baseUrl,JSON.stringify(defaultModelOptions),JSON.stringify(ids),provider]);
+    await this.publishConfiguration(user);
     for(const listener of this.changes)listener(user);return this.public(user);
   }
   async accountOptions(user:string,provider:string,options:ModelOptions){
     const row=await this.db.one('UPDATE models SET options=$3,updated=now() WHERE user_id=$1 AND account_provider=$2 RETURNING user_id',[user,provider,JSON.stringify(resolveModelOptions(options))]);
     if(!row)throw new BadRequestException('当前模型连接已变化，请刷新后重试');
+    await this.publishConfiguration(user);
     for(const listener of this.changes)listener(user);return this.public(user);
   }
   async test(user: string) {
@@ -325,7 +360,7 @@ export class ModelsService {
     try {
       const runtime = await createModelRuntime(
         config,
-        resolve(this.config.dataDir, "runtime", user, "connection-test"),
+        storage.userPath(this.config.dataDir,user,'runtime','connection-test'),
         maxTokens,
         signal,
       );

@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { createHash, randomUUID } from 'node:crypto';
 import { Database, type Sql } from './database.js';
 import { CommandLogs } from './command-logs.js';
+import { storage, putObject, readObject } from './storage.js';
 
 import { redactDiagnosticText } from './agent-observation.js';
 
@@ -69,7 +70,11 @@ export class ToolResults {
       if (previous) return previous.id;
       await tx.query('INSERT INTO tool_results(id,task_id,run_id,call_id,name,parts,output,raw,structured) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [id, taskId, runId, callId, name, JSON.stringify(prepared.parts), prepared.text, prepared.raw, prepared.structured]);
-      for (const asset of prepared.assets) await tx.query('INSERT INTO tool_result_assets(id,result_id,mime,name,data) VALUES($1,$2,$3,$4,$5)', [asset.id, id, asset.mime, asset.name, asset.data]);
+      const owner=prepared.assets.length&&storage.unified(this.db.config.dataDir)?(await tx.query('SELECT owner_id FROM tasks WHERE id=$1',[taskId])).rows[0]?.owner_id:undefined;
+      for (const asset of prepared.assets) {
+        const object=owner?await putObject(this.db.config.dataDir,owner,Buffer.from(asset.data,'base64')):undefined;
+        await tx.query('INSERT INTO tool_result_assets(id,result_id,mime,name,data,object_hash) VALUES($1,$2,$3,$4,$5,$6)', [asset.id, id, asset.mime, asset.name, object?'':asset.data,object?.hash||null]);
+      }
       return id;
     };
     const stored = sql ? await save(sql) : await this.db.transaction(save);
@@ -100,8 +105,8 @@ export class ToolResults {
       commandLog: await this.logs.reference(row.task_id, row.run_id, row.call_id) };
   }
   async asset(taskId: string, id: string, assetId: string) {
-    const asset = await this.db.one('SELECT a.* FROM tool_result_assets a JOIN tool_results r ON r.id=a.result_id WHERE a.id=$1 AND r.id=$2 AND r.task_id=$3', [assetId, id, taskId]);
+    const asset = await this.db.one('SELECT a.*,t.owner_id FROM tool_result_assets a JOIN tool_results r ON r.id=a.result_id JOIN tasks t ON t.id=r.task_id WHERE a.id=$1 AND r.id=$2 AND r.task_id=$3', [assetId, id, taskId]);
     if (!asset) throw new NotFoundException('工具附件不存在');
-    return { ...asset, inline: imageTypes.has(asset.mime), bytes: Buffer.from(asset.data, 'base64') };
+    return { ...asset, inline: imageTypes.has(asset.mime), bytes: asset.object_hash ? await readObject(this.db.config.dataDir,asset.owner_id,asset.object_hash) : Buffer.from(asset.data, 'base64') };
   }
 }

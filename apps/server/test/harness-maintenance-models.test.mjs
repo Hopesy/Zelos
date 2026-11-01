@@ -1,3 +1,4 @@
+import { storage } from '../dist/storage.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
@@ -23,7 +24,7 @@ test('custom compaction uses the governed model broker, persists its summary and
   const user=await api('POST','/auth/register',{email:'maintenance@fixture.test',name:'Maintenance',password:randomUUID()});cookie=user.cookies.map(item=>item.name+'='+item.value).join('; ');const owner=user.json().id;
   await api('POST','/models',{provider:'openai-completions',model:'fixture',baseUrl:process.env.AGENT_BASE_URL,apiKey:'maintenance-secret',options:{harness:{flags:{'compact-style':'fixture-flag'}}}});
   const workspace=(await db.one("SELECT id FROM workspace_catalog WHERE owner_id=$1 AND execution_target='cloud' ORDER BY created LIMIT 1",[owner])).id;
-  const taskId=randomUUID(),runtime=join(directory,'runtime',owner,taskId);await mkdir(runtime,{recursive:true});
+  const taskId=randomUUID(),runtime=storage.session(directory,{id:taskId,owner_id:owner,workspace_id:workspace});await mkdir(runtime,{recursive:true});
   const manager=SessionManager.create(runtime,runtime);manager.appendModelChange('zelos','fixture');
   const usage={input:28000,output:100,cacheRead:0,cacheWrite:0,totalTokens:28100,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}};
   for(let n=0;n<9;n++){manager.appendMessage({role:'user',content:'User '+n+'x'.repeat(8000),timestamp:Date.now()});manager.appendMessage({role:'assistant',api:'openai-completions',provider:'zelos',model:'fixture',content:[{type:'text',text:'Assistant '+n+'y'.repeat(8000)}],stopReason:'stop',usage,timestamp:Date.now()});}

@@ -1,8 +1,18 @@
 # 云端助手部署与恢复
 
-本目录用于部署独立 Linux 服务。桌面开发启动器仍在本机运行后端，不能用于“关闭电脑后继续工作”的验收。应用维持 **一个 app 写入进程**，不要增加 Compose 的 app 副本数。
+默认构建统一的 `zelos-app`（core），包含 Web、API/A2A、完整 Agent 引擎和通用文件、命令、MCP 执行程序。服务容器和工具容器共用同一镜像，各自使用独立入口、权限和挂载。可选 `full` 额外内置 CAD、Python、Office、OCR 和浏览器；源码部署叠加 `compose.full.yml`。详见 [容器镜像与工具环境](../docs/container-profiles.md)。
+
+XDTerminal 使用同一 Zelos 服务的 A2A 接口。本机叠加 `compose.local.yml`，默认监听回环端口 3110。
+
+本目录用于部署独立容器服务，当前目标为其他 Windows 服务器上的 Docker Desktop，使用 Linux containers 模式；同时支持 Linux Docker Engine。应用维持 **一个 app 写入进程**，其他电脑通过 HTTPS 连接。
 
 ## 发布材料
+
+离线部署使用 `pnpm run deploy:offline:pack`，将本地已构建的 `zelos-app:0.1.0`、`postgres:17-bookworm` 和 `caddy:2-alpine` 导出为 `release/zelos-app-offline-*.zip`，同时生成外层 SHA256。包根目录固定为 `runtime/`、`.env.example`、`install.cmd`、`README.md`；镜像、内部 CA HTTPS 代理、Compose、底层脚本及校验文件归入 `runtime/`。Windows 双击 `install.cmd` 即可导入、初始化和启动，Linux 使用 `bash runtime/deploy.sh`。`up` 导出公开根证书，客户端按说明导入信任。详情见 [离线包说明](offline/README.md)。源码更新后先执行 `pnpm run image:build`；生成离线包本身使用现有镜像。
+
+生成后可运行 `pnpm run test:offline-bundle <离线包路径>`：使用临时部署目录及独立 Compose 项目验证校验、导入、配置保留、Web/A2A、同镜像工具执行和重建后的数据持久化，完成后清理测试资源。
+
+包内 `deploy.sh check` / `deploy.ps1 check` 检查当前部署的 API/数据库、Web 资源、账号初始化接口、A2A、隔离执行及可信证书下的 HTTPS 代理；`up` 完成后自动运行同一检查。源码端可执行 `pnpm run service:check --url https://目标主机 --ca 根证书路径 --json` 检查远程 HTTPS 入口。
 
 以下路径均相对于仓库或部署包根目录，命令也从该根目录执行。Compose 统一携带 `--project-directory .`，使构建上下文、根目录 `.env`、相对挂载和默认项目名沿用原目录。已有部署继续使用原 `COMPOSE_PROJECT_NAME` 或 `-p` 值，保持数据库、应用数据和证书卷的名称。
 
@@ -11,19 +21,19 @@
 - `deploy/compose.yaml`：从源码构建应用的独立入口，同样包含工具执行环境接入，自行配置 HTTPS 反向代理。两份配置按部署方式选用，无需叠加。
 - `deploy/cloud.env.example`：环境配置模板，复制到仓库之外的受限文件。不要提交实际密钥。
 - `scripts/cloud-preflight.mjs`：只读检查，默认校验配置；`--isolated` 校验完整隔离配置的实际合并结果；`--host` 另外检查当前 Docker 端点、rootless、cgroup、镜像及隔离数据卷。
-- `deploy/Dockerfile` / `packages/execution-runtime/Dockerfile`：应用镜像与执行镜像，构建上下文均为仓库根目录，使用根目录 `.dockerignore`。发布后记录 registry 的不可变 `@sha256:` 摘要。
+- `deploy/Dockerfile`：统一应用与执行角色的镜像，构建上下文为仓库根目录，使用根目录 `.dockerignore`。发布后记录 registry 的不可变 `@sha256:` 摘要。
 - `scripts/verify-production.mjs`：在隔离的本机 Docker 资源中验证生产镜像、数据库、工作目录和备份恢复。它不部署实际云主机。
 
-版本标签通过 GitHub Actions 构建和验证两类镜像及 Windows 安装包，全部通过后发布到 GHCR / GitHub Release。具体步骤见 [版本打包与发布](../docs/operations.md)。普通分支 push 不发布版本，也不自动部署或重启现有服务。
+版本标签通过 GitHub Actions 构建和验证一个 Zelos 镜像的服务/执行角色及 Windows 安装包，全部通过后发布到 GHCR / GitHub Release。具体步骤见 [版本打包与发布](../docs/operations.md)。普通分支 push 不发布版本，也不自动部署或重启现有服务。
 
-源码仓库提供以下 pnpm 入口，脚本名后的参数直接交给 Compose；源码部署先按根目录 `.env.example` 准备 `.env` 和执行镜像。发布包保持相同的 `deploy/` 布局，使用后文的 Docker Compose 命令。
+源码仓库提供以下 pnpm 入口，脚本名后的参数直接交给 Compose；源码部署先按根目录 `.env.example` 准备 `.env`。发布包保持相同的 `deploy/` 布局，使用后文的 Docker Compose 命令。
 
 ```sh
 pnpm run deploy:source config --quiet
 pnpm run deploy:source up -d --build
 pnpm run deploy:cloud --env-file /secure/zelos/cloud.env config --quiet
 pnpm run deploy:isolated --env-file /secure/zelos/cloud.env config --quiet
-# 单独构建应用镜像，同样从仓库根目录执行。
+# 单独构建统一镜像，同样从仓库根目录执行。
 docker build -f deploy/Dockerfile -t zelos-app:0.1.0 .
 ```
 

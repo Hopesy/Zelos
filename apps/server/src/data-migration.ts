@@ -4,10 +4,11 @@ import { join, relative, isAbsolute, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import type { Database } from './database.js';
 const runtime = createRequire(import.meta.url)('../runtime-home.cjs');
+const storage = createRequire(import.meta.url)('../storage-layout.cjs');
 
 // Only relocate file metadata; message text and user-authored documents stay byte-for-byte intact.
 export async function finishDataMigration(db: Database) {
-  const marker = join(db.config.home, 'migration.json');
+  const marker = storage.localPath(db.config.home, 'migration');
   const record = runtime.json(marker, null);
   if (!record?.source || (record.completed && record.snapshotsRebased) || resolve(record.target) !== db.config.dataDir) return;
   const replacePath = (value: string) => {

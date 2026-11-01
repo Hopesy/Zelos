@@ -1,9 +1,8 @@
+import { VERSION } from '@earendil-works/pi-coding-agent';
 import {readFile} from 'node:fs/promises';
-import {basename,dirname,resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {basename} from 'node:path';
 
 export async function pluginCapabilities(loaded,cloud){
- const sdk=JSON.parse(await readFile(resolve(dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent'))),'../package.json'),'utf8'));
  const extensions=[];
  for(const extension of loaded.extensions){
   let source='';try{source=await readFile(extension.resolvedPath||extension.path,'utf8');}catch{}
@@ -20,7 +19,7 @@ export async function pluginCapabilities(loaded,cloud){
     ...(extension.shortcuts.size?['快捷键在输入框中生效；系统保留键可通过插件操作指令访问']:[])],terminal,conditions,
   });
  }
- return {version:1,sdkVersion:sdk.version,checkedAt:new Date().toISOString(),target:cloud?'cloud':'desktop',platform:process.platform,architecture:process.arch,node:process.version,
+ return {version:1,sdkVersion:VERSION,checkedAt:new Date().toISOString(),target:cloud?'cloud':'desktop',platform:process.platform,architecture:process.arch,node:process.version,
   network:cloud?'宿主代理的可取消 HTTP(S) 流；子进程无直接网络':'当前电脑网络',
   filesystem:cloud?'当前工作空间可写；插件安装版本只读':'所选本地目录与当前用户权限',
   contracts:['模型请求经宿主认证、用量与取消代理；共享账号原始凭据不传入插件','主题使用黑白设置；交互式终端 custom/原始按键/编辑器工厂不适用于浏览器','事件总线跨进程传输 JSON 数据；函数、流和进程句柄不能作为消息字段','服务重启后重新加载插件，持久状态请使用原生会话条目；任意 JS 计时器不会跨重启续跑','安装不执行 npm 生命周期脚本'],

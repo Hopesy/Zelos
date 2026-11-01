@@ -12,10 +12,10 @@ export function taskDirectories(tasks: Task[], workspaces: Workspace[], view: st
   for (const space of spaces.values()) if (visible(space)) groups.set(space.id, {id:space.id,name:space.name,workspace:space,tasks:[]});
   for (const task of tasks) {
     if (!taskVisible(task)) continue;
-    const id = task.workspace_id || 'legacy';
+    const id = task.source === 'a2a' ? 'service' : task.workspace_id || 'legacy';
     if (!groups.has(id)) {
       if (spaces.has(id) || view === 'archived') continue;
-      groups.set(id,{id,name:id === 'legacy' ? '历史任务' : '工作空间不可用',tasks:[]});
+      groups.set(id,{id,name:id === 'service' ? '服务任务' : id === 'legacy' ? '历史任务' : '工作空间不可用',tasks:[]});
     }
     groups.get(id)!.tasks.push(task);
   }

@@ -48,13 +48,15 @@ test('document MCP: native schemas, real images, saved evidence and document-ses
   assert.deepEqual(catalog.tools.map(mcpToolDigest),documentMcpCatalog.pdf.map(mcpToolDigest));
   const render = {action:'call',tool:'inspect',args:{operation:'render_page',sources:[{path:join(root,'drawing.pdf'),pages:[1]}],include_image:true,scale:1.5}};
   const result = await rt.request({...input,operation:render});assert.equal(result.isError,false);assert.ok(result.content.some(part=>part.type==='image'&&part.data.length>64000));
-  await assert.rejects(rt.request({...input,operation:{action:'call',tool:'read',args:{source:join(directory,'outside.pdf'),images:'none',revisions:'accept',transcript:false,download_asr_model:false}}}),/Access denied|outside/);
+  const rejected=await rt.request({...input,operation:{action:'call',tool:'read',args:{source:join(directory,'outside.pdf'),images:'none',revisions:'accept',transcript:false,download_asr_model:false}}});
+  assert.equal(rejected.isError,true);assert.equal(rejected.structuredContent.error,'request_rejected');
+  assert.match(rejected.content.map(part=>part.text||'').join('\n'),/Access denied|outside/);
   const grant={id:randomUUID(),name:'MCP evidence',root};executor=new LocalExecutor(join(directory,'executor'),[grant],async()=>true);
   const local = await executor.execute({version:2,id:randomUUID(),taskId:randomUUID(),runId:randomUUID(),workspaceId:grant.id,tool:'mcp_request',authorized:true,deadline:Date.now()+30000,args:{serverId:randomUUID(),version:1,connection:input.connection,operation:render,timeoutMs:15000}});
   assert.equal(local.status,'completed',JSON.stringify(local.error));assert.equal(local.result.isError,false);assert.equal(local.result.details.images.length,1);
   assert.deepEqual(await readFile(resolve(root,local.result.details.images[0].path)),Buffer.from(local.result.content.find(part=>part.type==='image').data,'base64'));
   if(process.env.ZELOS_TEST_DOCUMENT_CLOUD==='1'){
-    const cloud={...input,cloud:true,sessionKey:'cloud-pdf',container:{image:process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0',mounts:[`type=bind,src=${root},dst=/work`],cwd:'/work',namespace:'document-verify'}};
+    const cloud={...input,cloud:true,sessionKey:'cloud-pdf',container:{image:process.env.SANDBOX_IMAGE||'zelos-app:0.1.0',mounts:[`type=bind,src=${root},dst=/work`],cwd:'/work',namespace:'document-verify'}};
     const value=await rt.request({...cloud,operation:{...render,args:{...render.args,sources:[{path:'/work/drawing.pdf',pages:[1]}]}}});assert.equal(value.isError,false);assert.ok(value.content.some(part=>part.type==='image'&&part.data.length>64000));
     if(process.env.ZELOS_TEST_DOCUMENT_DWG){
       await copyFile(process.env.ZELOS_TEST_DOCUMENT_DWG,join(root,'drawing.dwg'));

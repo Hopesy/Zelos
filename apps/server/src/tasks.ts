@@ -1,3 +1,5 @@
+import {isDrawingScene} from './scene-workflow.js';
+import { storage } from './storage.js';
 import {storedThinkingLevel,sessionModelProvider} from './session-model.js';
 import {subtaskModel,subtaskModelSchema} from './subtask-model.js';
 import {
@@ -29,7 +31,7 @@ import { inputStateSql, pendingInputSql, runnableInputSql } from "./agent-input-
 import { persistedInputs } from "./agent-inputs.js";
 import { checkAttachmentTarget, inputFile } from './agent-attachments.js';
 import { contextBusySql, requireContextIdle } from './agent-context-state.js';
-import { resolveScene, type SceneSelection } from './task-scenes.js';
+import { resolveScene, availableTaskScenes, type SceneSelection } from './task-scenes.js';
 import type { ResourceChoice } from './resource-request.js';
 import { defaultModelOptions, type ModelOptions } from './agent-policy.js';
 import { appendConversationView } from './conversation-presentation.js';
@@ -113,7 +115,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     for(const task of recoveryTasks){
       try{
-        const directory=resolve(this.config.dataDir,'runtime',task.owner_id,task.id);
+        const directory=storage.session(this.config.dataDir, task);
         if(task.session_path&&resolve(task.session_path).startsWith(directory+sep)){
           const repaired=await repairSessionTail(task.session_path);if(repaired)await this.event(task.id,'extension_notice',{level:'warning',message:'已恢复写入中断前的完整会话记录，原文件已备份。',removedBytes:repaired.removedBytes});
         }
@@ -310,9 +312,10 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     allowUnconfigured = false,
     coalesceScheduled = false,
     integration?: { source:'a2a'; created:(tx:Sql, task:any)=>Promise<void> },
+    localTaskId?: string,
   ) {
     let sceneContext;
-    try { sceneContext = resolveScene(value.scene, value.resourceChoices); }
+    try { sceneContext = resolveScene(value.scene, value.resourceChoices,value.scene?await availableTaskScenes(this.db,owner):undefined); }
     catch (error) { throw new BadRequestException((error as Error).message); }
     const selected = allowUnconfigured
       ? await this.models.resolve(owner)
@@ -358,7 +361,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         await tx.query(
           `INSERT INTO tasks(id,owner_id,project_id,schedule_id,title,prompt,idempotency_key,file_ids,source,workspace_id,permission_mode,scene_context,model,thinking_level,agent_state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT(owner_id,idempotency_key) DO NOTHING RETURNING ${columns}`,
           [
-            randomUUID(),
+            localTaskId || randomUUID(),
             owner,
             value.projectId || null,
             value.scheduleId || null,
@@ -417,7 +420,11 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     if(previous.coordination_id&&previous.parent_task_id)throw new ConflictException('项目子任务请由主任务用 retryOf 继续原任务，保留输入、会话和成果');
     if(previous.source==='a2a')throw new ConflictException('服务任务请通过 A2A 新建关联任务，保留本次执行结果');
     let sceneContext;
-    try { sceneContext = resolveScene(scene || previous.scene_context || undefined, resourceChoices); }
+    try {
+      const selection=scene||previous.scene_context||undefined;
+      const catalog=!scene&&previous.scene_context?.definition?[previous.scene_context.definition]:selection?await availableTaskScenes(this.db,owner):undefined;
+      sceneContext = !scene&&resourceChoices===undefined&&previous.scene_context?structuredClone(previous.scene_context):resolveScene(selection, resourceChoices,catalog);
+    }
     catch (error) { throw new BadRequestException((error as Error).message); }
     if (isAssistantMain(previous)) throw new BadRequestException('请通过云端助手入口发送消息');
     const invocation=/^\/([^\s/]+)/.exec(prompt)?.[1];
@@ -905,7 +912,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     request={...request,tasks:request.tasks.map(({workspaceLayout:_layout,...spec})=>spec)};
     const cancellation=new AbortController();
     signal=AbortSignal.any([signal,cancellation.signal]);
-    if (parent.parent_task_id || (!parent.workspace_id && !parent.project_run && !['drawings','digitize-drawings'].includes(parent.scene_context?.id) && !(parent.source==='a2a' && parent.coordination_id))) throw Error('当前会话不能创建子任务');
+    if (parent.parent_task_id || (!parent.workspace_id && !parent.project_run && !isDrawingScene(parent.scene_context) && !(parent.source==='a2a' && parent.coordination_id))) throw Error('当前会话不能创建子任务');
     if (!request.tasks.length || request.tasks.length>100) throw Error('每次派发需要 1–100 个子任务');
     if (request.background && request.tasks.some(task=>task.workspace!=='isolated')) throw Error('异步子任务必须使用 workspace=isolated');
     if (request.mode === 'parallel' && parent.permission_mode !== 'plan' && request.tasks.some(task=>!task.readOnly && task.workspace!=='isolated'))

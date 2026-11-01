@@ -1,10 +1,9 @@
+import { getCurrentSystemMessage } from '@earendil-works/pi-ai';
+import { loadPiInternal } from './pi/compatibility.mjs';
 import { createHash } from 'node:crypto';
-import { findPackageJSON } from 'node:module';
 import { copyFile, open } from './guarded-fs.mjs';
 import { constants } from 'node:fs';
 import { readSessionJsonl, sessionFileHash } from './session-jsonl.js';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildSessionProjection, CURRENT_SESSION_VERSION, parseSessionEntries, type SessionEntry, type CompactionResult } from '@earendil-works/pi-coding-agent';
 import { redactModelSecrets } from './model-headers.js';
 import { contextBreakdown } from './context-breakdown.js';
@@ -12,13 +11,7 @@ import { contextSettings } from './agent-policy.js';
 import {savedContextWindow,type CapacityIdentity} from './provider-capacity.js';
 
 // Pin preparation and estimates to the installed Pi implementation.
-const sdkDist = dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-const { prepareCompaction, estimateProjectedContextTokens } = await import(pathToFileURL(join(sdkDist, 'core/compaction/compaction.js')).href);
-const sdkAiRoot = dirname(findPackageJSON('@earendil-works/pi-ai', import.meta.resolve('@earendil-works/pi-coding-agent'))!);
-const { getCurrentSystemMessage } = await import(pathToFileURL(join(sdkAiRoot, 'dist/utils/transcript.js')).href);
-export function projectedToolNames(projection: ReturnType<typeof buildSessionProjection>): string[] {
-  return (getCurrentSystemMessage(projection.messages)?.toolsAdded || []).map((tool: {name:string}) => tool.name);
-}
+const { prepareCompaction, estimateProjectedContextTokens } = await loadPiInternal('compaction');
 export function projectedContext(projection: ReturnType<typeof buildSessionProjection>, branch: SessionEntry[], window: number) {
   const estimate = estimateProjectedContextTokens(projection, branch);
   const compact=branch.findLastIndex(entry=>entry.type==='compaction');

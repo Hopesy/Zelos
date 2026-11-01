@@ -11,6 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { dialogueMessages } from './model-context.mjs';
 import { builtinSkillNames } from '../dist/builtin-skills.js';
 import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
+import { storage } from '../dist/storage.js';
 
 test('resource refresh waits for responses, preserves queues, reloads actual resources, and recovers durably', { timeout: process.env.RESOURCE_REFRESH_UI ? 300000 : 180000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-resource-refresh-')), requests = [], holds = [];
@@ -66,7 +67,7 @@ test('resource refresh waits for responses, preserves queues, reloads actual res
     const registered = await api('POST', '/auth/register', { email: 'refresh@test.example', password: 'Refresh-test-2026', name: '资源刷新' }, 201); owner = registered.data; cookie = registered.cookie;
     other = await api('POST', '/auth/register', { email: 'refresh-other@test.example', password: 'Refresh-test-2026', name: '其他账号' }, 201, '');
     workspace = (await api('POST', '/workspaces', { name: '资源刷新测试' }, 201)).data;
-    root = join(process.env.DATA_DIR, 'workspaces', owner.id, workspace.id); await writeResources(root, 'ONE'); skill = await install('ONE');
+    root = storage.workspace(process.env.DATA_DIR, owner.id, workspace.id); await writeResources(root, 'ONE'); skill = await install('ONE');
     task = (await api('POST', '/tasks', { prompt: '/review initial', workspaceId: workspace.id }, 201)).data; await finished(task.id);
     await t.test('idle refresh is owner-only, idempotent, replaces metadata without calling the model or altering the transcript', async () => {
       const before = await status(task.id), count = requests.length, row = await db.one('SELECT session_path FROM tasks WHERE id=$1', [task.id]), transcript = await readFile(row.session_path, 'utf8');

@@ -17,7 +17,7 @@ if (revision !== tagged) throw Error('Checked out commit does not match the rele
 const repository = (process.env.GITHUB_REPOSITORY || 'Hopesy/Zelos').toLowerCase();
 if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/.test(repository)) throw Error('Invalid GitHub repository');
 const piVersion = JSON.parse(await readFile('apps/server/package.json', 'utf8')).dependencies['@earendil-works/pi-coding-agent'];
-const values = { tag, version, revision, repository, app: `ghcr.io/${repository}`, runtime: `ghcr.io/${repository}-runtime`,
+const values = { tag, version, revision, repository, app: `ghcr.io/${repository}-app`, runtime: `ghcr.io/${repository}-app`,
   source: await runtimeSourceHash(), pi: piVersion };
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, Object.entries(values).map(([key, value]) => `${key}=${value}\n`).join(''));
 console.log(JSON.stringify(values, null, 2));

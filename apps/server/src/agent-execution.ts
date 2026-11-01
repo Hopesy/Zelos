@@ -13,6 +13,7 @@ import type { AgentPolicy } from "./agent-policy.js";
 import type { ContextBreakdown } from './context-breakdown.js';
 import type { RecoveryState } from './agent-recovery.js';
 import { permissionTools, permissionDigest, permissionScope, type PermissionMode } from "./tool-permissions.js";
+import {browserReadActions} from './browser-tools.js';
 import { isReadOnlyTool, ToolScheduler } from './tool-scheduler.js';
 import type { ResourceChoice } from './resource-request.js';
 import { projectCompletionProblem } from './project-delivery.js';
@@ -425,11 +426,11 @@ export class AgentExecution {
     return {
       ...tool,
       executionMode: !fileLock ? (tool.executionMode || 'sequential') : readOnly ? "parallel" : "sequential",
-      execute: (id, args, signal, update, ctx) => (fileLock ? (run:()=>Promise<any>)=>this.scheduler.run(readOnly,run) : (run:()=>Promise<any>)=>run())(async () => {
+      execute: (id, args, signal, update, ctx) => (fileLock ? (run:()=>Promise<any>)=>this.scheduler.run(readOnly,run,signal) : (run:()=>Promise<any>)=>run())(async () => {
         await this.assertAuthorized?.();
         signal?.throwIfAborted();
         if(tool.name!=='run_workspace_hook'&&!agentToolAllowed((this.task as any).subtask_spec?.agentDefinition,tool.name))throw Error('当前 Agent 定义不允许此工具，请通过主任务调整工作分配');
-        if (this.task.permission_mode === 'plan' && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks','spawn_agents','register_project_sources','wait_for_agents','send_agent_message','ack_agent_message','start_background_task','steer_background_task','stop_background_task','record_work_observation','cancel_followup'].includes(tool.name))
+        if (this.task.permission_mode === 'plan' && !(tool.name==='browser'&&browserReadActions.has((args as any)?.action)) && !isReadOnlyTool(tool.name) && !['ask_user', 'update_plan', 'finish_task', 'present_files', 'delegate_tasks','spawn_agents','register_project_sources','wait_for_agents','send_agent_message','ack_agent_message','start_background_task','steer_background_task','stop_background_task','record_work_observation','cancel_followup'].includes(tool.name))
           throw Error('当前为只读计划模式，仅允许读取、检索和分析。请先向用户说明方案，由用户退出计划模式后再修改文件、运行命令或调用外部服务。');
         if (this.state.outcome === "waiting")
           return text(this.state.coordinationWait ? "已保存协作问题，等待主任务消息后继续。" : "已保存待回答的问题，暂停执行直到用户答复。");
@@ -455,6 +456,7 @@ export class AgentExecution {
           digest=createHash('sha256').update(JSON.stringify(args)).digest('hex');
         }
         const configured=configuredPermission(this.workspaceSettings,tool.name,policyArgs(),this.workspaceCwd);
+        if(this.task.permission_mode==='plan'&&tool.name==='browser'&&!browserReadActions.has((args as any)?.action))throw Error('计划模式仅提供浏览器观察操作');
         if(configured==='deny')throw Error('工作空间 permissions.deny 禁止此操作，不能通过其他调用绕过');
         this.toolIdentities.set(operationId,publicId);
         this.toolOperations.set(publicId,operationId);

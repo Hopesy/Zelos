@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import {BadRequestException,Body,ConflictException,Controller,Get,Inject,Injectable,Param,Post,Req,type OnApplicationBootstrap,type OnModuleDestroy} from '@nestjs/common';
 import {randomUUID} from 'node:crypto';import {mkdir} from './guarded-fs.mjs';import {resolve} from 'node:path';import {z} from 'zod';
 import {Database} from './database.js';import {Config} from './config.js';import {TasksService} from './tasks.js';import {WorkspacesService} from './workspaces.js';import {DeviceExecution} from './device-execution.js';import {taskWorkspaceRoot} from './workspace-catalog.js';import {FileCheckpoints} from './file-checkpoints.js';import {requireActiveWorkspace} from './workspace-lifecycle.js';
@@ -18,7 +19,7 @@ export class FileCheckpointService implements OnApplicationBootstrap,OnModuleDes
  private async engine(task:any,args:any,signal?:AbortSignal){
   const workspace=task.workspace_id?await this.db.one('SELECT execution_target FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[task.workspace_id,task.owner_id]):null;
   if(workspace?.execution_target==='desktop')return this.devices.call(task.owner_id,{id:args.idempotencyKey||randomUUID(),taskId:task.id,runId:args.idempotencyKey||'checkpoint-list',workspaceId:task.workspace_id,tool:'file_checkpoint',args,authorized:true,deadline:null},signal);
-  const root=taskWorkspaceRoot(this.config.dataDir,task);await mkdir(root,{recursive:true});const history=new FileCheckpoints(root,resolve(this.config.dataDir,'checkpoints',task.owner_id,task.workspace_id||task.id),task.owner_id+':'+(task.workspace_id||task.id));
+  const root=taskWorkspaceRoot(this.config.dataDir,task);await mkdir(root,{recursive:true});const history=new FileCheckpoints(root,storage.userPath(this.config.dataDir,task.owner_id,'checkpoints',task.workspace_id||task.id),task.owner_id+':'+(task.workspace_id||task.id));
   if(args.action==='list')return history.list();
   return this.workspaces.withFrozenFiles(task,()=>args.action==='capture'?history.capture(args.label,args.idempotencyKey,signal):args.action==='preview'?history.preview(args.checkpointId,signal):history.restore(args.checkpointId,args.version,args.idempotencyKey,signal));
  }

@@ -10,6 +10,7 @@ import {
   type ChangeEntry,
 } from "../lib/artifact-state.ts";
 import type { StoredFile } from "./zelos.ts";
+import {validWorkspaceView,workspaceViewKey,reorderTabs} from '../lib/workspace-views.ts';
 export const useArtifacts = defineStore("artifacts", () => {
   const sessions = ref<Record<string, ArtifactSession>>({});
   const account = ref("");
@@ -34,7 +35,7 @@ export const useArtifacts = defineStore("artifacts", () => {
                 (t: any) =>
                   t &&
                   typeof t.key === "string" &&
-                  ["file", "diff", "project"].includes(t.kind) &&
+                  ["file", "diff", "project", "view"].includes(t.kind) && (!t.view || validWorkspaceView(t.view)) && (t.kind!=='view'||!!t.view) &&
                   typeof t.title === "string",
               )
               .slice(0, 30)
@@ -99,8 +100,9 @@ export const useArtifacts = defineStore("artifacts", () => {
     state.tabs = state.tabs.filter((t) =>
       t.kind === "file"
         ? state.files.some((f) => f.id === t.fileId)
-        : t.kind === 'project' || state.changes.some((c) => c.id === t.changeId),
+        : t.kind === 'project' || t.kind==='view' || state.changes.some((c) => c.id === t.changeId),
     );
+    state.tabs=state.tabs.filter(tab=>!tab.view||tab.view.owner==='host'||state.views.some(view=>workspaceViewKey(view)===workspaceViewKey(tab.view!)&&view.generation===tab.view!.generation));
     if (!state.tabs.some((t) => t.key === state.active))
       state.active = state.tabs[0]?.key || "";
     state.runId = runId;
@@ -159,7 +161,8 @@ export const useArtifacts = defineStore("artifacts", () => {
     collapse,
     toggle,
     close,
+    reorder:(id:string,key:string,target:string)=>{const state=session(id);state.tabs=reorderTabs(state.tabs,key,target);state.manualRun=state.runId;},
     reset,
-    event: (id: string, event: any) => applyArtifactEvent(session(id), event),
+    event: (id: string, event: any) => {if(event.type?.startsWith('workspace_')&&['workspace_catalog','workspace_present','workspace_browser'].includes(event.type)&&event.data?.taskId!==id)return;applyArtifactEvent(session(id), event);},
   };
 });

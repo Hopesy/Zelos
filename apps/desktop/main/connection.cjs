@@ -33,7 +33,8 @@ async function testConnection(value, request = fetch) {
   finally { await reader.cancel().catch(() => {}); }
   let data; try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Object.assign(Error('请填写提供 Zelos 应用的服务根地址。'), { retryable: false }); }
   if (data?.ok !== true || data?.service !== 'Zelos') throw Object.assign(Error('此地址未返回可用的 Zelos 服务标识。'), { retryable: false });
-  return { ok: true, origin, latencyMs: Date.now() - started, version: String(data.version || '').slice(0, 40) };
+  const build = data.build && Object.fromEntries(['version','buildId','builtAt','channel'].filter(key => typeof data.build[key] === 'string').map(key => [key, data.build[key].slice(0,100)]));
+  return { ok: true, origin, latencyMs: Date.now() - started, version: String(data.version || '').slice(0, 40), ...(build ? { build } : {}) };
 }
 // One connection attempt at a time. The main process owns retry timers, so a
 // renderer refresh or repeated button click cannot create parallel navigations.
@@ -85,4 +86,15 @@ function createConnectionSettings({ settings, save, environmentUrl, currentUrl, 
     },
   };
 }
-module.exports = { cloudUrl, testConnection, createConnectionSettings, createConnectionRecovery };
+// Keep the route while rebasing on the newly started backend's origin.
+function workspaceUrl(origin, previous) {
+  const target = new URL(origin);
+  try {
+    const route = new URL(previous, target);
+    if (['http:', 'https:'].includes(route.protocol)) {
+      target.pathname = route.pathname; target.search = route.search; target.hash = route.hash;
+    }
+  } catch {}
+  return target.href;
+}
+module.exports = { cloudUrl, testConnection, createConnectionSettings, createConnectionRecovery, workspaceUrl };

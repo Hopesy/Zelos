@@ -2,11 +2,32 @@
 
 - [仓库目录与快速开始](../README.md)：pnpm workspace、项目职责和常用命令。
 - [架构](architecture.md)：Agent、任务调度及服务交付合同。
+- [Pi 接入与上游升级](pi-integration.md)：公开 API、集中兼容层、构建门槛及升级回归。
+- [Pi 1.4 升级与架构复审](pi-sdk-audit-2026-10-31.md)：发布包与更新源码对照、四项兼容修复、遥测实测及 Durable/Env/Chord 复用评估。
+- [Pi 全量修复实施](pi-full-fixes-2026-10-31.md)：请求分项与延迟、原生压缩配置观测、分类公平调度、统一能力目录和组合回归。
+- [PI-Desktop 右侧工作区与插件对比](pi-desktop-sidebar-plugin-comparison-2026-10-31.md)：视图机制、触发时机、Pi 公开接口复用及宿主视图协议实施顺序。
+- [PI-Desktop 浏览器方案审核](pi-desktop-browser-review-2026-10-31.md)：Electron 页面承载、后台生命周期、CDP 工具、登录资料与 Zelos 接入建议。
+- [桌面浏览器与侧栏](browser-workspace.md)：Pi 工具接入、页面与登录资料、原生侧栏、人工接管、下载与验证证据。
+- [桌面浏览器实施计划](browser-workspace-plan.md)：SDK 复用核对、B1–B5 和本机验收步骤。
+- [插件与右侧工作区实施计划](plugin-workspace-plan.md)：协议、六阶段交付、迁移策略、权限和组合验收。
+- [Pi 插件工作区协议 v1](plugin-workspace-api.md)：视图声明、展示回执、HTML 交互、资源权限与完整示例。
+- [插件工作区实施与验证](plugin-workspace-implementation-2026-10-31.md)：P0–P5 实现、驻留 Pi 会话处理、回归、界面和桌面交付证据。
+- [场景插件与按需运行环境](scenario-plugins.md)：静态场景贡献、按需激活、任务版本固定、运行环境缓存及离线导入。
+- [场景插件实施计划](scenario-plugin-plan.md)：Pi 公开接口复用核对和 S1–S5 验收要求。
+- [场景插件交付验收](scenario-plugin-verification-2026-11-01.md)：基础包减重、独立能力资源、完整离线包与本机回归证据。
+- [桌面能力资源优化](desktop-capability-optimization.md)：OCR/CAD 按需加载、资源裁剪、系统字体及最终安装包验收。
 - [开发与验收待办](TODO.md)：当前实现、验收和接入安排。
 - [运行配置与运维](operations.md)：开发启动、用户数据、发布与恢复。
+- [统一存储与目录精简方案](storage-layout-plan.md)：Claude Code 对照、本地与云端的资源布局、会话存储和迁移验收设计。
+- [统一存储布局 v2](storage-layout.md)：当前目录合同、共享本地数据库、历史迁移及备份恢复。
 - [打包与分发](packaging.md)：桌面、CLI、Docker 的构建与验证。
+- [CAD 读取能力统一](cad-mcp-migration.md)：移除独立转换器和 .NET，复用 DWG MCP 与 Pi 公开 API 的转换、原件核验及验收记录。
 - [CLI](cli.md)：命令、配置及业务系统调用方式。
 - [部署](../deploy/README.md)：Compose、环境变量和云端部署。
+- [离线部署](../deploy/offline/README.md)：镜像导出、Windows/Linux 导入启动与数据保留。
+- [容器镜像与工具环境](container-profiles.md)：默认 core 镜像、可选 full 工具环境与验证方式。
+- [XDTerminal 服务切换](xdterminal-service-deployment.md)：本机 Docker 联调、项目级 A2A 适配、验收与 Linux 迁移。
+- [XDTerminal 容器 HTTPS 验收](xdterminal-container-acceptance.md)：实际部署、computer use 单图运行、问题修复与成果核验。
 - [隔离执行](sandbox.md)：执行环境与资源管理。
 - [多 Agent 协作](multi-agent.md)：子任务、消息和业务接入。
 - [项目交付](project-output.md)：交付入口、索引与校验。

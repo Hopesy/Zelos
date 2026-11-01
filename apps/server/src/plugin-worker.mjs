@@ -1,12 +1,12 @@
+import { loadPiInternal } from './pi/compatibility.mjs';
 // Loaded only in a dedicated desktop process or cloud container. Never import
 // user JavaScript in the Nest application process.
 import {createInterface} from 'node:readline';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {randomUUID,createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile,lstat,realpath,readdir} from 'node:fs/promises';
-import {resolve,relative,isAbsolute,dirname} from 'node:path';
+import { resolve, relative, isAbsolute, dirname } from 'node:path';
 import {createExtensionRuntime,DefaultPackageManager,SettingsManager,loadSkills,buildContextEntries,buildSessionProjection} from '@earendil-works/pi-coding-agent';
-import {fileURLToPath,pathToFileURL} from 'node:url';
 import {mirrorSession,receiveHistory,clearHistories,releaseHistory} from './plugin-session-state.mjs';
 import {pluginEventStream} from './plugin-event-stream.mjs';
 import {bridgedFetch} from './plugin-fetch-worker.mjs';
@@ -14,15 +14,14 @@ import {workerRegistrations} from './plugin-registrations-worker.mjs';
 import {portableTheme,renderComponent,presentMessage,presentEntry,clearToolPresentation} from './plugin-presentation-worker.mjs';
 import {sendWire,WireReceiver,assertEventData} from './plugin-wire.mjs';
 import {pluginCapabilities} from './plugin-capabilities-worker.mjs';
-import {installPackage,packageLocalRoot} from './plugin-install-worker.mjs';
+import {installPackage,packageLocalRoot,installedPackageRoot} from './plugin-install-worker.mjs';
+import {readSceneContributions} from './scene-contributions.mjs';
 import {trackMutation} from './plugin-mutations.mjs';
 import {networkProxy} from './network-proxy.mjs';
-// The loader is internal in Pi 1.0.2. Resolve it against the pinned installed
-// SDK, exactly as the native tool path adapter does, never a second SDK copy.
-const sdkDirectory=dirname(fileURLToPath(import.meta.resolve('@earendil-works/pi-coding-agent')));
-const {loadExtensions}=await import(pathToFileURL(resolve(sdkDirectory,'core/extensions/loader.js')).href);
-const {loadPromptTemplates}=await import(pathToFileURL(resolve(sdkDirectory,'core/prompt-templates.js')).href);
-const {takeOverStdout}=await import(pathToFileURL(resolve(sdkDirectory,'core/output-guard.js')).href);
+// Load the approved SDK adapters inside this isolated worker.
+const { loadExtensions } = await loadPiInternal('extensions');
+const { loadPromptTemplates } = await loadPiInternal('promptTemplates');
+const { takeOverStdout } = await loadPiInternal('outputGuard');
 const output=process.stdout.write.bind(process.stdout),send=value=>sendWire(value,line=>output('\x1eZELOS'+line+'\n'));
 const receiver=new WireReceiver(process.env.ZELOS_PLUGIN_WIRE_DIR);delete process.env.ZELOS_PLUGIN_WIRE_DIR;
 let installerProxy;
@@ -208,7 +207,8 @@ async function perform(message){
   }
   try{
    const installed=await installPackage(message,installerProxy?`http://127.0.0.1:${installerProxy.port}`:undefined),found=await resources(agentDir);
-   return {source:message.source,...installed,resources:Object.fromEntries(Object.entries(found.paths).map(([key,paths])=>[key,paths.map(path=>relative(found.boundary,path).replaceAll('\\','/'))]))};
+   const contributions=await readSceneContributions(await installedPackageRoot(agentDir,root));
+   return {source:message.source,...installed,contributions,resources:Object.fromEntries(Object.entries(found.paths).map(([key,paths])=>[key,paths.map(path=>relative(found.boundary,path).replaceAll('\\','/'))]))};
   }finally{const proxy=installerProxy;installerProxy=undefined;await proxy?.close();}
  }
  if(message.type==='load'){

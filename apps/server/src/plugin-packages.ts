@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import {Inject,Injectable,NotFoundException} from '@nestjs/common';
 import {mkdir,realpath} from './guarded-fs.mjs';import {resolve} from 'node:path';import {randomUUID,createHash} from 'node:crypto';
 import {Database} from './database.js';import {Config} from './config.js';import {WorkspacesService} from './workspaces.js';import {DeviceExecution} from './device-execution.js';import {taskWorkspaceRoot} from './workspace-catalog.js';import {PluginProcess,type PluginRequest} from './plugin-process.js';
@@ -22,18 +23,18 @@ export class PluginPackages {
   try{const result=await executionDocker(['ps','-aq','--filter','label=zelos.plugin='+this.namespace],{windowsHide:true,timeout:3000});const ids=result.stdout.trim().split(/\s+/).filter(id=>/^[a-f0-9]{12,64}$/.test(id));if(ids.length)await executionDocker(['rm','-f',...ids],{windowsHide:true,timeout:10000});}catch{}
  }
  async onModuleDestroy(){await this.accounts.stop();await Promise.allSettled([...this.sessions.values()].map(slot=>slot.close()));}
- private directory(task:any){return resolve(this.config.dataDir,'plugins',task.owner_id,'_account');}
+ private directory(task:any){return storage.userPath(this.config.dataDir,task.owner_id,'plugins');}
  private async cloud(task:any,install=false){
   const root=taskWorkspaceRoot(this.config.dataDir,task),directory=this.directory(task);await mkdir(root,{recursive:true});await mkdir(directory,{recursive:true});
   if(await realpath(root)!==root||await realpath(directory)!==directory)throw Error('插件目录不能是符号链接');
   const input=resolve(root,'input');await mkdir(input,{recursive:true});
   if(install&&(!/^[a-f0-9-]{36}$/.test(task.id)||!/^[a-f0-9-]{36}$/.test(task.revision)))throw Error('插件安装版本无效');
   const installRoot=install?resolve(directory,task.id,task.revision):directory;await mkdir(installRoot,{recursive:true});if(await realpath(installRoot)!==installRoot)throw Error('插件安装目录不能是链接');
-  const name='zelos-plugin-'+randomUUID(),mount=await this.workspaces.mount(root,'/work',install),storage=await this.workspaces.mount(installRoot,install?`/account-plugins/${task.id}/${task.revision}`:'/account-plugins',!install),inputs=await this.workspaces.mount(input,'/work/input',true);
-  const personal=resolve(this.config.dataDir,'plugins',task.owner_id,'_personal');await mkdir(personal,{recursive:true});if(await realpath(personal)!==personal)throw Error('个人插件目录不能是符号链接');
+  const name='zelos-plugin-'+randomUUID(),mount=await this.workspaces.mount(root,'/work',install),pluginMount=await this.workspaces.mount(installRoot,install?`/account-plugins/${task.id}/${task.revision}`:'/account-plugins',!install),inputs=await this.workspaces.mount(input,'/work/input',true);
+  const personal=storage.userPath(this.config.dataDir,task.owner_id,'personalPlugins');await mkdir(personal,{recursive:true});if(await realpath(personal)!==personal)throw Error('个人插件目录不能是符号链接');
   const inherited=install?[]:['--mount',await this.workspaces.mount(personal,'/personal-plugins',true)];
   return new PluginProcess('docker',['run','--rm','-i','--name',name,'--label','zelos.plugin='+this.namespace,...sandboxIsolation('plugin'),
-   '--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',mount,'--mount',storage,'--mount',inputs,...inherited,...(install?['-e','ZELOS_INSTALLER_NETWORK=1']:[]),'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-runtime:0.1.0','/opt/zelos/plugin-worker.mjs'],undefined,undefined,async()=>{await executionDocker(['rm','-f',name],{windowsHide:true,timeout:10000}).catch(error=>{if(managedExecution())throw error;});},install);
+   '--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',mount,'--mount',pluginMount,'--mount',inputs,...inherited,...(install?['-e','ZELOS_INSTALLER_NETWORK=1']:[]),'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-app:0.1.0','/opt/zelos/plugin-worker.mjs'],undefined,undefined,async()=>{await executionDocker(['rm','-f',name],{windowsHide:true,timeout:10000}).catch(error=>{if(managedExecution())throw error;});},install);
  }
  private async legacyWorkspace(owner:string,id?:string){if(id&&!await this.db.one('SELECT id FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[id,owner]))throw new NotFoundException('工作空间不存在');}
  async list(owner:string,workspace?:string){await this.legacyWorkspace(owner,workspace);return this.accounts.list(owner);}
@@ -41,7 +42,14 @@ export class PluginPackages {
  async cancel(owner:string,idOrWorkspace:string,legacyId?:string){if(legacyId)await this.legacyWorkspace(owner,idOrWorkspace);return this.accounts.cancel(owner,legacyId||idOrWorkspace);}
  async closeWorkspace(workspace:string){await Promise.all([...this.sessions.values()].filter(slot=>slot.workspace===workspace).map(slot=>slot.close()));}
  private async closeOwner(owner:string){await Promise.all([...this.sessions.values()].filter(slot=>slot.owner===owner).map(slot=>slot.close()));}
- async enabled(task:any){return this.accounts.enabled(task.owner_id);}
+ async enabled(task:any){
+  const rows=await this.accounts.enabled(task.owner_id,task.scene_context?.provider);
+  const selected=new Set([...(task.scene_context?.skills||[]),...(task.subtask_spec?.agentDefinition?.skills||[]),
+   ...(task.agent_state?.resourceChoices||[]).filter((value:any)=>value.kind==='skill').map((value:any)=>value.name),
+   /^\/skill:([a-z0-9-]+)(?=\s|$)/.exec(task.prompt||'')?.[1]]);
+  return rows.filter(row=>row.metadata?.contributions?.activation!=='on-demand'||row.id===task.scene_context?.provider?.packageId||
+   row.metadata.contributions.scenes?.some((scene:any)=>scene.skills.some((name:string)=>selected.has(name))));
+ }
  async prepare(task:any,packages:any[],signal:AbortSignal,resourcesOnly=false,flags:Record<string,string|boolean>={},staged=false):Promise<PluginConnection>{
   await this.accounts.prepare(task,packages,signal);
   const network=pluginFetch(signal),loadHost=(call:any)=>{if(String(call.method).startsWith('fetch.'))return network(call.method,call.args);throw Error('插件加载期间尚不能操作会话');};

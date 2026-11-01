@@ -16,7 +16,7 @@ test('persistent workspace uses real Docker, registry broker, preview and restar
     await t.test('multiple commands keep files and stream output without network access',async()=>{
       const progress=[];const a=await service.run(task,{kind:'code',language:'shell',code:"printf 'persistent evidence' > marker.txt; echo begin; sleep 1; echo end"},undefined,v=>progress.push(v));
       assert.equal(a.result.exitCode,0,JSON.stringify(a));assert.ok(progress.some(p=>p.stdout?.includes('begin')));
-      const b=await service.run(task,{kind:'code',language:'shell',code:'cat marker.txt; test ! -e /app/server; test $(id -u) -eq 1000'});assert.equal(b.result.exitCode,0);assert.match(b.result.stdout,/persistent evidence/);
+      const b=await service.run(task,{kind:'code',language:'shell',code:'cat marker.txt; test -z "$(ls -A /app/data)"; test ! -e /var/run/docker.sock; test $(id -u) -eq 1000'});assert.equal(b.result.exitCode,0);assert.match(b.result.stdout,/persistent evidence/);
       assert.equal(await readFile(join(dir,'workspaces',task.owner_id,task.id,'marker.txt'),'utf8'),'persistent evidence');
       const isolated=await service.run(other,{kind:'code',language:'shell',code:'test ! -e marker.txt'});assert.equal(isolated.result.exitCode,0);
     });

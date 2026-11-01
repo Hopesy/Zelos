@@ -1,3 +1,4 @@
+const storageLayout = require('../../server/storage-layout.cjs');
 const { spawn } = require('node:child_process');
 const { readFile, writeFile, mkdir, realpath, lstat, rename } = require('node:fs/promises');
 const { join, resolve, relative, sep, basename } = require('node:path');
@@ -29,13 +30,15 @@ async function workspaceDirectoryStates(workspaces) {
 
 // Only main-process authenticated fetch and native dialogs enter this module.
 // Neither device credentials nor arbitrary filesystem/command APIs reach Vue.
-function createExecution({ dataRoot, resources, development, win, origin, dialog, log, renderPreview, storage, shell, shareSession }) {
+function createExecution({ dataRoot, resources, development, win, origin, dialog, log, renderPreview, browserHost, storage, shell, shareSession }) {
   let child, account, online = false, connecting, generation = 0;
   let phase = 'disconnected', lastError = '', lastConnected = null, activeCalls = 0;
   let configQueue = Promise.resolve();
   const renders = new Map();
+  const browsers = new Map();
+  const cancelBrowsers = () => { for(const controller of browsers.values())controller.abort();browsers.clear(); };
   const cancelRenders = () => { for (const controller of renders.values()) controller.abort(); renders.clear(); };
-  const configFile = join(dataRoot, 'executor.json');
+  const configFile = storageLayout.localPath(dataRoot, 'executorConfig');
   const request = async (path, body, method = 'GET') => {
     const response = await win().webContents.session.fetch(origin() + '/api' + path, {
       method, credentials: 'include', redirect: 'error', signal: AbortSignal.timeout(20000),
@@ -50,7 +53,7 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
   };
   const updateConfig = update => {
-    const job = configQueue.catch(() => {}).then(async () => { const value = await load(); update(value); const temp = configFile + '.' + randomUUID() + '.tmp'; await writeFile(temp, JSON.stringify(value, null, 2), { mode: 0o600 }); await rename(temp, configFile); });
+    const job = configQueue.catch(() => {}).then(async () => { const value = await load(); update(value); await mkdir(resolve(configFile,'..'),{recursive:true});const temp = configFile + '.' + randomUUID() + '.tmp'; await writeFile(temp, JSON.stringify(value, null, 2), { mode: 0o600 }); await rename(temp, configFile); });
     configQueue = job; return job;
   };
   const saveAccount = current => updateConfig(config => { config[current.key] = { id: current.id, grants: current.grants }; });
@@ -119,9 +122,11 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
   }
   async function stop() {
     cancelRenders();
+    cancelBrowsers();
     generation++;
     online = false; account = undefined; phase = 'disconnected'; lastError = ''; activeCalls = 0;
     const process = child; child = undefined;
+    await browserHost?.clear();
     if (process && process.exitCode === null) {
       await new Promise(resolveStop => {
         const timeout = setTimeout(() => { process.kill(); resolveStop(); }, 14000);
@@ -165,30 +170,54 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     const env = {};
     for (const [name, value] of Object.entries(process.env)) if (/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|TMPDIR|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|PROGRAMDATA|HOME|LANG|LC_.+)$/i.test(name)) env[name] = value;
     env.NO_COLOR = '1';
+    env.ZELOS_CAPABILITY_CACHE = join(dataRoot, 'cache', 'capabilities');
     env.PI_CODING_AGENT_DIR = join(development ? staged : service, 'executor-tools');
-    const cad = join(env.PI_CODING_AGENT_DIR, 'cad', 'zelos-cad.exe');
-    if (existsSync(cad)) env.TERMINAL_CAD_CONVERTER = cad;
+    env.ZELOS_CAD_MCP_BRIDGE = join(development ? staged : service, 'dist', 'cad-mcp.mjs');
+    env.ZELOS_CAD_MCP_NODE = runtime;
     env.PI_OFFLINE = '1';
-    const stateDir = join(dataRoot, 'executor', registered.id); await mkdir(stateDir, { recursive: true });
+    const stateDir = storageLayout.localPath(dataRoot, 'executor', registered.id); await mkdir(stateDir, { recursive: true });
     if (generation !== attempt) throw Error('本机连接已取消');
-    const args = development ? ['--import', 'tsx', join(service, 'src/executor/worker.ts')] : [join(service, 'dist/executor/worker.js')];
+    // Match the desktop browser's trust in enterprise/offline CAs installed by
+    // the user. Keep certificate validation enabled for the WSS device channel.
+    const args = ['--use-system-ca', ...(development ? ['--import', 'tsx', join(service, 'src/executor/worker.ts')] : [join(service, 'dist/executor/worker.js')])];
     const current = child = spawn(runtime, args, { cwd: service, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     current.stdout.on('data', () => {});
     current.stderr.on('data', () => {});
     current.on('error', error => { if (child === current) { online = false; phase = 'error'; lastError = '本机执行器启动失败，请检查桌面运行环境'; } log('Executor: ' + error.message); });
-    current.on('exit', () => { if (child === current) { cancelRenders(); child = undefined; online = false; activeCalls = 0; if (phase !== 'revoked') { phase = 'error'; lastError ||= '本机执行器已退出，请重新连接'; } } });
+    current.on('exit', () => { if (child === current) { cancelRenders(); cancelBrowsers();void browserHost?.clear();child = undefined; online = false; activeCalls = 0; if (phase !== 'revoked') { phase = 'error'; lastError ||= '本机执行器已退出，请重新连接'; } } });
     current.on('message', message => {
       if (child !== current) return;
+      if (message?.type === 'resolve-proxy' && typeof message.id === 'string') {
+        const url = origin() + '/api/devices/connect';
+        void Promise.resolve().then(() => win().webContents.session.resolveProxy?.(url) || 'DIRECT').then(proxy => {
+          if (child === current && current.connected) current.send({ type: 'proxy-result', id: message.id, proxy });
+        }).catch(() => {
+          if (child === current && current.connected) current.send({ type: 'proxy-result', id: message.id, error: '读取桌面网络代理失败' });
+        });
+        return;
+      }
       if (message?.type === 'status') {
         if (message.error && message.error !== lastError) log('Executor connection: ' + message.error);
         online = message.online === true; phase = message.phase || (online ? 'online' : 'reconnecting'); lastError = message.error || ''; if (online) lastConnected = new Date().toISOString();
       }
       if (message?.type === 'activity') activeCalls = Math.max(0, Math.min(100, Number(message.activeCalls) || 0));
       if (message?.type === 'grant-revoked' && account) {
+        void browserHost?.clear(scope=>scope.workspaceId===message.workspaceId);
         account.grants = account.grants.filter(grant => grant.id !== message.workspaceId);
         void saveAccount(account).catch(error => { lastError = '目录撤销已生效，但本机配置保存失败'; log(error.message); });
       }
       if (message?.type === 'preview-cancel') renders.get(message.id)?.abort();
+      if (message?.type === 'browser-cancel') browsers.get(message.id)?.abort();
+      if (message?.type === 'browser-call') {
+        const controller=new AbortController(), owner=account;
+        const respond=value=>{if(child===current&&current.connected)current.send({type:'browser-result',id:message.id,...value});};
+        if(!browserHost||!owner||!owner.grants.some(grant=>grant.id===message.request?.workspaceId)){respond({error:'此任务的浏览器执行授权已失效'});return;}
+        browsers.set(message.id,controller);
+        const scope={origin:origin(),ownerId:owner.ownerId,taskId:message.request.taskId,workspaceId:message.request.workspaceId,runId:message.request.runId};
+        Promise.resolve().then(()=>browserHost.execute(scope,message.request.args,controller.signal))
+          .then(result=>respond({result}),error=>respond({error:error.message,code:error.code}))
+          .finally(()=>browsers.delete(message.id));
+      }
       if (message?.type === 'preview-render') {
         const controller = new AbortController();
         const respond = value => { if (child === current && current.connected) current.send({ type: 'preview-result', id: message.id, ...value }); };
@@ -199,7 +228,7 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
           .finally(() => { if (renders.get(message.id) === controller) renders.delete(message.id); });
       }
     });
-    current.send({ type: 'start', settings: { origin: origin(), token: registered.token, stateDir, grants: account.grants, userHome: dataRoot, officeRoot: join(dataRoot, 'office-engine', officeManifest.version) } });
+    current.send({ type: 'start', settings: { origin: origin(), token: registered.token, stateDir, grants: account.grants, userHome: dataRoot, officeRoot: storageLayout.localPath(dataRoot, 'office', officeManifest.version), desktopProxy: true, browser:!!browserHost } });
     await ready(current);
     return status();
   }
@@ -267,6 +296,7 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     const current = account;
     if (!current.grants.some(grant => grant.id === id)) throw Error('此目录未在本机授权');
     await request(`/devices/${current.id}/workspaces/${id}/revoke`, {}, 'POST');
+    await browserHost?.clear(scope=>scope.workspaceId===id);
     current.grants = current.grants.filter(grant => grant.id !== id); await saveAccount(current);
     if (account === current && child?.connected) child.send({ type: 'grants', grants: current.grants });
     return { ok: true };
@@ -296,7 +326,7 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     if(root.toLowerCase() !== resolve(grant.root).toLowerCase())throw Error('授权目录位置已变化');
     const staged=join(resources,'service'),service=development?.service || (existsSync(join(staged,'dist/executor/runtime-storage.mjs'))?staged:resolve(__dirname,'../../server'));
     const runtime=await import(pathToFileURL(join(service,development?'src/executor/runtime-storage.mjs':'dist/executor/runtime-storage.mjs')).href);
-    const stateDir=join(dataRoot,'executor',account.id);
+    const stateDir=storageLayout.localPath(dataRoot,'executor',account.id);
     try{const mapped=await runtime.resolveRuntimePath(stateDir,root,path);if(mapped){path=mapped;root=runtime.runtimeRoot(stateDir,root);}}
     catch(error){if(error.code==='ENOENT')return null;throw error;}
     const rel = relative(root, path);
@@ -314,6 +344,7 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     return { path, name: basename(path), workspace: true };
   }
   const reconnect = async () => { if (connecting) await connecting.catch(() => {}); return connect(true, true); };
-  return { connect, reconnect, chooseWorkspace, createWorkspace:name => chooseWorkspace(undefined, name), revokeWorkspace, openWorkspace, localArtifact, stop, status, checkedStatus };
+  const networkChanged = () => { if (child?.connected) child.send({ type: 'network-changed' }); };
+  return { connect, reconnect, chooseWorkspace, createWorkspace:name => chooseWorkspace(undefined, name), revokeWorkspace, openWorkspace, localArtifact, stop, status, checkedStatus, networkChanged };
 }
 module.exports = { createExecution, workspaceDirectoryStates };

@@ -1,3 +1,4 @@
+import { localDatabase } from '../dist/local-database.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -71,7 +72,7 @@ test('CLI uses project MCP, hooks and scripts with no bundled business resources
   const result = JSON.parse(stdout.trim().split('\n').at(-1));
   assert.equal(result.status, 'completed');
   const { PGlite } = await import('@electric-sql/pglite');
-  const db = new PGlite(join(base, 'sessions', 'sessions', result.session_id, 'data', 'postgres'));
+  const db = await localDatabase(join(base,'sessions'),'cli_'+result.session_id.replaceAll('-',''));
   try {
     const connectors = (await db.query('SELECT name FROM mcp_servers WHERE enabled=true')).rows;
     assert.ok(connectors.some(row => row.name.includes('project')), JSON.stringify(connectors));

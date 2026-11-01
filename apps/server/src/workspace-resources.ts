@@ -1,6 +1,5 @@
+import { loadPiInternal } from './pi/compatibility.mjs';
 import { createHash } from "node:crypto";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseFrontmatter, type PromptTemplate, type Extension, type InputEvent } from "@earendil-works/pi-coding-agent";
 import { z } from "zod";
 import {harnessSettingsSchema} from './harness-settings.js';
@@ -122,8 +121,7 @@ export function compileWorkspaceResources(raw: unknown, target: "cloud" | "deskt
 }
 
 // Pin expansion to the installed Pi parser, including quotes, defaults and slices.
-const sdkDist = dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent")));
-const { expandPromptTemplate } = await import(pathToFileURL(join(sdkDist, "core/prompt-templates.js")).href);
+const { expandPromptTemplate } = await loadPiInternal('promptTemplates');
 export function workspacePromptExtension(prompts: PromptTemplate[], expandInitial = false): Extension {
   return {
     path: "<zelos:workspace-prompts>", resolvedPath: "<zelos:workspace-prompts>", sourceInfo: { path: "<zelos:workspace-prompts>", source: "zelos", scope: "temporary", origin: "top-level" },

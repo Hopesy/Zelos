@@ -50,7 +50,7 @@ test('fresh npm CLI initializes shared home, configures locally and executes wit
   result = await run(['configure', '--provider', 'openai-completions', '--base-url', `http://127.0.0.1:${server.address().port}/v1`, '--model', 'standalone-main', '--child-model', 'standalone-child', '--api-key-stdin'], 'local-model-secret\n');
   assert.equal(result.code, 0, result.stderr); assert.doesNotMatch(result.stdout + result.stderr, /local-model-secret/);
   const stored = await readFile(join(home, 'models.json'), 'utf8'); assert.doesNotMatch(stored, /local-model-secret/);
-  assert.equal(JSON.parse(stored).model.model, 'standalone-main');
+  assert.equal(JSON.parse(stored).providers[0].model, 'standalone-main');
   result = await run(['init']); assert.equal(result.code, 0);
   assert.equal(await readFile(join(home, 'models.json'), 'utf8'), stored);
   assert.deepEqual(JSON.parse(await readFile(join(home, 'settings.json'), 'utf8')), settings);

@@ -7,6 +7,8 @@ directories:
 files:
   - apps/server/runtime-home.cjs
   - apps/server/model-configuration.cjs
+  - apps/server/storage-layout.cjs
+  - apps/server/credential-store.cjs
   - apps/desktop/main.cjs
   - apps/desktop/main/permissions.cjs
   - apps/desktop/renderer/preload.cjs
@@ -14,7 +16,15 @@ files:
   - apps/desktop/runtime/execution.cjs
   - apps/desktop/runtime/shared-session.cjs
   - apps/desktop/main/preview-renderer.cjs
+  - apps/desktop/main/browser-host.cjs
+  - apps/desktop/main/browser-cdp.cjs
+  - apps/desktop/main/browser-bridge.cjs
   - apps/desktop/main/connection.cjs
+  - apps/desktop/main/lifecycle.cjs
+  - apps/desktop/main/logging.cjs
+  - apps/desktop/main/diagnostics.cjs
+  - apps/desktop/main/updates.cjs
+  - apps/desktop/main/capability-resources.cjs
   - apps/desktop/main/general-preferences.cjs
   - apps/desktop/main/window-appearance.cjs
   - apps/desktop/login-startup.cjs
@@ -32,6 +42,10 @@ extraFiles:
   - from: apps/desktop/.stage/bin
     to: bin
 extraResources:
+  - from: apps/desktop/.stage/build-info.json
+    to: build-info.json
+  - from: scripts/install-desktop-update.ps1
+    to: install-desktop-update.ps1
   - from: apps/desktop/.stage/service
     to: service
     filter:
@@ -40,6 +54,10 @@ extraResources:
       - '!**/.env*'
       - '!**/.encryption-key'
       - '!**/node_modules/**/{test,tests,__tests__,example,examples}/**'
+      - '!**/@dmytro-prototypes/dwg-mcp-server/**'
+      - '!**/tesseract.js/**'
+      - '!**/tesseract.js-core/**'
+      - '!**/@tesseract.js-data/**'
   - from: apps/desktop/.stage/service/node_modules
     to: service/node_modules
     filter:
@@ -48,6 +66,10 @@ extraResources:
       - '!**/.env*'
       - '!**/.encryption-key'
       - '!**/{test,tests,__tests__,example,examples}/**'
+      - '!**/@dmytro-prototypes/dwg-mcp-server/**'
+      - '!**/tesseract.js/**'
+      - '!**/tesseract.js-core/**'
+      - '!**/@tesseract.js-data/**'
   - from: apps/desktop/.stage/runtime
     to: runtime
     filter:

@@ -1,3 +1,5 @@
+import {isTerminalScene} from './scene-workflow.js';
+import { storage } from './storage.js';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { randomUUID,createHash } from 'node:crypto';
 import { mkdir,writeFile,rm } from 'node:fs/promises';
@@ -50,7 +52,7 @@ export class ProjectRuns {
     }
     const target=prior.workspace_id?await this.db.one('SELECT execution_target FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[prior.workspace_id,owner]):null;
     const id=randomUUID(),next={id,owner_id:owner,workspace_id:prior.workspace_id};
-    const root=taskWorkspaceRoot(this.config.dataDir,next),parentDirectory=resolve(this.config.dataDir,'workspaces',owner);
+    const root=taskWorkspaceRoot(this.config.dataDir,next),parentDirectory=storage.unified(this.config.dataDir) ? resolve(storage.account(this.config.dataDir,owner),'projects') : resolve(this.config.dataDir,'workspaces',owner);
     let createdRoot=false,committed=false;
     try {
       // Only selected inputs and reference material are needed in the new run.
@@ -77,7 +79,7 @@ export class ProjectRuns {
               info=value.info;
               if(info.hash!==source.sha256||info.size!==source.bytes)throw new ConflictException('原图已变化，请作为新来源提交，不能沿用旧身份补跑');
               if(!prior.workspace_id){
-                if(!createdRoot){await mkdir(parentDirectory,{recursive:true});await mkdir(root);createdRoot=true;}
+                if(!createdRoot){await mkdir(dirname(root),{recursive:true});await mkdir(root);createdRoot=true;}
                 const path=await workspacePath(root,reference.path);await mkdir(dirname(path),{recursive:true});await writeFile(path,value.bytes,{flag:'wx'});
               }
             }
@@ -114,7 +116,7 @@ export class ProjectRuns {
           scene_context,model,model_provider,model_catalog,thinking_level,agent_state,coordination_id,project_sources,project_run,project_relations)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$1,$17,$18,$19) RETURNING *`,
           [id,owner,current.project_id,current.workspace_id,current.title,prompt,key,JSON.stringify(current.file_ids||[]),integration?.source||'manual',permissionMode,
-            JSON.stringify(current.scene_context?.id==='drawings'?{...current.scene_context,qualityPolicy:'zelos.terminal-quality.v1'}:current.scene_context),current.model,current.model_provider,JSON.stringify(current.model_catalog||{}),current.thinking_level,
+            JSON.stringify(isTerminalScene(current.scene_context)?{...current.scene_context,qualityPolicy:'zelos.terminal-quality.v1'}:current.scene_context),current.model,current.model_provider,JSON.stringify(current.model_catalog||{}),current.thinking_level,
             JSON.stringify({resourceChoices:current.agent_state?.resourceChoices||[]}),JSON.stringify(manifest),JSON.stringify(run),JSON.stringify(relations)])).rows[0];
         await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,prompt]);
         await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state',$2),($1,'project_run',$3)",[id,JSON.stringify({status:'queued'}),JSON.stringify(run)]);
@@ -129,7 +131,8 @@ export class ProjectRuns {
       // on failure. Verify containment before removing only our unused output.
       if(createdRoot&&!committed){
         const path=resolve(root);
-        if(path!==resolve(parentDirectory,id)||!path.startsWith(parentDirectory+sep))throw Error('补跑临时目录边界无效');
+        const expected=storage.workspace(this.config.dataDir,owner,id);
+        if(path!==resolve(expected)||!path.startsWith(parentDirectory+sep))throw Error('补跑临时目录边界无效');
         await rm(path,{recursive:true,force:true,maxRetries:3});
       }
     }

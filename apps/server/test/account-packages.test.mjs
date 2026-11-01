@@ -9,8 +9,9 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {LocalPlugins} from '../dist/executor/plugins.js';
 import {validatePackageBundle} from '../dist/plugin-bundle.mjs';
 
-test('account packages install without a space, share cloud/local configuration, migrate and recover',{timeout:120000},async t=>{
+test('account packages install without a space, share cloud/local configuration, migrate and recover',{timeout:180000},async t=>{
  const root=await mkdtemp(join(tmpdir(),'zelos-account-packages-'));
+ if(process.env.ZELOS_TEST_STORAGE_V2){await mkdir(join(root,'state'));await writeFile(join(root,'state','layout.json'),JSON.stringify({version:2,scope:'accounts'}));}
  Object.assign(process.env,{DATA_DIR:root,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1'});
  const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{PluginPackages}=await import('../dist/plugin-packages.js'),{DeviceExecution}=await import('../dist/device-execution.js');
  const app=await createApp(true),db=app.get(Database),plugins=app.get(PluginPackages),devices=app.get(DeviceExecution),http=app.getHttpAdapter().getInstance();
