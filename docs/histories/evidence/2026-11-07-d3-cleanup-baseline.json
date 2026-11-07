@@ -1,0 +1,2215 @@
+{
+  "recordedOn": "2026-11-07",
+  "purpose": "清理前保留的紧凑历史评分基线；原图重新观察与新候选验收沿新任务执行。",
+  "referenceStatus": "model-authored; awaiting human confirmation",
+  "implementationCommit": "998869784dca4a442e2b38cafc62b7352a0ec2ac",
+  "sourceDirectory": "C:/Users/zhouh/Desktop/zelos测试文件",
+  "model": "deepseek-flash",
+  "skillChecksum": "eaeacba2c45430e7df31555fbbdeb3186c587f9c0ec82c9df691439632e792f2",
+  "skillManifest": "packages/scene-library/recognition-source.json",
+  "sourceVerificationAt": "2026-11-05T19:53:48.919Z",
+  "executionPassed": true,
+  "originalImageQualityComplete": false,
+  "sourceReports": [
+    {
+      "name": "final-verification.json",
+      "sha256": "cf9db442479729a2cc3bd294202d9dc06acecbf5eaa10fa1946e87f6f12942df",
+      "bytes": 63221
+    },
+    {
+      "name": "report.json",
+      "sha256": "4de4f2f73c5949e4b1f9721b8bd42a9407962b1c62791b494b91c0ea3f180ac8",
+      "bytes": 170289
+    },
+    {
+      "name": "protection-review-score.json",
+      "sha256": "db9e41a68a95571229757e0493cbf8720a00592b74f1e8ee239d929c7b477a9c",
+      "bytes": 33441
+    },
+    {
+      "name": "intelligent-review-score.json",
+      "sha256": "99a0bc91f078c585eb8f8cb69f9d70cadf13898a6c2bd8c9d9c33894e317eddb",
+      "bytes": 22336
+    },
+    {
+      "name": "intelligent-current-fields.json",
+      "sha256": "85fc2d0c5f69c6f05d74ef9672299a7c6e785f19af963d9a32c0ec1cb4ab245d",
+      "bytes": 14113
+    },
+    {
+      "name": "intelligent-cable-positions.json",
+      "sha256": "e1a4f5cbfa7fcb61c7c3c15ec6b18e8a9ce011a100a027e7dae33335feda06fa",
+      "bytes": 9943
+    },
+    {
+      "name": "intelligent-cable-destinations.json",
+      "sha256": "9106906594411cd0595664827b4bcb54e964fe9434793741f2a50227f310c35c",
+      "bytes": 7527
+    }
+  ],
+  "drawings": [
+    {
+      "source": {
+        "name": "220kV线路保护测控柜A端子排图.pdf",
+        "bytes": 312035,
+        "sha256": "18be6f3534edc2a4ca2ae8228fe1a0e0ae219a04113460fd523bffe2f727928b"
+      },
+      "method": "Codex visual reading of all visible continuous vertical circle-to-circle jumper components in the four clean source crops. Previous-run samples and partial current progress summary were known; expected groups were transcribed directly from source pixels. Model-authored reference, awaiting human confirmation.",
+      "scope": "Protection-cabinet terminal inventory reused from earlier 244-row clean-source review; whole-page visible jumper components newly transcribed. Other field/wire/conductor quality is scored separately.",
+      "referenceSha256": "5178b2d06c53e5394b461ba56422b92c474b5f34cd2afd8749454ab0a7c9ad83",
+      "candidateSha256": "17928c57693aaf2b70cccd9e9f51feda54d07bb501f701f59053ad2fb5ee3081",
+      "terminalInventory": [
+        {
+          "strip": "ZD",
+          "evidence": "protection-left-top.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12"
+          ]
+        },
+        {
+          "strip": "4Q1D",
+          "evidence": "protection-left-top.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "15A",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30",
+            "31",
+            "32",
+            "33",
+            "34",
+            "35",
+            "36",
+            "37",
+            "38",
+            "39",
+            "40",
+            "41",
+            "42",
+            "43",
+            "44",
+            "45",
+            "46",
+            "47",
+            "48",
+            "49",
+            "50"
+          ]
+        },
+        {
+          "strip": "4C1D",
+          "evidence": "protection-left-top.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16"
+          ]
+        },
+        {
+          "strip": "1YD",
+          "evidence": "protection-left-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ]
+        },
+        {
+          "strip": "1XD",
+          "evidence": "protection-left-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12"
+          ]
+        },
+        {
+          "strip": "4XD",
+          "evidence": "protection-left-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30"
+          ]
+        },
+        {
+          "strip": "4Q2D",
+          "evidence": "protection-right-top.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "15A",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30",
+            "31",
+            "32"
+          ]
+        },
+        {
+          "strip": "4C2D",
+          "evidence": "protection-right-top.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ]
+        },
+        {
+          "strip": "4P1D",
+          "evidence": "protection-right-top.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ]
+        },
+        {
+          "strip": "4P2D",
+          "evidence": "protection-right-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ]
+        },
+        {
+          "strip": "4P3D",
+          "evidence": "protection-right-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12"
+          ]
+        },
+        {
+          "strip": "1LD",
+          "evidence": "protection-right-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15"
+          ]
+        },
+        {
+          "strip": "4LD",
+          "evidence": "protection-right-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12"
+          ]
+        }
+      ],
+      "jumperGroups": [
+        {
+          "strip": "ZD",
+          "members": [
+            "2",
+            "3"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "ZD",
+          "members": [
+            "9",
+            "10"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "11",
+            "12"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "14",
+            "15",
+            "15A"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "16",
+            "17"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "19",
+            "20",
+            "21"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "22",
+            "23",
+            "24"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "25",
+            "26",
+            "27"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "29",
+            "30"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "31",
+            "32",
+            "33"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "35",
+            "36"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q1D",
+          "members": [
+            "46",
+            "47",
+            "48",
+            "49",
+            "50"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C1D",
+          "members": [
+            "1",
+            "2"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C1D",
+          "members": [
+            "3",
+            "4"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C1D",
+          "members": [
+            "5",
+            "6"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C1D",
+          "members": [
+            "9",
+            "10"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C1D",
+          "members": [
+            "12",
+            "13"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C1D",
+          "members": [
+            "15",
+            "16"
+          ],
+          "evidence": "protection-left-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "1YD",
+          "members": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "evidence": "protection-left-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "1XD",
+          "members": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "evidence": "protection-left-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4XD",
+          "members": [
+            "1",
+            "2"
+          ],
+          "evidence": "protection-left-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4XD",
+          "members": [
+            "17",
+            "18",
+            "19"
+          ],
+          "evidence": "protection-left-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4XD",
+          "members": [
+            "20",
+            "21"
+          ],
+          "evidence": "protection-left-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4XD",
+          "members": [
+            "27",
+            "28"
+          ],
+          "evidence": "protection-left-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q2D",
+          "members": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q2D",
+          "members": [
+            "11",
+            "12"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q2D",
+          "members": [
+            "14",
+            "15",
+            "15A"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q2D",
+          "members": [
+            "16",
+            "17"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q2D",
+          "members": [
+            "19",
+            "20",
+            "21"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q2D",
+          "members": [
+            "22",
+            "23",
+            "24"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q2D",
+          "members": [
+            "25",
+            "26",
+            "27"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4Q2D",
+          "members": [
+            "31",
+            "32"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C2D",
+          "members": [
+            "1",
+            "2"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C2D",
+          "members": [
+            "3",
+            "4"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4C2D",
+          "members": [
+            "5",
+            "6"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4P1D",
+          "members": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "evidence": "protection-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4P2D",
+          "members": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "evidence": "protection-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "1LD",
+          "members": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "evidence": "protection-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "4LD",
+          "members": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "evidence": "protection-right-bottom.png",
+          "lastMatched": true
+        }
+      ],
+      "lastScore": {
+        "rows": 244,
+        "totalRows": 244,
+        "groups": 40,
+        "totalGroups": 40,
+        "members": 122,
+        "totalMembers": 122,
+        "extraComponents": []
+      },
+      "wholeDrawingFieldAccuracyVerified": false
+    },
+    {
+      "source": {
+        "name": "220kV线路智能组件柜端子排图.pdf",
+        "bytes": 427327,
+        "sha256": "faaf0c6587f2b5c833e745dd79252dc2d2ff4d9fb1aeb13abdcd227fb3dc4c5d"
+      },
+      "method": "Codex visual transcription of all eight terminal-number columns and continuous vertical dot-to-dot jumper groups from five clean 300 DPI crops. Previous-run counts and sampled results were known; current-run output was hidden. Each printed row was read; terminal sequences were not extrapolated. Model-authored reference, awaiting human confirmation.",
+      "scope": "Whole intelligent-cabinet terminal IDs and visible jumper components only; other field/wire/conductor quality is scored separately. Earth leads and break marks are retained as visual context and excluded from terminal-member sets.",
+      "referenceSha256": "983213521ffea37647f39e4d2d79f76abd9ed46e9be59ee356d7f4b62ac02244",
+      "candidateSha256": "4db4da695ee67c7d589faf85712304664beadf77d250bc14c9fb5a96c5c5731c",
+      "terminalInventory": [
+        {
+          "strip": "-X17",
+          "evidence": "intelligent-left-all.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30",
+            "31",
+            "32",
+            "33",
+            "34",
+            "35",
+            "36",
+            "37",
+            "38",
+            "39",
+            "40",
+            "41",
+            "42",
+            "43",
+            "44",
+            "45",
+            "46",
+            "47",
+            "48",
+            "49",
+            "50",
+            "51",
+            "52",
+            "53",
+            "54",
+            "55",
+            "56",
+            "57",
+            "58",
+            "59",
+            "60"
+          ]
+        },
+        {
+          "strip": "-1-4ZD",
+          "evidence": "intelligent-middle-all.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10"
+          ]
+        },
+        {
+          "strip": "-2-4ZD",
+          "evidence": "intelligent-middle-all.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10"
+          ]
+        },
+        {
+          "strip": "-X0(AC)",
+          "evidence": "intelligent-middle-all.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25"
+          ]
+        },
+        {
+          "strip": "-X41",
+          "evidence": "intelligent-right-top.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20"
+          ]
+        },
+        {
+          "strip": "-X51",
+          "evidence": "intelligent-right-mid.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30",
+            "31",
+            "32",
+            "33",
+            "34",
+            "35",
+            "36",
+            "37",
+            "38",
+            "39",
+            "40",
+            "41",
+            "42",
+            "43",
+            "44",
+            "45"
+          ]
+        },
+        {
+          "strip": "-X61",
+          "evidence": "intelligent-right-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24",
+            "25",
+            "26",
+            "27",
+            "28",
+            "29",
+            "30",
+            "31",
+            "32",
+            "33",
+            "34",
+            "35",
+            "36",
+            "37",
+            "38",
+            "39",
+            "40",
+            "41",
+            "42",
+            "43",
+            "44",
+            "45"
+          ]
+        },
+        {
+          "strip": "-X16",
+          "evidence": "intelligent-right-bottom.png",
+          "expected": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11"
+          ]
+        }
+      ],
+      "jumperGroups": [
+        {
+          "strip": "-X17",
+          "members": [
+            "7",
+            "8",
+            "9"
+          ],
+          "evidence": "intelligent-left-all.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X17",
+          "members": [
+            "16",
+            "17",
+            "18"
+          ],
+          "evidence": "intelligent-left-all.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X17",
+          "members": [
+            "25",
+            "26",
+            "27"
+          ],
+          "evidence": "intelligent-left-all.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X17",
+          "members": [
+            "37",
+            "38",
+            "39"
+          ],
+          "evidence": "intelligent-left-all.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X17",
+          "members": [
+            "46",
+            "47",
+            "48"
+          ],
+          "evidence": "intelligent-left-all.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X17",
+          "members": [
+            "55",
+            "56",
+            "57",
+            "58"
+          ],
+          "evidence": "intelligent-left-all.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-2-4ZD",
+          "members": [
+            "1",
+            "2"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-2-4ZD",
+          "members": [
+            "6",
+            "7"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X0(AC)",
+          "members": [
+            "1",
+            "2"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": false
+        },
+        {
+          "strip": "-X0(AC)",
+          "members": [
+            "3",
+            "4"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": false
+        },
+        {
+          "strip": "-X0(AC)",
+          "members": [
+            "5",
+            "6"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": false
+        },
+        {
+          "strip": "-X0(AC)",
+          "members": [
+            "7",
+            "8"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": false
+        },
+        {
+          "strip": "-X0(AC)",
+          "members": [
+            "10",
+            "11"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": false
+        },
+        {
+          "strip": "-X0(AC)",
+          "members": [
+            "12",
+            "13"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": false
+        },
+        {
+          "strip": "-X0(AC)",
+          "members": [
+            "14",
+            "15"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": false
+        },
+        {
+          "strip": "-X0(AC)",
+          "members": [
+            "16",
+            "17"
+          ],
+          "evidence": "intelligent-middle-all.png",
+          "lastMatched": false
+        },
+        {
+          "strip": "-X41",
+          "members": [
+            "2",
+            "3"
+          ],
+          "evidence": "intelligent-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X41",
+          "members": [
+            "6",
+            "7"
+          ],
+          "evidence": "intelligent-right-top.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X51",
+          "members": [
+            "2",
+            "3"
+          ],
+          "evidence": "intelligent-right-mid.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X51",
+          "members": [
+            "6",
+            "7"
+          ],
+          "evidence": "intelligent-right-mid.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X51",
+          "members": [
+            "28",
+            "29"
+          ],
+          "evidence": "intelligent-right-mid.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X51",
+          "members": [
+            "32",
+            "33"
+          ],
+          "evidence": "intelligent-right-mid.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X61",
+          "members": [
+            "2",
+            "3"
+          ],
+          "evidence": "intelligent-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X61",
+          "members": [
+            "6",
+            "7"
+          ],
+          "evidence": "intelligent-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X61",
+          "members": [
+            "28",
+            "29"
+          ],
+          "evidence": "intelligent-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X61",
+          "members": [
+            "32",
+            "33"
+          ],
+          "evidence": "intelligent-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X16",
+          "members": [
+            "2",
+            "3"
+          ],
+          "evidence": "intelligent-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X16",
+          "members": [
+            "4",
+            "5",
+            "6"
+          ],
+          "evidence": "intelligent-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X16",
+          "members": [
+            "8",
+            "9"
+          ],
+          "evidence": "intelligent-right-bottom.png",
+          "lastMatched": true
+        },
+        {
+          "strip": "-X16",
+          "members": [
+            "10",
+            "11"
+          ],
+          "evidence": "intelligent-right-bottom.png",
+          "lastMatched": true
+        }
+      ],
+      "lastScore": {
+        "rows": 226,
+        "totalRows": 226,
+        "groups": 22,
+        "totalGroups": 30,
+        "members": 52,
+        "totalMembers": 68,
+        "extraComponents": []
+      },
+      "wholeDrawingFieldAccuracyVerified": false
+    }
+  ],
+  "fieldSamples": {
+    "method": "Supplemental identity diagnosis only: match an exact source designation, or that designation plus one space plus the independently observed source purpose while purpose itself also matches. Original strict-name scores and artifact bytes remain unchanged. This isolates name/purpose concatenation from row/field/topology errors.",
+    "sideMapping": {
+      "scope": "The two observed strips are vertical. ZD device references are printed to the right of terminal numbers; -X17 device references are to the right, and external wire labels are on the left. Apply the current XDTerminal side contract to these observed regions only.",
+      "deviceField": "right_line",
+      "externalField": "left_line",
+      "legacyComparison": "Retain the previous role-oriented field score separately; exact field agreement under the current mapping is an additional observation."
+    },
+    "summary": {
+      "device": {
+        "exact": 23,
+        "total": 23
+      },
+      "external": {
+        "exact": 0,
+        "total": 11
+      },
+      "function": {
+        "exact": 11,
+        "total": 11
+      }
+    },
+    "rows": [
+      {
+        "strip": "-X17",
+        "terminalNo": "1",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1A:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "2",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1B:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "3",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1C:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "4",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1A:S2",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "5",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1B:S2",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "6",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1C:S2",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "7",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1A:S3",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "8",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1B:S3",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "9",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-1C:S3",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "10",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2A:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "11",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2B:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "12",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2C:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "13",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2A:S2",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "14",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2B:S2",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "15",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2C:S2",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "16",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2A:S3",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "17",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2B:S3",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "18",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-2C:S3",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "19",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-3A:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "20",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-3B:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "21",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-3C:S1",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "22",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-3A:S2",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "23",
+        "role": "device",
+        "target": "right_line",
+        "expected": "+TA-3B:S2",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "1",
+        "role": "external",
+        "target": "left_line",
+        "expected": "A111",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "1",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路A套保护电流A相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "2",
+        "role": "external",
+        "target": "left_line",
+        "expected": "B111",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "2",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路A套保护电流B相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "3",
+        "role": "external",
+        "target": "left_line",
+        "expected": "C111",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "3",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路A套保护电流C相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "9",
+        "role": "external",
+        "target": "left_line",
+        "expected": "N111",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "9",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路A套保护电流N相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "10",
+        "role": "external",
+        "target": "left_line",
+        "expected": "A121",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "10",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路B套保护电流A相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "11",
+        "role": "external",
+        "target": "left_line",
+        "expected": "B121",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "11",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路B套保护电流B相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "12",
+        "role": "external",
+        "target": "left_line",
+        "expected": "C121",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "12",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路B套保护电流C相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "18",
+        "role": "external",
+        "target": "left_line",
+        "expected": "N121",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "18",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路B套保护电流N相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "19",
+        "role": "external",
+        "target": "left_line",
+        "expected": "A131",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "19",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路测控电流A相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "20",
+        "role": "external",
+        "target": "left_line",
+        "expected": "B131",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "20",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路测控电流B相",
+        "lastExact": true
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "21",
+        "role": "external",
+        "target": "left_line",
+        "expected": "C131",
+        "lastExact": false
+      },
+      {
+        "strip": "-X17",
+        "terminalNo": "21",
+        "role": "function",
+        "target": "function_text",
+        "expected": "220kV线路测控电流C相",
+        "lastExact": true
+      }
+    ]
+  },
+  "intelligentExitPositions": {
+    "method": "Codex visually located each horizontal exit line in the already viewed 90-degree-counterclockwise source crops. Each band spans that crop along the route and 14 source pixels on either side of the line; inverse rotation maps it to the original page. This checks label-to-exit-bank association, not exact arrow tip. Current tenth-run results remain uninspected.",
+    "limitations": "Positions must fall in the source exit line band. The band spans the crop along the line, so it accepts either terminal marker or arrow tip within that source corridor. Core branches and exact route tracing remain separate.",
+    "matched": 8,
+    "total": 18,
+    "rows": [
+      {
+        "identifier": "3E-121A",
+        "sourceCrop": "intelligent-exits-left.png",
+        "rotatedLineY": 80,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.21709332795807296,
+          0.5498859749144812,
+          0.22273735134045555,
+          0.6870011402508552
+        ],
+        "lastMatched": true
+      },
+      {
+        "identifier": "3E-121B",
+        "sourceCrop": "intelligent-exits-left.png",
+        "rotatedLineY": 127,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.20761943156621648,
+          0.5498859749144812,
+          0.21326345494859908,
+          0.6870011402508552
+        ],
+        "lastMatched": true
+      },
+      {
+        "identifier": "3E-121C",
+        "sourceCrop": "intelligent-exits-left.png",
+        "rotatedLineY": 174,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.19814553517436,
+          0.5498859749144812,
+          0.2037895585567426,
+          0.6870011402508552
+        ],
+        "lastMatched": true
+      },
+      {
+        "identifier": "3E-121D",
+        "sourceCrop": "intelligent-exits-left.png",
+        "rotatedLineY": 221,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.18867163878250354,
+          0.5498859749144812,
+          0.1943156621648861,
+          0.6870011402508552
+        ],
+        "lastMatched": true
+      },
+      {
+        "identifier": "3E-121E",
+        "sourceCrop": "intelligent-exits-left.png",
+        "rotatedLineY": 269,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.17899617012699054,
+          0.5498859749144812,
+          0.1846401935093731,
+          0.6870011402508552
+        ],
+        "lastMatched": true
+      },
+      {
+        "identifier": "3E-121F",
+        "sourceCrop": "intelligent-exits-left.png",
+        "rotatedLineY": 316,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.16952227373513404,
+          0.5498859749144812,
+          0.17516629711751663,
+          0.6870011402508552
+        ],
+        "lastMatched": true
+      },
+      {
+        "identifier": "DC-2203A",
+        "sourceCrop": "intelligent-exits-middle.png",
+        "rotatedLineY": 71,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.44406369683531544,
+          0.4379988597491448,
+          0.44970772021769806,
+          0.5751140250855188
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "DC-2203B",
+        "sourceCrop": "intelligent-exits-middle.png",
+        "rotatedLineY": 119,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.43438822817980244,
+          0.4379988597491448,
+          0.44003225156218506,
+          0.5751140250855188
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "DC-2203C",
+        "sourceCrop": "intelligent-exits-middle.png",
+        "rotatedLineY": 166,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.42491433178794596,
+          0.4379988597491448,
+          0.4305583551703286,
+          0.5751140250855188
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "DC-2203D",
+        "sourceCrop": "intelligent-exits-middle.png",
+        "rotatedLineY": 213,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.4154404353960895,
+          0.4379988597491448,
+          0.42108445877847206,
+          0.5751140250855188
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "AC-2204",
+        "sourceCrop": "intelligent-exits-middle.png",
+        "rotatedLineY": 263,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.40536182221326345,
+          0.4379988597491448,
+          0.411005845595646,
+          0.5751140250855188
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "AC-2203",
+        "sourceCrop": "intelligent-exits-middle.png",
+        "rotatedLineY": 311,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.39568635355775045,
+          0.4379988597491448,
+          0.401330376940133,
+          0.5751140250855188
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "3E-124A",
+        "sourceCrop": "intelligent-exits-upper-right.png",
+        "rotatedLineY": 97,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.675670227776658,
+          0.281927023945268,
+          0.6813142511590405,
+          0.4451254275940707
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "3E-124B",
+        "sourceCrop": "intelligent-exits-upper-right.png",
+        "rotatedLineY": 145,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.6659947591211449,
+          0.281927023945268,
+          0.6716387825035275,
+          0.4451254275940707
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "3E-171B",
+        "sourceCrop": "intelligent-exits-bottom.png",
+        "rotatedLineY": 40,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.8441846401935094,
+          0.8598916761687572,
+          0.8498286635758919,
+          0.9740592930444698
+        ],
+        "lastMatched": true
+      },
+      {
+        "identifier": "3E-171A",
+        "sourceCrop": "intelligent-exits-bottom.png",
+        "rotatedLineY": 88,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.8345091715379964,
+          0.8598916761687572,
+          0.840153194920379,
+          0.9740592930444698
+        ],
+        "lastMatched": true
+      },
+      {
+        "identifier": "3E-117A",
+        "sourceCrop": "intelligent-exits-bottom.png",
+        "rotatedLineY": 897,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.671437210239871,
+          0.8598916761687572,
+          0.6770812336222536,
+          0.9740592930444698
+        ],
+        "lastMatched": false
+      },
+      {
+        "identifier": "3E-117B",
+        "sourceCrop": "intelligent-exits-bottom.png",
+        "rotatedLineY": 944,
+        "halfBandPixels": 14,
+        "bboxNorm": [
+          0.6619633138480145,
+          0.8598916761687572,
+          0.6676073372303971,
+          0.9740592930444698
+        ],
+        "lastMatched": false
+      }
+    ]
+  },
+  "intelligentDestinations": {
+    "method": "Codex directly viewed all four clean native-resolution rotated source crops and transcribed the destination on each of the 18 exits before inspecting tenth-run destination outputs. Roman I/II glyphs are represented as Unicode Roman numerals. Native-text lookup supplied no matching text. Model-authored reference; human confirmation pending.",
+    "normalization": "NFKC, remove whitespace, and remove one leading 至. All remaining characters, voltage, line/cabinet identity and A/B/I/II distinctions remain exact.",
+    "exact": 5,
+    "total": 18,
+    "rows": [
+      {
+        "identifier": "3E-121A",
+        "text": "至220kV台远Ⅰ线保护A+测控屏",
+        "image": "intelligent-exits-left.png",
+        "imageSha256": "00cfba391b05f8d6eb569af97cf6216737b05708d1032ef9508fa18b501187f8",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-121B",
+        "text": "至220kV台远Ⅰ线保护屏B",
+        "image": "intelligent-exits-left.png",
+        "imageSha256": "00cfba391b05f8d6eb569af97cf6216737b05708d1032ef9508fa18b501187f8",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-121C",
+        "text": "至220kV台远Ⅰ线保护A+测控屏",
+        "image": "intelligent-exits-left.png",
+        "imageSha256": "00cfba391b05f8d6eb569af97cf6216737b05708d1032ef9508fa18b501187f8",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-121D",
+        "text": "至220kV母线保护屏A",
+        "image": "intelligent-exits-left.png",
+        "imageSha256": "00cfba391b05f8d6eb569af97cf6216737b05708d1032ef9508fa18b501187f8",
+        "lastExact": true
+      },
+      {
+        "identifier": "3E-121E",
+        "text": "至220kV母线保护屏B",
+        "image": "intelligent-exits-left.png",
+        "imageSha256": "00cfba391b05f8d6eb569af97cf6216737b05708d1032ef9508fa18b501187f8",
+        "lastExact": true
+      },
+      {
+        "identifier": "3E-121F",
+        "text": "至220kV电度表1屏",
+        "image": "intelligent-exits-left.png",
+        "imageSha256": "00cfba391b05f8d6eb569af97cf6216737b05708d1032ef9508fa18b501187f8",
+        "lastExact": true
+      },
+      {
+        "identifier": "DC-2203A",
+        "text": "至Ⅰ段直流馈电2屏",
+        "image": "intelligent-exits-middle.png",
+        "imageSha256": "23ec68ec38d01382ff0809ab4bfc77ef20f2be84d954483263b3db2035c5c2bf",
+        "lastExact": true
+      },
+      {
+        "identifier": "DC-2203B",
+        "text": "至Ⅰ段直流馈电2屏",
+        "image": "intelligent-exits-middle.png",
+        "imageSha256": "23ec68ec38d01382ff0809ab4bfc77ef20f2be84d954483263b3db2035c5c2bf",
+        "lastExact": true
+      },
+      {
+        "identifier": "DC-2203C",
+        "text": "至Ⅱ段直流馈电2屏",
+        "image": "intelligent-exits-middle.png",
+        "imageSha256": "23ec68ec38d01382ff0809ab4bfc77ef20f2be84d954483263b3db2035c5c2bf",
+        "lastExact": false
+      },
+      {
+        "identifier": "DC-2203D",
+        "text": "至Ⅱ段直流馈电2屏",
+        "image": "intelligent-exits-middle.png",
+        "imageSha256": "23ec68ec38d01382ff0809ab4bfc77ef20f2be84d954483263b3db2035c5c2bf",
+        "lastExact": false
+      },
+      {
+        "identifier": "AC-2204",
+        "text": "至Ⅱ段交流馈电2屏",
+        "image": "intelligent-exits-middle.png",
+        "imageSha256": "23ec68ec38d01382ff0809ab4bfc77ef20f2be84d954483263b3db2035c5c2bf",
+        "lastExact": false
+      },
+      {
+        "identifier": "AC-2203",
+        "text": "至Ⅱ段交流馈电2屏",
+        "image": "intelligent-exits-middle.png",
+        "imageSha256": "23ec68ec38d01382ff0809ab4bfc77ef20f2be84d954483263b3db2035c5c2bf",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-124A",
+        "text": "至220kV台远Ⅰ线保护A+测控屏",
+        "image": "intelligent-exits-upper-right.png",
+        "imageSha256": "9b6e8cc7a10ee1367fd8c30aa028a49c0205d5cc2946404493ba4290295408a9",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-124B",
+        "text": "至220kV台远Ⅰ线保护屏B",
+        "image": "intelligent-exits-upper-right.png",
+        "imageSha256": "9b6e8cc7a10ee1367fd8c30aa028a49c0205d5cc2946404493ba4290295408a9",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-171B",
+        "text": "至220kV台远Ⅰ线电压互感器",
+        "image": "intelligent-exits-bottom.png",
+        "imageSha256": "cad34eb04671ddcb2b4ce82afabc913ceeefdbc6fddc5b1e5b2dcb0e5aaa9642",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-171A",
+        "text": "至220kV台远Ⅰ线电压互感器",
+        "image": "intelligent-exits-bottom.png",
+        "imageSha256": "cad34eb04671ddcb2b4ce82afabc913ceeefdbc6fddc5b1e5b2dcb0e5aaa9642",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-117A",
+        "text": "至220kV台远Ⅰ线保护A+测控屏",
+        "image": "intelligent-exits-bottom.png",
+        "imageSha256": "cad34eb04671ddcb2b4ce82afabc913ceeefdbc6fddc5b1e5b2dcb0e5aaa9642",
+        "lastExact": false
+      },
+      {
+        "identifier": "3E-117B",
+        "text": "至220kV台远Ⅰ线保护屏B",
+        "image": "intelligent-exits-bottom.png",
+        "imageSha256": "cad34eb04671ddcb2b4ce82afabc913ceeefdbc6fddc5b1e5b2dcb0e5aaa9642",
+        "lastExact": false
+      }
+    ]
+  },
+  "protectionExits": {
+    "total": 17,
+    "method": "Existing clean-source reference: 9 left and 8 right physical exits. Remote-node region counts and 13 unambiguous labels are separate checks; exact route-to-port accuracy and each physical placement require original-image review.",
+    "regions": [
+      {
+        "side": "left",
+        "bboxNorm": [
+          0.218,
+          0.763,
+          0.38,
+          0.882
+        ],
+        "expectedExitCount": 9,
+        "labels": [
+          "3E-136A",
+          "KP-133A",
+          "3E-145C",
+          "3E-131C",
+          "3E-122A"
+        ]
+      },
+      {
+        "side": "right",
+        "bboxNorm": [
+          0.525,
+          0.78,
+          0.677,
+          0.89
+        ],
+        "expectedExitCount": 8,
+        "labels": [
+          "3E-137A",
+          "KP-133B",
+          "3E-145D",
+          "3E-131B",
+          "3E-122B",
+          "3E-131D",
+          "3E-135B",
+          "3E-135C"
+        ]
+      }
+    ],
+    "lastUnambiguousLabelMatches": 8,
+    "unambiguousLabelTotal": 13,
+    "excludedLabelCount": 4,
+    "exclusionReason": "Existing 2/Z glyph uncertainty in the four left DC labels is retained."
+  },
+  "lastMetrics": {
+    "requests": 96,
+    "usage": {
+      "input": 1942945,
+      "output": 144061,
+      "cacheRead": 48994560,
+      "cacheWrite": 0,
+      "cacheHitRatio": 0.9618562982226947
+    },
+    "firstTextMeanMs": 9868.520340909086,
+    "tools": {
+      "calls": 180,
+      "errors": 6,
+      "images": 3,
+      "imageErrors": 0,
+      "visualObservations": 3
+    },
+    "compactions": 0,
+    "priceStatus": "unpriced: supplier model prices unconfigured"
+  },
+  "receiver": {
+    "ok": true,
+    "rows": [
+      244,
+      226
+    ],
+    "unchangedCandidates": true
+  },
+  "rawEvidencePolicy": "用户随后清理 logs、QA 与发布临时产物；后续使用原件和新隔离任务重新取证，历史报告摘要在本文件保留。"
+}

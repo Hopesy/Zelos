@@ -2,8 +2,8 @@
 
 | 目标 | 状态 / 下一动作 | 计划 |
 |---|---|---|
-| 桌面持续使用、插件生命周期与图纸自主验收 | 待恢复；保留两原件字段角色、17 个出口、主任务收尾与四路/长任务待办 | [desktop-continuity](active/desktop-continuity.md) |
-| Pi 长任务优化、跨系统接入、存储与发布 | SVC-01–05、INT-02本机闭环；ACC-02暂停并保留第十一轮现场；ReCAD/RePDF共享包与双传输MCP审核/详细计划已完成，实施从DOC-01开始 | [platform-roadmap](active/platform-roadmap.md)、[共享文档能力 DOC-00–08](active/platform-roadmap.md#共享文档能力实施计划) |
+| 桌面持续使用、插件生命周期与图纸自主验收 | 2026-11-07提交及清理交接已完成，等待用户清理后开启新任务；从D3剩余8组短接、外线/电缆及从零自主复测接续 | [desktop-continuity](active/desktop-continuity.md#清理后-todo新任务按序接续) |
+| Pi 长任务优化、跨系统接入、存储与发布 | 专用账号/模型资源、独立MCP与对应安装/容器已有分版本验收；ACC-02原图质量与D6–D8沿桌面计划接续，详细项目状态沿平台表维护 | [platform-roadmap](active/platform-roadmap.md)、[共享文档能力 DOC-00–08](active/platform-roadmap.md#共享文档能力实施计划) |
 
 阶段计划：[浏览器基础实施](completed/2026-11-01-browser-workspace.md)、[场景插件基础实施](completed/2026-11-01-scenario-plugins.md)、[插件工作区基础实施](completed/2026-10-31-plugin-workspace.md)。其余真实业务验收与后续增强在活动计划中接续。
 
