@@ -1,6 +1,7 @@
 """Adapter integration and delivery rejection tests using synthetic page fixtures."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def module(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / 'skills/digitize-drawing/runtime/scripts' / (name + '.py'))
+    runtime = Path(os.environ.get('ZELOS_DIGITIZE_TEST_RUNTIME', ROOT / 'skills/digitize-drawing/runtime'))
+    spec = importlib.util.spec_from_file_location(name, runtime / 'scripts' / (name + '.py'))
     result = importlib.util.module_from_spec(spec); spec.loader.exec_module(result)
     return result
 

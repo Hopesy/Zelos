@@ -9,7 +9,7 @@ import { LocalExecutor } from '../dist/executor/local.js';
 import { LocalSnapshots } from '../dist/executor/snapshots.js';
 import { localAgentTools } from '../dist/local-agent-tools.js';
 import { AgentExecution } from '../dist/agent-execution.js';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { storeReceipt,loadReceipt } from '../dist/executor/content-store.js';
 
 process.env.PI_OFFLINE = '1';
@@ -38,6 +38,58 @@ async function fixture(t, approve = async () => false) {
   const call = (tool, args = {}, extra = {}) => ({ version: 1, id: randomUUID(), taskId, runId: 'fixture', workspaceId: grant.id, tool, args, deadline: Date.now() + 20000, ...extra });
   return { dir, root, grant, executor, call, state };
 }
+
+test('desktop view_image exposes crop/rotation through the real executor and persists visual evidence', async t => {
+  const { root, executor, call, state, grant } = await fixture(t);
+  const path = Array.from({length: 6}, (_, i) => `图纸-${i}-${'a'.repeat(45)}`).join('/') + '/page.png';
+  await mkdir(join(root, path, '..'), {recursive: true});
+  const source = createCanvas(8, 6), ctx = source.getContext('2d');
+  for(let y=0;y<6;y++)for(let x=0;x<8;x++) { ctx.fillStyle=`rgb(${x*30},${y*40},${(x+y)*15})`;ctx.fillRect(x,y,1,1); }
+  const png = source.toBuffer('image/png');await writeFile(join(root, path), png);
+  let envelope, calls=0, enabled=true;
+  const devices = {call:async (_owner, request) => {
+    calls++;envelope={...call(request.tool,request.args),...request};
+    const receipt=await executor.execute(envelope);assert.equal(receipt.error,undefined,receipt.error?.message);return receipt.result;
+  }};
+  const task={id:call('read').taskId,owner_id:randomUUID(),workspace_id:grant.id};
+  const definitions=localAgentTools(devices,{},task,process.platform,'fixture',async()=>{},()=>{},()=>enabled);
+  const tool=definitions.find(item=>item.name==='view_image');assert.ok(tool,'desktop must expose the promised image tool');
+  assert.ok(tool.outputSchema?.properties?.source,'codemode needs the structured image and coordinate contract');
+  const region={x:2,y:1,width:3,height:2};
+  const result=await tool.execute('crop', {path,region,rotate:90});
+  assert.equal(result.details.width,2);assert.equal(result.details.height,3);
+  assert.deepEqual(result.structuredContent.source,{sha256:hash(png),imageSha256:hash(Buffer.from(result.structuredContent.data,'base64')),
+    width:8,height:6,coordinateSpace:'decoded-image-pixels',region,rotation:90,imageToSource:[0,1,2,-1,0,3]});
+  const output=createCanvas(2,3);output.getContext('2d').drawImage(await loadImage(Buffer.from(result.structuredContent.data,'base64')),0,0);
+  for(let v=0;v<3;v++)for(let u=0;u<2;u++)assert.deepEqual(output.getContext('2d').getImageData(u,v,1,1).data,ctx.getImageData(2+v,2-u,1,1).data);
+  const observations=[];
+  const execution=new AgentExecution({query:async()=>({}),one:async()=>null},{id:task.id,permission_mode:'full'},
+    {retries:0,autoCompact:true},async(type,data)=>{if(type==='visual_observation')observations.push(data);},()=>{});
+  await execution.wrap({name:'view_image',execute:async()=>result}).execute('visual-crop',{path,region,rotate:90});
+  assert.equal(observations.length,1);assert.equal(observations[0].sha256,hash(png));
+  assert.deepEqual(observations[0].imageToSource,[0,1,2,-1,0,3]);
+  const restarted=new LocalExecutor(state,[grant],async()=>false);
+  await writeFile(join(root,path),createCanvas(1,1).toBuffer('image/png'));
+  assert.deepEqual((await restarted.execute(envelope)).result,JSON.parse(JSON.stringify(result)),'replay retains the observed version');
+  enabled=false;
+  await assert.rejects(tool.execute('disabled',{path}),/视觉/);assert.equal(calls,1);
+  assert.equal(localAgentTools(devices,{},task,process.platform,'fixture',async()=>{},()=>{},false).some(t=>t.name==='view_image'),false);
+});
+
+test('local view_image enforces image bounds, workspace grants and cancellation', async t => {
+  const {root,dir,executor,call}=await fixture(t);
+  const png=createCanvas(8,6).toBuffer('image/png');await writeFile(join(root,'page.png'),png);
+  const first=await executor.execute(call('view_image',{path:'page.png'}));
+  assert.equal(first.error,undefined,first.error?.message);assert.equal(first.result.structuredContent.data,png.toString('base64'));
+  await mkdir(join(dir,'outside'));await writeFile(join(dir,'outside','page.png'),png);
+  await symlink(join(dir,'outside'),join(root,'linked'),process.platform==='win32'?'junction':'dir');
+  for(const args of [{path:'../outside/page.png'},{path:'linked/page.png'},
+    {path:'page.png',region:{x:7,y:0,width:2,height:1}},{path:'page.png',rotate:45}]){
+    const result=await executor.execute(call('view_image',args));assert.equal(result.status,'failed');assert.equal(result.result,undefined);
+  }
+  const aborted=await executor.execute(call('view_image',{path:'page.png'},{deadline:Date.now()-1}));assert.equal(aborted.status,'failed');
+  executor.setGrants([]);assert.match((await executor.execute(call('view_image',{path:'page.png'}))).error.message,/授权/);
+});
 test('local tools retain Pi truncation, images, edit preparation and details', async t => {
   const { root, executor, call } = await fixture(t);
   await writeFile(join(root, 'large.txt'), Array.from({ length: 2505 }, (_, n) => 'line-' + (n + 1)).join('\n'));

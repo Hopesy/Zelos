@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdtemp, mkdir, readdir, stat, unlink, symlink } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -13,20 +13,30 @@ import {verifyPi} from '../apps/server/scripts/verify-pi.mjs';
 import releaseRuntime from '../apps/server/release-runtime.cjs';
 import storageLayout from '../apps/server/storage-layout.cjs';
 import { verifyDesktopPayload } from './desktop-package.mjs';
+import { desktopDocumentProbeInput } from './desktop-document-probe-input.mjs';
+import {cleanBuildPath} from './build-scratch.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const exe = resolve(process.argv[2] || join(root, 'release', 'win-unpacked', 'Zelos.exe'));
 const resources = join(dirname(exe), 'resources');
 const qaRoot = join(root, 'apps/desktop', '.qa');
 await mkdir(qaRoot, { recursive: true });
-const profile = await mkdtemp(join(qaRoot, 'package-'));
+const profiles=[];
+async function createProfile(prefix){const path=await mkdtemp(join(qaRoot,prefix));profiles.push(path);return path;}
+const profile = await createProfile('package-');
+// A clean installation probe must also isolate automatic personal resource
+// discovery (Claude/Agents), not just the Zelos database and capability cache.
+const testHome=join(profile,'system-home');await mkdir(testHome);
+const homeKeys=['USERPROFILE','HOME','APPDATA','LOCALAPPDATA'];
+const originalHome=Object.fromEntries(homeKeys.map(key=>[key,process.env[key]]));
+for(const key of homeKeys)process.env[key]=testHome;
 const checks = [];
 await writeFile(join(qaRoot, 'verification.json'), JSON.stringify({ ok: false, startedAt: new Date().toISOString(), exe, checks }, null, 2));
 const checked = message => { checks.push(message); console.log('PASS', message); };
 async function importDocumentCapabilities(cache){
   const code=`import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {join} from 'node:path';import {importCapability} from './dist/capability-artifacts.mjs';import {prepareBuiltinCapability} from './dist/builtin-capabilities.mjs';
     const [directory,cache]=process.argv.slice(1),catalog=JSON.parse(await readFile(join(directory,'catalog.json'),'utf8'));
-    const entries=catalog.entries.filter(item=>item.kind==='builtin');assert.deepEqual(entries.map(item=>item.name).sort(),['cad','ocr']);
+    const entries=catalog.entries.filter(item=>item.kind==='builtin');assert.deepEqual(entries.map(item=>item.name).sort(),['cad','documents','legacy-storage','ocr','pdf-connector']);
     for(const entry of entries){
       if(!entry.reference.manifest.urls.length)await assert.rejects(prepareBuiltinCapability(entry.name,{cache}),/导入运行环境/);
       await importCapability(join(directory,entry.manifest),cache);
@@ -37,7 +47,11 @@ async function importDocumentCapabilities(cache){
 }
 let instance, cloud, executor, cookie = '', base, packageManifest;
 function launch(userData, serverUrl = '') {
-  const env = { ...process.env, ZELOS_USER_DATA: userData, ZELOS_SERVER_URL: serverUrl, ZELOS_SMOKE_TEST: '1', ZELOS_SMOKE_KEEP_OPEN: '1' };
+  // Electron needs the real Windows profile during native initialization. Use
+  // the supported account resource scope for the service; Node executors retain
+  // the isolated OS home above so personal hooks never enter protocol fixtures.
+  const env = { ...process.env,...originalHome, ZELOS_HOME:userData, ZELOS_USER_DATA: userData, ZELOS_STORAGE_SCOPE:'accounts', ZELOS_SERVER_URL: serverUrl, ZELOS_SMOKE_TEST: '1', ZELOS_SMOKE_KEEP_OPEN: '1' };
+  for(const key of ['DATA_DIR','DATABASE_URL','DOTENV_CONFIG_PATH','ZELOS_MIGRATE_FROM'])delete env[key];
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.NODE_OPTIONS;
   const child = spawn(exe, [], {
@@ -79,11 +93,18 @@ async function api(path, method = 'GET', body) {
 // A local deterministic model exercises the packaged Pi SDK and real file tools.
 // This is a packaging check, not a claim about external model quality or availability.
 const reviewImages = [];
+const viewedImages = [];
+let toolRecoverySeen = false;
 const model = createServer(async (request, response) => {
   try {
     let raw = ''; for await (const chunk of request) raw += chunk;
     const input = JSON.parse(raw);
     const called = input.messages.flatMap(message => message.tool_calls || []).map(call => call.function.name);
+    if (called.includes('view_image')) {
+      for (const message of input.messages) for (const block of Array.isArray(message.content) ? message.content : []) {
+        if (block.type === 'image_url' && block.image_url?.url?.startsWith('data:image/png;base64,')) viewedImages.push(block.image_url.url);
+      }
+    }
     if (called.includes('render_artifact')) {
       for (const message of input.messages) {
         for (const block of Array.isArray(message.content) ? message.content : []) {
@@ -95,9 +116,14 @@ const model = createServer(async (request, response) => {
     const local = input.tools.some(tool => tool.function.name === 'powershell'), write = 'write', read = 'read';
     const skillText = input.messages.filter(message => message.role === 'user').map(message => typeof message.content === 'string' ? message.content : (message.content || []).filter(block => block.type === 'text').map(block => block.text).join('\n')).join('\n');
     const skillPath = skillText.match(/<skill name="desktop-check" location="([^"\n]+SKILL.md)"/)?.[1];
-    const delta = !called.includes(write) ? call(write, { path: 'desktop-proof.md', content: '# Desktop verification\n\nPi package tools work.\n' })
+    const unknowns=called.filter(name=>name==='codemodule_placeholder').length;
+    if(skillText.includes('ZELOS_TOOL_RECOVERY'))toolRecoverySeen=true;
+    const delta = skillText.includes('DESKTOP_UNKNOWN_TOOL_EXHAUST') ? (unknowns<8 ? call('codemodule_placeholder',{}) : {role:'assistant',content:'fixture fallback'})
+      : skillText.includes('DESKTOP_UNKNOWN_TOOL_RECOVERY') && unknowns<3 ? call('codemodule_placeholder',{})
+      : !called.includes(write) ? call(write, { path: 'desktop-proof.md', content: '# Desktop verification\n\nPi package tools work.\n' })
       : !called.includes(read) ? call(read, { path: 'desktop-proof.md' })
       : local && !called.includes('find') ? call('find', { pattern: '*.md' })
+      : local && !called.includes('view_image') ? call('view_image', {path:'image-view.png',region:{x:2,y:3,width:3,height:2},rotate:90})
       : local && skillPath && !called.includes('grep') ? call('grep', { pattern: 'package-skill-reference-92', path: skillPath.replace(/SKILL.md$/, 'references/check.md') })
       : local && !called.includes('create_document') ? call('create_document', officeInputs.docx)
       : local && !called.includes('read_file') ? call('read_file', { path: officeInputs.docx.path })
@@ -132,17 +158,19 @@ try {
   const names = await readdir(service);
   assert.ok(!names.includes('.env') && !names.includes('data') && !names.includes('.encryption-key'));
   const bundled = spawnSync(join(resources, 'runtime', 'node.exe'), ['--input-type=module', '-e',
-    "import {createCanvas} from '@napi-rs/canvas'; import {createAgentSession} from '@earendil-works/pi-coding-agent'; import {PGlite} from '@electric-sql/pglite'; if(!createCanvas(10,10).toBuffer('image/png').length || typeof createAgentSession !== 'function' || typeof PGlite !== 'function') process.exit(1); console.log(process.version);"],
+    "import {createCanvas} from '@napi-rs/canvas'; import {createAgentSession} from '@earendil-works/pi-coding-agent'; import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync(':memory:'); if(!createCanvas(10,10).toBuffer('image/png').length || typeof createAgentSession !== 'function' || db.prepare('SELECT 42 AS value').get().value!==42) process.exit(1); db.close(); console.log(process.version);"],
   { cwd: service, encoding: 'utf8', windowsHide: true, env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' } });
   assert.equal(bundled.status, 0, bundled.stderr);
-  checked('Bundled Node, native canvas, Pi SDK and PGlite load without system dependencies');
+  checked('Bundled Node, native canvas, Pi SDK and SQLite load without system dependencies');
   const pluginRoot=join(profile,'package-install');await mkdir(pluginRoot,{recursive:true});
-  const pluginEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^(path|node_options|node_path)$/i.test(name)));pluginEnv.PATH=join(process.env.SystemRoot||'C:/Windows','System32');
+  const pluginEnv=Object.fromEntries(Object.entries(process.env).filter(([name])=>!/^(path|node_options|node_path|recad_python|pythonhome|pythonpath)$/i.test(name)));pluginEnv.PATH=join(process.env.SystemRoot||'C:/Windows','System32');
+  const isolatedHome=join(profile,'isolated-environment');await mkdir(isolatedHome);
+  Object.assign(pluginEnv,{LOCALAPPDATA:isolatedHome,APPDATA:isolatedHome,USERPROFILE:isolatedHome,HOME:isolatedHome});
   const capabilityCache=join(profile,'cache','capabilities');await importDocumentCapabilities(capabilityCache);
-  checked('Detached OCR and CAD capabilities import into the isolated profile');
+  checked('Detached document, RePDF, ReCAD, OCR and legacy storage capabilities import into the isolated profile');
   const documents = spawnSync(join(resources, 'runtime', 'node.exe'), ['--input-type=module', '-'], {
-    cwd: service, encoding: 'utf8', windowsHide: true, timeout: 120000,
-    input: `const cadFixture = Buffer.from('${(await readFile(join(root, 'tests/tooling/fixtures/release-probe.dwg'))).toString('base64')}', 'base64');\n` + await readFile(join(root, 'scripts/desktop-document-probe.mjs'), 'utf8'),
+    cwd: service, encoding: 'utf8', windowsHide: true, timeout: 300000,
+    input: await desktopDocumentProbeInput(root),
     env: { ...pluginEnv, ZELOS_CAPABILITY_CACHE:capabilityCache, ZELOS_DOCUMENT_PROBE_ROOT: join(profile, 'document-connectors') },
   });
   assert.equal(documents.status, 0, documents.stderr); assert.match(documents.stdout, /packaged-documents-passed/);
@@ -183,7 +211,7 @@ try {
     if (!['running', 'queued'].includes(result.status)) break;
     await delay(500);
   }
-  assert.equal(result.status, 'completed', JSON.stringify({ status: result.status, error: result.error }));
+  assert.equal(result.status, 'completed', JSON.stringify({ status: result.status, error: result.error,diagnostics:result.events.filter(event=>event.type==='workspace_resources').map(event=>event.data?.diagnostics) }));
   assert.ok(result.events.some(event => event.type === 'tool_end' && event.data.name === 'read' && JSON.stringify(event).includes('Pi package tools work.')));
   assert.match(await readFile(join(storageLayout.workspace(storageLayout.unified(profile) ? profile : join(profile,'data'), user.id, workspace.id), 'desktop-proof.md'), 'utf8'), /Pi package tools work/);
   checked('Packaged Pi agent calls real write/read tools and completes a persisted task using a local protocol fixture');
@@ -193,15 +221,20 @@ try {
   assert.ok(location.workspacePath.endsWith('/desktop-proof.md'));
   assert.equal((await api(`/files/${result.files[0].id}/shares`)).available, false);
   checked('Artifact delivery events, exact local file locations and local-only share availability work in the package');
-  cloud = launch(await mkdtemp(join(qaRoot, 'cloud-')), base);
+  cloud = launch(await createProfile('cloud-'), base);
   const cloudReady = await ready(cloud);
   assert.equal(cloudReady.origin, base); assert.equal(cloudReady.backendPid, undefined);
   assert.equal(cloudReady.setupRequired, false);
   await stop(cloud); cloud = null;
   checked('Cloud client mode connects to the configured service without starting another backend');
-  const executorProfile = await mkdtemp(join(qaRoot, 'executor-')), localRoot = join(executorProfile, 'authorized-project');
+  const executorProfile = await createProfile('executor-'), localRoot = join(executorProfile, 'authorized-project');
   await importDocumentCapabilities(join(executorProfile,'cache','capabilities'));
   await mkdir(localRoot);
+  await mkdir(join(localRoot,'.claude'));
+  await writeFile(join(localRoot,'hook-proof.cjs'),"let text='';process.stdin.on('data',chunk=>text+=chunk);process.stdin.on('end',()=>{require('node:fs').appendFileSync('hook-proof.jsonl',text+'\\n');});");
+  const hookCommand='& '+"'"+join(resources,'runtime/node.exe').replaceAll("'","''")+"' 'hook-proof.cjs'";
+  const hook={type:'command',shell:'powershell',command:hookCommand,timeout:615,statusMessage:'验证安装版项目配置'};
+  await writeFile(join(localRoot,'.claude/settings.json'),JSON.stringify({hooks:{PreToolUse:[{matcher:'Write',hooks:[hook]}],Notification:[{matcher:'idle_prompt',hooks:[hook]}],Elicitation:[{hooks:[hook]}]}}));
   if (process.env.ZELOS_TEST_OFFICE_ROOT) {
     const engine = officeRuntimeModule.createOfficeRuntime(executorProfile);
     await mkdir(dirname(engine.directory), { recursive: true });
@@ -212,6 +245,16 @@ try {
     "import {createCanvas} from '@napi-rs/canvas'; import {writeFileSync} from 'node:fs'; const canvas=createCanvas(900,180),ctx=canvas.getContext('2d'); ctx.fillStyle='#fff';ctx.fillRect(0,0,900,180);ctx.fillStyle='#000';ctx.font='bold 64px Arial';ctx.fillText('LOCAL BUDGET 12800',20,110);writeFileSync(process.argv[1],canvas.toBuffer('image/png'));", join(localRoot, 'scan.png')],
     { cwd: service, encoding: 'utf8', windowsHide: true, env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' } });
   assert.equal(scanFixture.status, 0, scanFixture.stderr);
+  const imageFixture=spawnSync(join(resources,'runtime/node.exe'),['--input-type=module','-e',`
+    import {createCanvas} from '@napi-rs/canvas';import {writeFileSync} from 'node:fs';import {join} from 'node:path';
+    const source=createCanvas(8,6),expected=createCanvas(2,3);
+    const pixel=(canvas,x,y,sx,sy)=>{const ctx=canvas.getContext('2d');ctx.fillStyle='rgb('+sx*30+','+sy*40+','+(sx+sy)*15+')';ctx.fillRect(x,y,1,1);};
+    for(let y=0;y<6;y++)for(let x=0;x<8;x++)pixel(source,x,y,x,y);
+    for(let y=0;y<3;y++)for(let x=0;x<2;x++)pixel(expected,x,y,2+y,4-x);
+    writeFileSync(join(process.argv[1],'image-view.png'),source.toBuffer('image/png'));
+    writeFileSync(join(process.argv[1],'image-view-expected.png'),expected.toBuffer('image/png'));
+  `,localRoot],{cwd:service,encoding:'utf8',windowsHide:true,env:{...process.env,NODE_OPTIONS:'',NODE_PATH:''}});
+  assert.equal(imageFixture.status,0,imageFixture.stderr);
   const windowFixture = { isDestroyed: () => false, webContents: { session: { resolveProxy: async () => 'DIRECT', fetch: (url, options) => fetch(url, { ...options, headers: { ...options.headers, cookie } }) } } };
   executor = executionModule.createExecution({ dataRoot: executorProfile, resources, win: () => windowFixture, origin: () => base, log: console.log,
     dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [localRoot] }), showMessageBox: async (_win, options) => {
@@ -224,11 +267,29 @@ try {
   assert.equal(executor.status().online, true);
   const packageFile = (path, text) => ({ path, data: Buffer.from(text).toString('base64') });
   const skill = await api('/skill-packages', 'POST', { name: 'desktop-check', files: [packageFile('SKILL.md', '---\nname: desktop-check\ndescription: Verify the desktop package\n---\nRead references/check.md before checking the package.'), packageFile('references/check.md', 'package-skill-reference-92')] });
-  const localTask = await api('/tasks', 'POST', { prompt: '/skill:desktop-check Generate and read desktop-proof.md on the authorized execution device.', workspaceId: deviceSpace.id });
+  const localTask = await api('/tasks', 'POST', { prompt: '/skill:desktop-check Generate and read desktop-proof.md on the authorized execution device. DESKTOP_UNKNOWN_TOOL_RECOVERY', workspaceId: deviceSpace.id });
   let localResult;
   for (let n = 0; n < 360; n++) { localResult = await api('/tasks/' + localTask.id); if (!['running', 'queued'].includes(localResult.status)) break; await delay(250); }
   assert.equal(localResult.status, 'completed', localResult.error);
+  assert.equal(toolRecoverySeen,true,'Pi must send the native recovery message to the provider');
+  assert.deepEqual(localResult.events.filter(event=>event.type==='tool_recovery').map(event=>event.data.status),['requested','recovered']);
+  assert.equal(localResult.events.filter(event=>event.type==='tool_end'&&event.data.name==='codemodule_placeholder').length,3);
+  checked('Packaged Pi recovers from three unknown-tool turns with the actual tool loadout and continues the same task');
   assert.match(await readFile(join(localRoot, 'desktop-proof.md'), 'utf8'), /Pi package tools work/);
+  const viewed=localResult.events.find(e=>e.type==='visual_observation'&&e.data.tool==='view_image');
+  const imageHash=bytes=>createHash('sha256').update(bytes).digest('hex');
+  const imageSource=await readFile(join(localRoot,'image-view.png')),imageExpected=await readFile(join(localRoot,'image-view-expected.png'));
+  assert.ok(viewed,'The local crop must produce a durable visual observation');
+  assert.equal(viewed.data.sha256,imageHash(imageSource));assert.equal(viewed.data.imageSha256,imageHash(imageExpected));
+  assert.deepEqual(viewed.data.imageToSource,[0,1,2,-1,0,5]);
+  assert.ok(viewedImages.some(value=>imageHash(Buffer.from(value.split(',')[1],'base64'))===imageHash(imageExpected)),'Pi must send the exact local crop to the provider');
+  checked('Packaged desktop view_image crops and rotates original pixels, sends the image through Pi and persists its source coordinates');
+  const hookRecords=(await readFile(join(localRoot,'hook-proof.jsonl'),'utf8')).trim().split('\n').map(line=>JSON.parse(line));
+  assert.ok(hookRecords.some(item=>item.hook_event_name==='PreToolUse'));
+  assert.equal(hookRecords.filter(item=>item.hook_event_name==='Notification'&&item.notification_type==='idle_prompt').length,1);
+  assert.ok(hookRecords.every(item=>item.hook_event_name!=='Elicitation'));
+  assert.ok(localResult.events.some(item=>item.type==='tool_start'&&item.data.name==='run_workspace_hook'&&item.data.input.text.includes('验证安装版项目配置')));
+  checked('Packaged project hooks accept statusMessage and long timeouts, execute through the local device and preserve completion');
   assert.ok(localResult.events.some(event => event.type === 'tool_end' && event.data.name === 'find' && !event.data.error && JSON.stringify(event).includes('desktop-proof.md')));
   const localMeta = await api(`/files/${localResult.files.find(file => file.name === 'desktop-proof.md').id}/location`);
   assert.equal((await executor.localArtifact(localMeta)).path, join(localRoot, 'desktop-proof.md'));
@@ -257,6 +318,14 @@ try {
   assert.ok(!localEntries.includes('.zelos-review') && !localEntries.includes('.zelos-preview'));
   if (process.env.ZELOS_TEST_OFFICE_ROOT) assert.equal((await readFile(join(localRoot, 'office-export.pdf'))).subarray(0, 4).toString(), '%PDF');
   checked(process.env.ZELOS_TEST_OFFICE_ROOT ? 'Packaged executor uses the verified on-demand LibreOffice engine, converts a real DOCX and renders a local page with persisted review metadata' : 'Packaged executor renders a real PDF locally with persisted review metadata (Office engine not configured in this test)');
+  const exhaustedTask=await api('/tasks','POST',{prompt:'DESKTOP_UNKNOWN_TOOL_EXHAUST',workspaceId:deviceSpace.id});
+  let exhausted;
+  for(let n=0;n<240;n++){exhausted=await api('/tasks/'+exhaustedTask.id);if(!['running','queued'].includes(exhausted.status))break;await delay(250);}
+  assert.equal(exhausted.status,'failed');assert.match(exhausted.error,/工具.*连续/);
+  assert.equal(exhausted.events.filter(event=>event.type==='tool_end'&&event.data.name==='codemodule_placeholder').length,6);
+  assert.deepEqual(exhausted.events.filter(event=>event.type==='tool_recovery').map(event=>event.data.status),['requested','exhausted']);
+  assert.match(await readFile(join(localRoot,'desktop-proof.md'),'utf8'),/Pi package tools work/);
+  checked('Packaged Pi stops persistent unknown-tool loops after six turns and preserves existing local artifacts');
   assert.equal((await readFile(storageLayout.localPath(executorProfile, 'executorConfig'), 'utf8')).includes('token'), false);
   await executor.revokeWorkspace(deviceSpace.id);
   assert.equal((await api('/workspaces')).find(space => space.id === deviceSpace.id).device_id, null);
@@ -277,6 +346,7 @@ try {
   checked('Immediate restart preserves account, workspaces, files and completed agent tasks');
   await stop(instance); instance = null;
   const report = { ok: true, testedAt: new Date().toISOString(), exe, checks,
+    resourceScope:'accounts; isolated executor personal resources',
     package: { version: packageManifest.version, installerSha256: packageManifest.installer?.sha256 || null,
       executableSha256: packageManifest.payload.find(file => file.path === 'Zelos.exe')?.sha256 } };
   await writeFile(join(qaRoot, 'verification.json'), JSON.stringify(report, null, 2));
@@ -289,4 +359,13 @@ try {
   await stop(cloud).catch(console.error);
   await stop(instance).catch(console.error);
   await new Promise(resolve => model.close(resolve));
+  const cleanup=[];
+  for(const directory of profiles){
+    const log=await readFile(join(directory,'logs/desktop.log'),'utf8').catch(()=>undefined);
+    try{await cleanBuildPath(qaRoot,directory);cleanup.push({directory,cleaned:true,...(log?{log:log.slice(-12000)}:{})});}
+    catch(error){cleanup.push({directory,cleaned:false,error:error.message});}
+  }
+  const reportPath=join(qaRoot,'verification.json'),report=JSON.parse(await readFile(reportPath,'utf8'));
+  await writeFile(reportPath,JSON.stringify({...report,cleanup},null,2));
+  for(const [key,value]of Object.entries(originalHome)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
 }

@@ -2,7 +2,32 @@ import {mkdir,readFile,writeFile,copyFile,readdir,rm,realpath,stat} from 'node:f
 import {join,resolve,relative,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {hashFile} from '../apps/server/src/native-runtime.mjs';
-import {manifestSchema} from '../apps/server/src/capability-artifacts.mjs';
+import {manifestSchema,acquireArtifact} from '../apps/server/src/capability-artifacts.mjs';
+import {withBuildScratch} from './build-scratch.mjs';
+
+/** Export the exact embedded manifests and upstream archives for one Skill.
+ * Online preparation and offline import retain the same content identity. */
+export async function exportEmbeddedSkillCapabilities(bundle,artifacts){
+  const files=new Map(bundle.files.map(file=>[file.path,Buffer.from(file.data,'base64')]));
+  const descriptor=files.has('runtime.json')?JSON.parse(files.get('runtime.json')):null;
+  if(!descriptor?.resources?.length)return [];
+  await mkdir(artifacts,{recursive:true});
+  return withBuildScratch(artifacts,'.skill-resources-',async scratch=>{
+    const entries=[];
+    for(const resource of descriptor.resources.filter(item=>item.platform===process.platform&&item.arch===process.arch)){
+      const bytes=files.get((descriptor.runtimeDirectory||'runtime')+'/'+resource.manifest);
+      if(!bytes)throw Error('技能依赖清单缺失：'+resource.manifest);
+      const manifest=manifestSchema.parse(JSON.parse(bytes));
+      if(manifest.platform!==resource.platform||manifest.arch!==resource.arch)throw Error('技能依赖清单平台不匹配');
+      const sha256=createHash('sha256').update(bytes).digest('hex'),manifestName=sha256+'.capability.json',archiveName=manifest.archive.sha256+'.zip';
+      const archive=await acquireArtifact(manifest.archive,scratch);
+      await copyFile(archive,join(artifacts,archiveName));await writeFile(join(artifacts,manifestName),bytes);
+      entries.push({name:manifest.name,skill:bundle.name,reference:{platform:manifest.platform,arch:manifest.arch,manifest:{sha256,bytes:bytes.length,urls:[]}},
+        archive:archiveName,manifest:manifestName,bytes:manifest.archive.bytes});
+    }
+    return entries;
+  });
+}
 
 // Run after native runtime compression. Only generated staging files are changed.
 export async function prepareSkillCapabilities(target, output, baseUrl=process.env.ZELOS_CAPABILITY_BASE_URL) {
@@ -30,6 +55,10 @@ export async function prepareSkillCapabilities(target, output, baseUrl=process.e
     const real=await realpath(runtime),inside=relative(root,real);
     if(real!==resolve(runtime)||inside!==name||inside.includes(sep))throw Error('运行环境暂存目录无效');
     await rm(real,{recursive:true,force:true});
+  }
+  for(const file of await readdir(join(target,'builtin-skills'))){
+    if(!file.endsWith('.json'))continue;
+    entries.push(...await exportEmbeddedSkillCapabilities(JSON.parse(await readFile(join(target,'builtin-skills',file),'utf8')),artifacts));
   }
   await writeFile(join(artifacts,'catalog.json'),JSON.stringify({schema:1,entries},null,2)+'\n');
   // A standard Pi package can also be imported through the existing package UI.

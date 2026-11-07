@@ -6,6 +6,7 @@ import JSZip from 'jszip';
 import type {z} from 'zod';
 import {outputSchema,outputSummarySchema} from './project-contracts.js';
 import {permissionDigest} from './tool-permissions.js';
+import {callerResultName} from './caller-delivery-contract.js';
 
 export type ProjectOutput=z.infer<typeof outputSchema>;
 type OutputFile=ProjectOutput['files'][number];
@@ -21,7 +22,8 @@ export function buildProjectOutput(archive:any,version=1):ProjectOutput {
     if(entry.deliveryStatus!=='verified')continue;
     const proof=entry.delivery;
     const digital=proof.scope?.contract==='zelos.digitized-drawing.v1';
-    const resultName=digital?'digitization-result.json':'terminal-result.json';
+    const caller=proof.scope?.contract==='zelos.caller-output.v1';
+    const resultName=caller?callerResultName.parse(proof.scope.resultFile):digital?'digitization-result.json':'terminal-result.json';
     const results=proof.files.filter((file:any)=>posix.basename(file.path)===resultName&&file.sha256===proof.resultSha256);
     if(results.length!==1)throw Error('核验交付缺少唯一的标准结果 JSON：'+entry.sourceId);
     const taskDirectory=posix.dirname(results[0].path),prefix=taskDirectory==='.'?'':taskDirectory+'/';
@@ -37,8 +39,8 @@ export function buildProjectOutput(archive:any,version=1):ProjectOutput {
       files.push({...file,path,originalPath:original.path});
     }
     const result=directory+'/'+resultName,spreadsheet=directory+'/terminal-result.xlsx';
-    if(!paths.has(result.toLowerCase())||!digital&&!paths.has(spreadsheet.toLowerCase()))throw Error('标准交付缺少必需成果');
-    drawings.push(digital?{sourceId:entry.sourceId,directory,result,format:'zelos.digitized-drawing.v1'}:{sourceId:entry.sourceId,directory,result,spreadsheet});
+    if(!paths.has(result.toLowerCase())||!digital&&!caller&&!paths.has(spreadsheet.toLowerCase()))throw Error('标准交付缺少必需成果');
+    drawings.push(caller?{sourceId:entry.sourceId,directory,result,format:'zelos.caller-output.v1'}:digital?{sourceId:entry.sourceId,directory,result,format:'zelos.digitized-drawing.v1'}:{sourceId:entry.sourceId,directory,result,spreadsheet});
   }
   files.sort((a,b)=>a.path.localeCompare(b.path,'en'));drawings.sort((a,b)=>a.sourceId.localeCompare(b.sourceId,'en'));
   const rootDirectory=`deliverables/${archive.projectTaskId}`;

@@ -1,6 +1,6 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {projectJsonSchemas,projectDeliverySchema} from '../src/project-contracts.ts';
-const root=new URL('../../../docs/contracts/',import.meta.url);
+const root=new URL('../../../docs/design/contracts/',import.meta.url);
 await mkdir(root,{recursive:true});
 for(const [name,schema] of Object.entries(projectJsonSchemas()))await writeFile(new URL(`project-${name}.schema.json`,root),JSON.stringify(schema,null,2)+'\n');
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;

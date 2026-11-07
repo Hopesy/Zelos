@@ -1,8 +1,21 @@
 import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
+import {rename} from 'node:fs/promises';
 import lockfile from 'proper-lockfile';
 
 const jobs = new Map();
+// Windows scanners may briefly hold freshly written files. Retain the verified
+// stage while retrying its atomic publication; the caller owns locks and cleanup.
+export async function publishPrepared(source,target,signal){
+  for(let attempt=0;;attempt++){
+    signal?.throwIfAborted();
+    try{await rename(source,target);return;}
+    catch(error){
+      if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt>=20)throw error;
+      await delay(25+attempt*10,undefined,{signal});
+    }
+  }
+}
 // Pi tool updates use the same content/details envelope as tool results.
 export function preparationUpdate(state){
   const name=state.name||'工具';

@@ -1,0 +1,82 @@
+# Optional, independent document engines. Use alone or alongside compose.yaml /
+# compose.cloud.yml. Each Compose project owns separate service data and tokens.
+services:
+  recad-mcp:
+    image: ${RECAD_MCP_IMAGE:-zelos-recad:0.1.0}
+    restart: unless-stopped
+    command:
+      - node
+      - node_modules/zelos-recad/src/command.js
+      - mcp
+      - --transport
+      - http
+      - --backend
+      - local
+      - --host
+      - 0.0.0.0
+      - --port
+      - "18773"
+      - --data-dir
+      - /data
+      - --allowed-host
+      - recad-mcp:18773
+      - --allowed-host
+      - 127.0.0.1:18773
+      - --allowed-host
+      - ${RECAD_MCP_PUBLIC_HOST:-127.0.0.1:18773}
+      - --allowed-origin
+      - ${DOCUMENT_MCP_ORIGIN:-}
+    environment:
+      RECAD_TOKEN: ${RECAD_MCP_TOKEN:?Set a separate ReCAD MCP token of at least 16 characters}
+    ports:
+      - "127.0.0.1:18773:18773"
+    volumes:
+      - recad-mcp-data:/data
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18773/health',{headers:{authorization:'Bearer '+process.env.RECAD_TOKEN}}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  repdf-mcp:
+    image: ${REPDF_MCP_IMAGE:-zelos-repdf:0.1.0}
+    restart: unless-stopped
+    command:
+      - node
+      - node_modules/zelos-repdf/src/command.js
+      - mcp
+      - --transport
+      - http
+      - --backend
+      - local
+      - --host
+      - 0.0.0.0
+      - --port
+      - "18774"
+      - --data-dir
+      - /data
+      - --allowed-host
+      - repdf-mcp:18774
+      - --allowed-host
+      - 127.0.0.1:18774
+      - --allowed-host
+      - ${REPDF_MCP_PUBLIC_HOST:-127.0.0.1:18774}
+      - --allowed-origin
+      - ${DOCUMENT_MCP_ORIGIN:-}
+    environment:
+      REPDF_TOKEN: ${REPDF_MCP_TOKEN:?Set a separate RePDF MCP token of at least 16 characters}
+    ports:
+      - "127.0.0.1:18774:18774"
+    volumes:
+      - repdf-mcp-data:/data
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:18774/health',{headers:{authorization:'Bearer '+process.env.REPDF_TOKEN}}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+volumes:
+  recad-mcp-data:
+  repdf-mcp-data:

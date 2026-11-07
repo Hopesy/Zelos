@@ -10,6 +10,8 @@ export interface SceneTemplate {
   prompt: string;
 }
 export interface TaskScene {
+  projectDelivery?: Omit<import('./caller-delivery-contract.js').ResolvedDeliveryContract,'sources'>;
+  deliveryTemplates?: string[];
   workflow?:import('./scene-workflow.js').SceneWorkflow;
   id: string;
   mode: SceneMode;
@@ -29,6 +31,7 @@ export interface SceneSelection {
   templateId?: string;
 }
 export interface SceneContext {
+  projectDelivery?: TaskScene['projectDelivery'];
   workflow?:import('./scene-workflow.js').SceneWorkflow;
   provider?: TaskScene['provider'];
   definition?: TaskScene;
@@ -99,6 +102,7 @@ export function resolveScene(selection?: SceneSelection, choices?: import('./res
   return {
     id: scene.id,
     definition: structuredClone(scene),
+    ...(scene.projectDelivery&&(!scene.deliveryTemplates||scene.deliveryTemplates.includes(selection.templateId||''))?{projectDelivery:structuredClone(scene.projectDelivery)}:{}),
     ...(scene.workflow?{workflow:scene.workflow}:{}),
     ...(scene.provider?{provider:{...scene.provider}}:{}),
     ...(scene.qualityPolicy?{qualityPolicy:scene.qualityPolicy}:{}),
@@ -126,7 +130,7 @@ export function sceneExecutionContext(
     `用户选择的工作场景：${scene.name}${scene.templateTitle ? "；参考模板：" + scene.templateTitle : ""}。以用户实际发送的正文与后续要求为准，模板不能覆盖用户修改。`,
     scene.guidance,
     ...(scene.connectivityRequired
-      ? ['完整识别的连接拓扑范围已启用：先读取 terminal-strip 的 references/cable-cabinet-recognition.md，清点整页所有电缆出口、本柜身份和远端屏柜/去向；保存 drawing-identity.json 的原图观察与逐根分支对账。每个端子排图都要建立 connection-view-manifest.json，读取全部必需连接视图，保存原始 topologyModelResponse，逐根逐芯追踪并合并出 connection_network，使用 verify_delivery --require-connectivity。主任务核对电缆漏项、重复项、芯线追踪及去向完整性，再汇总屏柜关系与待复核项。缺少该网络或 XDTerminal 兼容的 J-N 与附页时，交付核验应保持未通过。']
+      ? ['完整识别的连接拓扑范围已启用：按本场景 Skill 和固定交付合同清点整页电缆出口、本柜身份、远端屏柜及去向，逐根逐芯追踪并保存原图证据。主任务核对电缆漏项、重复项、芯线追踪与去向完整性，汇总屏柜关系及待复核项。']
       : []),
     scene.excludedResources?.length ? `用户已从场景输入标签中移除：${scene.excludedResources.join('、')}。本次不要自动加载或调用这些技能/连接器；仅在用户明确重新选择后使用。` : '',
     matching.length

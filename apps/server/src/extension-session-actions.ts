@@ -1,4 +1,6 @@
 import { storage } from './storage.js';
+import { copyTaskModelBinding } from './model-profiles.js';
+import { copyTaskResourceBinding } from './service-resources.js';
 import { Inject,Injectable,type OnApplicationBootstrap } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {storedThinkingLevel} from './session-model.js';
@@ -61,6 +63,8 @@ export class ExtensionSessionActions implements OnApplicationBootstrap {
       await requireActiveWorkspace(tx,source.owner_id,source.workspace_id);
       const row=(await tx.query(`INSERT INTO tasks(id,owner_id,project_id,workspace_id,title,prompt,status,permission_mode,model,thinking_level,model_provider,model_catalog,scene_context)
         VALUES($1,$2,$3,$4,$5,'','running',$6,$7,$8,$9,(SELECT model_catalog FROM tasks WHERE id=$10),$11) RETURNING *`,[randomUUID(),source.owner_id,source.project_id,source.workspace_id,request.kind==='fork'?source.title+' · 分支':'新会话',source.permission_mode,source.model,source.thinking_level,source.model_provider||null,source.id,request.kind==='fork'&&source.scene_context?JSON.stringify(source.scene_context):null])).rows[0];
+      await copyTaskModelBinding(tx,source.owner_id,source.id,row.id);
+      await copyTaskResourceBinding(tx,source.owner_id,source.id,row.id);
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'extension_session_created',$2)",[row.id,JSON.stringify({sourceId:source.id,kind:request.kind})]);return row;
     });
     let entered=false;
@@ -173,7 +177,7 @@ export class ExtensionSessionActions implements OnApplicationBootstrap {
         const marker=snapshot.manager.getEntries().find(entry=>entry.type==='custom'&&entry.customType==='zelos:extension-position'&&(entry.data as any)?.operationId===operation.id);
         operation.anchorId=marker?.id;operation.status=marker?'completed':'interrupted';
         if(!marker)operation.error='插件会话操作中断，已显示实际保存的上下文；未自动重试';
-        await this.present(task,snapshot.manager,operation,modelSecrets(await this.models.resolve(task.owner_id)));
+        await this.present(task,snapshot.manager,operation,modelSecrets(await this.models.resolveTask(task.owner_id,task.id)));
       }catch{operation.status='interrupted';operation.error='插件会话操作恢复失败，请核对原生会话记录';await this.save(this.db,task.id,operation);}
     }
   }

@@ -1,4 +1,3 @@
-const storageLayout = require('../server/storage-layout.cjs');
 const { app, BrowserWindow, WebContentsView, Menu, Tray, dialog, shell, nativeTheme, ipcMain, session, powerSaveBlocker, Notification } = require('electron');
 const { BrowserHost } = require('./main/browser-host.cjs');
 const { createBrowserBridge } = require('./main/browser-bridge.cjs');
@@ -19,7 +18,7 @@ const { pathToFileURL } = require('node:url');
 const { prepareFile, performFileAction } = require('./main/file-actions.cjs');
 const { createExecution } = require('./runtime/execution.cjs');
 const { createOfficeRuntime } = require('./runtime/office-runtime.cjs');
-const { spawn } = require('node:child_process');
+const { createBackend } = require('./main/backend.cjs');
 const { join, resolve, dirname } = require('node:path');
 const { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } = require('node:fs');
 const runtimeHome = require('../server/runtime-home.cjs');
@@ -31,9 +30,12 @@ const appId = 'com.zelos.desktop';
 const windowIcon = join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 app.setAppUserModelId(appId);
 const legacyDesktop = app.getPath('userData');
+// Select the home once, before reading settings or spawning any service.
+const explicitHome = !!(process.env.ZELOS_HOME || process.env.ZELOS_USER_DATA);
+process.env.ZELOS_HOME = runtimeHome.layout().home;
 const runtimePaths = runtimeHome.initializeHome({ legacyDesktop });
 const dataRoot = runtimePaths.home;
-// Keep the existing Chromium login profile on upgrades; isolated profiles stay isolated.
+// Chromium and backend use the same selected home, including isolated tests.
 if (process.env.ZELOS_HOME || process.env.ZELOS_USER_DATA) {
   const profile = process.env.ZELOS_USER_DATA ? dataRoot : join(dataRoot, 'cache', 'desktop');
   mkdirSync(profile, { recursive: true }); app.setPath('userData', profile);
@@ -44,7 +46,7 @@ const configPath = runtimePaths.settingsFile;
 function readJson(path) { try { return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; } }
 const logger = createLogger(logPath);
 const log = message => logger.write(message);
-let win, backend, origin, stopping = false, stopped = false;
+let win, backend, backendSession, origin, stopping = false, stopped = false;
 const browserHost=new BrowserHost({BrowserWindow,WebContentsView,session,win:()=>win,dataRoot,profileNamespace:scope=>localMode?'embedded:'+dataRoot:scope.origin,emit:value=>{
   if(win&&!win.isDestroyed()&&value.scope.origin===origin)win.webContents.send('browser:changed',{...value,ownerId:value.scope.ownerId,scope:undefined});
 }});
@@ -235,54 +237,14 @@ for (const name of ['status', 'test', 'save', 'restart', 'retry']) ipcMain.handl
   return name === 'status' ? { ...result, startupError, recovery: recovery.status() } : result;
 });
 function startBackend() {
-  return new Promise((resolveReady, reject) => {
-    const service = join(resources, 'service');
-    const runtime = join(resources, 'runtime', 'node.exe');
-    if (!existsSync(runtime)) return reject(new Error('缺少内置运行环境，请重新安装 Zelos。'));
-    const env = { ...process.env };
-    // Local test profiles must not accidentally inherit production databases or credentials.
-    for (const key of Object.keys(env)) {
-      if (/^(AGENT_|DATABASE_URL$|DATA_DIR$|ENCRYPTION_KEY$|WEB_DIST$|NODE_OPTIONS$|NODE_PATH$|DOTENV_)/i.test(key)) delete env[key];
-    }
-    Object.assign(env, {
-      NODE_ENV: 'desktop', HOST: '127.0.0.1', PORT: '0', DATABASE_URL: '',
-      DATA_DIR: runtimeHome.layout({ ...process.env, ZELOS_HOME:dataRoot }).dataDir, WEB_DIST: webRoot, WEB_ORIGINS: 'http://127.0.0.1',
-      ZELOS_OFFICE_ROOT: storageLayout.localPath(dataRoot, 'office', require('./runtime/office-runtime.json').version),
-      ZELOS_CAPABILITY_CACHE: join(dataRoot,'cache','capabilities'),
-      ALLOW_REGISTRATION: 'false', NO_COLOR: '1',
-    });
-    backend = spawn(runtime, [join(service, 'desktop-entry.mjs')], {
-      cwd: service, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    });
-    backend.stdout.on('data', data => log(data.toString().trimEnd()));
-    backend.stderr.on('data', data => log(data.toString().trimEnd()));
-    const timer = setTimeout(() => reject(new Error('服务启动超时，请查看桌面日志。')), 90_000);
-    backend.once('error', error => { clearTimeout(timer); reject(error); });
-    backend.on('message', message => {
-      if (message?.type === 'ready' && Number.isInteger(message.port) && message.port > 0 && message.port < 65536) {
-        clearTimeout(timer);
-        log(`Backend ready on loopback port ${message.port}, pid ${backend.pid}`);
-        resolveReady(`http://127.0.0.1:${message.port}`);
-      } else if (message?.type === 'startup-error') { clearTimeout(timer); reject(new Error(message.message)); }
-    });
-    backend.once('exit', (code, signal) => {
-      clearTimeout(timer);
-      log(`Backend exited: ${code ?? signal}`);
-      if (!stopping) {
-        reject(new Error('内置服务已退出，请查看日志后重试。'));
-        if (origin) void recovery.retry();
-      }
-    });
-  });
+  backendSession = createBackend({ service: development?.service || join(resources, 'service'),
+    runtime: development?.node || join(resources, 'runtime', 'node.exe'), home: dataRoot, webRoot, log,
+    onExit: () => { if (!stopping && origin) void recovery.retry(); } });
+  backend = backendSession.child;
+  return backendSession.ready;
 }
 async function stopBackend() {
-  if (!backend || backend.exitCode !== null || backend.signalCode !== null) return;
-  await new Promise(resolveStop => {
-    const timer = setTimeout(() => { backend.kill(); resolveStop(); }, 15_000);
-    backend.once('exit', () => { clearTimeout(timer); resolveStop(); });
-    if (backend.connected) backend.send({ type: 'shutdown' });
-    else { backend.kill(); clearTimeout(timer); resolveStop(); }
-  });
+  await backendSession?.stop();
 }
 async function showFailure(error) {
   if (stopping) return;
@@ -433,9 +395,13 @@ function createWindow() {
   });
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock()) {
+  if (process.connected) process.send({ type: 'zelos-launcher-existing' });
+  app.quit();
+}
 else {
   if (development) process.on('message', message => { if (message?.type === 'zelos-launcher-stop') { lifecycle.approve(); app.quit(); } });
+  if (development && process.connected) process.on('disconnect', () => { lifecycle.approve(); app.quit(); });
   if (process.env.ZELOS_SMOKE_TEST === '1' && process.env.ZELOS_USER_DATA)
     process.on('message', message => { if (message?.type === 'smoke-stop') app.quit(); });
   app.on('second-instance', showWindow);
@@ -462,7 +428,7 @@ else {
     const loginExecutable = packaged ? process.execPath : join(dirname(process.execPath), 'electron.exe');
     const loginItem = process.platform === 'win32' && (packaged || existsSync(startupNode))
       ? loginItemOptions({ packaged, executable:loginExecutable, node:startupNode, root:resolve(__dirname, '../..') }) : undefined;
-    if (development && loginItem && !process.env.ZELOS_SMOKE_TEST && !process.env.ZELOS_USER_DATA && !process.env.ZELOS_HOME) {
+    if (development && loginItem && !process.env.ZELOS_SMOKE_TEST && !explicitHome) {
       try {
         const identity = ensureSourceIdentity({ shell, appData: app.getPath('appData'), home: dataRoot,
           root: resolve(__dirname, '../..'), executable: process.execPath, args: windowsCommandLine(loginItem.args), icon: windowIcon, appId });

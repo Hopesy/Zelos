@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,stat,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID,createHash} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const hash=value=>createHash('sha256').update(value).digest('hex');
+const exists=path=>stat(path).then(()=>true,()=>false);
+const wait=async predicate=>{for(let i=0;i<400;i++){if(await predicate())return;await delay(25);}throw Error('cleanup timed out');};
+
+test('offline removal survives maintenance restart and reconnects without workspace grants',{timeout:60000},async t=>{
+ const root=await mkdtemp(join(tmpdir(),'zelos-plugin-offline-'));
+ Object.assign(process.env,{ZELOS_HOME:root,DATA_DIR:root,DATABASE_URL:'',NODE_ENV:'desktop',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1'});
+ const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{DeviceExecution}=await import('../dist/device-execution.js'),{PluginPackages}=await import('../dist/plugin-packages.js'),{PluginCleanup}=await import('../dist/plugin-cleanup.js');
+ const app=await createApp(true);await app.listen(0,'127.0.0.1');
+ const db=app.get(Database),devices=app.get(DeviceExecution),plugins=app.get(PluginPackages),http=app.getHttpAdapter().getInstance();
+ let worker,maintenance;
+ t.after(async()=>{await maintenance?.stop();if(worker){worker.send({type:'shutdown'});await Promise.race([new Promise(done=>worker.once('exit',done)),delay(5000)]);if(worker.exitCode===null)worker.kill();}await app.close();await rm(root,{recursive:true,force:true,maxRetries:5});});
+ const registered=await http.inject({method:'POST',url:'/api/auth/register',payload:{name:'Cleanup',email:'cleanup@fixture.test',password:randomUUID()}});
+ assert.equal(registered.statusCode,201,registered.body);const owner=registered.json().id;
+ await db.query('DELETE FROM workspace_catalog WHERE owner_id=$1',[owner]);
+ const device=await devices.register(owner,{name:'Offline',platform:process.platform});
+ const id=randomUUID(),revision=randomUUID(),other=randomUUID(),state=join(root,'executor');
+ const directory=(account,pkg,rev)=>join(state,'plugins','accounts',hash(account).slice(0,24),hash(pkg+'\0'+rev).slice(0,32));
+ const seed=async(account,pkg,rev)=>{const path=directory(account,pkg,rev);await mkdir(path,{recursive:true});await writeFile(join(path,'zelos-install.json'),JSON.stringify({packageId:pkg,revision:rev}));return path;};
+ const removed=await seed(owner,id,revision),kept=await seed(owner,other,revision),otherOwner=await seed(randomUUID(),id,revision);
+ await db.query("INSERT INTO pi_packages(id,owner_id,source,revision,scope,execution_target) VALUES($1,$2,'local:offline',$3,'account','account')",[id,owner,revision]);
+ await plugins.change(owner,{action:'remove',id,idempotencyKey:randomUUID()});
+ await wait(async()=>(await plugins.list(owner)).operation.status!=='running');
+ let value=await plugins.list(owner);assert.equal(value.operation.status,'completed',value.operation.error);assert.equal(value.packages.length,0);assert.equal(value.cleanup.length,1);assert.ok(await exists(removed));
+ await plugins.accounts.cleanup.stop();
+ maintenance=new PluginCleanup(db,devices);await maintenance.start();
+ assert.equal((await maintenance.list(owner)).length,1);
+ worker=spawn(process.execPath,[fileURLToPath(new URL('../dist/executor/worker.js',import.meta.url))],{windowsHide:true,stdio:['ignore','ignore','ignore','ipc']});
+ worker.send({type:'start',settings:{origin:await app.getUrl(),token:device.token,stateDir:state,grants:[]}});
+ await wait(async()=>(await maintenance.list(owner)).length===0);
+ assert.equal(await exists(removed),false);assert.ok(await exists(kept));assert.ok(await exists(otherOwner));
+ const receipts=await db.rows('SELECT workspace_id,result FROM execution_calls WHERE device_id=$1',[device.id]);
+ assert.ok(receipts.some(row=>row.workspace_id===null&&row.result?.result?.ok===true));
+ await maintenance.sweep();assert.equal((await maintenance.list(owner)).length,0);
+ await assert.rejects(devices.call(owner,{id:randomUUID(),taskId:id,runId:'forged',workspaceId:'plugin-account:'+hash(owner),accountScope:owner,tool:'powershell',authorized:true,args:{command:'bad'}}),/账号连接器请求无效/);
+ await assert.rejects(devices.call(owner,{id:randomUUID(),taskId:id,runId:'forged',workspaceId:'plugin-account:'+hash(owner),accountScope:owner,tool:'plugin_remove',authorized:true,args:{scope:'account',ownerId:randomUUID(),deviceId:device.id,id}}),/账号连接器请求无效/);
+
+ await t.test('failed cleanup retries and revision tombstones preserve the active version',async()=>{
+  const failed=randomUUID(),active=randomUUID(),old=randomUUID();
+  const oldPath=await seed(owner,failed,old),activePath=await seed(owner,failed,active);
+  await db.query("INSERT INTO pi_packages(id,owner_id,source,revision,scope,execution_target) VALUES($1,$2,'local:retry',$3,'account','account')",[failed,owner,active]);
+  await maintenance.enqueue(db,owner,failed,old,device.id);
+  const original=devices.call.bind(devices);let attempts=0;
+  const fault=t.mock.method(devices,'call',async(...args)=>{if(++attempts===1)throw Error('fixture disconnected');return original(...args);});
+  await maintenance.flush(device.id);
+  const pending=(await maintenance.list(owner))[0];assert.equal(pending.attempts,1);assert.match(pending.last_error,/fixture disconnected/);assert.ok(await exists(oldPath));
+  await maintenance.flush(device.id);fault.mock.restore();
+  assert.equal(await exists(oldPath),false);assert.ok(await exists(activePath));assert.equal((await maintenance.list(owner)).length,0);
+ });
+});

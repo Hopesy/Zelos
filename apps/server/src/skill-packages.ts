@@ -136,9 +136,9 @@ export class SkillPackagesService {
     const commit=async()=>{await this.db.query('DELETE FROM skills WHERE id=$1 AND owner_id=$2',[id,owner]);return{ok:true};};
     return row?.package_path?retireSkill(storage.account(this.config.dataDir,owner),row.package_path,commit):commit();
   }
-  async forTask(owner: string, root: string, _runId: string, discovered: DiscoveredSkill[] = [], required: string[] = [], selected: string[] = [], builtinRequired = true) {
-    const disabled=new Set((await this.db.rows('SELECT name FROM skills WHERE owner_id=$1 AND enabled=false AND package_path IS NOT NULL',[owner])).map(row=>row.name));
-    const rows = await this.db.rows(
+  async forTask(owner: string, root: string, _runId: string, discovered: DiscoveredSkill[] = [], required: string[] = [], selected: string[] = [], builtinRequired = true, exclusive = false) {
+    const disabled=new Set(exclusive?[]:(await this.db.rows('SELECT name FROM skills WHERE owner_id=$1 AND enabled=false AND package_path IS NOT NULL',[owner])).map(row=>row.name));
+    const rows = exclusive?[]:await this.db.rows(
       "SELECT name,package_files,package_path FROM skills WHERE owner_id=$1 AND enabled=true AND (package_path IS NOT NULL OR package_files <> '[]'::jsonb) ORDER BY created LIMIT 30",
       [owner],
     );
@@ -155,7 +155,7 @@ export class SkillPackagesService {
       if (loaded.skills.length !== 1 || loaded.skills[0]?.name !== name || loaded.diagnostics.length) throw Error(`场景必需技能 ${name} 无效`);
       skills.push(loaded.skills[0]); bundles.push({ ...bundle, checksum, builtin: true });
     };
-    if (builtinRequired && !executionOnly()) for (const name of new Set(required)) if ((builtinSkillNames as readonly string[]).includes(name)) await includeBuiltin(name);
+    if (!exclusive && builtinRequired && !executionOnly()) for (const name of new Set(required)) if ((builtinSkillNames as readonly string[]).includes(name)) await includeBuiltin(name);
     // Pi ranks configured/project/user filesystem resources before packages.
     for (const source of discovered) {
       validateDiscoveredSkill(source);
@@ -182,7 +182,7 @@ export class SkillPackagesService {
     }
     // The lightweight catalog remains discoverable in the picker. Materialize
     // business resources only for the selected scene, role or explicit request.
-    if (!executionOnly()) for (const name of new Set(selected)) if ((builtinRequired || !required.includes(name)) && builtinSkillNames.includes(name) && !skills.some(skill => skill.name === name)) await includeBuiltin(name);
+    if (!exclusive && !executionOnly()) for (const name of new Set(selected)) if ((builtinRequired || !required.includes(name)) && builtinSkillNames.includes(name) && !skills.some(skill => skill.name === name)) await includeBuiltin(name);
     for (const name of required) {
       if (!skills.some(skill => skill.name === name)) throw Error(`场景必需技能 ${name} 加载失败：请先安装或启用该技能`);
     }

@@ -35,7 +35,7 @@ app.whenReady().then(async()=>{
   await evaluate("{const e=document.querySelector('.composer input[type=file]'),d=new DataTransfer();d.items.add(new File(['0\\nSECTION\\n2\\nHEADER\\n0\\nENDSEC\\n0\\nEOF\\n'],'scene-input.dxf',{type:'application/dxf'}));e.files=d.files;e.dispatchEvent(new Event('change',{bubbles:true}));}void 0");
   await wait("document.querySelector('.attachment-chip')?.textContent.includes('scene-input.dxf')");
   await fill('只筛选上传的图纸，并保留未能识别的项。');await capture('drawing-scene');await click('.send-button');await wait("location.hash.startsWith('#/task/')");
-  let tasks=await state();assert.equal(tasks.length,1);assert.equal(tasks[0].scene_context.id,'drawings');assert.equal(tasks[0].scene_context.templateId,'screen');assert.deepEqual(tasks[0].scene_context.requiredSkills,['terminal-strip']);assert.equal(tasks[0].file_ids.length,1);assert.equal(tasks[0].permission_mode,'default');assert.equal(tasks[0].prompt,'只筛选上传的图纸，并保留未能识别的项。');
+  let tasks=await state();assert.equal(tasks.length,1);assert.equal(tasks[0].scene_context.id,'drawings');assert.equal(tasks[0].scene_context.templateId,'screen');assert.deepEqual(tasks[0].scene_context.requiredSkills,['extract-terminal-strip-drawings']);assert.equal(tasks[0].file_ids.length,1);assert.equal(tasks[0].permission_mode,'default');assert.equal(tasks[0].prompt,'只筛选上传的图纸，并保留未能识别的项。');
   checks.push('Homepage scene loads its editable default, switches untouched templates without stacking contradictory requests, accepts CAD attachment and preserves edited text, permission and scene identity.');
 
   await evaluate("location.hash='/market/experts';void 0");await wait("document.querySelector('#scene-title-drawings')");

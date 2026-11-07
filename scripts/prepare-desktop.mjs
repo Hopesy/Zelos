@@ -50,7 +50,7 @@ if(skillRuntimes.status!==0)throw Error('Failed to prepare private skill runtime
 await (await import('./compress-skill-runtimes.mjs')).compressSkillRuntimes(join(service,'dist'));
 const capabilities=await (await import('./prepare-skill-capabilities.mjs')).prepareSkillCapabilities(join(service,'dist'),join(root,'release'));
 console.log(`Independent skill resources: ${capabilities.map(value=>`${value.name} ${(value.bytes/1048576).toFixed(2)} MiB`).join(', ')}`);
-await copyFile(join(root, 'apps/desktop', 'runtime', 'server-entry.mjs'), join(service, 'desktop-entry.mjs'));
+await copyFile(join(root, 'apps/server', 'desktop-entry.mjs'), join(service, 'desktop-entry.mjs'));
 await copyFile(join(root, 'apps/server', 'runtime-home.cjs'), join(service, 'runtime-home.cjs'));
 await copyFile(join(root, 'apps/server', 'model-configuration.cjs'), join(service, 'model-configuration.cjs'));
 for (const name of ['storage-layout.cjs','credential-store.cjs']) await copyFile(join(root,'apps/server',name),join(service,name));

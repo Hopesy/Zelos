@@ -4,7 +4,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 export const imageProfile = () => process.env.ZELOS_IMAGE_PROFILE === 'core' ? 'core' : 'full';
 export const coreImage = () => imageProfile() !== 'full';
 export function requireDocumentTools() {
-  if (coreImage()) throw new ServiceUnavailableException('当前为 Zelos 核心服务镜像。请通过项目 MCP/外部服务处理文档，或部署 full 镜像启用内置文档工具。');
+  if (coreImage()) throw new ServiceUnavailableException('当前为 Zelos 核心服务镜像。请配置项目 MCP 或独立文档服务来处理文档。');
 }
 export const fullImageTools = new Set([
   'create_document', 'create_spreadsheet', 'create_presentation', 'create_pdf', 'ocr_file',

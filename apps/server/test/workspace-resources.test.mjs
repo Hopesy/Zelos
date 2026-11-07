@@ -69,7 +69,8 @@ test('native templates preserve quoting, slices and nonrecursive arguments for q
 test('desktop execution loads only the granted root and responds to cancellation and revocation', async t => {
   const f = await fixture(t), workspaceId = randomUUID();
   await writeFile(join(f.root, 'AGENTS.md'), 'DESKTOP_CONTEXT'); await writeFile(join(f.base, 'AGENTS.md'), 'HOST_CONTEXT');
-  const executor = new LocalExecutor(join(f.base, 'state'), [{ id: workspaceId, name: 'resource fixture', root: f.root }], async () => { throw Error('Read-only resources must not request shell approval'); }); t.after(() => executor.close());
+  const executor = new LocalExecutor(join(f.base, 'state'), [{ id: workspaceId, name: 'resource fixture', root: f.root }], async () => { throw Error('Read-only resources must not request shell approval'); });
+  f.close = () => executor.close();
   const call = () => ({ version: 1, id: randomUUID(), taskId: randomUUID(), workspaceId, runId: randomUUID(), tool: 'workspace_resources', args: {}, deadline: Date.now() + 15000 });
   const result = await executor.execute(call()); assert.equal(result.status, 'completed'); assert.equal(result.result.instructions[0].content, 'DESKTOP_CONTEXT'); assert.ok(!JSON.stringify(result).includes('HOST_CONTEXT'));
   executor.revokeGrant(workspaceId); assert.match((await executor.execute(call())).error.message, /授权/);

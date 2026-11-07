@@ -17,7 +17,7 @@ export const offlineBundleFiles = {
   'deploy/offline/deploy.sh': 'runtime/deploy.sh',
   'deploy/offline/deploy.ps1': 'runtime/deploy.ps1',
   'scripts/check-deployed-service.mjs': 'runtime/scripts/check-deployed-service.mjs',
-  'docs/storage-layout.md': 'runtime/storage-layout.md',
+  'docs/design/storage-layout.md': 'runtime/storage-layout.md',
 };
 
 export async function sha256(file) {

@@ -44,7 +44,7 @@ test('service image A2A runs the PI harness, validates JSON and delivers artifac
     assert.ok(seen.length>=4);
     const names = seen[0].tools.map(t => t.function.name);
     for (const name of ['create_document','create_spreadsheet','create_pdf','ocr_file','browse_url','convert_document','render_artifact','cloud_browser']) assert.ok(!names.includes(name), name);
-    assert.doesNotMatch(JSON.stringify(seen[0].messages), /<skill name="terminal-strip"/);
+    assert.doesNotMatch(JSON.stringify(seen[0].messages), /<skill name="(?:terminal-strip|extract-terminal-strip-drawings)"/);
     const health = await server.inject({method:'GET',url:'/api/health'});
     assert.equal(health.json().imageProfile,profile);
     const card = await server.inject({method:'GET',url:'/.well-known/agent-card.json'});

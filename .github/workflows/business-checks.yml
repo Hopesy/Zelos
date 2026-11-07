@@ -81,10 +81,10 @@ jobs:
           sudo -u "$test_user" -g '#1000' test -r apps/server/package.json
           sudo -u "$test_user" -g '#1000' test -w "$ZELOS_HOME"
           sudo -u "$test_user" -g '#1000' docker version --format '{{.Server.Version}}'
-      - name: Build the unified image with full tools for business tests
+      - name: Build the core image for execution protocol checks
         if: matrix.target == 'server'
-        run: docker build --target full -f deploy/Dockerfile -t zelos-app:0.1.0 .
-      - name: Prepare the host delivery verifier tests
+        run: docker build --target core -f deploy/Dockerfile -t zelos-app:0.1.0 .
+      - name: Prepare the retained drawing algorithm regressions
         if: matrix.target == 'server'
         run: |
           python3 -m venv "${RUNNER_TEMP}/delivery-python"

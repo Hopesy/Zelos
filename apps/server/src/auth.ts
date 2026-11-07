@@ -25,6 +25,7 @@ import { Config } from "./config.js";
 import { ensureDefaultWorkspace } from "./workspace-lifecycle.js";
 import { revokeAssistantAuthorization } from './assistant-authorization.js';
 import { AuthEmail } from './auth-email.js';
+import { hashPassword } from './auth-password.js';
 
 const derive = promisify(scrypt),
   hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -68,11 +69,7 @@ export class AuthService {
     name: string,
     code = '',
   ) {
-    const salt = randomBytes(16).toString("hex");
-    const passwordHash =
-      salt +
-      ":" +
-      ((await derive(password, salt, 64)) as Buffer).toString("hex");
+    const passwordHash = await hashPassword(password);
     const registered = await this.db.transaction(async (tx) => {
       await tx.query("SELECT pg_advisory_xact_lock(739127)");
       const count = Number(
@@ -130,8 +127,7 @@ export class AuthService {
     return {ok:true};
   }
   async recoverByEmail(email: string, code: string, password: string) {
-    const salt = randomBytes(16).toString('hex');
-    const passwordHash = salt+':'+((await derive(password,salt,64)) as Buffer).toString('hex');
+    const passwordHash = await hashPassword(password);
     const recovered = await this.db.transaction(async tx => {
       const user = (await tx.query('SELECT id,password_hash,email_verified_at FROM users WHERE email=$1 FOR UPDATE',[email])).rows[0];
       if (!user?.email_verified_at || !await this.email.consume(tx,email,'recover',code,this.email.subject(user))) return null;
@@ -195,11 +191,7 @@ export class AuthService {
     reply: FastifyReply,
   ) {
     const authenticated = await this.login(user.email, oldPassword);
-    const salt = randomBytes(16).toString("hex");
-    const passwordHash =
-      salt +
-      ":" +
-      ((await derive(newPassword, salt, 64)) as Buffer).toString("hex");
+    const passwordHash = await hashPassword(newPassword);
     await this.db.transaction(async (tx) => {
       const current = (await tx.query('SELECT password_hash FROM users WHERE id=$1 FOR UPDATE',[user.id])).rows[0];
       if (!current || current.password_hash !== this.authenticatedPasswords.get(authenticated)) throw new UnauthorizedException('密码已变化，请使用当前密码重试');
@@ -239,8 +231,7 @@ export class AuthService {
     return { code };
   }
   async recover(email: string, code: string, password: string) {
-    const salt = randomBytes(16).toString("hex");
-    const passwordHash = salt + ":" + ((await derive(password, salt, 64)) as Buffer).toString("hex");
+    const passwordHash = await hashPassword(password);
     const candidate = hash(code.replace(/[\s-]/g, "").toLowerCase());
     const recovered=await this.db.transaction(async tx => {
       const user = (await tx.query("SELECT id,recovery_hash FROM users WHERE email=$1 FOR UPDATE", [email])).rows[0];

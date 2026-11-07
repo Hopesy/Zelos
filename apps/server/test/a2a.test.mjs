@@ -71,7 +71,7 @@ test('A2A official client: durable task adapter, isolation, delivery and authori
       const [a,b]=await Promise.all([send(r),send(r)]);assert.equal(a.id,b.id);original=await finish(a.id);
       assert.equal(original.status.state,TaskState.TASK_STATE_COMPLETED,JSON.stringify(original));
       assert.equal(original.metadata.validation.passed,true);assert.ok(original.artifacts.some(a=>a.artifactId==='structured-result'));
-      const run=started.find(t=>t.id===a.id);assert.equal(run.source,'a2a');assert.equal(run.workspace_id,null);assert.equal(run.permission_mode,'full');assert.deepEqual(run.scene_context.requiredSkills,['terminal-strip']);
+      const run=started.find(t=>t.id===a.id);assert.equal(run.source,'a2a');assert.equal(run.workspace_id,null);assert.equal(run.permission_mode,'full');assert.deepEqual(run.scene_context.requiredSkills,['extract-terminal-strip-drawings']);
       assert.equal(started.filter(t=>t.id===a.id).length,1);
       const mismatch=structuredClone(r);mismatch.message.parts[0].content.value='different';await assert.rejects(()=>send(mismatch),/messageId/);
       await assert.rejects(()=>get(a.id,outsider));

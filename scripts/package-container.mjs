@@ -7,25 +7,25 @@ import { pruneContainer } from './prune-container.mjs';
 // Select a lockfile-resolved dependency closure before creating the final layer.
 // Desktop/CLI dependencies and the workspace lock remain unchanged.
 export const containerBusinessPackages = [
-  '@dmytro-prototypes/dwg-mcp-server', '@sylphx/anymd',
+  'zelos-recad', 'zelos-repdf',
   '@tesseract.js-data/chi_sim', '@tesseract.js-data/eng',
   'tesseract.js', 'tesseract.js-core', 'pdfjs-dist',
   'docx', 'exceljs', 'pptxgenjs', 'pdfkit', 'mammoth', 'ssf',
 ];
 
 export async function packageContainer(role, profile, target) {
-  if (!['app', 'runtime'].includes(role) || !['core', 'full'].includes(profile))
-    throw Error('Usage: package-container.mjs app|runtime core|full <output>');
+  if (!['app', 'runtime'].includes(role) || profile !== 'core')
+    throw Error('Usage: package-container.mjs app|runtime core <output>; business tools are independent capabilities');
   const source = resolve(role === 'app' ? 'apps/server' : 'packages/execution-runtime');
   target = resolve(target);
   const manifest = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'));
-  const excluded = profile === 'full' ? [] : [...containerBusinessPackages, 'playwright-core'];
+  const excluded = [...containerBusinessPackages, 'playwright-core'];
   const dependencies = Object.keys(manifest.dependencies).filter(name => !excluded.includes(name));
   await mkdir(target, { recursive: true });
   if (role === 'app') {
     await cp(join(source, 'dist'), join(target, 'dist'), { recursive: true, filter: path => {
       const parts = relative(join(source, 'dist'), path).split(/[\\/]/);
-      return !path.endsWith('.map') && (profile === 'full' || !parts.some(part => ['builtin-skills', 'skill-runtimes'].includes(part)));
+      return !path.endsWith('.map') && !parts.some(part => ['builtin-skills', 'skill-runtimes'].includes(part));
     } });
     for (const file of (await readdir(source)).filter(file => file.endsWith('.cjs') || file === 'cli-entry.mjs')) {
       await cp(join(source, file), join(target, file), { recursive: true });

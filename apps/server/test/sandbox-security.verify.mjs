@@ -1,7 +1,7 @@
 // Explicit Docker integration check. Uses only a disposable directory/container.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, readFile, chmod } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile, chmod, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -55,11 +55,12 @@ test('an unavailable selected runtime fails without falling back', { timeout: 30
 test('cloud MCP also preserves the selected runtime across its sanitized host worker', { timeout: 60000 }, async () => {
   const directory=await mkdtemp(join(tmpdir(),'zelos-mcp-isolation-')), runtime=new McpRuntime(), previous=process.env.ZELOS_SANDBOX_RUNTIME;
   await chmod(directory,0o777);
-  const input={connection:{transport:'stdio',command:'zelos-document-mcp',args:['pdf'],env:{}},operation:{action:'scan'},
+  await copyFile(new URL('./mcp-fixture.mjs',import.meta.url),join(directory,'mcp-fixture.mjs'));
+  const input={connection:{transport:'stdio',command:'node',args:['/work/mcp-fixture.mjs','--stdio'],env:{}},operation:{action:'scan'},
     cwd:directory,stateDir:join(directory,'state'),cloud:true,timeoutMs:15000,
     container:{image:process.env.SANDBOX_IMAGE||'zelos-app:0.1.0',mounts:[`type=bind,source=${directory},target=/work`],cwd:'/work',namespace:'security-'+randomUUID()}};
   try {
-    const catalog=await runtime.request({...input,sessionKey:'known-good'});assert.ok(catalog.tools.some(tool=>tool.name==='inspect'));
+    const catalog=await runtime.request({...input,sessionKey:'known-good'});assert.ok(catalog.tools.some(tool=>tool.name==='echo'));
     process.env.ZELOS_SANDBOX_RUNTIME='zelos-missing-'+randomUUID();
     await assert.rejects(runtime.request({...input,sessionKey:'missing-runtime'}),/runtime|MCP|exited/i);
   } finally {

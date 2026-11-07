@@ -13,7 +13,7 @@ export const cliDependencies = [
 ];
 
 export const excludedCliPackages = [
-  '@dmytro-prototypes/dwg-mcp-server', '@sylphx/anymd', '@tesseract.js-data/chi_sim',
+  'zelos-recad', 'zelos-repdf', '@tesseract.js-data/chi_sim',
   '@tesseract.js-data/eng', '@nestjs/platform-fastify', '@fastify/static',
   'pdfjs-dist', 'tesseract.js', 'tesseract.js-core', 'docx', 'exceljs', 'pptxgenjs',
   'pdfkit', 'mammoth', 'tencentcloud-sdk-nodejs-ses',

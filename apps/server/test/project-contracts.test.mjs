@@ -7,12 +7,12 @@ import {projectContracts,projectJsonSchemas} from '../dist/project-contracts.js'
 test('published project schemas match runtime contracts and reject invalid examples',async()=>{
   const schemas=projectJsonSchemas(),ajv=new Ajv2020({strict:false,validateFormats:false});
   for(const [name,schema] of Object.entries(schemas)){
-    const saved=JSON.parse(await readFile(new URL(`../../../docs/contracts/project-${name}.schema.json`,import.meta.url),'utf8'));
+    const saved=JSON.parse(await readFile(new URL(`../../../docs/design/contracts/project-${name}.schema.json`,import.meta.url),'utf8'));
     assert.deepEqual(saved,schema,`Regenerate project-${name}.schema.json after changing the runtime contract`);
     ajv.compile(saved);
   }
-  const good=JSON.parse(await readFile(new URL('../../../docs/contracts/project-delivery.valid.example.json',import.meta.url),'utf8'));
-  const bad=JSON.parse(await readFile(new URL('../../../docs/contracts/project-delivery.invalid.example.json',import.meta.url),'utf8'));
+  const good=JSON.parse(await readFile(new URL('../../../docs/design/contracts/project-delivery.valid.example.json',import.meta.url),'utf8'));
+  const bad=JSON.parse(await readFile(new URL('../../../docs/design/contracts/project-delivery.invalid.example.json',import.meta.url),'utf8'));
   projectContracts.delivery.parse(good);
   assert.equal(projectContracts.delivery.safeParse(bad).success,false);
   const validate=ajv.compile(schemas.delivery);

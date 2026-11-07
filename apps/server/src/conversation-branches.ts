@@ -1,4 +1,6 @@
 import { storage } from './storage.js';
+import { copyTaskModelBinding } from './model-profiles.js';
+import { copyTaskResourceBinding } from './service-resources.js';
 import {
   BadRequestException,
   ConflictException,
@@ -96,7 +98,7 @@ export class ConversationBranchesService {
   async nativeTree(owner: string, id: string, query: { offset?: number; version?: string; q?: string; scope?: 'all' | 'current' | 'labels' }) {
     const task = await this.tasks.get(owner, id), snapshot = await this.snapshot(task);
     if (query.version && query.version !== snapshot?.version) throw new ConflictException('会话历史已变化，请刷新后继续浏览');
-    const secrets = modelSecrets(await this.models.resolve(task.owner_id));
+    const secrets = modelSecrets(await this.models.resolveTask(task.owner_id,id));
     const all = snapshot ? conversationTree(snapshot.manager, secrets).map(node => ({ ...node, canFork: !!message(snapshot.manager.getEntry(node.id)!) })) : [];
     const needle = (query.q || '').toLocaleLowerCase();
     const filtered = all.filter(node => (query.scope !== 'current' || node.active) && (query.scope !== 'labels' || node.label)
@@ -110,13 +112,13 @@ export class ConversationBranchesService {
   async nativeEntry(owner: string, id: string, entryId: string) {
     const task = await this.tasks.get(owner, id), snapshot = await this.snapshot(task), entry = snapshot?.manager.getEntry(entryId);
     if (!snapshot || !entry) throw new NotFoundException('会话节点不存在');
-    const secrets = modelSecrets(await this.models.resolve(task.owner_id)), fork = message(entry);
+    const secrets = modelSecrets(await this.models.resolveTask(task.owner_id,id)), fork = message(entry);
     return { id: entry.id, version: snapshot.version, content: treeEntryContent(entry, secrets),
       label: snapshot.manager.getLabel(entry.id) ? diagnostic(snapshot.manager.getLabel(entry.id), secrets, 240).text : '',
       fork: fork ? { role: fork.role, content: redactModelSecrets(fork.content, secrets) } : null };
   }
   async label(owner: string, id: string, value: { entryId: string; label: string; version: string; idempotencyKey: string }) {
-    const task = await this.tasks.get(owner, id, true), secrets = modelSecrets(await this.models.resolve(owner));
+    const task = await this.tasks.get(owner, id, true), secrets = modelSecrets(await this.models.resolveTask(owner,id));
     if (task.project_id) await this.projects.get(owner, task.project_id, 'write');
     const requestHash = contextHash(JSON.stringify([id, value.entryId, value.label, value.version]));
     return this.db.transaction(async tx => {
@@ -199,7 +201,7 @@ export class ConversationBranchesService {
       [id],
     );
     const manager = row?.session_path ? await this.manager(task) : null;
-    const secrets = modelSecrets(await this.models.resolve(task.owner_id));
+    const secrets = modelSecrets(await this.models.resolveTask(task.owner_id,id));
     const nodes =
       manager
         ?.getEntries()
@@ -244,7 +246,7 @@ export class ConversationBranchesService {
     if (!selected)
       throw new BadRequestException("未找到这条回复对应的用户消息");
     const manager = await this.manager(source);
-    const secrets = modelSecrets(await this.models.resolve(owner));
+    const secrets = modelSecrets(await this.models.resolveTask(owner,id));
     const normalize = (text: string) =>
       redactModelSecrets(diagnostic(text, [], 32000).text, secrets).trim();
     // Match ordered occurrences, not the first matching text: repeated prompts
@@ -449,6 +451,8 @@ export class ConversationBranchesService {
             ],
           )
         ).rows[0];
+        await copyTaskModelBinding(tx,owner,id,childId);
+        await copyTaskResourceBinding(tx,owner,id,childId);
         let order = 0;
         const sourceEvents=(await tx.query('SELECT id,type,data,created FROM events WHERE task_id=$1 ORDER BY id',[id])).rows;
         const remap=new Map<string,string>();

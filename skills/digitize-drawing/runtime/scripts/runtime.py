@@ -46,8 +46,9 @@ def configuration(root=None):
     python = root / '.venv' / ('python.exe' if os.name == 'nt' else 'bin/python')
     if not python.is_file():
         raise ValueError('Skill runtime is not installed; run node setup.mjs in this skill runtime')
+    environment = json.loads(subprocess.check_output([os.environ.get('ZELOS_SKILL_NODE', 'node'), str(root / 'document-engine.mjs'), 'environment'], text=True, encoding='utf8'))
     return dict(root=str(root), toolRoot=str(engine / 'app-scripts'), engine=str(engine), python=str(python),
-        fonts=str(root / 'recad/assets/fonts'), library=str(root / 'assets/symbol-library'),
+        fonts=environment['fonts'], library=str(root / 'assets/symbol-library'),
         pythonCache=str(root / '.venv'), toolchainSha256=sha(engine / 'source.json'), xdtraceRevision=provenance['revision'])
 
 
@@ -66,19 +67,18 @@ checks={}
 for name in modules:
  try: importlib.import_module(name); checks[name]='ready'
  except Exception as error: checks[name]=type(error).__name__
-from recad_client import RecadClient
+from document_engine import invoke
 try:
- client=RecadClient(timeout=5)
- caps=client.request('GET','/v1/capabilities')
- ready=client.request('GET','/ready')
- recad={'ready':ready.get('ready') is True and caps.get('version',0)>=16 and caps.get('printRuntimeConfigured') is True,'version':caps.get('version'),'health':ready.get('status')}
-except Exception as error: recad={'ready':False,'error':type(error).__name__}
+ engines=invoke('doctor',sys.executable,timeout=30)
+ recad=engines['recad']; repdf=engines['repdf']
+except Exception as error:
+ recad={'ready':False,'error':str(error)}; repdf={'ready':False}
 try:
  with tempfile.NamedTemporaryFile(prefix='.zelos-digitize-probe-',dir=Path.cwd()) as probe:
   probe.write(b'probe'); probe.flush()
  writable=True
 except OSError: writable=False
-print(json.dumps({'dependencies':checks,'recad':recad,'workspaceWritable':writable}))
+print(json.dumps({'dependencies':checks,'recad':recad,'repdf':repdf,'workspaceWritable':writable}))
 """
     result = json.loads(execute(config, ['-c', code, str(Path(config['engine']) / 'scripts')], True).stdout)
     fonts = list(Path(config['fonts']).glob('*.ttf')) + list(Path(config['fonts']).glob('*.otf'))
@@ -86,7 +86,7 @@ print(json.dumps({'dependencies':checks,'recad':recad,'workspaceWritable':writab
     catalog = read(library / 'catalog.json') if (library / 'catalog.json').is_file() else None
     count = len([s for s in catalog['symbols'] if not s.get('deletedAt') and not s.get('replacedAt')]) if catalog else len(list(library.rglob('manifest.json')))
     result.update(config, symbolCount=count, fontCount=len(fonts), workflowReference=str(Path(config['engine']) / 'references/recognition-workflow.md'))
-    result['ready'] = all(v == 'ready' for v in result['dependencies'].values()) and bool(fonts and count) and result['recad']['ready'] and result['workspaceWritable']
+    result['ready'] = all(v == 'ready' for v in result['dependencies'].values()) and bool(fonts and count) and result['recad']['ready'] and result['repdf']['ready'] and result['workspaceWritable']
     return result
 
 
@@ -135,8 +135,7 @@ def prepare_input(config, source, output, plan=None):
 from pathlib import Path
 sys.path[:0]=[sys.argv[1],sys.argv[2]]
 from recognition_input import scan_image,sha
-from pdf_input import rasterize
-import pymupdf
+from pdf_input import rasterize, inspect
 from PIL import Image
 source,output=Path(sys.argv[3]).resolve(),Path(sys.argv[4]).resolve()
 plan=sys.argv[5]
@@ -152,7 +151,7 @@ else:
  if output.exists(): raise FileExistsError(output)
  output.mkdir(parents=True)
  if kind=='pdf':
-  with pymupdf.open(source) as doc: count=doc.page_count
+  count=inspect(source)['pages']
  else:
   with Image.open(source) as image:
    if getattr(image,'n_frames',1)!=1: raise ValueError('Multi-frame image requires explicit per-frame coverage')

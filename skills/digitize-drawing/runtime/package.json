@@ -1,0 +1,10 @@
+{
+  "name": "@zelos/digitize-drawing-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "zelos-recad": "0.1.0",
+    "zelos-repdf": "0.1.0"
+  }
+}

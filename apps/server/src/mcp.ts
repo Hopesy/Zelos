@@ -53,6 +53,8 @@ import { documentMcpCommand } from './document-mcp-command.mjs';
 import { coreImage } from './image-profile.js';
 import { saveDocumentImages } from './document-mcp-images.js';
 import { workspacePath } from './workspace.js';
+import { ServiceResources, mcpAuthorizationIdentity } from './service-resources.js';
+import { contentDigest as requestHash } from './content-digest.js';
 
 const text = (value: unknown) => ({
   content: [
@@ -91,6 +93,7 @@ export class McpService implements OnModuleDestroy {
     @Inject(Config) private config: Config,
     @Inject(DeviceExecution) private devices: DeviceExecution,
     @Inject(WorkspacesService) private workspaces:WorkspacesService,
+    @Inject(ServiceResources) private serviceResources:ServiceResources,
   ) { this.oauth = new McpOAuth(db, config, (row, operation, signal) => this.authRequest(row, operation, signal)); }
   private namespace(){return createHash('sha256').update(this.config.dataDir).digest('hex').slice(0,20);}
   async onApplicationBootstrap() {
@@ -98,6 +101,9 @@ export class McpService implements OnModuleDestroy {
     await this.db.query('UPDATE mcp_servers SET extension_active=false WHERE extension_task_id IS NOT NULL');
     await this.migrateAccountConnections();
     await this.oauth.recover();
+    await this.recoverContainers();
+  }
+  async recoverContainers(){
     try{const {stdout}=await promisify(execFile)('docker',['ps','-aq','--filter','label=zelos.mcp='+this.namespace()],{windowsHide:true,timeout:3000});const ids=stdout.trim().split(/\s+/).filter(id=>/^[a-f0-9]{12,64}$/.test(id));if(ids.length)await promisify(execFile)('docker',['rm','-f',...ids],{windowsHide:true,timeout:10000});}catch{}
   }
   private async migrateAccountConnections() {
@@ -287,15 +293,26 @@ export class McpService implements OnModuleDestroy {
     if (!pending) {
       pending = this.db.transaction(async tx => {
         const user = (await tx.query('SELECT settings FROM users WHERE id=$1 FOR UPDATE', [owner])).rows[0];
-        if (!user || user.settings?.documentConnectors === 1) return;
+        if (!user || user.settings?.documentConnectors === 3) return;
+        const installed = (await tx.query('SELECT id,connection FROM mcp_servers WHERE owner_id=$1 AND extension_task_id IS NULL', [owner])).rows;
         for (const item of documentConnectors) {
+          const prior = installed.find(row => {
+            const connection = JSON.parse(this.config.decrypt(row.connection));
+            return connection.command === documentMcpCommand && connection.args?.[0] === item.kind;
+          });
+          if (prior) {
+            const connection = JSON.parse(this.config.decrypt(prior.connection));
+            await tx.query("UPDATE mcp_servers SET connection=$2,catalog='[]',capabilities='{}',version=version+1,checked_at=NULL,error=NULL WHERE id=$1",
+              [prior.id,this.config.encrypt(JSON.stringify({...connection,description:item.description}))]);
+            continue;
+          }
           const exists = (await tx.query('SELECT id FROM mcp_servers WHERE owner_id=$1 AND name=$2 AND extension_task_id IS NULL', [owner, item.name])).rows.length;
           if (exists) continue;
-          await tx.query(`INSERT INTO mcp_servers(id,owner_id,name,target,connection,transport,timeout_ms,enabled,catalog,checked_at,account_migrated,tool_exposure,tool_exposure_order)
-            VALUES($1,$2,$3,'auto',$4,'stdio',60000,true,$5,now(),true,$6,$7)`,
-            [randomUUID(), owner, item.name, this.config.encrypt(JSON.stringify(documentConnection(item))), JSON.stringify(item.catalog), JSON.stringify(item.toolExposure), Object.keys(item.toolExposure)]);
+          await tx.query(`INSERT INTO mcp_servers(id,owner_id,name,target,connection,transport,timeout_ms,enabled,account_migrated)
+            VALUES($1,$2,$3,'auto',$4,'stdio',60000,true,true)`,
+            [randomUUID(), owner, item.name, this.config.encrypt(JSON.stringify(documentConnection(item)))]);
         }
-        await tx.query("UPDATE users SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{documentConnectors}','1'::jsonb) WHERE id=$1", [owner]);
+        await tx.query("UPDATE users SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{documentConnectors}','3'::jsonb) WHERE id=$1", [owner]);
       });
       this.defaults.set(owner, pending);
       // Coalesce concurrent first reads without retaining every account forever.
@@ -461,6 +478,17 @@ export class McpService implements OnModuleDestroy {
     }
   }
   async available(owner: string, workspaceId?: string | null, taskId?: string) {
+    const bound=taskId?await this.serviceResources.task(owner,taskId):undefined;
+    if(bound){
+      await this.serviceResources.assertAuthorized(owner,taskId!);
+      return bound.mcp.map(server=>{
+        const catalog=this.catalogs.get(this.catalogKey(owner,server,taskId!));
+        return {...server,serviceBound:true,connection:this.config.encrypt(JSON.stringify(server.connection)),
+          serviceCatalogDigest:requestHash(server.catalog),
+          exposure:server.connection.exposure||'deferred',description:server.connection.description,
+          ...(catalog?.tools?{catalog:catalog.tools,capabilities:catalog.capabilities}:{})};
+      });
+    }
     await this.ensureDefaults(owner);
     const current=workspaceId?await this.db.one('SELECT execution_target FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[workspaceId,owner]):undefined;
     const candidates = await this.db.rows(
@@ -479,6 +507,37 @@ export class McpService implements OnModuleDestroy {
   }
   async workspaceOverride(_owner:string,_id:string,_workspaceId:string,_body:unknown){
     throw new BadRequestException('连接器已按账号统一管理，请在插件中修改连接器');
+  }
+  /** Scene selection supplies connection identities; schemas come from tools/list.
+   * Called inside the same permission gate as workspace MCP discovery. */
+  async sceneServers(task:any) {
+    if (!task.scene_context?.connectors?.length || task.permission_mode === 'plan') return [];
+    const selected = new Set(task.scene_context.connectors);
+    const excluded = new Set(task.scene_context.excludedResources || []);
+    return (await this.available(task.owner_id,task.workspace_id,task.id))
+      .filter(row=>!row.serviceBound&&!row.extension_task_id&&selected.has(row.name)&&!excluded.has(row.name));
+  }
+  async prepareScene(task:any,approved:ReadonlyArray<{id:string;version:number}>,runId:string,signal?:AbortSignal) {
+    for (const row of await this.sceneServers(task)) {
+      const expected = approved.find(item=>item.id===row.id);
+      if (!expected) continue;
+      if (expected.version!==row.version) throw Error('MCP 配置已变化，请重新连接场景资源：'+row.name);
+      signal?.throwIfAborted();
+      const result = await this.invoke(task.owner_id,row,{action:'scan'},{id:task.id,runId,workspaceId:task.workspace_id},signal);
+      const tools = validateMcpCatalog(result.tools), capabilities = result.capabilities || {};
+      this.catalogs.set(this.catalogKey(task.owner_id,row,task.id),{tools,capabilities});
+      await this.db.query('UPDATE mcp_servers SET catalog=$2,capabilities=$3,checked_at=now(),error=NULL WHERE id=$1 AND version=$4',
+        [row.id,JSON.stringify(tools),JSON.stringify(capabilities),row.version]);
+    }
+  }
+  async prepareBound(task:any,runId:string,signal?:AbortSignal){
+    for(const row of await this.available(task.owner_id,task.workspace_id,task.id)){
+      signal?.throwIfAborted();
+      const result=await this.invoke(task.owner_id,row,{action:'scan'},{id:task.id,runId,workspaceId:task.workspace_id},signal);
+      const tools=validateMcpCatalog(result.tools);
+      if(requestHash(tools)!==requestHash(row.catalog))throw Error('MCP 工具目录已变化，请核对后发布新资源配置：'+row.name);
+      this.catalogs.set(this.catalogKey(task.owner_id,row,task.id),{tools,capabilities:result.capabilities||{}});
+    }
   }
   private extensionChanges=new Map<string,Promise<any>>();
 
@@ -526,6 +585,7 @@ export class McpService implements OnModuleDestroy {
       try {
         const result = await this.invoke(task.owner_id, row, { action: 'catalog' }, { id: task.id, runId, workspaceId: task.workspace_id }, signal);
         if (result.connected) {
+          if(row.serviceBound&&requestHash(validateMcpCatalog(result.tools))!==row.serviceCatalogDigest)throw Error('MCP 工具目录已变化，请核对后发布新资源配置');
           this.catalogs.set(key, { tools: validateMcpCatalog(result.tools), capabilities: result.capabilities || {} });
           await report?.({serverId:row.id,serverName:row.name});
         }
@@ -557,6 +617,7 @@ export class McpService implements OnModuleDestroy {
     update?: (value: any) => void,
   ) {
     if (operation.action === 'oauth') throw Error('OAuth 必须通过登录接口执行');
+    if(row.serviceBound)await this.serviceResources.assertAuthorized(owner,context.id);
     row=await this.runtimeTarget(owner,row,context.workspaceId);
     await requireActiveWorkspace(this.db, owner, context.workspaceId);
     if (
@@ -576,18 +637,22 @@ export class McpService implements OnModuleDestroy {
     );
     let accessToken: string | undefined;
     try {
+      // OAuth CAS uses the live encrypted connection identity. The task retains
+      // its frozen transport; a refreshed grant is shared only for the same AS/resource.
+      const oauthRow=row.serviceBound&&row.serviceOAuth?await this.row(owner,row.id):row;
+      if(row.serviceBound&&row.serviceOAuth&&mcpAuthorizationIdentity(JSON.parse(this.config.decrypt(oauthRow.connection)))!==mcpAuthorizationIdentity(connection))throw Error('MCP 授权配置已变化，请核对资源配置');
       if (!['scan', 'catalog'].includes(operation.action)) {
         const key = this.catalogKey(owner, row, context.id);
         if (!this.catalogs.has(key)) this.catalogs.set(key, {});
       }
-      accessToken = await this.oauth.token(row, combined);
+      accessToken = row.serviceBound&&!row.serviceOAuth?undefined:await this.oauth.token(oauthRow, combined);
       if(row.target==='desktop'&&operation.action!=='scan'){
         let sessions=this.desktopSessions.get(context.id);if(!sessions)this.desktopSessions.set(context.id,sessions=new Map());
         sessions.set(row.id+':'+(row.workspace_id||'account'),row);
       }
       let container:Parameters<McpRuntime['request']>[0]['container'];
       if(row.target==='cloud'&&connection.transport==='stdio'){
-        const taskBound = connection.command === documentMcpCommand;
+        const taskBound = connection.command === documentMcpCommand || row.serviceBound;
         const scope=await this.db.one('SELECT parent_task_id,subtask_spec,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2',[context.id,owner]);
         if(scope?.subtask_spec?.workspace==='isolated' && row.workspace_id!==scope.workspace_id)throw Error('独立子任务不能使用其他目录的连接器');
         const root=row.workspace_id||taskBound?taskWorkspaceRoot(this.config.dataDir,{...scope,id:context.id,owner_id:owner,workspace_id:row.workspace_id}):storage.userPath(this.config.dataDir,owner,'connectors',row.id);await mkdir(root,{recursive:true});
@@ -645,17 +710,22 @@ export class McpService implements OnModuleDestroy {
       try { result = await request(); }
       catch (error: any) {
         if (error.code !== 'MCP_AUTH_REQUIRED') throw error;
-        if (!accessToken || error.authChallenge?.insufficientScope) { await this.oauth.requireLogin(row, error.authChallenge); throw error; }
-        accessToken = await this.oauth.token(row, combined, accessToken);
+        if(row.serviceBound&&!row.serviceOAuth)throw error;
+        if (!accessToken || error.authChallenge?.insufficientScope) { await this.oauth.requireLogin(oauthRow, error.authChallenge); throw error; }
+        accessToken = await this.oauth.token(oauthRow, combined, accessToken);
         try { result = await request(true); }
-        catch (retryError: any) { if (retryError.code === 'MCP_AUTH_REQUIRED') await this.oauth.requireLogin(row, retryError.authChallenge); throw retryError; }
+        catch (retryError: any) { if (retryError.code === 'MCP_AUTH_REQUIRED') await this.oauth.requireLogin(oauthRow, retryError.authChallenge); throw retryError; }
       }
-      combined.throwIfAborted();
-      const current = await this.row(owner, row.id);
-      if (current.version !== row.version)
-        throw Object.assign(Error(operation.action === 'call' ? "MCP 配置已变化，原调用的执行结果需核对" : 'MCP 配置已变化，请重新读取资源'), {
-          code: operation.action === 'call' ? "EXECUTION_UNCERTAIN" : 'MCP_ERROR',
-        });
+      try{
+        combined.throwIfAborted();
+        const current = await this.row(owner, row.id);
+        if(row.serviceBound)await this.serviceResources.assertAuthorized(owner,context.id);
+        if (!row.serviceBound && current.version !== row.version)throw Error('MCP 配置已变化，请核对原调用的执行结果');
+      }catch(error){
+        // The server may already have applied tools/call. Revocation after its
+        // response must retain an unresolved receipt rather than a retryable failure.
+        throw Object.assign(error as Error,{code:operation.action==='call'?'EXECUTION_UNCERTAIN':'MCP_ERROR'});
+      }
       if (row.target === 'cloud' && connection.transport === 'stdio' && connection.command === documentMcpCommand && operation.action === 'call') {
         const scope=await this.db.one('SELECT parent_task_id,subtask_spec FROM tasks WHERE id=$1 AND owner_id=$2',[context.id,owner]);
         const root = taskWorkspaceRoot(this.config.dataDir, { ...scope,id: context.id, owner_id: owner, workspace_id: row.workspace_id });

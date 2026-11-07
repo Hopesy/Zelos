@@ -339,6 +339,39 @@ def _normalize_response(
     return {"cables": cables, "conductors": conductors, "nodes": nodes, "edges": edges}
 
 
+_OBSERVATION_FIELDS = frozenset({"evidence_ids", "confidence", "needs_review", "review_reasons"})
+
+
+def _topology_value(value: Any) -> Any:
+    """Compare topology and field values independently of each view's evidence."""
+    if isinstance(value, Mapping):
+        return {key: _topology_value(item) for key, item in value.items() if key not in _OBSERVATION_FIELDS}
+    if isinstance(value, list):
+        return [_topology_value(item) for item in value]
+    return value
+
+
+def _combine_observations(left: Any, right: Any) -> Any:
+    # Called only after semantic identity is checked, including candidates,
+    # geometry and references. Merge field-level evidence as well as entity evidence.
+    if isinstance(left, Mapping) and isinstance(right, Mapping):
+        result = deepcopy(dict(left))
+        for key in right:
+            if key in {"evidence_ids", "review_reasons"}:
+                result[key] = unique_strings(list(left.get(key, [])) + list(right.get(key, [])))
+            elif key == "confidence":
+                values = [value for value in [left.get(key), right[key]] if value is not None]
+                result[key] = max(values) if values else None
+            elif key == "needs_review":
+                result[key] = bool(left.get(key) or right[key])
+            else:
+                result[key] = _combine_observations(left.get(key), right[key])
+        return result
+    if isinstance(left, list) and isinstance(right, list):
+        return [_combine_observations(a, b) for a, b in zip(left, right)]
+    return deepcopy(right)
+
+
 def _merge_items(
     target: MutableMapping[str, dict[str, Any]],
     items: Sequence[dict[str, Any]],
@@ -351,9 +384,7 @@ def _merge_items(
         if existing is None:
             target[item_id] = deepcopy(item)
             continue
-        left = {key: value for key, value in existing.items() if key not in {"evidence_ids", "confidence", "needs_review", "review_reasons"}}
-        right = {key: value for key, value in item.items() if key not in {"evidence_ids", "confidence", "needs_review", "review_reasons"}}
-        if left != right:
+        if _topology_value(existing) != _topology_value(item):
             errors.append(
                 validation_issue(
                     "TOPOLOGY_STITCH_CONFLICT",
@@ -362,22 +393,7 @@ def _merge_items(
                 )
             )
             continue
-        existing["evidence_ids"] = unique_strings(
-            existing.get("evidence_ids", []) + item.get("evidence_ids", [])
-        )
-        confidence_values = [
-            float(value)
-            for value in (existing.get("confidence"), item.get("confidence"))
-            if value is not None
-        ]
-        if confidence_values:
-            existing["confidence"] = max(confidence_values)
-        else:
-            existing.pop("confidence", None)
-        existing["needs_review"] = bool(existing.get("needs_review") or item.get("needs_review"))
-        existing["review_reasons"] = unique_strings(
-            existing.get("review_reasons", []) + item.get("review_reasons", [])
-        )
+        target[item_id] = _combine_observations(existing, item)
 
 
 def _distance_to_segment(point: Sequence[float], start: Sequence[float], end: Sequence[float]) -> float:

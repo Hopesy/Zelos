@@ -78,4 +78,4 @@ docker compose --project-directory . -f deploy/compose.yaml -p zelos-restore --e
 
 2026-09-27：归档同时保存 Agent 执行状态、模型能力设置、恢复码哈希及正文索引。旧版归档仅允许白名单内的新增字段缺失，恢复时补默认值；列比较不依赖 PostgreSQL 物理追加顺序。恢复码属于账号凭据，应与加密归档一样保护。
 
-本机多 CLI 会话的完整备份使用 `zelos storage backup --destination <新目录>`，保留配置、全部会话、SQLite 状态库与成果文件。SQLite v3、旧数据迁移和自动清理规则见[存储合同](../../../docs/storage-layout.md)。
+本机多 CLI 会话的完整备份使用 `zelos storage backup --destination <新目录>`，保留配置、全部会话、SQLite 状态库与成果文件。SQLite v3、旧数据迁移和自动清理规则见[存储合同](../../../docs/design/storage-layout.md)。

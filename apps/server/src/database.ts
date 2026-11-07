@@ -16,6 +16,8 @@ import { finishDataMigration } from './data-migration.js';
 import { assistantSchema } from './assistant-schema.js';
 import { authEmailSchema } from './auth-email-schema.js';
 import { a2aSchema } from './a2a-schema.js';
+import { modelProfilesSchema } from './model-profiles-schema.js';
+import { serviceResourcesSchema } from './service-resources-schema.js';
 import { coordinationSchema } from './agent-coordination.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { storage } from './storage.js';
@@ -146,7 +148,7 @@ CREATE TABLE IF NOT EXISTS conversation_shares (
  created timestamptz NOT NULL DEFAULT now(), expires timestamptz NOT NULL, revoked timestamptz);
 CREATE INDEX IF NOT EXISTS conversation_share_task ON conversation_shares(task_id,owner_id,created DESC);
 `;
-export const databaseSchema = schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema + coordinationSchema + `
+export const databaseSchema = schema + extensionsSchema + mcpSchema + assistantSchema + authEmailSchema + a2aSchema + modelProfilesSchema + serviceResourcesSchema + coordinationSchema + `
 ALTER TABLE skills ADD COLUMN IF NOT EXISTS package_path text;
 ALTER TABLE skills ADD COLUMN IF NOT EXISTS package_checksum text;
 ALTER TABLE tool_result_assets ADD COLUMN IF NOT EXISTS object_hash text;

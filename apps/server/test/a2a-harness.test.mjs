@@ -14,7 +14,7 @@ test('A2A uses the real PI harness, required drawing Skill and native file tools
     let raw='';for await(const part of req)raw+=part;const input=JSON.parse(raw);seen.push(input);
     const called=input.messages.flatMap(m=>m.tool_calls||[]).map(c=>c.function.name);
     const system=input.messages.filter(m=>['system','developer'].includes(m.role)).map(m=>m.content).join('\n');
-    const location=system.match(/<skill name="terminal-strip" location="([^"]+)"/)?.[1];
+    const location=system.match(/<skill name="extract-terminal-strip-drawings" location="([^"]+)"/)?.[1];
     let delta;
     if(!called.includes('read'))delta=tool('read',{path:location?.replace(/SKILL.md$/,'references/output-contract.md')||'missing-skill'});
     else if(!called.includes('write'))delta=tool('write',{path:'structured-result.json',content:JSON.stringify({count:2,evidence:'fixture'})});
@@ -31,6 +31,10 @@ test('A2A uses the real PI harness, required drawing Skill and native file tools
   const app=await createApp(true),server=app.getHttpAdapter().getInstance(),db=app.get(Database);
   try{
     const registration=await server.inject({method:'POST',url:'/api/auth/register',payload:{name:'Harness',email:'a2a-harness@test.example',password:'A2A-test-2026!'}});
+    // This fixture exercises Skill loading and native file tools. Document MCP
+    // execution has separate real local stdio/HTTP tests and independent data.
+    const {McpService}=await import('../dist/mcp.js');await app.get(McpService).list(registration.json().id);
+    await db.query('UPDATE mcp_servers SET enabled=false WHERE owner_id=$1',[registration.json().id]);
     const cookie=registration.cookies.map(c=>c.name+'='+c.value).join('; ');
     const credential=await server.inject({method:'POST',url:'/api/a2a/credentials',headers:{cookie},payload:{name:'harness',permissionMode:'full'}});
     const headers={authorization:'Bearer '+credential.json().token,'a2a-version':'1.0'};
@@ -43,8 +47,8 @@ test('A2A uses the real PI harness, required drawing Skill and native file tools
     let final;
     for(let i=0;i<500;i++){final=await rpc('GetTask',{id:created.id});if(!['TASK_STATE_SUBMITTED','TASK_STATE_WORKING'].includes(final.status.state))break;await delay(100);}
     assert.equal(final.status.state,'TASK_STATE_COMPLETED',JSON.stringify(final));assert.equal(final.metadata.validation.passed,true);
-    assert.ok(seen.length>=5);assert.match(JSON.stringify(seen[0].messages),/terminal-strip/);
-    const event=await db.one("SELECT data FROM events WHERE task_id=$1 AND type='scene_ready'",[created.id]);assert.deepEqual(event.data.skills,['terminal-strip']);
+    assert.ok(seen.length>=5);assert.match(JSON.stringify(seen[0].messages),/extract-terminal-strip-drawings/);
+    const event=await db.one("SELECT data FROM events WHERE task_id=$1 AND type='scene_ready'",[created.id]);assert.deepEqual(event.data.skills,['extract-terminal-strip-drawings']);
     const task=await db.one('SELECT owner_id,session_path,workspace_id FROM tasks WHERE id=$1',[created.id]);assert.equal(task.workspace_id,null);
     const session=await readFile(task.session_path,'utf8');assert.match(session,/toolResult/);assert.match(session,/structured-result/);
     const output=await server.inject({method:'GET',url:'/api/a2a/files/'+final.artifacts.find(a=>a.name==='structured-result.json').artifactId,headers});

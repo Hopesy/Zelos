@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'engine/scripts'))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / 'engine' / name) for name in ('scripts', 'app-scripts')]
 
 CONTRACT = 'zelos.digitized-drawing.v1'
 
@@ -129,9 +129,8 @@ def verify(request):
         kind = 'pdf' if suffix == '.pdf' else 'cad' if suffix in ('.dxf', '.dwg') else 'image'
         count = 1
         if kind == 'pdf':
-            import pymupdf
-            with pymupdf.open(source) as pdf:
-                count = pdf.page_count
+            from pdf_input import inspect
+            count = inspect(source)['pages']
         elif kind == 'image':
             from PIL import Image
             with Image.open(source) as image:
@@ -156,14 +155,8 @@ def verify(request):
             if kind == 'pdf':
                 receipt = read(conversion_path.parent / 'pdf-input.json')
                 require(receipt['pdfSha256'] == source_hash and receipt['pngSha256'] == image_hash and receipt['page'] == unit['page'] and receipt['pages'] == count, 'PDF page receipt mismatch')
-                # Re-render the actual page: two receipts cannot substitute for distinct pages.
-                import pymupdf
-                from PIL import Image
-                with pymupdf.open(source) as pdf, Image.open(image) as actual:
-                    page = pdf[unit['page'] - 1]
-                    require(math.ceil(page.rect.width * 300 / 72) * math.ceil(page.rect.height * 300 / 72) <= 150_000_000, 'Original PDF page exceeds the conversion pixel limit')
-                    expected = page.get_pixmap(dpi=300, colorspace=pymupdf.csGRAY, alpha=False)
-                    require(actual.size == (expected.width, expected.height) and actual.convert('L').tobytes() == expected.samples, 'Recognition pixels differ from the original PDF page')
+                from pdf_input import verify_page
+                verify_page(source, image, unit['page'])
             elif kind == 'image':
                 from PIL import Image
                 with Image.open(source) as original, Image.open(image) as actual:

@@ -43,7 +43,8 @@ export class LocalDocuments {
       signal.throwIfAborted();
       const result: any = await new Promise((resolve, reject) => {
         const worker = new Worker(new URL("./document-worker.mjs", import.meta.url), {
-          workerData: { tool, args, path, name: source?.name, ocrRuntime,builtinRuntimes }, execArgv: [],
+          workerData: { tool, args, path, name: source?.name, ocrRuntime,builtinRuntimes,
+            sourceMode: new URL(import.meta.url).pathname.endsWith('.ts') }, execArgv: [],
           resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32 },
         });
         let finished = false;

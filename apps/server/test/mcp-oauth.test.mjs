@@ -65,8 +65,11 @@ test('official MCP OAuth: browser callback, PKCE, encrypted grants, refresh, log
     res.writeHead(404); res.end();
   });
   await new Promise(done => issuer.listen(0, '127.0.0.1', done)); origin = `http://127.0.0.1:${issuer.address().port}`;
-  Object.assign(process.env, { DATA_DIR: directory, DATABASE_URL: '', NODE_ENV: 'test', ZELOS_TEST_ALLOW_LOOPBACK: 'true', ALLOW_REGISTRATION: 'true', AGENT_MODEL: '', AGENT_API_KEY: '', PI_OFFLINE: '1' });
+  Object.assign(process.env, { DATA_DIR: directory, ZELOS_HOME:directory,HOME:directory,USERPROFILE:directory,DATABASE_URL: '', NODE_ENV: 'test', ZELOS_TEST_ALLOW_LOOPBACK: 'true', ALLOW_REGISTRATION: 'true', AGENT_MODEL: '', AGENT_API_KEY: '', PI_OFFLINE: '1' });
   const { createApp } = await import('../dist/app.js'), { Database } = await import('../dist/database.js'), { McpService } = await import('../dist/mcp.js'), { DeviceExecution } = await import('../dist/device-execution.js'), { Config } = await import('../dist/config.js');
+  const {SandboxService}=await import('../dist/sandbox.js'),{WorkspacesService}=await import('../dist/workspaces.js'),{PluginPackages}=await import('../dist/plugin-packages.js');
+  for(const Type of [SandboxService,WorkspacesService,PluginPackages])t.mock.method(Type.prototype,'onApplicationBootstrap',async()=>{});
+  t.mock.method(McpService.prototype,'recoverContainers',async()=>{});
   const app = await createApp(true); await app.listen(0, '127.0.0.1');
   const http = app.getHttpAdapter().getInstance(), db = app.get(Database), service = app.get(McpService), devices = app.get(DeviceExecution), config = app.get(Config), appOrigin = await app.getUrl();
   let cookie, owner, cloud;
@@ -103,6 +106,25 @@ test('official MCP OAuth: browser callback, PKCE, encrypted grants, refresh, log
       const publicValue = JSON.stringify(await api('GET', '/mcp')), stored = await db.one('SELECT secret FROM mcp_oauth WHERE server_id=$1', [cloud.id]);
       for (const secret of secrets) { assert.ok(!publicValue.includes(secret)); assert.ok(!stored.secret.includes(secret)); }
       assert.ok(config.decrypt(stored.secret).includes('refresh-secret-'));
+    });
+    await t.test('resource-bound MCP uses the live OAuth grant, refreshes and checks the authorization endpoint identity',async()=>{
+      const {ServiceResources}=await import('../dist/service-resources.js'),profiles=app.get(ServiceResources);
+      await profiles.capture(owner.id,{name:'oauth-resource',expectedRevision:0,execution:{kind:'isolated'},mcp:[{id:cloud.id,version:cloud.version}]});
+      const selected=await profiles.select(owner.id,{name:'oauth-resource',revision:1}),task={id:randomUUID(),owner_id:owner.id};
+      assert.equal(selected.metadata.mcp[0].oauth,true,'implicit MCP OAuth grants are recognized');
+      await db.transaction(async tx=>{await tx.query("INSERT INTO tasks(id,owner_id,title,prompt,status) VALUES($1,$2,'OAuth resource','Fixture','completed')",[task.id,owner.id]);await profiles.bind(tx,owner.id,task.id,selected);});
+      accessTokens.clear();const before=refreshes;
+      try{
+        const execute=()=>service.tools(task,'bound-oauth').find(tool=>tool.name==='mcp_call').execute(randomUUID(),{serverId:cloud.id,tool:'echo',args:{text:'resource oauth receipt'}});
+        assert.equal((await execute()).content[0].text,'resource oauth receipt');assert.equal(refreshes,before+1);
+        cloud=await service.probe(owner.id,cloud.id,{version:cloud.version});await profiles.assertAuthorized(owner.id,task.id);
+        assert.equal((await execute()).content[0].text,'resource oauth receipt','catalog probes preserve OAuth authorization identity');
+        const original=await db.one('SELECT connection FROM mcp_servers WHERE id=$1',[cloud.id]);
+        const modified=JSON.parse(config.decrypt(original.connection));modified.url=origin+'/other-environment';
+        try{await db.query('UPDATE mcp_servers SET connection=$2 WHERE id=$1',[cloud.id,config.encrypt(JSON.stringify(modified))]);
+          await assert.rejects(profiles.assertAuthorized(owner.id,task.id),/授权配置已变化/);
+        }finally{await db.query('UPDATE mcp_servers SET connection=$2 WHERE id=$1',[cloud.id,original.connection]);}
+      }finally{await service.finish(task);}
     });
     await t.test('concurrent conversations share one refresh after token rejection, and a new service reads the durable grant', async () => {
       accessTokens.clear(); const count = refreshes;

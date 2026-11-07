@@ -18,17 +18,17 @@ test('automatic naming preserves user names, imported sessions and completed nam
 
 test('explicit scene chips control automatic loading; headless defaults remain available', () => {
   const selection={id:'drawings',templateId:'recognize'};
-  assert.deepEqual(resolveScene(selection).requiredSkills,['terminal-strip']);
-  const skill={kind:'skill',id:'terminal-strip',name:'terminal-strip'};
+  assert.deepEqual(resolveScene(selection).requiredSkills,['extract-terminal-strip-drawings']);
+  const skill={kind:'skill',id:'extract-terminal-strip-drawings',name:'extract-terminal-strip-drawings'};
   const pdf={kind:'mcp',id:'pdf',name:'PDF 文档'};
   const selected=resolveScene(selection,[skill,pdf]);
-  assert.deepEqual(selected.requiredSkills,['terminal-strip']);
+  assert.deepEqual(selected.requiredSkills,['extract-terminal-strip-drawings']);
   assert.deepEqual(selected.connectors,['PDF 文档']);
   assert.deepEqual(selected.resources,[skill,pdf]);
   assert.deepEqual(selected.excludedResources,['CAD 图纸']);
   const removed=resolveScene(selection,[]);
   assert.deepEqual(removed.requiredSkills,[]);
   assert.deepEqual(removed.resources,[]);
-  assert.match(sceneExecutionContext(removed,['terminal-strip']),/用户已从场景输入标签中移除：terminal-strip、PDF 文档、CAD 图纸/);
-  assert.doesNotMatch(sceneExecutionContext(removed,['terminal-strip']),/必需技能的正文已自动加载/);
+  assert.match(sceneExecutionContext(removed,['extract-terminal-strip-drawings']),/用户已从场景输入标签中移除：extract-terminal-strip-drawings、PDF 文档、CAD 图纸/);
+  assert.doesNotMatch(sceneExecutionContext(removed,['extract-terminal-strip-drawings']),/必需技能的正文已自动加载/);
 });

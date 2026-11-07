@@ -40,4 +40,4 @@ CLI 与桌面默认共用 `~/.zelos`，模型配置在 `models.json`，密钥与
 
 旧数据升级：关闭正在运行的 Zelos 后，执行 `zelos storage migrate --dry-run`，核对后执行 `zelos storage migrate`。原始目录保留为同级备份。`zelos storage inspect` 查看容量，`zelos storage backup --destination <新目录>` 完整备份。历史项目目录已删除时，`zelos status <ID> --json` 仍可查看记录，并返回 `workspace_available: false`。
 
-本机自动清理在最后一个存储连接退出时检查，默认每 24 小时清理过期预览缓存和日志。手动预览：`zelos storage gc --dry-run`；执行：`zelos storage gc`。保留配置、会话、下载成果、回执、对象与完整备份；参数见[存储说明](../../docs/storage-layout.md#自动清理)。
+本机自动清理在最后一个存储连接退出时检查，默认每 24 小时清理过期预览缓存和日志。手动预览：`zelos storage gc --dry-run`；执行：`zelos storage gc`。保留配置、会话、下载成果、回执、对象与完整备份；参数见[存储说明](../../docs/design/storage-layout.md#自动清理)。

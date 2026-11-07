@@ -103,7 +103,7 @@ async function matchesBuild(directory, prefix, payload, unpacked, allowAdditiona
   assert.equal(differences.length, 0, `Packaged ${prefix} differs from the current build (${differences.length}): ${differences.slice(0, 20).join(', ')}`);
 }
 
-export async function recordDesktopPackage({ installerRequired = true, installerFormat = null, payloadDirectory = join(output, 'win-unpacked') } = {}) {
+export async function recordDesktopPackage({ installerRequired = true, installerFormat = null, payloadDirectory = join(output, 'win-unpacked'), workingPayloadDirectory = join(output,'win-unpacked') } = {}) {
   assert.equal(process.platform, 'win32', 'Record the Windows package on Windows');
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
   const unpacked = resolve(payloadDirectory);
@@ -132,7 +132,7 @@ export async function recordDesktopPackage({ installerRequired = true, installer
   await matchesBuild(join(root, 'apps/server/dist'), 'resources/service/dist/', payload, unpacked, true);
   await matchesBuild(join(root, 'apps/desktop/.stage/service/dist'), 'resources/service/dist/', payload, unpacked);
   await matchesBuild(join(root, 'apps/web/dist'), 'resources/web/', payload, unpacked);
-  const workingPayload = resolve(output, 'win-unpacked');
+  const workingPayload = resolve(workingPayloadDirectory);
   if (unpacked !== workingPayload) {
     for (const file of payload.filter(file => /(?:^|\/)node_modules\/\.bin\/[^/]+$/.test(file.path))) {
       const source = join(unpacked, file.path), target = join(workingPayload, file.path);
@@ -142,8 +142,9 @@ export async function recordDesktopPackage({ installerRequired = true, installer
       await copyFile(source, target);
     }
   }
-  for (const file of ['bin/zelos.cmd', 'resources/service/cli-entry.mjs', 'resources/service/cli-registration.cjs', 'resources/runtime/node.exe', 'resources/service/desktop-entry.mjs', 'resources/service/pi-runtime.json', 'resources/service/dist/cad-mcp.mjs', 'resources/web/index.html'])
+  for (const file of ['bin/zelos.cmd', 'resources/service/cli-entry.mjs', 'resources/service/cli-registration.cjs', 'resources/runtime/node.exe', 'resources/service/desktop-entry.mjs', 'resources/service/pi-runtime.json', 'resources/service/dist/document-mcp.js', 'resources/service/dist/document-mcp-command.mjs', 'resources/service/dist/document-service-packages.mjs', 'resources/web/index.html'])
     assert.ok(payload.some(item => item.path === file && item.bytes > 0), `Missing runtime resource: ${file}`);
+  assert.ok(!payload.some(file=>/^resources\/service\/dist\/(?:cad-mcp\.mjs|terminal-verifier\.js|builtin-skills\/terminal-strip\.json)(?:\.map)?$/.test(file.path)), 'Retired document bridge found in the package');
   for (const file of ['cli-entry.mjs', 'cli-registration.cjs'])
     assert.equal(await sha256(join(unpacked, 'resources/service', file)), await sha256(join(root, 'apps/server', file)), `Stale CLI entry: ${file}`);
   assert.equal(await sha256(join(unpacked, 'bin/zelos.cmd')), await sha256(join(root, 'apps/desktop/.stage/bin/zelos.cmd')));

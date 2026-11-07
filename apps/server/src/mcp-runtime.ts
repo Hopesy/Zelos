@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import {executionDocker, managedExecution} from './managed-execution.mjs';
 import { mkdir, mkdtemp, rm } from "./guarded-fs.mjs";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, posix } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { nodeWorkerArgs } from './node-worker.js';
 import {prepareBuiltinCapability} from './builtin-capabilities.mjs';
@@ -222,6 +222,15 @@ export class McpRuntime {
         ? await prepareBuiltinCapability(documentKind==='cad'?'cad':'pdf-connector',{signal,cache:capabilityCache(input.stateDir),progress:(value:any)=>update?.(preparationUpdate(value))}) : undefined;
       signal?.throwIfAborted();
       session ||= await this.create(key, signature, input);
+      // The engine owns durable documents/jobs. Its data survives transport
+      // eviction and host restart, while probes remain disposable. Scope by the
+      // authenticated task/connection identity and its filesystem authority.
+      const documentScope = createHash('sha256').update(JSON.stringify([key,signature])).digest('hex');
+      const documentStateDirectory = input.sessionKey
+        ? input.container
+          ? posix.join(input.container.cwd,'.zelos','document-services',documentScope)
+          : join(resolve(input.stateDir),'mcp','document-services',documentScope)
+        : input.container ? '/tmp/zelos-document-services' : session.directory;
       const active = session,
         child = active.child,
         id = randomUUID();
@@ -300,6 +309,7 @@ export class McpRuntime {
               container:input.container?{...input.container,name:active.containerName}:undefined,
               timeoutMs: input.timeoutMs,
               documentRuntime,
+              documentStateDirectory,
             },
             (err) => {
               if (err) failed();

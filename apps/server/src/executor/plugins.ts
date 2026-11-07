@@ -7,7 +7,7 @@ const generation=(base:string,id:string,revision:string)=>join(base,createHash('
 /** RPC replies bypass the workspace scheduler: a plugin command may be waiting
  * for a host prompt or a newly-created session while the reply arrives. */
 export class LocalPlugins {
- private sessions=new Map<string,{workspace:string;task:string;process:PluginProcess;background:any[];responses:Map<string,{resolve:(value:any)=>void;reject:(error:Error)=>void}>}>();
+ private sessions=new Map<string,{workspace:string;task:string;owner?:string;packages?:{id:string;revision:string;scope?:string}[];process:PluginProcess;background:any[];responses:Map<string,{resolve:(value:any)=>void;reject:(error:Error)=>void}>}>();
  constructor(private directory:string){}
  async close(){await Promise.allSettled([...this.sessions.values()].map(item=>item.process.close()));this.sessions.clear();}
  async execute(call:DeviceCall,root:string,signal:AbortSignal,update:(value:any)=>void){
@@ -29,12 +29,16 @@ export class LocalPlugins {
    const process=PluginProcess.local(root,true);let installed=false;try{const result=await process.request({type:'install',cwd:root,directory,source:args.source,npmCommand:args.npmCommand,installation:args.installation,bundle:args.bundle},signal);await writeFile(join(directory,'zelos-install.json'),JSON.stringify({...result,packageId:id,revision}));installed=true;return result;}finally{await process.close();if(!installed){const inside=relative(resolve(base),resolve(directory));if(!inside.startsWith('..')&&!isAbsolute(inside))await rm(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});}}
   }
   if(call.tool==='plugin_remove'){
-   const id=uuid(args.id);for(const [key,item]of this.sessions)if(item.workspace===call.workspaceId){this.sessions.delete(key);await item.process.close();}
+   const id=uuid(args.id),revision=args.revision===undefined?undefined:uuid(args.revision);
+   for(const [key,item]of this.sessions)if(args.scope==='account'
+    ?item.owner===args.ownerId&&item.packages?.some(pkg=>pkg.scope==='account'&&pkg.id===id&&(!revision||pkg.revision===revision))
+    :!revision&&item.workspace===call.workspaceId){this.sessions.delete(key);await item.process.close();}
    if(args.scope==='account'){
     for(const name of await readdir(base).catch(error=>{if(error.code==='ENOENT')return [];throw error;}))if(/^[a-f0-9]{32}$/.test(name)){
+     signal.throwIfAborted();
      const path=resolve(base,name);if(await realpath(path)!==path)throw Error('扩展目录不能是链接');
      const metadata=await readFile(join(path,'zelos-install.json'),'utf8').then(JSON.parse).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
-     if(metadata?.packageId===id)await rm(path,{recursive:true,force:true,maxRetries:3,retryDelay:100});
+     if(metadata?.packageId===id&&(!revision||metadata.revision===revision))await rm(path,{recursive:true,force:true,maxRetries:3,retryDelay:100});
     }return {ok:true};
    }
    const path=resolve(base,id),inside=relative(base,path);if(inside.startsWith('..')||isAbsolute(inside))throw Error('插件目录无效');await rm(path,{recursive:true,force:true,maxRetries:3,retryDelay:100});return {ok:true};
@@ -50,6 +54,7 @@ export class LocalPlugins {
   const message={...args.message};if(!['load','event','command','complete','tool','callback','autocomplete','history','prepare','lifecycle','provider','presentation','eventbus','shortcut'].includes(message.type))throw Error('无效的插件消息');
   if(!item){if(message.type!=='load')throw Error('插件进程已中断，请重新发送命令或消息');item={workspace:call.workspaceId,task:call.taskId,process:PluginProcess.local(root),background:[],responses:new Map()};this.sessions.set(key,item);}
   if(message.type==='load'){
+   item.owner=args.ownerId;item.packages=message.packages.map(({id,revision,scope}:any)=>({id,revision,scope}));
    message.cwd=root;message.packages=message.packages.map((value:any)=>({directory:value.scope==='account'?generation(accountBase,value.id,value.revision):join(value.scope==='personal'?personalBase:workspaceBase,uuid(value.id),uuid(value.revision)),filters:value.filters}));
   }
   const current=item;let completed=false;

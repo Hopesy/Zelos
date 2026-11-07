@@ -1,10 +1,10 @@
-import {mkdir,readFile,writeFile,rename,rm,stat,realpath,copyFile,readdir} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,rm,stat,realpath,copyFile,readdir} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {join,dirname,resolve} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {Readable,Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import {sharePreparation,preparationLock} from './resource-preparation.mjs';
+import {sharePreparation,preparationLock,publishPrepared} from './resource-preparation.mjs';
 import {z} from 'zod';
 import {hashFile,prepareNativeRuntime,safeRuntimePath} from './native-runtime.mjs';
 
@@ -47,13 +47,27 @@ export async function acquireArtifact(raw,cache,signal,progress=()=>{}){
         const counter=new Transform({transform(chunk,_encoding,callback){bytes+=chunk.length;if(bytes>ref.bytes)return callback(Error('运行环境下载超过清单大小'));if(Date.now()-last>250){last=Date.now();progress({phase:'downloading',sha256:ref.sha256,bytes,total:ref.bytes});}callback(null,chunk);}});
         await pipeline(Readable.fromWeb(response.body),counter,createWriteStream(temporary,{flags:'wx',mode:0o600}),{signal});
         if(!await validFile(temporary,ref))throw Error('运行环境文件校验失败');
-        signal?.throwIfAborted();await rename(temporary,target);return target;
+        signal?.throwIfAborted();await publishPrepared(temporary,target,signal);return target;
       }catch(error){signal?.throwIfAborted();failure=error;}finally{await rm(temporary,{force:true});}
     }
     throw failure||Error('运行环境下载失败');
   }finally{await release();}
 }
 export function capabilityCache(stateDir){return process.env.ZELOS_CAPABILITY_CACHE||join(stateDir,'cache','capabilities');}
+// A pinned Skill can carry an upstream archive's small manifest. Registration
+// uses the same content-addressed objects and preparation path as offline import.
+export async function prepareEmbeddedCapability(bytes,cache,signal,progress){
+  signal?.throwIfAborted();
+  if(bytes.length>8*1024*1024)throw Error('运行环境清单超过 8 MiB');
+  const manifest=manifestSchema.parse(JSON.parse(bytes.toString('utf8')));
+  if(manifest.platform!==process.platform||manifest.arch!==process.arch)throw Error('运行环境清单平台不匹配');
+  const sha256=createHash('sha256').update(bytes).digest('hex'),objects=join(cache,'objects');
+  await mkdir(objects,{recursive:true});const target=join(objects,sha256),temporary=target+'.'+randomUUID()+'.partial';
+  const release=await preparationLock(objects,target+'.lock',signal);
+  try{signal?.throwIfAborted();await writeFile(temporary,bytes,{flag:'wx'});await publishPrepared(temporary,target,signal);}
+  finally{await rm(temporary,{force:true});await release();}
+  return prepareCapability({platform:manifest.platform,arch:manifest.arch,manifest:{sha256,bytes:bytes.length,urls:[]}},cache,signal,progress);
+}
 export async function prepareCapability(raw,cache,signal,progress){
   const ref=capabilityReference.parse(raw);
   if(ref.platform!==process.platform||ref.arch!==process.arch)throw Error('运行环境与本机平台不匹配');
@@ -66,7 +80,7 @@ export async function prepareCapability(raw,cache,signal,progress){
     const runtime=await prepareNativeRuntime(dirname(file),join(cache,'runtimes'),signal,{archive,descriptor:{schema:1,sha256:manifest.archive.sha256,files:manifest.files},sourceIndex:manifest.sourceIndex});
     const directory=join(cache,'prepared');await mkdir(directory,{recursive:true});
     const record=join(directory,ref.manifest.sha256+'.json'),temporary=record+'.'+randomUUID()+'.partial';
-    try{await writeFile(temporary,JSON.stringify({name:manifest.name,sha256:ref.manifest.sha256,platform:manifest.platform,arch:manifest.arch,bytes:manifest.archive.bytes,runtime:resolve(runtime),preparedAt:new Date().toISOString()}));await rename(temporary,record);}finally{await rm(temporary,{force:true});}
+    try{await writeFile(temporary,JSON.stringify({name:manifest.name,sha256:ref.manifest.sha256,platform:manifest.platform,arch:manifest.arch,bytes:manifest.archive.bytes,runtime:resolve(runtime),preparedAt:new Date().toISOString()}));await publishPrepared(temporary,record,signal);}finally{await rm(temporary,{force:true});}
     progress({phase:'ready',name:manifest.name,sha256:ref.manifest.sha256});return {runtime,checksum:manifest.sourceIndex.checksum};
   });
 }
@@ -95,7 +109,7 @@ export async function importCapability(file,cache,signal,progress){
   for(const [source,hash]of [[archive,manifest.archive.sha256],[path,manifestHash]]){
     signal?.throwIfAborted();const target=join(objects,hash),temporary=target+'.'+randomUUID()+'.partial';
     const release=await preparationLock(objects,target+'.lock',signal);
-    try{await copyFile(source,temporary);if(await hashFile(temporary)!==hash)throw Error('导入期间资源发生变化');signal?.throwIfAborted();await rename(temporary,target);}finally{await rm(temporary,{force:true});await release();}
+    try{await copyFile(source,temporary);if(await hashFile(temporary)!==hash)throw Error('导入期间资源发生变化');signal?.throwIfAborted();await publishPrepared(temporary,target,signal);}finally{await rm(temporary,{force:true});await release();}
   }
   const ref={platform:manifest.platform,arch:manifest.arch,manifest:{sha256:manifestHash,bytes:(await stat(path)).size,urls:[]}};
   await prepareCapability(ref,cache,signal,progress);return {name:manifest.name,...ref};

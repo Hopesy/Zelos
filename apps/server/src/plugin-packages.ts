@@ -43,6 +43,7 @@ export class PluginPackages {
  async closeWorkspace(workspace:string){await Promise.all([...this.sessions.values()].filter(slot=>slot.workspace===workspace).map(slot=>slot.close()));}
  private async closeOwner(owner:string){await Promise.all([...this.sessions.values()].filter(slot=>slot.owner===owner).map(slot=>slot.close()));}
  async enabled(task:any){
+  if(await this.db.one('SELECT task_id FROM task_resource_bindings WHERE task_id=$1 AND owner_id=$2',[task.id,task.owner_id]))return [];
   const rows=await this.accounts.enabled(task.owner_id,task.scene_context?.provider);
   const selected=new Set([...(task.scene_context?.skills||[]),...(task.subtask_spec?.agentDefinition?.skills||[]),
    ...(task.agent_state?.resourceChoices||[]).filter((value:any)=>value.kind==='skill').map((value:any)=>value.name),

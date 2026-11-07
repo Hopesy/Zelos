@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CapabilityResources from './CapabilityResources.vue';
 import {ref,computed,watch,onBeforeUnmount} from 'vue';import {useZelos} from '@/stores/zelos';import {api,post} from '@/lib/api';
-const zelos=useZelos(),source=ref(''),packages=ref<any[]>([]),operation=ref<any>({}),runtimes=ref<any[]>([]),error=ref(''),busy=ref(false),removeId=ref('');
+const zelos=useZelos(),source=ref(''),packages=ref<any[]>([]),operation=ref<any>({}),runtimes=ref<any[]>([]),cleanup=ref<any[]>([]),error=ref(''),busy=ref(false),removeId=ref('');
 const registry=ref(''),token=ref(''),username=ref(''),filterId=ref(''),filterText=ref('');
 const importOpen=ref(false),importing=ref(false),importError=ref(''),importName=ref(''),importBundle=ref<{entry:string;files:{path:string;data:string}[]}|null>(null),fileInput=ref<HTMLInputElement>(),folderInput=ref<HTMLInputElement>();
 const query=ref(''),installOpen=ref(false),developerOpen=ref(false);
@@ -13,9 +13,10 @@ async function install(){if(await change({action:'install',source:source.value.t
 function editFilters(item:any){filterId.value=item.id;filterText.value=JSON.stringify(item.filters||{},null,2);}
 async function saveFilters(){try{const filters=JSON.parse(filterText.value);if(await change({action:'configure',id:filterId.value,filters}))filterId.value='';}catch{error.value='资源筛选需要使用有效的 JSON 对象';}}
 const working=computed(()=>busy.value||operation.value.status==='running');let epoch=0,loadVersion=0;
-async function load(){const version=epoch,request=++loadVersion;if(!zelos.user)return;try{const result=await api<any>('/plugins');if(version===epoch&&request===loadVersion){packages.value=result.packages;operation.value=result.operation;runtimes.value=result.runtimes||[];}}catch(e){if(version===epoch&&request===loadVersion)error.value=(e as Error).message;}}
-watch(()=>zelos.user?.id,()=>{epoch++;busy.value=false;packages.value=[];operation.value={};runtimes.value=[];error.value='';removeId.value='';source.value='';registry.value='';username.value='';token.value='';filterId.value='';filterText.value='';installOpen.value=false;developerOpen.value=false;importOpen.value=false;importBundle.value=null;void load();},{immediate:true});
-const timer=setInterval(()=>{if(operation.value.status==='running')void load();},1000);onBeforeUnmount(()=>{epoch++;clearInterval(timer);});
+async function load(){const version=epoch,request=++loadVersion;if(!zelos.user)return;try{const result=await api<any>('/plugins');if(version===epoch&&request===loadVersion){packages.value=result.packages;operation.value=result.operation;runtimes.value=result.runtimes||[];cleanup.value=result.cleanup||[];}}catch(e){if(version===epoch&&request===loadVersion)error.value=(e as Error).message;}}
+watch(()=>zelos.user?.id,()=>{epoch++;busy.value=false;packages.value=[];operation.value={};runtimes.value=[];cleanup.value=[];error.value='';removeId.value='';source.value='';registry.value='';username.value='';token.value='';filterId.value='';filterText.value='';installOpen.value=false;developerOpen.value=false;importOpen.value=false;importBundle.value=null;void load();},{immediate:true});
+const cleanupDevices=computed(()=>new Set(cleanup.value.map(item=>item.device_id)).size);
+let ticks=0;const timer=setInterval(()=>{if(operation.value.status==='running'||cleanup.value.length&&++ticks%30===0)void load();},1000);onBeforeUnmount(()=>{epoch++;clearInterval(timer);});
 async function change(value:any){if(working.value||!zelos.requireLogin())return false;const version=epoch;busy.value=true;error.value='';try{await post('/plugins',{...value,idempotencyKey:crypto.randomUUID()});if(version!==epoch)return false;source.value='';token.value='';removeId.value='';await load();return true;}catch(e){if(version===epoch)error.value=(e as Error).message;return false;}finally{if(version===epoch)busy.value=false;}}
 async function cancel(){try{await post('/plugins/cancel',{id:operation.value.id});await load();}catch(e){error.value=(e as Error).message;}}
 async function selectLocal(event:Event){
@@ -60,6 +61,7 @@ const resourceCount=(item:any)=>[...Object.entries(item.metadata?.resources||{})
 
     <div v-if="operation.status==='running'" class="package-progress" role="status"><Icon name="LoaderCircle" :size="16"/><span>正在{{operation.request?.action==='remove'?'移除':operation.request?.action==='install'?'安装':'更新'}}扩展包…</span><button @click="cancel">取消</button></div>
     <p v-if="error||['failed','interrupted'].includes(operation.status)" class="package-error" role="alert">{{error||operation.error}}</p>
+    <p v-if="cleanup.length" class="package-progress" role="status">{{cleanupDevices}} 台设备的扩展缓存待清理，设备上线后自动重试。</p>
 
     <div class="package-list-heading"><h3>已安装<span>{{packages.length}}</span></h3><div v-if="packages.length" class="package-search"><Icon name="Search" :size="14"/><input v-model="query" aria-label="搜索扩展包" placeholder="搜索扩展包"/></div></div>
     <div v-if="visiblePackages.length" class="package-list">

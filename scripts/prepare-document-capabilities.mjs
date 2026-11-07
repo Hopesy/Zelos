@@ -10,14 +10,16 @@ import {requireBuildSpace,withBuildScratch,cleanBuildPath} from './build-scratch
 import {hashFile} from '../apps/server/src/native-runtime.mjs';
 import {manifestSchema} from '../apps/server/src/capability-artifacts.mjs';
 import {builtinCapabilityLabels} from '../apps/server/src/builtin-capabilities.mjs';
-import {cadNativeDirectory,resolveDocumentMcp} from '../apps/server/src/document-mcp-command.mjs';
+import {documentServicePackages} from '../apps/server/src/document-service-packages.mjs';
+import {prepareRecadPython} from './prepare-recad-python.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 export const documentCapabilityPackages={
-  cad:['@dmytro-prototypes/dwg-mcp-server'],
-  ocr:['tesseract.js','tesseract.js-core','@tesseract.js-data/chi_sim','@tesseract.js-data/eng'],
+  cad:[documentServicePackages.cad.name],
+  // The copier follows tesseract.js's locked dependency on tesseract.js-core.
+  ocr:['tesseract.js','@tesseract.js-data/chi_sim','@tesseract.js-data/eng'],
   documents:['pdfjs-dist','pdfkit','exceljs','docx','pptxgenjs','mammoth','ssf'],
-  'pdf-connector':['@sylphx/anymd'],
+  'pdf-connector':[documentServicePackages.pdf.name],
   'legacy-storage':['@electric-sql/pglite'],
 };
 export const detachedDesktopPackages=Object.values(documentCapabilityPackages).flat();
@@ -38,34 +40,16 @@ export async function prepareDocumentCapabilities(service,output,baseUrl=process
       await requireBuildSpace(scratch);
       const runtime=join(scratch,'runtime');await mkdir(runtime);
       await writeFile(join(runtime,'package.json'),JSON.stringify({name:'@zelos/capability-'+name,private:true,type:'module'}));
-      if(name==='cad'){
-        let packageFile=createRequire(join(service,'package.json')).resolve('@dmytro-prototypes/dwg-mcp-server/package.json');
-        if(!await stat(cadNativeDirectory(packageFile)).catch(()=>null)){
-          const provisioning=join(runtime,'.cad-source');await mkdir(provisioning);
-          await writeFile(join(provisioning,'package.json'),JSON.stringify({name:'@zelos/cad-provisioning'}));
-          await copyInstalledDependencies(service,provisioning,documentCapabilityPackages.cad);
-          const result=spawnSync(process.execPath,[join(root,'scripts/prepare-document-mcp.mjs'),provisioning],{stdio:'inherit',windowsHide:true});
-          if(result.status!==0)throw Error('CAD 连接器准备失败');
-          packageFile=createRequire(join(provisioning,'package.json')).resolve('@dmytro-prototypes/dwg-mcp-server/package.json');
-        }
-        await cp(cadNativeDirectory(packageFile),join(runtime,'cad'),{recursive:true});
-        await writeFile(join(runtime,'upstream-package.json'),await readFile(packageFile));
-        await cleanBuildPath(runtime,join(runtime,'.cad-source'));
-      }else await copyInstalledDependencies(service,runtime,documentCapabilityPackages[name]);
+      await copyInstalledDependencies(service,runtime,documentCapabilityPackages[name]);
       await pruneContainer(runtime);
-      if(name==='cad'){
-        const connection=resolveDocumentMcp({command:'zelos-document-mcp',args:['cad'],env:{}},runtime,runtime);
-        const smoke=spawnSync(connection.command,['--help'],{env:{...process.env,...connection.env},windowsHide:true,encoding:'utf8',timeout:15000});
-        if(smoke.status!==0)throw Error(smoke.stderr||'CAD 原生运行环境检查失败');
-      }
+      if(name==='cad')await prepareRecadPython(runtime,join(scratch,'python-cache'));
       const files=[],epoch=new Date('2000-01-01T00:00:00Z');
       async function visit(dir){
         for(const entry of (await readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name,'en'))){
           const path=join(dir,entry.name),local=relative(runtime,path).replaceAll('\\','/');
           if(entry.isSymbolicLink())throw Error('工具资源包含链接');
           // Tesseract 7's Node loader also needs the combined OCR engines.
-          const unused=(name==='ocr'&&(/\/tesseract\.js\/(?:dist|docs)\//.test(local)||/\/@tesseract\.js-data\/[^/]+\/4\.0\.0_best_int\//.test(local)))||
-            (name==='cad'&&(/\/libiconv-package\//.test(local)||/\/dwg-worker\.exe$/.test(local)));
+          const unused=(name==='ocr'&&(/\/tesseract\.js\/(?:dist|docs)\//.test(local)||/\/@tesseract\.js-data\/[^/]+\/4\.0\.0_best_int\//.test(local)));
           if(unused){await cleanBuildPath(runtime,path);continue;}
           if(entry.isDirectory())await visit(path);
           else{const info=await stat(path);files.push({path:local,bytes:info.size,sha256:await hashFile(path)});await utimes(path,epoch,epoch);}

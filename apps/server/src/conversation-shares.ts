@@ -38,7 +38,7 @@ export class ConversationShares {
 
   async snapshot(owner: string, id: string) {
     await this.tasks.get(owner,id,true);
-    const secrets = modelSecrets(await this.models.resolve(owner));
+    const secrets = modelSecrets(await this.models.resolveTask(owner,id));
     const safe = (text: string) => diagnostic(text,secrets,Number.MAX_SAFE_INTEGER).text.replaceAll('\0','\\u0000').replace(/[\ud800-\udfff]/gu,'\uFFFD');
     return this.db.transaction(async tx => {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);

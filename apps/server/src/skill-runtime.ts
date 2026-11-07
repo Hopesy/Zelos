@@ -11,7 +11,7 @@ import {workspacePath} from './workspace.js';
 import {sandboxIsolation} from './sandbox-policy.mjs';
 import {executionDocker,executionSpawn} from './managed-execution.mjs';
 import {prepareNativeRuntime,safeRuntimePath} from './native-runtime.mjs';
-import {capabilityReference,prepareCapability,capabilityCache} from './capability-artifacts.mjs';
+import {capabilityReference,prepareCapability,prepareEmbeddedCapability,capabilityCache} from './capability-artifacts.mjs';
 
 const hash=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex');
 const name=z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64);
@@ -19,6 +19,7 @@ export const skillCall=z.object({skill:name,command:name,args:z.record(z.string(
 const manifestSchema=z.object({format:z.enum(['zelos.skill-runtime.v1','zelos.skill-runtime.v2']),entry:z.string().regex(/^[a-z0-9.-]+\.mjs$/),
   checksum:z.string().regex(/^[a-f0-9]{64}$/),image:z.string().regex(/^zelos-skill-[a-z0-9-]+:[a-f0-9]{16}$/).optional(),
   native:z.array(capabilityReference).max(16).optional(),runtimeDirectory:z.string().regex(/^[a-zA-Z0-9_-]+$/).default('runtime'),
+  resources:z.array(z.object({name,platform:z.string(),arch:z.string(),manifest:z.string().refine(safeRuntimePath)}).strict()).max(32).optional(),
   commands:z.record(name,z.object({parameters:z.record(z.string(),z.unknown()),paths:z.array(z.object({field:z.string(),access:z.enum(['read','write'])})),sourceField:z.string().optional(),receiptEvent:z.string().regex(/^[a-z_]+$/).optional(),idempotent:z.boolean().optional()}))});
 export async function skillRuntimeManifest(skill:string){
   const bundle=await builtinSkill(skill),file=bundle.files.find(f=>f.path==='runtime.json');
@@ -92,7 +93,7 @@ export class SkillRuntime {
     const lease=join(privateDir,'lease');await writeFile(lease,String(Date.now()));
     const heartbeat=setInterval(()=>{void(async()=>{const temp=lease+'.'+randomUUID()+'.tmp';await writeFile(temp,String(Date.now()),{flag:'wx'});await rename(temp,lease);})().catch(()=>controller.abort());},2000);heartbeat.unref();
     try{
-      const request={root:this.cloud?'/work':root,private:this.cloud?'/private':privateDir,command:call.command,args:call.args,
+      const request:{root:string;private:string;command:string;args:any;receipts:any[];resources?:{[key:string]:string};environmentDirectory?:string}={root:this.cloud?'/work':root,private:this.cloud?'/private':privateDir,command:call.command,args:call.args,
         receipts:records.filter(r=>r.taskId===input.taskId&&r.result?.receipt).map(r=>r.result!.receipt)};
       const parameters=join(privateDir,'request.json');await writeFile(parameters,JSON.stringify(request));record.request=parameters;
       await this.save(record);
@@ -119,6 +120,20 @@ export class SkillRuntime {
         if(!index.files||!Object.hasOwn(index.files,manifest.entry)||Object.keys(index.files).some(path=>!safeRuntimePath(path)))throw Error('技能资源索引路径无效');
         if(hash(JSON.stringify(index.files))!==manifest.checksum)throw Error('技能资源索引版本不匹配');
         for(const [path,digest] of Object.entries(index.files))if(hash(await readFile(join(runtime,path)))!==digest)throw Error('技能资源被修改：'+path);
+        if(manifest.resources?.length){
+          const resources=manifest.resources.filter(item=>item.platform===process.platform&&item.arch===process.arch);
+          if(!resources.length)throw Error('该技能运行包尚未提供本机平台版本，请使用调用方指定的 Python 入口');
+          request.resources={};
+          for(const resource of resources){
+            if(Object.hasOwn(request.resources,resource.name)||!Object.hasOwn(index.files,resource.manifest))throw Error('技能依赖资源声明无效');
+            const prepared=await prepareEmbeddedCapability(await readFile(join(runtime,resource.manifest)),capabilityCache(this.stateDir),signal,progress);
+            request.resources[resource.name]=prepared.runtime;
+          }
+          request.environmentDirectory=join(this.stateDir,'cache','skill-environments',manifest.checksum);
+          await mkdir(request.environmentDirectory,{recursive:true});
+          await writeFile(parameters,JSON.stringify(request));
+        }
+        signal.throwIfAborted();
         child=spawn(process.execPath,[join(runtime,manifest.entry),parameters],{cwd:root,windowsHide:true,detached:process.platform!=='win32',stdio:['ignore','pipe','pipe']});
       }
       let tail='';for(const stream of [child.stdout,child.stderr])stream?.on('data',(bytes:Buffer)=>{tail=(tail+bytes.toString('utf8')).slice(-14000);});

@@ -1,7 +1,9 @@
-import { createHash } from 'node:crypto';
 import { Ajv } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { z } from 'zod';
+import { resourceReference } from './service-resources-schema.js';
+import { callerDeliveryContract } from './caller-delivery-contract.js';
+import { inputBundleReferences } from './input-bundle-contract.js';
 import { RequestMalformedError } from '@a2a-js/sdk/errors';
 
 export const contractType='zelos.task.v1';
@@ -11,7 +13,11 @@ export const taskOptions=z.object({
   rerunProject:z.object({taskId:z.uuid(),sourceIds:z.array(z.string().regex(/^sha256:[a-f0-9]{64}$/)).min(1).max(100)}).strict().optional(),
   scene:z.object({id:z.string().min(1).max(80),templateId:z.string().min(1).max(80).optional()}).strict().optional(),
   fileIds:z.array(z.uuid()).max(100).default([]),
+  inputBundles:inputBundleReferences.optional(),
   model:z.string().min(1).max(200).optional(),
+  modelProfile:z.string().min(1).max(64).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).optional(),
+  resources:resourceReference.optional(),
+  projectDelivery:callerDeliveryContract.optional(),
   thinkingLevel:z.enum(['low','medium','high','xhigh','max']).optional(),
   batchId:z.string().max(150).optional(),
   externalTaskId:z.string().max(150).optional(),
@@ -21,12 +27,7 @@ export const taskOptions=z.object({
   questionId:z.string().min(1).max(150).optional(),
 }).strict();
 export type TaskOptions=z.infer<typeof taskOptions>;
-function canonical(value:any):any {
-  if(Array.isArray(value))return value.map(canonical);
-  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().filter(key=>value[key]!==undefined).map(key=>[key,canonical(value[key])]));
-  return value;
-}
-export const requestHash=(value:unknown)=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+export { contentDigest as requestHash } from './content-digest.js';
 export function validateSchema(schema:Record<string,unknown>) {
   if(JSON.stringify(schema).length>65536)throw new RequestMalformedError('结果 Schema 不能超过 64 KiB');
   try {

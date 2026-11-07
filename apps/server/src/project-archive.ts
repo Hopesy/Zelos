@@ -6,8 +6,9 @@ import type {Database,Sql} from './database.js';
 import type {FilesService} from './files.js';
 import {projectDeliveryEntries} from './project-selection.js';
 import {projectTerminalStatuses} from './project-runs.js';
-import {deliveryPath} from './terminal-verifier.js';
+import {deliveryPath} from './delivery-path.js';
 import {emptyRelations,relationsProblem} from './project-relations.js';
+import {taskCallerDelivery,callerInventoryProblem} from './caller-delivery.js';
 
 /** A transport manifest describes the exact selected revisions, even for a
  * failed or cancelled project. It never presents partial delivery as complete. */
@@ -15,15 +16,16 @@ export async function projectArchiveManifest(db:Sql,parent:any) {
   if(!parent.project_sources||parent.parent_task_id)throw new ConflictException('当前任务没有项目原图清单');
   if(!projectTerminalStatuses.includes(parent.status))throw new ConflictException('项目结束后可下载固定版本归档');
   const entries=await projectDeliveryEntries(db,parent),paths=new Set<string>();
+  const caller=await taskCallerDelivery(db,parent);
   const files=entries.filter(entry=>entry.deliveryStatus==='verified').flatMap(entry=>entry.delivery.files.map((file:any)=>{
     const path=`drawings/${entry.sha256}/${deliveryPath.parse(file.path)}`;
     if(path.split('/').some(part=>/[<>"|?*]/.test(part)||/[. ]$/.test(part)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)))throw new ConflictException('成果路径无法跨平台恢复：'+path);
     if(paths.has(path.toLowerCase()))throw new ConflictException('项目归档内的成果路径冲突');paths.add(path.toLowerCase());
     return {path,fileId:file.id,sourceId:entry.sourceId,taskId:entry.delivery.taskId,version:file.version,sha256:file.sha256,bytes:file.bytes,
-      role:/\/terminal-result\.(json|xlsx)$/.test(path)?'result':'evidence',...(entry.reusedFromTaskId?{reusedFromTaskId:entry.reusedFromTaskId}:{})};
+      role:file.sha256===entry.delivery.resultSha256||/\/terminal-result\.xlsx$/.test(path)?'result':'evidence',...(entry.reusedFromTaskId?{reusedFromTaskId:entry.reusedFromTaskId}:{})};
   }));
   return {schemaVersion:'zelos.project-archive.v1',projectTaskId:parent.id,executionStatus:parent.status,
-    deliveryStatus:entries.every(entry=>entry.disposition!=='pending'&&['verified','excluded'].includes(entry.deliveryStatus))&&!relationsProblem(parent.project_relations,entries)?'complete':'incomplete',
+    deliveryStatus:(!caller||!callerInventoryProblem(caller,parent))&&entries.every(entry=>entry.disposition!=='pending'&&['verified','excluded'].includes(entry.deliveryStatus))&&!relationsProblem(parent.project_relations,entries)?'complete':'incomplete',
     reviewStatus:'pending',recognitionAccuracyVerified:false,sourceManifest:parent.project_sources,
     run:parent.project_run?{previousTaskId:parent.project_run.previousTaskId,rootTaskId:parent.project_run.rootTaskId,selectedSourceIds:parent.project_run.selectedSourceIds}:null,
     entries,files,relations:parent.project_relations||emptyRelations()};

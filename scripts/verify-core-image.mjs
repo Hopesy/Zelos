@@ -1,5 +1,6 @@
 // Explicit container release verification; ordinary backend tests stay local.
-// No bind mounts or persistent volumes: service and database writes use tmpfs.
+// No bind mounts. Database writes use tmpfs; one disposable application volume
+// proves restart durability and is deleted with the verification containers.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -12,9 +13,11 @@ if (!image) throw Error('Usage: node scripts/verify-core-image.mjs <local-core-i
 const postgres = process.env.VERIFY_POSTGRES_IMAGE || 'postgres:17-bookworm';
 const prefix = 'zelos-core-verify-' + randomBytes(5).toString('hex');
 const network = prefix, db = prefix + '-db', app = prefix + '-app';
+const volume=prefix+'-data';
 const report = { image, startedAt: new Date().toISOString(), ok: false, cleanup: {} };
 const created = [];
 let networkCreated = false;
+let volumeCreated=false;
 
 function command(binary, args, options = {}) {
   return new Promise((accept, reject) => {
@@ -60,6 +63,7 @@ try {
   report.postgresImage = { image: postgres, id: dbInfo.Id };
   await docker('network', 'create', '--internal', '--label', 'io.zelos.verification=core', network);
   networkCreated = true;
+  await docker('volume','create','--label','io.zelos.verification=core',volume);volumeCreated=true;
   const password = randomBytes(24).toString('hex');
   await command('docker', ['run', '-d', '--pull', 'never', '--name', db, '--network', network,
     '--label', 'io.zelos.verification=core', '--memory', '512m',
@@ -71,9 +75,14 @@ try {
   await command('docker', ['run', '-d', '--pull', 'never', '--name', app, '--network', network,
     '--label', 'io.zelos.verification=core', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
     '--memory', '1g', '--tmpfs', '/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777',
-    '--tmpfs', '/app/data:rw,size=128m,uid=1000,gid=1000,mode=700',
+    '--mount', `type=volume,source=${volume},target=/app/data`,
     '-e', 'DATABASE_URL', '-e', 'ENCRYPTION_KEY', '-e', 'PI_OFFLINE=1',
-    '--health-interval', '2s', '--health-start-period', '5s', '--health-retries', '30', image], {
+    '-e','NODE_EXTRA_CA_CERTS=/tmp/zelos-verification-ca.pem',
+    '--health-interval', '2s', '--health-start-period', '5s', '--health-retries', '30', image,
+    // The operator CLI provisions before the service starts, as its maintenance
+    // contract requires. Repeated starts preserve the existing service accounts.
+    // Ephemeral TLS keeps the production HTTPS model contract in this fixture.
+    'sh','-c','openssl req -x509 -newkey rsa:2048 -sha256 -nodes -keyout /tmp/zelos-verification-key.pem -out /tmp/zelos-verification-ca.pem -days 1 -subj /CN=zelos-verification -addext subjectAltName=IP:127.0.0.1 >/dev/null 2>&1 && node dist/service-accounts-cli.js ensure xdterminal-service --permission full --out /tmp/xdterminal-service-verification.json && node dist/service-accounts-cli.js ensure xdtrace-service --permission full --out /tmp/xdtrace-service-verification.json && exec node dist/main.js'], {
     env: { DATABASE_URL: `postgresql://zelos:${password}@${db}:5432/zelos`, ENCRYPTION_KEY: randomBytes(32).toString('base64') },
   });
   created.push(app);
@@ -91,11 +100,17 @@ try {
   report.databaseTableCount = Number(await docker('exec', db, 'psql', '-U', 'zelos', '-d', 'zelos', '-Atc',
     "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"));
   assert.ok(report.databaseTableCount > 0);
+  const accountProbe=await readFile(new URL('./core-service-account-probe.mjs',import.meta.url),'utf8');
+  const accounts=async phase=>JSON.parse(await command('docker',['exec','-i',app,'node','--input-type=module','-',phase],{input:accountProbe}));
+  report.accounts=await accounts('before');assert.equal(report.accounts.ok,true);
+  report.persistedEvents=Number(await docker('exec',db,'psql','-U','zelos','-d','zelos','-Atc',"SELECT count(*) FROM events WHERE type='tool_receipt'"));
+  assert.ok(report.persistedEvents>0);
   console.log('Production health, Web, authentication and route checks passed. Verifying restart...');
   await docker('restart', app);
   await ready(async () => assert.equal(await docker('inspect', '--format', '{{.State.Health.Status}}', app), 'healthy'));
   report.afterRestart = await checkService();
   assert.equal(report.afterRestart.ok, true, JSON.stringify(report.afterRestart));
+  report.accountsAfterRestart=await accounts('after');assert.equal(report.accountsAfterRestart.ok,true);
   report.ok = true;
 } catch (error) {
   report.error = error.message;
@@ -108,6 +123,10 @@ try {
   if (networkCreated) {
     try { await docker('network', 'rm', network); report.cleanup[network] = true; }
     catch (error) { report.cleanup[network] = error.message; report.ok = false; }
+  }
+  if(volumeCreated){
+    try{await docker('volume','rm',volume);report.cleanup[volume]=true;}
+    catch(error){report.cleanup[volume]=error.message;report.ok=false;}
   }
   report.finishedAt = new Date().toISOString();
   await mkdir(dirname(reportPath), { recursive: true });

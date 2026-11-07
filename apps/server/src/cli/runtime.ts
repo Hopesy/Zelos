@@ -34,10 +34,11 @@ import { ActivityService } from '../activity.js';
 import { WorkspaceCatalog } from '../workspace-catalog.js';
 import { TaskAttempts } from '../task-attempts.js';
 import { TaskReceipts } from '../task-receipts.js';
+import { ServiceResources } from '../service-resources.js';
 
 /** Same persistent task engine and local executor, assembled without a web server. */
 @Module({ providers: [
-  TasksService, Database, Config, AgentService, WorkspacesService, SandboxService, ModelsService, ModelAccounts, FilesService, ProjectsService, DocumentsService, DeviceExecution, OfficeService, MemoriesService, McpService, AgentResources, SkillPackagesService, ToolResults, CommandLogs, CodemodeOutputs, ExtensionHost, UsageService, ExtensionSessionActions, PluginPackages, AuthService, AssistantStore, AssistantBrowser, ActivityService, WorkspaceCatalog, TaskAttempts, TaskReceipts,
+  TasksService, Database, Config, AgentService, WorkspacesService, SandboxService, ModelsService, ModelAccounts, FilesService, ProjectsService, DocumentsService, DeviceExecution, OfficeService, MemoriesService, McpService, AgentResources, SkillPackagesService, ToolResults, CommandLogs, CodemodeOutputs, ExtensionHost, UsageService, ExtensionSessionActions, PluginPackages, AuthService, AssistantStore, AssistantBrowser, ActivityService, WorkspaceCatalog, TaskAttempts, TaskReceipts, ServiceResources,
   { provide: ExtensionTools, useValue: { create: () => [] } },
   // Login/configuration use the shared desktop service. Local sessions only need
   // AuthService's revocation observer; no account registration or email delivery.

@@ -89,27 +89,12 @@ jobs:
           VERIFY_APP_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
           SANDBOX_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
         run: node scripts/verify-managed-execution.mjs
-      - name: Build optional full tools for compatibility checks
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: deploy/Dockerfile
-          target: full
-          platforms: linux/amd64
-          load: true
-          tags: zelos-app:full-check
-          cache-from: type=gha,scope=app-full-amd64
-          cache-to: type=gha,mode=max,scope=app-full-amd64
-      - name: Verify full tools, sandbox boundaries and managed execution
+      - name: Verify core sandbox security and broker lifecycle
         env:
-          VERIFY_APP_IMAGE: zelos-app:full-check
-          VERIFY_RUNTIME_IMAGE: zelos-app:full-check
-          SANDBOX_IMAGE: zelos-app:full-check
+          SANDBOX_IMAGE: ${{ steps.meta.outputs.app }}:${{ env.CANDIDATE }}
         run: |
-          node scripts/verify-release-images.mjs
           node --test apps/server/test/browser-network.test.mjs apps/server/test/installer-network.test.mjs apps/server/test/plugin-wire.test.mjs apps/server/test/sandbox-security.verify.mjs
           node --test --test-concurrency=1 apps/server/test/sandbox-broker.test.mjs apps/server/test/sandbox-broker.verify.mjs apps/server/test/sandbox.verify.mjs
-          node scripts/verify-managed-execution.mjs
       - name: Pull and record infrastructure image digests
         id: infrastructure
         run: |

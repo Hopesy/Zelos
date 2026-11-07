@@ -44,7 +44,7 @@ async function connect(signal) {
   await closeClient();
   catalog = undefined;
   const { cwd, timeoutMs,container } = configuration;
-  const connection = container ? configuration.connection : resolveDocumentMcp(configuration.connection, cwd,configuration.documentRuntime);
+  const connection = container ? configuration.connection : resolveDocumentMcp(configuration.connection, cwd,configuration.documentRuntime,configuration.documentStateDirectory);
   const containerProcess = container ? executionProcess(['run','--rm','-i','--name',container.name,'--label','zelos.mcp='+container.namespace,...sandboxIsolation('mcp'),'--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777',...container.mounts.flatMap(mount=>['--mount',mount]),'--workdir',container.cwd,'--entrypoint','node',container.image,'/opt/zelos/mcp-command.mjs']) : undefined;
   const transport = connection.transport === "http"
     ? new StreamableHttpTransport({ url: connection.url, headers: connection.headers, fetch: guardedFetch, maxMessageBytes,
@@ -56,7 +56,7 @@ async function connect(signal) {
         env: container?process.env:{ ...process.env, ...connection.env }, inheritEnv: false,
         maxMessageBytes, closeTimeoutMs: 750,onStderr:chunk=>{transportLog=(transportLog+chunk).slice(-8000);if(activeRequest)send({type:'log',id:activeRequest,result:{level:'stderr',text:chunk.slice(-4000)}});},
       });
-  if(container){const start=transport.start.bind(transport);transport.start=async()=>{await start();await transport.send({jsonrpc:'2.0',method:'zelos/bootstrap',params:{command:connection.command,args:connection.args,env:connection.env,cwd:container.cwd}});};}
+  if(container){const start=transport.start.bind(transport);transport.start=async()=>{await start();await transport.send({jsonrpc:'2.0',method:'zelos/bootstrap',params:{command:connection.command,args:connection.args,env:connection.env,cwd:container.cwd,documentStateDirectory:configuration.documentStateDirectory}});};}
   client = new McpClient({ name: "zelos", version: "0.1.0", requestTimeoutMs: timeoutMs });
   clientClosing = undefined;
   client.onNotification("notifications/tools/list_changed", () => { catalog = undefined; catalogRevision++; });

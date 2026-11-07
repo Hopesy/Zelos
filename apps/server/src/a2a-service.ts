@@ -16,6 +16,10 @@ import { Config } from './config.js';
 import { A2AAuth, type A2APrincipal } from './a2a-auth.js';
 import { contractType, taskOptions, requestHash, validateSchema, type TaskOptions } from './a2a-contract.js';
 import { selectedProjectFiles } from './project-selection.js';
+import { ServiceResources } from './service-resources.js';
+import {callerDeliveryPrompt} from './caller-delivery.js';
+import {projectCompletionProblem} from './project-delivery.js';
+import {inspectInputBundles} from './input-bundles.js';
 
 const S=TaskState;
 const terminal=new Set([S.TASK_STATE_COMPLETED,S.TASK_STATE_FAILED,S.TASK_STATE_CANCELED,S.TASK_STATE_REJECTED]);
@@ -36,7 +40,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
   private shutdown=new AbortController();
   constructor(@Inject(Database) private db:Database, @Inject(TasksService) private tasks:TasksService,
     @Inject(FilesService) private files:FilesService, @Inject(Config) private config:Config,
-    @Inject(A2AAuth) private auth:A2AAuth) {}
+    @Inject(A2AAuth) private auth:A2AAuth,@Inject(ServiceResources) private resources:ServiceResources) {}
   onModuleDestroy(){this.shutdown.abort();}
   get baseUrl(){return (process.env.A2A_PUBLIC_URL||`http://127.0.0.1:${this.config.port}`).replace(/\/+$/,'');}
   get uploadBytes(){return Math.max(1,Math.min(512,Number(process.env.A2A_MAX_FILE_MB)||128))*1024*1024;}
@@ -49,7 +53,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
       securitySchemes:{serviceToken:{httpAuthSecurityScheme:{scheme:'Bearer'}}},securityRequirements:[{schemes:{serviceToken:{list:[]}}}],
       skills:[{id:'task',name:'云端任务',description:'通过 zelos.task.v1 选择场景、输入文件和输出 Schema；executionMode=project 使用主 Agent 协调多个独立子任务',tags:['agent','tools','multi-agent']},
         ...(coreImage() ? [] : [
-          {id:'drawings',name:'图纸识别',description:'加载 terminal-strip Skill，按需查看 PDF、CAD、局部图和原生文字',tags:['pdf','cad','terminal-strip']},
+          {id:'drawings',name:'图纸识别',description:'加载 extract-terminal-strip-drawings 同源 Skill，通过 RePDF/ReCAD MCP 查看原件、局部图和原生文字',tags:['pdf','cad','terminal-recognition']},
           {id:'digitize-drawings',name:'数字化图纸',description:'加载 digitize-drawing Skill，使用 Skill 随包提供的 XDTrace 工具和 Recad 生成 DXF、MCDESIGN 单 JSON 与核验成果',tags:['pdf','cad','xdtrace','mcdesign']},
         ])],
     });
@@ -105,6 +109,10 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     if(!parsed.success)throw new RequestMalformedError('zelos.task.v1 参数无效：'+parsed.error.issues.map(i=>`${i.path.join('.')}: ${i.message}`).join('; ').slice(0,600));
     const options=parsed.data;
     if(options.resultSchema)validateSchema(options.resultSchema);
+    if(options.projectDelivery){
+      if(options.executionMode!=='project'||options.scene)throw new RequestMalformedError('调用方项目交付使用 project 模式，通过 resources 提供业务能力');
+      validateSchema(options.projectDelivery.resultSchema);
+    }
     let prompt=incoming.parts.filter(p=>p.content?.$case==='text').map(p=>p.content!.value).join('\n\n');
     for(const part of incoming.parts){
       if(part.content?.$case==='data'&&!optionParts.includes(part))prompt+='\n输入数据：\n'+JSON.stringify(part.content.value);
@@ -126,14 +134,24 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
       const questionOwner=await this.db.one(`SELECT t.id FROM tasks t WHERE t.owner_id=$1 AND (t.id=$2 OR t.parent_task_id=$2 AND t.coordination_id=(SELECT coordination_id FROM tasks WHERE id=$2))
         AND (t.agent_state->'question'->>'id'=$3 OR EXISTS(SELECT 1 FROM events e WHERE e.task_id=t.id AND e.type='question_answer' AND e.data->>'questionId'=$3))`,[who.owner_id,incoming.taskId,options.questionId]);
       const answerTaskId=questionOwner?.id||incoming.taskId;
-      if(current.status?.message?.metadata?.question?.id!==options.questionId){
+      if(!current.metadata?.questions?.some((question:any)=>question.id===options.questionId&&question.taskId===answerTaskId)){
         const answered=await this.db.one("SELECT data FROM events WHERE task_id=$1 AND type='question_answer' AND data->>'questionId'=$2",[answerTaskId,options.questionId]);
         if(!answered||answered.data.answer!==prompt)throw new RequestMalformedError('问题已变化或已用不同内容答复');
       }
       if(options.fileIds.length||optionParts.length&&Object.keys(optionParts[0].content!.value).some(k=>!['type','questionId'].includes(k)))
         throw new RequestMalformedError('回答等待问题仅接受文本和 questionId；改变输入文件或执行配置请新建任务');
-      await this.tasks.answer(who.owner_id,answerTaskId,options.questionId,prompt,
-        tx=>this.recordMessage(tx,who.owner_id,incoming.messageId,hash,incoming.taskId));
+      await this.tasks.answer(who.owner_id,answerTaskId,options.questionId,prompt,async tx=>{
+        // Tasks.answer holds the account lock. Recheck membership and cancellation
+        // here so a replaced child cannot resume between projection and acceptance.
+        const eligible=(await tx.query(`SELECT t.id FROM tasks t JOIN tasks root ON root.id=$2
+          WHERE t.id=$3 AND t.owner_id=$1 AND root.owner_id=$1 AND root.stop_requested_at IS NULL
+          AND root.status IN ('queued','running','waiting','interrupted') AND t.stop_requested_at IS NULL
+          AND (t.id=root.id OR t.parent_task_id=root.id AND t.coordination_id=root.coordination_id
+            AND NOT EXISTS(SELECT 1 FROM tasks r WHERE r.coordination_id=t.coordination_id AND r.subtask_spec->>'retryOf'=t.id))`,
+          [who.owner_id,incoming.taskId,answerTaskId])).rows[0];
+        if(!eligible)throw new RequestMalformedError('问题所属任务已结束或已替换，请刷新');
+        await this.recordMessage(tx,who.owner_id,incoming.messageId,hash,incoming.taskId);
+      });
       return incoming.taskId;
     }
     if(options.questionId)throw new RequestMalformedError('questionId 必须与 taskId 一起提供');
@@ -151,6 +169,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
       if(!terminal.has(previous.status!.state))throw new RequestMalformedError('原项目尚未结束');
       const inherited={...prior.request,rerunProject:options.rerunProject,...(options.batchId?{batchId:options.batchId}:{}),...(options.externalTaskId?{externalTaskId:options.externalTaskId}:{})};
       if(inherited.resultSchema)prompt+=`\n\n交付约定：最终结构化 JSON 写入 ${inherited.resultFile} 并注册为成果，按以下 Schema 校验：\n${JSON.stringify(inherited.resultSchema)}`;
+      if(inherited.projectDelivery)prompt+=callerDeliveryPrompt(inherited.projectDelivery);
       const task=await this.tasks.rerunProject(who.owner_id,prior.task_id,{sourceIds:options.rerunProject.sourceIds,
         prompt,idempotencyKey:'a2a:'+requestHash([who.owner_id,incoming.messageId])},{source:'a2a',permissionMode:who.permission_mode,created:async(tx,task)=>{
           await tx.query('INSERT INTO a2a_tasks(task_id,owner_id,credential_id,context_id,request) VALUES($1,$2,$3,$4,$5)',
@@ -173,18 +192,33 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     options.fileIds=[...new Set(options.fileIds)];
     if(options.fileIds.length>100)throw new RequestMalformedError('单个任务最多 100 个文件，请按关联组提交');
     for(const id of options.fileIds)await this.file(who.owner_id,id);
+    if(options.inputBundles?.length){
+      if(options.projectDelivery?.sources.some(source=>options.inputBundles!.some(bundle=>bundle.fileId===source.fileId)))throw new RequestMalformedError('输入包作为辅助资料登记，原件使用独立 fileId');
+      try{await inspectInputBundles(this.files,who.owner_id,options.inputBundles,options.fileIds,context.state.get('signal') as AbortSignal|undefined);}
+      catch(error){throw new RequestMalformedError('输入包校验失败：'+(error as Error).message.slice(0,600));}
+    }
+    for(const source of options.projectDelivery?.sources||[]){
+      if(!options.fileIds.includes(source.fileId))throw new RequestMalformedError('调用方原件须包含在显式 fileIds 中');
+      const file=await this.file(who.owner_id,source.fileId);
+      if(file.content_hash!==source.sha256||Number(file.size)<1)throw new RequestMalformedError('调用方原件摘要或大小与已上传文件不一致');
+    }
     if(options.input!==undefined)prompt+='\n\n业务输入：\n'+JSON.stringify(options.input);
     if(options.executionMode==='project')prompt+='\n\n项目执行：你是项目主 Agent。先全量预检和保存来源/覆盖索引，再用 spawn_agents 按原始文件在独立目录派发，每份原图全部页/视图留在同一子任务。处理子任务问题并逐图核验交付，最后生成项目覆盖清单、成果引用和跨图关系。服务自动运行子任务并在消息到达后继续协调。';
+    if(options.projectDelivery)prompt+=callerDeliveryPrompt(options.projectDelivery);
     if(options.resultSchema)prompt+=`\n\n交付约定：除证据文件外，将最终结构化 JSON 写入 ${options.resultFile} 并注册为成果；交付前按以下 JSON Schema 校验。不能确认的内容如实标记，不得虚构。\n${JSON.stringify(options.resultSchema)}`;
     if(prompt.length>256000)throw new RequestMalformedError('合并后的输入超过 256000 字符，请使用文件传递资料');
     contextId||=randomUUID();
-    const task=await this.tasks.create(who.owner_id,{prompt,model:options.model,thinkingLevel:options.thinkingLevel,
+    const resourceBinding=options.resources?await this.resources.select(who.owner_id,options.resources):undefined;
+    const environment=resourceBinding?.metadata.execution;
+    const task=await this.tasks.create(who.owner_id,{prompt,model:options.model,modelProfile:options.modelProfile,thinkingLevel:options.thinkingLevel,
+      workspaceId:environment?.kind==='workspace'?environment.workspaceId:undefined,
       fileIds:options.fileIds,scene:options.scene,executionTarget:'cloud',permissionMode:who.permission_mode,
       idempotencyKey:'a2a:'+requestHash([who.owner_id,incoming.messageId]),
     },false,false,{source:'a2a',created:async(tx,task)=>{
       if(options.executionMode==='project')await tx.query('UPDATE tasks SET coordination_id=id WHERE id=$1',[task.id]);
       const duplicate=(await tx.query('SELECT * FROM a2a_messages WHERE owner_id=$1 AND message_id=$2',[who.owner_id,incoming.messageId])).rows[0];
       if(duplicate){if(duplicate.request_hash!==hash)throw new RequestMalformedError('messageId 已用于不同内容');return;}
+      if(resourceBinding)await this.resources.bind(tx,who.owner_id,task.id,resourceBinding);
       await tx.query('INSERT INTO a2a_tasks(task_id,owner_id,credential_id,context_id,request) VALUES($1,$2,$3,$4,$5)',
         [task.id,who.owner_id,who.id,contextId,JSON.stringify(options)]);
       await tx.query('INSERT INTO a2a_messages(owner_id,message_id,request_hash,task_id) VALUES($1,$2,$3,$4)',[who.owner_id,incoming.messageId,hash,task.id]);
@@ -202,15 +236,19 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
   }
   private async snapshot(owner:string,id:string):Promise<Task> {
     const link=await this.linked(owner,id);
-    if(link.final_snapshot)return Task.fromJSON(link.final_snapshot);
+    if(link.final_snapshot){const saved=Task.fromJSON(link.final_snapshot);return {...saved,metadata:{...saved.metadata,activity:this.activityLink(id)}};}
     const row=await this.db.one('SELECT * FROM tasks WHERE id=$1 AND owner_id=$2',[id,owner]);
     if(!row)throw new TaskNotFoundError();
-    const children=link.request?.executionMode==='project'?await this.db.rows(`SELECT id,title,status,error,model,model_provider,thinking_level,agent_state,created,updated,project_delivery,execution_epoch,
+    const children=link.request?.executionMode==='project'?await this.db.rows(`SELECT id,title,status,error,model,model_provider,thinking_level,agent_state,created,updated,project_delivery,execution_epoch,stop_requested_at,
+      subtask_spec->>'sourceId' AS source_id,
       subtask_spec->>'retryOf' AS retry_of,
       (SELECT r.id FROM tasks r WHERE r.coordination_id=tasks.coordination_id AND r.subtask_spec->>'retryOf'=tasks.id) AS superseded_by
       FROM tasks WHERE parent_task_id=$1 AND coordination_id=$2 ORDER BY created,subtask_index`,[id,row.coordination_id]):[];
-    const questionTask=row.agent_state?.question?row:children.find(child=>!child.superseded_by&&child.agent_state?.question&&['running','waiting','interrupted'].includes(child.status));
-    const question=questionTask?.agent_state?.question;
+    const questions=!row.stop_requested_at&&['queued','running','waiting','interrupted'].includes(row.status)?[row,...children]
+      .filter(task=>!task.superseded_by&&!task.stop_requested_at&&task.agent_state?.question?.id&&['running','waiting','interrupted'].includes(task.status))
+      .map(task=>{const question=task.agent_state.question;return {id:question.id,taskId:task.id,taskTitle:task.title,
+        sourceId:task.source_id||undefined,kind:question.kind,title:question.title,options:question.options};}):[];
+    const question=questions[0];
     let state=question&&['running','waiting','interrupted'].includes(row.status)?S.TASK_STATE_INPUT_REQUIRED:states[row.status]||S.TASK_STATE_FAILED;
     if(row.status==='waiting'&&row.agent_state?.phase==='coordinating'&&!question)state=S.TASK_STATE_WORKING;
     if(question&&['queued','running','waiting'].includes(row.status))state=S.TASK_STATE_INPUT_REQUIRED;
@@ -226,6 +264,10 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     const publishedSummary=row.status==='completed'&&row.agent_state?.checks?.some((check:any)=>check.scope==='project_output'&&check.passed)?row.agent_state.summary:undefined;
     let summary=question?.title||row.error||publishedSummary||row.output||'';
     let validation:Record<string,unknown>|undefined;
+    if(state===S.TASK_STATE_COMPLETED&&options.projectDelivery){
+      const problem=await projectCompletionProblem(this.db,id);
+      if(problem){state=S.TASK_STATE_FAILED;summary=problem;validation={passed:false,error:problem};}
+    }
     if(state===S.TASK_STATE_COMPLETED&&options.resultSchema){
       try{
         const file=rows.filter(f=>f.task_id===id&&f.name===options.resultFile).at(-1);
@@ -238,11 +280,15 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
         validation={passed:true,fileId:file.id};
       }catch(error){state=S.TASK_STATE_FAILED;summary=(error as Error).message;validation={passed:false,error:summary};}
     }
+    const binding=await this.db.one('SELECT metadata FROM task_model_bindings WHERE task_id=$1 AND owner_id=$2',[id,owner]);
+    const resourceBinding=await this.db.one('SELECT metadata FROM task_resource_bindings WHERE task_id=$1 AND owner_id=$2',[id,owner]);
     const messages=await this.db.rows('SELECT id,role,content FROM messages WHERE task_id=$1 ORDER BY created DESC,id DESC LIMIT 100',[id]);
     const task:Task={id,contextId:link.context_id,status:{state,timestamp:new Date(row.updated).toISOString(),
-      message:summary?{...message(`${id}:${row.status}`,link.context_id,summary,question?{question:{id:question.id,taskId:questionTask.id,kind:question.kind,title:question.title,options:question.options}}:undefined),taskId:id}:undefined},
+      message:summary?{...message(`${id}:${row.status}`,link.context_id,summary,question?{question}:undefined),taskId:id}:undefined},
       artifacts,history:messages.reverse().map(m=>({...message(m.id,link.context_id,m.content),taskId:id,role:m.role==='user'?Role.ROLE_USER:Role.ROLE_AGENT})),
-      metadata:{contract:contractType,batchId:options.batchId,externalTaskId:options.externalTaskId,phase:row.agent_state?.phase,
+      metadata:{contract:contractType,activity:this.activityLink(id),questions,batchId:options.batchId,externalTaskId:options.externalTaskId,phase:row.agent_state?.phase,
+        ...(binding?{modelConfiguration:{...binding.metadata,model:row.model,provider:row.model_provider,thinkingLevel:row.thinking_level}}:{}),
+        ...(resourceBinding?{resourceConfiguration:resourceBinding.metadata}:{}),
         executionMode:options.executionMode||'single',projectRunId:row.coordination_id||undefined,
         ...(row.project_delivery?{projectDelivery:row.project_delivery}:{}),
         ...(row.project_sources?{projectOutput:{schemaVersion:'zelos.project-output.v1',manifestPath:`deliverables/${id}/manifest.json`,
@@ -264,6 +310,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     }
     return task;
   }
+  private activityLink(id:string){return {schemaVersion:'zelos.task-activity.v1',url:`/api/a2a/tasks/${id}/activity`};}
   async getTask(params:GetTaskRequest,context:ServerCallContext){return this.history(await this.snapshot(principal(context).owner_id,params.id),params.historyLength);}
   async sendMessage(params:SendMessageRequest,context:ServerCallContext):Promise<Task>{
     const id=await this.submit(params,context);

@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';import {fileURLToPath,pathToFileURL} f
 
 test('HTTP task -> Pi -> authenticated desktop worker -> Electron browser -> persistent workspace events',{timeout:100000},async t=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-browser-agent-')),root=join(directory,'workspace');await mkdir(root);
+ const artifacts=process.env.ZELOS_TEST_ARTIFACTS||directory;await mkdir(artifacts,{recursive:true});
  let step=0,app,browser,vite,cookie='';const requests=[];
  const web=createServer((_req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><title>Pi Browser Integration</title><h1>Native browser fixture</h1><label>Project <input></label>');});await new Promise(resolve=>web.listen(0,'127.0.0.1',resolve));
  const model=createServer(async(req,res)=>{
@@ -60,7 +61,7 @@ test('HTTP task -> Pi -> authenticated desktop worker -> Electron browser -> per
   await wait(async()=>(await browser.call('execute',scope,{action:'list'})).pages[0].mode==='human');
   await wait(()=>evaluate('document.querySelector(".browser-control")?.textContent.includes("用户接管中")'));
   await browser.call('inspect',scope,{pageId:tabs[0].pageId,expression:'document.querySelector("input").value="UI preserved"'});
-  const screenshot=await browser.call('ui-shot',scope);await writeFile(join(process.cwd(),'.qa/browser-workspace.png'),Buffer.from(screenshot.image,'base64'));
+  const screenshot=await browser.call('ui-shot',scope);await writeFile(join(artifacts,'browser-workspace.png'),Buffer.from(screenshot.image,'base64'));
   await browser.call('ui',scope,{url:ui});await wait(()=>evaluate('window.browserFixture?.tabs()?.length===2'));
   await wait(async()=>(await browser.call('inspect',scope,{pageId:tabs[0].pageId,expression:'1'})).shown);
   assert.equal((await browser.call('inspect',scope,{pageId:tabs[0].pageId,expression:'document.querySelector("input").value'})).value,'UI preserved');
@@ -69,7 +70,7 @@ test('HTTP task -> Pi -> authenticated desktop worker -> Electron browser -> per
   await wait(()=>evaluate('document.querySelectorAll(".artifact-tab-close").length===1'));
   await evaluate('document.querySelector(".artifact-tab-close").click()');
   await wait(async()=>(await browser.call('execute',scope,{action:'list'})).pages.length===0);
-  await writeFile(join(process.cwd(),'.qa/browser-agent-evidence.json'),JSON.stringify({taskId:task.id,workspaceId:workspace.id,requests:requests.length,pages:pages.map(event=>event.data),receipts:calls},null,2));
+  await writeFile(join(artifacts,'browser-agent-evidence.json'),JSON.stringify({taskId:task.id,workspaceId:workspace.id,requests:requests.length,pages:pages.map(event=>event.data),receipts:calls},null,2));
  }finally{
   await browser?.stop();await vite?.close();await app?.close();web.closeAllConnections();model.closeAllConnections();await Promise.all([new Promise(resolve=>web.close(resolve)),new Promise(resolve=>model.close(resolve))]);
   for(const [key,value]of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value;

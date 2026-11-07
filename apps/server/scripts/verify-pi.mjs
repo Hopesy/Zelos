@@ -19,7 +19,7 @@ export async function verifyPi(service,{installed=true,reference}={}){
   if(installed){
    for(const name of ['pi-code','jiti'])if((await read('node_modules/'+name+'/package.json')).version!==manifest.dependencies[name])throw Error(`Hook 适配依赖版本不一致：${name}`);
    const {createJiti}=await import(pathToFileURL(resolve(service,'node_modules/jiti/lib/jiti.mjs')).href),jiti=createJiti(pathToFileURL(resolve(service,'package.json')).href,{interopDefault:false});
-   const contracts={'hooks/matcher.ts':['matchingCommands','passesIfFilter'],'hooks/decisions.ts':['tryParseJson','jsonBlockVerdict'],'hooks/runners.ts':['runPromptHook','runAgentHook'],'internal/agent-run.ts':['setAgentRunner']};
+    const contracts={'hooks/matcher.ts':['matchingCommands','passesIfFilter'],'hooks/decisions.ts':['tryParseJson','jsonBlockVerdict'],'hooks/runners.ts':['runPromptHook','runAgentHook','timeoutMs','sessionEndTimeoutMs'],'internal/agent-run.ts':['setAgentRunner']};
    for(const [path,names]of Object.entries(contracts)){const module=await jiti.import('pi-code/extensions/'+path);for(const name of names)if(typeof module[name]!=='function')throw Error(`pi-code Hook 接口已变化：${path}:${name}`);}
   }
  }

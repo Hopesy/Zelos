@@ -103,7 +103,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       row = await this.db.one('SELECT status,session_path,agent_state FROM tasks WHERE id=$1', [task.id]);
     }
     const current = { ...task, ...row }, operation: Operation | undefined = row?.agent_state?.contextOperation;
-    let model=await this.models.resolve(task.owner_id),modelError='';try{model=await this.models.require(task.owner_id,task.model,task.thinking_level,task.model_provider,task.id);}catch(error){modelError=(error as Error).message;}
+    let model=await this.models.resolveTask(task.owner_id,task.id),modelError='';try{model=await this.models.require(task.owner_id,task.model,task.thinking_level,task.model_provider,task.id);}catch(error){modelError=(error as Error).message;}
     const busy = contextBusy(operation), executing = ['queued','running','waiting'].includes(current.status);
     const savedContext = row?.agent_state?.context;
     // Live runs/maintenance retain their bound model capacity. Idle history
@@ -177,7 +177,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
   async start(task: any, request: Request) {
     if (this.closing) throw new ConflictException('服务正在关闭，请稍后再试');
     if (task.project_id) await this.projects.get(task.owner_id, task.project_id, 'write');
-    const configured = request.targetId && !request.summarize ? await this.models.resolve(task.owner_id) : await this.models.require(task.owner_id, task.model,task.thinking_level,task.model_provider,task.id);
+    const configured = request.targetId && !request.summarize ? await this.models.resolveTask(task.owner_id,task.id) : await this.models.require(task.owner_id, task.model,task.thinking_level,task.model_provider,task.id);
     const model = { ...configured, model: request.targetId&&!request.summarize?configured.model||'unconfigured':task.model || configured.model || 'unconfigured' }, window = model.options?.contextWindow || defaultContextWindow;
     const effective=await this.compactionSettings(task,model);
     const instructionHash = request.targetId ? contextHash(JSON.stringify([request.instructions, request.targetId, !!request.summarize])) : contextHash(request.instructions);

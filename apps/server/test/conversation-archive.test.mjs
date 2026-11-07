@@ -46,11 +46,15 @@ test('Pi archives import without execution and preserve native branching, tools,
     await boot();
     for (const [email, assign] of [['archive@test.example', value => cookie = value], ['other-archive@test.example', value => otherCookie = value]]) {
       const response = await api('POST', '/auth/register', { email, name: 'Archive', password: 'Archive-test-2026' }, ''); ok(response, 201); assign(response.cookies.map(value => `${value.name}=${value.value}`).join('; '));
+      // Transcript import/resume exercises native history and vision. Keep this
+      // account's optional document processes outside the archive fixture.
+      const {McpService}=await import('../dist/mcp.js');await app.get(McpService).list(response.json().id);
+      await db.query('UPDATE mcp_servers SET enabled=false WHERE owner_id=$1',[response.json().id]);
     }
     await t.test('imports use an independent native file, default permissions and selected workspace without a model call', async () => {
       const key = randomUUID(), imported = ok(await importFile(bytes, key), 201); task = imported.task;
       assert.equal(task.source, 'import'); assert.equal(task.permission_mode, 'default'); assert.equal(task.status, 'completed'); assert.equal(requests.length, 0);
-      assert.equal(task.scene_context.id,'drawings');assert.deepEqual(task.scene_context.requiredSkills,['terminal-strip']);assert.doesNotMatch(JSON.stringify(task.scene_context),/UNTRUSTED_SCENE_TEXT/);
+      assert.equal(task.scene_context.id,'drawings');assert.deepEqual(task.scene_context.requiredSkills,['extract-terminal-strip-drawings']);assert.doesNotMatch(JSON.stringify(task.scene_context),/UNTRUSTED_SCENE_TEXT/);
       assert.equal(ok(await importFile(bytes, key), 201).task.id, task.id);
       assert.equal((await importFile(bytes, key, '&title=changed')).statusCode, 409);
       original = await db.one('SELECT session_path FROM tasks WHERE id=$1', [task.id]); assert.ok(original.session_path.startsWith(directory));

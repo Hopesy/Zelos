@@ -3,6 +3,8 @@
 Usage: python scripts/score-terminal-sample.py --baseline sample-baseline.json
        --candidate original.pdf terminal-result.json [--candidate ...] --output score.json
 Omit candidates to record a pending assessment. Baselines stay outside model workspaces.
+Use expected_fields on each baseline row to select left_line, right_line,
+function_text and/or jumper. Legacy right_line baselines remain supported.
 """
 import argparse
 from collections import defaultdict
@@ -46,6 +48,15 @@ def score(baseline, candidates):
         raise ValueError('Duplicate baseline row or unknown baseline source')
     if set(candidates) - source_ids:
         raise ValueError('Candidate source is outside this baseline')
+    expected_fields = []
+    for sample in samples:
+        expected = sample.get('expected_fields')
+        if expected is None:
+            expected = {'right_line': sample['right_line']}
+        if not isinstance(expected, dict) or not expected or set(expected) - {
+                'left_line', 'right_line', 'function_text', 'jumper'}:
+            raise ValueError('Expected explicit supported fields for every baseline row')
+        expected_fields.append({name: normalize(value) for name, value in expected.items()})
     observed = defaultdict(list)
     for digest, result in candidates.items():
         if result['document']['source']['sha256'] != digest:
@@ -56,25 +67,43 @@ def score(baseline, candidates):
                 number = field(row['terminal_no'])
                 observed[digest, strip['page'], name, number].append((strip, row))
     details = []
-    for sample, key in zip(samples, keys):
-        base = {**sample, 'expected_right_line': normalize(sample['right_line'])}
+    for sample, key, expected in zip(samples, keys, expected_fields):
+        base = {**sample, 'expected_fields': expected}
+        if 'right_line' in expected:
+            base['expected_right_line'] = expected['right_line']
         if key[0] not in candidates:
             details.append({**base, 'status': 'pending_result'})
             continue
         matches = observed[key]
-        values = [field(row['right_line']) if 'right_line' in row else None for _, row in matches]
         reviewed = any(s.get('needs_review') or r.get('needs_review') or
                        any(isinstance(v, dict) and v.get('needs_review') for v in r.values()) for s, r in matches)
+        fields = {}
+        for name, value in expected.items():
+            values = [field(row[name]) if name in row else None for _, row in matches]
+            status = ('missing_terminal' if not matches else 'duplicate_terminal' if len(matches) > 1 else
+                      'missing_field' if values[0] is None else 'exact' if values[0] == value else 'wrong_value')
+            fields[name] = {'expected': value, 'observed': values, 'status': status}
         status = ('missing_terminal' if not matches else 'duplicate_terminal' if len(matches) > 1 else
-                  'missing_right_line_field' if values[0] is None else
-                  'exact' if values[0] == base['expected_right_line'] else 'wrong_right_line')
-        details.append({**base, 'status': status, 'observed_right_lines': values,
+                  'exact' if all(f['status'] == 'exact' for f in fields.values()) else 'wrong_fields')
+        # Keep the original report shape for existing single-field consumers.
+        legacy = {}
+        if set(fields) == {'right_line'}:
+            status = {'missing_field': 'missing_right_line_field', 'wrong_value': 'wrong_right_line'}.get(
+                fields['right_line']['status'], fields['right_line']['status'])
+        if 'right_line' in fields:
+            legacy['observed_right_lines'] = fields['right_line']['observed']
+        details.append({**base, **legacy, 'status': status, 'fields': fields,
                         'matched_rows': len(matches), 'needs_review': bool(reviewed)})
     evaluated = [r for r in details if r['status'] != 'pending_result']
-    nonblank = [r for r in evaluated if r['expected_right_line']]
-    blank = [r for r in evaluated if not r['expected_right_line']]
     def metric(n, d):
         return {'correct': n, 'total': d, 'rate': n / d if d else None}
+    field_metrics = {}
+    for name in sorted({name for expected in expected_fields for name in expected}):
+        values = [r['fields'][name] for r in evaluated if name in r['fields']]
+        nonblank = [v for v in values if v['expected']]
+        blank = [v for v in values if not v['expected']]
+        for prefix, group in [('', values), ('nonblank_', nonblank), ('blank_', blank)]:
+            field_metrics[prefix + name + '_exact'] = metric(sum(v['status'] == 'exact' for v in group), len(group))
     return {
         'status': 'pending' if not evaluated else 'partial' if len(evaluated) < len(details) else 'sample_scored',
         'scope': baseline.get('scope', 'Only the baseline rows and fields are scored.'),
@@ -84,9 +113,8 @@ def score(baseline, candidates):
         'metrics': {
             'terminal_presence': metric(sum(r['matched_rows'] > 0 for r in evaluated), len(evaluated)),
             'unique_terminal_presence': metric(sum(r['matched_rows'] == 1 for r in evaluated), len(evaluated)),
-            'right_line_exact': metric(sum(r['status'] == 'exact' for r in evaluated), len(evaluated)),
-            'nonblank_right_line_exact': metric(sum(r['status'] == 'exact' for r in nonblank), len(nonblank)),
-            'blank_right_line_exact': metric(sum(r['status'] == 'exact' for r in blank), len(blank)),
+            'all_sampled_fields_exact': metric(sum(r['status'] == 'exact' for r in evaluated), len(evaluated)),
+            **field_metrics,
             'duplicate_sample_keys': sum(r['status'] == 'duplicate_terminal' for r in evaluated),
             'sample_rows_flagged_for_review': sum(r['needs_review'] for r in evaluated),
         },

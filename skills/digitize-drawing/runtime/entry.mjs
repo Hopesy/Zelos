@@ -2,6 +2,7 @@ import {spawn,execFile} from 'node:child_process';
 import {readFile,writeFile} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {documentEnvironment} from './document-engine.mjs';
 const runtime=dirname(fileURLToPath(import.meta.url));
 const requestFile=process.argv[2], request=JSON.parse(await readFile(requestFile,'utf8'));
 const python=join(runtime,'.venv',process.platform==='win32'?'python.exe':'bin/python');
@@ -18,7 +19,7 @@ const watchdog=setInterval(async()=>{
 process.once('SIGTERM',stop);process.once('SIGINT',stop);
 const child=spawn(python,['-I','-B','-X','utf8',join(runtime,'scripts/dispatch.py'),requestFile],{
   cwd:request.root,env:{...process.env,ZELOS_DIGITIZE_RUNTIME:runtime,ZELOS_SKILL_NODE:process.execPath,
-    XDTRACE_DRAWING_FONTS_DIR:join(runtime,'recad/assets/fonts'),PYTHONUTF8:'1',MPLCONFIGDIR:join(request.private,'matplotlib')},
+    XDTRACE_DRAWING_FONTS_DIR:(await documentEnvironment()).fonts,PYTHONUTF8:'1',MPLCONFIGDIR:join(request.private,'matplotlib')},
   windowsHide:true,stdio:['ignore','pipe','pipe']});
 child.stdout.pipe(process.stdout);child.stderr.pipe(process.stderr);
 child.on('error',error=>{console.error(error.message);process.exitCode=1;});

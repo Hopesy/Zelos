@@ -97,15 +97,22 @@ test('backup preserves account sources, restores older schemas and resets enviro
   await db.query("INSERT INTO pi_packages(id,owner_id,source,revision,scope,execution_target,bundle) VALUES($1,$2,'local:sample.ts',$3,'account','account',$4)",[id,owner,revision,JSON.stringify(bundle)]);
   await db.query("INSERT INTO pi_package_deployments(package_id,environment,revision) VALUES($1,'cloud',$2)",[id,revision]);
   await db.query("INSERT INTO pi_package_state(owner_id,operation,runtimes) VALUES($1,$2,$3)",[owner,JSON.stringify({status:'completed'}),JSON.stringify({cloud:{version:1}})]);
+  const device=randomUUID();
+  await db.query("INSERT INTO execution_devices(id,owner_id,name,platform,token_hash) VALUES($1,$2,'Offline','test',$3)",[device,owner,randomUUID()]);
+  await db.query('INSERT INTO pi_package_cleanup(owner_id,device_id,package_id) VALUES($1,$2,$3)',[owner,device,randomUUID()]);
   await app.close();app=null;
   const archive=await createBackup(data,'','Package-backup-2026'),decoded=await inspectBackup(archive,'Package-backup-2026');
   assert.deepEqual(decoded.rows.pi_packages[0].bundle,bundle);assert.deepEqual(decoded.rows.pi_package_deployments,[]);assert.deepEqual(decoded.rows.pi_package_state[0].operation,{});
+  assert.deepEqual(decoded.rows.pi_package_cleanup,[]);
   process.env.DATA_DIR=restored;await restoreBackup(archive,'Package-backup-2026',restored,'');app=await createApp(true);
   const row=await app.get(Database).one('SELECT * FROM pi_packages WHERE id=$1',[id]);assert.equal(row.scope,'account');assert.equal(row.enabled,false);assert.equal(row.metadata.restoreRequired,true);assert.deepEqual(row.bundle,bundle);
   await app.close();app=null;
   // Re-encode an archive with the previous release's schema, exercising the
   // real encrypted restore path instead of only checking migration constants.
   const removed={workspace_catalog:['instructions'],projects:['legacy_document_id'],mcp_servers:['account_migrated','legacy_scope']};
+  decoded.schema=decoded.schema.filter(column=>column.table_name!=='pi_package_cleanup');delete decoded.rows.pi_package_cleanup;
+  decoded.schema=decoded.schema.filter(column=>column.table_name!=='service_accounts');delete decoded.rows.service_accounts;
+  for(const table of ['model_profiles','task_model_bindings','service_resource_profiles','task_resource_bindings']){decoded.schema=decoded.schema.filter(column=>column.table_name!==table);delete decoded.rows[table];}
   decoded.schema=decoded.schema.filter(column=>!removed[column.table_name]?.includes(column.column_name));
   for(const [table,columns]of Object.entries(removed))for(const record of decoded.rows[table])for(const column of columns)delete record[column];
   const magic=Buffer.from('ZELOS_BACKUP_1\n'),salt=randomBytes(16),iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',scryptSync('Package-backup-2026',salt,32),iv);cipher.setAAD(magic);

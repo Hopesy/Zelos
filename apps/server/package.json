@@ -8,7 +8,7 @@
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "backup": "node dist/backup-cli.js",
-    "test:pi": "pnpm run build && node --test --test-concurrency=1 test/pi-compatibility.test.mjs test/pi-release-behavior.test.mjs test/model-observation.test.mjs test/execution-scheduler.test.mjs test/capability-catalog.test.mjs test/workspace-views.test.mjs test/browser-contract.test.mjs test/presentation-files.test.mjs test/workspace-plugin.test.mjs test/harness-sdk-gate.test.mjs test/pi-harness-conformance.test.mjs test/harness-tool-overrides.test.mjs test/harness-plugin-reload.test.mjs test/harness-maintenance-models.test.mjs test/harness-virtual-maintenance.test.mjs test/harness-dynamic-mcp.test.mjs test/harness-llama.test.mjs test/harness-diagnostics.test.mjs test/harness-enterprise-models.test.mjs test/agent-context.test.mjs test/model-summary.test.mjs test/model-context-recovery.test.mjs test/local-skills.test.mjs test/workspace-resources.test.mjs test/executor-search.test.mjs test/executor-admission.test.mjs test/agent-input-edit.test.mjs test/agent-input-attachments.test.mjs test/harness-audit-regressions.test.mjs test/agent-codemode.test.mjs test/agent-durability.test.mjs test/agent-coordination-contract.test.mjs test/scenario-plugins.test.mjs test/scene-skills.test.mjs",
+    "test:pi": "pnpm run build && node --test --test-concurrency=1 test/pi-compatibility.test.mjs test/pi-release-behavior.test.mjs test/model-observation.test.mjs test/execution-scheduler.test.mjs test/capability-catalog.test.mjs test/workspace-views.test.mjs test/browser-contract.test.mjs test/presentation-files.test.mjs test/workspace-plugin.test.mjs test/harness-sdk-gate.test.mjs test/harness-shell-settings.test.mjs test/local-process-workspace.test.mjs test/agent-completion-review.test.mjs test/vision-crop.test.mjs test/pi-harness-conformance.test.mjs test/harness-tool-overrides.test.mjs test/harness-plugin-reload.test.mjs test/harness-maintenance-models.test.mjs test/harness-virtual-maintenance.test.mjs test/harness-dynamic-mcp.test.mjs test/mcp-scene-discovery.test.mjs test/harness-llama.test.mjs test/harness-diagnostics.test.mjs test/harness-enterprise-models.test.mjs test/agent-context.test.mjs test/model-summary.test.mjs test/model-context-recovery.test.mjs test/local-skills.test.mjs test/skill-runtime-resources.test.mjs test/workspace-resources.test.mjs test/executor-search.test.mjs test/executor-admission.test.mjs test/agent-input-edit.test.mjs test/agent-input-attachments.test.mjs test/harness-audit-regressions.test.mjs test/agent-codemode.test.mjs test/agent-durability.test.mjs test/agent-coordination-contract.test.mjs test/project-pi-lifecycle.test.mjs test/scenario-plugins.test.mjs test/scene-skills.test.mjs test/scene-delivery.test.mjs test/desktop-plugin-lifecycle.test.mjs test/plugin-cleanup.test.mjs test/service-resources.test.mjs",
     "test:executor": "pnpm run build && node ../../scripts/prepare-skill-runtimes.mjs dist && node --test --test-concurrency=1 test/tool-scheduler.test.mjs test/executor-admission.test.mjs test/device-receipt-lifecycle.test.mjs test/local-executor.test.mjs test/local-documents.test.mjs test/local-render.test.mjs test/local-preview.test.mjs test/local-skills.test.mjs test/executor-search.test.mjs test/device-execution.test.mjs",
     "test": "pnpm run build && node --test --test-concurrency=1 test/*.test.mjs"
   },
@@ -17,7 +17,6 @@
   },
   "dependencies": {
     "@a2a-js/sdk": "1.3.0",
-    "@dmytro-prototypes/dwg-mcp-server": "0.2.3",
     "@earendil-works/pi-agent-core": "1.4.0",
     "@earendil-works/pi-ai": "1.4.0",
     "@earendil-works/pi-codemode": "1.4.0",
@@ -32,7 +31,6 @@
     "@nestjs/common": "12.1.0",
     "@nestjs/core": "12.1.0",
     "@nestjs/platform-fastify": "12.1.0",
-    "@sylphx/anymd": "8.5.1",
     "@tesseract.js-data/chi_sim": "1.0.0",
     "@tesseract.js-data/eng": "1.0.0",
     "ajv": "8.17.1",
@@ -70,6 +68,8 @@
     "undici": "6.28.1",
     "ws": "8.22.0",
     "yauzl": "3.4.0",
+    "zelos-recad": "0.1.0",
+    "zelos-repdf": "0.1.0",
     "zod": "4.6.5"
   },
   "devDependencies": {

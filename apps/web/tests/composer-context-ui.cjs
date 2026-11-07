@@ -57,10 +57,10 @@ app.whenReady().then(async () => {
   checks.push('MCP keyboard navigation and Escape preserve the draft; removing all chips produces a plain request.');
   await evaluate("location.hash='/?scene=drawings';void 0");
   await wait("document.querySelector('.template-textarea') && document.querySelectorAll('.composer-resource-chip').length===3 && !document.querySelector('.composer-resource-status')");
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.composer-resource-chip b')].map(e=>e.innerText).sort()"),['CAD 图纸','PDF 文档','terminal-strip'].sort());
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.composer-resource-chip b')].map(e=>e.innerText).sort()"),['CAD 图纸','PDF 文档','extract-terminal-strip-drawings'].sort());
   writeFileSync(join(output,'scene-resources.png'),(await win.webContents.capturePage()).toPNG());
   await click('[aria-label="移除MCP CAD 图纸"]');
-  await click('[aria-label="移除技能 terminal-strip"]');
+  await click('[aria-label="移除技能 extract-terminal-strip-drawings"]');
   await fetch(runtime.controlUrl+'/__hold');
   await type('场景界面验证，只使用 PDF 连接器。');await click('.send-button');
   await wait("location.hash.startsWith('#/task/') && document.querySelector('.page-topbar b')?.innerText==='资料识别与核对' && document.querySelector('.task-status')?.getAttribute('data-status')==='running'");
@@ -76,8 +76,8 @@ app.whenReady().then(async () => {
   assert.equal(await evaluate("document.querySelectorAll('.task-workspace-label').length"),0);
   await wait("document.querySelectorAll('.composer-resource-chip').length===1 && document.querySelector('.composer-resource-chip b')?.innerText==='PDF 文档'");
   const sceneRequest=JSON.stringify((await stats()).lastRequest.messages.filter(item=>['system','developer'].includes(item.role)));
-  assert.doesNotMatch(sceneRequest,/<skill name=\\?"terminal-strip/);
-  assert.match(sceneRequest,/用户已从场景输入标签中移除：terminal-strip、CAD 图纸/);
+  assert.doesNotMatch(sceneRequest,/<skill name=\\?"extract-terminal-strip-drawings/);
+  assert.match(sceneRequest,/用户已从场景输入标签中移除：extract-terminal-strip-drawings、CAD 图纸/);
   await evaluate(`fetch('/api/tasks/'+${JSON.stringify(sceneTaskId)},{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:'我手动命名的图纸会话'})}).then(r=>r.json())`);
   await evaluate('location.reload();void 0');
   await wait("document.querySelector('.composer-textarea') && document.querySelector('.page-topbar b')?.innerText==='我手动命名的图纸会话' && document.querySelector('.composer-resource-chip') && !document.querySelector('.composer-resource-status')");
@@ -135,8 +135,8 @@ app.whenReady().then(async () => {
   await evaluate("window.fetch=window.__conversationLoads.original;delete window.__conversationLoads;void 0");
   checks.push('Opening a session shows an animated loading skeleton and its cached title; rapid switches cancel old reads, errors stop loading, and retry recovers.');
   await type('/new');await key('Enter');await wait("document.querySelector('.template-textarea')");
-  await type('$terminal');await wait("document.querySelector('.completion-list b')?.innerText === 'terminal-strip'");await key('Enter');
-  await wait("document.querySelector('.composer-resource-chip')?.innerText.includes('terminal-strip')");
+  await type('$terminal');await wait("document.querySelector('.completion-list b')?.innerText === 'extract-terminal-strip-drawings'");await key('Enter');
+  await wait("document.querySelector('.composer-resource-chip')?.innerText.includes('extract-terminal-strip-drawings')");
   win.setSize(390,760);await evaluate("document.documentElement.classList.add('dark');void 0");
   await type('@');await wait("document.querySelector('.completion-list b')");
   const bounds=await evaluate("(()=>{const b=document.querySelector('.slash-commands').getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:innerWidth,height:innerHeight}})()");

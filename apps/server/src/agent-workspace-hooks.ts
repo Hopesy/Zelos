@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Type } from 'typebox';
 import { defineTool, type Extension, type InputEvent } from '@earendil-works/pi-coding-agent';
 import { hookMatches, type HookCommand } from './workspace-execution-settings.js';
-import { cloudHookCode, cloudHttpHook, runWorkspaceHooks, type HookResult, type HookProcessResult } from './workspace-hooks.js';
+import { cloudHookCode, cloudHttpHook, runWorkspaceHooks, workspaceHookTimeoutMs, type HookResult, type HookProcessResult } from './workspace-hooks.js';
 import type { AgentExecution } from './agent-execution.js';
 import type { DeviceExecution } from './device-execution.js';
 import type { WorkspacesService } from './workspaces.js';
@@ -26,7 +26,7 @@ export function attachWorkspaceHooks(options:{execution:AgentExecution;task:any;
     let firstMatch=true;
     for(const [index,hook] of settings.hooks.entries()){
     if(!hookMatches(hook,event,payloadInput))continue;
-    const background=hook.type==='command'&&(hook.async||hook.asyncRewake)&&event!=='SessionEnd';
+    const background=hook.type==='command'&&(hook.async||hook.asyncRewake)&&!['SessionEnd','Notification','StopFailure'].includes(event);
     if(background&&pending.size>=32)await drain();
     // Keep the first receipt key compatible with the previous event dispatcher:
     // an interrupted pre-upgrade call must conflict, rather than run twice.
@@ -44,13 +44,13 @@ export function attachWorkspaceHooks(options:{execution:AgentExecution;task:any;
         }
         if(desktop){const output=await devices.call(task.owner_id,{id:createHash('sha256').update(JSON.stringify([task.id,callId,index,version])).digest('hex'),taskId:task.id,runId:execution.state.runId,workspaceId:task.workspace_id,tool:'workspace_hook',args:{index,event,input:payload}},combined);rewake=output.exitCode===2;return output;}
         if(hook.type==='http')return cloudHttpHook(hook,{...payload,cwd:'/work'},settings.env,combined);
-        const output=await workspaces.run(task,{kind:'code',language:'javascript',code:cloudHookCode(hook,payload,settings.env),timeoutSeconds:(hook.timeout||60)+5,outputs:[]},combined);
+        const output=await workspaces.run(task,{kind:'code',language:'javascript',code:cloudHookCode(hook,payload,settings.env),timeoutSeconds:Math.min(2147483,Math.ceil(workspaceHookTimeoutMs(hook)/1000)+5),outputs:[]},combined);
         if(output.result.exitCode!==0)throw Error('云端 Hook 运行器未正常完成');
         const result=JSON.parse(output.result.stdout.trim());rewake=result.exitCode===2;return result;
       });
       return {content:[{type:'text',text:'工作空间 Hook 已执行'}],details:{hookResult:result}};
     }}),false,true,false);
-    await emit('tool_start',{id:callId,name:'run_workspace_hook',runId:execution.state.runId,input:{text:JSON.stringify({event,type:hook.type,async:!!background,sources:[hook.source]})},startedAt:Date.now()});
+    await emit('tool_start',{id:callId,name:'run_workspace_hook',runId:execution.state.runId,input:{text:JSON.stringify({event,type:hook.type,async:!!background,statusMessage:hook.statusMessage,sources:[hook.source]})},startedAt:Date.now()});
     const run=async()=>{
     try{
       const output=await tool.execute(callId,args as any,combined,undefined,{} as any);

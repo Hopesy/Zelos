@@ -14,8 +14,6 @@ COPY scripts/cli-dependencies.mjs scripts/package-container.mjs scripts/prune-co
 RUN --mount=type=cache,id=zelos-pnpm,target=/pnpm/store pnpm install --store-dir /pnpm/store --frozen-lockfile --filter zelos --filter @zelos/execution-runtime --ignore-scripts
 FROM runtime-deps AS core-deps
 RUN node scripts/package-container.mjs runtime core /out/runtime
-FROM runtime-deps AS full-deps
-RUN node scripts/package-container.mjs runtime full /out/runtime
 
 FROM ${NODE_IMAGE} AS search-tools
 COPY scripts/prepare-linux-tools.mjs /tmp/prepare-linux-tools.mjs
@@ -47,6 +45,7 @@ COPY apps/server/src/pi/compatibility.mjs ./pi/compatibility.mjs
 COPY apps/server/src/plugin-worker.mjs ./plugin-worker.mjs
 COPY apps/server/src/plugin-install-worker.mjs ./plugin-install-worker.mjs
 COPY apps/server/src/scene-contributions.mjs ./scene-contributions.mjs
+COPY apps/server/src/caller-delivery-template.mjs ./caller-delivery-template.mjs
 COPY apps/server/src/network-proxy.mjs ./network-proxy.mjs
 COPY apps/server/src/plugin-bundle.mjs ./plugin-bundle.mjs
 COPY apps/server/src/plugin-session-state.mjs ./plugin-session-state.mjs
@@ -60,6 +59,7 @@ COPY apps/server/src/guarded-fs.mjs ./guarded-fs.mjs
 COPY apps/server/src/plugin-capabilities-worker.mjs ./plugin-capabilities-worker.mjs
 COPY apps/server/src/mcp-command.mjs ./mcp-command.mjs
 COPY apps/server/src/document-mcp-command.mjs ./document-mcp-command.mjs
+COPY apps/server/src/document-service-packages.mjs ./document-service-packages.mjs
 COPY apps/server/src/builtin-capabilities.mjs ./builtin-capabilities.mjs
 COPY apps/server/src/capability-artifacts.mjs ./capability-artifacts.mjs
 COPY apps/server/src/native-runtime.mjs ./native-runtime.mjs
@@ -73,22 +73,4 @@ ENV ZELOS_IMAGE_PROFILE=core
 LABEL io.zelos.image-profile="core"
 COPY --from=core-deps /out/runtime/ /opt/zelos/
 
-# Explicit opt-in for standalone CAD/document/browser processing.
-FROM base AS full
-USER root
-ENV ZELOS_IMAGE_PROFILE=full
-LABEL io.zelos.image-profile="full"
-RUN apt-get -o Acquire::Retries=3 update && apt-get install -y --no-install-recommends python3-venv poppler-utils chromium libreoffice-writer libreoffice-calc libreoffice-impress fonts-wqy-zenhei fonts-liberation && rm -rf /var/lib/apt/lists/*
-COPY --from=full-deps /out/runtime/ /opt/zelos/
-COPY scripts/prepare-document-mcp.mjs scripts/prepare-cad-windows.mjs /opt/zelos/
-RUN node /opt/zelos/prepare-document-mcp.mjs /opt/zelos
-COPY skills/terminal-strip/requirements.txt /opt/zelos/document-requirements.txt
-RUN python3 -m venv /opt/zelos/python && /opt/zelos/python/bin/pip install --no-cache-dir --only-binary=:all: -r /opt/zelos/document-requirements.txt
-# Preserve pyvenv.cfg even under the runner's clean PATH.
-RUN printf '%s\n' '#!/bin/sh' 'exec /opt/zelos/python/bin/python "$@"' > /usr/local/bin/python && chmod 755 /usr/local/bin/python && ln -s /usr/local/bin/python /usr/local/bin/python3
-COPY apps/server/src/cad-mcp.mjs /opt/zelos/cad-mcp.mjs
-ENV ZELOS_CAD_MCP_BRIDGE=/opt/zelos/cad-mcp.mjs
-USER 1000:1000
-
-# docker build without --target always produces the lightweight environment.
 FROM core AS default

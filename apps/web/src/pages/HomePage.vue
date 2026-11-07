@@ -139,7 +139,7 @@ function tabs(event: KeyboardEvent) {
     [next]?.focus();
 }
 const labels: Record<string, string> = {
-  "terminal-strip": "端子排识别",
+  "extract-terminal-strip-drawings": "端子排识别",
   "digitize-drawing": "图纸数字化",
   "financial-analysis": "金融分析",
   "investment-banking": "投资银行",

@@ -38,7 +38,9 @@ import {FileCheckpoints} from '../file-checkpoints.js';
 import {LocalPlugins} from './plugins.js';
 import {executionIdentity,runtimeShellSchema} from '../execution-identity.js';
 import { prepareSubtaskWorkspace } from '../subtask-workspace.js';
-import { verifyLocalDelivery, verificationRequest } from '../terminal-verifier.js';
+import { verificationRequest } from '../delivery-verification.js';
+import { verifyLocalDigitization } from '../digitization-verifier.js';
+import {verifyCallerDelivery} from '../caller-delivery.js';
 import {sourceInventory} from '../source-inventory.js';
 import { resolveRuntimePath, privateRuntimePath, runtimeRelative, runtimeRoot } from './runtime-storage.mjs';
 import {emptyExecutionSettings,executionSettingsVersion,hookMatches,type ExecutionSettings} from '../workspace-execution-settings.js';
@@ -47,6 +49,7 @@ import {writeProjectOutput} from '../project-output.js';
 import {outputSchema} from '../project-contracts.js';
 import {SkillRuntime,validateSkillCall} from '../skill-runtime.js';
 import {browserArguments,type BrowserExecute} from '../browser-tools.js';
+import {imageViewTool} from '../image-view-tool.js';
 
 // Pin this helper to the same installed SDK as the tools: drive/file URL/@/Unicode
 // path semantics must be resolved on the execution OS, never on the cloud server.
@@ -144,10 +147,12 @@ export class LocalExecutor {
     }
     let accountGrant: LocalGrant | undefined;
     if(call.accountScope){
-      if(!/^[a-f0-9-]{36}$/i.test(call.accountScope) || call.workspaceId!==`mcp-account:${sha(call.accountScope)}` || !['mcp_request','mcp_auth','mcp_catalog','mcp_close'].includes(call.tool) || call.authorized!==true)
+      const plugin=call.tool==='plugin_remove'&&call.workspaceId===`plugin-account:${sha(call.accountScope)}`&&call.args?.scope==='account'&&call.args?.ownerId===call.accountScope;
+      const mcp=call.workspaceId===`mcp-account:${sha(call.accountScope)}`&&['mcp_request','mcp_auth','mcp_catalog','mcp_close'].includes(call.tool);
+      if(!/^[a-f0-9-]{36}$/i.test(call.accountScope) || !plugin&&!mcp || call.authorized!==true)
         throw Error('账号连接器请求无效');
-      const root=join(this.stateDir,'connectors',sha(call.accountScope));
-      accountGrant={id:call.workspaceId,root,name:'连接器'};
+      const root=join(this.stateDir,plugin?'plugin-maintenance':'connectors',sha(call.accountScope));
+      accountGrant={id:call.workspaceId,root,name:plugin?'插件清理':'连接器'};
     }
     if (call.tool === 'command_log') {
       if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error('命令日志读取请求过多'); }
@@ -415,9 +420,11 @@ export class LocalExecutor {
       if (!call.subtaskSource || request.sha256 !== call.subtaskSource.sha256 || request.bytes !== call.subtaskSource.bytes)
         throw Error('项目校验缺少宿主绑定的原图身份');
       await guard(request.sourcePath); await guard(request.directory);
-      if (request.recognitionInput) await guard(request.recognitionInput);
-      if (request.conversionManifest) await guard(request.conversionManifest);
-      return verifyLocalDelivery(root,request,signal);
+      if(request.callerContract)return verifyCallerDelivery(request.callerContract,call.subtaskSource,request.sourcePath,request.directory,
+        (path,limit)=>readWorkspaceContext(async value=>{
+          signal.throwIfAborted();if(!this.validGrant(grant))throw Error('本机目录授权已撤销');return guard(value);
+        },path,signal,limit));
+      return verifyLocalDigitization(root,request,signal);
     }
     if (call.tool === 'workspace_context') {
       const input = contextRequest.parse(args);
@@ -473,16 +480,29 @@ export class LocalExecutor {
       return this.path(grant, input);
     };
     const versionKey = (path: string) => JSON.stringify([call.taskId, path]);
-    const bytes = async (path: string) => {
+    const bytes = async (path: string, maxBytes = 128 * 1024 * 1024) => {
       const target = await readPath(path);
       const info = await lstat(target);
-      if (!info.isFile() || info.size > 128 * 1024 * 1024) throw Error("只能读取 128 MB 以内的普通文件");
+      if (!info.isFile() || info.size > maxBytes) throw Error(`只能读取 ${maxBytes / 1024 / 1024} MB 以内的普通文件`);
       return readFile(target);
     };
     const guardedRead = async (path: string) => { const result = await bytes(path); this.versions.set(versionKey(path), sha(result)); return result; };
     const snapshots = new LocalSnapshots(this.stateDir);
     const localChanges: NonNullable<ReturnType<typeof fileDifference>>[] = [];
     const relativePath = (path: string) => runtimeRelative(this.stateDir,root,path);
+    if (call.tool === 'view_image') {
+      const tool = imageViewTool(async path => {
+        const target = await readPath(path), buffer = await bytes(target, 20 * 1024 * 1024);
+        this.versions.set(versionKey(target), sha(buffer));
+        return buffer;
+      });
+      if (!Boolean(Check(tool.parameters, args))) throw Error('工具参数不符合 Pi schema');
+      const result = await tool.execute(call.id, args, signal, update as any, {cwd:root} as any);
+      signal.throwIfAborted();
+      if (!this.validGrant(grant)) throw Error('本机目录授权已撤销');
+      result.details.visualSource.path = relativePath(await readPath(args.path));
+      return result;
+    }
     const guardedWrite = async (path: string, content: string | Buffer) => {
       signal.throwIfAborted();
       const target = await this.path(grant, path, true);

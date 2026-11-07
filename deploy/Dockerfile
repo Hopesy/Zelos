@@ -26,8 +26,6 @@ FROM workspace AS server-build
 RUN pnpm --filter @zelos/server build
 FROM server-build AS core-files
 RUN node scripts/package-image.mjs core /out/image
-FROM server-build AS full-files
-RUN node scripts/package-image.mjs full /out/image
 
 FROM docker:29-cli AS docker-cli
 FROM ${NODE_IMAGE} AS search-tools
@@ -70,22 +68,5 @@ LABEL io.zelos.image-profile="core"
 # A single COPY preserves hardlinks between the application and worker closures.
 COPY --from=core-files /out/image/ /
 COPY --from=web-build /build/apps/web/dist /app/web
-
-FROM base AS full
-ARG ZELOS_RUNTIME_IMAGE=zelos-app:0.1.0-full
-ENV ZELOS_IMAGE_PROFILE=full SANDBOX_IMAGE=$ZELOS_RUNTIME_IMAGE
-LABEL io.zelos.image-profile="full"
-USER root
-RUN sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources && apt-get -o Acquire::Retries=3 update && apt-get -o Acquire::Retries=3 install -y --no-install-recommends python3-venv poppler-utils chromium libreoffice-writer libreoffice-calc libreoffice-impress fonts-wqy-zenhei fonts-liberation && rm -rf /var/lib/apt/lists/*
-COPY --from=full-files /out/image/ /
-COPY --from=web-build /build/apps/web/dist /app/web
-COPY scripts/prepare-document-mcp.mjs scripts/prepare-cad-windows.mjs /opt/zelos/
-RUN node /opt/zelos/prepare-document-mcp.mjs /opt/zelos
-COPY skills/terminal-strip/requirements.txt /opt/zelos/document-requirements.txt
-RUN python3 -m venv /opt/zelos/python && /opt/zelos/python/bin/pip install --no-cache-dir --only-binary=:all: -r /opt/zelos/document-requirements.txt
-RUN printf '%s\n' '#!/bin/sh' 'exec /opt/zelos/python/bin/python "$@"' > /usr/local/bin/python && chmod 755 /usr/local/bin/python && ln -s /usr/local/bin/python /usr/local/bin/python3
-COPY apps/server/src/cad-mcp.mjs /opt/zelos/cad-mcp.mjs
-ENV ZELOS_CAD_MCP_BRIDGE=/opt/zelos/cad-mcp.mjs
-USER node
 
 FROM core AS default

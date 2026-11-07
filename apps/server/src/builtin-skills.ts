@@ -6,9 +6,9 @@ import { coreImage } from './image-profile.js';
 
 // Application-owned capabilities, bundled into dist for both Docker and Electron.
 // No account mutation or network installation is involved in selecting a scene.
-export const builtinSkillNames: readonly string[] = coreImage() ? [] : ['terminal-strip', 'digitize-drawing'];
+export const builtinSkillNames: readonly string[] = coreImage() ? [] : ['extract-terminal-strip-drawings', 'digitize-drawing'];
 export const builtinSkillChoices = coreImage() ? [] : [
-  { name: 'terminal-strip', native: true, description: '从 PDF、DWG 图纸中查找端子排，查看局部并识别导出' },
+  { name: 'extract-terminal-strip-drawings', native: true, description: '使用 XDTerminal 同源规则与 RePDF/ReCAD MCP 识别图纸、核验并导出' },
   { name: 'digitize-drawing', native: true, description: '复用 XDTrace 工具将电气图数字化为 DXF 和 MCDESIGN 单 JSON，核对原图与连接' },
 ];
 export async function builtinSkill(name: string) {
@@ -17,6 +17,8 @@ export async function builtinSkill(name: string) {
   if (new URL('.', import.meta.url).pathname.endsWith('/src/')) {
     const root = fileURLToPath(new URL(`../../../skills/${name}/`, import.meta.url));
     const ignored = new Set(['__pycache__', '.venv', '.git', 'bin', 'obj', 'runtime']);
+    const runtimeManifest=await readFile(join(root,'runtime.json'),'utf8').then(JSON.parse).catch((error:any)=>{if(error.code==='ENOENT')return null;throw error;});
+    if(runtimeManifest?.format==='zelos.skill-runtime.v2')ignored.delete('runtime');
     if(name==='digitize-drawing'){ignored.add('scripts');ignored.add('vendor');}
     async function walk(dir: string) {
       for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a,b) => a.name.localeCompare(b.name))) {

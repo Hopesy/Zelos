@@ -5,6 +5,21 @@ import { SqliteCompiler, quote, parseSql, typeOf } from './sqlite-sql.mjs';
 import { canonical, registerFunctions } from './sqlite-functions.mjs';
 const lit=value=>"'"+String(value).replaceAll("'","''")+"'";
 const sequenceKey=(scope,table,column)=>scope+'__'+table+'.'+column;
+// Reviewed additive transition. Unknown schema identities still require an
+// explicit migration; the transaction enclosing initializeScope owns rollback.
+const compatibleMigrations=[{
+  version:1,from:'c28c33128baabc5b212da1fb6d634627fb9dd6038e72a7ff5275a290e23548a6',
+  to:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',
+  tables:['pi_package_cleanup','service_accounts','model_profiles','task_model_bindings','service_resource_profiles','task_resource_bindings','a2a_activity'],
+},{
+  version:1,from:'3a4e257e73379f5923e1e36f34968a0711c52938e2a940bf6ee2893c82f321fa',
+  to:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',
+  tables:['service_accounts','model_profiles','task_model_bindings','service_resource_profiles','task_resource_bindings','a2a_activity'],
+},{
+  version:1,from:'ac5bb5a20cbe2883c134dd84ca56b67748c192ce33eb4b846257de9ef0620a22',
+  to:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',
+  tables:['model_profiles','task_model_bindings','service_resource_profiles','task_resource_bindings','a2a_activity'],
+},{version:1,from:'755036548e82d940c80b8a355cf9fb92e1813934ab4d00bbaeb700f976385414',to:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',tables:['service_resource_profiles','task_resource_bindings','a2a_activity']},{version:1,from:'f54b9e24c0460daa37b4aef06be5652611a36c66dcd2b3ac0dd9773a7eb4741f',to:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',tables:['a2a_activity']}];
 export class SqliteDatabase {
   constructor(file,{readOnly=false}={}) {
     this.file=file;this.db=new DatabaseSync(file,{readOnly,enableForeignKeyConstraints:true,timeout:5000});
@@ -27,9 +42,26 @@ export class SqliteDatabase {
   initializeScope(scope){
     if(!/^(public|cli_[a-f0-9]{32})$/.test(scope))throw Error('Invalid SQLite scope');
     const current=this.db.prepare('SELECT * FROM _zelos_scopes WHERE name=?').get(scope);
-    if(current){if(current.version!==sqliteCatalog.version||current.source_hash!==sqliteCatalog.sourceHash)throw Error('SQLite schema version requires an explicit compatible migration');return;}
+    if(current){
+      if(current.version===sqliteCatalog.version&&current.source_hash===sqliteCatalog.sourceHash)return;
+      const migration=compatibleMigrations.find(item=>item.version===current.version&&item.version===sqliteCatalog.version&&
+        item.from===current.source_hash&&item.to===sqliteCatalog.sourceHash);
+      if(!migration)throw Error('SQLite schema version requires an explicit compatible migration');
+      this.createCatalogTables(scope,migration.tables);
+      this.db.prepare('UPDATE _zelos_scopes SET version=?,source_hash=? WHERE name=?').run(sqliteCatalog.version,sqliteCatalog.sourceHash,scope);
+      return;
+    }
+    this.createCatalogTables(scope,Object.keys(sqliteCatalog.tables));
     const compiler=this.compiler(scope);
-    for(const [name,table] of Object.entries(sqliteCatalog.tables)){
+    this.db.prepare('INSERT INTO _zelos_scopes VALUES(?,?,?)').run(scope,sqliteCatalog.version,sqliteCatalog.sourceHash);
+    // New schemas start after these idempotent historical PostgreSQL transitions.
+    this.db.prepare('INSERT INTO '+quote(compiler.physical('harness_schema'))+'(id,version) VALUES(1,1)').run();
+    this.db.prepare('INSERT INTO '+quote(compiler.physical('schema_migrations'))+'(id) VALUES(?)').run('vision-default-on-v1');
+  }
+  createCatalogTables(scope,names){
+    const compiler=this.compiler(scope);
+    for(const name of names){
+      const table=sqliteCatalog.tables[name];
       const columns=table.columns.map(column=>{
         const type=typeOf(column.type),serial=column.default?.startsWith('nextval('),physical=compiler.physical(name);
         let sql=quote(column.name)+' '+(column.type==='ARRAY'?'TEXT':type==='json'||type==='timestamp'||type==='text'||type==='numeric'?'TEXT':type==='boolean'||/int/.test(column.type)?'BIGINT':'REAL');
@@ -49,15 +81,11 @@ export class SqliteDatabase {
       }
       this.db.exec('CREATE TABLE '+quote(compiler.physical(name))+' ('+columns.join(',')+')');
     }
-    for(const [name,table] of Object.entries(sqliteCatalog.tables))for(const index of table.indexes){
+    for(const name of names)for(const index of sqliteCatalog.tables[name].indexes){
       const [ast]=parseSql(index.definition),ctx=compiler.context();compiler.bind(ctx,name,compiler.tableColumns(name));
       const expressions=ast.expressions.map(x=>compiler.expr(x.expression,ctx).sql+(x.order?' '+x.order:'')).join(',');
       this.db.exec('CREATE '+(ast.unique?'UNIQUE ':'')+'INDEX '+quote(scope+'__'+index.name)+' ON '+quote(compiler.physical(name))+' ('+expressions+')'+(ast.where?' WHERE '+compiler.expr(ast.where,ctx).sql:''));
     }
-    this.db.prepare('INSERT INTO _zelos_scopes VALUES(?,?,?)').run(scope,sqliteCatalog.version,sqliteCatalog.sourceHash);
-    // New schemas start after these idempotent historical PostgreSQL transitions.
-    this.db.prepare('INSERT INTO '+quote(compiler.physical('harness_schema'))+'(id,version) VALUES(1,1)').run();
-    this.db.prepare('INSERT INTO '+quote(compiler.physical('schema_migrations'))+'(id) VALUES(?)').run('vision-default-on-v1');
   }
   async execDirect(sql){
     if(createHash('sha256').update(sql.replaceAll('\r\n','\n')).digest('hex')===sqliteCatalog.sourceHash){this.initializeScope(this.scope);return [];}

@@ -20,6 +20,8 @@ import type { ModelPricing } from './model-pricing.js';
 import { Config } from "./config.js";
 import { Database } from "./database.js";
 import { ModelAccounts, type ModelCredentialStore } from './model-accounts.js';
+import { ModelProfiles, type ModelSnapshot } from './model-profiles.js';
+import { subtaskModelSchema, type SubtaskModelDefault } from './subtask-model.js';
 import { defaultModelOptions, resolveModelOptions, type ModelOptions } from "./agent-policy.js";
 import {
   modelHeaders,
@@ -35,6 +37,8 @@ export const modelProviders = [
 ] as const;
 export type ModelProvider = (typeof modelProviders)[number];
 export interface ModelConfig {
+  binding?:ModelSnapshot;
+  subtaskDefault?:SubtaskModelDefault|null;
   selectedProvider?:string;
   runtimeBase?:ModelConfig;
   provider: ModelProvider;
@@ -54,6 +58,7 @@ export interface ModelConfig {
 }
 @Injectable()
 export class ModelsService {
+  readonly profiles:ModelProfiles;
   private changes = new Set<(owner: string) => void>();
   onChanged(listener: (owner: string) => void) { this.changes.add(listener); return () => this.changes.delete(listener); }
   private testing = new Set<string>();
@@ -63,7 +68,7 @@ export class ModelsService {
     @Inject(Database) private db: Database,
     @Inject(Config) private config: Config,
     @Inject(ModelAccounts) private accounts: ModelAccounts = new ModelAccounts(db, config),
-  ) { this.unwatchAccounts=accounts.onChanged(owner => { for (const listener of this.changes) listener(owner); }); }
+  ) { this.profiles=new ModelProfiles(db,config);this.unwatchAccounts=accounts.onChanged(owner => { for (const listener of this.changes) listener(owner); }); }
   onModuleDestroy() { this.unwatchAccounts(); }
   private async capabilities(user:string,value:ModelConfig){return resolveModelCapabilities(value,value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined);}
   private fileHome(user: string): string | undefined {
@@ -79,13 +84,14 @@ export class ModelsService {
     if(model.model&&(model.apiKey||model.accountProvider))configurationFile.write(home,{model,subtaskModel:settings?.settings?.subtaskModel||null},{source:'service',ownerId:user,secret:this.fileSecret()});
   }
   async resolve(user: string, databaseOnly = false): Promise<ModelConfig> {
+    let subtaskDefault:SubtaskModelDefault|null|undefined;
     let row = await this.db.one("SELECT * FROM models WHERE user_id=$1", [
       user,
     ]);
     const home=this.fileHome(user);
     if(home&&!databaseOnly&&existsSync(resolve(home,'models.json'))){
       const saved=configurationFile.read(home,{secret:this.fileSecret()});
-      if(saved){const model=saved.model;row={...row,provider:model.provider,model:model.model,base_url:model.baseUrl,model_ids:model.modelIds,
+      if(saved){const child=subtaskModelSchema.safeParse(saved.subtaskModel);subtaskDefault=child.success?child.data:null;const model=saved.model;row={...row,provider:model.provider,model:model.model,base_url:model.baseUrl,model_ids:model.modelIds,
         api_key:model.apiKey?this.config.encrypt(model.apiKey):'',request_headers:Object.keys(model.headers||{}).length?this.config.encrypt(JSON.stringify(model.headers)):'',
         options:model.options,account_provider:model.accountProvider||null};}
     }
@@ -127,10 +133,10 @@ export class ModelsService {
           credentials, runtimeSecrets,
         }),modelCatalogPath:storage.userPath(this.config.dataDir,user,'model-accounts','catalog.json')};
     if (!config.accountProvider && row?.specifications?.connection === modelConnectionKey(config)) config.modelSpecifications = row.specifications.models;
-    return this.capabilities(user,config);
+    return this.capabilities(user,{...config,subtaskDefault});
   }
   async public(user: string) {
-    const { apiKey, headers, credentials, runtimeSecrets, modelCatalogPath, modelSpecifications, ...model } = await this.resolve(user);
+    const { apiKey, headers, credentials, runtimeSecrets, modelCatalogPath, modelSpecifications, subtaskDefault, ...model } = await this.resolve(user);
     return {
       ...model,
       configured: Boolean((model.accountProvider ? model.credentialVersion : apiKey) && model.model),
@@ -164,8 +170,25 @@ export class ModelsService {
     if(row.provider!==value.provider||row.base_url.replace(/\/+$/,'')!==value.baseUrl.replace(/\/+$/,''))throw new ConflictException('连接配置已变化，请刷新后查看密钥');
     return {apiKey:this.config.decrypt(row.api_key)};
   }
-  async require(user: string, selectedModel?: string | null, thinkingLevel?: ModelOptions['thinkingLevel'] | null,provider?:string|null,taskId?:string) {
-    const config = await this.resolve(user);
+  async captureProfile(user:string,name:string,expectedRevision:number) {
+    const settings=await this.db.one('SELECT settings FROM users WHERE id=$1',[user]),child=subtaskModelSchema.safeParse(settings?.settings?.subtaskModel);
+    const model=await this.resolve(user);
+    return this.profiles.capture(user,name,expectedRevision,model,model.subtaskDefault!==undefined?model.subtaskDefault:child.success?child.data:null);
+  }
+  private async fromSnapshot(user:string,snapshot:ModelSnapshot):Promise<ModelConfig> {
+    const runtimeSecrets:string[]=[],credentials=this.accounts.credentials(user,runtimeSecrets),saved=snapshot.model;
+    const credential=saved.accountProvider?await credentials!.read(saved.accountProvider):undefined;
+    const credentialVersion=credential?(await this.db.one('SELECT revision FROM model_credentials WHERE owner_id=$1 AND provider=$2',[user,saved.accountProvider]))?.revision:0;
+    return this.capabilities(user,{...saved,binding:snapshot,credentials,runtimeSecrets,credentialVersion,
+      modelCatalogPath:storage.userPath(this.config.dataDir,user,'model-accounts','catalog.json')});
+  }
+  async resolveTask(user:string,taskId:string):Promise<ModelConfig> {
+    const snapshot=await this.profiles.task(user,taskId);
+    return snapshot?this.fromSnapshot(user,snapshot):this.resolve(user);
+  }
+  async require(user: string, selectedModel?: string | null, thinkingLevel?: ModelOptions['thinkingLevel'] | null,provider?:string|null,taskId?:string,profileName?:string|null) {
+    const snapshot=taskId?await this.profiles.task(user,taskId):profileName===undefined?undefined:await this.profiles.select(user,profileName||undefined);
+    const config = snapshot?await this.fromSnapshot(user,snapshot):await this.resolve(user);
     if(provider&&provider!==(config.accountProvider||'zelos')){
       const task=taskId&&await this.db.one('SELECT model_catalog FROM tasks WHERE id=$1 AND owner_id=$2',[taskId,user]);
       const candidate=task?.model_catalog?.models?.find((model:any)=>model.id===selectedModel&&model.provider===provider&&model.available);

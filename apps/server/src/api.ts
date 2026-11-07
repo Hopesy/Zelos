@@ -251,6 +251,14 @@ export class ApiController {
   @Get("models") model(@Req() req: Request) {
     return this.models.public(req.user.id);
   }
+  @Get('model-profiles') modelProfiles(@Req() req:Request) { return this.models.profiles.list(req.user.id); }
+  @Post('model-profiles') captureModelProfile(@Req() req:Request,@Body() body:unknown) {
+    const value=parse(z.object({name:z.string().min(1).max(64),expectedRevision:z.number().int().min(0).max(2147483646)}).strict(),body);
+    return this.models.captureProfile(req.user.id,value.name,value.expectedRevision);
+  }
+  @Patch('model-profiles/default') defaultModelProfile(@Req() req:Request,@Body() body:unknown) {
+    return this.models.profiles.setDefault(req.user.id,parse(z.object({name:z.string().min(1).max(64).nullable()}).strict(),body).name);
+  }
   @Post('models/key/reveal')
   @Header('Cache-Control','no-store')
   revealModelKey(@Req() req:Request,@Body() body:unknown){

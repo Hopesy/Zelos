@@ -46,7 +46,7 @@ export function resourceEnabled(path: string, values: string[], base: string, au
  * Virtual resource paths recheck the supplied directory authorization. */
 export async function resourceSettings(options: { guard: Guard; authorize: Guard; cwd: string; projectPrefixes?:string[];userHome?: string; userAgentsHome: string; diagnostics: Diagnostic[]; signal?: AbortSignal; explicitSkills?: string[] }) {
   const { signal, diagnostics } = options;
-  const report = (path: string, message: string) => { if (diagnostics.length < 40) diagnostics.push({ path: path.slice(0, 240), message }); };
+  const report = (path: string, message: string, severity?: 'warning'|'error') => { if (diagnostics.length < 40) diagnostics.push({ path: path.slice(0, 240), message:message.slice(0,300),...(severity?{severity}:{}) }); };
   const versions: { path: SettingsPath; hash: string }[] = [];
   const settings = async (path: SettingsPath): Promise<Settings> => {
     try {
@@ -65,10 +65,13 @@ export async function resourceSettings(options: { guard: Guard; authorize: Guard
           }
           if(key==='hooks')for(const [event,groups] of Object.entries(hooksSchema.parse(document.hooks))){
             if(!groups)continue;
+            if(event==='Elicitation'&&groups.some(group=>group.hooks.length))report(path,'Elicitation 配置已保留；当前 Pi MCP 客户端未声明 elicitation 能力，此事件处于待接入状态。','warning');
+            if(event==='Notification'&&groups.some(group=>group.hooks.length))report(path,'Notification 当前在主任务本轮完成时发送 idle_prompt；其他通知类型随对应宿主事件接入。','warning');
             for(const group of groups){if(group.matcher&&group.matcher!=='*')new RegExp(group.matcher);
               for(const hook of group.hooks)execution.hooks.push({...hook,event:event as any,matcher:group.matcher,source:path});}
           }
-        }catch{execution.invalid=true;report(path,`${key} 配置无效或包含不支持的字段；本轮执行将停止，请修正后刷新。不会忽略该配置继续运行`);}
+        }catch(error){execution.invalid=true;const details=error instanceof z.ZodError?error.issues.slice(0,6).map(issue=>`${[key,...issue.path].join('.')}: ${issue.code}${issue.code==='unrecognized_keys'?` (${issue.keys.join(', ')})`:''}`).join('；'):key;
+          report(path,`配置校验失败（${details}）；请修正后刷新资源。`);}
       }
       // Unrelated desktop/server preferences neither travel to the model nor
       // invalidate resource snapshots. The settings file is never rewritten.

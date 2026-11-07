@@ -4,6 +4,9 @@ import {mkdtemp,writeFile,readFile,rm,mkdir,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import filesystem from 'node:fs/promises';
+import {syncBuiltinESMExports} from 'node:module';
+import {setTimeout as delay} from 'node:timers/promises';
 import JSZip from 'jszip';
 import {prepareNativeRuntime} from '../src/native-runtime.mjs';
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -39,4 +42,42 @@ test('private runtime cache repairs removed or modified files and follows source
   const second=await prepareNativeRuntime(value.runtime,value.cache);
   assert.notEqual(second,first);
   assert.equal(await readFile(join(second,'entry.mjs'),'utf8'),'new entry');
+});
+
+function lockedPublication(t,action){
+  const original=filesystem.rename;
+  const mock=t.mock.method(filesystem,'rename',async(from,to)=>{
+    if(String(from).endsWith('.partial'))await action(from,to);
+    return original(from,to);
+  });
+  syncBuiltinESMExports();t.after(()=>{mock.mock.restore();syncBuiltinESMExports();});
+}
+test('Windows transient publish locks keep verified staging bytes and share the completed runtime', {skip:process.platform!=='win32'},async t=>{
+  const value=await fixture(t);let attempts=0;
+  lockedPublication(t,async(from)=>{
+    assert.deepEqual(await readFile(join(from,'engine/worker.txt')),value.body);
+    if(++attempts<3)throw Object.assign(Error('temporary native scanner lock'),{code:attempts===1?'EPERM':'EBUSY'});
+  });
+  const [first,second]=await Promise.all([prepareNativeRuntime(value.runtime,value.cache),prepareNativeRuntime(value.runtime,value.cache)]);
+  assert.equal(first,second);assert.equal(attempts,3);assert.deepEqual(await readFile(join(first,'engine/worker.txt')),value.body);
+  assert.deepEqual(await readdir(value.cache),[first.split(/[\\/]/).at(-1)]);
+});
+test('Windows persistent publish locks stop after bounded retries and reclaim partial runtime', {skip:process.platform!=='win32'},async t=>{
+  const value=await fixture(t);let attempts=0;
+  lockedPublication(t,async()=>{attempts++;throw Object.assign(Error('held lock'),{code:'EACCES'});});
+  await assert.rejects(prepareNativeRuntime(value.runtime,value.cache),{code:'EACCES'});
+  assert.equal(attempts,21);assert.deepEqual(await readdir(value.cache),[]);
+});
+test('Windows publish cancellation reclaims staging', {skip:process.platform!=='win32'},async t=>{
+  const value=await fixture(t),controller=new AbortController();let attempts=0;
+  lockedPublication(t,async()=>{attempts++;setTimeout(()=>controller.abort(),10);throw Object.assign(Error('held lock'),{code:'EPERM'});});
+  await assert.rejects(prepareNativeRuntime(value.runtime,value.cache,controller.signal),/abort/i);
+  for(let i=0;i<100&&(await readdir(value.cache)).length;i++)await delay(10);
+  assert.equal(attempts,1);assert.deepEqual(await readdir(value.cache),[]);
+});
+test('unrelated publication IO errors fail promptly and reclaim staging',async t=>{
+  const value=await fixture(t);let attempts=0;
+  lockedPublication(t,async()=>{attempts++;throw Object.assign(Error('disk full'),{code:'ENOSPC'});});
+  await assert.rejects(prepareNativeRuntime(value.runtime,value.cache),{code:'ENOSPC'});
+  assert.equal(attempts,1);assert.deepEqual(await readdir(value.cache),[]);
 });

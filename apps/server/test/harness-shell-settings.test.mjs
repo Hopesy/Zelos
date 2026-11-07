@@ -25,8 +25,9 @@ test('local shell settings use the selected executable and prefix, and participa
 test('cloud shell prefix and executable stay inside the workspace runner and output remains streamed',{timeout:20000},async()=>{
  const root=await mkdtemp(join(tmpdir(),'zelos-shell-settings-'));let actual;
  try{
-  const logs={capture:async(_task,_run,_id,_secrets,fn)=>fn(async()=>{})},workspaces={run:async(_task,config,_signal,_update,onOutput)=>{actual=config;await onOutput({channel:'stdout',data:Buffer.from('CLOUD_PREFIX').toString('base64')});return {result:{exitCode:0}};}};
+  const logs={capture:async(_task,_run,_id,_secrets,fn)=>fn(async()=>{})},workspaces={shellWorkingDirectory:()=>'/work',run:async(_task,config,_signal,_update,onOutput)=>{actual=config;await onOutput({channel:'stdout',data:Buffer.from('CLOUD_PREFIX').toString('base64')});return {result:{exitCode:0}};}};
   const tool=cloudShellTool({id:'task'},'run',root,logs,workspaces,[],runtimeShell({shellPath:'/bin/sh',shellCommandPrefix:'export PREFIX=CLOUD_PREFIX'}));
+  assert.ok(tool.description.includes('workspace "/work"'));
   const result=await tool.execute('call',{command:'printf "%s" "$PREFIX"'},new AbortController().signal,()=>{},{});
   assert.equal(actual.shellPath,'/bin/sh');assert.equal(actual.code,'export PREFIX=CLOUD_PREFIX\nprintf "%s" "$PREFIX"');assert.equal(actual.nativeBash,true);assert.match(JSON.stringify(result.content),/CLOUD_PREFIX/);
  }finally{await rm(root,{recursive:true,force:true,maxRetries:3,retryDelay:100});}

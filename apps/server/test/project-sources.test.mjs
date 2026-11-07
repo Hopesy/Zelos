@@ -36,6 +36,11 @@ test('project originals: byte identity, complete attachments, single assignment 
   await assert.rejects(dispatch({inputFiles:['reference.txt'],sourceId:original.sourceId}),/完整原件/);
   await assert.rejects(dispatch({inputFiles:['original.pdf','other.pdf'],sourceId:original.sourceId}),/一份原图/);
   await assert.rejects(dispatch({inputFiles:['original.pdf','unregistered-notes.txt'],sourceId:original.sourceId}),/全部登记/);
+  await assert.rejects(dispatch({inputFiles:['original.pdf','skill-copy/SKILL.md'],sourceId:original.sourceId}),error=>{
+    assert.match(error.message,/skill-copy\/SKILL.md/);assert.match(error.message,/inputFileIds/);return true;
+  });
+  await assert.rejects(dispatch({inputFiles:['original.pdf'],sourceId:original.sourceId,readOnly:true}),/交付.*readOnly/);
+  assert.equal((await db.one('SELECT count(*) AS n FROM tasks WHERE parent_task_id=$1',[parent.id])).n,0,'rejected read-only delivery leaves source unclaimed');
   const spec={inputFiles:['original.pdf','reference.txt'],sourceId:original.sourceId},callId=randomUUID();
   const [child]=await dispatch(spec,callId);
   assert.equal((await dispatch(spec,callId))[0].id,child.id,'same tool call remains idempotent');
@@ -117,7 +122,8 @@ test('project originals: byte identity, complete attachments, single assignment 
   assert.equal(discovered.sources.length,2);assert.equal(discovered.inputDirectory,'inputs');
   assert.equal(discovered.sources.find(source=>source.disposition==='process').references.length,2,'enumerated aliases retain explicit classification');
   assert.equal(discovered.sources.find(source=>source.disposition==='pending').references[0].path,'inputs/nested/unknown.dat','unknown extensions stay visible');
-  await tasks.delegate(scan,randomUUID(),{mode:'parallel',background:true,tasks:[{title:'Whole original',prompt:'All pages',workspace:'isolated',sourceId:discovered.sources.find(source=>source.disposition==='process').sourceId,inputFiles:['inputs/one.pdf']}]},signal);
+  const [analysisChild]=await tasks.delegate(scan,randomUUID(),{mode:'parallel',background:true,tasks:[{title:'Whole original',prompt:'Analyze all pages',workspace:'isolated',readOnly:true,sourceId:discovered.sources.find(source=>source.disposition==='process').sourceId,inputFiles:['inputs/one.pdf']}]},signal);
+  assert.equal((await db.one('SELECT permission_mode FROM tasks WHERE id=$1',[analysisChild.id])).permission_mode,'plan','generic read-only analysis remains available');
   await writeFile(join(scanRoot,'inputs','late.pdf'),'new original');
   await assert.rejects(registry.register(scan,{inputDirectory:'inputs',sources:[{path:'inputs/one.pdf',disposition:'process'}]},signal),/更换原图清单/);
 });

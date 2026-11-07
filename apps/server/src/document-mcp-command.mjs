@@ -1,43 +1,45 @@
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
-import { existsSync } from 'node:fs';
+import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { documentServicePackages } from './document-service-packages.mjs';
 
-const require = createRequire(import.meta.url);
 export const documentMcpCommand = 'zelos-document-mcp';
-export function cadNativeDirectory(packageFile){
-  const platforms = { 'win32-x64': 'x86_64-pc-windows-gnu', 'linux-x64': 'x86_64-unknown-linux-gnu', 'linux-arm64': 'aarch64-unknown-linux-gnu', 'darwin-arm64': 'aarch64-apple-darwin' };
-  const platform = platforms[`${process.platform}-${process.arch}`];
-  if (!platform) throw Error('当前平台暂不支持 CAD 连接器');
-  return join(dirname(packageFile),'.native',require(packageFile).version,platform);
-}
-export function resolveDocumentMcp(connection, cwd, runtime) {
-  if (connection.command !== documentMcpCommand) return connection;
-  if (process.env.ZELOS_IMAGE_PROFILE === 'core') throw Error('内置 PDF/CAD 连接器需要 full 执行镜像；核心环境请配置项目 MCP 或外部服务。');
-  const kind = connection.args?.[0], root = resolve(cwd);
-  if (connection.args?.length !== 1 || !['pdf', 'cad'].includes(kind)) throw Error('无效的文档连接器参数');
-  const windows = process.platform === 'win32';
-  const env = { ...connection.env };
-  let command, args;
-  if (kind === 'pdf') {
-    const platforms = { 'win32-x64': 'win32-x64-msvc', 'linux-x64': 'linux-x64-gnu', 'linux-arm64': 'linux-arm64-gnu', 'darwin-x64': 'darwin-x64', 'darwin-arm64': 'darwin-arm64' };
-    const platform = platforms[`${process.platform}-${process.arch}`];
-    if (!platform) throw Error('当前平台暂不支持 PDF 连接器');
-    const runtimeRequire=runtime?createRequire(join(runtime,'package.json')):require;
-    const pdfRequire = createRequire(runtimeRequire.resolve('@sylphx/anymd/package.json'));
-    command = pdfRequire.resolve(`@sylphx/anymd-${platform}/anymd${windows ? '.exe' : ''}`);
-    args = [`--allow-dir=${root}`];
-  } else {
-    // Keep native binaries near the capability root: the bundled Python DLL
-    // loader in DWG MCP still observes Windows MAX_PATH in deep hash caches.
-    const directory=runtime?join(runtime,'cad'):cadNativeDirectory(require.resolve('@dmytro-prototypes/dwg-mcp-server/package.json'));
-    command = join(directory, `dwg-mcp-server${windows ? '.exe' : ''}`);
-    if (!existsSync(command)) throw Error('CAD 连接器运行文件未准备好，请更新执行环境');
-    if (windows) {
-      const worker = join(dirname(command), 'dwg-worker-utf8.exe');
-      if (!existsSync(worker)) throw Error('CAD 连接器中文路径支持尚未准备好，请更新执行环境');
-      env.DWG_WORKER_BIN = worker;
+/** Resolve the published bin from its manifest, respecting package exports. */
+export function documentServiceCommand(kind, runtime) {
+  const spec = documentServicePackages[kind];
+  if (!spec) throw Error('无效的文档连接器参数');
+  const require = createRequire(runtime ? join(runtime, 'package.json') : import.meta.url);
+  let directory = dirname(require.resolve(spec.name + '/mcp'));
+  while (true) {
+    let manifest;
+    try { manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    if (manifest?.name === spec.name) {
+      if (manifest.version !== spec.version) throw Error(`${spec.name} 版本与资源目录不一致，请更新资源包`);
+      const bin = manifest.bin?.[spec.name];
+      if (typeof bin !== 'string') throw Error(`${spec.name} 缺少命令入口`);
+      const command = resolve(directory, bin), local = relative(directory, command);
+      if (local.startsWith('..') || isAbsolute(local)) throw Error('文档服务命令超出包目录');
+      return command;
     }
-    args = ['--allowed-root', root];
+    if (dirname(directory) === directory) throw Error('文档服务包清单缺失');
+    directory = dirname(directory);
   }
-  return { ...connection, command, args, cwd: root, env };
+}
+
+// The virtual host command scopes filesystem access; Pi owns the MCP session.
+export function resolveDocumentMcp(connection, cwd, runtime, stateDirectory) {
+  if (connection.command !== documentMcpCommand) return connection;
+  const kind = connection.args?.[0], spec = documentServicePackages[kind];
+  if (connection.args?.length !== 1 || !spec) throw Error('无效的文档连接器参数');
+  const root = resolve(cwd), state = resolve(stateDirectory || join(root, '.zelos', 'document-services'));
+  // Windows capability archives carry the complete interpreter closure. The
+  // public CLI checks it; explicit per-connection Python remains authoritative.
+  const python = kind === 'cad' && runtime && process.platform === 'win32'
+    ? connection.env?.RECAD_PYTHON || join(runtime, 'python', 'python.exe') : undefined;
+  return { ...connection, command: process.execPath, cwd: root,
+    args: [documentServiceCommand(kind, runtime), 'mcp', '--transport', 'stdio', '--backend', 'local',
+      '--input-root', root, '--output-root', join(root, 'output', spec.name), '--data-dir', join(state, spec.name),
+      ...(python ? ['--python', python] : [])],
+    env: { ...connection.env },
+  };
 }

@@ -45,11 +45,11 @@ test('independent broker: real Docker execution with no Docker access in the cli
       });
       assert.equal(code, 404);
     });
-    await t.test('Python, Unicode inputs, live output and artifact bytes are preserved', async () => {
+    await t.test('Node, Unicode inputs, live output and artifact bytes are preserved', async () => {
       const content = '图纸识别：端子排 42\n'.repeat(4000), progress = [];
-      const result = await sandbox.run({ kind: 'code', language: 'python',
+      const result = await sandbox.run({ kind: 'code', language: 'javascript',
         files: [{ name: 'input/图纸.txt', data: Buffer.from(content).toString('base64') }],
-        code: "import os,time\nassert os.getuid()==1000\nassert not os.path.exists('/var/run/docker.sock')\nassert not os.listdir('/app/data')\nassert 'DATABASE_URL' not in os.environ\nassert 'AGENT_API_KEY' not in os.environ\nprint('checkpoint',flush=True)\ntime.sleep(0.5)\nopen('/work/成果.txt','wb').write(open('/work/input/图纸.txt','rb').read())\nprint('done',flush=True)" }, undefined, p => progress.push(p));
+        code: "const fs=require('fs'),assert=require('assert/strict');assert.equal(process.getuid(),1000);assert.equal(fs.existsSync('/var/run/docker.sock'),false);assert.deepEqual(fs.readdirSync('/app/data'),[]);assert.equal(process.env.DATABASE_URL,undefined);assert.equal(process.env.AGENT_API_KEY,undefined);console.log('checkpoint');setTimeout(()=>{fs.copyFileSync('/work/input/图纸.txt','/work/成果.txt');console.log('done');},500)" }, undefined, p => progress.push(p));
       assert.equal(result.result.exitCode, 0);
       assert.ok(progress.some(p => p.stdout.includes('checkpoint') && !p.stdout.includes('done')));
       assert.equal(Buffer.from(result.files.find(f => f.name === '成果.txt').data, 'base64').toString(), content);
@@ -59,13 +59,13 @@ test('independent broker: real Docker execution with no Docker access in the cli
       await assert.rejects(sandbox.run({ kind: 'code', code: 'print(1)', persistent: true }), /不支持/);
       assert.equal(await list(), '');
     });
-    await t.test('Office conversion retains the existing file exchange format', async () => {
+    await t.test('Caller-provided Office runtime retains the file exchange format', {skip:process.env.ZELOS_TEST_TOOL_RUNTIME!=='1'}, async () => {
       const bytes = await new OfficeService().generate('docx', { path: 'document.docx', title: 'Broker conversion', sections: [{ paragraphs: ['Transient isolation conversion test'] }] });
       const output = await sandbox.run({ kind: 'convert', path: 'input/document.docx', format: 'pdf', files: [{ name: 'input/document.docx', data: bytes.toString('base64') }] });
       assert.equal(output.result.exitCode, 0);
       assert.equal(Buffer.from(output.files.find(f => f.name.endsWith('.pdf')).data, 'base64').subarray(0, 5).toString(), '%PDF-');
     });
-    await t.test('browser fetch still flows through application authorization', async () => {
+    await t.test('Caller-provided browser runtime uses application authorization', {skip:process.env.ZELOS_TEST_TOOL_RUNTIME!=='1'}, async () => {
       process.env.NODE_ENV = 'test'; process.env.ZELOS_TEST_ALLOW_LOOPBACK = 'true';
       const page = createServer((_req, res) => { res.setHeader('content-type', 'text/html'); res.end('<title>Broker browser</title><h1>Drawing review</h1>'); });
       await new Promise(done => page.listen(0, '127.0.0.1', done));
@@ -78,7 +78,7 @@ test('independent broker: real Docker execution with no Docker access in the cli
     await t.test('cancellation waits for actual removal and releases capacity', async () => {
       const controller = new AbortController(); let started;
       const running = new Promise(done => { started = done; });
-      const work = sandbox.run({ kind: 'code', language: 'python', code: "import time\nprint('ready',flush=True)\ntime.sleep(120)" }, controller.signal, p => { if (p.stdout.includes('ready')) started(); });
+      const work = sandbox.run({ kind: 'code', language: 'javascript', code: "console.log('ready');setTimeout(()=>{},120000)" }, controller.signal, p => { if (p.stdout.includes('ready')) started(); });
       const rejection = assert.rejects(work, /取消/);
       await Promise.race([running, delay(20000).then(() => { throw Error('No live output'); })]);
       assert.notEqual(await list(), ''); controller.abort(); await rejection; assert.equal(await list(), '');
@@ -91,25 +91,25 @@ test('independent broker: real Docker execution with no Docker access in the cli
           const run = new SandboxBrokerClient(socket, token).spawn(); held.push(run);
           run.on('error', () => {}); run.stdin.on('error', () => {}); run.stderr.resume();
           const ready = once(run.stdout, 'data');
-          run.stdin.write(JSON.stringify({ kind: 'code', language: 'python', code: "import time\nprint('slot',flush=True)\ntime.sleep(120)" }) + '\n');
+          run.stdin.write(JSON.stringify({ kind: 'code', language: 'javascript', code: "console.log('slot');setTimeout(()=>{},120000)" }) + '\n');
           await ready; run.stdout.resume();
         }
-        await assert.rejects(sandbox.run({ kind: 'code', language: 'python', code: 'print(42)' }), /正忙/);
+        await assert.rejects(sandbox.run({ kind: 'code', language: 'javascript', code: 'console.log(42)' }), /正忙/);
       } finally { await Promise.all(held.map(run => run.dispose())); }
       assert.equal(await list(), '');
     });
     await t.test('explicit tool deadlines still cancel remote work without replay', async () => {
-      await assert.rejects(sandbox.run({ kind: 'code', language: 'python', code: 'import time; time.sleep(120)', timeoutSeconds: 0.3 }), /超过指定/);
+      await assert.rejects(sandbox.run({ kind: 'code', language: 'javascript', code: 'setTimeout(()=>{},120000)', timeoutSeconds: 0.3 }), /超过指定/);
       assert.equal(await list(), '');
     });
     await t.test('transport disconnect and immediate cancellation also reclaim containers', async () => {
       const client = new SandboxBrokerClient(socket, token), run = client.spawn();
       run.on('error', () => {}); run.stdin.on('error', () => {}); run.stdout.resume(); run.stderr.resume();
-      run.stdin.write(JSON.stringify({ kind: 'code', language: 'python', code: 'import time; time.sleep(120)' }) + '\n');
+      run.stdin.write(JSON.stringify({ kind: 'code', language: 'javascript', code: 'setTimeout(()=>{},120000)' }) + '\n');
       await run.dispose(); assert.equal(await list(), '');
       await new Promise((done, reject) => {
         const req = request(client.options('POST', '/v1/run'), res => { res.on('error', () => {}); res.once('data', () => { req.destroy(); done(); }); });
-        req.on('error', () => {}); req.write(JSON.stringify({ kind: 'code', language: 'python', code: "import time\nprint('disconnect',flush=True)\ntime.sleep(120)" }) + '\n');
+        req.on('error', () => {}); req.write(JSON.stringify({ kind: 'code', language: 'javascript', code: "console.log('disconnect');setTimeout(()=>{},120000)" }) + '\n');
         const timer = setTimeout(() => { req.destroy(); reject(Error('Disconnect fixture stalled')); }, 20000); timer.unref(); req.on('close', () => clearTimeout(timer));
       });
       const deadline = Date.now() + 15000; while (await list()) { if (Date.now() > deadline) throw Error('Orphan container after disconnect'); await delay(50); }
@@ -118,7 +118,7 @@ test('independent broker: real Docker execution with no Docker access in the cli
       await sandbox.onApplicationShutdown();
       const exited = once(child, 'exit'); child.send('close'); await exited;
       assert.equal((await sandbox.status()).reason, 'broker-unavailable');
-      await assert.rejects(sandbox.run({ kind: 'code', language: 'python', code: 'print(42)' }), /独立执行服务/);
+      await assert.rejects(sandbox.run({ kind: 'code', language: 'javascript', code: 'console.log(42)' }), /独立执行服务/);
     });
     await t.test('an offline opt-in broker does not disable persistent workspaces', async () => {
       if (previous.DOCKER_HOST === undefined) delete process.env.DOCKER_HOST; else process.env.DOCKER_HOST = previous.DOCKER_HOST;

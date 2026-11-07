@@ -166,6 +166,8 @@ def verify_project_delivery(root: Path, request: dict) -> dict:
     report['errors'] = list(dict.fromkeys(errors))
     report['warnings'] = list(dict.fromkeys(report['warnings']))
     report.update(schema_version='zelos.drawing-delivery.v1', source_id='sha256:' + request['sha256'],
+                  declaredModels=[{key: model[key] for key in ('provider', 'name', 'role')}
+                                  for model in result.get('provenance', {}).get('models', [])],
                   scope=scope, files=sorted(files.values(), key=lambda item: item['path']),
                   delivery_valid=not errors, recognition_accuracy_verified=False)
     return report

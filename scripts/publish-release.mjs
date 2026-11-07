@@ -46,7 +46,7 @@ for (const image of new Set([manifest.images.app, manifest.images.runtime])) {
   await exec('docker', ['buildx', 'imagetools', 'create', '--tag', `${repository}:${manifest.version}`, image]);
 }
 if (!draft) {
-  const notes = `Zelos ${manifest.version}\n\n- One Linux amd64 image serves application and execution roles; its digest is pinned in release-manifest.json.\n- CAD, PDF, Office, browser and file search checks passed before publication.\n- Windows x64 installer includes Node, PDF/CAD connectors and the CAD converter; the installed files and application passed verification.\n- Deployment instructions: docs/operations.md in zelos-deploy.zip.\n- Windows installer signature: ${desktop.installer.signature.status}. Automatic desktop upgrades are not enabled.\n`;
+  const notes = `Zelos ${manifest.version}\n\n- One Linux amd64 image serves application and execution roles; its digest is pinned in release-manifest.json.\n- CAD, PDF, Office, browser and file search checks passed before publication.\n- Windows x64 installer includes Node, PDF/CAD connectors and the CAD converter; the installed files and application passed verification.\n- Deployment instructions: docs/design/operations.md in zelos-deploy.zip.\n- Windows installer signature: ${desktop.installer.signature.status}. Automatic desktop upgrades are not enabled.\n`;
   await writeFile('release/notes.txt', notes);
   await exec('gh', ['release', 'create', tag, '--verify-tag', '--draft', '--title', `Zelos ${manifest.version}`, '--notes-file', 'release/notes.txt',
     ...(manifest.version.includes('-') ? ['--prerelease'] : [])]);

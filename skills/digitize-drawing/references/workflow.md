@@ -1,6 +1,6 @@
 # 执行与交付
 
-全部操作通过 `run_skill`，统一传 `skill="digitize-drawing"`，下文列出 command 和 args。专用程序、Recad、Python/Node 依赖、符号库与字体由本技能运行包提供。主任务先运行 doctor，再派发子任务。算法版本与资源哈希固定在运行包索引中，随发布交付。
+全部固定业务操作通过 `run_skill`，统一传 `skill="digitize-drawing"`，下文列出 command 和 args。运行包固定 XDTrace 算法、业务 Python 依赖、符号库及 `zelos-recad/zelos-repdf` 包版本。CAD 解析、打印与回读调用 ReCAD 公开 worker；PDF 页数、转图和独立重验调用 RePDF 公开 worker，与 MCP/HTTP 共用专业引擎。字体由固定 ReCAD 包提供。主任务先运行 doctor，确认两引擎的实际就绪结果，再派发子任务。算法版本与资源哈希固定在运行包索引中，随独立能力包交付。
 
 ## 预检与准备
 

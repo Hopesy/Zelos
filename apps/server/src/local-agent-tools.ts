@@ -11,9 +11,12 @@ import { localPreviewTools } from "./local-preview-tools.js";
 import type { CommandLogs } from './command-logs.js';
 import type {RuntimeShell} from './execution-identity.js';
 import {browserToolDefinition} from './browser-tools.js';
+import {imageViewDefinition} from './image-view-tool.js';
 
 export function localAgentTools(devices: DeviceExecution, files: FilesService, task: any, platform: string, runId: string, emit: (type: string, data: any) => Promise<void>, halt: (reason: string) => void, vision: boolean | (()=>boolean) = false, logging?: { logs: CommandLogs; secrets: string[] },shell?:RuntimeShell,browser=false): ToolDefinition<any, any>[] {
+  const visionEnabled = () => typeof vision === 'function' ? vision() : vision;
   const definitions: ToolDefinition<any, any>[] = [createReadToolDefinition("."), createWriteToolDefinition("."), createEditToolDefinition("."), createBashToolDefinition("."), createGrepToolDefinition("."), createFindToolDefinition("."), createLsToolDefinition("."), ...(platform === "win32" ? [createPowerShellToolDefinition(".")] : []),
+    ...(visionEnabled() ? [{...imageViewDefinition,execute:async()=>{throw Error('图片通过本机执行器读取');}}] : []),
     ...(executionOnly() ? [] : [...localDocumentTools, ...localPreviewTools]).map(tool => ({ ...tool, execute: async () => { throw Error("工具必须通过本机执行器运行"); } })),
     ...(browser ? [{...browserToolDefinition,execute:async()=>{throw Error('浏览器通过本机执行器运行');}}] : []),
   ];
@@ -35,6 +38,7 @@ export function localAgentTools(devices: DeviceExecution, files: FilesService, t
       // Keep Pi schema/argument preparation/prompt metadata intact. No execute
       // closure from the local filesystem factory is invoked on the cloud host.
       execute: async (id: string, args: any, signal: AbortSignal | undefined, update: any) => {
+        if (definition.name === 'view_image' && !visionEnabled()) throw Error('当前模型尚未开启视觉输入');
         const result = await invoke(id, definition.name, ["render_artifact", "inspect_preview"].includes(definition.name) ? { ...args, includeImages: typeof vision==='function'?vision():vision } : args, signal, update);
         if(definition.name==='browser'&&args.action==='screenshot'&&!(typeof vision==='function'?vision():vision)){
           result.content=result.content.filter((item:any)=>item.type!=='image');

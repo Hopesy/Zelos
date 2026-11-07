@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFile,writeFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {prepareCapability,importCapability,listCapabilities,manifestSchema} from '../src/capability-artifacts.mjs';
+import {prepareCapability,prepareEmbeddedCapability,importCapability,listCapabilities,manifestSchema} from '../src/capability-artifacts.mjs';
 import {capabilityFixture} from './helpers/capability-fixture.mjs';
 
 async function server(t){
@@ -52,4 +52,18 @@ test('a failed hash check leaves no published object and a corrected source retr
   http.serve((req,res)=>res.end(req.url==='/manifest'?fixture.manifestBytes:bad?Buffer.alloc(fixture.archive.length):fixture.archive));
   await assert.rejects(prepareCapability(fixture.ref,fixture.cache),/校验失败/);bad=false;
   const result=await prepareCapability(fixture.ref,fixture.cache);assert.equal(result.checksum,fixture.checksum);
+});
+
+test('pinned Skill manifests use the shared download, cancellation, recovery and offline cache',async t=>{
+  const http=await server(t),fixture=await capabilityFixture(t,{url:http.url});let started;
+  const streaming=new Promise(resolve=>started=resolve),controllers=[new AbortController(),new AbortController()];
+  http.serve(async(req,res)=>{assert.equal(req.url,'/archive');res.write(fixture.archive.subarray(0,10));started();await delay(120);res.end(fixture.archive.subarray(10));});
+  const rejected=controllers.map(controller=>assert.rejects(prepareEmbeddedCapability(fixture.manifestBytes,fixture.cache,controller.signal),/cancelled|aborted/));
+  await streaming;controllers.forEach(controller=>controller.abort(Error('cancelled')));await Promise.all(rejected);
+  const result=await prepareEmbeddedCapability(fixture.manifestBytes,fixture.cache);
+  assert.equal(await readFile(join(result.runtime,'entry.mjs'),'utf8'),fixture.body);
+  const count=http.counts['/archive'];
+  await prepareEmbeddedCapability(fixture.manifestBytes,fixture.cache);assert.equal(http.counts['/archive'],count);
+  assert.equal((await readdir(join(fixture.cache,'objects'))).some(file=>file.endsWith('.partial')||file.endsWith('.lock')),false);
+  await assert.rejects(prepareEmbeddedCapability(Buffer.from(JSON.stringify({...fixture.manifest,arch:'wrong'})),fixture.cache),/平台/);
 });

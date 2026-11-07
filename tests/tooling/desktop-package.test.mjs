@@ -1,11 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, dirname, relative } from 'node:path';
+import yaml from 'js-yaml';
 import { createHash } from 'node:crypto';
 import { verifyDesktopPayload, sameGeneratedCommandShim } from '../../scripts/desktop-package.mjs';
 import { verifyDesktopFootprint } from '../../scripts/desktop-footprint.mjs';
+
+test('desktop source requires are closed over the packaged application manifest', async () => {
+  const root = resolve(import.meta.dirname, '../..');
+  const manifest = yaml.load(await readFile(join(root, 'apps/desktop/electron-builder.yml'), 'utf8'));
+  const included = new Set(manifest.files);
+  for (const file of included) {
+    if (!file.endsWith('.cjs')) continue;
+    const source = await readFile(join(root, file), 'utf8');
+    for (const match of source.matchAll(/require\(['"](\.{1,2}\/[^'"]+)['"]\)/g)) {
+      const target = relative(root, resolve(root, dirname(file), match[1])).replaceAll('\\', '/');
+      assert.ok(included.has(target), `${file} needs ${target} in electron-builder.yml`);
+    }
+  }
+});
 
 test('desktop size budgets count all shipped paths and preserve runtime TypeScript while rejecting development payload', () => {
   const budget = { schema: 1, maxPayloadMiB: 4, maxPayloadFiles: 4, maxInstallerMiB: 2, maxServiceDependenciesMiB: 2 };

@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@dmytro-prototypes/dwg-mcp-server": "0.2.3",
     "@earendil-works/pi-coding-agent": "1.4.0",
     "@earendil-works/pi-mcp": "1.4.0",
-    "@sylphx/anymd": "8.5.1",
     "playwright-core": "1.63.0",
     "proper-lockfile": "4.1.2",
     "yauzl": "3.4.0",
+    "zelos-recad": "0.1.0",
+    "zelos-repdf": "0.1.0",
     "zod": "4.6.5"
   }
 }

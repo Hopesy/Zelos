@@ -7,8 +7,8 @@ import {randomUUID} from 'node:crypto';
 import {Type} from 'typebox';
 import {readWorkspaceResources,compileWorkspaceResources} from '../dist/workspace-resources.js';
 import {workspacePath} from '../dist/workspace.js';
-import {emptyExecutionSettings,configuredPermission,executionSettingsVersion,executionContext} from '../dist/workspace-execution-settings.js';
-import {runWorkspaceHooks,localHook} from '../dist/workspace-hooks.js';
+import {emptyExecutionSettings,configuredPermission,executionSettingsVersion,executionContext,hooksSchema} from '../dist/workspace-execution-settings.js';
+import {runWorkspaceHooks,localHook,workspaceHookTimeoutMs} from '../dist/workspace-hooks.js';
 import {LocalExecutor} from '../dist/executor/local.js';
 import {AgentExecution} from '../dist/agent-execution.js';
 import {agentPolicy} from '../dist/agent-policy.js';
@@ -20,6 +20,29 @@ async function fixture(t){
  const put=async(path,value)=>{await mkdir(join(base,path,'..'),{recursive:true});await writeFile(join(base,path),typeof value==='string'?value:JSON.stringify(value));};
  return {base,put};
 }
+
+test('personal Claude settings preserve known lifecycle hooks and long deadlines, with actionable diagnostics',async t=>{
+ const {base,put}=await fixture(t),cwd=join(base,'project');await mkdir(cwd);await mkdir(join(base,'home'));
+ const events=['SessionStart','SessionEnd','UserPromptSubmit','PreToolUse','PostToolUse','PostToolUseFailure','PermissionRequest','Notification','Elicitation','Stop','StopFailure'];
+ const document={hooks:Object.fromEntries(events.map(event=>[event,[{hooks:[{type:'command',command:'node fixture.cjs',timeout:['PreToolUse','PermissionRequest','Elicitation'].includes(event)?615:15,statusMessage:'检查项目'}]}]]))};
+ await put('.claude/settings.json',document);
+ const read=()=>readWorkspaceResources(path=>workspacePath(cwd,path),undefined,join(base,'home'),undefined,join(base,'.agents'));
+ const snapshot=await read();assert.equal(snapshot.executionSettings.invalid,false);assert.equal(snapshot.executionSettings.hooks.length,11);
+ assert.equal(configuredPermission({...snapshot.executionSettings,permissions:{deny:['Bash']}},'bash',{command:'echo fixture'},cwd),'deny');
+ assert.ok(snapshot.diagnostics.some(item=>item.path==='$USER_CLAUDE/settings.json'&&item.severity==='warning'&&item.message.includes('Elicitation')));
+ assert.ok(snapshot.executionSettings.hooks.every(hook=>hook.source==='$USER_CLAUDE/settings.json'&&hook.statusMessage==='检查项目'));
+ assert.equal(await readFile(join(base,'.claude/settings.json'),'utf8'),JSON.stringify(document));
+ const hook=snapshot.executionSettings.hooks.find(hook=>hook.event==='PreToolUse');
+ assert.equal(workspaceHookTimeoutMs(hook),615000);
+ assert.equal(workspaceHookTimeoutMs({...hook,timeout:1e12}),2147483000);
+ assert.equal(workspaceHookTimeoutMs({...hook,timeout:undefined,type:'prompt',prompt:'Check'}),30000);
+ assert.equal(workspaceHookTimeoutMs({...hook,timeout:undefined,event:'SessionEnd'}),1500);
+ assert.equal(workspaceHookTimeoutMs({...hook,event:'SessionEnd'}),60000);
+ assert.equal(workspaceHookTimeoutMs({...hook,async:true,timeout:10}),10000);
+ for(const timeout of [0,-1,Infinity,NaN])assert.equal(hooksSchema.safeParse({PreToolUse:[{hooks:[{type:'command',command:'check',timeout}]}]}).success,false);
+ await put('.claude/settings.json',{hooks:{PreToolUse:[{hooks:[{type:'command',command:'PRIVATE_COMMAND',mistypedOption:'PRIVATE_VALUE'}]}]}});
+ const bad=await read();assert.equal(bad.executionSettings.invalid,true);assert.match(bad.diagnostics[0].message,/hooks.PreToolUse.0.hooks.0.*mistypedOption/);assert.doesNotMatch(JSON.stringify(bad.diagnostics),/PRIVATE_/);
+});
 test('settings hierarchy merges rules/hooks and overlays env without leaking values to metadata',async t=>{
  const {base,put}=await fixture(t),root=join(base,'project'),cwd=join(root,'src');await mkdir(cwd,{recursive:true});
  const hook={type:'command',command:'node .zelos/hooks/check.cjs'};

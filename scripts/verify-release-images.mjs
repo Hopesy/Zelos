@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-const probe = `const cadFixture = Buffer.from('${(await readFile(new URL('../tests/tooling/fixtures/release-probe.dwg', import.meta.url))).toString('base64')}', 'base64');\n` + await readFile(new URL('./release-runtime-probe.mjs', import.meta.url), 'utf8');
+const probe = await readFile(new URL('./release-runtime-probe.mjs', import.meta.url), 'utf8');
 const images = { app: process.env.VERIFY_APP_IMAGE, runtime: process.env.VERIFY_RUNTIME_IMAGE };
 if (!Object.values(images).some(Boolean)) throw Error('Set VERIFY_APP_IMAGE and/or VERIFY_RUNTIME_IMAGE');
 for (const [role, image] of Object.entries(images)) {

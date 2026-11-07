@@ -3,7 +3,7 @@ import { Agent } from '@earendil-works/pi-agent-core';
 import type { ModelRuntime, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { hookEvaluation, piHookRunners } from './pi-code-hooks.js';
 import type { HookCommand } from './workspace-execution-settings.js';
-import type { HookProcessResult } from './workspace-hooks.js';
+import { workspaceHookTimeoutMs, type HookProcessResult } from './workspace-hooks.js';
 
 export function modelHookRunner(options:{runtime:()=>ModelRuntime;model:()=>{provider:string;id:string};tools:()=>ToolDefinition[];authorize:()=>Promise<void>;usage:(model:any,usage:any)=>Promise<void>}){
   return async(hook:HookCommand,payload:any,signal?:AbortSignal):Promise<HookProcessResult>=>{
@@ -11,7 +11,7 @@ export function modelHookRunner(options:{runtime:()=>ModelRuntime;model:()=>{pro
     const runtime=options.runtime(),current=options.model();
     const model=hook.model?(await runtime.getAvailable()).find(value=>value.id===hook.model&&value.provider===current.provider||`${value.provider}/${value.id}`===hook.model):runtime.getModel(current.provider,current.id);
     if(!model)throw Error('Hook 所选模型在当前任务账户中不可用');
-    const deadline=AbortSignal.timeout((hook.timeout||60)*1000),combined=AbortSignal.any([deadline,...(signal?[signal]:[])]);
+    const timeout=workspaceHookTimeoutMs(hook),deadline=AbortSignal.timeout(Math.ceil(timeout)),combined=AbortSignal.any([deadline,...(signal?[signal]:[])]);
     const registry={streamSimple:(selected:any,context:any,request:any)=>({result:async()=>{
       combined.throwIfAborted();await options.authorize();
       const message=await runtime.completeSimple(selected,context,{...request,signal:AbortSignal.any([combined,...(request.signal?[request.signal]:[])])});
@@ -40,8 +40,8 @@ export function modelHookRunner(options:{runtime:()=>ModelRuntime;model:()=>{pro
     };
     const prepared={...hook,command:hook.prompt,prompt:hook.prompt.includes('$ARGUMENTS')?hook.prompt:hook.prompt+'\n\n$ARGUMENTS'};
     const result=await hookEvaluation.run({runAgent},()=>hook.type==='prompt'
-      ?piHookRunners.runPromptHook!(prepared,payload,model,(hook.timeout||30)*1000,registry)
-      :piHookRunners.runAgentHook!(prepared,payload,(hook.timeout||60)*1000,model.id));
+      ?piHookRunners.runPromptHook!(prepared,payload,model,timeout,registry)
+      :piHookRunners.runAgentHook!(prepared,payload,timeout,model.id));
     signal?.throwIfAborted();
     return {exitCode:result.code,stdout:result.stdout,stderr:result.stderr,failed:result.timedOut||result.spawnFailed};
   };

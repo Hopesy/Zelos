@@ -80,10 +80,14 @@ import {AssistantBrowser,AssistantBrowserController} from './assistant-browser.j
 import {AssistantSubscriptions,AssistantSubscriptionsController} from './assistant-subscriptions.js';
 import { A2AController } from './a2a-api.js';
 import { A2AService } from './a2a-service.js';
+import { A2AActivity } from './a2a-activity.js';
 import { A2AAuth } from './a2a-auth.js';
+import { ServiceResources } from './service-resources.js';
+import { ServiceResourcesController } from './service-resources-api.js';
 
 @Module({
   controllers: [
+    ServiceResourcesController,
     A2AController,
     AssistantBrowserController,
     AssistantSubscriptionsController,
@@ -118,7 +122,9 @@ import { A2AAuth } from './a2a-auth.js';
     MemorySuggestionsController,
   ],
   providers: [
+    ServiceResources,
     A2AService,
+    A2AActivity,
     A2AAuth,
     AssistantBrowser,
     AssistantSubscriptions,

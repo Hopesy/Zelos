@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { Database } from './database.js';
+import { Database, type Sql } from './database.js';
 import type { PermissionMode } from './tool-permissions.js';
 
 export type A2APrincipal = { id:string; owner_id:string; permission_mode:PermissionMode };
@@ -9,10 +9,10 @@ const hash = (value:string) => createHash('sha256').update(value).digest('hex');
 @Injectable()
 export class A2AAuth {
   constructor(@Inject(Database) private db:Database) {}
-  async create(owner:string, name:string, permissionMode:'default'|'full'='default') {
+  async create(owner:string, name:string, permissionMode:'default'|'full'='default', sql:Sql=this.db) {
     const token=`zelos_a2a_${randomBytes(32).toString('base64url')}`, id=randomUUID();
-    const row=await this.db.one(`INSERT INTO a2a_credentials(id,owner_id,name,token_hash,permission_mode)
-      VALUES($1,$2,$3,$4,$5) RETURNING id,name,permission_mode,created`,[id,owner,name,hash(token),permissionMode]);
+    const row=(await sql.query(`INSERT INTO a2a_credentials(id,owner_id,name,token_hash,permission_mode)
+      VALUES($1,$2,$3,$4,$5) RETURNING id,name,permission_mode,created`,[id,owner,name,hash(token),permissionMode])).rows[0];
     return {...row,token};
   }
   list(owner:string) { return this.db.rows('SELECT id,name,permission_mode,created,revoked FROM a2a_credentials WHERE owner_id=$1 ORDER BY created DESC',[owner]); }

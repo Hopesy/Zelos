@@ -4,6 +4,7 @@ import { mkdtemp,mkdir,rm,writeFile,readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { storage } from '../dist/storage.js';
 
 test('conversation sharing publishes an owner-approved current-branch snapshot with revocation and expiry', {timeout:60000},async t=>{
   const directory=await mkdtemp(join(tmpdir(),'zelos-conversation-shares-'));
@@ -18,7 +19,7 @@ test('conversation sharing publishes an owner-approved current-branch snapshot w
       const response=await api('POST','/auth/register',{email,password:'Share-fixture-2026',name:'Owner'});const user=ok(response,201);
       const auth=response.cookies.map(c=>`${c.name}=${c.value}`).join('; ');if(other)otherCookie=auth;else{cookie=auth;owner=user.id;}
     }
-    id=randomUUID();const root=join(directory,'runtime',owner,id);await mkdir(root,{recursive:true});const path=join(root,'session.jsonl');
+    id=randomUUID();const root=storage.session(directory,{id,owner_id:owner});await mkdir(root,{recursive:true});const path=join(root,'session.jsonl');
     const native=SessionManager.inMemory(root);
     const assistant=text=>({role:'assistant',content:[{type:'text',text}],api:'openai-completions',provider:'test',model:'fixture',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}},stopReason:'stop',timestamp:Date.now()});
     native.appendMessage({role:'user',content:'EARLY_USER',timestamp:Date.now()});

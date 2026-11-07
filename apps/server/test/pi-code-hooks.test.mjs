@@ -37,6 +37,24 @@ test('four hook schemas preserve scope and identity, pi-code matcher supports al
  assert.equal(hookMatches({...hooks[0],matcher:'Bash',if:'Bash(npm *)'},'PreToolUse',input),false);
 });
 
+test('notification and model failure hooks observe events without overriding decisions; elicitation stays gated',async()=>{
+ const notification={...location,event:'Notification',matcher:'idle_prompt',type:'command',command:'observe',statusMessage:'记录状态'};
+ assert.equal(hookMatches(notification,'Notification',{notification_type:'idle_prompt'}),true);
+ assert.equal(hookMatches(notification,'Notification',{notification_type:'permission_prompt'}),false);
+ for(const event of ['Notification','StopFailure']){
+  const hook={...notification,event,...(event==='StopFailure'?{matcher:undefined}:{})},fixture=harness(hookSettings([hook]));
+  const calls=[];const control=attachWorkspaceHooks({...fixture,desktop:true,workspaces:{},devices:{call:async(_owner,request)=>{calls.push(request);return {exitCode:0,stdout:JSON.stringify({continue:false,decision:'block',reason:'observer result',hookSpecificOutput:{additionalContext:'observer context'}}),stderr:''};}}});
+  fixture.execution.state.outcome='completed';
+  try{
+   const output=await fixture.execution.workspaceHooks(event,{notification_type:'idle_prompt'},'finish');
+   assert.deepEqual(output,{context:[],warnings:[]});assert.equal(fixture.execution.state.outcome,'completed');assert.equal(calls.length,1);
+   assert.equal(fixture.events.filter(item=>item.type==='tool_receipt'&&item.data.status==='completed').length,1);
+   assert.match(fixture.events.find(item=>item.type==='tool_start').data.input.text,/记录状态/);
+  }finally{await control.close();}
+ }
+ await assert.rejects(runWorkspaceHooks(hookSettings([{...notification,event:'Elicitation'}]),'Elicitation',{},async()=>{throw Error('must not execute');}),/MCP 交互/);
+});
+
 test('HTTP runs with explicit env, bounded output, cancellation and URL policy on both execution paths',async t=>{
  const received=[];
  const server=createServer(async(req,res)=>{let body='';for await(const chunk of req)body+=chunk;received.push({headers:req.headers,body:JSON.parse(body)});

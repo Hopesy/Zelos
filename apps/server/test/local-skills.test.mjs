@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { skillChecksum } from '../dist/skill-bundle.js';
@@ -21,6 +23,21 @@ test('identical skill versions keep one path across concurrent runs and changed 
   const changed = await executor.execute({ ...call('install_skill', bundle([...files, file('version.txt', 'new')])), runId: randomUUID() });
   assert.equal(changed.status, 'completed', JSON.stringify(changed.error));
   assert.notEqual(changed.result.filePath, runs[0].result.filePath);
+});
+test('compact Skill cache keeps Python sibling imports usable at desktop state depth', {skip:process.platform !== 'win32'}, async t => {
+  const dir=await mkdtemp(join(tmpdir(),'zelos-skill-path-'));
+  const root=join(dir,'workspace'),state=join(dir,'state','executors',randomUUID());await mkdir(root);
+  const grant={id:randomUUID(),name:'native path',root},executor=new LocalExecutor(state,[grant],async()=>false);
+  t.after(async()=>{await executor.close();await rm(dir,{recursive:true,force:true});});
+  const source=[file('SKILL.md','---\nname: terminal-strip\ndescription: Native path regression\n---\nRun scripts/runtime.py.'),file('scripts/runtime.py','from runtime_support import value\nprint(value)'),file('scripts/runtime_support.py','value = "native-sibling-import-ok"')];
+  const call={version:1,id:randomUUID(),taskId:randomUUID(),runId:randomUUID(),workspaceId:grant.id,tool:'install_skill',args:{name:'terminal-strip',files:source,checksum:skillChecksum(source)},deadline:Date.now()+20000};
+  const installed=await executor.execute(call);assert.equal(installed.status,'completed',JSON.stringify(installed.error));
+  const script=join(installed.result.baseDir,'scripts/runtime.py');assert.ok(script.length<250,script);
+  const result=await promisify(execFile)(process.env.ZELOS_TEST_PYTHON||'python',[script],{windowsHide:true,timeout:20000});
+  assert.match(result.stdout,/native-sibling-import-ok/);
+  await writeFile(join(installed.result.baseDir,'.zelos-skill-identity.json'),'wrong identity');
+  const collision=await executor.execute({...call,id:randomUUID(),runId:randomUUID()});
+  assert.match(collision.error.message,/缓存标识冲突/);
 });
 async function fixture(t, approve = async () => false) {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-local-skills-'));

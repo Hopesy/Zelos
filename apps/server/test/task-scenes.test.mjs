@@ -24,12 +24,12 @@ test('scene catalog has complete usable templates and only matches explicit skil
   assert.match(sceneExecutionContext(scene,[]),/未匹配到已启用/);
   assert.equal(sceneExecutionContext(null,[]),'');
   const completeDrawing=resolveScene({id:'drawings',templateId:'recognize'});
-  assert.equal(completeDrawing.connectivityRequired,true);
-  assert.match(sceneExecutionContext(completeDrawing,[]),/connection_network/);
-  assert.match(sceneExecutionContext(completeDrawing,[]),/require-connectivity/);
-  assert.match(sceneExecutionContext(completeDrawing,[]),/J-N/);
+  assert.equal(completeDrawing.projectDelivery.format,'zelos.caller-output.v1');
+  assert.equal(completeDrawing.projectDelivery.resultSchema.properties.schemaVersion.const,'xdterminal.drawing-project-result.v4');
+  assert.ok(completeDrawing.projectDelivery.resultSchema.$defs.draft.required.includes('connection_network'));
+  assert.match(sceneExecutionContext(completeDrawing,[]),/zelos-project-source/);
   const screenDrawing=resolveScene({id:'drawings',templateId:'screen'});
-  assert.equal(screenDrawing.connectivityRequired,undefined);
+  assert.equal(screenDrawing.projectDelivery,undefined);
   assert.throws(()=>resolveScene({id:'missing'}));assert.throws(()=>resolveScene({id:'documents',templateId:'dcf'}));
 });
 
@@ -41,7 +41,7 @@ test('selected scene reaches actual model requests and survives a follow-up', {t
     if(JSON.stringify(request.messages).includes('[ZELOS_SESSION_TITLE]')){res.writeHead(200,{'Content-Type':'text/event-stream'});res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',content:'图纸识别与文档处理'},finish_reason:'stop'}],usage:{prompt_tokens:20,completion_tokens:5,total_tokens:25}})}\n\ndata: [DONE]\n\n`);return;}
     seen.push(request);res.writeHead(200,{'Content-Type':'text/event-stream'});
     const system=request.messages.filter(m=>['system','developer'].includes(m.role)).map(m=>typeof m.content==='string'?m.content:JSON.stringify(m.content)).join('\n');
-    const location=system.match(/<skill name="terminal-strip" location="([^"]+)"/)?.[1];
+    const location=system.match(/<skill name="extract-terminal-strip-drawings" location="([^"]+)"/)?.[1];
     const read=location&&!request.messages.some(m=>m.role==='tool');
     const delta=read?{role:'assistant',tool_calls:[{index:0,id:randomUUID(),type:'function',function:{name:'read',arguments:JSON.stringify({path:location.replace(/SKILL.md$/,'references/output-contract.md')})}}]}:{role:'assistant',content:'已收到当前正文。'};
     res.end(`data: ${JSON.stringify({id:randomUUID(),object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta,finish_reason:read?'tool_calls':'stop'}],usage:{prompt_tokens:20,completion_tokens:10,total_tokens:30}})}\n\ndata: [DONE]\n\n`);
@@ -69,33 +69,33 @@ test('selected scene reaches actual model requests and survives a follow-up', {t
     assert.match(JSON.stringify(seen.at(-1).messages),/继续解释字体选择/);
     // Selecting a scene in an existing idle conversation must reach the loader,
     // not merely append a template to the visible user message.
-    assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'请改为图纸复核，只解释流程。',scene:{id:'drawings',templateId:'review'}})).statusCode,201);
+    assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'请改为图纸复核，只解释流程。',scene:{id:'drawings',templateId:'review'},resourceChoices:[{kind:'skill',id:'builtin:extract-terminal-strip-drawings',name:'extract-terminal-strip-drawings'}]})).statusCode,201);
     task=await completed(task.id);assert.equal(task.status,'completed',task.error);
     const drawingSystem=JSON.stringify(seen.at(-1).messages.filter(m=>['system','developer'].includes(m.role)));
     assert.match(drawingSystem,/用户选择的工作场景：图纸识别/);
-    assert.match(drawingSystem,/Inspect adaptively/);assert.match(drawingSystem,/runtime.py doctor/);
-    assert.match(drawingSystem,/\.zelos\/runtime\/skills\/[a-f0-9]+\/terminal-strip/);
+    assert.match(drawingSystem,/Extract Terminal Strip Drawings/);assert.match(drawingSystem,/import_mcp_pages.py/);
+    assert.match(drawingSystem,/\.zelos\/runtime\/skills\/[a-f0-9]+\/extract-terminal-strip-drawings/);
     assert.doesNotMatch(drawingSystem,/用户选择的工作场景：文档处理/);
     assert.equal((drawingSystem.match(/<skill name=/g)||[]).length,1);
     assert.ok(task.events.some(event=>event.type==='tool_end'&&event.data.name==='read'&&!event.data.error));
     assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'继续复核，不用重新选场景。'})).statusCode,201);
     task=await completed(task.id);assert.equal(task.status,'completed',task.error);
-    assert.match(JSON.stringify(seen.at(-1).messages.filter(m=>['system','developer'].includes(m.role))),/Inspect adaptively/);
-    assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'请说明数字化图纸流程。',scene:{id:'digitize-drawings',templateId:'digitize'}})).statusCode,201);
+    assert.match(JSON.stringify(seen.at(-1).messages.filter(m=>['system','developer'].includes(m.role))),/Extract Terminal Strip Drawings/);
+    assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'请说明数字化图纸流程。',scene:{id:'digitize-drawings',templateId:'digitize'},resourceChoices:[{kind:'skill',id:'builtin:digitize-drawing',name:'digitize-drawing'}]})).statusCode,201);
     task=await completed(task.id);assert.equal(task.status,'blocked',task.error);
     assert.match(task.error,/登记全部原件/);
     const digitalSystem=JSON.stringify(seen.at(-1).messages.filter(m=>['system','developer'].includes(m.role)));
     assert.match(digitalSystem,/<skill name=\\"digitize-drawing\\"/);
-    assert.doesNotMatch(digitalSystem,/Inspect adaptively|JSON\/Excel|terminal-result\.xlsx/);
+    assert.doesNotMatch(digitalSystem,/Extract Terminal Strip Drawings|JSON\/Excel|terminal-result\.xlsx/);
     assert.equal(task.scene_context.id,'digitize-drawings');
     assert.ok(seen.at(-1).tools.some(tool=>tool.function?.name==='spawn_agents'));
     assert.ok(seen.at(-1).tools.some(tool=>tool.function?.name==='run_skill'));
-    assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'此次只做筛选准备说明。',scene:{id:'digitize-drawings',templateId:'screen'}})).statusCode,201);
+    assert.equal((await api('POST',`/tasks/${task.id}/messages`,{prompt:'此次只做筛选准备说明。',scene:{id:'digitize-drawings',templateId:'screen'},resourceChoices:[{kind:'skill',id:'builtin:digitize-drawing',name:'digitize-drawing'}]})).statusCode,201);
     task=await completed(task.id);assert.equal(task.status,'completed',task.error);
     const plain=await api('POST','/tasks',{prompt:'普通任务不要加载图纸技能。'});
     task=await completed(plain.json().id);assert.equal(task.status,'completed',task.error);
-    assert.doesNotMatch(JSON.stringify(seen.at(-1).messages),/Inspect adaptively|<skill name=/);
-    assert.equal((await db.rows("SELECT name FROM skills WHERE name='terminal-strip'")).length,0);
+    assert.doesNotMatch(JSON.stringify(seen.at(-1).messages),/Extract Terminal Strip Drawings|<skill name=/);
+    assert.equal((await db.rows("SELECT name FROM skills WHERE name='extract-terminal-strip-drawings'")).length,0);
   } finally {
     await app.close();remote.closeAllConnections();await new Promise(done=>remote.close(done));
     const inside=relative(resolve(tmpdir()),resolve(directory));if(inside.startsWith('zelos-scenes-runtime-')&&!inside.startsWith('..')&&!isAbsolute(inside))await rm(directory,{recursive:true,force:true});
@@ -130,7 +130,7 @@ test('task API preserves selected scene and edited text with account-scoped skil
     assert.deepEqual((await api('PATCH','/task-scenes/finance/favorite',{favorite:false})).json().favorites,['drawings']);
     for(const [user,name,enabled] of [[owner.id,'documents',true],[owner.id,'pdf',false],[other.json().id,'pdf',true]])await db.query('INSERT INTO skills(id,owner_id,name,instructions,kind,enabled) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),user,name,'Fixture skill','skill',enabled]);
     const related=(await api('GET','/task-scenes/skills')).json();assert.deepEqual(related.documents,['documents']);
-    assert.deepEqual(related.drawings,['terminal-strip']);
+    assert.deepEqual(related.drawings,['extract-terminal-strip-drawings']);
     assert.deepEqual(related['digitize-drawings'],['digitize-drawing']);
     const draft='保留我的原话。请只处理附件第 2 页。',key=randomUUID();
     const created=await api('POST','/tasks',{prompt:draft,scene:{id:'documents',templateId:'markdown-pdf'},idempotencyKey:key});assert.equal(created.statusCode,201,created.body);

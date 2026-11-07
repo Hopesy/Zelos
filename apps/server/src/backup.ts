@@ -28,6 +28,9 @@ const magic = Buffer.from("ZELOS_BACKUP_1\n"),
   MAX = 256 * 1024 * 1024;
 const tables = [
   "users",
+  "service_accounts",
+  "model_profiles",
+  "service_resource_profiles",
   "teams",
   "team_members",
   "team_invites",
@@ -40,9 +43,12 @@ const tables = [
   "pi_packages",
   "pi_package_state",
   "pi_package_deployments",
+  "pi_package_cleanup",
   "pi_package_overrides",
   "schedules",
   "tasks",
+  "task_model_bindings",
+  "task_resource_bindings",
   "assistants",
   "assistant_operations",
   "assistant_events",
@@ -71,6 +77,7 @@ const tables = [
   "files",
   "a2a_credentials",
   "a2a_tasks",
+  "a2a_activity",
   "a2a_messages",
   "a2a_uploads",
   "artifact_shares",
@@ -152,6 +159,7 @@ export async function createBackup(
     // contain platform binaries and symlinks, unlike durable conversation data.
     for(const plugin of rows.pi_packages!){plugin.enabled=false;plugin.metadata={...plugin.metadata,restoreRequired:true};}
     rows.pi_package_deployments=[];
+    rows.pi_package_cleanup=[];
     for(const state of rows.pi_package_state!){state.operation={};state.runtimes={};}
     const files: any[] = [];
     let size = 0;
@@ -273,9 +281,9 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
+  for (const table of ["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_cleanup", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
-  for (const name of ['auth_email_codes','auth_email_sends','a2a_credentials','a2a_tasks','a2a_messages','a2a_uploads','conversation_shares']) {
+  for (const name of ['service_resource_profiles','task_resource_bindings','service_accounts','model_profiles','task_model_bindings','auth_email_codes','auth_email_sends','a2a_credentials','a2a_tasks','a2a_activity','a2a_messages','a2a_uploads','conversation_shares']) {
     if (!Object.hasOwn(bundle.rows,name) && !bundle.schema.some((c:any) => c.table_name === name)) bundle.rows[name] = [];
   }
   if (Object.keys(bundle.rows).sort().join() !== [...tables].sort().join())
@@ -382,11 +390,12 @@ export async function restoreBackup(
       throw Error('数据库结构版本不匹配，请使用与备份匹配的 Zelos 版本');
     for (const column of schema) {
       if (archived.has(identity(column))) continue;
+      if (['service_resource_profiles','task_resource_bindings','service_accounts','model_profiles','task_model_bindings'].includes(column.table_name) && !bundle.rows[column.table_name].length && !bundle.schema.some((c:any)=>c.table_name===column.table_name)) continue;
       if (column.table_name === 'conversation_shares' && !bundle.rows.conversation_shares.length && !bundle.schema.some((c:any)=>c.table_name==='conversation_shares')) continue;
       if (column.table_name.startsWith('auth_email_') && !bundle.rows[column.table_name].length) continue;
       if (column.table_name.startsWith('a2a_') && !bundle.rows[column.table_name].length && !bundle.schema.some((c:any)=>c.table_name===column.table_name)) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_cleanup", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {

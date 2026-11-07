@@ -3,6 +3,9 @@ import { parentPort, workerData } from "node:worker_threads";
 
 let service;
 try {
+  // Worker threads have their own module loader. Register only for source
+  // execution; packaged workers use compiled modules and no inherited flags.
+  if (workerData.sourceMode) (await import('tsx/esm/api')).register();
   const { tool, args, path, name } = workerData;
   let result;
   if (tool === "inspect_office") {

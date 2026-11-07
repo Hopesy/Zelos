@@ -8,6 +8,20 @@ import { pathToFileURL } from 'node:url';
 import { pruneContainer } from '../../scripts/prune-container.mjs';
 import {copyInstalledDependencies} from '../../scripts/cli-dependencies.mjs';
 import {withBuildScratch} from '../../scripts/build-scratch.mjs';
+import {packageContainer} from '../../scripts/package-container.mjs';
+import {runtimeBuildArgs,runtimeSourceHash} from '../../scripts/runtime-image.mjs';
+
+test('retired full image requests fail before writing an output or starting Docker',async()=>{
+  await withBuildScratch(tmpdir(),'zelos-core-profile-',async root=>{
+    const target=join(root,'output');
+    for(const role of ['app','runtime'])await assert.rejects(packageContainer(role,'full',target),/independent capabilities/);
+    await assert.rejects(stat(target),{code:'ENOENT'});
+    await assert.rejects(runtimeSourceHash('full'),/independent capabilities/);
+    assert.throws(()=>runtimeBuildArgs('test-image','test-hash','full'),/independent capabilities/);
+    const args=runtimeBuildArgs('test-image','test-hash');
+    assert.equal(args[args.indexOf('--target')+1],'core');
+  });
+});
 
 test('pinned Node packages retain runnable entries and notices while pruning development and browser files before copying',async()=>{
   await withBuildScratch(tmpdir(),'zelos-pruning-policy-',async root=>{

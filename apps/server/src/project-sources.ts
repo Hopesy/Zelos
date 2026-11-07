@@ -10,6 +10,7 @@ import { taskWorkspaceRoot } from './workspace-catalog.js';
 import { workspacePath } from './workspace.js';
 import { permissionDigest } from './tool-permissions.js';
 import {sourceDirectory,sourceInventory} from './source-inventory.js';
+import {callerScope} from './caller-delivery-template.mjs';
 
 const relativeFile = z.string().min(1).max(220).transform(path => path.replaceAll('\\', '/')).refine(path =>
   !path.split('/').some(part => !part || part === '.' || part === '..' || /[:\x00-\x1f]/.test(part)) &&
@@ -18,17 +19,19 @@ export const projectSourceRequest = z.object({ inputDirectory:sourceDirectory.op
   path: relativeFile.optional(), fileId: z.uuid().optional(),
   disposition: z.enum(['pending','process','excluded','reference']).default('pending'),
   reason: z.string().trim().max(2000).optional(),
+  document:callerScope.optional(),
 }).strict().refine(source => !!source.path !== !!source.fileId, '每项提供 path 或 fileId 之一')
   .refine(source => !['excluded','reference'].includes(source.disposition) || !!source.reason, '排除或参考材料需要说明依据')).max(100).default([]) }).strict().refine(value=>!!value.inputDirectory||value.sources.length>0,'需要原图清单或输入文件夹');
 export type SourceReference = { path?: string; fileId?: string };
 export type ProjectSource = {
   sourceId: string; sha256: string; bytes: number; references: SourceReference[];
   scope: 'whole-original'; disposition: 'pending' | 'process' | 'excluded' | 'reference'; reason?: string;
+  document?: z.infer<typeof callerScope>;
 };
 export type ProjectSourceManifest = { schemaVersion: 'zelos.project-sources.v1'; revision: number; sources: ProjectSource[];inputDirectory?:string };
 
 export function sameSourceInventory(a: ProjectSource[], b: ProjectSource[]) {
-  const identity = (sources: ProjectSource[]) => sources.map(({ sourceId, sha256, bytes, references, scope }) => ({ sourceId, sha256, bytes, references, scope }));
+  const identity = (sources: ProjectSource[]) => sources.map(({ sourceId, sha256, bytes, references, scope, document }) => ({ sourceId, sha256, bytes, references, scope, document }));
   return permissionDigest(identity(a)) === permissionDigest(identity(b));
 }
 
@@ -79,13 +82,18 @@ export class ProjectSources {
       const observed=discovered.find(file=>file.path===item.path);
       if(observed&&(observed.hash!==hash||observed.size!==size))throw Error('枚举期间输入文件变化，请重新登记');
       const sourceId = `sha256:${hash}`, reference = item.path ? { path: item.path } : { fileId: item.fileId! };
+      const document=item.document||task.project_sources?.sources.find((source:ProjectSource)=>source.sourceId===sourceId)?.document;
       const old = sources.get(sourceId);
       if (old) {
         if (!automatic.has(item.path||'')&&(old.disposition !== item.disposition || old.reason !== item.reason)) throw Error('相同原件的多个引用必须使用相同分类与依据');
         if (!old.references.some(value => permissionDigest(value) === permissionDigest(reference))) old.references.push(reference);
-      } else sources.set(sourceId, { sourceId, sha256: hash, bytes: size, references: [reference], scope: 'whole-original', disposition: item.disposition, ...(item.reason ? { reason: item.reason } : {}) });
+        if(old.document&&document&&permissionDigest(old.document)!==permissionDigest(document))throw Error('相同原件的完整页范围声明冲突');
+        old.document ||= document;
+      } else sources.set(sourceId, { sourceId, sha256: hash, bytes: size, references: [reference], scope: 'whole-original', disposition: item.disposition, ...(item.reason ? { reason: item.reason } : {}),...(document?{document}:{}) });
     }
     const inventory = [...sources.values()].sort((a,b) => a.sourceId.localeCompare(b.sourceId));
+    if(task.scene_context?.projectDelivery&&inventory.some(source=>source.disposition==='process'&&!source.document))
+      throw Error('请先通过文档 MCP 预检，再为每份待处理原件登记 document.kind 与完整 document.pageCount');
     for (const source of inventory) source.references.sort((a,b) => (a.path || a.fileId!).localeCompare(b.path || b.fileId!));
     const result = await this.db.transaction(async tx => {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [task.owner_id]);
@@ -138,9 +146,12 @@ export async function sourceForDispatch(tx: Sql, parent: any, spec: any): Promis
   if (!source || source.disposition !== 'process') throw Error('子任务必须关联清单中待处理的完整原图 sourceId');
   const references = source.references.some(ref => ref.path ? (spec.inputFiles || []).map((path:string)=>path.replaceAll('\\','/')).includes(ref.path) : (spec.inputFileIds || []).includes(ref.fileId));
   if (!references) throw Error('子任务输入必须包含关联原图的完整原件，不能只派发拆分页');
-  if((spec.inputFiles||[]).some((path:string)=>!manifest.sources.some(item=>item.references.some(ref=>ref.path===path.replaceAll('\\','/')))) ||
-    (spec.inputFileIds||[]).some((id:string)=>!manifest.sources.some(item=>item.references.some(ref=>ref.fileId===id))))
-    throw Error('子任务的原件、索引和参考材料必须全部登记在项目清单中');
+  const unregisteredPaths=(spec.inputFiles||[]).filter((path:string)=>!manifest.sources.some(item=>item.references.some(ref=>ref.path===path.replaceAll('\\','/'))));
+  const unregisteredIds=(spec.inputFileIds||[]).filter((id:string)=>!manifest.sources.some(item=>item.references.some(ref=>ref.fileId===id)));
+  if(unregisteredPaths.length || unregisteredIds.length)
+    throw Error('子任务的原件、索引和参考材料必须全部登记在项目清单中；未登记引用：'+
+      JSON.stringify({inputFiles:unregisteredPaths.slice(0,6),inputFileIds:unregisteredIds.slice(0,6)})+
+      '。按清单 references 选择参数：fileId 对应 inputFileIds，path 对应 inputFiles；附件物化后的 input/ 路径仅供工具读取。Skill 和连接器沿父任务固定资源快照自动加载，直接从子任务资源目录使用。');
   for (const other of manifest.sources) {
     if (other.sourceId !== source.sourceId && other.disposition !== 'reference' && other.references.some(ref =>
       ref.path ? (spec.inputFiles || []).map((path:string)=>path.replaceAll('\\','/')).includes(ref.path) : (spec.inputFileIds || []).includes(ref.fileId)))

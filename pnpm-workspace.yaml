@@ -31,3 +31,7 @@ overrides:
   "exceljs>uuid": "11.1.1"
 
 saveExact: true
+
+minimumReleaseAgeExclude:
+  - zelos-recad@0.1.0
+  - zelos-repdf@0.1.0

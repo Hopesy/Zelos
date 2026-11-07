@@ -46,7 +46,7 @@ test('real Pi extension tool declares and reveals a host view through the isolat
 
 test('local task API persists authorized plugin views across two actual Agent runs', {timeout:70000}, async t=>{
  const directory=await mkdtemp(join(tmpdir(),'zelos-workspace-host-'));
- const requests=[];let round=1,step=0,fileId,foreignId,app,worker,catalog,loads=0,cookie='';
+ const requests=[];let round=1,step=0,fileId,foreignId,app,worker,catalog,loads=0,cookie='',resourceDiagnostics=[];
  const model=createServer(async(req,res)=>{
   try{
    let raw='';for await(const chunk of req)raw+=chunk;const input=JSON.parse(raw);
@@ -57,7 +57,7 @@ test('local task API persists authorized plugin views across two actual Agent ru
   }catch(error){res.writeHead(500);res.end(String(error));}
  });
  await new Promise(resolve=>model.listen(0,'127.0.0.1',resolve));
- const env={DATA_DIR:directory,ZELOS_HOME:directory,DATABASE_URL:'',NODE_ENV:'test',ZELOS_LAUNCHER:'1',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'workspace-fixture-only',AGENT_BASE_URL:`http://127.0.0.1:${model.address().port}/v1`};
+ const env={DATA_DIR:directory,ZELOS_HOME:directory,HOME:directory,USERPROFILE:directory,DATABASE_URL:'',NODE_ENV:'test',ZELOS_LAUNCHER:'1',ALLOW_REGISTRATION:'true',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'workspace-fixture-only',AGENT_BASE_URL:`http://127.0.0.1:${model.address().port}/v1`};
  const previous=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));Object.assign(process.env,env);
  try{
   const {createApp}=await import('../dist/app.js'),{PluginPackages}=await import('../dist/plugin-packages.js'),{FilesService}=await import('../dist/files.js');
@@ -65,6 +65,8 @@ test('local task API persists authorized plugin views across two actual Agent ru
   // This fixture has its own native worker and no container resources to recover.
   for(const Type of [SandboxService,WorkspacesService,PluginPackages])t.mock.method(Type.prototype,'onApplicationBootstrap',async()=>{});
   app=await createApp(true);await app.listen(0,'127.0.0.1');const base=await app.getUrl(),plugins=app.get(PluginPackages),files=app.get(FilesService);
+  const {AgentResources}=await import('../dist/agent-resources.js'),resources=app.get(AgentResources),snapshot=resources.snapshot.bind(resources);
+  resources.snapshot=async(...args)=>{const value=await snapshot(...args);resourceDiagnostics=value.metadata.diagnostics;return value;};
   const api=async(method,path,payload,auth=cookie)=>{const response=await fetch(base+'/api'+path,{method,headers:{...(auth?{cookie:auth}:{}),...(payload?{'content-type':'application/json'}:{})},body:payload?JSON.stringify(payload):undefined,signal:AbortSignal.timeout(10000)});const text=await response.text();assert.ok(response.ok,text);return {data:JSON.parse(text),cookie:response.headers.get('set-cookie')?.split(';')[0]};};
   const registered=await api('POST','/auth/register',{email:'workspace@fixture.test',name:'Workspace',password:randomUUID()});cookie=registered.cookie;const owner=registered.data.id;
   const other=await api('POST','/auth/register',{email:'workspace-other@fixture.test',name:'Other',password:randomUUID()},'');
@@ -82,7 +84,7 @@ test('local task API persists authorized plugin views across two actual Agent ru
   plugins.prepare=async()=>{if(!worker){loads++;worker=PluginProcess.local(directory);catalog=await worker.request({type:'load',cwd:directory,packages:[{directory:install}]});}return {catalog,signature:'workspace-host-fixture',request:worker.request,commit(){},release:async()=>{}};};
   const task=(await api('POST','/tasks',{prompt:'Verify workspace first run',permissionMode:'full'})).data;
   fileId=(await files.put(owner,'workspace-proof.html',Buffer.from('<h1>Workspace proof</h1>'),{taskId:task.id,kind:'artifact'})).id;
-  const finished=async()=>{for(let n=0;n<1800;n++){const value=(await api('GET','/tasks/'+task.id)).data;if(!['running','queued'].includes(value.status)){assert.equal(value.status,'completed',JSON.stringify({error:value.error,events:value.events.filter(event=>['extension_error','tool_end'].includes(event.type))}));return value;}await delay(20);}throw Error('Workspace task timed out');};
+  const finished=async()=>{for(let n=0;n<1800;n++){const value=(await api('GET','/tasks/'+task.id)).data;if(!['running','queued'].includes(value.status)){assert.equal(value.status,'completed',JSON.stringify({error:value.error,resourceDiagnostics,events:value.events.filter(event=>['extension_error','tool_end'].includes(event.type))}));return value;}await delay(20);}throw Error('Workspace task timed out');};
   const first=await finished();round=2;step=0;await api('POST',`/tasks/${task.id}/messages`,{prompt:'Verify workspace second run'});const second=await finished();
   const firstViews=first.events.filter(event=>event.type==='workspace_present'),views=second.events.filter(event=>event.type==='workspace_present');
   assert.equal(firstViews.length,1);assert.equal(views.length,2);assert.notEqual(views[0].data.runId,views[1].data.runId);assert.equal(views[0].data.generation,views[1].data.generation);

@@ -5,7 +5,7 @@ import { minimatch } from 'minimatch';
 import { z } from 'zod';
 import { piHookMatchers } from './pi-code-hooks.js';
 
-export const hookEvents = ['SessionStart','UserPromptSubmit','PreToolUse','PermissionRequest','PostToolUse','PostToolUseFailure','Stop','SubagentStart','SubagentStop','SessionEnd'] as const;
+export const hookEvents = ['SessionStart','UserPromptSubmit','PreToolUse','PermissionRequest','PostToolUse','PostToolUseFailure','Stop','SubagentStart','SubagentStop','SessionEnd','Notification','StopFailure','Elicitation'] as const;
 export type HookEvent = typeof hookEvents[number];
 const strings = z.array(z.string().min(1).max(2048)).max(512);
 export const permissionsSchema = z.object({
@@ -15,7 +15,7 @@ export const permissionsSchema = z.object({
 }).strict();
 export const envSchema = z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string().max(16384).refine(value=>!value.includes('\0')))
   .refine(value=>Object.keys(value).length<=128 && JSON.stringify(value).length<=32768);
-const common={timeout:z.number().positive().max(600).optional(),onFailure:z.enum(['block','continue']).optional(),if:z.string().min(1).max(2048).optional()};
+const common={timeout:z.number().positive().optional(),statusMessage:z.string().max(2048).optional(),onFailure:z.enum(['block','continue']).optional(),if:z.string().min(1).max(2048).optional()};
 const commandSchema=z.object({...common,type:z.literal('command'),command:z.string().min(1).max(12000),shell:z.enum(['bash','powershell']).optional(),async:z.boolean().optional(),asyncRewake:z.boolean().optional()}).strict();
 const httpSchema=z.object({...common,type:z.literal('http'),url:z.url().refine(value=>{const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password;}),headers:z.record(z.string().max(256),z.string().max(8192)).refine(value=>Object.keys(value).length<=64).optional(),allowedEnvVars:z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/)).max(128).optional()}).strict();
 const modelFields={...common,prompt:z.string().min(1).max(16000),model:z.string().min(1).max(256).optional()};
@@ -107,8 +107,8 @@ export function configuredPermission(settings:ExecutionSettings,name:string,args
 }
 export function hookMatches(hook:HookCommand,event:HookEvent,input:any){
   if(hook.event!==event)return false;
-  const values=input.tool_name?toolNames(input.zelos_tool_name||input.tool_name,input.tool_input||{}):[input.source||input.reason||input.agent_type||''];
-  const groups=[{matcher:['UserPromptSubmit','Stop'].includes(event)?undefined:hook.matcher,hooks:[{...hook}]}];
+  const values=event==='Notification'?[input.notification_type||'']:event==='Elicitation'?[input.mcp_server_name||'']:input.tool_name?toolNames(input.zelos_tool_name||input.tool_name,input.tool_input||{}):[input.source||input.reason||input.agent_type||''];
+  const groups=[{matcher:['UserPromptSubmit','Stop','StopFailure'].includes(event)?undefined:hook.matcher,hooks:[{...hook}]}];
   if(!piHookMatchers.matchingCommands!(groups,values).length)return false;
   return piHookMatchers.passesIfFilter!(hook,input.tool_name?{piName:input.zelos_tool_name||input.tool_name,claudeName:values.at(-1),input:input.tool_input||{},anchors:{cwd:input.cwd||'.',projectRoot:input.project_root||input.cwd||'.',home:input.cwd||'.'}}:undefined);
 }

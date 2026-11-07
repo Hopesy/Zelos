@@ -40,6 +40,7 @@ export type ExecutionState = {
   retryCount: number;
   compactions: number;
   recovery?: RecoveryState;
+  toolRecovery?: import('./agent-tool-recovery.js').ToolRecoveryState;
   projectRecovery?: import('./project-recovery.js').ProjectRecoveryState;
   steps: Step[];
   outcome?: "completed" | "blocked" | "waiting";
@@ -68,6 +69,7 @@ export type ExecutionState = {
   termination?: { kind: 'tool'; name: string; callId: string };
   inputHandled?: boolean;
   verificationNeeded?: boolean;
+  completionReview?: { attempt: number; status: 'requested' | 'exhausted' };
   delegationRuns?: string[];
   coordinationWait?: boolean;
 };
@@ -202,6 +204,28 @@ export class AgentExecution {
     return this.halted;
   }
   get needsVerification() { return Boolean(this.state.verificationNeeded || this.task.kind !== 'assistant_main' && this.state.steps.some(step => step.status !== "completed")); }
+  /** Re-enter the existing Pi session only for an omitted or invalidated verdict.
+   * Active children settle through coordination; uncertain effects require the
+   * existing receipt-resolution flow, never an automatic operation replay. */
+  async requestCompletionReview(signal?: AbortSignal): Promise<string | undefined> {
+    signal?.throwIfAborted();
+    if (this.halted || this.state.outcome || !this.needsVerification || this.state.termination || this.state.inputHandled ||
+      this.state.responseIncomplete || this.state.contextRecoveryFailed || this.task.permission_mode === 'plan' || this.state.completionReview?.status === 'exhausted') return;
+    if ((await this.coordinatingChildren()).some(child => ['queued','running','waiting'].includes(child.status))) return;
+    if ((await this.unresolvedReceipts()).length) return;
+    await this.assertAuthorized?.();
+    signal?.throwIfAborted();
+    const previous=this.state.completionReview?.attempt || 0;
+    const review={attempt:Math.min(previous+1,2),status:previous>=2?'exhausted' as const:'requested' as const};
+    this.state.completionReview=review;
+    if(review.status==='requested')this.state.phase='verifying';
+    await this.save();
+    await this.emit('completion_review',{runId:this.state.runId,...review,source:'pi:agent_before_settle'});
+    if(review.status==='requested')return '本轮操作或计划仍待最终核验。沿用已有成功操作和已发布成果，先核对最新文件、子任务状态及回执；在最后一次命令或协作消息处理后调用 finish_task，再回复结果。有实际缺项时使用 blocked 并说明证据。';
+  }
+  private unresolvedReceipts() {
+    return this.db.rows("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1", [this.task.id]);
+  }
   async waitForCoordination(summary: string) {
     this.invalidateVerification();
     this.state.outcome='waiting';
@@ -346,10 +370,7 @@ export class AgentExecution {
             if(projectProblem)throw Error(projectProblem);
             const unfinishedChildren=await this.unfinishedSubtasks();
             if(unfinishedChildren.length)throw Error('本次委派的子任务尚未全部完成，请核对子任务结果；不能将失败、中断或停止的子任务标记为完成');
-            const uncertain = await this.db.rows(
-              "SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1",
-              [this.task.id],
-            );
+            const uncertain = await this.unresolvedReceipts();
             if (uncertain.length)
               throw Error("仍有结果不确定的工具回执，请先核对已有成果；回执未确认前只能报告 blocked");
             const reviews = await this.db.rows(
@@ -680,7 +701,7 @@ export class AgentExecution {
     }
     if (this.state.outcome !== "waiting") {
       if((await this.unfinishedSubtasks()).length){this.invalidateVerification();this.state.outcome='blocked';this.state.summary='仍有子任务未完成，请核对子任务结果后继续';}
-      const unresolved = await this.db.rows("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1", [this.task.id]);
+      const unresolved = await this.unresolvedReceipts();
       if (unresolved.length) {
         this.invalidateVerification();
         this.state.outcome = "blocked";

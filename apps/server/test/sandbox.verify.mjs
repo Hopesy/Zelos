@@ -19,12 +19,12 @@ test(
     );
     try {
       await t.test(
-        "Python executes without host filesystem or network and returns artifacts",
+        "Node executes without host filesystem or network and returns artifacts",
         async () => {
           const output = await sandbox.run({
             kind: "code",
-            language: "python",
-            code: `import os,socket,json\nassert os.getuid() == 1000\nassert not os.listdir('/app/data')\nassert 'DATABASE_URL' not in os.environ\nassert 'AGENT_API_KEY' not in os.environ\ntry:\n open('/outside.txt','w').write('no')\n raise Exception('root writable')\nexcept OSError: pass\ns=socket.socket();s.settimeout(1)\ntry:\n s.connect(('1.1.1.1',443))\n raise Exception('network allowed')\nexcept OSError: pass\nopen('/work/evidence.txt','w').write('42')\nprint('ISOLATED',6*7)`,
+            language: "javascript",
+            code: "const fs=require('fs'),assert=require('assert/strict'),net=require('net');assert.equal(process.getuid(),1000);assert.deepEqual(fs.readdirSync('/app/data'),[]);assert.equal(process.env.DATABASE_URL,undefined);assert.equal(process.env.AGENT_API_KEY,undefined);assert.throws(()=>fs.writeFileSync('/outside.txt','no'));const socket=net.connect(443,'1.1.1.1');socket.setTimeout(1000);socket.once('connect',()=>{console.error('network allowed');process.exit(1)});const finish=()=>{socket.destroy();fs.writeFileSync('/work/evidence.txt','42');console.log('ISOLATED',6*7)};socket.once('error',finish);socket.once('timeout',finish);",
           });
           assert.equal(output.result.exitCode, 0, JSON.stringify(output));
           assert.match(output.result.stdout, /ISOLATED 42/);
@@ -42,7 +42,7 @@ test(
         async () => {
           let completed = false;
           const progress = [];
-          const output = await sandbox.run({kind:'code',language:'python',code:"import time\nprint('first checkpoint',flush=True)\ntime.sleep(1)\nprint('finished',flush=True)"}, undefined, value => { assert.equal(completed,false); progress.push(value); });
+          const output = await sandbox.run({kind:'code',language:'javascript',code:"console.log('first checkpoint');setTimeout(()=>console.log('finished'),1000)"}, undefined, value => { assert.equal(completed,false); progress.push(value); });
           completed = true;
           assert.ok(progress.some(p => p.stdout.includes('first checkpoint') && !p.stdout.includes('finished')));
           assert.match(output.result.stdout, /finished/);
@@ -62,15 +62,15 @@ test(
           await assert.rejects(
             sandbox.run({
               kind: "code",
-              language: "python",
-              code: "print(1)",
+              language: "javascript",
+              code: "console.log(1)",
               files: [{ name: "../escape", data: "" }],
             }),
             /Invalid path/,
           );
         },
       );
-      await t.test("LibreOffice converts an actual DOCX to PDF", async () => {
+      await t.test("Caller-provided LibreOffice converts an actual DOCX to PDF", {skip:process.env.ZELOS_TEST_TOOL_RUNTIME!=='1'}, async () => {
         const bytes = await new OfficeService().generate("docx", {
           path: "document.docx",
           title: "Conversion sample",
@@ -93,7 +93,8 @@ test(
         );
       });
       await t.test(
-        "Chromium gets brokered content and returns a real PNG screenshot",
+        "Caller-provided Chromium returns a real PNG screenshot",
+        {skip:process.env.ZELOS_TEST_TOOL_RUNTIME!=='1'},
         async () => {
           process.env.NODE_ENV = "test";
           process.env.ZELOS_TEST_ALLOW_LOOPBACK = "true";
@@ -132,8 +133,8 @@ test(
           const work = sandbox.run(
             {
               kind: "code",
-              language: "python",
-              code: "import time; time.sleep(120)",
+              language: "javascript",
+              code: "setTimeout(()=>{},120000)",
             },
             controller.signal,
           );

@@ -30,7 +30,7 @@ export class ConversationArchive {
     @Inject(ToolResults) private results: ToolResults) {}
 
   async export(owner: string, id: string, format: 'jsonl' | 'html', theme: 'light' | 'dark') {
-    const task = await this.tasks.get(owner, id), model = await this.models.resolve(task.owner_id);
+    const task = await this.tasks.get(owner, id), model = await this.models.resolveTask(task.owner_id,id);
     const snapshot = await this.db.transaction(async tx => {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [task.owner_id]);
       await requireContextIdle(tx, id);
@@ -40,7 +40,7 @@ export class ConversationArchive {
       if (!value) throw new BadRequestException('会话尚无原生记录，请先完成一次回复');
       conversationTree(value.manager, []); return { ...value, scene: row.scene_context };
     });
-    const root = storage.session(this.config.dataDir, task);
+    const root = snapshot.directory;
     const directory = await mkdtemp(join(root, 'export-'));
     let runtime;
     try {

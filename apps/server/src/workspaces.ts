@@ -52,6 +52,10 @@ export class WorkspacesService {
       .digest("hex")
       .slice(0, 20);
   }
+  /** Directory as seen by the execution transport, shared with the Pi tool description. */
+  shellWorkingDirectory(_task: TaskScope): string {
+    return '/work';
+  }
   async onApplicationBootstrap() {
     if (process.env.NODE_ENV === 'cli') return;
     // Reconnect registered, idle environments. A crashed command has unknown

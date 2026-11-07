@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {callerDeliveryContract,callerOutputDocument,callerScope} from './caller-delivery-contract.js';
 export const verificationDiagnostic=z.object({code:z.string(),severity:z.enum(['blocking','warning','info']),scope:z.string(),message:z.string()}).passthrough();
 
 const hash=z.string().regex(/^[a-f0-9]{64}$/),sourceId=z.string().regex(/^sha256:[a-f0-9]{64}$/),id=z.uuid();
@@ -6,7 +7,7 @@ const path=z.string().min(1).max(320).regex(/^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$)
 const status=z.enum(['queued','running','waiting','completed','failed','blocked','cancelled','interrupted','not_started']);
 const reference=z.union([z.object({path}).strict(),z.object({fileId:id}).strict()]);
 export const sourceSchema=z.object({sourceId,sha256:hash,bytes:z.number().int().nonnegative(),scope:z.literal('whole-original'),
-  references:z.array(reference).min(1),disposition:z.enum(['pending','process','excluded','reference']),reason:z.string().max(2000).optional()}).strict();
+  references:z.array(reference).min(1),disposition:z.enum(['pending','process','excluded','reference']),reason:z.string().max(2000).optional(),document:callerScope.optional()}).strict();
 export const sourcesSchema=z.object({schemaVersion:z.literal('zelos.project-sources.v1'),revision:z.number().int().positive(),sources:z.array(sourceSchema).min(1).max(100),inputDirectory:path.optional()}).strict();
 export const drawingDeliverySchema=z.object({schemaVersion:z.literal('zelos.drawing-delivery.v1'),sourceId,taskId:id,executionEpoch:z.number().int().nonnegative(),
   deliveryStatus:z.literal('verified'),reviewStatus:z.literal('pending'),recognitionAccuracyVerified:z.literal(false),resultSha256:hash,
@@ -42,6 +43,7 @@ export const outputSchema=archiveSchema.omit({schemaVersion:true,files:true}).ex
   drawings:z.array(z.union([
     z.object({sourceId,directory:path,result:path,spreadsheet:path}).strict(),
     z.object({sourceId,directory:path,result:path,format:z.literal('zelos.digitized-drawing.v1')}).strict(),
+    z.object({sourceId,directory:path,result:path,format:z.literal('zelos.caller-output.v1')}).strict(),
   ])),
 }).strict();
 const count=z.number().int().nonnegative();
@@ -50,7 +52,7 @@ export const outputSummarySchema=outputSchema.pick({projectTaskId:true,revision:
   totals:z.object({sources:count,selected:count,verified:count,excluded:count,references:count,pending:count,unverified:count}).strict(),
   drawings:z.array(entry.extend({deliveryStatus:z.enum(['verified','excluded','unverified','missing']),output:outputSchema.shape.drawings.element.nullable()}).strict()),
 }).strict();
-export const projectContracts={sources:sourcesSchema,drawingDelivery:drawingDeliverySchema,run:runSchema,relations:relationsSchema,delivery:projectDeliverySchema,archive:archiveSchema,output:outputSchema,summary:outputSummarySchema};
+export const projectContracts={sources:sourcesSchema,drawingDelivery:drawingDeliverySchema,run:runSchema,relations:relationsSchema,delivery:projectDeliverySchema,archive:archiveSchema,output:outputSchema,summary:outputSummarySchema,'caller-contract':callerDeliveryContract,'caller-output':callerOutputDocument};
 export function projectJsonSchemas(){
   const annotate=(value:any)=>{
     if(!value||typeof value!=='object')return;

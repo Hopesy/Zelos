@@ -3,6 +3,7 @@ import {readFile,realpath,stat} from './guarded-fs.mjs';
 import {resolve,relative,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
+import {callerDeliveryTemplate} from './caller-delivery-template.mjs';
 
 const id=z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/);
 export const sceneDefinition=z.object({
@@ -12,10 +13,12 @@ export const sceneDefinition=z.object({
   templates:z.array(z.object({id,title:z.string().min(1).max(120),prompt:z.string().min(1).max(32000)}).strict()).min(1).max(32),
   qualityPolicy:z.literal('zelos.terminal-quality.v1').optional(),connectivityTemplates:z.array(id).max(32).optional(),
   workflow:z.enum(['terminal-recognition','drawing-digitization']).optional(),
+  projectDelivery:callerDeliveryTemplate.optional(),deliveryTemplates:z.array(id).max(32).optional(),
 }).strict().superRefine((value,ctx)=>{
   if(new Set(value.templates.map(t=>t.id)).size!==value.templates.length)ctx.addIssue({code:'custom',message:'场景模板标识重复'});
   if(value.requiredSkills?.some(s=>!value.skills.includes(s)))ctx.addIssue({code:'custom',message:'必需技能应属于场景技能列表'});
   if(value.connectivityTemplates?.some(id=>!value.templates.some(t=>t.id===id)))ctx.addIssue({code:'custom',message:'场景策略引用未知模板'});
+  if(value.deliveryTemplates?.some(id=>!value.templates.some(t=>t.id===id))||value.deliveryTemplates&&!value.projectDelivery)ctx.addIssue({code:'custom',message:'交付模板需要有效场景模板及交付合同'});
 });
 export const sceneDefinitions=z.array(sceneDefinition).max(64).superRefine((values,ctx)=>{
   if(new Set(values.map(s=>s.id)).size!==values.length)ctx.addIssue({code:'custom',message:'场景标识重复'});

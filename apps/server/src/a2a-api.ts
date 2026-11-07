@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Inject, Param, Post, Req, Res, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Param, Post, Req, Res, Query, BadRequestException, NotFoundException } from '@nestjs/common';
 import { TaskNotFoundError } from '@a2a-js/sdk/errors';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -7,13 +7,20 @@ import { JsonRpcTransportHandler, ServerCallContext, validateVersion } from '@a2
 import { Public, type Request } from './auth.js';
 import { A2AAuth } from './a2a-auth.js';
 import { A2AService } from './a2a-service.js';
+import { A2AActivity } from './a2a-activity.js';
 import { createReadStream } from './guarded-fs.mjs';
 import { once } from 'node:events';
 const projectError=(error:unknown):never=>{if(error instanceof TaskNotFoundError)throw new NotFoundException('项目不存在');throw error;};
 
 @Controller()
 export class A2AController {
-  constructor(@Inject(A2AService) private service:A2AService,@Inject(A2AAuth) private auth:A2AAuth){}
+  constructor(@Inject(A2AService) private service:A2AService,@Inject(A2AAuth) private auth:A2AAuth,@Inject(A2AActivity) private activity:A2AActivity){}
+  @Get('api/a2a/tasks/:id/activity') @Public()
+  async activities(@Req() req:Request,@Res({passthrough:true}) reply:FastifyReply,@Param('id') id:string,@Query('after') after?:string,@Query('limit') limit?:string){
+    const who=await this.auth.authenticate(req.headers.authorization);
+    reply.header('Cache-Control','private, no-store');
+    return this.activity.list(who.owner_id,id,after,limit);
+  }
   @Get('.well-known/agent-card.json') @Public()
   async card(){return AgentCard.toJSON(await this.service.getAgentCard());}
   @Get('api/a2a/credentials') credentials(@Req() req:Request){return this.auth.list(req.user.id);}

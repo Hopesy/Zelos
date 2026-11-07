@@ -6,6 +6,7 @@ import { runtimeWorkerSources } from './verify-pi-runtime.mjs';
 
 // Package both roles in one layer so identical files share storage across roles.
 const [profile = 'core', output = '/out/image'] = process.argv.slice(2);
+if (profile !== 'core') throw Error('Usage: package-image.mjs core <output>; business tools are independent capabilities');
 const target = resolve(output);
 await mkdir(target, { recursive: true });
 await packageContainer('app', profile, join(target, 'app/server'));

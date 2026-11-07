@@ -10,8 +10,9 @@ import { executionTimeoutMs } from './execution-timing.js';
 import type {RuntimeShell} from './execution-identity.js';
 
 export function cloudShellTool(task: any, runId: string, logRoot: string, logs: CommandLogs, workspaces: WorkspacesService, secrets: string[],shell?:RuntimeShell): ToolDefinition<any, any> {
-  const definition: ToolDefinition<any, any> = createBashToolDefinition('/work', { exposeSessionEnvironment: false });
-  return { ...definition, label: '运行 Bash', description: definition.description + ' Runs inside the persistent isolated cloud workspace /work, the same root as read/write/edit. Input files are read-only. Use publish_file to register created artifacts.',
+  const cwd = workspaces.shellWorkingDirectory(task).replaceAll('\\', '/');
+  const definition: ToolDefinition<any, any> = createBashToolDefinition(cwd, { exposeSessionEnvironment: false });
+  return { ...definition, label: '运行 Bash', description: definition.description + ` Runs inside the persistent execution workspace ${JSON.stringify(cwd)}, the same root as read/write/edit. Input files are read-only. Use publish_file to register created artifacts.`,
     execute: async (id, raw: any, signal, update) => {
       signal?.throwIfAborted();
       if (typeof raw?.command !== 'string' || !raw.command.trim() || raw.command.length > 32000 || raw.timeout !== undefined && (!Number.isFinite(raw.timeout) || raw.timeout <= 0)) throw Error('Bash 命令或超时参数无效');

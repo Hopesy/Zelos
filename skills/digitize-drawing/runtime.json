@@ -512,11 +512,11 @@
       "sourceField": "sourcePath"
     }
   },
-  "checksum": "99b7a5967b46f2b018aadabed54617ae8ed12f88a9cfaa294bf99a39c51f9564",
-  "image": "zelos-skill-digitize-drawing:99b7a5967b46f2b0",
+  "checksum": "280f3a5d3be15d8a81c3854fff8f4e03d105804850371ec0f559ffdd652777e0",
+  "image": "zelos-skill-digitize-drawing:280f3a5d3be15d8a",
   "nativeDependencies": [
     ".venv",
-    "recad/node_modules",
+    "node_modules",
     "ready.json"
   ]
 }

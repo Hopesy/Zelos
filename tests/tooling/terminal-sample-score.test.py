@@ -65,6 +65,33 @@ class SampleScoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             score(self.baseline, {})
 
+    def test_semantic_roles_and_per_field_denominators(self):
+        self.baseline['rows'][0]['expected_fields'] = {
+            'left_line': '+TA-1A:S1', 'function_text': '保护电流A相'}
+        self.baseline['rows'][1]['expected_fields'] = {'left_line': None}
+        rows = self.result['terminal_strips'][0]['rows']
+        rows[0]['left_line'] = {'value': None}
+        rows[0]['function_text'] = {'value': '保护电流A相'}
+        rows[1]['left_line'] = {'value': None}
+        report = score(self.baseline, {'a': self.result})
+        self.assertEqual(report['metrics']['left_line_exact'], {'correct': 1, 'total': 2, 'rate': .5})
+        self.assertEqual(report['metrics']['function_text_exact']['total'], 1)
+        self.assertIsNone(report['metrics']['right_line_exact']['rate'])
+        self.assertEqual(report['rows'][0]['fields']['left_line']['status'], 'wrong_value')
+        self.assertEqual(report['metrics']['all_sampled_fields_exact']['correct'], 1)
+
+    def test_missing_optional_field_and_explicit_blank_are_distinct(self):
+        self.baseline['rows'][0]['expected_fields'] = {'function_text': None}
+        report = score(self.baseline, {'a': self.result})
+        self.assertEqual(report['rows'][0]['fields']['function_text']['status'], 'missing_field')
+        self.assertEqual(report['metrics']['blank_function_text_exact']['correct'], 0)
+
+    def test_unknown_or_empty_fields_fail_before_scoring(self):
+        for expected in [{}, {'left_lien': 'x'}]:
+            self.baseline['rows'][0]['expected_fields'] = expected
+            with self.assertRaisesRegex(ValueError, 'supported fields'):
+                score(self.baseline, {})
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -53,21 +53,12 @@ def rasterize(pdf, output, plot=None):
         height = math.ceil(page.rect.height * DPI / 72)
         if width <= 0 or height <= 0 or width * height > MAX_PIXELS:
             raise ValueError('CAD raster exceeds the allowed image dimensions')
-        # Includes raster attachments and inline text colors; preserve antialiasing.
-        page.recolor(components=1)
-        document.save(output / 'source.pdf', garbage=4, deflate=True)
-    with fitz.open(output / 'source.pdf') as document:
-        pixmap = document[0].get_pixmap(dpi=DPI, colorspace=fitz.csGRAY, alpha=False)
-        png = output / 'source.png'
-        pixmap.save(png)
-    with Image.open(png) as image:
-        histogram = image.histogram()
-        ink = sum(histogram[:245])
-        pixels = image.width * image.height
-        if ink < 16 or ink / pixels > 0.995:
-            raise ValueError('CAD print is blank or completely filled; check model-space content')
-        return {'width': image.width, 'height': image.height, 'dpi': DPI,
-                'colorMode': 'grayscale', 'inkPixels': ink}
+    # ReCAD already applies the fixed monochrome print policy. RePDF owns rasterization.
+    import shutil
+    from pdf_input import rasterize as render_pdf
+    shutil.copyfile(pdf, output / 'source.pdf')
+    page = render_pdf(output / 'source.pdf', output)
+    return {key: page[key] for key in ('width', 'height', 'dpi', 'colorMode', 'inkPixels')}
 
 
 def service_resources(manifest_file=None):

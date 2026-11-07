@@ -46,6 +46,7 @@ import { AgentCoordination } from './agent-coordination.js';
 import { invalidateAgentQuestions } from './agent-message-history.js';
 import { ProjectSources, sourceForDispatch } from './project-sources.js';
 import { ProjectDelivery, reconcileProjectDelivery,requiresDigitizationProject } from './project-delivery.js';
+import {taskCallerDelivery,callerInventoryProblem,callerDeliveryPrompt} from './caller-delivery.js';
 import { ProjectRuns, type ProjectRunIntegration } from './project-runs.js';
 import { projectArchive,projectArchiveManifest } from './project-archive.js';
 import {buildProjectOutput,projectOutputArchive,projectOutputDocuments,writeProjectOutput,projectOutputNames} from './project-output.js';
@@ -65,6 +66,8 @@ import { modelSecrets } from './model-headers.js';
 import { initialConversationTitle } from './session-title.js';
 import { DeviceExecution } from './device-execution.js';
 import {canCompletePublishedProject,publishedExecution} from './project-completion.js';
+import { copyTaskModelBinding } from './model-profiles.js';
+import { copyTaskResourceBinding } from './service-resources.js';
 
 const columns =
   "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,pinned_at,conversation_view_id,parent_task_id,parent_tool_call_id,subtask_spec,coordination_id,project_sources,project_delivery,project_run,project_relations,kind,assistant_id,assistant_version";
@@ -120,8 +123,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           const repaired=await repairSessionTail(task.session_path);if(repaired)await this.event(task.id,'extension_notice',{level:'warning',message:'已恢复写入中断前的完整会话记录，原文件已备份。',removedBytes:repaired.removedBytes});
         }
         const snapshot=await conversationSnapshot(this.config.dataDir,task);if(!snapshot)continue;
-        await recoverNativeTranscript(this.db,task.id,snapshot.manager,modelSecrets(await this.models.resolve(task.owner_id)));
-        await recoverNativeMedia(this.db,this.files,task,snapshot.manager,modelSecrets(await this.models.resolve(task.owner_id)));
+        await recoverNativeTranscript(this.db,task.id,snapshot.manager,modelSecrets(await this.models.resolveTask(task.owner_id,task.id)));
+        await recoverNativeMedia(this.db,this.files,task,snapshot.manager,modelSecrets(await this.models.resolveTask(task.owner_id,task.id)));
         await new NativeUsageLedger(this.usage,task.owner_id,task.id).recover(snapshot.manager);
       }catch{
         await this.event(task.id,'extension_notice',{level:'warning',message:'原生会话恢复核对未完成，已有记录已保留；继续前请检查会话文件和存储状态。'});
@@ -299,6 +302,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       prompt: string;
       model?: string;
       thinkingLevel?: ModelOptions['thinkingLevel'];
+      modelProfile?:string;
       projectId?: string;
       fileIds?: string[];
       idempotencyKey?: string;
@@ -319,7 +323,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     catch (error) { throw new BadRequestException((error as Error).message); }
     const selected = allowUnconfigured
       ? await this.models.resolve(owner)
-      : await this.models.require(owner, value.model, value.thinkingLevel);
+      : await this.models.require(owner, value.model, value.thinkingLevel,undefined,undefined,value.modelProfile??null);
     const model = selected.model, thinkingLevel = value.thinkingLevel || selected.options?.thinkingLevel || defaultModelOptions.thinkingLevel;
     const selectedWorkspace = value.workspaceId ? await this.catalog.get(owner, value.workspaceId) : null;
     if (value.executionTarget === 'cloud' && selectedWorkspace?.execution_target === 'desktop')
@@ -342,9 +346,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         throw new BadRequestException("本机目录授权已撤销，请重新授权或选择其他工作空间");
       if (selectedWorkspace?.execution_target === "desktop" && !selectedWorkspace.online)
         throw new BadRequestException("本地执行环境未就绪，请在桌面版中检查本地文件夹后再开始任务");
-      // Service invocations have independent writable roots; no workspace row
-      // is needed and unrelated files can run in parallel under the normal queue.
-      const workspaceId = integration ? null : value.workspaceId || (await ensureDefaultWorkspace(tx, owner)).id;
+      // Service invocations default to independent roots; an authorized resource
+      // profile can select an existing cloud workspace and its normal scheduling.
+      const workspaceId = value.workspaceId || (integration ? null : (await ensureDefaultWorkspace(tx, owner)).id);
       const activeWorkspace = await requireActiveWorkspace(tx, owner, workspaceId);
       if (value.executionTarget === 'cloud' && activeWorkspace?.execution_target === 'desktop')
         throw new BadRequestException('云端助手只能在云端工作空间执行任务');
@@ -379,7 +383,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           ],
         )
       ).rows[0];
-      if (task) await tx.query("UPDATE tasks SET title_source='initial' WHERE id=$1", [task.id]);
+      if (task) {
+        await tx.query("UPDATE tasks SET title_source='initial',model_provider=$2 WHERE id=$1", [task.id,sessionModelProvider(selected)]);
+        task.model_provider=sessionModelProvider(selected);
+        if(integration||selected.binding) {
+          const preferences=(await tx.query('SELECT settings FROM users WHERE id=$1',[owner])).rows[0],child=subtaskModelSchema.safeParse(preferences?.settings?.subtaskModel);
+          await this.models.profiles.bind(tx,owner,task.id,selected,child.success?child.data:null);
+        }
+      }
       if (!task)
         return (
           await tx.query(
@@ -431,7 +442,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     const cached=invocation?await this.db.one("SELECT data FROM events WHERE task_id=$1 AND type='extension_commands' ORDER BY id DESC LIMIT 1",[id]):undefined;
     const pureCommand=!!extensionCommand||this.extensionHost.catalog(id).commands.some(command=>command.name===invocation)||cached?.data?.commands?.some((command:any)=>command.name===invocation);
     const selected = await this.models.require(owner, model || previous.model, thinkingLevel || previous.thinking_level,!model||model===previous.model?previous.model_provider:undefined,id)
-      .catch(async error=>{if(!pureCommand)throw error;return {...await this.models.resolve(owner),model:previous.model||'unconfigured',selectedProvider:previous.model_provider};});
+      .catch(async error=>{if(!pureCommand)throw error;return {...await this.models.resolveTask(owner,id),model:previous.model||'unconfigured',selectedProvider:previous.model_provider};});
     if (previous.project_id)
       await this.projects.get(owner, previous.project_id, "write");
     const attachedFiles = await Promise.all(fileIds.map(async fileId => inputFile(await this.files.get(owner, fileId))));
@@ -918,7 +929,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     if (request.mode === 'parallel' && parent.permission_mode !== 'plan' && request.tasks.some(task=>!task.readOnly && task.workspace!=='isolated'))
       throw Error('并行写入需要 workspace=isolated；共享目录写入请使用 sequential');
     const preferences=await this.db.one('SELECT settings FROM users WHERE id=$1',[parent.owner_id]);
-    const defaults=subtaskModelSchema.safeParse(preferences?.settings?.subtaskModel);
+    const binding=await this.models.profiles.task(parent.owner_id,parent.id);
+    const defaults=subtaskModelSchema.safeParse(binding?binding.subtaskModel:preferences?.settings?.subtaskModel);
     const selections=new Map<Delegation['tasks'][number],{model:string;provider:string;thinkingLevel:ModelOptions['thinkingLevel']|null|undefined}>();
     for (const spec of request.tasks) {
       if(!spec.retryOf){
@@ -955,12 +967,18 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           throw Error('子任务调用标识与参数冲突');
         return existing.map(task=>({...task,existing:true}));
       }
-      const rows=[];
+      const rows=[],caller=await taskCallerDelivery(tx,{...parent,...current});
+      if(caller&&!current.project_sources)throw Error('调用方项目请先登记完整原件及辅助附件，再按 sourceId 派发');
       for (const [index,requested] of request.tasks.entries()) {
         let spec={...requested},replacedId:string|undefined,selection=selections.get(requested);
         delete spec.source;
         const source=await sourceForDispatch(tx,{...parent,...current},spec);
         if(source)spec.source=source;
+        // A file-producing source assignment claims the original until completion.
+        // Catch an incompatible plan before creating that immutable child snapshot.
+        if(!spec.retryOf && source && (caller || isDrawingScene(current.scene_context)) &&
+          (parent.permission_mode==='plan' || spec.readOnly || spec.agentDefinition?.permissionMode==='plan'))
+          throw Error('原图交付需要写入成果；请在可执行的父任务下使用 workspace=isolated、readOnly=false（或省略），并选择可执行的 Agent 角色。输入和环境检查可先在主任务完成；本次派发已回滚，原图仍可重新派发。');
         if(spec.retryOf){
           if(!request.background)throw Error('retryOf 仅用于异步子任务恢复');
           const recovered=await recoverSubtask(tx,parent,scope!,spec,`${callId}:${index}`);
@@ -969,15 +987,22 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           selection=recovered.modelSelection;
         }
         if(!selection)throw Error('子任务模型配置缺失，请重新派发');
+        const declared=caller?.sources.filter(item=>`sha256:${item.sha256}`===source?.sourceId)||[];
+        if(caller&&!declared.length)throw Error('子任务原件需要属于调用方固定来源清单');
+        const attached=declared.filter(item=>item.fileId?(spec.inputFileIds||[]).includes(item.fileId):(spec.inputFiles||[]).includes(item.path||''));
+        const prompt=spec.prompt+(caller?callerDeliveryPrompt({...caller,sources:attached.length?attached:declared}):'');
+        if(prompt.length>256000)throw Error('子任务与固定成果合同合并后超过提示词容量');
         const id=randomUUID(),mode=parent.permission_mode==='plan'||spec.readOnly?'plan':spec.agentDefinition?.permissionMode==='default'?'default':parent.permission_mode;
         spec.workspaceLayout=3;
         const child=(await tx.query(`INSERT INTO tasks(id,owner_id,project_id,workspace_id,title,prompt,model,thinking_level,permission_mode,
           file_ids,source,parent_task_id,parent_tool_call_id,subtask_index,subtask_spec,model_provider,model_catalog,scene_context)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'subtask',$11,$12,$13,$14,$15,(SELECT model_catalog FROM tasks WHERE id=$11),(SELECT scene_context FROM tasks WHERE id=$11)) RETURNING *`,
-          [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,spec.prompt,selection.model,selection.thinkingLevel,mode,
+          [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,prompt,selection.model,selection.thinkingLevel,mode,
             JSON.stringify(spec.inputFileIds||[]),parent.id,callId,index,JSON.stringify({mode:request.mode,...(request.background?{background:true}:{}),...spec}),selection.provider])).rows[0];
+        await copyTaskModelBinding(tx,parent.owner_id,replacedId||parent.id,id);
+        await copyTaskResourceBinding(tx,parent.owner_id,replacedId||parent.id,id);
         if (scope) await tx.query('UPDATE tasks SET coordination_id=$2 WHERE id=$1',[id,scope]);
-        await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,spec.prompt]);
+        await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,prompt]);
         await tx.query("UPDATE tasks SET agent_state=jsonb_build_object('resourceChoices',COALESCE((SELECT agent_state->'resourceChoices' FROM tasks WHERE id=$2),'[]'::jsonb)) WHERE id=$1",[id,parent.id]);
         await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask',$2),($3,'state',$4)",
           [parent.id,JSON.stringify({taskId:id,callId,title:spec.title,status:'queued',replacedTaskId:replacedId}),id,JSON.stringify({status:'queued'})]);
@@ -1249,6 +1274,10 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         }
         if(status==='completed'&&requiresDigitizationProject(latest)&&!latest.project_sources){
           status='blocked';failure='完整数字化须登记全部原件（含单图），完成子任务和宿主交付核验';
+        }
+        if(status==='completed'&&latest&&!latest.parent_task_id&&!bootstrap&&!entry?.preserve){
+          const caller=await taskCallerDelivery(tx,latest),problem=caller&&callerInventoryProblem(caller,latest);
+          if(problem){status='blocked';failure=problem;}
         }
         if(latest?.project_sources&&!latest.parent_task_id&&!bootstrap&&!entry?.preserve){
           const delivery=await reconcileProjectDelivery(tx,latest,status);

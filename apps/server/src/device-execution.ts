@@ -41,8 +41,11 @@ export class DeviceExecution implements OnModuleDestroy {
   private heartbeat?: NodeJS.Timeout;
   private disconnected = new Map<string, NodeJS.Timeout>();
   private closing = false;
+  private onlineListeners=new Set<(id:string)=>Promise<void>>();
   constructor(@Inject(Database) private db: Database) {}
   online(id: string) { return this.embedded.has(id) || this.sockets.get(id)?.readyState === WebSocket.OPEN; }
+  onOnline(listener:(id:string)=>Promise<void>){this.onlineListeners.add(listener);return ()=>{this.onlineListeners.delete(listener);};}
+  private notifyOnline(id:string){for(const listener of this.onlineListeners)void listener(id).catch(error=>console.error('Device online maintenance:',error.message));}
   /** CLI transport: keep the same authorization, scope and durable receipts. */
   async attachEmbedded(owner: string, id: string, executor: EmbeddedExecutor) {
     const device = await this.db.one('SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL', [id, owner]);
@@ -50,6 +53,7 @@ export class DeviceExecution implements OnModuleDestroy {
     if (this.online(id) || this.closing) throw new ConflictException('执行器已连接或正在关闭');
     this.embedded.set(id, executor);
     await this.db.query('UPDATE execution_devices SET last_seen=now() WHERE id=$1', [id]);
+    this.notifyOnline(id);
   }
   async list(owner: string) {
     const [rows, spaces] = await Promise.all([
@@ -198,16 +202,19 @@ export class DeviceExecution implements OnModuleDestroy {
       if (item.call.version === 2 && !unbounded || item.call.subtaskLayout===3&&!externalRuntime || item.call.settingsVersion&&!executionSettings) item.reject(new DeviceExecutionError('重连的本机执行器版本较旧，执行结果尚未确认；请更新桌面并核对回执', 'EXECUTION_UNCERTAIN'));
       else this.send(id,{ type: "call", call: item.call });
     }
+    this.notifyOnline(id);
   }
   async call(owner: string, input: Omit<DeviceCall, "version" | "deadline"> & { deadline?: number | null }, signal?: AbortSignal, update?: (result: any) => void) {
     if (this.closing) throw new DeviceExecutionError('服务正在关闭，本机调用尚未派发', 'EXECUTOR_CLOSED');
     signal?.throwIfAborted();
     let target;
     if(input.accountScope){
-      if(input.accountScope!==owner || input.workspaceId!==`mcp-account:${digest(owner)}` || !['mcp_request','mcp_auth','mcp_catalog','mcp_close'].includes(input.tool) || input.authorized!==true)
+      const plugin=input.tool==='plugin_remove'&&input.workspaceId===`plugin-account:${digest(owner)}`&&input.args?.scope==='account'&&input.args?.ownerId===owner;
+      const mcp=input.workspaceId===`mcp-account:${digest(owner)}`&&['mcp_request','mcp_auth','mcp_catalog','mcp_close'].includes(input.tool);
+      if(input.accountScope!==owner || !plugin&&!mcp || input.authorized!==true)
         throw new DeviceExecutionError('账号连接器请求无效','TOOL_ERROR');
       const candidates=await this.db.rows('SELECT id AS device_id FROM execution_devices WHERE owner_id=$1 AND revoked IS NULL ORDER BY last_seen DESC',[owner]);
-      target=candidates.find(device=>this.online(device.device_id));
+      target=candidates.find(device=>this.online(device.device_id)&&(!plugin||device.device_id===input.args.deviceId));
       if(!target)throw new DeviceExecutionError('请打开桌面版以使用本地连接器');
     }else target = await this.target(owner, input.workspaceId);
     if (!this.online(target.device_id)) throw new DeviceExecutionError("本地执行环境未就绪，请检查本地文件夹后继续");

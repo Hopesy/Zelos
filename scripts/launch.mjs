@@ -1,5 +1,5 @@
 import { spawn, execFile } from 'node:child_process';
-import { existsSync, mkdirSync, createWriteStream, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, createWriteStream, readFileSync, writeFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
@@ -9,15 +9,14 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseEnv, promisify } from 'node:util';
 import { runtimeSourceHash, runtimeSourceLabel, runtimeBuildArgs } from './runtime-image.mjs';
 import { prepareDesktopShell } from './prepare-desktop-shell.mjs';
-import { verifyBackendBuild } from './verify-backend-build.mjs';
+import { buildInfo } from './build-info.mjs';
+import { pnpmCommand } from './package-manager.mjs';
 import runtimeHome from '../apps/server/runtime-home.cjs';
-import { homedir } from 'node:os';
 import releaseRuntime from '../apps/server/release-runtime.cjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const apiUrl = 'http://127.0.0.1:3100';
 const webUrl = 'http://127.0.0.1:5173';
-const containerName = process.env.ZELOS_CONTAINER_NAME || 'zelos-app';
 const owned = [];
 const exec = promisify(execFile);
 let stopping = false, shuttingDown;
@@ -106,22 +105,6 @@ async function ensureService(name, port, url, kind, args, options) {
   }
   if (stopping) throw Error('启动已取消');
   throw Error(entry ? `${name} 启动超时，请查看 ${entry.logPath}` : `端口 ${port} 未提供可用的 Zelos 服务，请关闭占用它的程序后重试。`);
-}
-
-async function ensureContainerBackend() {
-  const docker = args => exec('docker', args, { windowsHide: true, timeout: 15_000, maxBuffer: 16_384 });
-  try { await docker(['version', '--format', '{{.Server.Version}}']); }
-  catch (error) { throw Error(`Docker 后端不可用，请启动 Docker Desktop 后重试：${error.message}`); }
-  let inspected;
-  try { inspected = (await docker(['inspect', '--format', '{{.State.Status}}', containerName])).stdout.trim(); }
-  catch { throw Error(`未找到后端容器 ${containerName}。请先启动 Zelos Docker 后端，或设置 ZELOS_CONTAINER_NAME。`); }
-  if (inspected !== 'running') await docker(['start', containerName]);
-  const deadline = Date.now() + 90_000;
-  while (Date.now() < deadline) {
-    if (await ready(`${apiUrl}/api/health`, 'server')) return;
-    await delay(700);
-  }
-  throw Error(`容器 ${containerName} 已启动，但 ${apiUrl}/api/health 未就绪`);
 }
 
 async function ensureCloudRuntime(buildFromSource = false) {
@@ -238,50 +221,59 @@ function stop() {
 
 async function ensureSearchTools() {
   if (process.platform !== 'win32') return;
-  const documentPreparation = start('document-tools', process.execPath, ['scripts/prepare-document-mcp.mjs']);
-  const [documentCode] = await once(documentPreparation.child, 'exit');
-  if (documentCode !== 0) assertRunning(documentPreparation);
   const tools = join(root, 'apps/desktop/.stage/service/executor-tools/bin');
   if (!existsSync(join(tools, 'rg.exe')) || !existsSync(join(tools, 'fd.exe'))) {
     console.log('首次启动：准备文件搜索工具…');
-    const preparation = start('tools', process.execPath, ['scripts/prepare-executor-tools.mjs']);
-    const [code] = await once(preparation.child, 'exit');
-    if (code !== 0) assertRunning(preparation);
+    await prepare('tools', process.execPath, ['scripts/prepare-executor-tools.mjs']);
   }
 }
 
+async function prepare(name, executable, args) {
+  const entry = start(name, executable, args);
+  const [code] = await once(entry.child, 'exit');
+  if (code !== 0) assertRunning(entry);
+  owned.splice(owned.indexOf(entry), 1);
+}
+
+async function ensureDesktopBuild() {
+  const identity = await buildInfo(), marker = join(root, 'apps/desktop/.stage/source-build.json');
+  const saved = runtimeHome.json(marker, {});
+  if (saved.sourceHash === identity.sourceHash && ['apps/server/dist/app.js', 'apps/web/dist/index.html'].every(path => existsSync(join(root, path)))) return;
+  console.log('更新桌面所需的源码编译结果…');
+  await prepare('build', ...pnpmCommand(['run', 'build']));
+  // A failed build leaves no successful-source marker.
+  mkdirSync(join(root, 'apps/desktop/.stage'), { recursive: true });
+  writeFileSync(marker, JSON.stringify(identity) + '\n');
+}
+
 async function desktop() {
-  await ensureContainerBackend();
-  try {
-    const build = await verifyBackendBuild({ root, container: containerName });
-    if (build.differences.length) console.warn(`后端容器与本地构建有 ${build.differences.length} 个文件不同。开发测试前请同步完整构建并重启后端；pnpm run verify:backend 可查看差异。`);
-    else console.log(`已核对后端完整构建：${build.files} 个文件一致。`);
-  } catch (error) { console.warn(`未能核对后端构建：${error.message}。后端使用容器内的版本。`); }
-  const env = { ...process.env, ZELOS_SERVER_URL: apiUrl, ZELOS_DEV_NODE: process.execPath };
+  await ensureDesktopBuild();
+  const env = { ...process.env, ZELOS_DEV_NODE: process.execPath };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ZELOS_SMOKE_TEST;
   const executable = await prepareDesktopShell();
   const entry = start('desktop', executable, ['.'], { env, windowsHide: false });
-  await new Promise((resolve, reject) => {
-    const finish = error => {
+  const existing = await new Promise((resolve, reject) => {
+    const finish = (error, existing = false) => {
       clearTimeout(timer);
       entry.child.off('message', message);
       entry.child.off('exit', exited);
       entry.child.off('error', failed);
-      error ? reject(error) : resolve();
+      error ? reject(error) : resolve(existing);
     };
     const message = data => {
       if (data?.type === 'zelos-launcher-ready') finish();
+      if (data?.type === 'zelos-launcher-existing') finish(null, true);
       if (data?.type === 'zelos-launcher-error') finish(Error(data.message));
     };
     const failed = error => finish(error);
     const exited = code => finish(Error(code === 0 ? '已有桌面实例或窗口已关闭。若旧窗口未连接当前开发服务，请退出旧窗口后重试。' : `桌面启动失败，请查看 ${entry.logPath}`));
-    const timer = setTimeout(() => finish(Error(`桌面启动超时，请查看 ${entry.logPath}`)), 45_000);
+    const timer = setTimeout(() => finish(Error(`桌面启动超时，请查看 ${entry.logPath}`)), 120_000);
     entry.child.on('message', message);
     entry.child.once('exit', exited);
     entry.child.once('error', failed);
   });
-  console.log(`\n桌面版已打开。桌面外壳和本机执行器使用当前源码，页面与后端由 ${containerName} 提供。关闭桌面窗口会停止本次启动的服务；复用的服务会保留。`);
+  console.log(existing ? '\n已唤起当前运行目录的桌面窗口。' : '\n桌面版已打开。页面、后端与本机执行器使用当前源码；本机服务随桌面启动和退出。');
   if (!entry.exited) await once(entry.child, 'exit');
 }
 
@@ -302,18 +294,14 @@ async function main() {
   requireFile('apps/server/node_modules/tsx/dist/loader.mjs', 'pnpm run setup');
   requireFile('apps/web/node_modules/vite/bin/vite.js', 'pnpm run setup');
   if (mode === 'desktop') requireFile('apps/desktop/node_modules/electron/dist/electron.exe', 'pnpm install --frozen-lockfile');
-  const configuration = runtimeHome.loadEnvironment({ legacyServer: join(root, 'apps/server'), legacyDesktop: process.platform === 'win32' ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Zelos') : undefined });
+  const configuration = runtimeHome.loadEnvironment();
   console.log(`\n运行目录：${configuration.home}\n账号与任务：${configuration.dataDir}`);
   await ensureSearchTools();
+  if (buildFromSource) await ensureCloudRuntime(true);
   if (mode === 'desktop') await desktop();
   else {
-    if (buildFromSource || !await ready(`${apiUrl}/api/health`, 'server')) await ensureCloudRuntime(buildFromSource).catch(error => {
-      if (stopping) throw error;
-      console.warn(`云端执行环境未就绪：${error.message}`);
-      console.warn('应用将继续启动；云端代码执行暂不可用，本机目录工具仍可使用。');
-    });
     await ensureService('server', 3100, `${apiUrl}/api/health`, 'server', ['--import', 'tsx', 'src/main.ts'], {
-      cwd: join(root, 'apps/server'), env: { ...process.env, HOST: '127.0.0.1', PORT: '3100', ZELOS_LAUNCHER: '1' },
+      cwd: join(root, 'apps/server'), env: { ...process.env, ZELOS_HOME: configuration.home, HOST: '127.0.0.1', PORT: '3100', ZELOS_LAUNCHER: '1' },
     });
     await ensureService('web', 5173, webUrl, 'web', ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--strictPort'], { cwd: join(root, 'apps/web') });
   }

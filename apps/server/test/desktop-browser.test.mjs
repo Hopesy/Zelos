@@ -22,6 +22,7 @@ test('browser schemas and permissions separate observation, interaction, script 
 
 test('real Electron pages preserve tasks, leases, observations and durable executor downloads',{timeout:120000},async t=>{
   const dir=await mkdtemp(join(tmpdir(),'zelos-browser-')),root=join(dir,'workspace');await mkdir(root);
+  const artifacts=process.env.ZELOS_TEST_ARTIFACTS||dir;await mkdir(artifacts,{recursive:true});
   const server=createServer((req,res)=>{
     if(req.url==='/download'){res.writeHead(200,{'Content-Disposition':'attachment; filename="proof.txt"','Content-Type':'text/plain'});res.end('browser-delivery-proof');return;}
     res.writeHead(200,{'Content-Type':'text/html'});res.end(`<!doctype html><title>Browser proof</title><style>body{font:20px Arial;padding:30px}input,button{font:inherit;padding:12px}</style><h1>Task browser</h1><label>Name <input id="name"></label><button id="submit" onclick="document.querySelector('#result').textContent=document.querySelector('#name').value">Submit</button><p id="result"></p><input type="file" id="file" aria-label="Attachment"><a href="/download">Download proof</a><script>window.inputEvents=0;document.querySelector('#name').addEventListener('input',()=>window.inputEvents++);</script>`);
@@ -104,7 +105,7 @@ test('real Electron pages preserve tasks, leases, observations and durable execu
     await t.test('protocol guards, memory diagnostics and owner cleanup',async()=>{
       await assert.rejects(execute({action:'navigate',pageId:page.pageId,url:'file:///C:/Windows/win.ini'}),/HTTP/);
       const metrics=await browser.call('metrics',scope);assert.equal(metrics.pages.length,1);assert.ok(metrics.processes.some(item=>item.type==='Tab'));
-      await writeFile(join(process.cwd(),'.qa/browser-native-metrics.json'),JSON.stringify(metrics,null,2));
+      await writeFile(join(artifacts,'browser-native-metrics.json'),JSON.stringify(metrics,null,2));
       await browser.call('clear',scope);assert.equal((await execute({action:'list'})).pages.length,0);
     });
     await t.test('embedded service port changes preserve the logical account browser profile',async()=>{
@@ -115,6 +116,18 @@ test('real Electron pages preserve tasks, leases, observations and durable execu
       const b=(await browser.call('execute',second,{action:'open',url:origin})).page;
       assert.equal((await browser.call('inspect',second,{pageId:b.pageId,expression:'localStorage.getItem("embedded-profile")'})).value,'persisted');
       await browser.call('clear',scope);
+    });
+    await t.test('repeated four-page runs release pages and CDP targets after every cycle',async()=>{
+      const samples=[];
+      for(let cycle=0;cycle<8;cycle++){
+        const pages=[];
+        for(let index=0;index<4;index++)pages.push((await execute({action:'open',url:origin})).page);
+        for(const current of pages){const observed=await execute({action:'observe',pageId:current.pageId});assert.ok(observed.observation);}
+        await browser.call('clear',scope);
+        assert.equal((await execute({action:'list'})).pages.length,0);
+        const metrics=await browser.call('metrics',scope);assert.equal(metrics.pages.length,0);samples.push({cycle,metrics});
+      }
+      await writeFile(join(artifacts,'browser-lifecycle-cycles.json'),JSON.stringify(samples,null,2));
     });
   }finally{await browser.stop();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200});}
 });

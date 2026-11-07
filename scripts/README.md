@@ -2,7 +2,7 @@
 
 运行命令优先使用根 `package.json` 的 pnpm scripts。此目录保留启动、构建、发布、可重复验证和 Skill 工具；固定日期的旧审查生成器、固定夹具的临时 UI 启动器与一次性旧目录迁移脚本已清理。
 
-当前交付采用精简基础程序与独立插件，日常回归使用源码和本机进程。基础程序与插件按明确发布或验收需要构建；`image:build`、`deploy:offline:pack`、`desktop:offline` 等镜像或合集入口按单独安排调用。后续资源准备优先完善插件独立入口，当前路线见 [打包与分发](../docs/packaging.md)。
+当前交付采用精简基础程序与独立插件，日常回归使用源码和本机进程。基础程序与插件按明确发布或验收需要构建；`image:build`、`deploy:offline:pack`、`desktop:offline` 等镜像或合集入口按单独安排调用。后续资源准备优先完善插件独立入口，当前路线见 [打包与分发](../docs/design/packaging.md)。
 
 | 用途 | 保留入口 |
 | --- | --- |
@@ -10,14 +10,19 @@
 | 沙箱镜像 | `build-runtime.mjs`、`runtime-image.mjs` |
 | Compose 部署 | 根 pnpm scripts：`deploy:source`、`deploy:cloud`、`deploy:isolated`；统一指定根目录为项目目录，并读取 `deploy/` 中的配置 |
 | 桌面准备 | `prepare-desktop*.mjs`、`prepare-executor-tools.mjs` |
-| 工具依赖 | `prepare-document-mcp.mjs`、`prepare-cad-windows.mjs`、`set-executable-manifest.ps1`、`prepare-linux-tools.mjs` |
+| 工具依赖 | `set-executable-manifest.ps1`、`prepare-linux-tools.mjs` |
 | 独立能力与基础依赖 | `prepare-document-capabilities.mjs`、`package-desktop-service.mjs`；支持单项能力构建与固定闭包选择 |
+| XDTerminal 同源资源 | `sync-xdterminal-resources.mjs [--source <仓库>] [--check]`；调用权威资源导出器，固定 Skill、v4 Schema 与来源摘要，校验后更新拥有的文件 |
+| 桌面文档闭包验收 | `verify-desktop-documents.mjs [报告路径]`；使用实际基础依赖闭包与独立 ReCAD/RePDF/OCR/文档能力包，执行和安装验收相同的 probe，检查并发准备、取消、中文/英文 OCR、MCP 动态发现、原件渲染、图片与导出字节、重放和重启恢复，自动清理暂存 |
+| 新文档能力验收 | `verify-document-capabilities.mjs [报告路径]`；串行构建 RePDF/ReCAD 独立闭包，实际导入、解包、MCP 渲染/读图/导出并清理暂存 |
+| 数字化运行包验收 | `pnpm run test:digitization`；本机准备固定运行包，验证宿主完整PDF/回执/取消恢复、RePDF旋转与错页重验、ReCAD GROUP/端子/INSERT回读和打印分块；使用私有Python，无需容器 |
+| 图纸 Python 按需资源 | `prepare-skill-capabilities.mjs` 的 `exportEmbeddedSkillCapabilities` 复用固定清单导出独立归档；`node --test apps/server/test/drawing-python.verify.mjs` 验证首次下载、离线缓存与导入、裁图/合并/Excel 和真实 MCP 页面导入，临时资源自动回收；ReCAD 测试使用显式 `RECAD_PYTHON`，调用方 Python 对照使用 `ZELOS_SKILL_PYTHON` |
 | 构建空间与隔离验收 | `build-scratch.mjs`、`verify-detached-runtime.mjs`；空间预检、成功/失败清理及真实能力加载验证 |
 | 发布部署 | `release-*.mjs`、`create-release-*.mjs`、`check-release-draft.mjs`、`publish-release.mjs`、`pull-release.mjs`、`cloud-preflight.mjs` |
 | Pi 合同 | `verify-pi-runtime.mjs`、`audit-pi-tools.mjs` |
 | 环境验证 | `verify-desktop.mjs`、`verify-production.mjs`、`verify-managed-execution.mjs`、`verify-release-images.mjs`、`verify-core-image.mjs` 及配套 probe/fixture |
 | 按需真实验证 | `verify-cloud-long-task.mjs`、`verify-cloud-tool-skills.mjs`、`verify-web-live.mjs`；按脚本显式参数使用，不在普通构建中调用真实模型 |
-| Skill 与静态资产 | `package-terminal-skill.mjs`、`verify-terminal-recognition.mjs`、`prepare-fonts.py` |
+| Skill 与静态资产 | `sync-xdterminal-resources.mjs`、`prepare-skill-capabilities.mjs`、`prepare-fonts.py` |
 | 脚本与 Skill 检查 | 统一在根目录 `tests/tooling/`，包括发布检查、固定夹具和 Python Skill 检查 |
 
 `prepare-linux-tools.mjs` 由 `deploy/Dockerfile` 调用，release 脚本由 GitHub Actions 调用。当前用户目录迁移由 `apps/server/runtime-home.cjs` 和服务启动过程负责。

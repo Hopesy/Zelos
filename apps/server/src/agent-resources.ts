@@ -15,13 +15,16 @@ import { SkillPackagesService } from './skill-packages.js';
 import { syncLocalSkills, skillPrompt } from './local-skills.js';
 import { sceneExecutionContext, type SceneContext } from './task-scenes.js';
 import { isolatedSubtask, type SubtaskScope } from './subtask-workspace.js';
+import { ServiceResources } from './service-resources.js';
 
 @Injectable()
 export class AgentResources {
   constructor(@Inject(Config) private config: Config, @Inject(Database) private db: Database, @Inject(DeviceExecution) private devices: DeviceExecution, @Inject(WorkspacesService) private workspaces: WorkspacesService,
-    @Inject(SkillPackagesService) private packages: SkillPackagesService) {}
+    @Inject(SkillPackagesService) private packages: SkillPackagesService,@Inject(ServiceResources) private serviceResources:ServiceResources) {}
   async prepare(task: { id: string; owner_id: string; workspace_id?: string | null; scene_context?: SceneContext | null }, runId: string, signal: AbortSignal, strict = false, plugins?:{bundles?:import('./workspace-skill-snapshot.js').DiscoveredSkill[];prompts?:any[];diagnostics?:any[]}, snapshot?:Awaited<ReturnType<AgentResources['snapshot']>>) {
     const resources = snapshot || await this.snapshot(task, runId, signal);
+    const bound=await this.serviceResources.task(task.owner_id,task.id);
+    if(bound)await this.serviceResources.assertAuthorized(task.owner_id,task.id);
     const errors = resources.metadata.diagnostics.filter(item => item.severity !== 'warning');
     if (strict && errors.length) throw Error(errors.map(item => `${item.path}：${item.message}`).join('；'));
     for(const prompt of plugins?.prompts||[]){
@@ -34,9 +37,9 @@ export class AgentResources {
     const choices = (task as any).agent_state?.resourceChoices || [];
     const command = /^\/skill:([a-z0-9-]+)(?=\s|$)/.exec((task as any).prompt || '')?.[1];
     const selected = [...(task.scene_context?.skills || []), ...roleSkills, ...choices.filter((value:any)=>value.kind==='skill').map((value:any)=>value.name), ...(command?[command]:[])];
-    const skillSnapshot = await this.packages.forTask(task.owner_id, root, runId, [...resources.discoveredSkills,...(plugins?.bundles||[])], required, selected, !task.scene_context?.provider);
+    const skillSnapshot = await this.packages.forTask(task.owner_id, root, runId, [...resources.discoveredSkills,...(bound?[]:plugins?.bundles||[])], required, selected, !task.scene_context?.provider,!!bound);
     const localSkills = resources.metadata.target === 'desktop' ? await syncLocalSkills(skillSnapshot, this.devices, task, runId, signal) : null;
-    const skills = (await this.db.rows("SELECT name,instructions FROM skills WHERE owner_id=$1 AND enabled=true AND package_files='[]'::jsonb AND package_path IS NULL ORDER BY name", [task.owner_id])).filter(skill => !required.includes(skill.name));
+    const skills = bound?[]:(await this.db.rows("SELECT name,instructions FROM skills WHERE owner_id=$1 AND enabled=true AND package_files='[]'::jsonb AND package_path IS NULL ORDER BY name", [task.owner_id])).filter(skill => !required.includes(skill.name));
     const nativeSkills = localSkills ?? skillSnapshot;
     const sceneBlocks = [...new Set([...required,...roleSkills])].map(name => {
       const skill = nativeSkills.skills.find(value => value.name === name);
@@ -50,13 +53,15 @@ export class AgentResources {
     signal.throwIfAborted();
     const skillVersion = createHash('sha256').update(JSON.stringify([skillSnapshot.bundles.map(({ name, checksum }) => ({ name, checksum })), skills])).digest('hex');
     return { resources, skillSnapshot, localSkills, nativeSkills, skills, scenePrompt,
-      metadata: { ...resources.metadata, diagnostics: [...resources.metadata.diagnostics, ...skillSnapshot.diagnostics], skillVersion, skills: [
+      metadata: { ...resources.metadata, serviceResources:bound?.metadata, diagnostics: [...resources.metadata.diagnostics, ...skillSnapshot.diagnostics], skillVersion, skills: [
         ...skillSnapshot.bundles.map(bundle => ({ name: bundle.name, description: skillSnapshot.skills.find(skill => skill.name === bundle.name)?.description, checksum: bundle.checksum, files: bundle.files.length, native: true, path: bundle.sourcePath, source: bundle.builtin ? 'builtin' : bundle.sourcePath ? resourceSource(bundle.sourcePath) : 'user' })),
         ...skills.map(skill => ({ name: skill.name, native: false })),
       ] },
     };
   }
   async snapshot(task: SubtaskScope & { id: string; owner_id: string; workspace_id?: string | null }, runId: string, signal?: AbortSignal) {
+    const bound=await this.serviceResources.task(task.owner_id,task.id);
+    if(bound){signal?.throwIfAborted();await this.serviceResources.assertAuthorized(task.owner_id,task.id);return compileWorkspaceResources(bound.resources,'cloud');}
     const workspace = await requireActiveWorkspace(this.db, task.owner_id, task.workspace_id);
     const desktop = workspace?.execution_target === "desktop";
     const userHome = storage.unified(this.config.dataDir) ? storage.account(this.config.dataDir,task.owner_id) : this.config.localRuntime ? this.config.home : undefined;

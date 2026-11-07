@@ -53,9 +53,6 @@ importers:
       '@a2a-js/sdk':
         specifier: 1.3.0
         version: 1.3.0(express@5.3.0(supports-color@7.2.0))(pg@8.23.0)
-      '@dmytro-prototypes/dwg-mcp-server':
-        specifier: 0.2.3
-        version: 0.2.3
       '@earendil-works/pi-agent-core':
         specifier: 1.4.0
         version: 1.4.0(@aws-sdk/credential-provider-node@3.972.88)(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.5))(@smithy/signature-v4@5.7.4)(supports-color@7.2.0)(undici@6.28.1)(ws@8.22.0)(zod@4.6.5)
@@ -98,9 +95,6 @@ importers:
       '@nestjs/platform-fastify':
         specifier: 12.1.0
         version: 12.1.0(@fastify/multipart@10.1.2)(@fastify/static@10.1.5)(@nestjs/common@12.1.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.1.0(@nestjs/common@12.1.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))
-      '@sylphx/anymd':
-        specifier: 8.5.1
-        version: 8.5.1
       '@tesseract.js-data/chi_sim':
         specifier: 1.0.0
         version: 1.0.0
@@ -212,6 +206,12 @@ importers:
       yauzl:
         specifier: 3.4.0
         version: 3.4.0
+      zelos-recad:
+        specifier: 0.1.0
+        version: 0.1.0(supports-color@7.2.0)
+      zelos-repdf:
+        specifier: 0.1.0
+        version: 0.1.0(supports-color@7.2.0)
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -340,18 +340,12 @@ importers:
 
   packages/execution-runtime:
     dependencies:
-      '@dmytro-prototypes/dwg-mcp-server':
-        specifier: 0.2.3
-        version: 0.2.3
       '@earendil-works/pi-coding-agent':
         specifier: 1.4.0
-        version: 1.4.0
+        version: 1.4.0(@aws-sdk/credential-provider-node@3.972.88)(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.5))(@smithy/signature-v4@5.7.4)(supports-color@7.2.0)(ws@8.22.0)(zod@4.6.5)
       '@earendil-works/pi-mcp':
         specifier: 1.4.0
         version: 1.4.0
-      '@sylphx/anymd':
-        specifier: 8.5.1
-        version: 8.5.1
       playwright-core:
         specifier: 1.63.0
         version: 1.63.0
@@ -361,6 +355,12 @@ importers:
       yauzl:
         specifier: 3.4.0
         version: 3.4.0
+      zelos-recad:
+        specifier: 0.1.0
+        version: 0.1.0(supports-color@7.2.0)
+      zelos-repdf:
+        specifier: 0.1.0
+        version: 0.1.0(supports-color@7.2.0)
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -635,11 +635,6 @@ packages:
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
-
-  '@dmytro-prototypes/dwg-mcp-server@0.2.3':
-    resolution: {integrity: sha512-dRxNbuhPnKPUSbx2gPmWo7jvTYZVOE2OKE5po+xre5+fk57GU/Pp9xj0pm7Nzr6/yPtFlGP3osRjDWTT49KcCA==}
-    engines: {node: '>=18'}
-    hasBin: true
 
   '@dotenvx/dotenvx@2.38.2':
     resolution: {integrity: sha512-+tjy8o//H+ZkRfRWLh08UkLHCw/e74uIV27QOZ3RxKwXvGrxjEcQMfUvQJzkvK/qNTk/OsE1MlGiDB6iL+1X0g==}
@@ -1092,6 +1087,47 @@ packages:
   '@mixmark-io/domino@2.2.0':
     resolution: {integrity: sha512-Y28PR25bHXUg88kCV7nivXrP2Nj2RueZ3/l/jdx6J9f8J4nsEGcgX0Qe6lt7Pa+J79+kPiJU3LguR6O/6zrLOw==}
 
+  '@mlightcad/common@1.15.2':
+    resolution: {integrity: sha512-/b4wr5SmcHznY55sumC8eB/0BFREr300ojeEamNWKrjvNJLM5ng6DBAfo6+jE3tvODHpvcMvzqwQrnayPcOLTA==}
+
+  '@mlightcad/data-model@1.15.2':
+    resolution: {integrity: sha512-X84q5TC33WNbPn8/AXZbFYoVrsSDB2YzoelRCGaD5+ttKEJpnE4ZdbJxoZ8+4Xk449YoSP/Hu1RlC/itYojdDQ==}
+
+  '@mlightcad/emf-converter@1.15.2':
+    resolution: {integrity: sha512-N+jOBfGpzI6Cd8DB2y0EgEJ+Dwt+1CCNiNyyfeuekBCa1grWQ8hc3fs5+8IS06LzQ9XF2ku5jEo5RvoeHDecow==}
+
+  '@mlightcad/geometry-engine@3.15.2':
+    resolution: {integrity: sha512-p8/nGNYXEQOGzvUBvjGM2jr8WUOCQSoT+3ngXNWK9ootXKF/ll+rkUgvuJb+LKLx/ycVxXmqT1LRIMVH821tjw==}
+    peerDependencies:
+      '@mlightcad/common': 1.15.2
+
+  '@mlightcad/graphic-interface@3.15.2':
+    resolution: {integrity: sha512-3GqeZWbfZWqapHFzLmicFIvdfjW1D2NZtJcdDOIhwuuYIGtSaG3W4mUleiByRCtlzXXK+ptkTNX4vgRaX2on0g==}
+    peerDependencies:
+      '@mlightcad/common': 1.15.2
+      '@mlightcad/geometry-engine': 3.15.2
+
+  '@mlightcad/libredwg-converter@3.15.2':
+    resolution: {integrity: sha512-M8No811TKjzWDLVel6HxoIYq6T2FvzpD7Sr0cQ76ighs60OnVbo0f35vikMx2kaL/OYnZM3oDbdJT09H+gu+Sw==}
+    peerDependencies:
+      '@mlightcad/data-model': 1.15.2
+
+  '@mlightcad/libredwg-web@0.7.15':
+    resolution: {integrity: sha512-OblFsinWJcDacbQNPMAey6aIuHOrB2+ziUXvzJfix9XmBZ6461kDAiyz4jFs3hNxVc65Ojuqv15VPtSdfiggKA==}
+    engines: {node: '>=20'}
+
+  '@mlightcad/mtext-parser@1.5.3':
+    resolution: {integrity: sha512-RLI9szHHTWbphy2qkYSGSMXh8bsuOCAOZnew8tbYmQepQZvnAoKV7CtSyuwlo8GGfYCMAJARHORFLtLBFmtQhg==}
+
+  '@mlightcad/pdf-renderer@1.7.4':
+    resolution: {integrity: sha512-olzHMm6/K8h9hKzYyFdNZ3AzWesiI7bX4dDLiHH+hIralz5Whfety21QM1N3Gltf2fuhEhyaQMSNLU6qAP4prA==}
+    peerDependencies:
+      '@mlightcad/data-model': ^1.15.1
+      '@mlightcad/mtext-parser': ^1.5.3
+
+  '@mlightcad/shx-parser@1.4.5':
+    resolution: {integrity: sha512-wFY0X7vnuq1IYdP6JRggb7LHcKho1P8zmcWGtXa6XYthwyKZCUoZCswTXr7J26pbzyhBB7KsiCcCL48iwIevdQ==}
+
   '@modelcontextprotocol/sdk@1.27.1':
     resolution: {integrity: sha512-sr6GbP+4edBwFndLbM60gf07z0FQ79gaExpnsjMGePXqFcSSb7t6iscpjk9DhFhwd+mTEQrzNafGP8/iGGFYaA==}
     engines: {node: '>=18'}
@@ -1263,6 +1299,15 @@ packages:
 
   '@oxc-project/types@0.155.0':
     resolution: {integrity: sha512-SeE8JPwW1xs1tHeNycjUtUBdhorRa8o4jlvjwk49R7/Z291i+4DQa7JJIgOm/TaYQZx+QrPQbVJ/9c8dMIZN8Q==}
+
+  '@pdf-lib/fontkit@1.1.1':
+    resolution: {integrity: sha512-KjMd7grNapIWS/Dm0gvfHEilSyAmeLvrEGVcqLGi0VYebuqqzTbgF29efCx7tvx+IEbG3zQciRSWl3GkUSvjZg==}
+
+  '@pdf-lib/standard-fonts@1.0.0':
+    resolution: {integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==}
+
+  '@pdf-lib/upng@1.0.1':
+    resolution: {integrity: sha512-dQK2FUMQtowVP00mtIksrlZhdFXQZPC+taih1q4CvPZ5vqdxR/LKBaFg0oAfzd1GlHZXXSPdQfzQnt+ViGvEIQ==}
 
   '@peculiar/asn1-schema@2.11.0':
     resolution: {integrity: sha512-8xh4avo53/vXO6UEv9yaoJ83hY581geaLTygf61NPIXP5AeIZCPjJhpTaYU23IZkG+NpLN/C9FYzWp7hphIT9A==}
@@ -1448,38 +1493,6 @@ packages:
 
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
-
-  '@sylphx/anymd-darwin-arm64@8.5.1':
-    resolution: {integrity: sha512-kpB+GGuM9GAU225hmWTbJW7VESLh2hWIB6lFo0htFoALKliXT30mPtiKxlgbZLrPlLXDUdhfQrUDBKfuA5dYEQ==}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@sylphx/anymd-darwin-x64@8.5.1':
-    resolution: {integrity: sha512-iU95aU3gJNjfGvqITZgL/E2KCHyx+WDqelhbGcU0gjcNlr1DbmEgq+FJEa/fzlce+cn7uI+px1rFVP4XLLMmww==}
-    cpu: [x64]
-    os: [darwin]
-
-  '@sylphx/anymd-linux-arm64-gnu@8.5.1':
-    resolution: {integrity: sha512-L0yHXd7YCT2rhkkfz/Og4f7kugoC6/z2OgFlSoi20+mKSkRo9nHnWiFPXIHqc3fP7FSHCcfnx3HwznwB7IXsTg==}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@sylphx/anymd-linux-x64-gnu@8.5.1':
-    resolution: {integrity: sha512-FjKA5UaDqmyw1c7DUjqBRSYiJLOdgIzXbPh9gAUcJHN+28k/Klv8GyYcOXeB9tm9vVTPxK0Z1Mli+NrOmZnzuQ==}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  '@sylphx/anymd-win32-x64-msvc@8.5.1':
-    resolution: {integrity: sha512-nXEJ1hgTlXbBLaCGbnWSK5M+wg6gq9Ix9zgBY9icPF5HokqPccJTJ5HubvXyXTqk0gWHUahq6S/+QaP7hm78fA==}
-    cpu: [x64]
-    os: [win32]
-
-  '@sylphx/anymd@8.5.1':
-    resolution: {integrity: sha512-BHmbS1ErLcObR9KjKCq3vnroLNmhwdUZ6GZ8xUFvB2/7QRsu2euXKJJSqfWxPZJXw0p0RMJjFWGqyHMdlZ/tmA==}
-    engines: {node: '>=18'}
-    hasBin: true
 
   '@szmarczak/http-timer@4.0.6':
     resolution: {integrity: sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w==}
@@ -2950,6 +2963,9 @@ packages:
   fastify@5.12.5:
     resolution: {integrity: sha512-OB2k1dlxs5/NAABqeKV2FUHkSD2BbENsCak8yULVcymn3fHIPDVa9TI3SDnJSWYSllZmSYuZXy2gTnsT+Sut1A==}
 
+  fastify@5.12.7:
+    resolution: {integrity: sha512-v4pEPsTRPuqlDIYiQFB+BHjVN4SdHX9u0ABk0ZDUKbbdY1vsNryUd1j4Z+jQEZajvYIVk047Kimva9/AJ79GYw==}
+
   fastq@1.20.3:
     resolution: {integrity: sha512-XKv5nnLs6nLF71NgiKJLIZFLkPyIEuOselLG7ujZnGrRfQK8HpvY+WqKhAJUAdLomwVHErVS4LfxFlPq0/FTAw==}
 
@@ -3322,6 +3338,10 @@ packages:
 
   https@1.0.0:
     resolution: {integrity: sha512-4EC57ddXrkaF0x83Oj8sM6SLQHAWXw90Skqu2M4AEWENZ3F02dFJE/GARA8igO79tcgYqGrD7ae4f5L3um2lgg==}
+
+  iconv-lite@0.7.0:
+    resolution: {integrity: sha512-cf6L2Ds3h57VVmkZe+Pn+5APsT7FpqJtEhhieDCvrE2MK5Qk9MyffgQyuxQTm6BChfeZNtcOLHp9IcWRVcIcBQ==}
+    engines: {node: '>=0.10.0'}
 
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
@@ -3921,6 +3941,10 @@ packages:
     resolution: {integrity: sha512-ja1E3yCr9i/0hmBVaM0bfwDjnGy8I/s6PP4DFp+yP+a+mrHO4Rm7DtmnqROTUkHIkqffC84YY7AeqX6oFk0WFg==}
     engines: {node: '>=18'}
 
+  loglevel@1.9.2:
+    resolution: {integrity: sha512-HgMmCqIJSAKqo68l0rS2AanEWfkxaZ5wNiEFb5ggm08lDs9Xl2KxBlX3PTcaD2chBM1gXAYf491/M2Rv8Jwayg==}
+    engines: {node: '>= 0.6.0'}
+
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
@@ -4095,6 +4119,9 @@ packages:
 
   muggle-string@0.4.1:
     resolution: {integrity: sha512-VNTrAak/KhO2i8dqqnqnAHOa3cYBwXEZe9h+D5h/1ZqFSTEFHdM65lR7RoIqq3tBBYavsOXV84NoHXZ0AkPyqQ==}
+
+  mupdf@1.28.1:
+    resolution: {integrity: sha512-Gi11Ow2G1SlrXKJNZBL1eAIGFVih5+4ZKqjptamTVaj/5hnlrcVrVbyb7lHE2lfFKdxZPyv9ZtfOOq7XgjzEig==}
 
   nanoid@3.3.20:
     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}
@@ -4348,6 +4375,9 @@ packages:
 
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
+
+  pdf-lib@1.17.1:
+    resolution: {integrity: sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==}
 
   pdfjs-dist@6.3.289:
     resolution: {integrity: sha512-ZHjSVpDa3D6izMq8/04lvkhkATUmL9px6ChPaXc1k6nU2Mrhlg1/7F0bdUqCwUjw3NsPTfPZsMDUU6ZIcRaeQw==}
@@ -5696,6 +5726,16 @@ packages:
     resolution: {integrity: sha512-xYqdZFUK/VYazNl/oCDYN+3WloWQwMfZxBoiNt6qNyk+xfOdi598muWE42rNZFp1kNOiqW936q5RhUdnpqElSg==}
     engines: {node: '>=18'}
 
+  zelos-recad@0.1.0:
+    resolution: {integrity: sha512-L0p2vTV1nGTZ2KYyUwGOUft6tLhWzBGrXkFUz8Z8gLjx3nVQOcOfbRxzOubrPM/1tRxeDJgNbMEZHu2iX28iiw==}
+    engines: {node: '>=24.13.0'}
+    hasBin: true
+
+  zelos-repdf@0.1.0:
+    resolution: {integrity: sha512-giCTKiC3Iznw4magB+gTJ95wgyM5qvkUEv/6BNhNFUeJYsOgpcUVC6+YVOEPOLNcdMhKWQ5OMXT3bt0Wx+Pj5A==}
+    engines: {node: '>=24.13.0'}
+    hasBin: true
+
   zip-stream@4.1.1:
     resolution: {integrity: sha512-9qv4rlDiopXg4E69k+vMHjNN63YFMe9sZMrdlvKnCjlCRWeCBswPPMPUfx+ipsAWq1LXHe70RcbaHdJJpS6hyQ==}
     engines: {node: '>= 10'}
@@ -5713,6 +5753,9 @@ packages:
 
   zod@4.6.5:
     resolution: {integrity: sha512-v5l/aFXZQeai4awLbOpSoHecE9UiMrnfx75tEXLjNonXVARxQ5mOeipTjROUchszUNCqnE+hqAMujRsRHsut2Q==}
+
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
 
@@ -6119,8 +6162,6 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@dmytro-prototypes/dwg-mcp-server@0.2.3': {}
-
   '@dotenvx/dotenvx@2.38.2':
     dependencies:
       '@dotenvx/primitives': 3.3.1
@@ -6159,23 +6200,6 @@ snapshots:
   '@earendil-works/pi-agent-core@1.4.0(@aws-sdk/credential-provider-node@3.972.88)(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.5))(@smithy/signature-v4@5.7.4)(supports-color@7.2.0)(undici@8.10.2)(ws@8.22.0)(zod@4.6.5)':
     dependencies:
       '@earendil-works/pi-ai': 1.4.0(@aws-sdk/credential-provider-node@3.972.88)(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.5))(@smithy/signature-v4@5.7.4)(supports-color@7.2.0)(undici@8.10.2)(ws@8.22.0)(zod@4.6.5)
-      typebox: 1.3.27
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-provider-node'
-      - '@modelcontextprotocol/sdk'
-      - '@smithy/hash-node'
-      - '@smithy/signature-v4'
-      - bufferutil
-      - kerberos
-      - supports-color
-      - undici
-      - utf-8-validate
-      - ws
-      - zod
-
-  '@earendil-works/pi-agent-core@1.4.0(undici@8.10.2)':
-    dependencies:
-      '@earendil-works/pi-ai': 1.4.0(undici@8.10.2)
       typebox: 1.3.27
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
@@ -6240,70 +6264,9 @@ snapshots:
       - ws
       - zod
 
-  '@earendil-works/pi-ai@1.4.0(undici@8.10.2)':
-    dependencies:
-      '@anthropic-ai/sdk': 0.129.0(zod@4.6.5)
-      '@aws-sdk/client-bedrock-runtime': 3.1127.0
-      '@earendil-works/pi-telemetry': 1.4.0
-      '@google/genai': 2.21.0
-      '@smithy/node-http-handler': 4.12.1
-      http-proxy-agent: 9.1.0(supports-color@7.2.0)
-      https-proxy-agent: 9.1.0(supports-color@7.2.0)
-      openai: 7.19.0(@aws-sdk/credential-provider-node@3.972.88)(@smithy/signature-v4@5.7.4)(undici@8.10.2)(ws@8.22.0)(zod@4.6.5)
-      partial-json: 0.1.7
-      typebox: 1.3.27
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-provider-node'
-      - '@modelcontextprotocol/sdk'
-      - '@smithy/hash-node'
-      - '@smithy/signature-v4'
-      - bufferutil
-      - kerberos
-      - supports-color
-      - undici
-      - utf-8-validate
-      - ws
-      - zod
-
   '@earendil-works/pi-codemode@1.4.0':
     dependencies:
       quickjs-wasi: 3.6.2
-
-  '@earendil-works/pi-coding-agent@1.4.0':
-    dependencies:
-      '@earendil-works/pi-agent-core': 1.4.0(undici@8.10.2)
-      '@earendil-works/pi-ai': 1.4.0(undici@8.10.2)
-      '@earendil-works/pi-codemode': 1.4.0
-      '@earendil-works/pi-mcp': 1.4.0
-      '@earendil-works/pi-tui': 1.4.0
-      '@silvia-odwyer/photon-node': 0.3.4
-      brace-expansion: 5.0.12
-      chalk: 6.0.0
-      cross-spawn: 7.0.6
-      diff: 8.0.4
-      grok-mermaid: 0.2.3
-      highlight.js: 10.7.3
-      hosted-git-info: 9.0.3
-      ignore: 7.0.8
-      jiti: 2.7.0
-      minimatch: 10.2.6
-      proper-lockfile: 4.1.2
-      quickjs-wasi: 3.6.2
-      semver: 7.8.5
-      typebox: 1.3.27
-      undici: 8.10.2
-      yaml: 2.9.0
-    transitivePeerDependencies:
-      - '@aws-sdk/credential-provider-node'
-      - '@modelcontextprotocol/sdk'
-      - '@smithy/hash-node'
-      - '@smithy/signature-v4'
-      - bufferutil
-      - kerberos
-      - supports-color
-      - utf-8-validate
-      - ws
-      - zod
 
   '@earendil-works/pi-coding-agent@1.4.0(@aws-sdk/credential-provider-node@3.972.88)(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.5))(@smithy/signature-v4@5.7.4)(supports-color@7.2.0)(ws@8.22.0)(zod@4.6.5)':
     dependencies:
@@ -6680,17 +6643,6 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.43(typescript@6.0.3)
 
-  '@google/genai@2.21.0':
-    dependencies:
-      google-auth-library: 10.9.1(supports-color@7.2.0)
-      p-retry: 4.6.2
-      protobufjs: 7.6.6
-      ws: 8.22.0
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
   '@google/genai@2.21.0(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.5))(supports-color@7.2.0)':
     dependencies:
       google-auth-library: 10.9.1(supports-color@7.2.0)
@@ -6792,6 +6744,48 @@ snapshots:
 
   '@mixmark-io/domino@2.2.0': {}
 
+  '@mlightcad/common@1.15.2':
+    dependencies:
+      loglevel: 1.9.2
+
+  '@mlightcad/data-model@1.15.2':
+    dependencies:
+      '@mlightcad/common': 1.15.2
+      '@mlightcad/emf-converter': 1.15.2
+      '@mlightcad/geometry-engine': 3.15.2(@mlightcad/common@1.15.2)
+      '@mlightcad/graphic-interface': 3.15.2(@mlightcad/common@1.15.2)(@mlightcad/geometry-engine@3.15.2(@mlightcad/common@1.15.2))
+      uid: 2.0.2
+
+  '@mlightcad/emf-converter@1.15.2': {}
+
+  '@mlightcad/geometry-engine@3.15.2(@mlightcad/common@1.15.2)':
+    dependencies:
+      '@mlightcad/common': 1.15.2
+
+  '@mlightcad/graphic-interface@3.15.2(@mlightcad/common@1.15.2)(@mlightcad/geometry-engine@3.15.2(@mlightcad/common@1.15.2))':
+    dependencies:
+      '@mlightcad/common': 1.15.2
+      '@mlightcad/geometry-engine': 3.15.2(@mlightcad/common@1.15.2)
+
+  '@mlightcad/libredwg-converter@3.15.2(@mlightcad/data-model@1.15.2)':
+    dependencies:
+      '@mlightcad/data-model': 1.15.2
+      '@mlightcad/libredwg-web': 0.7.15
+
+  '@mlightcad/libredwg-web@0.7.15': {}
+
+  '@mlightcad/mtext-parser@1.5.3': {}
+
+  '@mlightcad/pdf-renderer@1.7.4(@mlightcad/data-model@1.15.2)(@mlightcad/mtext-parser@1.5.3)':
+    dependencies:
+      '@mlightcad/data-model': 1.15.2
+      '@mlightcad/mtext-parser': 1.5.3
+      '@pdf-lib/fontkit': 1.1.1
+      pako: 1.0.11
+      pdf-lib: 1.17.1
+
+  '@mlightcad/shx-parser@1.4.5': {}
+
   '@modelcontextprotocol/sdk@1.27.1(supports-color@7.2.0)(zod@4.6.5)':
     dependencies:
       '@hono/node-server': 1.19.17(hono@4.13.14)
@@ -6855,6 +6849,28 @@ snapshots:
       raw-body: 3.0.2
       zod: 4.6.5
       zod-to-json-schema: 3.25.2(zod@4.6.5)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7)':
+    dependencies:
+      '@hono/node-server': 2.1.5(hono@4.13.14)
+      ajv: 8.17.1
+      ajv-formats: 3.0.1(ajv@8.17.1)
+      content-type: 1.0.5
+      cors: 2.8.6
+      cross-spawn: 7.0.6
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      express: 5.3.0(supports-color@7.2.0)
+      express-rate-limit: 8.7.1(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)
+      hono: 4.13.14
+      jose: 6.2.13
+      json-schema-typed: 8.0.2
+      pkce-challenge: 5.0.1
+      raw-body: 3.0.2
+      zod: 4.6.7
+      zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -6967,6 +6983,18 @@ snapshots:
       fastq: 1.20.3
 
   '@oxc-project/types@0.155.0': {}
+
+  '@pdf-lib/fontkit@1.1.1':
+    dependencies:
+      pako: 1.0.11
+
+  '@pdf-lib/standard-fonts@1.0.0':
+    dependencies:
+      pako: 1.0.11
+
+  '@pdf-lib/upng@1.0.1':
+    dependencies:
+      pako: 1.0.11
 
   '@peculiar/asn1-schema@2.11.0':
     dependencies:
@@ -7103,29 +7131,6 @@ snapshots:
   '@swc/helpers@0.5.23':
     dependencies:
       tslib: 2.8.1
-
-  '@sylphx/anymd-darwin-arm64@8.5.1':
-    optional: true
-
-  '@sylphx/anymd-darwin-x64@8.5.1':
-    optional: true
-
-  '@sylphx/anymd-linux-arm64-gnu@8.5.1':
-    optional: true
-
-  '@sylphx/anymd-linux-x64-gnu@8.5.1':
-    optional: true
-
-  '@sylphx/anymd-win32-x64-msvc@8.5.1':
-    optional: true
-
-  '@sylphx/anymd@8.5.1':
-    optionalDependencies:
-      '@sylphx/anymd-darwin-arm64': 8.5.1
-      '@sylphx/anymd-darwin-x64': 8.5.1
-      '@sylphx/anymd-linux-arm64-gnu': 8.5.1
-      '@sylphx/anymd-linux-x64-gnu': 8.5.1
-      '@sylphx/anymd-win32-x64-msvc': 8.5.1
 
   '@szmarczak/http-timer@4.0.6':
     dependencies:
@@ -7552,7 +7557,6 @@ snapshots:
   '@zelos/server@file:apps/server(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@a2a-js/sdk': 1.3.0(express@5.3.0(supports-color@7.2.0))(pg@8.23.0)
-      '@dmytro-prototypes/dwg-mcp-server': 0.2.3
       '@earendil-works/pi-agent-core': 1.4.0(@aws-sdk/credential-provider-node@3.972.88)(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.5))(@smithy/signature-v4@5.7.4)(supports-color@7.2.0)(undici@6.28.1)(ws@8.22.0)(zod@4.6.5)
       '@earendil-works/pi-ai': 1.4.0(@aws-sdk/credential-provider-node@3.972.88)(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.5))(@smithy/signature-v4@5.7.4)(supports-color@7.2.0)(undici@6.28.1)(ws@8.22.0)(zod@4.6.5)
       '@earendil-works/pi-codemode': 1.4.0
@@ -7567,7 +7571,6 @@ snapshots:
       '@nestjs/common': 12.1.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
       '@nestjs/core': 12.1.0(@nestjs/common@12.1.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/platform-fastify': 12.1.0(@fastify/multipart@10.1.2)(@fastify/static@10.1.5)(@nestjs/common@12.1.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.1.0(@nestjs/common@12.1.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))
-      '@sylphx/anymd': 8.5.1
       '@tesseract.js-data/chi_sim': 1.0.0
       '@tesseract.js-data/eng': 1.0.0
       ajv: 8.17.1
@@ -7605,6 +7608,8 @@ snapshots:
       undici: 6.28.1
       ws: 8.22.0
       yauzl: 3.4.0
+      zelos-recad: 0.1.0(supports-color@7.2.0)
+      zelos-repdf: 0.1.0(supports-color@7.2.0)
       zod: 4.6.5
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
@@ -8866,6 +8871,24 @@ snapshots:
       semver: 7.8.5
       toad-cache: 3.7.4
 
+  fastify@5.12.7:
+    dependencies:
+      '@fastify/ajv-compiler': 4.0.7
+      '@fastify/error': 4.2.1
+      '@fastify/fast-json-stringify-compiler': 5.1.1
+      '@fastify/proxy-addr': 5.1.2
+      abstract-logging: 2.0.1
+      avvio: 9.3.1
+      fast-json-stringify: 7.2.0
+      find-my-way: 9.9.0
+      light-my-request: 6.6.0
+      pino: 10.4.0
+      process-warning: 5.1.1
+      rfdc: 1.4.1
+      secure-json-parse: 4.1.1
+      semver: 7.8.5
+      toad-cache: 3.7.4
+
   fastq@1.20.3:
     dependencies:
       reusify: 1.1.0
@@ -9335,6 +9358,10 @@ snapshots:
       - supports-color
 
   https@1.0.0: {}
+
+  iconv-lite@0.7.0:
+    dependencies:
+      safer-buffer: 2.1.2
 
   iconv-lite@0.7.3:
     dependencies:
@@ -9836,6 +9863,8 @@ snapshots:
       is-unicode-supported: 2.1.0
       yoctocolors: 2.2.0
 
+  loglevel@1.9.2: {}
+
   long@5.3.2: {}
 
   lop@0.4.2:
@@ -9993,6 +10022,8 @@ snapshots:
   ms@2.1.3: {}
 
   muggle-string@0.4.1: {}
+
+  mupdf@1.28.1: {}
 
   nanoid@3.3.20: {}
 
@@ -10227,6 +10258,13 @@ snapshots:
   path-to-regexp@8.4.2: {}
 
   pathe@2.0.3: {}
+
+  pdf-lib@1.17.1:
+    dependencies:
+      '@pdf-lib/standard-fonts': 1.0.0
+      '@pdf-lib/upng': 1.0.1
+      pako: 1.0.11
+      tslib: 1.13.0
 
   pdfjs-dist@6.3.289:
     optionalDependencies:
@@ -11756,6 +11794,37 @@ snapshots:
 
   yoctocolors@2.2.0: {}
 
+  zelos-recad@0.1.0(supports-color@7.2.0):
+    dependencies:
+      '@mlightcad/data-model': 1.15.2
+      '@mlightcad/libredwg-converter': 3.15.2(@mlightcad/data-model@1.15.2)
+      '@mlightcad/libredwg-web': 0.7.15
+      '@mlightcad/mtext-parser': 1.5.3
+      '@mlightcad/pdf-renderer': 1.7.4(@mlightcad/data-model@1.15.2)(@mlightcad/mtext-parser@1.5.3)
+      '@mlightcad/shx-parser': 1.4.5
+      '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
+      env-paths: 3.0.0
+      fastify: 5.12.5
+      iconv-lite: 0.7.0
+      pdf-lib: 1.17.1
+      proper-lockfile: 4.1.2
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - supports-color
+
+  zelos-repdf@0.1.0(supports-color@7.2.0):
+    dependencies:
+      '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
+      env-paths: 3.0.0
+      fastify: 5.12.7
+      mupdf: 1.28.1
+      proper-lockfile: 4.1.2
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - supports-color
+
   zip-stream@4.1.1:
     dependencies:
       archiver-utils: 3.0.4
@@ -11772,6 +11841,12 @@ snapshots:
     dependencies:
       zod: 4.6.5
 
+  zod-to-json-schema@3.25.2(zod@4.6.7):
+    dependencies:
+      zod: 4.6.7
+
   zod@3.25.76: {}
 
   zod@4.6.5: {}
+
+  zod@4.6.7: {}

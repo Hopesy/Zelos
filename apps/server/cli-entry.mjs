@@ -21,8 +21,6 @@ if (process.argv.length === 3 && process.argv[2] === '--version') {
 } else {
   process.env.PATH = [dirname(process.execPath), join(tools, 'bin'), process.env.PATH || ''].join(delimiter);
   if (existsSync(tools)) process.env.PI_CODING_AGENT_DIR = tools;
-  process.env.ZELOS_CAD_MCP_BRIDGE ??= join(service, 'dist', 'cad-mcp.mjs');
-  process.env.ZELOS_CAD_MCP_NODE ??= process.execPath;
   const entry = new URL('./dist/cli/main.js', import.meta.url);
   if (!existsSync(entry)) {
     process.stderr.write('Zelos CLI 运行文件缺失，请重新安装；源码环境请运行 npm --prefix apps/server run build\n');

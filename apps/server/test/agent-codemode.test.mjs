@@ -2,20 +2,23 @@ import test from 'node:test';
 import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, relative, isAbsolute } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID,createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createCanvas,loadImage } from '@napi-rs/canvas';
+import { taskWorkspaceRoot } from '../dist/workspace-catalog.js';
 
-test('real Pi codemode preserves nested permissions, cancellation, results and persistent script state', { timeout: 120000 }, async t => {
+test('real Pi codemode preserves nested permissions, cancellation, results and persistent script state', { timeout: 180000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-codemode-'));
-  let requests = [], effects = [], code = '', blocked = false, slow = false;
+  let requests = [], effects = [], code = '', blocked = false, slow = false, prepareInputs=async()=>{},ownerCookie;
   const remote = createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
     const payload = JSON.parse(raw); if (answerTitleRequest(payload, res)) return;
     requests.push(payload);
     const count = requests.length;
+    if(count===1)await prepareInputs();
     const call = (name, args, id) => ({ role: 'assistant', tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
     const delta = count === 1 ? call('codemode', { code }, 'script') : count === 2 ? call('finish_task', {
       outcome: blocked ? 'blocked' : 'completed', summary: blocked ? '许可被拒绝' : '验证完成',
@@ -41,22 +44,63 @@ test('real Pi codemode preserves nested permissions, cancellation, results and p
     return { status: result.statusCode, data: result.json(), cookie: result.cookies.map(c => `${c.name}=${c.value}`).join('; ') };
   };
   const wait = async (id, predicate = row => !['running', 'queued'].includes(row.status)) => {
-    for (let n = 0; n < 650; n++) { const row = await db.one('SELECT * FROM tasks WHERE id=$1', [id]); if (await predicate(row)) return row;
+    const deadline=Date.now()+45000;
+    while(Date.now()<deadline) { const row = await db.one('SELECT * FROM tasks WHERE id=$1', [id]); if (await predicate(row)) return row;
       if (['completed','failed','blocked'].includes(row.status)) throw Error('Task settled before expected state: ' + JSON.stringify(await db.rows("SELECT data FROM events WHERE task_id=$1 AND type='tool_end'", [id])));
       await delay(20); }
-    throw Error('Unexpected state: ' + JSON.stringify(await db.one('SELECT status,agent_state,error FROM tasks WHERE id=$1', [id])));
+    const state=await db.one('SELECT status,agent_state,error FROM tasks WHERE id=$1',[id]);
+    if(['running','queued','waiting'].includes(state.status))await api('POST',`/tasks/${id}/cancel`,{},ownerCookie);
+    throw Error('Unexpected state: ' + JSON.stringify(state));
   };
   const events = id => db.rows('SELECT type,data FROM events WHERE task_id=$1 ORDER BY id', [id]);
   const output = async id => (await events(id)).find(e => e.type === 'tool_end' && e.data.name === 'codemode')?.data.output.text;
   try {
     const owner = await api('POST', '/auth/register', { email: 'codemode@test.example', name: 'Owner', password: randomUUID() });
-    const start = async (source, permissionMode = 'default') => {
-      requests = []; effects = []; code = source;
+    ownerCookie=owner.cookie;
+    const start = async (source, permissionMode = 'default',prepare=async()=>{}) => {
+      requests = []; effects = []; code = source;prepareInputs=prepare;
       const created = await api('POST', '/tasks', { prompt: '验证代码工具', permissionMode }, owner.cookie); assert.equal(created.status, 201); return created.data.id;
     };
     const question = (id, previous) => wait(id, row => row.agent_state?.question?.kind === 'permission' && row.agent_state.question.id !== previous);
     const answer = (row, value) => api('POST', `/tasks/${row.id}/answer`, { questionId: row.agent_state.question.id, answer: value }, owner.cookie);
     const tool = 'tools.mcp__z_fixture__action';
+    await t.test('native read and host view_image forward actual pixels through Pi codemode image()',async()=>{
+      const canvas=createCanvas(48,32);canvas.getContext('2d').fillRect(2,3,30,20);const png=canvas.toBuffer('image/png');
+      const id=await start(`image(await tools.read({path:'probe.png'})); image(await tools.view_image({path:'probe.png'}));
+        const cropped=await tools.view_image({path:'probe.png',region:{x:1,y:2,width:8,height:7}});text(cropped.note);image(cropped);
+        const rotated=await tools.view_image({path:'probe.png',region:{x:1,y:2,width:8,height:7},rotate:90});text(rotated.note);image(rotated);`,'full',async()=>{
+        const task=await db.one("SELECT * FROM tasks WHERE owner_id=$1 AND status='running'",[owner.data.id]);
+        const root=taskWorkspaceRoot(directory,task);await mkdir(root,{recursive:true});await writeFile(join(root,'probe.png'),png);
+      });
+      assert.equal((await wait(id)).status,'completed');
+      const result=(await events(id)).find(e=>e.type==='tool_end'&&e.data.name==='codemode');
+      assert.equal(result.data.error,false,result.data.output.text);
+      const images=requests[1].messages.flatMap(m=>Array.isArray(m.content)?m.content:[]).filter(p=>p.type==='image_url');
+      assert.equal(images.length,4,'full images, crop and rotated crop reach the next actual provider request');
+      for(const part of images.slice(0,2))assert.equal(part.image_url.url,`data:image/png;base64,${png.toString('base64')}`);
+      const cropBytes=Buffer.from(images[2].image_url.url.split(',')[1],'base64'),decoded=await loadImage(cropBytes);
+      assert.equal(decoded.width,8);assert.equal(decoded.height,7);
+      const cropCanvas=createCanvas(8,7);cropCanvas.getContext('2d').drawImage(decoded,0,0);
+      assert.deepEqual(cropCanvas.getContext('2d').getImageData(0,0,8,7).data,canvas.getContext('2d').getImageData(1,2,8,7).data);
+      const observed=(await events(id)).find(e=>e.type==='visual_observation'&&e.data.region?.width===8)?.data;
+      assert.ok(observed,'crop provenance reaches the durable visual observation event');
+      assert.equal(observed.sha256,createHash('sha256').update(png).digest('hex'));
+      assert.equal(observed.imageSha256,createHash('sha256').update(cropBytes).digest('hex'));
+      assert.deepEqual(observed.region,{x:1,y:2,width:8,height:7});
+      assert.deepEqual(observed.imageToSource,[1,0,1,0,1,2]);
+      const rotatedBytes=Buffer.from(images[3].image_url.url.split(',')[1],'base64'),rotated=await loadImage(rotatedBytes);
+      assert.equal(rotated.width,7);assert.equal(rotated.height,8);
+      const rotatedCanvas=createCanvas(7,8);rotatedCanvas.getContext('2d').drawImage(rotated,0,0);
+      const rotatedPixels=rotatedCanvas.getContext('2d').getImageData(0,0,7,8).data,cropPixels=cropCanvas.getContext('2d').getImageData(0,0,8,7).data;
+      for(let v=0;v<8;v++)for(let u=0;u<7;u++)assert.deepEqual(rotatedPixels.slice((v*7+u)*4,(v*7+u)*4+4),cropPixels.slice(((6-u)*8+v)*4,((6-u)*8+v)*4+4));
+      const rotatedObservation=(await events(id)).find(e=>e.type==='visual_observation'&&e.data.rotation===90)?.data;
+      assert.ok(rotatedObservation);assert.equal(rotatedObservation.sha256,createHash('sha256').update(png).digest('hex'));
+      assert.equal(rotatedObservation.imageSha256,createHash('sha256').update(rotatedBytes).digest('hex'));
+      assert.deepEqual(rotatedObservation.imageToSource,[0,1,1,-1,0,9]);
+      const texts=requests[1].messages.flatMap(m=>typeof m.content==='string'?[m.content]:Array.isArray(m.content)?m.content.filter(p=>p.type==='text').map(p=>p.text):[]).join('\n');
+      assert.equal(texts.includes(png.toString('base64')),false,'pixels stay in image blocks instead of JSON/base64 text');
+      assert.ok(texts.includes('原始 48×32')&&texts.includes('imageToSource=[1,0,1,0,1,2]')&&texts.includes('imageToSource=[0,1,1,-1,0,9]'),'source frame and rotations accompany pixels at the provider: '+texts.slice(-3000));
+    });
     await t.test('scripts discover deferred MCP tools, inspect their schema and execute the discovered name', async () => {
       const id = await start(`const matches = await searchTools('action');
         const match = matches.find(tool => tool.name === 'mcp__z_fixture__action');

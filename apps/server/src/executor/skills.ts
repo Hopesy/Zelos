@@ -54,12 +54,25 @@ export class LocalSkills {
     const skills = await this.load(call), previous = skills.find(skill => skill.name === bundle.name);
     // Immutable content addresses keep an unchanged skill's path stable across
     // runs. Run manifests still pin and verify every file before execution.
-    const path = previous?.path || `${skillCacheDirectory}/${checksum}/${automatic ? 'discovered-' + hash(bundle.name + '\0' + bundle.entryPath) : bundle.name}`;
+    // The executor/project roots already carry long identities. Keep the leaf
+    // short so native Windows interpreters can import adjacent Skill modules.
+    // The full identity and every file hash are checked before reusing a leaf;
+    // a shortened address collision fails instead of selecting other content.
+    const identity = JSON.stringify({ checksum, name: bundle.name, entryPath: bundle.entryPath || 'SKILL.md' });
+    const path = previous?.path || `${skillCacheDirectory}/${hash(identity).slice(0,32)}`;
+    const identityPath = `${path}/.zelos-skill-identity.json`;
     if (previous && previous.checksum !== checksum) throw Error("运行中的技能版本已固定，不能覆盖");
     const pinned: PinnedSkill = { name: bundle.name, checksum, path, entryPath:bundle.entryPath, files: bundle.files.map(file => { const bytes = Buffer.from(file.data, "base64"); return { path: file.path, hash: hash(bytes), size: bytes.length }; }) };
     const target = await guard(path, true);
     const exists = await lstat(target).then(() => true).catch((error: any) => { if (error.code !== "ENOENT") throw error; return false; });
-    if (previous || exists) await this.verify(pinned, guard, signal);
+    const verifyIdentity = async () => {
+      if (await readFile(await guard(identityPath), 'utf8') !== identity) throw Error('技能缓存标识冲突，请清理该缓存后重试');
+    };
+    if (previous || exists) {
+      // Existing run manifests retain their original cache path and format.
+      if (!previous) await verifyIdentity();
+      await this.verify(pinned, guard, signal);
+    }
     else {
       // A package is visible only after every file has been checked. Never merge
       // an updated package into an existing run's directory.
@@ -72,6 +85,7 @@ export class LocalSkills {
           await mkdir(await guard(dirname(destination), true), { recursive: true });
           await writeFile(await guard(destination, true), Buffer.from(file.data, "base64"), { flag: "wx" });
         }
+        await writeFile(await guard(`${staging}/.zelos-skill-identity.json`, true), identity, { flag: 'wx' });
         await this.verify(pinned, guard, signal, staging);
         signal.throwIfAborted();
         try { await rename(await guard(staging), await guard(path, true)); }
@@ -79,6 +93,7 @@ export class LocalSkills {
           // Concurrent CLI sessions may publish the same immutable package.
           // Accept the winner only after checking its complete contents.
           if (!['EEXIST', 'ENOTEMPTY', 'EPERM'].includes(error.code)) throw error;
+          await verifyIdentity();
           await this.verify(pinned, guard, signal);
         }
       } finally {

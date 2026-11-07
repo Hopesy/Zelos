@@ -13,18 +13,21 @@ import type { WorkspacesService } from './workspaces.js';
 import { taskWorkspaceRoot } from './workspace-catalog.js';
 import { workspacePath } from './workspace.js';
 import { readWorkspaceContext } from './workspace-context.js';
-import { deliveryPath, verificationReport, cloudVerificationCode } from './terminal-verifier.js';
+import { deliveryPath } from './delivery-path.js';
+import { verificationReport, missingDeliveryContract } from './delivery-verification.js';
 import type { ProjectSourceManifest } from './project-sources.js';
 import { permissionDigest } from './tool-permissions.js';
 import { fileColumns } from './file-columns.js';
 import { projectDeliveryEntries } from './project-selection.js';
 import {emptyRelations,relationsProblem} from './project-relations.js';
+import {deliveryModelProvenance} from './delivery-model-provenance.js';
+import {taskCallerDelivery,callerInventoryProblem,verifyCallerDelivery} from './caller-delivery.js';
 
-export const projectDeliveryRequest = z.object({ taskId:z.uuid(), directory:deliveryPath.default('deliverables'),
-  recognitionInput:deliveryPath.optional(), conversionManifest:deliveryPath.optional() }).strict();
+export const projectDeliveryRequest = z.object({ taskId:z.uuid(), directory:deliveryPath.default('deliverables') }).strict();
 
 export async function projectCompletionProblem(db:Sql,taskId:string) {
   const parent=(await db.query('SELECT * FROM tasks WHERE id=$1',[taskId])).rows[0];
+  if(parent&&!parent.parent_task_id){const contract=await taskCallerDelivery(db,parent);if(contract){const problem=callerInventoryProblem(contract,parent);if(problem)return problem;}}
   if(requiresDigitizationProject(parent)&&!parent.project_sources)return '完整数字化请先登记全部原件（含单张原图），按 sourceId 派发子任务并逐图完成宿主交付核验';
   if(!parent?.project_sources||parent.parent_task_id)return null;
   const entries=await projectDeliveryEntries(db,parent),missing=entries.filter(entry=>entry.disposition==='pending'||!['verified','excluded'].includes(entry.deliveryStatus));
@@ -60,6 +63,8 @@ export class ProjectDelivery {
       await tx.query('UPDATE tasks SET project_delivery=$2 WHERE id=$1',[child.id,JSON.stringify(checking)]);
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask_artifacts',$2)",[parent.id,JSON.stringify({taskId:child.id,replace:true,files:[]})]);
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'project_delivery',$2)",[child.id,JSON.stringify(checking)]);
+      const project=(await tx.query('SELECT * FROM tasks WHERE id=$1',[parent.id])).rows[0];
+      await reconcileProjectDelivery(tx,project,project.status);
     });
     const failed=async(errors:string[],warnings:string[]=[],diagnostics:unknown[]=[])=>{
       const value={...checking,deliveryStatus:'failed',finishedAt:new Date().toISOString(),errors,warnings,diagnostics};
@@ -67,7 +72,11 @@ export class ProjectDelivery {
         await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[parent.owner_id]);
         const updated=await tx.query(`UPDATE tasks SET project_delivery=$2 WHERE id=$1 AND execution_epoch=$3
           AND project_delivery->>'attemptId'=$4 RETURNING id`,[child.id,JSON.stringify(value),child.execution_epoch,attemptId]);
-        if(updated.rows.length)await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'project_delivery',$2)",[child.id,JSON.stringify(value)]);
+        if(updated.rows.length){
+          await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'project_delivery',$2)",[child.id,JSON.stringify(value)]);
+          const project=(await tx.query('SELECT * FROM tasks WHERE id=$1',[parent.id])).rows[0];
+          await reconcileProjectDelivery(tx,project,project.status);
+        }
       });
     };
     try {
@@ -82,36 +91,40 @@ export class ProjectDelivery {
       sourcePath=desktop?`.zelos/runtime/inputs/${id}-${name}`:`input/${id.slice(0,8)}-${name}`;
     }
     const {taskId:_,...paths}=input;
-    const requireQualityAudit=child.scene_context?.qualityPolicy==='zelos.terminal-quality.v1';
-    const requireConnectivity=child.scene_context?.connectivityRequired===true;
     const digital=isDigitizationScene(child.scene_context);
-    const viewed=requireQualityAudit||digital?(await this.db.query("SELECT DISTINCT data->>'sha256' AS hash FROM events WHERE task_id=$1 AND type='visual_observation'",[child.id])).rows:[];
+    const viewed=digital?(await this.db.query("SELECT DISTINCT data->>'sha256' AS hash FROM events WHERE task_id=$1 AND type='visual_observation'",[child.id])).rows:[];
     const receipts=digital?(await this.db.query("SELECT data FROM events WHERE task_id=$1 AND type='digitization_receipt' ORDER BY id",[child.id])).rows.map(row=>row.data):[];
     const request={...paths,sourcePath,sha256:source.sha256,bytes:source.bytes,
-      ...(digital?{contract:'zelos.digitized-drawing.v1' as const,visualImageHashes:viewed.map(row=>row.hash),hostReceipts:receipts}:{}),
-      ...(requireQualityAudit?{requireQualityAudit:true,visualImageHashes:viewed.map(row=>row.hash)}:{}),
-      ...(requireConnectivity?{requireConnectivity:true}:{})};
+      ...(digital?{contract:'zelos.digitized-drawing.v1' as const,visualImageHashes:viewed.map(row=>row.hash),hostReceipts:receipts}:{})};
     let rawReport:any,verifierChecksum:string;
-    if(desktop) {
+    const caller=await taskCallerDelivery(this.db,parent);
+    if(!caller&&!digital)throw Error(missingDeliveryContract);
+    if(caller&&digital)throw Error('项目同时声明了两种交付合同，请在场景中选择一种核验合同');
+    if(caller){
+      const problem=callerInventoryProblem(caller,parent);if(problem)throw Error(problem);
+      const root=taskWorkspaceRoot(this.config.dataDir,child);
+      rawReport=desktop
+        ?await this.devices.call(parent.owner_id,{id:randomUUID(),taskId:child.id,runId:'project-delivery',workspaceId:child.workspace_id,tool:'verify_project_delivery',args:{...request,callerContract:caller}},signal)
+        :await verifyCallerDelivery(caller,source,sourcePath,input.directory,(path,limit)=>readWorkspaceContext(value=>workspacePath(root,value),path,signal,limit));
+      verifierChecksum=rawReport.verifierChecksum;
+    } else if(desktop) {
       rawReport=await this.devices.call(parent.owner_id,{id:randomUUID(),taskId:child.id,runId:'project-delivery',workspaceId:child.workspace_id,tool:'verify_project_delivery',args:request},signal);
       verifierChecksum=rawReport.verifierChecksum;
-    } else if(digital) {
+    } else {
       const runtime=new SkillRuntime(storage.servicePath(this.config.dataDir,'skill-verifiers',child.id),{mount:(...args)=>this.workspaces.mount(...args),privateRoot:storage.servicePath(this.config.dataDir,'skill-runs')});
       try {const root=taskWorkspaceRoot(this.config.dataDir,child);
         rawReport=(await runtime.execute(root,{id:randomUUID(),taskId:child.id,ownerId:child.owner_id,args:{skill:'digitize-drawing',command:'verify',args:request}},signal)).value;
         verifierChecksum=(await skillRuntimeManifest('digitize-drawing')).checksum;
       }finally{await runtime.close();}
-    } else {
-      const trusted=await cloudVerificationCode(request);verifierChecksum=trusted.checksum;
-      const chunks:Buffer[]=[];let size=0;
-      const result=await this.workspaces.run(child,{kind:'code',language:'python',code:trusted.code},signal,undefined,async value=>{
-        if(value.channel==='stdout'){const bytes=Buffer.from(value.data,'base64');size+=bytes.length;if(size>32*1024*1024)throw Error('项目校验清单过大');chunks.push(bytes);}
-      });
-      if(result.result?.exitCode!==0) throw Error('项目交付校验程序失败：'+String(result.result?.stderr||'请检查运行环境与成果目录').slice(0,1500));
-      rawReport=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     }
     const report=verificationReport.parse(rawReport);
     if(report.source_id!==source.sourceId || !/^[a-f0-9]{64}$/.test(verifierChecksum)) throw Error('执行器校验身份无效');
+    const observedModels=(await this.db.query(`SELECT DISTINCT data->>'provider' AS provider,data->>'model' AS model
+      FROM events WHERE task_id=$1 AND type='model_request' AND data->>'purpose'='conversation'`,[child.id])).rows;
+    const modelProvenance=deliveryModelProvenance(observedModels,report.declaredModels);
+    report.scope.modelProvenance=modelProvenance.provenance;
+    report.diagnostics.push(...modelProvenance.diagnostics);
+    report.warnings.push(...modelProvenance.diagnostics.map(item=>item.message));
     if(!report.delivery_valid) {
       await failed(report.errors,report.warnings,report.diagnostics);
       return {...report,registered:false};
@@ -128,9 +141,10 @@ export class ProjectDelivery {
         if(info.hash!==item.sha256||info.size!==item.size_bytes)throw Error('校验后成果已变化');
         file=await this.files.registerLocal(child,info);
       } else {
-        const value=await readWorkspaceContext(path=>workspacePath(taskWorkspaceRoot(this.config.dataDir,child),path),item.path,signal);
+        const maxBytes=caller&&item.path===sourcePath?128*1024*1024:undefined;
+        const value=await readWorkspaceContext(path=>workspacePath(taskWorkspaceRoot(this.config.dataDir,child),path),item.path,signal,maxBytes);
         if(value.info.hash!==item.sha256||value.info.size!==item.size_bytes)throw Error('校验后成果已变化');
-        file=await this.files.put(parent.owner_id,item.path,value.bytes,{taskId:child.id,projectId:child.project_id,kind:'artifact'});
+        file=await this.files.put(parent.owner_id,item.path,value.bytes,{taskId:child.id,projectId:child.project_id,kind:'artifact',...(maxBytes?{maxBytes}:{})});
       }
       files.push({id:file.id,path:item.path,name:basename(item.path),version:file.version,sha256:item.sha256,bytes:item.size_bytes});
     }
@@ -148,6 +162,7 @@ export class ProjectDelivery {
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'project_delivery',$2)",[child.id,JSON.stringify(proof)]);
       const selected=(await tx.query(`SELECT ${fileColumns} FROM files WHERE id=ANY($1::text[])`,[files.map(file=>file.id)])).rows;
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask_artifacts',$2)",[parent.id,JSON.stringify({taskId:child.id,replace:true,files:selected.map(file=>({...file,task_title:child.title}))})]);
+      await reconcileProjectDelivery(tx,coordinator,coordinator.status);
     });
     return {...proof,files:proof.files.slice(0,20),fileTotal:proof.files.length};
     } catch(error) {
@@ -164,7 +179,8 @@ export async function reconcileProjectDelivery(tx:Sql,parent:any,executionStatus
   const manifest=parent.project_sources as ProjectSourceManifest|null;
   if(!manifest||parent.parent_task_id)return null;
   const entries=await projectDeliveryEntries(tx,parent);
-  const complete=entries.every(entry=>entry.disposition!=='pending'&&['verified','excluded'].includes(entry.deliveryStatus))&&!relationsProblem(parent.project_relations,entries);
+  const caller=await taskCallerDelivery(tx,parent);
+  const complete=(!caller||!callerInventoryProblem(caller,parent))&&entries.every(entry=>entry.disposition!=='pending'&&['verified','excluded'].includes(entry.deliveryStatus))&&!relationsProblem(parent.project_relations,entries);
   const value={schemaVersion:'zelos.project-delivery.v1',projectTaskId:parent.id,sourceRevision:manifest.revision,executionStatus,
     deliveryStatus:complete?'complete':'incomplete',reviewStatus:'pending',recognitionAccuracyVerified:false,
     ...(parent.project_run?{run:{previousTaskId:parent.project_run.previousTaskId,rootTaskId:parent.project_run.rootTaskId,selectedSourceIds:parent.project_run.selectedSourceIds}}:{}),entries,relations:parent.project_relations||emptyRelations()};

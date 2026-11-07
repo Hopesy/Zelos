@@ -78,10 +78,11 @@
 5. 保留图面字符的大小写、数字和标点；不要用旧连接编号正则过滤内容。
 6. 绝不根据相邻号码、排序位置或经验补造 terminal_no。看不清时 value=null，列出有图像依据的候选，并 needs_review=true。
 7. sequence_index 只是当前 tile 内的几何顺序，不是 terminal_no。
-8. right_line 或 jumper 不存在时 value=null、confidence=null、evidence_ids=[]，这本身不需要复核。
+8. left_line、right_line 或 jumper 没有可见内容时 value=null、confidence=null、evidence_ids=[]，这本身不需要复核。
 9. 行在 tile 边缘被截断时 is_partial=true，并加入 tile_boundary_partial。
-10. 左右业务侧无法从图面确定时保留候选并加入 ambiguous_grouping，不要只按页面坐标猜测。
+10. 先判定每段表格的字段角色，再转录全部行：设备端子/引脚写入 left_line，外部线号写入 right_line，功能文字写入 function_text；页面左右、表头“标号/目的地”及旋转方向只作为识读线索。角色待确认时保留候选并加入 ambiguous_grouping。
 11. purpose 是端子排整体用途，function_text 是单行功能文字；二者仅在有直接文字证据时输出，均为可选 fieldValue，不得从标题、相邻行或接线经验推导。
+12. 同一行出现设备端子 `2FU-4`、外部线号 `B301`、功能文字 `控制电源+` 时，分别写入 left_line、right_line、function_text，并分别引用对应文字证据。保留每个实际连接标识内部的复合内容；相邻功能栏的说明独立保存。
 
 每个字段必须使用：
 {
@@ -124,6 +125,8 @@
 若当前 tile 没有可确认的 `purpose`，省略该键；若某 row 没有可确认的 `function_text`，省略该键。不要输出空对象。输出后立即用 `terminal-result.schema.json#/$defs/tileModelResponse` 校验；保留原响应，根据具体错误修正结构或补读缺失证据，保持 tile 身份及坐标一致。无法消除的问题保留为 invalid 或 needs_review，不能编造值或修改校验器。
 
 当前 `merge_and_validate.py` 和 `export_results.py` 已支持这些可选语义字段：保留 `tileModelResponse.schema_version="1.0.0"`，合并后在实际存在 `purpose` 或 `function_text` 时生成 v1.1 最终结果，并完成 Excel 回读。
+
+生成批量转录脚本前，选取每段表头及一条包含可见连接文字的行，先用原图确认上述角色。质量审计时再次从图面核对角色与文字，再对照最终字段；从最终 JSON 复制同名字段只能检查内部一致性，原图角色判断仍需独立进行。每次修正角色映射时同步更新原始 tile 响应、合并结果、拓扑 side、Excel 和审计记录。
 
 ## 3. 冲突复核提示词
 
@@ -180,4 +183,5 @@ edge_type 只能是 core_branch、jumper、wire、continuation。
 10. 只记录当前 view 可见事实，不补绘裁剪外路线，不按编号连续性生成端子、导体、接点或短接。若响应确实联合使用多个视图，view_ids 只列出 connection manifest 中实际参与的全部视图且不得遗漏；单视图响应可省略 view_ids。
 11. 逐根沿束线路径检查全部可见扇出与芯号，芯号引用分支旁的真实文字证据；内部 row_id 仅用于 terminal_ref。分别保存电缆号、芯号、设备端子和线号。
 12. 远端去向保留完整多行文字、屏柜名称、装置/端子排层级与可见后缀，沿箭头或引线绑定对应电缆。本柜图签信息记录在 drawing-identity.json；当前视图的去向文字被裁断时保留开放端点及复核原因，继续查看相邻视图。
+13. 跨视图确认同一物理电缆、导体、节点或边后，复用其稳定实体 ID；每个响应保留自己的 evidence_id。先按原图坐标、走向及端点核对身份，再合并观察。仅标签相同的不同实体分别保留。对需要多个视图的同一实体可生成联合响应，并完整登记 view_ids；统计电缆数时逐个核对物理实体，重复观察合入同一实体的证据。
 ```

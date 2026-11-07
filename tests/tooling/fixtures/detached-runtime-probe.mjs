@@ -26,7 +26,7 @@ const prepared=spawnSync(process.execPath,['cli-entry.mjs','storage','prepare','
 assert.equal(prepared.status,0,prepared.stderr);assert.equal(JSON.parse(prepared.stdout).status,'ready');
 assert.equal(JSON.parse(await readFile(join(prepareHome,'state/layout.json'),'utf8')).version,2);
 checks.push('CLI imports the pinned legacy capability before backend startup and preserves the old layout');
-for(const name of ['pdfjs-dist','pdfkit','exceljs','docx','pptxgenjs','mammoth','@sylphx/anymd','@electric-sql/pglite'])
+for(const name of ['pdfjs-dist','pdfkit','exceljs','docx','pptxgenjs','mammoth','zelos-recad/mcp','zelos-repdf/mcp','@electric-sql/pglite'])
   assert.throws(()=>require.resolve(name),{code:'MODULE_NOT_FOUND'});
 checks.push('base service has no document or legacy database dependencies');
 const inputs={
@@ -50,7 +50,7 @@ try{
     const runtime=new McpRuntime();
     try{
       const result=await runtime.request({connection:{transport:'stdio',command:'zelos-document-mcp',args:['pdf'],env:{}},cwd:root,stateDir:join(root,'mcp-state'),cloud:false,timeoutMs:20000,sessionKey:'detached-pdf',operation:{action:'scan'}});
-      assert.ok(result.tools.some(tool=>tool.name==='read'));
+      assert.ok(result.tools.some(tool=>tool.name==='pdf_open_document'));
     }finally{await runtime.close();}
     checks.push('detached Chinese PDF creation, text extraction, rendering and native MCP connector');
   }

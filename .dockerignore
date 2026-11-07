@@ -25,3 +25,8 @@ apps/desktop/.stage
 **/*.pyc
 skills/**/cad_native/bin
 skills/**/cad_native/obj
+# Retired digitization sources stay locally for the recorded cleanup review.
+# Their published replacements are installed from the locked independent packages.
+skills/digitize-drawing/runtime/recad
+skills/digitize-drawing/vendor
+skills/digitize-drawing/scripts

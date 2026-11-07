@@ -1,10 +1,9 @@
-"""Portable Recad HTTP client. CAD and resources cross the service boundary as bytes."""
+"""XDTrace business adapter to the published ReCAD worker API."""
 from __future__ import annotations
 import base64
 import hashlib
 import json
 import os
-import time
 import uuid
 from pathlib import Path
 
@@ -18,21 +17,14 @@ def resource_payload(file, payload):
 
 
 class RecadClient:
-    """Skill-local Recad worker. No HTTP service or external XDTrace checkout."""
+    """Fixed algorithms share the engine used by the public REST/MCP services."""
     def __init__(self, url=None, token=None, timeout=300):
-        self.root = Path(os.environ['ZELOS_DIGITIZE_RUNTIME']).resolve()
+        if url or token:
+            raise ValueError('This skill uses its pinned local document packages')
         self.timeout = timeout
 
-    def request(self, method, route, **kwargs):
-        if method == 'GET' and route == '/v1/capabilities':
-            return {'format': 'XDTrace.RecadCapabilities', 'version': 21, 'printRuntimeConfigured': True}
-        if method == 'GET' and route == '/ready':
-            ready = (self.root/'recad/node_modules/tsx/dist/loader.mjs').is_file()
-            return {'status': 'ready' if ready else 'missing', 'ready': ready}
-        raise ValueError('Local worker operation is not available: ' + method + ' ' + route)
-
     def run(self, source, output, request, resources=None, files=None):
-        import subprocess, sys
+        from document_engine import run
         source, output = Path(source).resolve(), Path(output).resolve()
         output.mkdir(parents=True, exist_ok=False)
         payload = source.read_bytes()
@@ -40,17 +32,10 @@ class RecadClient:
                   'source': resource_payload('drawing' + source.suffix.lower(), payload), 'files': files or []}
         if resources is not None: bundle['resources'] = resources
         job_id = str(uuid.uuid4())
-        receipt = {'id': job_id, 'sourceSha256': digest(payload), 'execution': 'skill-local-process'}
+        receipt = {'id': job_id, 'sourceSha256': digest(payload), 'execution': 'zelos-recad/public-worker'}
         (output/'service-request.json').write_text(json.dumps(receipt), encoding='utf8')
-        bundle_file = output/'bundle.json'
-        bundle_file.write_text(json.dumps(bundle), encoding='utf8')
-        recad = self.root/'recad'
-        node = os.environ.get('ZELOS_SKILL_NODE', 'node')
         try:
-            subprocess.run([node, '--import', (recad/'node_modules/tsx/dist/loader.mjs').as_uri(),
-                str(recad/'bridge.mts'), str(bundle_file), str(output), sys.executable],
-                cwd=recad, check=True, timeout=self.timeout)
-            result=json.loads((output/'result.json').read_text(encoding='utf8'))
+            result = run('cad', bundle, output, self.timeout)
             if result['sourceSha256'] != digest(payload) or digest(source.read_bytes()) != digest(payload):
                 raise ValueError('CAD source changed during processing')
             for artifact in result['artifacts']:
@@ -61,8 +46,9 @@ class RecadClient:
                     raise ValueError('CAD output hash mismatch')
             (output/'service-job.json').write_text(json.dumps({**receipt,'status':'succeeded','result':result}),encoding='utf8')
             return result
-        finally:
-            bundle_file.unlink(missing_ok=True)
+        except Exception as error:
+            (output/'service-job.json').write_text(json.dumps({**receipt,'status':'failed','error':str(error)}),encoding='utf8')
+            raise
 
 
 def inline_resources(data):

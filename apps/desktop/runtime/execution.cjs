@@ -172,8 +172,6 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
     env.NO_COLOR = '1';
     env.ZELOS_CAPABILITY_CACHE = join(dataRoot, 'cache', 'capabilities');
     env.PI_CODING_AGENT_DIR = join(development ? staged : service, 'executor-tools');
-    env.ZELOS_CAD_MCP_BRIDGE = join(development ? staged : service, 'dist', 'cad-mcp.mjs');
-    env.ZELOS_CAD_MCP_NODE = runtime;
     env.PI_OFFLINE = '1';
     const stateDir = storageLayout.localPath(dataRoot, 'executor', registered.id); await mkdir(stateDir, { recursive: true });
     if (generation !== attempt) throw Error('本机连接已取消');

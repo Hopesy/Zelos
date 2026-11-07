@@ -8,8 +8,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { LocalExecutor } from '../dist/executor/local.js';
 
 const content = { content: [{ type: 'text', text: 'done' }], details: {} };
-async function until(check) {
-  for (let i = 0; i < 500; i++) { if (await check()) return; await delay(10); }
+async function until(check, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) { if (await check()) return; await delay(10); }
   throw Error('Executor fixture did not reach expected state');
 }
 async function fixture(t, limits) {
@@ -108,7 +109,7 @@ test('plugin control calls deduplicate before async grant lookup and honor cance
   assert.equal(invocations, 1); assert.equal(executor.active.size, 0);
 });
 
-test('real shell cancellation reaps descendants before shutdown and queued commands keep zero effects', { timeout: 30000 }, async t => {
+test('real shell cancellation reaps descendants before shutdown and queued commands keep zero effects', { timeout: 40000 }, async t => {
   const { executor, call, root } = await fixture(t);
   const source = `const fs=require('node:fs'),{spawn}=require('node:child_process');
 if(process.argv[2]==='leaf'){fs.writeFileSync('leaf.pid',String(process.pid));setInterval(()=>{},1000);}
@@ -118,7 +119,12 @@ else{fs.writeFileSync('parent.pid',String(process.pid));spawn(process.execPath,[
   const active = call(shell, { args: { command: 'node tree.cjs' }, authorized: true });
   const queued = call(shell, { args: { command: 'node -e "require(\'fs\').writeFileSync(\'effect.txt\',\'unexpected\')"' }, authorized: true });
   const running = executor.execute(active), pending = executor.execute(queued);
-  await until(() => readFile(join(root, 'leaf.pid')).then(() => true, () => false));
+  // Windows shell startup may queue behind parallel real acceptance processes.
+  // Still fail immediately if the command settles before its descendant starts.
+  await Promise.race([
+    until(() => readFile(join(root, 'leaf.pid')).then(() => true, () => false), 20000),
+    running.then(result => { throw Error('Shell settled before descendant startup: ' + JSON.stringify(result)); }),
+  ]);
   const pids = await Promise.all(['parent.pid', 'leaf.pid'].map(file => readFile(join(root, file), 'utf8').then(Number)));
   const closing = executor.close();
   assert.equal(executor.close(), closing, 'shutdown is single-flight');

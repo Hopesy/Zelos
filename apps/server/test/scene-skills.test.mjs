@@ -12,24 +12,25 @@ import { resolveScene } from '../dist/task-scenes.js';
 test('native scene bundles work without an installed skill, source checkout or global installation', async()=>{
   const root=await mkdtemp(join(tmpdir(),'zelos-scene-skills-'));
   try {
-    const bundle=await builtinSkill('terminal-strip');
-    assert.ok(bundle.files.some(file=>file.path==='scripts/runtime.py'));
+    const bundle=await builtinSkill('extract-terminal-strip-drawings');
+    assert.ok(bundle.files.some(file=>file.path==='scripts/run.py'));
     assert.ok(bundle.files.some(file=>file.path==='references/terminal-result.schema.json'));
-    assert.ok(bundle.files.some(file=>file.path==='scripts/cad_mcp.py'));
+    assert.ok(bundle.files.some(file=>file.path==='scripts/import_mcp_pages.py'));
     assert.ok(bundle.files.every(file=>!/(^|\/)(__pycache__|bin|obj|\.venv)(\/|$)/.test(file.path)));
     await assert.rejects(()=>builtinSkill('../escape'),/未提供内置技能/);
+    await assert.rejects(()=>builtinSkill('terminal-strip'),/未提供内置技能/);
     const db={rows:async()=>[]};
     const packages=new SkillPackagesService(db,{dataDir:root});
     const plain=await packages.forTask('owner',root,'ordinary');assert.deepEqual(plain.skills,[]);assert.deepEqual(plain.bundles,[]);
-    const required=await packages.forTask('owner',root,'scene',[],['terminal-strip']);
+    const required=await packages.forTask('owner',root,'scene',[],['extract-terminal-strip-drawings']);
     assert.equal(required.skills.length,1);assert.equal(required.bundles[0].builtin,true);
-    assert.match(await readFile(required.skills[0].filePath,'utf8'),/Inspect adaptively/);
-    const again=await packages.forTask('owner',root,'followup',[],['terminal-strip']);
+    assert.match(await readFile(required.skills[0].filePath,'utf8'),/Extract Terminal Strip Drawings/);
+    const again=await packages.forTask('owner',root,'followup',[],['extract-terminal-strip-drawings']);
     assert.equal(again.bundles[0].checksum,required.bundles[0].checksum);
     await assert.rejects(()=>packages.forTask('owner',root,'broken',[],['not-installed']),/场景必需技能.*加载失败/);
     // A user's same-name package cannot replace an application scene's contract.
-    const collisions=new SkillPackagesService({rows:async()=>[{name:'terminal-strip',package_files:[]} ]},{dataDir:root});
-    const stable=await collisions.forTask('owner',root,'collision',[],['terminal-strip']);
+    const collisions=new SkillPackagesService({rows:async()=>[{name:'extract-terminal-strip-drawings',package_files:[]} ]},{dataDir:root});
+    const stable=await collisions.forTask('owner',root,'collision',[],['extract-terminal-strip-drawings']);
     assert.equal(stable.skills.length,1);assert.equal(stable.bundles[0].checksum,required.bundles[0].checksum);
 
     const calls=[];
@@ -38,22 +39,22 @@ test('native scene bundles work without an installed skill, source checkout or g
       const baseDir='C:\\Zelos\\skills\\'+request.args.name;
       return {checksum:request.args.checksum,baseDir,filePath:baseDir+'\\SKILL.md',path:'skills/'+request.args.name+'/SKILL.md'};
     }};
-    const service=new AgentResources({dataDir:root},db,devices,{},packages);
+    const service=new AgentResources({dataDir:root},db,devices,{},packages,{task:async()=>undefined});
     const task={id:randomUUID(),owner_id:randomUUID(),scene_context:resolveScene({id:'drawings'})};
     const snapshot=target=>({metadata:{target,diagnostics:[],skills:[]},discoveredSkills:[],prompts:[]});
     const cloud=await service.prepare(task,'cloud',new AbortController().signal,false,undefined,snapshot('cloud'));
-    assert.match(cloud.scenePrompt,/location="\.zelos\/runtime\/skills\/[a-f0-9]+\/terminal-strip\/SKILL.md"/);
-    assert.equal((cloud.scenePrompt.match(/# 端子排识别/g)||[]).length,1);
+    assert.match(cloud.scenePrompt,/location="\.zelos\/runtime\/skills\/[a-f0-9]+\/extract-terminal-strip-drawings\/SKILL.md"/);
+    assert.equal((cloud.scenePrompt.match(/# Extract Terminal Strip Drawings/g)||[]).length,1);
     assert.doesNotMatch(cloud.scenePrompt,/zelos-scene-skills-/);
     assert.equal(cloud.metadata.skills[0].source,'builtin');
     const local=await service.prepare(task,'local',new AbortController().signal,false,undefined,snapshot('desktop'));
-    assert.match(local.scenePrompt,/location="C:\\Zelos\\skills\\terminal-strip\\SKILL.md"/);
+    assert.match(local.scenePrompt,/location="C:\\Zelos\\skills\\extract-terminal-strip-drawings\\SKILL.md"/);
     assert.equal(calls.length,1);assert.equal(calls[0].args.files.length,bundle.files.length);
     const digitalTask={...task,scene_context:resolveScene({id:'digitize-drawings',templateId:'digitize'})};
     for(const target of ['cloud','desktop']) {
       const digital=await service.prepare(digitalTask,'digital',new AbortController().signal,false,undefined,snapshot(target));
       assert.match(digital.scenePrompt,/<skill name="digitize-drawing"/);
-      assert.doesNotMatch(digital.scenePrompt,/<skill name="terminal-strip"/);
+      assert.doesNotMatch(digital.scenePrompt,/<skill name="extract-terminal-strip-drawings"/);
       assert.match(digital.scenePrompt,/digitization-result.json/);
       assert.equal(digitalTask.scene_context.qualityPolicy,undefined);
       const loaded=digital.nativeSkills.skills.find(skill=>skill.name==='digitize-drawing');

@@ -1,10 +1,10 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, readFile, writeFile, cp, rm, rename, lstat, realpath } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, cp, rm, lstat, realpath } from 'node:fs/promises';
 import { join, resolve, relative, sep } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import yauzl from 'yauzl';
-import {sharePreparation,preparationLock} from './resource-preparation.mjs';
+import {sharePreparation,preparationLock,publishPrepared} from './resource-preparation.mjs';
 export async function hashFile(file) { const hash = createHash('sha256'); for await (const data of createReadStream(file)) hash.update(data); return hash.digest('hex'); }
 export async function prepareNativeRuntime(runtime, cache, signal, options = {}) {
   signal?.throwIfAborted();
@@ -52,7 +52,7 @@ export async function prepareNativeRuntime(runtime, cache, signal, options = {})
         }
       }finally{zip.close();}
       if(expected.size)throw Error('技能依赖包缺少文件');
-      signal?.throwIfAborted();await writeFile(join(stage,'.native-ready'),identity);await rename(stage,target);return target;
+      signal?.throwIfAborted();await writeFile(join(stage,'.native-ready'),identity);await publishPrepared(stage,target,signal);return target;
     }finally{try { await remove(stage); } finally { await release(); }}
   });
 }

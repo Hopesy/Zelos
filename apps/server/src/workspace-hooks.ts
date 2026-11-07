@@ -1,9 +1,16 @@
 import { getShellConfig } from '@earendil-works/pi-coding-agent';
 import { hookMatches, processEnvironment, type ExecutionSettings, type HookEvent, type HookCommand } from './workspace-execution-settings.js';
-import { piHookDecisions } from './pi-code-hooks.js';
+import { piHookDecisions, piHookRunners } from './pi-code-hooks.js';
 
 export type HookProcessResult={exitCode:number|null;stdout:string;stderr:string;failed?:boolean};
 export type HookResult={decision?:'allow'|'ask'|'deny';reason?:string;context:string[];warnings:string[];updatedInput?:Record<string,unknown>;stop?:boolean};
+
+// Host background work is drained before delivery, so retain its explicit budget.
+// Pi supplies per-type defaults and the safe Node timer ceiling for every runner.
+export function workspaceHookTimeoutMs(hook:HookCommand):number {
+  const bounded={...hook,async:false,asyncRewake:false};
+  return hook.event==='SessionEnd'?piHookRunners.sessionEndTimeoutMs!(bounded):piHookRunners.timeoutMs!(bounded);
+}
 
 /** Self-contained so the very same runner can execute inside the cloud sandbox.
  * Configuration and event data are JSON on stdin, never shell interpolation. */
@@ -41,11 +48,11 @@ export async function localHook(hook:HookCommand,input:any,cwd:string,env:Record
   if(hook.type==='http')return httpHook(hook,{...input,cwd},env,signal);
   if(hook.type!=='command')throw Error('模型 Hook 应由当前任务账户执行');
   const shell=hook.shell==='powershell'?{shell:process.platform==='win32'?'powershell.exe':'pwsh',args:['-NoProfile','-NonInteractive','-Command']}:getShellConfig();
-  return hookProcess({command:hook.command,program:shell.shell,args:shell.args,cwd,env:processEnvironment(process.env,{...env,CLAUDE_PROJECT_DIR:projectRoot,ZELOS_PROJECT_DIR:projectRoot}),input:{...input,cwd},timeout:hook.timeout||60},signal);
+  return hookProcess({command:hook.command,program:shell.shell,args:shell.args,cwd,env:processEnvironment(process.env,{...env,CLAUDE_PROJECT_DIR:projectRoot,ZELOS_PROJECT_DIR:projectRoot}),input:{...input,cwd},timeout:workspaceHookTimeoutMs(hook)/1000},signal);
 }
 export function cloudHookCode(hook:HookCommand,input:any,env:Record<string,string>){
   if(hook.type!=='command')throw Error('云端代码运行器仅执行 command hook');
-  const request={command:hook.command,program:hook.shell==='powershell'?'pwsh':'/bin/bash',args:hook.shell==='powershell'?['-NoProfile','-NonInteractive','-Command']:['-c'],cwd:'/work',env:{PATH:'/work/node_modules/.bin:/work/.venv/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/tmp',LANG:'C.UTF-8',...env,CLAUDE_PROJECT_DIR:'/work',ZELOS_PROJECT_DIR:'/work'},input:{...input,cwd:'/work'},timeout:hook.timeout||60};
+  const request={command:hook.command,program:hook.shell==='powershell'?'pwsh':'/bin/bash',args:hook.shell==='powershell'?['-NoProfile','-NonInteractive','-Command']:['-c'],cwd:'/work',env:{PATH:'/work/node_modules/.bin:/work/.venv/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/tmp',LANG:'C.UTF-8',...env,CLAUDE_PROJECT_DIR:'/work',ZELOS_PROJECT_DIR:'/work'},input:{...input,cwd:'/work'},timeout:workspaceHookTimeoutMs(hook)/1000};
   return `(${hookProcess.toString()})(${JSON.stringify(request)}).then(result=>console.log(JSON.stringify(result))).catch(error=>{console.error(error.message);process.exitCode=1;});`;
 }
 function hookHeaders(hook:Extract<HookCommand,{type:'http'}>,env:Record<string,string>){
@@ -55,7 +62,7 @@ function hookHeaders(hook:Extract<HookCommand,{type:'http'}>,env:Record<string,s
 }
 /** Desktop HTTP request. Expand only pinned, explicitly named env variables. */
 export async function httpHook(hook:Extract<HookCommand,{type:'http'}>,input:unknown,env:Record<string,string>,signal?:AbortSignal):Promise<HookProcessResult>{
-  const deadline=AbortSignal.timeout((hook.timeout||60)*1000),combined=signal?AbortSignal.any([deadline,signal]):deadline;
+  const deadline=AbortSignal.timeout(Math.ceil(workspaceHookTimeoutMs(hook))),combined=signal?AbortSignal.any([deadline,signal]):deadline;
   const headers=hookHeaders(hook,env);
   try{
     const response=await fetch(hook.url,{method:'POST',headers,body:JSON.stringify(input),signal:combined,redirect:'error'});
@@ -72,7 +79,7 @@ export async function cloudHttpHook(hook:Extract<HookCommand,{type:'http'}>,inpu
   const {remoteRequest}=await import('./http.js');
   try{
     signal?.throwIfAborted();
-    const response=await remoteRequest(hook.url,{method:'POST',headers:hookHeaders(hook,env),body:JSON.stringify(input),maxBytes:65536,redirects:0,timeout:(hook.timeout||60)*1000,signal});
+    const response=await remoteRequest(hook.url,{method:'POST',headers:hookHeaders(hook,env),body:JSON.stringify(input),maxBytes:65536,redirects:0,timeout:workspaceHookTimeoutMs(hook),signal});
     const ok=response.status>=200&&response.status<300;
     return {exitCode:ok?0:1,stdout:ok?response.body.toString('utf8'):'',stderr:ok?'':`HTTP hook 状态 ${response.status}`,failed:!ok};
   }catch{signal?.throwIfAborted();return {exitCode:1,stdout:'',stderr:'云端 HTTP hook 请求失败，请检查地址、出站策略或服务状态',failed:true};}
@@ -84,6 +91,7 @@ export function httpHookAllowed(hook:HookCommand,settings:ExecutionSettings){
 export async function runWorkspaceHooks(settings:ExecutionSettings,event:HookEvent,input:any,execute:(hook:HookCommand,input:any,index:number)=>Promise<HookProcessResult>):Promise<HookResult>{
   const result:HookResult={context:[],warnings:[]};
   if(settings.hookPolicy?.disableAllHooks)return result;
+  if(event==='Elicitation')throw Error('Elicitation 需要先接入 MCP 交互及权限决策通道');
   const secrets=[...Object.values(settings.env),...settings.hooks.flatMap(hook=>hook.type==='http'?Object.values(hook.headers||{}):[])].filter(value=>value.length>=3);
   const clean=(text:string)=>secrets.reduce((value,secret)=>value.replaceAll(secret,'[已隐藏]'),text).slice(0,12000);
   const decide=(decision:'allow'|'ask'|'deny',reason?:string)=>{
@@ -101,6 +109,9 @@ export async function runWorkspaceHooks(settings:ExecutionSettings,event:HookEve
       continue;
     }
     if(output.exitCode===2){if(blocking)decide('deny',output.stderr||'Hook 阻止了当前操作');else result.warnings.push(clean(output.stderr||'Hook 返回退出码 2'));continue;}
+    // Notification/failure observers cannot mutate the original outcome or feed
+    // a new model turn. Their process receipts and failures remain visible.
+    if(event==='Notification'||event==='StopFailure')continue;
     const stdout=output.stdout.trim();if(!stdout&&hook.type!=='prompt'&&hook.type!=='agent')continue;
     const value=piHookDecisions.tryParseJson!(stdout);
     if(!value){

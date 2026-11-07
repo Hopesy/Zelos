@@ -65,11 +65,12 @@
 
 ## 5. 左右连接线
 
-`left_line`、`right_line` 表示端子排业务两侧。`zelos.terminal-quality.v1` 统一设备端子→left_line、外部线号→right_line，旋转后保持业务映射。功能文字单独记录在 function_text；详细核对合同见 [recognition-audit.md](recognition-audit.md)。历史任务的物理两侧约定如下，迁移时保留原版本与复核记录：
+`left_line`、`right_line` 表示端子排业务两侧。`zelos.terminal-quality.v1` 统一设备端子→left_line、外部线号→right_line，旋转后保持业务映射。功能文字单独记录在 function_text；详细核对合同见 [recognition-audit.md](recognition-audit.md)。
 
-- 竖向 strip 通常与页面左、右一致。
-- 横向 strip 可能表现为上、下两侧，必须结合表头、连接拓扑或整体阅读方向映射。
-- 仅凭文字框在端子号上方或下方不足以确定业务左右时，保留候选并复核。
+- 每段分别根据实际文字、表头和连接关系确认角色，再生成该段的字段映射。设备端子可出现在原图任意一侧，也可位于名称为“标号”的列。
+- 横向 strip 按可读方向观察，使用同一业务角色映射；角色待确认时保留候选与复核记录。
+- 同一行中外部线号与用途说明分别保存于 right_line 与 function_text，并分别引用原文证据。
+- 历史任务按其原版本和原字段约定读取；迁移先核对原图，并保留原版及复核记录。
 
 连接编号保留图面可见大小写、数字和标点。允许做 Unicode NFKC、去除首尾空白和全角冒号转半角冒号；不得擅自改写字母大小写或删除内部符号。
 

@@ -25,7 +25,7 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
     if (mode.startsWith('context-')) {
       const summary = !input.tools?.length;
       const outputCap = input.max_completion_tokens ?? input.max_tokens;
-      if (summary && (mode === 'context-summary-fail' || mode === 'context-summary-grow' && outputCap < 16384 || outputCap < 8192)) {
+      if (summary && (mode === 'context-summary-fail' || outputCap < 8192)) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         res.end(`data: ${JSON.stringify({id:'incomplete-summary',object:'chat.completion.chunk',created:1,model:'fixture',choices:[{index:0,delta:{role:'assistant',reasoning_content:'unfinished summary reasoning'},finish_reason:'length'}],usage:{prompt_tokens:12000,completion_tokens:outputCap,total_tokens:12000+outputCap}})}\n\ndata: [DONE]\n\n`);return;
       }
@@ -103,7 +103,14 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
     for (let n = 0; n < 500; n++) { const r = await api('GET', '/tasks/' + id); if (predicate(r.data)) return r.data; await delay(30); }
     throw Error('agent wait timeout');
   };
-  const start = async (name,options={}) => { mode = name; count = 0; seen = []; held = undefined; const r = await api('POST', '/tasks', { prompt: name + ' acceptance', idempotencyKey: randomUUID(),...options }); assert.equal(r.status, 201); return r.data.id; };
+  let currentTask;
+  const start = async (name,options={}) => {
+    // A failed assertion in a held-stream case must release its queue slot
+    // before the next scenario changes the provider fixture's shared mode.
+    if(currentTask){const previous=await api('GET','/tasks/'+currentTask);if(['queued','running','waiting'].includes(previous.data.status)){await api('POST',`/tasks/${currentTask}/cancel`);await wait(currentTask);}}
+    mode = name; count = 0; seen = []; held = undefined;
+    const r = await api('POST', '/tasks', { prompt: name + ' acceptance', idempotencyKey: randomUUID(),...options }); assert.equal(r.status, 201);currentTask=r.data.id;return currentTask;
+  };
   try {
     await t.test('read-only answers settle directly without a synthetic verification turn', async () => {
       const done = await wait(await start('read-only'));
@@ -238,7 +245,7 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       assert.equal('maxTurns' in done.agent_state.policy, false); assert.equal('maxTools' in done.agent_state.policy, false);
       await api('PATCH', '/settings', { agent: { autoCompact: true } });
     });
-    for (const scenario of ['context-threshold','context-overflow','context-length','context-summary-grow','context-summary-fail']) {
+    for (const scenario of ['context-threshold','context-overflow','context-length','context-summary-native-limit','context-summary-fail']) {
       await t.test(`${scenario}: native compaction preserves completed tools and settles honestly`, async () => {
         const done=await wait(await start(scenario));
         const summaries=seen.filter(request=>!request.tools?.length);
@@ -272,7 +279,13 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
           assert.match(JSON.stringify(seen.at(-1).messages),/ls already completed/);
           if(scenario==='context-threshold')assert.equal(seen[1].tools,undefined,'compaction happens before the next tool-loop request');
           else assert.ok(done.events.some(event=>event.type==='agent_compaction'&&event.data.reason==='overflow'&&event.data.success));
-          if(scenario==='context-summary-grow')assert.ok(done.events.some(event=>event.type==='agent_summary_retry'&&event.data.reason==='length'),'summary recovers without rerunning the task');
+          if(scenario==='context-summary-native-limit'){
+            // Pi 1.4 requests the selected model's full summary output limit.
+            // Lower-budget growth remains exercised by model-summary.test.mjs.
+            const model=app.get(AgentService).runtimes.entries.get(done.id)?.session.model;assert.ok(model);
+            assert.equal(summaries.length,1);assert.equal(summaries[0].max_completion_tokens??summaries[0].max_tokens,model.maxTokens);
+            assert.ok(!done.events.some(event=>event.type==='agent_summary_retry'&&event.data.reason==='length'));
+          }
         }
       });
     }
@@ -297,9 +310,8 @@ test('Pi session lifecycle: retry, compaction, steering, resume and host verific
       assert.ok(done.events.some(e => e.type === 'tool_end' && e.data.name === 'finish_task' && e.data.error));
     });
     await t.test('automatic compaction accepts durable inputs without leaking them into the in-flight summary', async () => {
-      const id = await start('compaction-queue'); await wait(id, () => !!held);
-      const live = await api('GET', `/tasks/${id}`);
-      assert.ok(live.data.events.some(event => event.type === 'agent_recovery' && event.data.kind === 'compaction' && event.data.status === 'running'), 'running compaction is available before summary completion');
+      const id = await start('compaction-queue');
+      await wait(id, task => !!held && task.events.some(event => event.type === 'agent_recovery' && event.data.kind === 'compaction' && event.data.status === 'running'));
       const key = randomUUID(); assert.equal((await api('POST', `/tasks/${id}/steer`, {prompt:'QUEUED_DURING_SUMMARY',mode:'steer',idempotencyKey:key})).status, 201);
       const summary = seen.find(request => !request.tools?.length); assert.ok(summary);
       assert.doesNotMatch(JSON.stringify(summary.messages), /QUEUED_DURING_SUMMARY/);

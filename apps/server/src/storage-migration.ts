@@ -39,7 +39,7 @@ export async function backupStorage(root:string,destination:string,onProgress:(v
   root=await realpath(resolve(root));destination=resolve(destination);
   if(storage.inside(root,destination)||storage.inside(destination,root))throw Error('备份目标请放在运行目录外');
   if(await exists(destination))throw Error('备份目标已存在，请选择新目录');
-  if(process.env.DATABASE_URL)throw Error('云端请同时备份 PostgreSQL 与 AgentHome 数据卷，详见 docs/storage-layout.md');
+  if(process.env.DATABASE_URL)throw Error('云端请同时备份 PostgreSQL 与 AgentHome 数据卷，详见 docs/design/storage-layout.md');
   const lock=storage.servicePath(root,'lock');await mkdir(dirname(lock),{recursive:true});
   const release=await lockfile.lock(root,{lockfilePath:lock,stale:30000,retries:0});
   try{const verified=await copyVerified(root,destination,onProgress);await atomicFile(join(destination,'state','backups','snapshot.json'),{version:1,originalRoot:root,createdAt:new Date().toISOString(),...verified});return{status:'completed',root,destination,...verified};}

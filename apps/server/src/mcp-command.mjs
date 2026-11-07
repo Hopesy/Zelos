@@ -9,7 +9,7 @@ function bootstrap(chunk){
  process.stdin.pause();process.stdin.off('data',bootstrap);
  try{
   const {method,params}=JSON.parse(buffer.slice(0,end));if(method!=='zelos/bootstrap')throw Error('Missing MCP bootstrap');
-  const connection=resolveDocumentMcp(params,params.cwd);
+  const connection=resolveDocumentMcp(params,params.cwd,undefined,params.documentStateDirectory);
   const env={...process.env,...connection.env};
   // Give native servers their own blocking stdout pipe. Inheriting Node's
   // nonblocking Docker stdout can truncate large image JSON-RPC frames.

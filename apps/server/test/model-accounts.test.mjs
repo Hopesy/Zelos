@@ -14,7 +14,7 @@ test('Pi account auth is interactive, encrypted, owner-scoped, serialized and us
  try{
   const registered=await api('POST','/auth/register',{email:'model-account@test.example',password:'Model-Account-2026',name:'Account'},201);cookie=registered.headers['set-cookie'].split(';')[0];owner=registered.json().id;
   const second=await api('POST','/auth/register',{email:'other-account@test.example',password:'Model-Account-2026',name:'Other'},201,''),otherCookie=second.headers['set-cookie'].split(';')[0];
-  let connected;
+  let connected,profileTask;
   await t.test('login callbacks, ownership, cancellation and secret error redaction',async()=>{
    const providers=(await api('GET','/model-accounts')).json();assert.ok(providers.some(p=>p.id==='anthropic'&&p.methods.some(m=>m.type==='oauth')));assert.ok(!providers.some(p=>p.connected));
    const runtime=await accounts.runtime(owner);assert.equal(await runtime.getAuth('openai'),undefined,'no ambient server credential');
@@ -31,7 +31,9 @@ test('Pi account auth is interactive, encrypted, owner-scoped, serialized and us
   await t.test('selected account model, reasoning settings, original provider and request auth survive a task',async()=>{
    await api('POST','/model-accounts/anthropic/select',{modelIds:['not-real']},400);
    const config=(await api('POST','/model-accounts/anthropic/select',{modelIds:['account-fixture']},201)).json();assert.equal(config.configured,true);assert.equal(config.accountProvider,'anthropic');assert.ok(!config.apiKey&&!config.credentials&&!config.runtimeSecrets);
+   await api('POST','/model-profiles',{name:'oauth',expectedRevision:0},201);await api('PATCH','/model-profiles/default',{name:'oauth'});
    const task=(await api('POST','/tasks',{prompt:'使用账号模型'},201)).json();const done=await wait(async()=>{const row=(await api('GET','/tasks/'+task.id)).json();return !['queued','running'].includes(row.status)&&row;});assert.equal(done.status,'completed',done.error);assert.match(done.output,/连接成功/);assert.equal(requests.at(-1).headers.authorization,'Bearer fixture-access');
+   profileTask=task.id;const binding=await app.get(ModelsService).profiles.task(owner,profileTask);assert.equal(binding.metadata.profileName,'oauth');assert.doesNotMatch(JSON.stringify(binding),/fixture-access|fixture-refresh/);
    assert.doesNotMatch(JSON.stringify(done),/fixture-access|fixture-refresh/);
    const record=await db.one('SELECT session_path FROM tasks WHERE id=$1',[task.id]);assert.match(await readFile(record.session_path,'utf8'),/"provider":"anthropic"/);
    await api('POST','/model-accounts/anthropic/options',{thinkingLevel:'max',modelPrices:{'account-fixture':{input:1,output:2,cacheRead:0,cacheWrite:0}}},201);
@@ -41,9 +43,11 @@ test('Pi account auth is interactive, encrypted, owner-scoped, serialized and us
    const store=accounts.credentials(owner);await store.modify('anthropic',current=>({...current,expires:1}));
    const first=await accounts.runtime(owner),second=await accounts.runtime(owner);const results=await Promise.all([first.getAuth('anthropic'),second.getAuth('anthropic')]);
    assert.equal(fixture.refreshes,1);assert.ok(results.every(r=>r.auth.apiKey==='fixture-new-access'));assert.equal((await store.read('anthropic')).refresh,'fixture-new-refresh');
-   const config=await app.get(ModelsService).require(owner),runtime=await createModelRuntime(config,join(directory,'runtime'),4096);assert.equal(runtime.getModel('anthropic','account-fixture').id,'account-fixture');
+   const config=await app.get(ModelsService).require(owner,undefined,undefined,undefined,profileTask),runtime=await createModelRuntime(config,join(directory,'runtime'),4096);assert.equal(runtime.getModel('anthropic','account-fixture').id,'account-fixture');
+   assert.equal((await runtime.getAuth('anthropic')).auth.apiKey,'fixture-new-access');
    await api('DELETE','/model-accounts/anthropic');assert.equal((await api('GET','/models')).json().configured,false);assert.equal(await runtime.getAuth('anthropic'),undefined);
    await api('POST','/tasks',{prompt:'Logged out'},400);
+   await assert.rejects(app.get(ModelsService).require(owner,undefined,undefined,undefined,profileTask),/配置模型/);
   });
   await t.test('encrypted credentials and model selection round-trip through the operator backup',async()=>{
    await accounts.credentials(owner).modify('anthropic',async()=>({type:'oauth',access:'backup-access',refresh:'backup-refresh',expires:Date.now()+3600_000}));

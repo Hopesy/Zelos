@@ -1,8 +1,24 @@
 # 云端助手部署与恢复
 
-默认构建统一的 `zelos-app`（core），包含 Web、API/A2A、完整 Agent 引擎和通用文件、命令、MCP 执行程序。服务容器和工具容器共用同一镜像，各自使用独立入口、权限和挂载。可选 `full` 额外内置 CAD、Python、Office、OCR 和浏览器；源码部署叠加 `compose.full.yml`。详见 [容器镜像与工具环境](../docs/container-profiles.md)。
+默认构建统一的 `zelos-app`（core），包含 Web、API/A2A、完整 Agent 引擎和通用文件、命令、MCP 执行程序。服务容器和工具容器共用同一镜像，各自使用独立入口、权限和挂载。CAD、PDF、Python、Office、OCR 和浏览器由独立插件或调用方配置的服务提供，按需准备各自资源。详见 [容器镜像与工具环境](../docs/design/container-profiles.md)。
 
 XDTerminal 使用同一 Zelos 服务的 A2A 接口。本机叠加 `compose.local.yml`，默认监听回环端口 3110。
+
+## 独立文档 MCP
+
+`compose.documents.yml` 提供可选的 ReCAD/RePDF HTTP MCP 进程，使用两个独立镜像、Token 和数据卷。已有文档能力的 XDTerminal/XDTrace 可直接提供自身服务入口；Zelos 通过账号资源绑定连接。桌面 stdio 能力包继续按需使用。
+
+先按两个模块的 Dockerfile 构建已核验 npm 候选对应镜像，正式部署将 `RECAD_MCP_IMAGE` / `REPDF_MCP_IMAGE` 固定为镜像摘要。将 `documents.env.example` 复制到受限位置，各 Token 设置为独立的至少 16 字符随机值。独立配置检查命令：
+
+```sh
+docker compose --project-directory . --env-file /secure/zelos/documents.env -f deploy/compose.documents.yml config --quiet
+```
+
+与 Zelos 同组部署时，在现有命令追加 `--env-file /secure/zelos/documents.env -f deploy/compose.documents.yml`。同组应用连接 `http://recad-mcp:18773/mcp`、`http://repdf-mcp:18774/mcp`，分别设置 `Authorization: Bearer <对应 Token>`。宿主端口绑定 127.0.0.1，外部访问通过自有 TLS 入口代理；每个服务的 `/mcp`、`/v1/documents`、`/v1/jobs/.../artifacts/...` 和 `/health` 保持同一路由及凭据。
+
+HTTP 使用现有包 CLI 的 `--allowed-host` / `--allowed-origin`：内部服务名与回环健康检查已声明，代理转发的精确 Host 写入 `*_PUBLIC_HOST`。有 Origin 的请求须匹配 `DOCUMENT_MCP_ORIGIN`；留空适用于省略 Origin 的服务间客户端。代理需保留或固定这些头，并支持 MCP 的 POST/GET/DELETE 和 SSE。数据卷随 Compose 项目隔离，同一数据根由一个引擎进程持有。
+
+本配置复用公开 npm 包的 HTTP 传输和授权处理。源码、本机协议验收与后续 Linux 容器验收分别记录于桌面 D0 计划。
 
 本目录用于部署独立容器服务，当前目标为其他 Windows 服务器上的 Docker Desktop，使用 Linux containers 模式；同时支持 Linux Docker Engine。应用维持 **一个 app 写入进程**，其他电脑通过 HTTPS 连接。
 
@@ -24,7 +40,7 @@ XDTerminal 使用同一 Zelos 服务的 A2A 接口。本机叠加 `compose.local
 - `deploy/Dockerfile`：统一应用与执行角色的镜像，构建上下文为仓库根目录，使用根目录 `.dockerignore`。发布后记录 registry 的不可变 `@sha256:` 摘要。
 - `scripts/verify-production.mjs`：在隔离的本机 Docker 资源中验证生产镜像、数据库、工作目录和备份恢复。它不部署实际云主机。
 
-版本标签通过 GitHub Actions 构建和验证一个 Zelos 镜像的服务/执行角色及 Windows 安装包，全部通过后发布到 GHCR / GitHub Release。具体步骤见 [版本打包与发布](../docs/operations.md)。普通分支 push 不发布版本，也不自动部署或重启现有服务。
+版本标签通过 GitHub Actions 构建和验证一个 Zelos 镜像的服务/执行角色及 Windows 安装包，全部通过后发布到 GHCR / GitHub Release。具体步骤见 [版本打包与发布](../docs/design/operations.md)。普通分支 push 不发布版本，也不自动部署或重启现有服务。
 
 源码仓库提供以下 pnpm 入口，脚本名后的参数直接交给 Compose；源码部署先按根目录 `.env.example` 准备 `.env`。发布包保持相同的 `deploy/` 布局，使用后文的 Docker Compose 命令。
 
@@ -41,7 +57,7 @@ docker build -f deploy/Dockerfile -t zelos-app:0.1.0 .
 
 使用专用 Linux 用户及其 rootless Docker daemon。Compose 和应用启动的执行容器必须使用同一个 daemon，否则无法正确定位数据卷。不要复用存放其他业务的 Docker socket。
 
-正式 Compose 默认使用 `ZELOS_SANDBOX_RUNTIME=runsc`。需在该 daemon 注册 gVisor，并完成 [沙盒安全边界](../docs/operations.md) 中的主机和功能验收；缺少运行时会报错，不自动降级。完整隔离配置可移除 Web/API 的 Docker socket；宿主解析器隔离和磁盘硬配额仍有待进一步收敛，不能仅凭预检通过就开放任意不可信用户执行代码。
+正式 Compose 默认使用 `ZELOS_SANDBOX_RUNTIME=runsc`。需在该 daemon 注册 gVisor，并完成 [沙盒安全边界](../docs/design/operations.md) 中的主机和功能验收；缺少运行时会报错，不自动降级。完整隔离配置可移除 Web/API 的 Docker socket；宿主解析器隔离和磁盘硬配额仍有待进一步收敛，不能仅凭预检通过就开放任意不可信用户执行代码。
 
 rootless Docker 应通过用户级 systemd 服务开机启动，并启用 linger；资源配额需要 cgroup v2、systemd 及对应 controller delegation。80/443 的绑定还需要按主机策略配置 privileged-port 支持。具体设置遵循 [Docker rootless 文档](https://docs.docker.com/engine/security/rootless/tips/)；发行版差异见 [故障排查](https://docs.docker.com/engine/security/rootless/troubleshoot/)。
 

@@ -5,7 +5,7 @@ description: 在 Zelos 中将电气图片、PDF、DWG 和 DXF 数字化为可编
 
 # 数字化图纸
 
-Zelos Agent 负责识图、计划、协作和图片验收。本技能随包提供 XDTrace 固定算法、Recad 本地 worker、独立 Python/Node 依赖、163 类符号库和字体。后端使用技能专用容器，桌面使用技能随包解释器。两端通过通用工具 `run_skill` 调用，命令及参数见 `runtime.json`。
+Zelos Agent 负责识图、计划、协作和图片验收。本技能运行包提供 XDTrace 固定算法、163 类符号库及业务 Python 环境，固定依赖 `zelos-recad`、`zelos-repdf` 公开包，复用文档 MCP 服务使用的同一引擎。数字化固定流程通过通用工具 `run_skill` 调用；交互式文档工具沿场景 MCP 连接动态发现。命令及参数见 `runtime.json`。
 
 先读 [执行与交付](references/workflow.md)，调用 `run_skill({"skill":"digitize-drawing","command":"doctor","args":{}})` 并保存就绪结果。随后清点原件并组织子任务。环境异常如实记录，继续可独立完成的清点工作；运行包由部署流程安装。
 

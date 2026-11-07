@@ -4,10 +4,10 @@ import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {join,relative,isAbsolute} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
-import {gunzipSync} from 'node:zlib';
-import {verifyLocalDelivery,cloudVerificationCode,verificationRequest} from '../dist/terminal-verifier.js';
+import {verifyLocalDigitization} from '../dist/digitization-verifier.js';
+import {verificationRequest} from '../dist/delivery-verification.js';
 
-test('digital host verification uses the trusted bundle and the same cloud contract',async t=>{
+test('digital host verification uses its independent SkillRuntime and host contract',async t=>{
   const root=await mkdtemp(join(tmpdir(),'zelos-digital-host-'));
   t.after(async()=>{const path=relative(tmpdir(),root);assert.ok(path.startsWith('zelos-digital-host-')&&!isAbsolute(path));await rm(root,{recursive:true,force:true});});
   const bytes=Buffer.from('incomplete source fixture');
@@ -16,12 +16,13 @@ test('digital host verification uses the trusted bundle and the same cloud contr
   await writeFile(join(root,'scripts/verify_delivery.py'),'raise RuntimeError("untrusted task verifier executed")');
   const request={contract:'zelos.digitized-drawing.v1',directory:'deliverables',sourcePath:'original.png',
     sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,visualImageHashes:[]};
-  const report=await verifyLocalDelivery(root,request,new AbortController().signal);
+  const report=await verifyLocalDigitization(root,request,new AbortController().signal);
   assert.equal(report.delivery_valid,false);
   assert.equal(report.scope.contract,request.contract);
   assert.match(report.errors.join('\n'),/digitization-result.json/);
   assert.doesNotMatch(report.errors.join('\n'),/untrusted|terminal-result/);
   assert.match(report.verifierChecksum,/^[a-f0-9]{64}$/);
-  await assert.rejects(cloudVerificationCode(request),/技能独立运行包/);
+  const {contract,...undeclared}=request;
+  assert.throws(()=>verificationRequest.parse(undeclared),/缺少核验合同/);
   assert.throws(()=>verificationRequest.parse({...request,contract:'task-controlled-verifier'}));
 });

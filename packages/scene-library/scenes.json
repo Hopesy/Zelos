@@ -5,14 +5,14 @@
     "name": "图纸识别",
     "icon": "ScanText",
     "skills": [
-      "terminal-strip"
+      "extract-terminal-strip-drawings"
     ],
-    "guidance": "完整识别时自主分拣待识别原图，使用 spawn_agents(mode=parallel) 派发独立子任务；默认并行执行 4 个，其余自动排队接续。主任务持续处理协作消息、核验逐图成果并汇总交付。逐图完成 recognition-audit.json：查看每个 crop tile，按明确端点登记连接片组，全部成员保持一致；设备端子、外部线号、功能说明统一字段。宿主使用实际图片查看回执核对视觉覆盖。标准 deliverables/<主任务ID>/manifest.json 在 finish_task 后由宿主自动发布，结项回复使用 finish_task 返回的新状态。完整识别还要逐图提取电缆、芯线、端子锚点、远端屏柜/去向和连接边，使用 connection-view-manifest.json、raw/topology-responses/ 和 terminal-result.json 的 connection_network 保存结果；Excel 必须沿用 XDTerminal 原版的端子表 A-I、连接字段 J-N，以及电缆清单、连接拓扑附页。结项前读取 get_task_state，用宿主记录分别报告执行状态、交付核验状态、人工复核状态和识别范围。核验失败时逐图列出实际错误与下一步，环境限制以可复现错误为依据。finish_task.summary 保持简短，详细结果写入项目报告。识别率须附独立样本、分母、字段及证据，尚未评分时写待评估。端子表与电缆/芯线拓扑分别说明覆盖情况。先完成整项目 PDF、CAD 和图片的全量预检，按需放大、检索原生文字并保存文件覆盖及来源关系。完整识别多份原图时，先用 register_project_sources 登记原件及参考材料，再按宿主返回的 sourceId 用 spawn_agents 异步派发，不等待用户另写多 Agent 提示词。一个原始端子排 PDF/DWG 对应一个独立任务，同一文件多页不拆散；workspace=isolated，inputFiles/inputFileIds 只指定该完整原件及已登记的参考索引。仅筛选请求不进入逐行识别。主任务处理子任务业务澄清和交付，用 list_agent_messages 找回未答问题；无新事项时结束本轮进入协调等待，权限问题交给用户。模型超时按宿主策略从原会话续跑，保留已有成果，不重复派发。子任务先运行 verify_delivery，主任务再逐图调用宿主 verify_project_delivery 核对 JSON、Excel、证据、原图及全部页，CAD 提供转换 manifest；最后将登记集合与通过核验或有依据排除的集合对账。未识别、失败或恢复中的图纸不能记为完成；交付校验通过仍需人工核对准确性。",
+    "guidance": "使用 extract-terminal-strip-drawings 的 XDTerminal 同源资源。先读取 SKILL.md，根据任务选择原件 MCP 准备或 prepared-input 流程。完整识别读取 references/zelos-project-source.md，按完整原件预检、登记 document 页范围、四路隔离子任务、业务脚本校验及 v4 caller-result.json 交付。主任务跟进问题、恢复和逐图核验，标准项目索引由宿主发布。筛选与复核模板按用户要求处理，保留原件、实际图像证据与人工复核项。",
     "templates": [
       {
         "id": "recognize",
         "title": "完整识别",
-        "prompt": "请处理我提供的项目图纸：清点 PDF、DWG、DXF 和图片，筛选并归类端子排图，导出对应图片并识别端子排。此模式必须同时识别电缆、芯线、端子到电缆的直接连接、远端屏柜/去向和连接拓扑；按 terminal-strip v1.1 流程生成 connection-view-manifest.json、raw/topology-responses/、connection_network，以及与 XDTerminal 原版一致的端子表 A-I、连接字段 J-N、电缆清单和连接拓扑工作表。标题太小、边界不清或存在跨页关联时，主动放大、查看局部和检索原生文字。交付经过校验的 JSON、Excel、证据图片，以及文件覆盖清单和待复核项；无法确认的内容保留 null、候选值和 needs_review，并执行 verify_delivery --require-connectivity。\n\n先核对输入材料与数据来源；缺少必要材料时向我说明。保留原文件，生成可编辑的成果，核对内容与版式后说明交付文件。"
+        "prompt": "请完整识别我提供的项目图纸。使用 XDTerminal 同源 Skill 和配置的 RePDF/ReCAD MCP 清点、预检全部原件，按每份完整原件派发隔离子任务，默认四路并行。遵循 Skill 的 references/zelos-project-source.md，覆盖全部页的端子、连接编号、功能、短接、电缆、芯线及去向，保留原始观察、坐标证据和待复核项。使用共用业务脚本校验并交付 v4 caller-result.json、JSON、Excel 与证据，主任务核验每份成果并汇总。"
       },
       {
         "id": "screen",
@@ -26,17 +26,3462 @@
       }
     ],
     "requiredSkills": [
-      "terminal-strip"
+      "extract-terminal-strip-drawings"
     ],
     "connectors": [
       "PDF 文档",
       "CAD 图纸"
     ],
-    "qualityPolicy": "zelos.terminal-quality.v1",
-    "connectivityTemplates": [
+    "workflow": "terminal-recognition",
+    "projectDelivery": {
+      "format": "zelos.caller-output.v1",
+      "resultFile": "caller-result.json",
+      "resultSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schemaVersion",
+          "pages"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": "xdterminal.drawing-project-result.v4"
+          },
+          "pages": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "page",
+                "inputSha256",
+                "draft",
+                "layout"
+              ],
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                },
+                "inputSha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "draft": {
+                  "$ref": "#/$defs/draft"
+                },
+                "layout": {
+                  "$ref": "#/$defs/layout"
+                }
+              }
+            }
+          }
+        },
+        "$defs": {
+          "draft": {
+            "title": "Terminal strip extraction result",
+            "description": "Final, page-normalized terminal-strip business result. Per-tile terminal and per-view topology responses are defined at #/$defs/tileModelResponse and #/$defs/topologyModelResponse.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "schema_version",
+              "pages",
+              "terminal_strips",
+              "evidence",
+              "review_queue",
+              "validation",
+              "result_status",
+              "provenance",
+              "connection_network"
+            ],
+            "properties": {
+              "schema_version": {
+                "const": "1.1.0"
+              },
+              "pages": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/draft/$defs/page"
+                }
+              },
+              "terminal_strips": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/draft/$defs/terminalStrip"
+                }
+              },
+              "connection_network": {
+                "$ref": "#/$defs/draft/$defs/connectionNetwork",
+                "description": "完整识别包含所有可见物理电缆出口、标签、去向及有证据的连接关系；未确认归属沿既有review_queue保留。"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/draft/$defs/evidence"
+                    },
+                    {
+                      "properties": {
+                        "coordinate_space": {
+                          "const": "page_normalized"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "review_queue": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/draft/$defs/reviewItem"
+                }
+              },
+              "validation": {
+                "$ref": "#/$defs/draft/$defs/validation"
+              },
+              "result_status": {
+                "enum": [
+                  "valid",
+                  "needs_review",
+                  "invalid"
+                ]
+              },
+              "provenance": {
+                "$ref": "#/$defs/draft/$defs/provenance"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "schema_version": {
+                      "const": "1.0.0"
+                    }
+                  }
+                },
+                "then": {
+                  "not": {
+                    "required": [
+                      "connection_network"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "schema_version": {
+                      "const": "1.1.0"
+                    },
+                    "provenance": {
+                      "required": [
+                        "features"
+                      ],
+                      "properties": {
+                        "features": {
+                          "contains": {
+                            "const": "connectivity"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "connection_network"
+                  ],
+                  "properties": {
+                    "validation": {
+                      "required": [
+                        "topology_valid"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "connection_network"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "schema_version": {
+                      "const": "1.1.0"
+                    },
+                    "provenance": {
+                      "required": [
+                        "features"
+                      ],
+                      "properties": {
+                        "features": {
+                          "contains": {
+                            "const": "connectivity"
+                          }
+                        }
+                      }
+                    },
+                    "validation": {
+                      "required": [
+                        "topology_valid"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "result_status": {
+                      "const": "valid"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "review_queue": {
+                      "maxItems": 0
+                    },
+                    "connection_network": {
+                      "properties": {
+                        "needs_review": {
+                          "const": false
+                        },
+                        "review_reasons": {
+                          "maxItems": 0
+                        }
+                      }
+                    },
+                    "validation": {
+                      "properties": {
+                        "schema_valid": {
+                          "const": true
+                        },
+                        "coordinates_valid": {
+                          "const": true
+                        },
+                        "evidence_valid": {
+                          "const": true
+                        },
+                        "review_queue_consistent": {
+                          "const": true
+                        },
+                        "excel_consistent": {
+                          "type": "null"
+                        },
+                        "topology_valid": {
+                          "const": true
+                        },
+                        "errors": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "result_status": {
+                      "const": "needs_review"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "review_queue": {
+                      "minItems": 1
+                    },
+                    "validation": {
+                      "properties": {
+                        "schema_valid": {
+                          "const": true
+                        },
+                        "coordinates_valid": {
+                          "const": true
+                        },
+                        "evidence_valid": {
+                          "const": true
+                        },
+                        "review_queue_consistent": {
+                          "const": true
+                        },
+                        "excel_consistent": {
+                          "type": "null"
+                        },
+                        "topology_valid": {
+                          "const": true
+                        },
+                        "errors": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "result_status": {
+                      "const": "invalid"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "validation": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "errors": {
+                              "minItems": 1
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "schema_valid": {
+                              "const": false
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "coordinates_valid": {
+                              "const": false
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "evidence_valid": {
+                              "const": false
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "review_queue_consistent": {
+                              "const": false
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "excel_consistent": {
+                              "const": false
+                            }
+                          }
+                        },
+                        {
+                          "required": [
+                            "topology_valid"
+                          ],
+                          "properties": {
+                            "topology_valid": {
+                              "const": false
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ],
+            "$defs": {
+              "nonEmptyString": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": ".*\\S.*"
+              },
+              "identifier": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+              },
+              "bboxNorm": {
+                "type": "array",
+                "description": "[x0, y0, x1, y1], normalized to the declared coordinate space, origin at top-left.",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                ],
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "pointNorm": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "polylineNorm": {
+                "type": "array",
+                "description": "Open polyline in the declared normalized coordinate space; points are ordered along the visible route.",
+                "minItems": 2,
+                "items": {
+                  "$ref": "#/$defs/draft/$defs/pointNorm"
+                }
+              },
+              "reviewReason": {
+                "enum": [
+                  "low_confidence",
+                  "multiple_candidates",
+                  "conflicting_sources",
+                  "missing_required_field",
+                  "unknown_orientation",
+                  "ambiguous_grouping",
+                  "ambiguous_order",
+                  "ocr_model_disagreement",
+                  "unreadable",
+                  "unexpected_empty_result",
+                  "unrecognized_connection_format",
+                  "overlap_conflict",
+                  "tile_boundary_partial",
+                  "non_terminal_uncertain",
+                  "manual_review_required",
+                  "open_route_endpoint",
+                  "ambiguous_crossing",
+                  "cable_core_membership_uncertain",
+                  "topology_stitch_conflict",
+                  "orphan_terminal_connection",
+                  "duplicate_terminal_attachment",
+                  "bundle_conductor_confusion",
+                  "remote_endpoint_unreadable",
+                  "route_outside_crop"
+                ]
+              },
+              "candidate": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "confidence",
+                  "evidence_ids"
+                ],
+                "properties": {
+                  "value": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  }
+                }
+              },
+              "fieldValue": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "confidence",
+                  "evidence_ids",
+                  "candidates",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "value": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "confidence": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/candidate"
+                    }
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "confidence": {
+                          "type": "number"
+                        },
+                        "evidence_ids": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "confidence": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "candidates": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "evidence": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "evidence_id",
+                  "page",
+                  "region_id",
+                  "tile_id",
+                  "kind",
+                  "coordinate_space",
+                  "bbox_norm",
+                  "raw_text",
+                  "confidence",
+                  "source"
+                ],
+                "properties": {
+                  "evidence_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "region_id": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/identifier"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tile_id": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/identifier"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "text_box",
+                      "linework",
+                      "cell",
+                      "region",
+                      "cable_route",
+                      "conductor_path",
+                      "terminal_anchor",
+                      "junction",
+                      "crossing",
+                      "arrow"
+                    ]
+                  },
+                  "coordinate_space": {
+                    "enum": [
+                      "tile_normalized",
+                      "page_normalized"
+                    ]
+                  },
+                  "bbox_norm": {
+                    "$ref": "#/$defs/draft/$defs/bboxNorm"
+                  },
+                  "polygon_norm": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/pointNorm"
+                    }
+                  },
+                  "polyline_norm": {
+                    "$ref": "#/$defs/draft/$defs/polylineNorm"
+                  },
+                  "raw_text": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "confidence": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "enum": [
+                      "multimodal",
+                      "paddleocr",
+                      "geometry",
+                      "manual",
+                      "merged"
+                    ]
+                  },
+                  "source_response": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  }
+                }
+              },
+              "topologyEvidence": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "evidence_id",
+                  "page",
+                  "kind",
+                  "coordinate_space",
+                  "bbox_norm",
+                  "raw_text",
+                  "confidence",
+                  "source"
+                ],
+                "properties": {
+                  "evidence_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "region_id": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/identifier"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tile_id": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/identifier"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "view_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "kind": {
+                    "enum": [
+                      "text_box",
+                      "linework",
+                      "cell",
+                      "region",
+                      "cable_route",
+                      "conductor_path",
+                      "terminal_anchor",
+                      "junction",
+                      "crossing",
+                      "arrow"
+                    ]
+                  },
+                  "coordinate_space": {
+                    "enum": [
+                      "view_normalized",
+                      "page_normalized"
+                    ]
+                  },
+                  "bbox_norm": {
+                    "$ref": "#/$defs/draft/$defs/bboxNorm"
+                  },
+                  "polygon_norm": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/pointNorm"
+                    }
+                  },
+                  "polyline_norm": {
+                    "$ref": "#/$defs/draft/$defs/polylineNorm"
+                  },
+                  "raw_text": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "confidence": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source": {
+                    "enum": [
+                      "multimodal",
+                      "paddleocr",
+                      "geometry",
+                      "manual",
+                      "merged"
+                    ]
+                  },
+                  "source_response": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  }
+                }
+              },
+              "terminalRow": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "row_id",
+                  "sequence_index",
+                  "row_bbox_norm",
+                  "is_partial",
+                  "terminal_no",
+                  "left_line",
+                  "right_line",
+                  "jumper",
+                  "needs_review",
+                  "review_reasons",
+                  "function_text"
+                ],
+                "properties": {
+                  "row_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "sequence_index": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "row_bbox_norm": {
+                    "$ref": "#/$defs/draft/$defs/bboxNorm"
+                  },
+                  "is_partial": {
+                    "type": "boolean"
+                  },
+                  "terminal_no": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue"
+                  },
+                  "left_line": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue",
+                    "description": "该业务侧可见的连接编号原文；对应中文功能或用途文字单独写入function_text。"
+                  },
+                  "right_line": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue",
+                    "description": "该业务侧可见的连接编号原文；对应中文功能或用途文字单独写入function_text。"
+                  },
+                  "jumper": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue",
+                    "description": "按原图连续桥接线确认的完整端子成员组；每个相关成员行均记录相同组关系及对应linework证据。"
+                  },
+                  "function_text": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue",
+                    "description": "本行功能文字独立字段；原图未标注时使用合法value:null字段对象，已看过仍有歧义时保留候选和复核。"
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "anyOf": [
+                  {
+                    "properties": {
+                      "terminal_no": {
+                        "properties": {
+                          "value": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "left_line": {
+                        "properties": {
+                          "value": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "right_line": {
+                        "properties": {
+                          "value": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "jumper": {
+                        "properties": {
+                          "value": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "terminal_no": {
+                          "properties": {
+                            "value": {
+                              "type": "null"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "terminal_no": {
+                          "properties": {
+                            "needs_review": {
+                              "const": true
+                            },
+                            "review_reasons": {
+                              "contains": {
+                                "const": "missing_required_field"
+                              }
+                            }
+                          }
+                        },
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "is_partial": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "tile_boundary_partial"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "required": [
+                        "function_text"
+                      ],
+                      "properties": {
+                        "function_text": {
+                          "properties": {
+                            "needs_review": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        },
+                        "is_partial": {
+                          "const": false
+                        },
+                        "terminal_no": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        },
+                        "left_line": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        },
+                        "right_line": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        },
+                        "jumper": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        },
+                        "function_text": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "orientationDecision": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "confidence",
+                  "method",
+                  "text_direction",
+                  "evidence_ids",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "value": {
+                    "enum": [
+                      "horizontal",
+                      "vertical",
+                      "unknown"
+                    ]
+                  },
+                  "confidence": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "method": {
+                    "enum": [
+                      "layout_model",
+                      "text_direction",
+                      "geometry",
+                      "hybrid",
+                      "manual",
+                      "unknown"
+                    ]
+                  },
+                  "text_direction": {
+                    "enum": [
+                      "horizontal",
+                      "vertical",
+                      "mixed",
+                      "unknown"
+                    ]
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "value": {
+                          "enum": [
+                            "horizontal",
+                            "vertical"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "confidence": {
+                          "type": "number"
+                        },
+                        "evidence_ids": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "value": {
+                          "const": "unknown"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "unknown_orientation"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "required": [
+                        "purpose"
+                      ],
+                      "properties": {
+                        "purpose": {
+                          "properties": {
+                            "needs_review": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "terminalStrip": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "strip_id",
+                  "page",
+                  "region_id",
+                  "bbox_norm",
+                  "strip_name",
+                  "orientation",
+                  "order_direction",
+                  "order_confidence",
+                  "order_method",
+                  "rows",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "strip_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "region_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "bbox_norm": {
+                    "$ref": "#/$defs/draft/$defs/bboxNorm"
+                  },
+                  "strip_name": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue"
+                  },
+                  "purpose": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue"
+                  },
+                  "orientation": {
+                    "$ref": "#/$defs/draft/$defs/orientationDecision"
+                  },
+                  "order_direction": {
+                    "enum": [
+                      "left_to_right",
+                      "right_to_left",
+                      "top_to_bottom",
+                      "bottom_to_top",
+                      "unknown"
+                    ]
+                  },
+                  "order_confidence": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "order_method": {
+                    "enum": [
+                      "terminal_sequence",
+                      "geometry",
+                      "multimodal",
+                      "hybrid",
+                      "manual",
+                      "unknown"
+                    ]
+                  },
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/terminalRow"
+                    }
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "orientation": {
+                          "properties": {
+                            "value": {
+                              "const": "horizontal"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "order_direction": {
+                          "enum": [
+                            "left_to_right",
+                            "right_to_left"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "orientation": {
+                          "properties": {
+                            "value": {
+                              "const": "vertical"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "order_direction": {
+                          "enum": [
+                            "top_to_bottom",
+                            "bottom_to_top"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "orientation": {
+                          "properties": {
+                            "value": {
+                              "const": "unknown"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "order_direction": {
+                          "const": "unknown"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "order_direction": {
+                          "const": "unknown"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "order_confidence": {
+                          "type": "null"
+                        },
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "ambiguous_order"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "rows": {
+                          "maxItems": 0
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "unexpected_empty_result"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        },
+                        "orientation": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        },
+                        "purpose": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        },
+                        "rows": {
+                          "items": {
+                            "properties": {
+                              "needs_review": {
+                                "const": false
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "page": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "page",
+                  "width_px",
+                  "height_px",
+                  "page_kind",
+                  "page_kind_confidence",
+                  "layout_orientation",
+                  "detected_text_box_count",
+                  "terminal_region_count",
+                  "structured_row_count",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "width_px": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height_px": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "page_kind": {
+                    "enum": [
+                      "terminal_drawing",
+                      "non_terminal",
+                      "unknown"
+                    ]
+                  },
+                  "page_kind_confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "layout_orientation": {
+                    "enum": [
+                      "horizontal",
+                      "vertical",
+                      "mixed",
+                      "unknown"
+                    ]
+                  },
+                  "detected_text_box_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "terminal_region_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "structured_row_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "reviewItem": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "review_id",
+                  "target_path",
+                  "reason_code",
+                  "message",
+                  "evidence_ids",
+                  "candidates",
+                  "status"
+                ],
+                "properties": {
+                  "review_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "target_path": {
+                    "type": "string",
+                    "pattern": "^/"
+                  },
+                  "reason_code": {
+                    "$ref": "#/$defs/draft/$defs/reviewReason"
+                  },
+                  "message": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                    }
+                  },
+                  "status": {
+                    "enum": [
+                      "open",
+                      "resolved"
+                    ]
+                  }
+                }
+              },
+              "terminalReference": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "strip_id",
+                  "row_id",
+                  "side"
+                ],
+                "properties": {
+                  "strip_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "row_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "side": {
+                    "enum": [
+                      "left",
+                      "right"
+                    ]
+                  }
+                }
+              },
+              "networkCable": {
+                "type": "object",
+                "description": "A visible cable or cable-bundle route. route_polylines_norm is grouping geometry and is not itself an electrical conducting edge.",
+                "additionalProperties": false,
+                "required": [
+                  "cable_id",
+                  "page",
+                  "label",
+                  "remote_destination",
+                  "route_polylines_norm",
+                  "conductor_ids",
+                  "evidence_ids",
+                  "confidence",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "cable_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "label": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue"
+                  },
+                  "remote_destination": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue"
+                  },
+                  "route_polylines_norm": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/polylineNorm"
+                    }
+                  },
+                  "conductor_ids": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "label": {
+                              "properties": {
+                                "needs_review": {
+                                  "const": true
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "remote_destination": {
+                              "properties": {
+                                "needs_review": {
+                                  "const": true
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "conductor_ids": {
+                          "maxItems": 0
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "cable_core_membership_uncertain"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "label": {
+                          "properties": {
+                            "value": {
+                              "type": "null"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "label": {
+                          "properties": {
+                            "needs_review": {
+                              "const": true
+                            },
+                            "review_reasons": {
+                              "contains": {
+                                "const": "missing_required_field"
+                              }
+                            }
+                          }
+                        },
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "remote_destination": {
+                          "properties": {
+                            "value": {
+                              "type": "null"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "remote_destination": {
+                          "properties": {
+                            "needs_review": {
+                              "const": true
+                            },
+                            "review_reasons": {
+                              "contains": {
+                                "const": "remote_endpoint_unreadable"
+                              }
+                            }
+                          }
+                        },
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        },
+                        "label": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        },
+                        "remote_destination": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "networkConductor": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "conductor_id",
+                  "cable_id",
+                  "label",
+                  "evidence_ids",
+                  "confidence",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "conductor_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "cable_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "label": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue"
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "label": {
+                          "properties": {
+                            "value": {
+                              "type": "null"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "label": {
+                          "properties": {
+                            "needs_review": {
+                              "const": true
+                            },
+                            "review_reasons": {
+                              "contains": {
+                                "const": "missing_required_field"
+                              }
+                            }
+                          }
+                        },
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "label": {
+                          "properties": {
+                            "needs_review": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        },
+                        "label": {
+                          "properties": {
+                            "needs_review": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "networkNode": {
+                "type": "object",
+                "description": "A page-normalized topology observation. no_junction_crossing records a visible non-connection and must never be used as an electrical edge endpoint.",
+                "additionalProperties": false,
+                "required": [
+                  "node_id",
+                  "node_type",
+                  "page",
+                  "point_norm",
+                  "evidence_ids",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "node_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "node_type": {
+                    "enum": [
+                      "terminal_port",
+                      "cable_tap",
+                      "junction",
+                      "remote_endpoint",
+                      "continuation",
+                      "no_junction_crossing"
+                    ]
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "point_norm": {
+                    "$ref": "#/$defs/draft/$defs/pointNorm"
+                  },
+                  "terminal_ref": {
+                    "$ref": "#/$defs/draft/$defs/terminalReference"
+                  },
+                  "cable_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "conductor_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "node_type": {
+                          "const": "terminal_port"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "terminal_ref"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "node_type": {
+                          "enum": [
+                            "cable_tap",
+                            "remote_endpoint"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "cable_id"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "node_type": {
+                          "const": "continuation"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "open_route_endpoint"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "node_type": {
+                          "const": "no_junction_crossing"
+                        }
+                      }
+                    },
+                    "then": {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "terminal_ref"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "cable_id"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "conductor_id"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "networkEdge": {
+                "type": "object",
+                "description": "An electrical connection between two topology nodes. Cable-bundle grouping routes are represented only by networkCable.route_polylines_norm.",
+                "additionalProperties": false,
+                "required": [
+                  "edge_id",
+                  "edge_type",
+                  "from_node_id",
+                  "to_node_id",
+                  "page",
+                  "polyline_norm",
+                  "evidence_ids",
+                  "confidence",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "edge_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "edge_type": {
+                    "enum": [
+                      "core_branch",
+                      "jumper",
+                      "wire",
+                      "continuation"
+                    ]
+                  },
+                  "from_node_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "to_node_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "polyline_norm": {
+                    "$ref": "#/$defs/draft/$defs/polylineNorm"
+                  },
+                  "cable_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "conductor_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "edge_type": {
+                          "const": "core_branch"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "cable_id",
+                        "conductor_id"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "edge_type": {
+                          "const": "continuation"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "open_route_endpoint"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "connectionNetwork": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "cables",
+                  "conductors",
+                  "nodes",
+                  "edges",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "cables": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/networkCable"
+                    }
+                  },
+                  "conductors": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/networkConductor"
+                    }
+                  },
+                  "nodes": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/networkNode"
+                    }
+                  },
+                  "edges": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/networkEdge"
+                    }
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "cables": {
+                              "contains": {
+                                "properties": {
+                                  "needs_review": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "conductors": {
+                              "contains": {
+                                "properties": {
+                                  "needs_review": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "nodes": {
+                              "contains": {
+                                "properties": {
+                                  "needs_review": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "edges": {
+                              "contains": {
+                                "properties": {
+                                  "needs_review": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        },
+                        "cables": {
+                          "items": {
+                            "properties": {
+                              "needs_review": {
+                                "const": false
+                              }
+                            }
+                          }
+                        },
+                        "conductors": {
+                          "items": {
+                            "properties": {
+                              "needs_review": {
+                                "const": false
+                              }
+                            }
+                          }
+                        },
+                        "nodes": {
+                          "items": {
+                            "properties": {
+                              "needs_review": {
+                                "const": false
+                              }
+                            }
+                          }
+                        },
+                        "edges": {
+                          "items": {
+                            "properties": {
+                              "needs_review": {
+                                "const": false
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "topologyModelResponse": {
+                "title": "Per-view multimodal topology extraction response",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schema_version",
+                  "response_id",
+                  "page",
+                  "coordinate_space",
+                  "evidence",
+                  "cables",
+                  "conductors",
+                  "nodes",
+                  "edges"
+                ],
+                "properties": {
+                  "schema_version": {
+                    "const": "1.1.0"
+                  },
+                  "response_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "view_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "view_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    }
+                  },
+                  "coordinate_space": {
+                    "enum": [
+                      "view_normalized",
+                      "page_normalized"
+                    ]
+                  },
+                  "evidence": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/draft/$defs/topologyEvidence"
+                        },
+                        {
+                          "properties": {
+                            "coordinate_space": {
+                              "enum": [
+                                "view_normalized",
+                                "page_normalized"
+                              ]
+                            },
+                            "source": {
+                              "const": "multimodal"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "cables": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/networkCable"
+                    }
+                  },
+                  "conductors": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/networkConductor"
+                    }
+                  },
+                  "nodes": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/networkNode"
+                    }
+                  },
+                  "edges": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/networkEdge"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "coordinate_space": {
+                          "const": "view_normalized"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "view_id"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "validationIssue": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "message",
+                  "target_path"
+                ],
+                "properties": {
+                  "code": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "message": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "target_path": {
+                    "type": "string",
+                    "pattern": "^/"
+                  }
+                }
+              },
+              "validation": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quality_gate_version",
+                  "checked_at_utc",
+                  "schema_valid",
+                  "coordinates_valid",
+                  "evidence_valid",
+                  "review_queue_consistent",
+                  "excel_consistent",
+                  "errors",
+                  "warnings",
+                  "topology_valid"
+                ],
+                "properties": {
+                  "quality_gate_version": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "checked_at_utc": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "schema_valid": {
+                    "type": "boolean"
+                  },
+                  "coordinates_valid": {
+                    "type": "boolean"
+                  },
+                  "evidence_valid": {
+                    "type": "boolean"
+                  },
+                  "review_queue_consistent": {
+                    "type": "boolean"
+                  },
+                  "excel_consistent": {
+                    "type": "null"
+                  },
+                  "topology_valid": {
+                    "const": true
+                  },
+                  "errors": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/validationIssue"
+                    }
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/validationIssue"
+                    }
+                  }
+                }
+              },
+              "modelRecord": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "role",
+                  "provider",
+                  "name",
+                  "version",
+                  "request_ids"
+                ],
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "layout",
+                      "extraction",
+                      "topology",
+                      "review"
+                    ]
+                  },
+                  "provider": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "name": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "version": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "request_ids": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                    }
+                  }
+                }
+              },
+              "engineRecord": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "version"
+                ],
+                "properties": {
+                  "name": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "version": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "scriptRecord": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "version",
+                  "sha256"
+                ],
+                "properties": {
+                  "name": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "version": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sha256": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "provenance": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "generated_at_utc",
+                  "pipeline_version",
+                  "prompt_version",
+                  "source_manifest",
+                  "crop_manifest",
+                  "raw_model_response_dir",
+                  "models",
+                  "ocr_engines",
+                  "scripts",
+                  "features"
+                ],
+                "properties": {
+                  "generated_at_utc": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "pipeline_version": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "prompt_version": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "features": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/identifier"
+                    },
+                    "contains": {
+                      "const": "connectivity"
+                    }
+                  },
+                  "source_manifest": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "crop_manifest": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "raw_model_response_dir": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "connection_view_manifest": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "raw_topology_response_dir": {
+                    "$ref": "#/$defs/draft/$defs/nonEmptyString"
+                  },
+                  "models": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/modelRecord"
+                    }
+                  },
+                  "ocr_engines": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/engineRecord"
+                    }
+                  },
+                  "scripts": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/scriptRecord"
+                    }
+                  }
+                }
+              },
+              "tileModelResponse": {
+                "title": "Per-tile multimodal extraction response",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schema_version",
+                  "page",
+                  "region_id",
+                  "tile_id",
+                  "evidence",
+                  "strip_name",
+                  "rows"
+                ],
+                "properties": {
+                  "schema_version": {
+                    "const": "1.0.0"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "region_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "tile_id": {
+                    "$ref": "#/$defs/draft/$defs/identifier"
+                  },
+                  "evidence": {
+                    "type": "array",
+                    "items": {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/draft/$defs/evidence"
+                        },
+                        {
+                          "properties": {
+                            "region_id": {
+                              "type": "string"
+                            },
+                            "tile_id": {
+                              "type": "string"
+                            },
+                            "coordinate_space": {
+                              "const": "tile_normalized"
+                            },
+                            "source": {
+                              "const": "multimodal"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "strip_name": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue"
+                  },
+                  "purpose": {
+                    "$ref": "#/$defs/draft/$defs/fieldValue"
+                  },
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/draft/$defs/terminalRow"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "layout": {
+            "title": "Terminal strip overview layout",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "schema_version",
+              "pages"
+            ],
+            "properties": {
+              "schema_version": {
+                "enum": [
+                  "1.0.0",
+                  "1.1.0"
+                ]
+              },
+              "pages": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/layout/$defs/page"
+                }
+              }
+            },
+            "$defs": {
+              "cabinetGroup": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "code",
+                  "region_ids",
+                  "bbox_norm",
+                  "confidence",
+                  "needs_review",
+                  "evidence_text"
+                ],
+                "properties": {
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 120
+                  },
+                  "code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 120
+                  },
+                  "region_ids": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/identifier"
+                    }
+                  },
+                  "bbox_norm": {
+                    "$ref": "#/$defs/layout/$defs/bboxNorm"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "name_confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "code_confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "evidence_text": {
+                    "type": "string",
+                    "maxLength": 600
+                  }
+                }
+              },
+              "identifier": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+              },
+              "bboxNorm": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                ],
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "reviewReason": {
+                "enum": [
+                  "low_confidence",
+                  "unknown_orientation",
+                  "ambiguous_grouping",
+                  "ambiguous_order",
+                  "conflicting_sources",
+                  "non_terminal_uncertain",
+                  "manual_review_required"
+                ]
+              },
+              "region": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "region_id",
+                  "bbox_norm",
+                  "orientation",
+                  "order_direction",
+                  "confidence",
+                  "needs_review",
+                  "review_reasons"
+                ],
+                "properties": {
+                  "region_id": {
+                    "$ref": "#/$defs/layout/$defs/identifier"
+                  },
+                  "bbox_norm": {
+                    "$ref": "#/$defs/layout/$defs/bboxNorm"
+                  },
+                  "orientation": {
+                    "enum": [
+                      "horizontal",
+                      "vertical",
+                      "unknown"
+                    ]
+                  },
+                  "order_direction": {
+                    "enum": [
+                      "left_to_right",
+                      "right_to_left",
+                      "top_to_bottom",
+                      "bottom_to_top",
+                      "unknown"
+                    ]
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/reviewReason"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "orientation": {
+                          "const": "horizontal"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "order_direction": {
+                          "enum": [
+                            "left_to_right",
+                            "right_to_left"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "orientation": {
+                          "const": "vertical"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "order_direction": {
+                          "enum": [
+                            "top_to_bottom",
+                            "bottom_to_top"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "orientation": {
+                          "const": "unknown"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "order_direction": {
+                          "const": "unknown"
+                        },
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "unknown_orientation"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "confidence": {
+                          "exclusiveMaximum": 0.75
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        },
+                        "review_reasons": {
+                          "contains": {
+                            "const": "low_confidence"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "rotationDegrees": {
+                "type": "integer",
+                "enum": [
+                  0,
+                  90,
+                  180,
+                  270
+                ]
+              },
+              "connectionZone": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bbox_norm"
+                ],
+                "properties": {
+                  "zone_id": {
+                    "$ref": "#/$defs/layout/$defs/identifier"
+                  },
+                  "corridor_id": {
+                    "$ref": "#/$defs/layout/$defs/identifier"
+                  },
+                  "bbox_norm": {
+                    "$ref": "#/$defs/layout/$defs/bboxNorm"
+                  },
+                  "rotation_degrees": {
+                    "$ref": "#/$defs/layout/$defs/rotationDegrees"
+                  }
+                }
+              },
+              "connectionCorridor": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "corridor_id",
+                  "bbox_norm",
+                  "axis"
+                ],
+                "properties": {
+                  "corridor_id": {
+                    "$ref": "#/$defs/layout/$defs/identifier"
+                  },
+                  "bbox_norm": {
+                    "$ref": "#/$defs/layout/$defs/bboxNorm"
+                  },
+                  "axis": {
+                    "enum": [
+                      "horizontal",
+                      "vertical"
+                    ]
+                  },
+                  "rotation_degrees": {
+                    "$ref": "#/$defs/layout/$defs/rotationDegrees"
+                  },
+                  "terminal_region_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/identifier"
+                    }
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "needs_review": {
+                    "type": "boolean"
+                  },
+                  "review_reasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/reviewReason"
+                    }
+                  },
+                  "attachment_zones": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/connectionZone"
+                    }
+                  },
+                  "endpoint_zones": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/connectionZone"
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "required": [
+                        "needs_review"
+                      ],
+                      "properties": {
+                        "needs_review": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "review_reasons"
+                      ],
+                      "properties": {
+                        "review_reasons": {
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "required": [
+                        "needs_review"
+                      ],
+                      "properties": {
+                        "needs_review": {
+                          "const": false
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "review_reasons": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "page": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "page",
+                  "page_kind",
+                  "page_kind_confidence",
+                  "layout_orientation",
+                  "dominant_text_direction",
+                  "detected_text_box_count",
+                  "terminal_regions"
+                ],
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "page_kind": {
+                    "enum": [
+                      "terminal_drawing",
+                      "non_terminal",
+                      "unknown"
+                    ]
+                  },
+                  "page_kind_confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "layout_orientation": {
+                    "enum": [
+                      "horizontal",
+                      "vertical",
+                      "mixed",
+                      "unknown"
+                    ]
+                  },
+                  "dominant_text_direction": {
+                    "enum": [
+                      "horizontal",
+                      "vertical",
+                      "mixed",
+                      "unknown"
+                    ]
+                  },
+                  "detected_text_box_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "terminal_regions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/region"
+                    }
+                  },
+                  "cabinet_groups": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/cabinetGroup"
+                    }
+                  },
+                  "connection_corridors": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/connectionCorridor"
+                    }
+                  },
+                  "attachment_zones": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/connectionZone"
+                    }
+                  },
+                  "endpoint_zones": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/layout/$defs/connectionZone"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "deliveryTemplates": [
       "recognize"
-    ],
-    "workflow": "terminal-recognition"
+    ]
   },
   {
     "id": "digitize-drawings",

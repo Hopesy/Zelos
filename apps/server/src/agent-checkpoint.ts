@@ -164,7 +164,6 @@ export class AgentCheckpoint {
   }
 
   extension(): Extension {
-    let verificationRequested = false;
     return {
       path: "<zelos:task-checkpoint>", resolvedPath: "<zelos:task-checkpoint>",
       sourceInfo: { path: "<zelos:task-checkpoint>", source: "zelos", scope: "temporary", origin: "top-level" },
@@ -177,17 +176,18 @@ export class AgentCheckpoint {
           // missing authoritative state cannot silently permit more effects.
           return this.execution.stop("任务检查点读取失败，执行已停止；请稍后继续");
         }
-      }]], ['agent_before_settle', [async (raw: unknown) => {
+      }]], ['agent_before_settle', [async (raw: unknown, rawContext: unknown) => {
         const event = raw as import('@earendil-works/pi-coding-agent').AgentBeforeSettleEvent;
-        if (event.outcome !== 'completed' || verificationRequested || !this.execution.needsVerification ||
-          this.execution.state.outcome || this.execution.state.responseIncomplete || this.execution.failure) return;
-        if ((await this.execution.coordinatingChildren()).some(child=>['queued','running','waiting'].includes(child.status))) return;
-        verificationRequested = true;
-        this.execution.state.phase = 'verifying';
-        await this.execution.save();
-        return { continue: true, entries: [{ type: 'custom_message' as const, customType: 'zelos-verification', display: false,
-          content: '[ZELOS_VERIFY] 请核对实际执行结果；如已有计划则更新进度，并用 finish_task 登记真实检查和证据。只补充必要核验，不要重复生成成果或重复执行已经成功的操作。仍有未完成工作时报告 blocked。',
-        }] };
+        const ctx = rawContext as import('@earendil-works/pi-coding-agent').ExtensionContext;
+        if (event.outcome !== 'completed' || ctx.signal?.aborted) return;
+        try {
+          const reason=await this.execution.requestCompletionReview(ctx.signal);
+          if(reason)return { continue: true, entries: [{ type: 'custom_message' as const, customType: 'zelos-verification', display: false,
+            content: '[ZELOS_VERIFY] '+reason,
+          }] };
+        } catch {
+          return this.execution.stop('结束核验状态读取或保存失败，执行已停止；请核对已有成果后继续');
+        }
       }]]]),
       tools: new Map(), messageRenderers: new Map(), commands: new Map(), flags: new Map(), shortcuts: new Map(),
     };

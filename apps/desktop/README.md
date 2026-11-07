@@ -1,6 +1,6 @@
 # Zelos Windows 桌面测试包
 
-场景插件与业务运行环境采用按需加载，基础程序、标准 Pi 插件和能力资源分别交付。扩展包页面的“本机运行环境 → 导入资源包”可离线准备所需插件依赖；线上首次获取沿用资源地址、固定版本与 SHA256 校验。当前开发使用源码与本机进程，基础安装器按明确的发布或安装验收需要构建。完整工具镜像与全能力离线合集退出当前交付目标。包格式、下载源配置与回归入口见 [场景插件合同](../../docs/scenario-plugins.md)。
+场景插件与业务运行环境采用按需加载，基础程序、标准 Pi 插件和能力资源分别交付。扩展包页面的“本机运行环境 → 导入资源包”可离线准备所需插件依赖；线上首次获取沿用资源地址、固定版本与 SHA256 校验。当前开发使用源码与本机进程，基础安装器按明确的发布或安装验收需要构建。完整工具镜像与全能力离线合集退出当前交付目标。包格式、下载源配置与回归入口见 [场景插件合同](../../docs/design/scenario-plugins.md)。
 
 ## 目录结构
 
@@ -10,7 +10,7 @@ apps/desktop/
   login-startup.cjs      Windows 开机启动入口，保留固定位置
   main/                  连接、窗口、权限、通知和存储模块
   renderer/              preload、开屏与连接状态
-  runtime/               本机执行器、Office、内置服务入口和依赖清单
+  runtime/               本机执行器、Office 和依赖清单
   assets/                应用图标
   electron-builder.yml   安装包配置
   .stage/                可重建的打包与本机工具缓存，不提交 Git
@@ -22,7 +22,7 @@ apps/desktop/
 
 运行 `release/Zelos-0.1.0-win-x64-setup.exe` 安装。安装仅针对当前 Windows 用户，默认位于 `%LOCALAPPDATA%\Programs\Zelos`，可选择安装位置，并创建桌面与开始菜单快捷方式。日常使用从安装后的快捷方式启动。`release/win-unpacked/` 保留为构建检查目录；完整安装程序负责部署运行资源和卸载入口。
 
-源码启动 `pnpm run launch --desktop` 将 Electron 外壳和运行资源复制到 `%LOCALAPPDATA%\Zelos\source-runtime\<内容指纹>` 后运行，继续加载当前仓库的桌面源码并连接容器后端。启动时校验缓存文件哈希，缺失或损坏时重新准备。2026-10-20 本机实测发现仓库目录中的 Electron 在进入 JavaScript 前以 `0x80000003` 退出，同一运行资源复制至常规用户程序目录后启动成功；如解压版遇到相同现象，使用安装目录运行并核对桌面日志。
+源码启动 `pnpm run launch --desktop` 将 Electron 外壳和运行资源复制到 `%LOCALAPPDATA%\Zelos\source-runtime\<内容指纹>` 后运行，加载当前仓库的桌面源码。启动器按源码指纹更新前后端编译结果；Electron 通过共享入口 `apps/server/desktop-entry.mjs` 启动本机 Node 后端，使用 SQLite 和随机回环端口。启动时校验 Electron 缓存文件哈希，缺失或损坏时重新准备。2026-10-20 本机实测发现仓库目录中的 Electron 在进入 JavaScript 前以 `0x80000003` 退出，同一运行资源复制至常规用户程序目录后启动成功。
 
 同目录提供 `Zelos-0.1.0-win-x64-setup.exe.sha256` 和 `desktop-package.json`：前者核对安装程序，后者记录版本、源码提交、工作区修改状态、签名状态及全部运行文件的 SHA256。安装验收报告位于 `apps/desktop/.qa/verification.json`。
 
@@ -30,9 +30,9 @@ apps/desktop/
 
 - 首次点击左下角「登录」创建自己的账号，没有预设账号或密码。
 - 在「设置 → 模型」配置模型地址、协议和密钥。项目开发环境中的账号、任务和密钥不会被装进安装包。
-- 数据保存在 `%USERPROFILE%\.zelos`，项目会话在 `projects/`，对象在 `objects/`，数据库和密钥在 `state/`；升级和卸载默认保留数据，日志在 `logs/desktop.log`。已有数据按 [统一存储迁移](../../docs/storage-layout.md) 升级，迁移前副本完整保留。
+- 数据保存在 `%USERPROFILE%\.zelos`，项目会话在 `projects/`，对象在 `objects/`，数据库和密钥在 `state/`；升级和卸载默认保留数据，日志在 `logs/desktop.log`。已有数据按 [统一存储迁移](../../docs/design/storage-layout.md) 升级，迁移前副本完整保留。
 - 有活动任务、排队任务或启用的定时任务时，关闭窗口会提供「后台继续运行」「停止本机任务并退出」「返回工作空间」。后台模式保留托盘入口和内置服务，双击托盘可回到工作空间；状态暂不可用时同样确认退出方式。
-- 普通聊天、文件工具、Office 生成、PDF 和 OCR 可直接使用；本机任务浏览器复用随包 Electron Chromium，在右侧工作区打开并支持人工接管。Office 转换使用设置中安装的本机文档引擎。独立服务的隔离执行与助手云端浏览器沿部署配置运行。后端开发与回归使用本机进程。浏览器合同见 [桌面浏览器与侧栏](../../docs/browser-workspace.md)。
+- 普通聊天、文件工具、Office 生成、PDF 和 OCR 可直接使用；本机任务浏览器复用随包 Electron Chromium，在右侧工作区打开并支持人工接管。Office 转换使用设置中安装的本机文档引擎。独立服务的隔离执行与助手云端浏览器沿部署配置运行。后端开发与回归使用本机进程。浏览器合同见 [桌面浏览器与侧栏](../../docs/design/browser-workspace.md)。
 - 当前内部测试包的签名状态为 `NotSigned`，Windows 可能显示 SmartScreen 提示。正式发布配置 `WIN_CSC_LINK` 和 `WIN_CSC_KEY_PASSWORD`，由 electron-builder 签署应用与安装程序；发布流水线固定启用 `ZELOS_REQUIRE_CODE_SIGNING=1`，公开发布同时核对应用和安装程序的有效签名。每次构建的实际签名状态均写入清单。
 - 「设置 → 关于 → 运行状态」显示内置/远端模式、服务地址及延迟、本机执行器、授权目录、活动任务和桌面/服务/界面的构建编号，提供重连、重启与脱敏诊断导出。
 - 同页「安装离线更新」选择完整安装包，安装包旁须保留 `desktop-package.json`。应用校验 SHA256 与签名，确认后退出，备份原程序、静默安装并核对全部安装文件；安装失败时恢复原程序并保留失败目录。内部渠道接受未签名测试包；正式渠道要求有效签名。升级过程记录于临时目录 `zelos-update-*/result.json`。网络自动更新源待发布渠道配置。
@@ -88,7 +88,7 @@ Office 转换与页面图检查已接入本机工具。首次使用在「工具 
 
 技能页导入的 SKILL.md、参考文件和脚本会在本机任务启动时同步到所选目录，每次运行固定版本。支持自动加载、`/skill:名称` 和运行中补充调用；执行面板可查看已就绪的包及版本。包内脚本仍需桌面逐次授权，不会因启用技能自动执行。技能更新或停用在下次运行生效；运行中的资源被改动会报错并要求核对。
 
-在 Windows x64、Node.js 24+、.NET SDK 10 环境运行（.NET 仅用于构建随包 CAD 转换程序）：
+在 Windows x64、Node.js 24+ 环境运行：
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -102,7 +102,9 @@ node scripts/verify-desktop.mjs "$env:LOCALAPPDATA\Programs\Zelos\Zelos.exe"
 
 安装器生成在系统临时目录完成，成功后将成品复制到 `release/`，避免项目目录的执行环境影响 NSIS 卸载器生成。使用固定版本的 electron-builder 26.17.0，并内嵌独立 7-Zip 引擎直接解压至安装目录，支持深层依赖路径与 Unicode 文件名。构建时仅覆盖解压宏，继续沿用原有安装、卸载器生成及签名流程；模板版本或覆盖顺序变化时构建会明确失败。普通运行文件采用 ZIP，资源含 Unicode 文件名时使用 7z；默认压缩等级为 5，可用 `ELECTRON_BUILDER_COMPRESSION_LEVEL` 覆盖。生产依赖中的测试夹具与示例从载荷排除，其余资源完整打包，包含依赖中的视频资源。自动更新尚未启用，因此省略差分更新载荷。生成失败时构建命令返回失败，安装后的逐文件校验会检查 EXE、DLL 与所有运行资源是否完整。
 
-双击根目录 `start.cmd` 或运行 `pnpm run launch` 可交互选择桌面版、网页版；`pnpm run desktop:dev` 直接启动开发桌面。桌面外壳与本机执行器加载当前源码，页面和后端由 `zelos-app` 容器提供（可用 `ZELOS_CONTAINER_NAME` 指定容器），不会随本地源码修改自动更新。更新容器镜像或同步完整构建并重启后，运行 `pnpm run verify:backend` 核验全部后端模块与内置技能；只核对 `main.js` 不能确认版本一致。启动器也会提示构建差异。网页版入口使用本机后端与 Vite，前端支持自动更新。实际账号与任务使用所连接后端的数据存储；桌面配置可用 `ZELOS_HOME` 指定独立目录。首次启动会准备 rg/fd；日志在 `~/.zelos/logs/launch-*.log`。关闭窗口只停止本次启动的服务，已有服务会保留。请先退出已打开的打包版窗口。
+双击根目录 `start.cmd` 或运行 `pnpm run launch` 可交互选择桌面版、网页版；`pnpm run desktop:dev` 直接启动开发桌面。桌面页面、后端与本机执行器使用当前源码，应用退出时回收自有后端；同一运行目录重复打开会唤起已有窗口。网页版入口使用本机后端与 Vite，前端支持自动更新。桌面配置、数据库和 Chromium profile 统一位于 `~/.zelos`，可用 `ZELOS_HOME` 指定独立目录；`ZELOS_SERVER_URL` 或设置中的服务地址用于连接独立服务。首次启动准备 rg/fd，业务运行资源按插件声明准备。日志在 `~/.zelos/logs/launch-*.log`。容器开发环境仅在显式传入 `--build-runtime` 时准备。
+
+`pnpm run desktop:verify-source` 使用实际 Electron、本机后端和临时 profile 验证首启、重复打开、后端异常后的重连与退出回收，结束后删除测试数据。这个入口复用 Electron 缓存，适合日常源码验收。
 
 `desktop:pack` 生成解压目录与文件清单；`desktop:dist` 生成完整安装程序、校验和与文件清单。两者都会核对桌面入口、前后端构建和关键随包资源。`desktop:verify` 默认检查解压目录，可传入安装后的 EXE：`node scripts/verify-desktop.mjs "C:\安装目录\Zelos.exe"`。验收先核对清单内所有文件，再使用隔离测试账号与数据检查原生依赖、启动/退出、账号、工作空间、上传下载、Pi 工具执行、云端连接和重启持久化；模型使用本地协议夹具。失败会更新验收报告，避免沿用旧的成功记录。发布 CI 直接安装生成的 setup.exe 后执行这些检查。
 

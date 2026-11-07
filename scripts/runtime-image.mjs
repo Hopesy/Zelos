@@ -8,10 +8,10 @@ const root = fileURLToPath(new URL('../packages/execution-runtime/', import.meta
 export const runtimeSourceLabel = 'io.zelos.runtime-source';
 
 export async function runtimeSourceHash(profile = 'core') {
-  if (!['core', 'full'].includes(profile)) throw Error('Unknown runtime profile');
+  if (profile !== 'core') throw Error('Only the core image is supported; business tools are independent capabilities');
   const compatibility=await verifyPiRuntime();
   const hash = createHash('sha256');
-  hash.update('zelos-image-source-v4\0' + profile + '\0');
+  hash.update('zelos-image-source-v5\0' + profile + '\0');
   const source = bytes => Buffer.from(bytes.toString('utf8').replaceAll('\r\n', '\n'));
   for (const file of ['pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
     hash.update(file + '\0'); hash.update(source(await readFile(new URL('../' + file, import.meta.url))));
@@ -31,19 +31,18 @@ export async function runtimeSourceHash(profile = 'core') {
     }
   }
   await visit(root, new Set(['node_modules', 'dist']));
-  // Shared CAD adapter and Python requirements are runtime build inputs.
-  const drawingSkill = new URL('../skills/terminal-strip/', import.meta.url);
-  hash.update('terminal-requirements\0');
-  hash.update(source(await readFile(new URL('requirements.txt', drawingSkill))));
-  for (const file of ['deploy/Dockerfile', 'scripts/package-image.mjs', 'scripts/verify-pi-runtime.mjs', 'scripts/cli-dependencies.mjs', 'scripts/package-container.mjs', 'scripts/prune-container.mjs', 'scripts/runtime-pruning-policy.mjs', 'scripts/prepare-linux-tools.mjs', 'scripts/prepare-document-mcp.mjs', 'scripts/prepare-cad-windows.mjs', 'apps/server/src/document-mcp-command.mjs', 'apps/server/src/cad-mcp.mjs']) {
+  for (const file of ['deploy/Dockerfile', 'scripts/package-image.mjs', 'scripts/verify-pi-runtime.mjs', 'scripts/cli-dependencies.mjs', 'scripts/package-container.mjs', 'scripts/prune-container.mjs', 'scripts/runtime-pruning-policy.mjs', 'scripts/prepare-linux-tools.mjs']) {
     hash.update(file + '\0'); hash.update(source(await readFile(new URL('../' + file, import.meta.url))));
   }
   for(const file of compatibility.workerSources){hash.update(file+'\0');hash.update(source(await readFile(new URL('../'+file,import.meta.url))));}
   return hash.digest('hex');
 }
 
-export const runtimeBuildArgs = (image, hash, profile = 'core') => [
-  'build', '--target', profile, '--label', `${runtimeSourceLabel}=${hash}`, '-t', image,
-  ...(image === 'zelos-app:0.1.0' ? ['-t', `zelos-app:source-${hash}`] : []),
-  '-f','deploy/Dockerfile','.',
-];
+export const runtimeBuildArgs = (image, hash, profile = 'core') => {
+  if (profile !== 'core') throw Error('Only the core image is supported; business tools are independent capabilities');
+  return [
+    'build', '--target', profile, '--label', `${runtimeSourceLabel}=${hash}`, '-t', image,
+    ...(image === 'zelos-app:0.1.0' ? ['-t', `zelos-app:source-${hash}`] : []),
+    '-f','deploy/Dockerfile','.',
+  ];
+};

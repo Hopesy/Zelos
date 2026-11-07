@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import release from '../../apps/server/release-runtime.cjs';
 import { updateImageEnvironment, releaseEnvironment, pullRelease } from '../../scripts/pull-release.mjs';
 import { validateSandboxHost } from '../../apps/server/src/sandbox-policy.mjs';
@@ -17,6 +20,33 @@ test('public cloud preflight rejects ordinary runtimes and ineffective resource 
 });
 function manifest() { return { schema: 1, version: '0.1.0', revision: 'c'.repeat(40), piVersion: '1.0.2', runtimeSource: hash, platforms: ['linux/amd64'],
   images: Object.fromEntries(['app', 'runtime', 'postgres', 'caddy'].map(key => [key, `ghcr.io/hopesy/${key}@sha256:${digest}`])) }; }
+
+test('deployment archive contains current nested documentation and excludes raw archives', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'zelos-docs-release-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const fixtures = [
+    'deploy/compose.cloud.yml', 'deploy/compose.cloud.isolated.yml', 'deploy/compose.documents.yml', 'deploy/documents.env.example', 'deploy/Caddyfile', 'deploy/cloud.env.example',
+    'deploy/README.md', 'deploy/zelos-email-code.html', 'README.md',
+    'scripts/pull-release.mjs', 'scripts/cloud-preflight.mjs', 'scripts/verify-production.mjs',
+    'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs',
+    'docs/architecture.md', 'docs/design/storage-layout.md', 'docs/exec-plans/active/current.md',
+    'docs/design/contracts/project-delivery.schema.json', 'docs/archive/legacy-2026-11-03/originals/old.md',
+  ];
+  for (const path of fixtures) {
+    await mkdir(dirname(join(directory, path)), { recursive: true });
+    await writeFile(join(directory, path), `fixture: ${path}\n`);
+  }
+  await mkdir(join(directory, 'release'));
+  await writeFile(join(directory, 'release/release-manifest.json'), JSON.stringify(manifest()));
+  const run = promisify(execFile);
+  await run(process.execPath, [fileURLToPath(new URL('../../scripts/create-release-bundle.mjs', import.meta.url))],
+    { cwd: directory, windowsHide: true });
+  const { stdout } = await run('tar', ['-tf', join(directory, 'release/zelos-deploy.zip')], { windowsHide: true });
+  const paths = stdout.replaceAll('\\', '/').split(/\r?\n/).map(path => path.replace(/^\.\//, ''));
+  for (const path of ['docs/design/storage-layout.md', 'docs/exec-plans/active/current.md', 'docs/design/contracts/project-delivery.schema.json', 'deploy/compose.documents.yml', 'deploy/documents.env.example'])
+    assert.ok(paths.includes(path), `Required current documentation missing: ${path}`);
+  assert.ok(paths.every(path => !path.startsWith('docs/archive/')), 'Raw migration evidence belongs outside deployment archives');
+});
 test('release manifests reject incomplete, mutable or mismatched bundles', () => {
   assert.equal(release.validateRelease(manifest(), '0.1.0').version, '0.1.0');
   for (const update of [{ schema: 2 }, { revision: 'main' }, { version: '../other' }, { runtimeSource: '' }, { platforms: ['linux/arm64'] }, { piVersion: 'latest' }])

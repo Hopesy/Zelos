@@ -38,6 +38,8 @@ python scripts/runtime.py run prepare_quality_audit --task-dir <task>
 
 每个端子排先根据标识和连接上下文确认字段角色，再映射业务列。设备及引脚标识（例如 `+TA-1A:S1`、`-8D12:3`）与线号（例如 `A111`、`4n102`）分别判断；在图面右侧的设备端子仍归入 `left_line`。复合标识与角色疑问保留完整原文、候选和复核理由，避免整列机械复制物理左右。连接网络 `terminal_ref.side` 使用相同业务口径。
 
+按每段表头及实际行内容建立角色判断，功能说明与外部线号分别保留；核对时重新观察原图，再与结果比对。`fields` 中的角色来自图面语义及连接证据。宿主检查角色记录与结果的一致性，独立原图评分继续检验这些角色判断和识读内容。
+
 `rows[].fields` 逐条记录可见字段，角色取 `device_terminal`、`external_wire`、`function`；每条包含 `value` 和最终 evidence_ids。例如：
 
 ```json

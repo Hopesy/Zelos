@@ -1,0 +1,77 @@
+{
+  "format": "zelos.skill-runtime.v2",
+  "entry": "entry.mjs",
+  "checksum": "fc8fd3b94c6b3b7707d87b7f3fb0f019f6f984790e4c062be9d8bee5ed54e1c7",
+  "resources": [
+    {
+      "name": "python",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "python.capability.json"
+    },
+    {
+      "name": "attrs",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "attrs.capability.json"
+    },
+    {
+      "name": "et-xmlfile",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "et-xmlfile.capability.json"
+    },
+    {
+      "name": "jsonschema",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "jsonschema.capability.json"
+    },
+    {
+      "name": "jsonschema-specifications",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "jsonschema-specifications.capability.json"
+    },
+    {
+      "name": "openpyxl",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "openpyxl.capability.json"
+    },
+    {
+      "name": "pillow",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "pillow.capability.json"
+    },
+    {
+      "name": "referencing",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "referencing.capability.json"
+    },
+    {
+      "name": "rpds-py",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "rpds-py.capability.json"
+    },
+    {
+      "name": "typing-extensions",
+      "platform": "win32",
+      "arch": "x64",
+      "manifest": "typing-extensions.capability.json"
+    }
+  ],
+  "commands": {
+    "prepare": {
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "paths": []
+    }
+  }
+}
