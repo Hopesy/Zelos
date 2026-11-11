@@ -5,3 +5,6 @@
 *.jpg binary
 *.pdf binary
 *.ps1 text eol=crlf
+# Published toolchain snapshots are verified by byte hashes on every platform.
+skills/digitize-drawing/runtime/** -text whitespace=cr-at-eol
+skills/digitize-drawing/vendor/xdtrace/** -text whitespace=cr-at-eol

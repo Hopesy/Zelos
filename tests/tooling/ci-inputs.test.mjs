@@ -31,6 +31,21 @@ test('CI initializes canonical isolated homes and temporary directories for chil
  }
 });
 
+test('a clean checkout preserves both pinned digitization toolchain byte indices',async t=>{
+ const checkout=await mkdtemp(join(tmpdir(),'zelos-pinned-checkout-'));t.after(()=>rm(checkout,{recursive:true,force:true}));
+ const snapshots=['skills/digitize-drawing/runtime/engine','skills/digitize-drawing/vendor/xdtrace'];
+ const entries=[];
+ for(const base of snapshots){
+  const provenance=JSON.parse(await readFile(join(root,base,'source.json'),'utf8'));
+  for(const [name,expected]of Object.entries(provenance.files))entries.push({path:base+'/'+name,expected});
+ }
+ await run('git',['checkout-index','--prefix='+checkout.replaceAll('\\','/')+'/','--',...entries.map(entry=>entry.path)],{cwd:root,windowsHide:true});
+ for(const {path,expected}of entries){
+  assert.equal(hash(await readFile(join(root,path))),expected,'source: '+path);
+  assert.equal(hash(await readFile(join(checkout,path))),expected,'checkout: '+path);
+ }
+});
+
 test('desktop CI builds the imported service before tests and server shards receive the fixture root',async()=>{
  const workflow=load(await readFile(join(root,'.github/workflows/business-checks.yml'),'utf8'));
  const steps=workflow.jobs.desktop.steps,build=steps.findIndex(s=>s.run==='pnpm run build'),testStep=steps.findIndex(s=>s.run==='pnpm run test:desktop');assert.ok(build>=0&&testStep>build);

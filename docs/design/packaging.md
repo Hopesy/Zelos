@@ -1,5 +1,9 @@
 # Zelos 打包与分发方案
 
+## 固定资源的 Git 字节合同（2026-11-11）
+
+数字化 Skill 的 runtime 与 XDTrace 来源快照按 SHA-256 固定版本；`.gitattributes`对这两个目录保留原始字节，跨平台检出保持原有 LF/CRLF。原始索引与checksum随来源版本维护；常规打包复用这份字节身份。CI合同从Git索引建立临时检出，逐文件核对两份source.json共109项，避免本机文件正确而提交内容被换行转换。`.gitattributes`变更触发业务与打包检查。
+
 ## 源码与编译版的执行文件身份（2026-11-06）
 
 桌面本机执行器的源码模式沿tsx加载TypeScript，安装版沿编译JavaScript。交付核验器按实际执行树计算自身及关联合同文件摘要；源码文件系统读取使用.ts路径，共享.mjs保持原路径。独立文档Worker显式接收源码模式并在自身线程注册tsx，编译版保持空execArgv；权限检查、文件快照、取消与回收沿同一LocalDocuments路径。真实源码Word/Excel/PPT生成与回读、编译版PDF/OCR及交付回归11项通过，两原图原任务恢复验收记录见[桌面计划](../exec-plans/active/desktop-continuity.md)。这两处修复当前为源码变更，安装候选以另行记录的构建指纹验收。

@@ -67,8 +67,11 @@ class ProjectDeliveryTests(unittest.TestCase):
             verify_project_delivery(self.root, {**self.request, 'directory': '../outside'})
 
     def test_long_unicode_workspace_verifies_without_changing_original(self):
-        long_root=filesystem_path(self.root / ('测试路径'*32) / ('宿主任务'*32) / 'snapshot')
-        self.addCleanup(shutil.rmtree, long_root.parent.parent)
+        long_base=filesystem_path(self.root / 'long-unicode')
+        # Keep each UTF-8 component under Linux NAME_MAX while exercising a
+        # complete Unicode path beyond the legacy Windows 260-character limit.
+        long_root=long_base.joinpath(*(f'{index}-'+('测试路径'*16) for index in range(4)), 'snapshot')
+        self.addCleanup(shutil.rmtree, long_base)
         shutil.copytree(self.root / 'task', long_root / 'task')
         shutil.copyfile(self.fixture.source, long_root / self.fixture.source.name)
         self.assertGreater(len(str(long_root)),260)

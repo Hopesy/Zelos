@@ -1218,3 +1218,7 @@ D0 开始实施。server/execution-runtime 固定依赖 zelos-recad/zelos-repdf 
 c2e63f4的[打包检查](https://github.com/Hopesy/Zelos/actions/runs/42982615973)、[业务检查中的Windows桌面与Web](https://github.com/Hopesy/Zelos/actions/runs/42982615974)通过；四个Linux分片完整收齐，剩余为Calc依赖、数字化插件私有Python缺失、大历史桩rows遗漏、磁盘控制预留压力及工作台运行权限回归。工作台现按持久作业核对账号、设备、工作空间和running状态，沿稳定call ID重试；真实登记失败复现与单次副作用/OCR/PDF补验通过。CI调用Skill锁定依赖setup入口，提供Calc并清理临时Runner预装SDK，测试前要求8 GiB余量且前后报告磁盘；原6 GiB恢复阈值保留。桌面项目传输夹具改为12份小附件与PNG，保持完整SHA/归档/交付合同断言。
 
 收尾本机tsc、运行权限与CI合同17项通过（4.19秒）；真实SDK及工作台链3项通过（28.21秒）；旧数据库对话迁移7项通过（94.32秒），大历史1项通过（6.90秒），空模型配置凭据保留1项通过（1.43秒）。先前完整桌面链15项已通过，本轮针对余下工作台用例及其前置数据补验。最终Actions待收齐。
+
+8c806bc的[打包](https://github.com/Hopesy/Zelos/actions/runs/42986258927)全绿；[业务](https://github.com/Hopesy/Zelos/actions/runs/42986258961)Windows 99项、Web 203项及Linux第2/3分片全过，第1分片Node 314通过/46跳过。第2分片恢复363项，测试前后均约23 GiB可用，关闭此前控制空间压力故障。剩余两点：第1分片后置Python长路径夹具把384字节UTF-8放进单目录名；第4分片数字化引擎source.json按原字节固定，而Git将来源CRLF转为LF。
+
+最终补齐多级Unicode长路径，持续覆盖超过260字符；数字化runtime/来源快照设为保留字节，445份文件恢复原始行尾，忽略行尾差异为空。1508份暂存运行文件全部匹配既有索引，checksum仍为280f3a5d3be15d8a81c3854fff8f4e03d105804850371ec0f559ffdd652777e0；两份来源索引109项新增干净检出回归。Python交付19、审查17、评分9、预检5共50项通过（15.54秒），CI合同4项通过（1.18秒），真实数字化宿主1项通过（56.43秒）。CI把四组Python短检查前移至服务端长回归之前，并统一UID/TEMP后完整收集每组结果；.gitattributes纳入业务与打包触发范围。原始业务算法与固定摘要保持，最终Actions继续核对。

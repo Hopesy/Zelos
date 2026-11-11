@@ -1,10 +1,10 @@
 name: Business checks
 on:
   pull_request:
-    paths: ['.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
+    paths: ['.gitattributes', '.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
   push:
     branches: [main]
-    paths: ['.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
+    paths: ['.gitattributes', '.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
 permissions:
   contents: read
 concurrency:
@@ -107,6 +107,16 @@ jobs:
           python3 -m venv "${RUNNER_TEMP}/delivery-python"
           "${RUNNER_TEMP}/delivery-python/bin/pip" install -r skills/terminal-strip/requirements.txt
           echo "ZELOS_TERMINAL_PYTHON=${RUNNER_TEMP}/delivery-python/bin/python" >> "$GITHUB_ENV"
+      - name: Check delivery evidence and reviewed exports
+        if: matrix.target == 'server' && matrix.shard == '1/4'
+        run: |
+          status=0
+          for test_script in tests/tooling/project-delivery.test.py tests/tooling/terminal-review.test.py tests/tooling/terminal-sample-score.test.py tests/tooling/terminal-conversion-preflight.test.py; do
+            sudo -u "$(id -nu 1000)" -g '#1000' env \
+              TEMP="$TEMP" TMP="$TMP" TMPDIR="$TMPDIR" \
+              "$ZELOS_TERMINAL_PYTHON" "$test_script" || status=1
+          done
+          exit "$status"
       - run: pnpm run build
         if: matrix.target == 'web'
         working-directory: apps/web
@@ -132,10 +142,3 @@ jobs:
         run: df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
       - run: node --test tests/tooling/terminal-review.test.mjs
         if: matrix.target == 'web'
-      - name: Check delivery evidence and reviewed exports
-        if: matrix.target == 'server' && matrix.shard == '1/4'
-        run: |
-          "$ZELOS_TERMINAL_PYTHON" tests/tooling/project-delivery.test.py
-          "$ZELOS_TERMINAL_PYTHON" tests/tooling/terminal-review.test.py
-          "$ZELOS_TERMINAL_PYTHON" tests/tooling/terminal-sample-score.test.py
-          "$ZELOS_TERMINAL_PYTHON" tests/tooling/terminal-conversion-preflight.test.py

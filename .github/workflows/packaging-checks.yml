@@ -1,10 +1,10 @@
 name: Packaging checks
 on:
   pull_request:
-    paths: ['.github/workflows/**', 'scripts/**', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs', 'deploy/**', 'apps/desktop/**', '.dockerignore', '.env.example', 'packages/execution-runtime/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
+    paths: ['.gitattributes', '.github/workflows/**', 'scripts/**', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs', 'deploy/**', 'apps/desktop/**', '.dockerignore', '.env.example', 'packages/execution-runtime/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
   push:
     branches: [main]
-    paths: ['.github/workflows/**', 'scripts/**', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs', 'deploy/**', 'apps/desktop/**', '.dockerignore', '.env.example', 'packages/execution-runtime/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
+    paths: ['.gitattributes', '.github/workflows/**', 'scripts/**', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs', 'deploy/**', 'apps/desktop/**', '.dockerignore', '.env.example', 'packages/execution-runtime/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
 permissions:
   contents: read
 concurrency:
