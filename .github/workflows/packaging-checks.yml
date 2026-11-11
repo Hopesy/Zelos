@@ -7,6 +7,9 @@ on:
     paths: ['.github/workflows/**', 'scripts/**', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs', 'deploy/**', 'apps/desktop/**', '.dockerignore', '.env.example', 'packages/execution-runtime/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**']
 permissions:
   contents: read
+concurrency:
+  group: packaging-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   contracts:
     strategy:
@@ -24,5 +27,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
+      - name: Isolate and canonicalize test runtime state
+        run: node scripts/prepare-ci-tests.mjs packaging
       - run: pnpm install --frozen-lockfile --filter zelos
       - run: pnpm run test:release

@@ -7,17 +7,26 @@ on:
     paths: ['.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
 permissions:
   contents: read
+concurrency:
+  group: business-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   desktop:
     runs-on: windows-2025
     timeout-minutes: 15
+    env:
+      PI_OFFLINE: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
+      - name: Isolate and canonicalize test runtime state
+        run: node scripts/prepare-ci-tests.mjs desktop
       - run: pnpm install --frozen-lockfile
+      - name: Build desktop service and web prerequisites
+        run: pnpm run build
       - run: pnpm run test:desktop
   business:
     strategy:
@@ -46,9 +55,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - name: Isolate test runtime state
-        run: |
-          echo "ZELOS_HOME=$RUNNER_TEMP/zelos-tests" >> "$GITHUB_ENV"
-          echo "ZELOS_USER_DATA=$RUNNER_TEMP/zelos-tests" >> "$GITHUB_ENV"
+        run: node scripts/prepare-ci-tests.mjs ${{ matrix.target }}-${{ strategy.job-index }}
       - run: pnpm install --frozen-lockfile
       - name: Prepare shared server contracts for web tests
         if: matrix.target == 'web'
@@ -68,7 +75,7 @@ jobs:
           test_user=$(id -nu 1000)
           sudo usermod -a -G "$(stat -c '%G' /var/run/docker.sock)" "$test_user"
           sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
-          sudo install -d -o 1000 -g 1000 "$ZELOS_HOME" "$RUNNER_TEMP/zelos-test-home"
+          sudo install -d -o 1000 -g 1000 "$ZELOS_HOME" "$ZELOS_TEST_USER_HOME"
           # Runner home ancestors can be private; grant this user traversal only.
           for directory in "$GITHUB_WORKSPACE" "$RUNNER_TEMP"; do
             while [ "$directory" != / ]; do
@@ -102,8 +109,9 @@ jobs:
           CI_TEST_SHARD: ${{ matrix.shard }}
         run: |
           sudo -u "$(id -nu 1000)" -g '#1000' env \
-            PATH="$PATH" HOME="$RUNNER_TEMP/zelos-test-home" CI=true \
+            PATH="$PATH" HOME="$ZELOS_TEST_USER_HOME" CI=true \
             PI_OFFLINE="$PI_OFFLINE" ZELOS_HOME="$ZELOS_HOME" ZELOS_USER_DATA="$ZELOS_USER_DATA" \
+            TEMP="$TEMP" TMP="$TMP" TMPDIR="$TMPDIR" ZELOS_TEST_TEMP="$ZELOS_TEST_TEMP" \
             ZELOS_TERMINAL_PYTHON="$ZELOS_TERMINAL_PYTHON" CI_TEST_SHARD="$CI_TEST_SHARD" \
             bash -c 'pnpm run build && xvfb-run -a node --test --test-concurrency=1 --test-shard="$CI_TEST_SHARD" test/*.test.mjs'
         working-directory: apps/server

@@ -41,7 +41,9 @@ test('deployment archive contains current nested documentation and excludes raw 
   const run = promisify(execFile);
   await run(process.execPath, [fileURLToPath(new URL('../../scripts/create-release-bundle.mjs', import.meta.url))],
     { cwd: directory, windowsHide: true });
-  const { stdout } = await run('tar', ['-tf', join(directory, 'release/zelos-deploy.zip')], { windowsHide: true });
+  const archive = join(directory, 'release/zelos-deploy.zip');
+  const { stdout } = await run(process.platform === 'win32' ? 'tar' : 'unzip',
+    process.platform === 'win32' ? ['-tf', archive] : ['-Z1', archive], { windowsHide: true });
   const paths = stdout.replaceAll('\\', '/').split(/\r?\n/).map(path => path.replace(/^\.\//, ''));
   for (const path of ['docs/design/storage-layout.md', 'docs/exec-plans/active/current.md', 'docs/design/contracts/project-delivery.schema.json', 'deploy/compose.documents.yml', 'deploy/documents.env.example'])
     assert.ok(paths.includes(path), `Required current documentation missing: ${path}`);

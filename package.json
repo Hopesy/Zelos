@@ -60,7 +60,7 @@
     "test:scenarios": "pnpm --filter @zelos/server run build && node --test --test-concurrency=1 apps/server/test/scenario-plugins.test.mjs apps/server/test/capability-artifacts.test.mjs apps/server/test/builtin-capabilities.test.mjs apps/server/test/scene-skills.test.mjs apps/server/test/desktop-native-runtime.test.mjs apps/server/test/desktop-capabilities.test.mjs",
     "release:version": "node scripts/release-version.mjs",
     "release:pull": "node scripts/pull-release.mjs",
-    "test:release": "node --test tests/tooling/release.test.mjs tests/tooling/cloud-preflight.test.mjs tests/tooling/desktop-package.test.mjs tests/tooling/workspace-dependencies.test.mjs tests/tooling/container-pruning.test.mjs tests/tooling/offline-bundle.test.mjs tests/tooling/deployed-service.test.mjs",
+    "test:release": "node --test tests/tooling/ci-inputs.test.mjs tests/tooling/release.test.mjs tests/tooling/cloud-preflight.test.mjs tests/tooling/desktop-package.test.mjs tests/tooling/workspace-dependencies.test.mjs tests/tooling/container-pruning.test.mjs tests/tooling/offline-bundle.test.mjs tests/tooling/deployed-service.test.mjs",
     "test:release-images": "node scripts/verify-release-images.mjs",
     "test:sandbox-security": "pnpm --filter @zelos/server run build && node --test apps/server/test/browser-network.test.mjs apps/server/test/installer-network.test.mjs apps/server/test/plugin-wire.test.mjs apps/server/test/sandbox-security.verify.mjs",
     "test:sandbox-broker": "pnpm --filter @zelos/server run build && node --test --test-concurrency=1 apps/server/test/sandbox-broker.test.mjs apps/server/test/sandbox-broker.verify.mjs",

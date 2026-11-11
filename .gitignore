@@ -31,6 +31,7 @@ apps/web/.qa/
 skills/**/runtime/.venv/
 skills/**/runtime/ready.json
 skills/**/runtime/runtime-manifest.json
+!skills/extract-terminal-strip-drawings/runtime/runtime-manifest.json
 CLAUDE.local.md
 AGENTS.local.md
 .zelos/settings.local.json

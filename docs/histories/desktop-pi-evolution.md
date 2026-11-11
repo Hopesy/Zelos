@@ -1200,3 +1200,9 @@ D0 开始实施。server/execution-runtime 固定依赖 zelos-recad/zelos-repdf 
 最终迁移10项及清理1项通过（26.91秒），协调/回收/实际CLI补验4项及清理1项通过（8.10秒）；此前组合18项及清理1项（32.00秒），账本/GC/HTTP消费者33项及清理1项（47.36秒）按代码影响范围复用。真实源码Electron登录、刷新两次请求、记录展开、原生存储并列及520px布局实测；前后端类型检查、Pi公开边界及执行镜像依赖清单通过。修复过程包含PowerShell模块路径、经典.NET备用流读取及目录时间API兼容问题；执行镜像补齐迁移门禁模块后复验通过。
 
 使用独立小夹具，最高采样51706382字节，全部受控run已回收，真实用户目录保持。UI backend/profile及进程已回收；自动审批以`blocked by policy`拒绝删除本轮三处UI缓存，原样保留并停止重试。只有C卷可用，真实双卷和特殊文件系统组合保留待验；外部PostgreSQL/独立DATA_DIR、设备/卷告警与完整DISK/SBX沿原计划。[分阶段证据与源码指纹](evidence/2026-11-11-home-copy-coordinator-recovery.json)、[现行合同](../design/storage-layout.md#整个-agenthome-迁移与桌面状态)。
+
+## 2026-11-11 GitHub CI 修复
+
+用户要求解决连续提交的GitHub CI失败。直接读取[13a07ee打包运行](https://github.com/Hopesy/Zelos/actions/runs/42972750596)、[业务运行](https://github.com/Hopesy/Zelos/actions/runs/42972750601)及[9988697历史业务运行](https://github.com/Hopesy/Zelos/actions/runs/42350163269)：Ubuntu GNU tar读取ZIP失败；构建要求的v2运行索引被通用.gitignore规则排除；Windows desktop job运行测试前缺少dist构建，临时路径还混用RUNNER~1与runneradmin。
+
+第一阶段改用平台对应ZIP清单工具，纳入固定checksum对应的12文件运行索引；CI统一规范化独立TEMP/账号/测试夹具目录，desktop先构建，server分片显式传入ZELOS_TEST_TEMP。重复分支运行取消旧代次，Docker上下文排除测试目录。新增三项合同回归，本机test:release 37项与完整pnpm run build通过。真实Actions结果接续核对，原业务与打包断言保持执行。

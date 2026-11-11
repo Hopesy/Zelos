@@ -14,6 +14,7 @@ apps/server/data
 **/.qa-runtime.json
 workbuddy-design-audit
 .git
+.Zelos-temp
 **/*.zelos
 **/*.backup.env
 backups
