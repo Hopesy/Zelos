@@ -131,9 +131,13 @@ public static class ZelosProcessOwner {
 export const windowsProcessOwnerBootstrap=String.raw`
 $ErrorActionPreference='Stop'
 $source=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine()))
-Add-Type -TypeDefinition $source
+Import-Module ($PSHOME+'\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1')
 $request=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine())) | ConvertFrom-Json
-if($request.operation -eq 'session'){exit [ZelosProcessOwner]::Session()}
+if($request.operation -eq 'session'){
+  [Console]::Out.WriteLine('{"type":"session","sessionId":'+[Diagnostics.Process]::GetCurrentProcess().SessionId+'}')
+  exit 0
+}
+Add-Type -TypeDefinition $source
 if($request.operation -eq 'stop'){exit [ZelosProcessOwner]::Stop([string]$request.name,[int]$request.sessionId)}
 exit [ZelosProcessOwner]::Run([string]$request.program,[string[]]$request.args,[string]$request.cwd,[string]$request.name)
 `;

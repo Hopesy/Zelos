@@ -32,6 +32,20 @@ test('Chromium continuity: nested input, persisted login and bounded page lifecy
   const inspect=(pageId,expression)=>browser.call('inspect',scope,{pageId,expression});
   const target=(observed,role,name)=>{const match=observed.tree.match(new RegExp(`(e\\d+) ${role} "${name}`));assert.ok(match,observed.tree);return match[1];};
   try{
+    await t.test('wrapped inline links click a real text fragment and retain overlay protection',async()=>{
+      const page=(await execute({action:'open',url:origin})).page;
+      await inspect(page.pageId,`document.body.innerHTML='<div style="font:20px Arial;line-height:40px;width:200px;padding-left:150px;box-sizing:content-box"><a href="#clicked" style="overflow-wrap:anywhere">Wrapped download link proof</a></div>'`);
+      const geometry=(await inspect(page.pageId,`(()=>{const a=document.querySelector('a'),r=a.getBoundingClientRect();return {parts:a.getClientRects().length,centerHit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===a};})()`)).value;
+      assert.ok(geometry.parts>1);assert.equal(geometry.centerHit,false);
+      let observed=await execute({action:'observe',pageId:page.pageId});
+      await execute({action:'click',pageId:page.pageId,observation:observed.observation,target:target(observed,'link','Wrapped download')});
+      assert.equal((await inspect(page.pageId,'location.hash')).value,'#clicked');
+      await inspect(page.pageId,`location.hash='';const cover=document.createElement('div');cover.style='position:fixed;inset:0;z-index:99999';document.body.append(cover)`);
+      observed=await execute({action:'observe',pageId:page.pageId});
+      await assert.rejects(execute({action:'click',pageId:page.pageId,observation:observed.observation,target:target(observed,'link','Wrapped download')}),/遮挡/);
+      assert.equal((await inspect(page.pageId,'location.hash')).value,'');
+      await execute({action:'close',pageId:page.pageId});
+    });
     await t.test('same-origin frame elements support observed fill and native click',async()=>{
       const page=(await execute({action:'open',url:origin+'/frames'})).page;
       let observed=await execute({action:'observe',pageId:page.pageId});

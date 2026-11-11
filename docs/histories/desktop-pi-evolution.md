@@ -1206,3 +1206,5 @@ D0 开始实施。server/execution-runtime 固定依赖 zelos-recad/zelos-repdf 
 用户要求解决连续提交的GitHub CI失败。直接读取[13a07ee打包运行](https://github.com/Hopesy/Zelos/actions/runs/42972750596)、[业务运行](https://github.com/Hopesy/Zelos/actions/runs/42972750601)及[9988697历史业务运行](https://github.com/Hopesy/Zelos/actions/runs/42350163269)：Ubuntu GNU tar读取ZIP失败；构建要求的v2运行索引被通用.gitignore规则排除；Windows desktop job运行测试前缺少dist构建，临时路径还混用RUNNER~1与runneradmin。
 
 第一阶段改用平台对应ZIP清单工具，纳入固定checksum对应的12文件运行索引；CI统一规范化独立TEMP/账号/测试夹具目录，desktop先构建，server分片显式传入ZELOS_TEST_TEMP。重复分支运行取消旧代次，Docker上下文排除测试目录。新增三项合同回归，本机test:release 37项与完整pnpm run build通过。真实Actions结果接续核对，原业务与打包断言保持执行。
+
+3d943fc真实Actions的Linux打包及Web检查通过；Windows继续暴露tar中文参数编码、临时JS继承根type=module、换行链接外框中心落在空白及首次进程身份查询超时。第二阶段Windows ZIP改用.NET Unicode API，tar.gz通过Node文件流传输；夹具边界显式定义package.json，新增CommonJS/ESM及中文成员回读。换行链接已在旧实现复现，修复后原生点击及遮挡拒绝通过。Windows身份查询复用同一SessionId API并省去无关C#编译，宿主模块按PowerShell自身路径导入。发布37项、桌面/进程19项通过（44.28秒，保留此前循环证据）；Linux分片已进入业务测试，仍有待定位失败，下一轮使用即时TAP诊断并限制单文件等待。

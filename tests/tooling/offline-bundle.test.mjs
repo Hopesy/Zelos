@@ -26,7 +26,8 @@ test('offline archives extract directly into the install directory with required
   try {
     const source = join(work, 'source');
     await fixture(source);
-    const paths = ['install.cmd', 'runtime/deploy.ps1', 'runtime/deploy.sh', 'runtime/images.tar', 'runtime/.images.env', '.env.example', 'runtime/deploy/Caddyfile', 'README.md', 'runtime/SHA256SUMS'];
+    await mkdir(join(source,'runtime/中文目录'));await writeFile(join(source,'runtime/中文目录/记录.txt'),'中文与Unicode保留');
+    const paths = ['install.cmd', 'runtime/deploy.ps1', 'runtime/deploy.sh', 'runtime/images.tar', 'runtime/.images.env', '.env.example', 'runtime/deploy/Caddyfile', 'README.md', 'runtime/SHA256SUMS','runtime/中文目录/记录.txt'];
     const fixtures = Object.fromEntries(await Promise.all(paths.map(async path => [path, await readFile(join(source, path), 'utf8')])));
     for (const extension of ['zip', 'tar.gz']) {
       const archive = join(work, `package.${extension}`), extracted = join(work, `extract-${extension}`);

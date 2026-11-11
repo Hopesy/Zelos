@@ -113,7 +113,7 @@ jobs:
             PI_OFFLINE="$PI_OFFLINE" ZELOS_HOME="$ZELOS_HOME" ZELOS_USER_DATA="$ZELOS_USER_DATA" \
             TEMP="$TEMP" TMP="$TMP" TMPDIR="$TMPDIR" ZELOS_TEST_TEMP="$ZELOS_TEST_TEMP" \
             ZELOS_TERMINAL_PYTHON="$ZELOS_TERMINAL_PYTHON" CI_TEST_SHARD="$CI_TEST_SHARD" \
-            bash -c 'pnpm run build && xvfb-run -a node --test --test-concurrency=1 --test-shard="$CI_TEST_SHARD" test/*.test.mjs'
+            bash -c 'pnpm run build && xvfb-run -a node --test --test-reporter=tap --test-timeout=600000 --test-concurrency=1 --test-shard="$CI_TEST_SHARD" test/*.test.mjs'
         working-directory: apps/server
       - run: node --test tests/tooling/terminal-review.test.mjs
         if: matrix.target == 'web'
