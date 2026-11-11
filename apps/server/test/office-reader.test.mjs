@@ -22,12 +22,12 @@ test('read-only PDF and workbook previews retain versions and access boundaries'
     assert.deepEqual(await readFile((await f.files.get(f.owner.id,f.saved.xlsx.file.id)).path),f.saved.xlsx.bytes);
   });
   await t.test('real isolated LibreOffice converts DOCX/PPTX once and preserves original files',async()=>{
-    const sandbox=f.app.get(SandboxService),run=sandbox.run.bind(sandbox);let calls=0;sandbox.run=(...args)=>{calls++;return run(...args);};
+    const office=f.app.get(OfficePreviews).office,convert=office.convert.bind(office);let calls=0;office.convert=(...args)=>{calls++;return convert(...args);};
     try{for(const kind of ['docx','pptx']){
       const path=`/files/${f.saved[kind].file.id}/preview-pdf`,response=await f.api(path);assert.equal(response.statusCode,200,response.body);
       assert.match(response.headers['content-type'],/application\/pdf/);assert.equal(response.rawPayload.subarray(0,5).toString(),'%PDF-');
       assert.deepEqual((await f.api(path)).rawPayload,response.rawPayload);assert.deepEqual(await readFile((await f.files.get(f.owner.id,f.saved[kind].file.id)).path),f.saved[kind].bytes);
-    }assert.equal(calls,2);}finally{sandbox.run=run;}
+    }assert.equal(calls,2);}finally{office.convert=convert;}
     assert.equal((await f.files.list(f.owner.id)).length,3);
   });
   await t.test('private and shared reads recheck access even with populated caches',async()=>{
@@ -56,8 +56,8 @@ test('read-only PDF and workbook previews retain versions and access boundaries'
     const invalid=await executor.execute({...call,id:randomUUID(),args:{...call.args,mode:'write'}});assert.equal(invalid.status,'failed');
   });
   await t.test('cancelled conversion does not cache unfinished results',async()=>{
-    const previews=f.app.get(OfficePreviews),file=await f.files.put(f.owner.id,'cancel.docx',f.saved.docx.bytes),sandbox=f.app.get(SandboxService),original=sandbox.run;let entered;const started=new Promise(resolve=>entered=resolve);
-    sandbox.run=async(_config,signal)=>{entered();return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true}));};
-    try{const controller=new AbortController(),pending=previews.document({owner:f.owner.id,id:file.id},'pdf',controller.signal);const rejected=assert.rejects(pending,/取消/);await started;controller.abort();await rejected;assert.equal(previews.active.size,0);assert.ok(![...previews.documentsCache.keys()].some(key=>key.includes(file.id)));}finally{sandbox.run=original;}
+    const previews=f.app.get(OfficePreviews),file=await f.files.put(f.owner.id,'cancel.docx',f.saved.docx.bytes),office=previews.office,original=office.convert;let entered;const started=new Promise(resolve=>entered=resolve);
+    office.convert=async(_source,_format,signal)=>{entered();return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true}));};
+    try{const controller=new AbortController(),pending=previews.document({owner:f.owner.id,id:file.id},'pdf',controller.signal);const rejected=assert.rejects(pending,/取消/);await started;controller.abort();await rejected;assert.equal(previews.active.size,0);assert.ok(![...previews.documentsCache.keys()].some(key=>key.includes(file.id)));}finally{office.convert=original;}
   });
 });

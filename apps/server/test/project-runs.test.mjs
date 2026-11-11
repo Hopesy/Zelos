@@ -111,6 +111,7 @@ test('selective project runs freeze verified revisions, deduplicate requests and
   await assert.rejects(runs.create(owner,prior,{sourceIds:[manifest.sources[2].sourceId],idempotencyKey:randomUUID()}),/原图已变化/);
   await writeFile(join(root,selectedPath),originalBytes);
   await assert.rejects(db.transaction(async tx=>{
+    await tx.query('DELETE FROM task_file_references WHERE file_id=$1',[proofFiles[0].id]);
     await tx.query('DELETE FROM files WHERE id=$1',[proofFiles[0].id]);
     const entries=await projectDeliveryEntries(tx,current);
     assert.equal(entries.find(entry=>entry.sourceId===manifest.sources[0].sourceId).deliveryStatus,'unverified');

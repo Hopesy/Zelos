@@ -124,7 +124,7 @@ test(
           };
           const service = new TasksService(
             db,
-            {},
+            db.config,
             agent,
             { require: async () => {} },
             {},

@@ -90,6 +90,9 @@ test('Chromium continuity: nested input, persisted login and bounded page lifecy
       let page=(await execute({action:'open',url:origin})).page;
       const observed=await execute({action:'observe',pageId:page.pageId});
       await execute({action:'click',pageId:page.pageId,observation:observed.observation,target:target(observed,'link','Sign in fixture account')});
+      // Observe the click's completed redirect before issuing another navigation.
+      let login;for(let n=0;n<100;n++){login=await execute({action:'observe',pageId:page.pageId});if(/Signed in fixture account/.test(login.tree))break;await delay(20);}
+      assert.match(login.tree,/Signed in fixture account/);
       await execute({action:'navigate',pageId:page.pageId,url:origin+'/account'});
       assert.match((await execute({action:'observe',pageId:page.pageId})).tree,/Signed in fixture account/);
       assert.equal((await inspect(page.pageId,'document.cookie')).value,'');

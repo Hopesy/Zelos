@@ -6,6 +6,7 @@ import { join, resolve, relative, isAbsolute } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 import { executionDeadlineTimer, executionTimeoutMs, maxExecutionTimeoutMs } from '../dist/execution-timing.js';
 import { LocalExecutor } from '../dist/executor/local.js';
@@ -111,16 +112,16 @@ test('authenticated device transport negotiates unlimited execution, reconnects 
     const owner = await api('POST', '/auth/register', { email: 'long-device@test.example', password: randomUUID(), name: 'Long commands' });
     const device = await api('POST', '/devices/register', { name: 'new worker', platform: process.platform }), workspaceId = randomUUID(), taskId = randomUUID();
     await api('POST', `/devices/${device.id}/workspaces`, { id: workspaceId, name: 'Long task' });
-    await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode) VALUES($1,$2,$3,'long','long','completed','full')", [taskId, owner.id, workspaceId]);
-    worker = spawn(process.execPath, [resolve('dist/executor/worker.js')], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] }); worker.stderr.resume();
+    await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode,agent_state) VALUES($1,$2,$3,'long','long','running','full',$4)", [taskId, owner.id, workspaceId, JSON.stringify({runId:'long'})]);
+    worker = spawn(process.execPath, [fileURLToPath(new URL('../dist/executor/worker.js',import.meta.url))], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] }); worker.stderr.resume();
     worker.send({ type: 'start', settings: { origin, token: device.token, stateDir: join(directory, 'state'), grants: [{ id: workspaceId, root, name: 'Long' }] } }); await until(() => devices.online(device.id));
     const input = { id: randomUUID(), taskId, workspaceId, runId: 'long', tool: shell, args: { command: 'node hold.cjs transport.release' } };
     let ready = false, settled = false, work;
-    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
     try {
       work = devices.call(owner.id, input, undefined, value => { if (text(value).includes('EXECUTION_READY')) ready = true; });
       void work.then(() => { settled = true; }, () => { settled = true; }); await until(() => ready);
       const envelope = devices.pending.get(input.id).call; assert.equal(envelope.version, 2); assert.equal(envelope.deadline, null); assert.equal(envelope.args.timeout, undefined);
+      t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
       t.mock.timers.tick(86400000); await pause(80); assert.equal(settled, false);
     } finally { t.mock.timers.reset(); }
     devices.sockets.get(device.id).terminate(); await until(() => !devices.online(device.id)); await until(() => devices.online(device.id));

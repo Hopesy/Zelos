@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, cp } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, cp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { spawn,execFile } from 'node:child_process';
 import {promisify} from 'node:util';
 import JSZip from 'jszip';
@@ -16,6 +16,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { electronRenderer } from './preview-electron.mjs';
 import { dialogueMessages } from './model-context.mjs';
 import { storage } from '../dist/storage.js';
+import {nativeSkillFixture} from './helpers/skill-runtime-fixture.mjs';
 
 const directoryEntries = path => readdir(path).catch(error => { if (error.code === 'ENOENT') return []; throw error; });
 
@@ -144,9 +145,10 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     await t.test('private skill runtime executes through the authenticated desktop channel',async()=>{
       const taskId=randomUUID();
       await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode) VALUES($1,$2,$3,'Skill runtime','Fixture','completed','full')",[taskId,user.data.id,workspaceId]);
-      const result=await devices.call(user.data.id,{id:randomUUID(),taskId,workspaceId,runId:'skill-fixture',tool:'run_skill',args:{skill:'digitize-drawing',command:'doctor',args:{}}},new AbortController().signal);
-      assert.equal(result.value.ready,true);assert.equal(result.value.symbolCount,163);
-      assert.match(result.value.python,/skill-runtimes[\\/]digitize-drawing[\\/]\.venv/);
+      const runId=randomUUID(),bundle=nativeSkillFixture();
+      await devices.call(user.data.id,{id:randomUUID(),taskId,workspaceId,runId,tool:'install_skill',args:bundle});
+      const result=await devices.call(user.data.id,{id:randomUUID(),taskId,workspaceId,runId,tool:'run_skill',args:{skill:bundle.name,command:'inspect',args:{}}},new AbortController().signal);
+      assert.equal(result.value.ready,true);assert.ok(Number.isInteger(result.value.pid));assert.notEqual(result.value.pid,worker.pid);
     });
     await t.test('invalid credentials and browser Origin cannot attach as an executor', async () => {
       for (const headers of [{ Authorization: 'Bearer ' + 'x'.repeat(43) }, { Authorization: 'Bearer ' + device.token, Origin: origin }]) {
@@ -194,12 +196,18 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       await mkdir(join(root,'project-inputs'));await cp(join(fixture,'图纸.png'),join(root,'project-inputs','source.png'));
       const parentId=randomUUID(),childId=randomUUID(),files=app.get(FilesService),signal=new AbortController().signal;
       await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode) VALUES($1,$2,$3,'Desktop project','Fixture','running','full')",[parentId,user.data.id,workspaceId]);
+      await db.query('UPDATE tasks SET scene_context=$2 WHERE id=$1',[parentId,JSON.stringify({id:'caller-fixture',projectDelivery:{format:'zelos.caller-output.v1',resultFile:'caller-result.json',resultSchema:{type:'object',required:['fixtureProof'],properties:{fixtureProof:{const:true}}}}})]);
       const parent=await db.one('SELECT * FROM tasks WHERE id=$1',[parentId]);
-      const manifest=await new ProjectSources(db,app.get(Config),files,devices).register(parent,{inputDirectory:'project-inputs',sources:[{path:'project-inputs/source.png',disposition:'process'}]},signal);
+      const manifest=await new ProjectSources(db,app.get(Config),files,devices).register(parent,{inputDirectory:'project-inputs',sources:[{path:'project-inputs/source.png',disposition:'process',document:{kind:'image',pageCount:1}}]},signal);
       assert.equal(manifest.sources.length,1);const source=manifest.sources[0];
       await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode,parent_task_id,coordination_id,subtask_spec) VALUES($1,$2,$3,'Desktop drawing','Fixture','completed','full',$4,$5,$6)",
         [childId,user.data.id,workspaceId,parentId,parent.coordination_id,JSON.stringify({workspace:'isolated',background:true,inputFiles:['project-inputs/source.png'],sourceId:source.sourceId,source})]);
       await devices.call(user.data.id,{id:randomUUID(),taskId:childId,workspaceId,runId:'fixture',tool:'stat_file',args:{path:'input/project-inputs/source.png'}},signal);
+      const attachments=[];for(const path of await readdir(join(fixture,'task'),{recursive:true}))if((await stat(join(fixture,'task',path))).isFile()){
+        const bytes=await readFile(join(fixture,'task',path));attachments.push({path:path.replaceAll('\\','/'),bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
+      }
+      const callerBytes=Buffer.from(JSON.stringify({schemaVersion:'zelos.caller-output.v1',sourceId:source.sourceId,scope:{kind:'image',pageCount:1},data:{fixtureProof:true},attachments}));
+      await writeFile(join(fixture,'task','caller-result.json'),callerBytes);
       await cp(join(fixture,'task'),join(root,'.zelos-tasks',childId,'delivery'),{recursive:true});
       const proof=await new ProjectDelivery(db,app.get(Config),files,devices,{}).verify(parent,{taskId:childId,directory:'delivery'},signal);
       assert.equal(proof.deliveryStatus,'verified');assert.ok(proof.fileTotal>10);
@@ -209,7 +217,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       const exported=await api('POST',`/tasks/${parentId}/project-output`);
       assert.equal(exported.status,201,JSON.stringify(exported.data));assert.equal(exported.data.revision,standard.revision);
       assert.deepEqual(JSON.parse(await readFile(join(root,standard.manifestPath),'utf8')),standard);
-      assert.deepEqual(await readFile(join(root,standard.revisionDirectory,standard.drawings[0].result)),await readFile(join(fixture,'task','terminal-result.json')));
+      assert.deepEqual(await readFile(join(root,standard.revisionDirectory,standard.drawings[0].result)),callerBytes);
       assert.ok((await db.rows('SELECT path FROM files WHERE task_id=$1',[childId])).every(file=>file.path===''),'fixed directory export copies device snapshots locally');
       const expected=await app.get(TasksService).projectManifest(user.data.id,parentId);
       const response=await server.inject({url:`/api/tasks/${parentId}/project-archive`,headers:{cookie}});assert.equal(response.statusCode,200,response.body.slice(0,200));
@@ -244,16 +252,19 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       await previewRenderer.stop(); previewRenderer = undefined;
     });
     await t.test('reconnect replays a completed call receipt without rerunning command effects', async () => {
-      const call = { id: randomUUID(), taskId: task.id, runId: 'replay', workspaceId, tool: process.platform === 'win32' ? 'powershell' : 'bash', args: { command: process.platform === 'win32' ? "Add-Content -Path once.txt -Value once; Start-Sleep -Milliseconds 700; Write-Output finished" : 'echo once >> once.txt; sleep 1; echo finished' } };
+      const replayTask=randomUUID();await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode,agent_state) VALUES($1,$2,$3,'Replay','Replay','running','default',$4)",[replayTask,user.data.id,workspaceId,JSON.stringify({runId:'replay'})]);
+      const call = { id: randomUUID(), taskId: replayTask, runId: 'replay', workspaceId, tool: process.platform === 'win32' ? 'powershell' : 'bash', args: { command: process.platform === 'win32' ? "Add-Content -Path once.txt -Value once; Start-Sleep -Milliseconds 700; Write-Output finished" : 'echo once >> once.txt; sleep 1; echo finished' } };
       await assert.rejects(devices.call(user.data.id,call),/尚未.*授权/);
       const { permissionDigest } = await import('../dist/tool-permissions.js');
-      await db.query('INSERT INTO task_tool_permissions(task_id,name,digest,allowed) VALUES($1,$2,$3,true)',[task.id,call.tool,permissionDigest(call.args)]);
+      await db.query('INSERT INTO task_tool_permissions(task_id,name,digest,allowed) VALUES($1,$2,$3,true)',[replayTask,call.tool,permissionDigest(call.args)]);
       const pending = devices.call(user.data.id, call);
+      void pending.catch(()=>{});
       await wait(() => readFile(join(root, 'once.txt'), 'utf8').catch(() => false));
       devices.sockets.get(device.id).terminate();
       const result = await pending; assert.match(JSON.stringify(result), /finished/);
       assert.equal((await readFile(join(root, 'once.txt'), 'utf8')).trim(), 'once');
       assert.deepEqual(await devices.call(user.data.id, call), result);
+      await db.query("UPDATE tasks SET status='completed' WHERE id=$1",[replayTask]);
     });
     await t.test('conversation branches retain the same device workspace instead of copying into cloud storage', async () => {
       const tree = (await api('GET', `/tasks/${task.id}/conversation`)).data;

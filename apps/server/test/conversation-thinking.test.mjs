@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -10,6 +10,8 @@ import { startModelCatalogFixture } from './model-catalog-fixture.mjs';
 
 test('conversation reasoning stays isolated through followup, fork, resume and restart', { timeout: 120000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-conversation-thinking-'));
+  // Exercise legacy SQL migrations/account records in their original database layout.
+  await mkdir(join(directory,'state'));await writeFile(join(directory,'state','layout.json'),JSON.stringify({version:2,scope:'accounts'}));
   Object.assign(process.env, { DATA_DIR: directory, DATABASE_URL: '', NODE_ENV: 'test', ALLOW_REGISTRATION: 'true',
     AGENT_MODEL: '', AGENT_API_KEY: '', AGENT_HEADERS_JSON: '{}', PI_OFFLINE: '1', WEB_DIST: resolve('../web/dist') });
   const mock = await startModelCatalogFixture();

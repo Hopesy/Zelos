@@ -22,7 +22,7 @@ test('immutable source runtime has a tracked index matching its published checks
 test('CI initializes canonical isolated homes and temporary directories for child processes',async t=>{
  const work=await mkdtemp(join(tmpdir(),'zelos-ci-contract-'));t.after(()=>rm(work,{recursive:true,force:true}));const envFile=join(work,'job.env');
  await writeFile(join(work,'package.json'),JSON.stringify({type:'module'}));
- await run(process.execPath,[join(root,'scripts/prepare-ci-tests.mjs'),'fixture'],{cwd:work,env:{...process.env,GITHUB_ENV:envFile},windowsHide:true});
+ await run(process.execPath,[join(root,'scripts/prepare-ci-tests.mjs'),'fixture'],{cwd:work,env:{...process.env,RUNNER_TEMP:work,GITHUB_ENV:envFile},windowsHide:true});
  const env=Object.fromEntries((await readFile(envFile,'utf8')).trim().split('\n').map(line=>{const i=line.indexOf('=');return [line.slice(0,i),line.slice(i+1)];}));
  for(const name of ['TEMP','TMP','TMPDIR','ZELOS_TEST_TEMP','ZELOS_HOME','ZELOS_USER_DATA','ZELOS_TEST_USER_HOME']){assert.equal(env[name],await realpath(env[name]));assert.ok(relative(await realpath(work),env[name]).startsWith('.Zelos-temp'));}
  assert.equal(env.TEMP,env.TMP);assert.equal(env.TEMP,env.TMPDIR);assert.equal(env.ZELOS_HOME,env.ZELOS_USER_DATA);

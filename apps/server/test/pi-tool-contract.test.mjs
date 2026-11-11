@@ -4,6 +4,7 @@ import { mkdtemp, readFile, writeFile, rm, mkdir, symlink } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join, dirname, basename, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {execFileSync} from 'node:child_process';
 import {
   createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition,
   createBashToolDefinition, createPowerShellToolDefinition, createLsToolDefinition,
@@ -428,13 +429,14 @@ test('native cwd is not a sandbox: parent paths and directory links are followed
   assert.equal(text(await invoke(tool, { path: 'linked/proof.txt' })), 'outside-workspace');
 });
 
-test('grep gitignore behavior depends on the searched directory being a Git worktree', async t => {
+test('grep gitignore behavior follows both inherited and local Git worktrees', async t => {
   const root = await fixture(t), tool = createGrepToolDefinition(root);
   await writeFile(join(root, '.gitignore'), 'ignored.txt\n');
   await writeFile(join(root, 'ignored.txt'), 'unique-needle');
   await writeFile(join(root, '.hidden'), 'unique-needle');
+  let inherited=false;try{inherited=execFileSync('git',['-C',root,'rev-parse','--is-inside-work-tree'],{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore']}).trim()==='true';}catch{}
   const withoutGit = text(await invoke(tool, { pattern: 'unique-needle' }));
-  assert.match(withoutGit, /ignored\.txt/);
+  if(inherited)assert.doesNotMatch(withoutGit,/ignored\.txt/);else assert.match(withoutGit, /ignored\.txt/);
   await mkdir(join(root, '.git'));
   const withGit = text(await invoke(tool, { pattern: 'unique-needle' }));
   assert.ok(!withGit.includes('ignored.txt'));

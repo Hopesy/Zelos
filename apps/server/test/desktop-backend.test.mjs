@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import { createBackend, backendEnvironment } from '../../desktop/main/backend.cjs';
 import home from '../runtime-home.cjs';
 
@@ -30,7 +31,7 @@ test('source backend uses a free port, survives restart and releases data on shu
   const root = await fixture(t), blocker = createServer();
   await new Promise((accept, fail) => { blocker.once('error', fail); blocker.listen(0, '127.0.0.1', accept); });
   t.after(() => blocker.close());
-  const options = { runtime: process.execPath, service: resolve('apps/server'), home: root, webRoot: resolve('apps/web/dist'),
+  const options = { runtime: process.execPath, service: fileURLToPath(new URL('../', import.meta.url)), home: root, webRoot: fileURLToPath(new URL('../../web/dist', import.meta.url)),
     environment: { ...process.env, PORT: String(blocker.address().port), DATA_DIR: 'bad-inherited-path' } };
   const first = createBackend(options); t.after(() => first.stop());
   const origin = await first.ready;

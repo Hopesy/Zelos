@@ -81,7 +81,7 @@ export class ModelsService {
     homeConfiguration.writeSettings(home,(current:any)=>({...current,...settings?.settings,version:1,desktop:current.desktop||{},server:current.server||{}}));
     const row=await this.db.one('SELECT user_id FROM models WHERE user_id=$1',[user]);if(!row)return;
     const model=await this.resolve(user,true);
-    if(model.model&&(model.apiKey||model.accountProvider))configurationFile.write(home,{model,subtaskModel:settings?.settings?.subtaskModel||null},{source:'service',ownerId:user,secret:this.fileSecret()});
+    if(model.apiKey||model.accountProvider)configurationFile.write(home,{model,subtaskModel:settings?.settings?.subtaskModel||null},{source:'service',ownerId:user,secret:this.fileSecret(),allowDisabled:!model.model&&model.modelIds?.length===0});
   }
   async resolve(user: string, databaseOnly = false): Promise<ModelConfig> {
     let subtaskDefault:SubtaskModelDefault|null|undefined;

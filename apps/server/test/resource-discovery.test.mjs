@@ -10,13 +10,12 @@ import { SkillPackagesService } from '../dist/skill-packages.js';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { localSkillExpander } from '../dist/local-skills.js';
 import { workspacePath } from '../dist/workspace.js';
-import { builtinSkillNames } from '../dist/builtin-skills.js';
 
 const skill = (name, body = name, manual = false) => `---\n${name ? 'name: ' + name + '\n' : ''}description: Inspect ${name || 'fallback'}\n${manual ? 'disable-model-invocation: true\n' : ''}---\n${body}`;
 function discoveredSkills(loaded) {
-  assert.deepEqual(loaded.bundles.filter(item => item.builtin).map(item => item.name).sort(), [...builtinSkillNames].sort());
-  for (const name of builtinSkillNames) assert.equal(loaded.skills.filter(item => item.name === name).length, 1);
-  return loaded.skills.filter(item => !builtinSkillNames.includes(item.name));
+  // Business plugins are selected explicitly; discovery alone adds no builtins.
+  assert.deepEqual(loaded.bundles.filter(item => item.builtin), []);
+  return loaded.skills;
 }
 async function fixture(t) {
   const base = await mkdtemp(join(tmpdir(), 'zelos-discovery-')), root = join(base, 'repo'), home = join(base, '.zelos'), outputs = join(base, 'outputs');

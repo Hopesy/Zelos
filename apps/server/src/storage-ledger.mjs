@@ -133,8 +133,12 @@ class StorageLedger {
     if (!id(instanceId)) throw fail('STORAGE_INVALID_SCOPE', '存储实例标识无效');
     path = await safeStorageDirectory(path);
     const info = await lstat(path, { bigint: true }), device = String(info.dev), identity = `${info.dev}:${info.ino}`;
-    const key = process.platform === 'win32' ? path.toLowerCase() : path, rootId = this.db.prepare('SELECT * FROM roots').all().find(row=>same(row.path,path))?.id||(this.db.prepare('SELECT 1 FROM roots WHERE id=? UNION ALL SELECT 1 FROM storage_root_removals WHERE id=?').get(digest(key),digest(key))?digest(key+'\0'+randomUUID()):digest(key));
+    const key = process.platform === 'win32' ? path.toLowerCase() : path;
+    let rootId;
     this.transaction(() => {
+      // Resolve identity under the write lock: another process may have
+      // registered this same path between the filesystem checks and BEGIN.
+      rootId = this.db.prepare('SELECT * FROM roots').all().find(row=>same(row.path,path))?.id||(this.db.prepare('SELECT 1 FROM roots WHERE id=? UNION ALL SELECT 1 FROM storage_root_removals WHERE id=?').get(digest(key),digest(key))?digest(key+'\0'+randomUUID()):digest(key));
       for(const move of this.db.prepare("SELECT * FROM storage_root_moves WHERE phase='pending'").all())if(inside(path,move.destination)||inside(move.destination,path)||inside(path,move.source)||inside(move.source,path))throw fail('STORAGE_ROOT_MOVING','目录已有待恢复迁移');
       if (!this.db.prepare('SELECT 1 FROM roots WHERE id=?').get(rootId) && this.db.prepare('SELECT COUNT(*) AS n FROM roots').get().n>=1024) throw fail('STORAGE_ROOT_LIMIT','存储根登记达到1024个上限');
       for (const previous of this.db.prepare('SELECT * FROM roots').all()) {

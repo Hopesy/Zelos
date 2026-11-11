@@ -14,13 +14,13 @@ test('device management isolates owners, retains names and reconciles actual des
   Object.assign(process.env, { DATA_DIR: join(dir, 'cloud'), DATABASE_URL: '', NODE_ENV: 'test', ALLOW_REGISTRATION: 'true', AGENT_API_KEY: '', AGENT_MODEL: '' });
   const { createApp } = await import('../dist/app.js'), { Database } = await import('../dist/database.js'), { DeviceExecution } = await import('../dist/device-execution.js');
   const app = await createApp(true); await app.listen(0, '127.0.0.1'); const server = app.getHttpAdapter().getInstance(), db = app.get(Database), devices = app.get(DeviceExecution), origin = `http://127.0.0.1:${server.server.address().port}`;
-  let cookie = '', holdAuth, releaseAuth, execution, confirmations = 0, afterApproval;
+  let cookie = '', holdAuth, releaseAuth, authHeld = false, execution, confirmations = 0, afterApproval;
   const api = async (method, path, payload, auth = cookie) => { const response = await server.inject({ method, url: '/api' + path, payload, headers: auth ? { cookie: auth } : {} }); return { status: response.statusCode, data: response.json(), cookie: response.headers['set-cookie']?.split(';')[0] }; };
   const wait = async predicate => { for (let n = 0; n < 300; n++) { const value = await predicate(); if (value) return value; await delay(25); } throw Error('State did not settle'); };
   try {
     const owner = await api('POST', '/auth/register', { email: 'device-owner@example.test', name: 'Owner', password: randomUUID() }); cookie = owner.cookie;
     const other = await api('POST', '/auth/register', { email: 'device-other@example.test', name: 'Other', password: randomUUID() }, '');
-    execution = createExecution({ dataRoot: profile, resources, origin: () => origin, log: () => {}, win: () => ({ isDestroyed: () => false, webContents: { session: { fetch: async (url, options) => { if (url.endsWith('/auth/me') && holdAuth) await holdAuth; return fetch(url, { ...options, headers: { ...options.headers, cookie } }); } } } }),
+    execution = createExecution({ dataRoot: profile, resources, origin: () => origin, log: () => {}, win: () => ({ isDestroyed: () => false, webContents: { session: { fetch: async (url, options) => { if (url.endsWith('/auth/me') && holdAuth) { authHeld = true; await holdAuth; } return fetch(url, { ...options, headers: { ...options.headers, cookie } }); } } } }),
       dialog: { showOpenDialog: async () => { confirmations++; afterApproval?.(); return { canceled: false, filePaths: [root] }; } },
     });
     await t.test('sign-in alone does not register a machine; explicit connection creates an empty grant set', async () => {
@@ -62,9 +62,10 @@ test('device management isolates owners, retains names and reconciles actual des
       const list = (await api('GET', '/devices')).data; assert.ok(list.find(device => device.id === deviceId).revoked); assert.equal(list.find(device => device.id === deviceId).online, false);
     });
     await t.test('disconnect during worker replacement cancels the pending reconnect', async () => {
+      authHeld = false; holdAuth = new Promise(resolve => { releaseAuth = resolve; });
       const pending = execution.reconnect(); const rejected = assert.rejects(pending, /取消/);
-      await wait(() => execution.status().phase === 'disconnected');
-      await execution.stop(); await rejected;
+      await wait(() => authHeld);
+      await execution.stop(); releaseAuth(); holdAuth = undefined; await rejected;
       assert.equal(execution.status().phase, 'disconnected'); assert.equal(execution.status().deviceId, undefined);
     });
     await t.test('disconnect invalidates an in-flight connection before it can launch another worker', async () => {

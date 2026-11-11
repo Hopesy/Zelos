@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,resolve} from 'node:path';
+import {join,resolve,dirname} from 'node:path';
+import {findOffice} from '../dist/executor/office.js';
 import {randomUUID} from 'node:crypto';
 import ExcelJS from 'exceljs';
 import {officeInputs} from './office-model.mjs';
@@ -9,7 +10,9 @@ import {officeInputs} from './office-model.mjs';
 export async function readerFixture(){
   const directory=await mkdtemp(join(tmpdir(),'zelos-reader-'));
   Object.assign(process.env,{DATA_DIR:join(directory,'data'),DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'',AGENT_API_KEY:'',PUBLIC_APP_URL:'https://zelos.example.test',WEB_DIST:resolve('apps/web/dist')});
-  delete process.env.ZELOS_OFFICE_ROOT;
+  const engine=await findOffice(process.env.ZELOS_TEST_OFFICE_ROOT);
+  if(!engine)throw Error('Office reader regressions require the independent LibreOffice test runtime');
+  process.env.ZELOS_OFFICE_ROOT=process.env.ZELOS_TEST_OFFICE_ROOT||dirname(dirname(engine));
   const {createApp}=await import('../dist/app.js'),{FilesService}=await import('../dist/files.js'),{OfficeService}=await import('../dist/office.js');
   const app=await createApp(true),server=app.getHttpAdapter().getInstance();await app.listen(0,'127.0.0.1');
   const register=async()=>{const response=await server.inject({method:'POST',url:'/api/auth/register',payload:{email:randomUUID()+'@reader.test',name:'Reader',password:randomUUID()}});if(response.statusCode!==201)throw Error(response.body);return {id:response.json().id,cookie:response.headers['set-cookie'].split(';')[0]};};

@@ -30,7 +30,7 @@ test('a result without confirmed cleanup is not reported as a successful executi
   const directory = await mkdtemp(join(tmpdir(), 'zelos-broker-protocol-'));
   try {
     for (const trailer of [undefined, 'failed']) {
-      const socket = process.platform === 'win32' ? `\\\\.\\pipe\\zelos-protocol-${randomUUID()}` : join(directory, randomUUID() + '.sock');
+      const socket = process.platform === 'win32' ? `\\\\.\\pipe\\zelos-protocol-${randomUUID()}` : join(directory, 'broker.sock');
       const server = createServer((req, res) => {
         req.resume(); res.writeHead(200, { 'content-type': 'application/x-ndjson', trailer: 'zelos-sandbox-cleanup' });
         res.write(JSON.stringify({ type: 'result', result: { exitCode: 0 }, files: [] }) + '\n');

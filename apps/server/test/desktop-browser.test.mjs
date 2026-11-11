@@ -90,7 +90,12 @@ test('real Electron pages preserve tasks, leases, observations and durable execu
       try{
         const observed=await execute({action:'observe',pageId:page.pageId});
         await execute({action:'click',pageId:page.pageId,observation:observed.observation,target:observed.tree.match(/(e\d+) link "Download proof/)[1]});
-        let download;for(let i=0;i<100;i++){download=(await execute({action:'downloads',pageId:page.pageId})).downloads.find(item=>item.status==='completed');if(download)break;await delay(30);}assert.ok(download);
+        let download,downloads;const deadline=Date.now()+12000;
+        do{downloads=(await execute({action:'downloads',pageId:page.pageId})).downloads;download=downloads.find(item=>item.status==='completed');
+          const failed=downloads.find(item=>!['progressing','completed'].includes(item.status));assert.equal(failed,undefined,JSON.stringify(downloads));
+          if(download)break;await delay(30);
+        }while(Date.now()<deadline);
+        assert.ok(download,JSON.stringify(downloads));
         const call={version:2,id:randomUUID(),taskId:scope.taskId,runId:'browser-run',workspaceId:scope.workspaceId,tool:'browser',args:{action:'save_download',pageId:page.pageId,downloadId:download.id},authorized:true,deadline:null};
         const first=await executor.execute(call);assert.equal(first.status,'completed',first.error?.message);
         assert.equal(await readFile(join(root,first.result.localFile.path),'utf8'),'browser-delivery-proof');

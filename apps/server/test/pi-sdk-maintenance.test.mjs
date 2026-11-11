@@ -1,4 +1,5 @@
 import test from 'node:test';
+import storage from '../storage-layout.cjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -33,7 +34,7 @@ test('manual context operations run authorized worker lifecycle hooks and commit
  let loads=0,closes=0;
  packages.enabled=async()=>[{source:'fixture',revision:'1'}];
  packages.prepare=async()=>{loads++;const worker=PluginProcess.local(directory),catalog=await worker.request({type:'load',cwd:directory,packages:[{directory:join(directory,'packages')}]});assert.deepEqual(catalog.errors,[]);return {catalog,request:worker.request,release:async()=>{closes++;await worker.close();}};};
- const seeded=async(mode='full')=>{const id=randomUUID(),runtime=join(directory,'runtime',owner,id);await mkdir(runtime,{recursive:true});const manager=SessionManager.create(runtime,runtime);
+ const seeded=async(mode='full')=>{const id=randomUUID(),runtime=storage.session(directory,{id,owner_id:owner,workspace_id:workspace});await mkdir(runtime,{recursive:true});const manager=SessionManager.create(runtime,runtime);
   for(let n=0;n<9;n++){manager.appendMessage({role:'user',content:'USER_'+n+'u'.repeat(8000),timestamp:1});manager.appendMessage({role:'assistant',content:[{type:'text',text:'ANSWER_'+n+'a'.repeat(8000)}],api:'openai-completions',provider:'zelos',model:'fixture',stopReason:'stop',usage:{input:28000,output:100,cacheRead:0,cacheWrite:0,totalTokens:28100,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}},timestamp:2});}
   await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,session_path,permission_mode) VALUES($1,$2,$3,'Maintenance','Seed','cancelled',$4,$5)",[id,owner,workspace,manager.getSessionFile(),mode]);return {...await db.one('SELECT * FROM tasks WHERE id=$1',[id]),manager};};
  const wait=async task=>{for(let n=0;n<1000;n++){const row=await db.one('SELECT agent_state FROM tasks WHERE id=$1',[task.id]);if(row.agent_state.contextOperation&&!context.active.has(task.id))return row.agent_state.contextOperation;await delay(10);}throw Error('maintenance did not settle');};

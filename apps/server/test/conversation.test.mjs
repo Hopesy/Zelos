@@ -28,6 +28,8 @@ test('durable user questions and native conversation branches',{timeout:180000},
   let app=await createApp(true),server=app.getHttpAdapter().getInstance(),cookie='';
   const api=async(method,path,payload,auth=cookie)=>{const r=await server.inject({method,url:'/api'+path,payload,headers:{cookie:auth}});return {status:r.statusCode,data:r.json(),cookie:r.cookies.map(c=>c.name+'='+c.value).join('; ')};};
   const owner=await api('POST','/auth/register',{email:'conversation@test.example',password:'Conversation-test-2026',name:'Conversation'});cookie=owner.cookie;
+  const {McpService}=await import('../dist/mcp.js');await app.get(McpService).list(owner.data.id);
+  await app.get(Database).query('UPDATE mcp_servers SET enabled=false WHERE owner_id=$1',[owner.data.id]);
   const other=await api('POST','/auth/register',{email:'other@test.example',password:'Conversation-test-2026',name:'Other'},'');
   const wait=async id=>{for(let i=0;i<500;i++){const r=await api('GET','/tasks/'+id);if(!['queued','running'].includes(r.data.status))return r.data;await delay(30);}throw Error('timeout');};
   const start=async prompt=>{const r=await api('POST','/tasks',{prompt,idempotencyKey:randomUUID()});assert.equal(r.status,201,JSON.stringify(r.data));return wait(r.data.id);};

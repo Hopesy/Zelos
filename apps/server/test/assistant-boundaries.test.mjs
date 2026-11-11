@@ -65,8 +65,8 @@ test('HTTP webhook raw bytes, hidden event inputs and schema compatibility bound
       await assert.rejects(rejected.onModuleInit(), /更新版本/);
       // Simulate opening the same files with a matching migration utility. The
       // rejected app must not retain its lock or mutate the future schema.
-      const { PGlite } = await import('@electric-sql/pglite');
-      const local = new PGlite(join(root, 'postgres'));
+      const { localDatabase } = await import('../dist/local-database.mjs');
+      const local = await localDatabase(root);
       try {
         assert.equal((await local.query('SELECT version FROM harness_schema WHERE id=1')).rows[0].version, 2);
         await local.query('UPDATE harness_schema SET version=1 WHERE id=1');

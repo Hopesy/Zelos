@@ -1210,3 +1210,7 @@ D0 开始实施。server/execution-runtime 固定依赖 zelos-recad/zelos-repdf 
 3d943fc真实Actions的Linux打包及Web检查通过；Windows继续暴露tar中文参数编码、临时JS继承根type=module、换行链接外框中心落在空白及首次进程身份查询超时。第二阶段Windows ZIP改用.NET Unicode API，tar.gz通过Node文件流传输；夹具边界显式定义package.json，新增CommonJS/ESM及中文成员回读。换行链接已在旧实现复现，修复后原生点击及遮挡拒绝通过。Windows身份查询复用同一SessionId API并省去无关C#编译，宿主模块按PowerShell自身路径导入。发布37项、桌面/进程19项通过（44.28秒，保留此前循环证据）；Linux分片已进入业务测试，仍有待定位失败，下一轮使用即时TAP诊断并限制单文件等待。
 
 8f27d89真实Windows桌面和Web通过；Windows Server tar崩溃，tar.gz进一步改用锁定的tar 7.5.22（既有依赖版本），发布37项再次通过。Linux即时日志确认长socket路径造成启动超时、执行镜像遗漏父目录CJS模块、Chromium抢先建下载目录、取消后的访问顺序及旧夹具路径/默认连接版本问题。已补齐镜像闭包校验与对应合同；Windows专属浏览器/进程预算纳入Windows job，通用用例继续跨平台执行。源码tsc、verify:pi、存储/业务16项（19.14秒）、扩展交互6项（36.23秒）通过。一次完整构建在本机低内存时esbuild VirtualAlloc失败，随后定向编译通过；远程构建与最终分片结果继续验收。
+
+7b694e6的[双平台打包全部通过](https://github.com/Hopesy/Zelos/actions/runs/42977544180)，[完整业务分片](https://github.com/Hopesy/Zelos/actions/runs/42977544263)暴露此前被构建问题遮住的旧夹具。第四阶段按现行SQLite/历史PGlite、插件显式选择、任务runId及持久文件引用合同修订夹具；CI提供Openbox、独立LibreOffice、锁定Skill依赖与同一Python虚拟环境，临时目录移到RUNNER_TEMP下的.Zelos-temp以隔离Git祖先。真实缺陷包括同根并发登记的事务外读取、工作空间附件提前写入任务引用，以及取消全部模型时未发布空选择；均保留原回归判据。模型配置允许服务明确提交空modelIds并保留加密凭据，普通配置入口维持原校验。
+
+第四阶段本机tsc/语法/差异检查、CI合同3项通过；存储等首组40/41通过（86.60秒），资源桩修正后由后续组合补验；模型/搜索49项通过（43.33秒），附件/会话维护/资源设置11项通过（96.00秒）。旧数据库全链在本机负载下达到120秒限时；桌面长链本机缺少Pillow且旧手工runId触发释放保护，已按诊断补齐夹具，交由完整Linux CI复验。当前保留远端最终验收项，详细过程日志位于.Zelos-temp/ci-repair。

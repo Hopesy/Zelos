@@ -6,7 +6,9 @@ import {mkdtemp,mkdir,readFile,writeFile,readdir,rm} from 'node:fs/promises';
 import {join,relative} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomUUID} from 'node:crypto';
-import {SkillRuntime,validateSkillCall} from '../dist/skill-runtime.js';
+import {SkillRuntime,validateSkillCall,skillRuntimeBinding} from '../dist/skill-runtime.js';
+import {nativeSkillFixture} from './helpers/skill-runtime-fixture.mjs';
+import {setTimeout as delay} from 'node:timers/promises';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {projectCompletionProblem,requiresDigitizationProject} from '../dist/project-delivery.js';
@@ -47,8 +49,12 @@ test('abort reaps the native skill process; restart reaps a persisted orphan',as
  const root=await mkdtemp(join(tmpdir(),'zelos-skill-cancel-'));t.after(()=>rm(root,{recursive:true,force:true,maxRetries:5}));
  const state=join(root,'state'),runtime=new SkillRuntime(state);t.after(()=>runtime.close());
  const controller=new AbortController(),id=randomUUID();
- const pending=runtime.execute(root,{id,taskId:randomUUID(),args:{skill:'digitize-drawing',command:'doctor',args:{}}},controller.signal);
- const caught=assert.rejects(pending);setTimeout(()=>controller.abort(),300);await caught;
+ const skill=join(root,'fixture-skill');await nativeSkillFixture({hold:true}).write(skill);
+ const pending=runtime.execute(root,{id,taskId:randomUUID(),binding:await skillRuntimeBinding(skill),args:{skill:'runtime-fixture',command:'inspect',args:{}}},controller.signal);
+ const caught=assert.rejects(pending);
+ let pid;for(let n=0;n<500;n++){pid=await readFile(join(root,'skill-ready'),'utf8').catch(()=>null);if(pid)break;await delay(20);}
+ assert.ok(pid,'native skill reached its blocking operation');controller.abort();await caught;
+ assert.throws(()=>process.kill(Number(pid),0),{code:'ESRCH'});
  const record=JSON.parse(await readFile(join(state,'skill-runs',id+'.json'),'utf8'));assert.equal(record.status,'cancelled');
  const orphanId=randomUUID(),request=join(root,'orphan-request.json');await writeFile(request,'{}');
  const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)',request],{windowsHide:true,detached:process.platform!=='win32',stdio:'ignore'});

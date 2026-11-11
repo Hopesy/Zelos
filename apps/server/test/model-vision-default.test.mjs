@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Config } from '../dist/config.js';
@@ -12,6 +12,8 @@ import { createModelRuntime } from '../dist/model-runtime.js';
 
 test('vision defaults, legacy migration and explicit opt-out survive restarts', { timeout: 30000 }, async () => {
   const dir=await mkdtemp(join(tmpdir(),'zelos-vision-default-'));
+  // Exercise legacy SQL migrations/account records in their original database layout.
+  await mkdir(join(dir,'state'));await writeFile(join(dir,'state','layout.json'),JSON.stringify({version:2,scope:'accounts'}));
   const previousVision=process.env.AGENT_VISION;
   Object.assign(process.env,{DATA_DIR:dir,DATABASE_URL:'',NODE_ENV:'test',AGENT_API_KEY:'vision-default-fixture',AGENT_MODEL:'fixture'});
   delete process.env.AGENT_VISION;

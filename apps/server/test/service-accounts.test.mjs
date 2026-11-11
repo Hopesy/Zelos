@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { mkdtemp,readFile,rm,stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,relative,resolve,isAbsolute } from 'node:path';
@@ -10,7 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { ClientFactory,JsonRpcTransportFactory } from '@a2a-js/sdk/client';
 import { SendMessageRequest,GetTaskRequest,TaskState } from '@a2a-js/sdk';
 
-const exec=promisify(execFile),cli=resolve('apps/server/dist/service-accounts-cli.js');
+const exec=promisify(execFile),cli=fileURLToPath(new URL('../dist/service-accounts-cli.js',import.meta.url));
 async function cleanup(root) {
   const inside=relative(resolve(tmpdir()),resolve(root));
   assert.ok(inside.startsWith('zelos-service-')&&!inside.startsWith('..')&&!isAbsolute(inside));

@@ -14,7 +14,7 @@ test('project scheduling with one worker: coordinator progress, permission waits
  const until=async check=>{for(let i=0;i<500;i++){await tasks.tick();const value=await check();if(value)return value;await delay(15);}throw Error('Scheduling timeout: '+JSON.stringify(await db.rows('SELECT title,status,error FROM tasks')));};
  const consume=async task=>{
   let manager=managers.get(task.id);if(!manager){manager=SessionManager.create(root,join(root,randomUUID()));manager.appendMessage({role:'user',content:task.prompt,timestamp:1});managers.set(task.id,manager);}
-  const queue=new AgentInputs(db,task.id,{sessionFile:manager.getSessionFile(),sessionManager:manager,isIdle:true,isStreaming:false,clearQueue(){},sendCustomMessage:async value=>{manager.appendCustomMessageEntry(value.customType,value.content,value.display,value.details);}});
+  const queue=new AgentInputs(db,task.id,{sessionFile:manager.getSessionFile(),sessionManager:manager,isIdle:true,isStreaming:false,_pendingNextTurnMessages:[],clearQueue(){},sendCustomMessage:async value=>{manager.appendCustomMessageEntry(value.customType,value.content,value.display,value.details);}});
   try{let input;while(input=await queue.next())await queue.deliver(input,false);}finally{queue.dispose();}
  };
  agent.run=async(task,signal)=>{

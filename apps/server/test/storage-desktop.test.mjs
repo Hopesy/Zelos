@@ -31,7 +31,8 @@ async function fixture(t,limits={accountMiB:8,workspaceMiB:4,taskMiB:2}){
   };
   const call=(extra={})=>({version:2,id:randomUUID(),taskId:randomUUID(),runId:randomUUID(),workspaceId,tool:'workspace_info',args:{},deadline:null,subtaskInputs:['source.pdf'],subtaskLayout:3,...extra});
   const ledger=async()=>openStorageLedger((await storageLocation(home)).directory);
-  const records=async()=>{const db=await ledger();try{return db.db.prepare('SELECT * FROM operations').all();}finally{db.close();}};
+  // Snapshot reservations carry a task scope; receipt writes carry the account scope.
+  const records=async()=>{const db=await ledger();try{return db.db.prepare('SELECT * FROM operations').all().filter(row=>JSON.parse(row.scope).taskId);}finally{db.close();}};
   return {base,home,project,ownerId,workspaceId,make,call,ledger,records};
 }
 const absent=async path=>assert.equal(await lstat(path).catch(error=>{if(error.code==='ENOENT')return null;throw error;}),null);
@@ -62,7 +63,8 @@ test('task quota rejects before copying any source bytes',async t=>{
 });
 
 test('two desktop devices charge one account and reject the second snapshot after a fresh scan',async t=>{
-  const f=await fixture(t,{accountMiB:1,taskMiB:2}),first=f.make('first'),second=f.make('second');
+  const f=await fixture(t,{accountMiB:3,taskMiB:2}),first=f.make('first'),second=f.make('second');
+  await Promise.all([first.executor.bindStorage(),second.executor.bindStorage()]);
   await writeFile(join(f.project,'source.pdf'),Buffer.alloc(600000,3));
   const initial=await first.executor.execute(f.call());assert.equal(initial.status,'completed',JSON.stringify(initial.error));
   const request=f.call(),reply=await second.executor.execute(request);
@@ -94,7 +96,7 @@ test('an executor directory bound to another account rejects receipt replay and 
 });
 
 for(const layout of [1,2])test(`legacy layout ${layout} measures only the managed runtime namespace plus private state`,async t=>{
-  const f=await fixture(t,{accountMiB:1,taskMiB:2}),{executor}=f.make();await writeFile(join(f.project,'source.pdf'),Buffer.alloc(600000,8));
+  const f=await fixture(t,{accountMiB:2,taskMiB:2}),{executor}=f.make();await writeFile(join(f.project,'source.pdf'),Buffer.alloc(600000,8));
   await writeFile(join(f.project,'unrelated-large-file'),Buffer.alloc(1500000));
   const request=f.call({subtaskLayout:layout}),reply=await executor.execute(request);assert.equal(reply.status,'completed',JSON.stringify(reply.error));
   const workspace=join(f.project,layout===1?'.zelos-tasks':'.zelos/runtime'),root=join(workspace,...(layout===1?[request.taskId]:['tasks',request.taskId]));

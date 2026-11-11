@@ -69,7 +69,8 @@ jobs:
           # Real Electron preview tests use the workspace web toolchain.
           node apps/desktop/node_modules/electron/install.js
           sudo apt-get update
-          sudo apt-get install -y xvfb poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl
+          sudo apt-get install -y xvfb openbox poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl libreoffice-writer libreoffice-impress
+          npm ci --prefix skills/digitize-drawing/runtime --ignore-scripts --no-audit --no-fund
       - name: Prepare production-compatible test ownership and Chromium sandbox
         if: matrix.target == 'server'
         run: |
@@ -77,6 +78,7 @@ jobs:
           test_user=$(id -nu 1000)
           sudo usermod -a -G "$(stat -c '%G' /var/run/docker.sock)" "$test_user"
           sudo chown -R 1000:1000 "$GITHUB_WORKSPACE"
+          sudo chown -R 1000:1000 "$RUNNER_TEMP/.Zelos-temp"
           sudo install -d -o 1000 -g 1000 "$ZELOS_HOME" "$ZELOS_TEST_USER_HOME"
           # Runner home ancestors can be private; grant this user traversal only.
           for directory in "$GITHUB_WORKSPACE" "$RUNNER_TEMP"; do
@@ -114,8 +116,8 @@ jobs:
             PATH="$PATH" HOME="$ZELOS_TEST_USER_HOME" CI=true \
             PI_OFFLINE="$PI_OFFLINE" ZELOS_HOME="$ZELOS_HOME" ZELOS_USER_DATA="$ZELOS_USER_DATA" \
             TEMP="$TEMP" TMP="$TMP" TMPDIR="$TMPDIR" ZELOS_TEST_TEMP="$ZELOS_TEST_TEMP" \
-            ZELOS_TERMINAL_PYTHON="$ZELOS_TERMINAL_PYTHON" CI_TEST_SHARD="$CI_TEST_SHARD" \
-            bash -c 'pnpm run build && xvfb-run -a node --test --test-reporter=tap --test-timeout=600000 --test-concurrency=1 --test-shard="$CI_TEST_SHARD" test/*.test.mjs'
+            ZELOS_TERMINAL_PYTHON="$ZELOS_TERMINAL_PYTHON" ZELOS_SKILL_PYTHON="$ZELOS_TERMINAL_PYTHON" ZELOS_TEST_OFFICE_ROOT=/usr/lib/libreoffice CI_TEST_SHARD="$CI_TEST_SHARD" \
+            bash -c 'pnpm run build && xvfb-run -a bash -c "openbox >/dev/null 2>&1 & exec node --test --test-reporter=tap --test-timeout=600000 --test-concurrency=1 --test-shard=$CI_TEST_SHARD test/*.test.mjs"'
         working-directory: apps/server
       - run: node --test tests/tooling/terminal-review.test.mjs
         if: matrix.target == 'web'

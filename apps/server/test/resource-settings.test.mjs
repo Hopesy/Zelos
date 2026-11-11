@@ -9,7 +9,6 @@ import { readWorkspaceResources, compileWorkspaceResources } from '../dist/works
 import { SkillPackagesService } from '../dist/skill-packages.js';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { workspacePath } from '../dist/workspace.js';
-import { builtinSkillNames } from '../dist/builtin-skills.js';
 
 const definition = (name, source = name) => `---\nname: ${name}\ndescription: ${source}\n---\nBODY_${source}`;
 async function fixture(t) {
@@ -21,7 +20,7 @@ async function fixture(t) {
   const snapshot = () => readWorkspaceResources(path => workspacePath(cwd, path), undefined, home, undefined, agents);
   const actual = async (rows = []) => {
     const value = compileWorkspaceResources(await snapshot(), 'desktop');
-    const packages = new SkillPackagesService({ rows: async () => rows }, { dataDir: base });
+    const packages = new SkillPackagesService({ rows: async sql => /enabled=false/.test(sql) ? [] : rows }, { dataDir: base });
     return { ...value, loaded: await packages.forTask('test', join(base, 'output'), randomUUID(), value.discoveredSkills) };
   };
   const native = async () => {
@@ -34,9 +33,9 @@ async function fixture(t) {
 const skills = values => values.map(({ name, description }) => ({ name, description }));
 const prompts = values => values.map(({ name, content }) => ({ name, content }));
 function configuredSkills(loaded) {
-  assert.deepEqual(loaded.bundles.filter(item => item.builtin).map(item => item.name).sort(), [...builtinSkillNames].sort());
-  for (const name of builtinSkillNames) assert.equal(loaded.skills.filter(item => item.name === name).length, 1);
-  return loaded.skills.filter(item => !builtinSkillNames.includes(item.name));
+  // Business plugins are selected explicitly; discovery alone adds no builtins.
+  assert.deepEqual(loaded.bundles.filter(item => item.builtin), []);
+  return loaded.skills;
 }
 
 test('configured sources retain Pi discovery with documented personal-before-project precedence', async t => {

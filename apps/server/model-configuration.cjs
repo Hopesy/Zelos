@@ -60,10 +60,11 @@ function read(home, { secret } = {}) {
     return { ...publicRecord, model: { ...record.model, apiKey: secrets.apiKey, headers: secrets.headers || {} } };
   } catch { throw Error('读取本机模型凭证失败，请恢复 models.json 与 runtime/models.key 的同一份备份，或重新 configure'); }
 }
-function write(home, value, { source = 'local', origin, ownerId, secret, expectedRevision } = {}) {
+function write(home, value, { source = 'local', origin, ownerId, secret, expectedRevision, allowDisabled = false } = {}) {
   initialize(home);
   const { apiKey, headers = {}, ...model } = value.model;
-  if (typeof apiKey !== 'string' || (!apiKey && !model.accountProvider) || typeof model.model !== 'string' || !model.model || typeof model.baseUrl !== 'string') throw Error('模型配置缺少模型、服务地址或凭证');
+  const disabled=allowDisabled&&model.model===''&&Array.isArray(model.modelIds)&&model.modelIds.length===0;
+  if (typeof apiKey !== 'string' || (!apiKey && !model.accountProvider) || typeof model.model !== 'string' || !model.model&&!disabled || typeof model.baseUrl !== 'string') throw Error('模型配置缺少模型、服务地址或凭证');
   fs.mkdirSync(join(home, 'state'), { recursive: true, mode: 0o700 });
   const unlock = configurationLock(home);
   try {
@@ -79,7 +80,7 @@ function write(home, value, { source = 'local', origin, ownerId, secret, expecte
 }
 function summary(home) {
   const value = read(home);
-  return { modelFile: join(home, 'models.json'), configured: Boolean(value),
+  return { modelFile: join(home, 'models.json'), configured: Boolean(value?.model?.model),
     ...(value ? { provider: value.model.provider, baseUrl: value.model.baseUrl, model: value.model.model, subtaskModel: value.subtaskModel, source: value.source } : {}) };
 }
 module.exports = { initialize, read, write, summary };

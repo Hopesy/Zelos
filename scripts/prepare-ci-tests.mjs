@@ -5,7 +5,8 @@ import {resolve,join} from 'node:path';
 // test processes so path identity checks see the same spelling as realpath.
 const name=process.argv[2];
 if(!name||!/^[a-z0-9-]+$/.test(name)||!process.env.GITHUB_ENV)throw Error('Expected CI job name and GITHUB_ENV');
-const root=resolve('.Zelos-temp','ci-'+name);
+// OS-style temporary data must also stay outside the checkout's Git boundary.
+const root=resolve(process.env.RUNNER_TEMP||'.','.Zelos-temp','ci-'+name);
 await mkdir(root,{recursive:true});
 const base=await realpath(root),values={TEMP:join(base,'tmp'),TMP:join(base,'tmp'),TMPDIR:join(base,'tmp'),ZELOS_TEST_TEMP:join(base,'fixtures'),ZELOS_HOME:join(base,'agent-home'),ZELOS_USER_DATA:join(base,'agent-home'),ZELOS_TEST_USER_HOME:join(base,'user-home')};
 // Match OS temp behavior: fixtures choose their own module format, rather than

@@ -27,6 +27,7 @@ test('model catalog discovery, persistence and actual per-turn model selection',
       assert.equal(defaults.options.thinkingLevel,'max');
       assert.equal(defaults.options.reasoning,true);
       await db.query('UPDATE models SET model_ids=NULL WHERE user_id=$1',[user.id]);
+      await app.get((await import('../dist/models.js')).ModelsService).publishConfiguration(user.id);
       assert.deepEqual((await api('GET','/models')).json().modelIds,['deepseek-v4.1-flash']);
       const saved=await save({modelIds:['deepseek-v4.1-flash',' gpt-5 ','gpt-5']});
       assert.deepEqual(saved.modelIds,['deepseek-v4.1-flash','gpt-5']);
@@ -123,6 +124,7 @@ test('model catalog discovery, persistence and actual per-turn model selection',
       const before=await save({modelIds:['deepseek-v4.1-flash','gpt-5'],headers:{'x-thinking-fixture':'retained'},options:{contextWindow:64000,maxOutputTokens:4096,vision:true,outputLimit:'auto',reasoning:true,thinkingLevel:'high'}});
       for (const retired of ['off','minimal']) {
         await db.query("UPDATE models SET options=options || $2::jsonb WHERE user_id=$1",[user.id,JSON.stringify({reasoning:retired!=='off',thinkingLevel:retired})]);
+        await app.get((await import('../dist/models.js')).ModelsService).publishConfiguration(user.id);
         const restored=(await api('GET','/models')).json();
         assert.equal(restored.options.thinkingLevel,'max');
         assert.equal(restored.options.reasoning,true);

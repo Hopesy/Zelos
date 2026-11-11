@@ -99,5 +99,5 @@ test('local preview validates arguments and cancels queued reads without persist
   const call=args=>({version:1,id:randomUUID(),taskId:randomUUID(),runId:'preview',workspaceId:grant.id,tool:'office_preview',args,deadline:Date.now()+20000});
   for(const args of [{path:'../escape.docx',hash:'a'.repeat(64),page:1},{path:'x.docx',hash:'invalid',page:1},{path:'x.docx',hash:'a'.repeat(64),page:201}])assert.equal((await executor.execute(call(args))).status,'failed');
   assert.deepEqual(await readdir(join(dir,'state','receipts')).catch(()=>[]),[]);
-  const request=call({path:'x.docx',hash:'a'.repeat(64),page:1});const preceding=executor.scheduler.run(false,()=>delay(40));const pending=executor.execute(request);executor.cancel(request.id);const result=await pending;await preceding;assert.equal(result.status,'failed');assert.equal(result.error.code,'TOOL_ERROR');
+  const request=call({path:'x.docx',hash:'a'.repeat(64),page:1});const preceding=executor.scheduler.run({workspace:grant.id,project:grant.id,task:'preceding',category:'io',readOnly:false,isolated:false},()=>delay(40));const pending=executor.execute(request);executor.cancel(request.id);const result=await pending;await preceding;assert.equal(result.status,'failed');assert.equal(result.error.code,'TOOL_ERROR');
 });

@@ -9,7 +9,6 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dialogueMessages } from './model-context.mjs';
-import { builtinSkillNames } from '../dist/builtin-skills.js';
 import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import { storage } from '../dist/storage.js';
 
@@ -199,8 +198,7 @@ test('resource refresh waits for responses, preserves queues, reloads actual res
       await rm(autoRoot, { recursive: true });
       await writeFile(join(root, '.pi', 'settings.json'), JSON.stringify({ skills: ['!*'], prompts: ['../.zelos-resources/prompts'] })); await refresh(task.id);
       const next = await refreshed(task.id); assert.equal(next.operation.changed, true);
-      assert.deepEqual(next.resources.skills.map(item => item.name).sort(), [...builtinSkillNames].sort());
-      assert.ok(next.resources.skills.every(item => item.source === 'builtin' && item.native === true));
+      assert.deepEqual(next.resources.skills, []);
       await follow(task.id, 'check removed skill');
       assert.doesNotMatch(JSON.stringify(requests.at(-1).messages.filter(message => ['system', 'developer'].includes(message.role))), /refresh-skill/);
       skill = await install('RESTORED');

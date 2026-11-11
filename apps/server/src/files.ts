@@ -118,7 +118,7 @@ export class FilesService {
       if (kind === 'workspace' && existing?.task_id === task.id && existing.kind === 'artifact') kind = 'artifact';
       const version = Number((await tx.query("SELECT COALESCE(MAX(version),0)+1 AS n FROM files WHERE artifact_key=$1", [key])).rows[0].n);
       const saved=(await tx.query(`INSERT INTO files(id,owner_id,project_id,task_id,name,path,size,kind,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id,search_status) VALUES($1,$2,$3,$4,$5,'',$6,$7,$8,$9,$10,$11,$12,$13,'unsupported') RETURNING ${fileColumns}`, [randomUUID(), task.owner_id, task.project_id || null, task.id, parsed.name, parsed.size, kind, parsed.path, key, version, parsed.hash, target.device_id, task.workspace_id])).rows[0];
-      await retainTaskFiles(tx,task.id,[saved.id],'output');return saved;
+      if(task.id)await retainTaskFiles(tx,task.id,[saved.id],'output');return saved;
     });
   }
   async verify(file: any) {
