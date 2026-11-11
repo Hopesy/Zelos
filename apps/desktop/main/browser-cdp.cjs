@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { capturePage } = require('./capture-image.cjs');
 
 // Electron owns transport and page lifetime. These operations only adapt CDP
 // to the host's observation contract; Pi owns tool invocation and retry policy.
@@ -171,17 +172,10 @@ class BrowserCdp {
     } finally { this.invalidate(); }
   }
   async screenshot(signal) {
-    signal?.throwIfAborted();
     // capturePage owns Electron's capturer count, including a view moved back
     // to a hidden window. CDP capture alone can wait indefinitely on Windows.
-    let timer,abort;
-    try{
-      const image=await Promise.race([this.contents.capturePage(undefined,{stayHidden:true,stayAwake:true}),new Promise((_,reject)=>{
-        abort=()=>reject(Error('网页截图已取消或超时'));timer=setTimeout(abort,this.timeout);signal?.addEventListener('abort',abort,{once:true});
-      })]);
-      signal?.throwIfAborted();if(image.isEmpty())throw Error('网页截图为空，请重新观察页面');
-      return {image:image.toJPEG(70).toString('base64'),mimeType:'image/jpeg'};
-    }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+    const image = await capturePage(this.contents, {signal, timeoutMs: this.timeout});
+    return {image:image.toJPEG(70).toString('base64'),mimeType:'image/jpeg'};
   }
   dispose() {
     this.contents.debugger.off('message', this.listener);

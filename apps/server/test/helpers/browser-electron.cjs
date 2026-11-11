@@ -4,6 +4,7 @@ const desktopRoot=process.env.ZELOS_BROWSER_DESKTOP_ROOT||resolve(__dirname,'../
 const {BrowserHost}=require(resolve(desktopRoot,'main/browser-host.cjs'));
 const {createExecution}=require(resolve(desktopRoot,'runtime/execution.cjs'));
 const {createBrowserBridge}=require(resolve(desktopRoot,'main/browser-bridge.cjs'));
+const {captureWindow}=require(resolve(desktopRoot,'main/capture-image.cjs'));
 app.setPath('userData',process.argv[2]);
 app.on('window-all-closed',()=>{});
 let win,execution,bridge;const calls=new Map();
@@ -46,15 +47,14 @@ process.on('message',async message=>{
     else if(message.type==='ui'){await win.loadURL(args.url);win.showInactive();result={};}
     else if(message.type==='ui-evaluate')result=await win.webContents.executeJavaScript(args.expression);
     else if(message.type==='ui-shot'){
-      win.showInactive();await new Promise(resolve=>setTimeout(resolve,300));
-      const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:1800,height:1400}});
-      const source=sources.find(source=>source.id===win.getMediaSourceId());
-      if(!source||source.thumbnail.isEmpty())throw Error('Native window capture unavailable');
-      result={image:source.thumbnail.toPNG().toString('base64')};
+      win.showInactive();
+      const image=await captureWindow(win,desktopCapturer,{signal:controller.signal});
+      result={image:image.toPNG().toString('base64')};
     }
     else throw Error('Unknown fixture operation');
     process.send?.({id:message.id,result});
-  }catch(error){process.send?.({id:message.id,error:`${message.type}/${message.args?.action||''}: ${error.message}`,code:error.code});}
+  }catch(error){process.send?.({id:message.id,error:`${message.type}/${message.args?.action||''}: ${error.message}`,code:error.code,
+    captureDiagnostics:message.type==='ui-shot'?{electron:process.versions.electron,gpu:app.getGPUFeatureStatus(),windowVisible:!win.isDestroyed()&&win.isVisible()}:undefined});}
   finally{calls.delete(message.id);}
 });
 process.on('disconnect',()=>{void host?.dispose().finally(()=>app.quit());});

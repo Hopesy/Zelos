@@ -15,7 +15,7 @@ export async function browserElectron(profile){
     const id=randomUUID();let settled=false;
     const abort=()=>{if(child.connected)child.send({type:'cancel',id});};
     const timer=setTimeout(()=>{abort();finish({error:'Fixture deadline exceeded: '+stderr.slice(-2000)});},65000);
-    const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);pending.delete(id);value.error?reject(Object.assign(Error(value.error),{code:value.code})):resolve(value.result);};
+    const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);pending.delete(id);value.error?reject(Object.assign(Error(value.error+(value.captureDiagnostics?'\nCapture: '+JSON.stringify(value.captureDiagnostics)+'\nElectron: '+stderr.slice(-2000):'')),{code:value.code})):resolve(value.result);};
     pending.set(id,finish);signal?.addEventListener('abort',abort,{once:true});child.send({type,id,scope,args});if(signal?.aborted)abort();
   }),stop:async()=>{if(child.connected)child.send({type:'stop'});const timer=setTimeout(()=>child.kill(),10000);try{await exited;}finally{clearTimeout(timer);}}};
 }

@@ -11,7 +11,8 @@ app.whenReady().then(() => {
     if (message.type !== 'render') return;
     const controller = new AbortController(); controllers.set(message.id, controller);
     try { process.send?.({ id: message.id, result: await render(message.request, controller.signal) }); }
-    catch (error) { process.send?.({ id: message.id, error: error.message }); }
+    catch (error) { process.send?.({ id: message.id, error: error.message, code: error.code,
+      captureDiagnostics: typeof error.code==='string' && error.code.startsWith('CAPTURE_') ? {electron: process.versions.electron, gpu: app.getGPUFeatureStatus()} : undefined }); }
     finally { controllers.delete(message.id); }
   });
   process.send?.({ type: 'ready' });

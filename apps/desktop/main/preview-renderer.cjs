@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { capturePage } = require('./capture-image.cjs');
 
 // Product renderer, isolated from the signed-in app window and its cookies.
 function createPreviewRenderer({ BrowserWindow, session }) {
@@ -56,7 +57,7 @@ function createPreviewRenderer({ BrowserWindow, session }) {
           })()` }]);
           if (result.missing) record(viewport.name + ' 有 ' + result.missing + ' 张图片未加载');
           signal.throwIfAborted();
-          const png = (await wc.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG();
+          const png = (await capturePage(wc, {signal})).toPNG();
           if (png.length > 8 * 1024 * 1024) throw Error('网页截图超过 8 MiB');
           pages.push({ ...viewport, title: result.title, overflow: result.overflow, base64: png.toString('base64') });
           close();

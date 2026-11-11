@@ -75,7 +75,7 @@ jobs:
           # Real Electron preview tests use the workspace web toolchain.
           node apps/desktop/node_modules/electron/install.js
           sudo apt-get update
-          sudo apt-get install -y xvfb openbox poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl libreoffice-writer libreoffice-calc libreoffice-impress
+          sudo apt-get install -y xvfb openbox x11-utils poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl libreoffice-writer libreoffice-calc libreoffice-impress
           node skills/digitize-drawing/runtime/setup.mjs
       - name: Prepare production-compatible test ownership and Chromium sandbox
         if: matrix.target == 'server'
@@ -135,7 +135,7 @@ jobs:
             PI_OFFLINE="$PI_OFFLINE" ZELOS_HOME="$ZELOS_HOME" ZELOS_USER_DATA="$ZELOS_USER_DATA" \
             TEMP="$TEMP" TMP="$TMP" TMPDIR="$TMPDIR" ZELOS_TEST_TEMP="$ZELOS_TEST_TEMP" \
             ZELOS_TERMINAL_PYTHON="$ZELOS_TERMINAL_PYTHON" ZELOS_SKILL_PYTHON="$ZELOS_TERMINAL_PYTHON" ZELOS_TEST_OFFICE_ROOT=/usr/lib/libreoffice CI_TEST_SHARD="$CI_TEST_SHARD" \
-            bash -c 'pnpm run build && xvfb-run -a bash -c "openbox >/dev/null 2>&1 & exec node --test --test-reporter=tap --test-timeout=600000 --test-concurrency=1 --test-shard=$CI_TEST_SHARD test/*.test.mjs"'
+            bash -c 'pnpm run build && bash ../../scripts/run-ci-graphics.sh node --test --test-reporter=tap --test-timeout=600000 --test-concurrency=1 --test-shard=$CI_TEST_SHARD test/*.test.mjs'
         working-directory: apps/server
       - name: Report remaining regression disk space
         if: always() && matrix.target == 'server'

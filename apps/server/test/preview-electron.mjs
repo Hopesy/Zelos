@@ -22,7 +22,7 @@ export async function electronRenderer(profile) {
   return {
     render: (request, signal) => new Promise((resolve, reject) => {
       const id = randomUUID(), abort = () => child.connected && child.send({ type: 'cancel', id });
-      pending.set(id, value => { pending.delete(id); signal.removeEventListener('abort', abort); value.error ? reject(Error(value.error)) : resolve(value.result); });
+      pending.set(id, value => { pending.delete(id); signal.removeEventListener('abort', abort); value.error ? reject(Object.assign(Error(value.error+(value.captureDiagnostics?'\nCapture: '+JSON.stringify(value.captureDiagnostics)+'\nElectron: '+stderr.slice(-2000):'')),{code:value.code})) : resolve(value.result); });
       signal.addEventListener('abort', abort, { once: true });
       child.send({ type: 'render', id, request }); if (signal.aborted) abort();
     }),

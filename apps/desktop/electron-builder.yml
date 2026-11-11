@@ -16,6 +16,7 @@ files:
   - apps/desktop/runtime/execution.cjs
   - apps/desktop/runtime/shared-session.cjs
   - apps/desktop/main/preview-renderer.cjs
+  - apps/desktop/main/capture-image.cjs
   - apps/desktop/main/browser-host.cjs
   - apps/desktop/main/browser-cdp.cjs
   - apps/desktop/main/browser-bridge.cjs

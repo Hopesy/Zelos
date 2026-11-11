@@ -45,6 +45,10 @@
 
 Windows 上验证发现：隐藏页面重新挂载后，CDP 截图等待合成帧可能超时。截图采用 Electron 公开 `webContents.capturePage(undefined, {stayHidden:true,stayAwake:true})` 能力维护捕获生命周期，观察与交互仍走 CDP。这项差异有真实 Electron 回归。
 
+2026-11-11补齐捕获就绪等待：网页与预览共用`capture-image.cjs`，对空图像、`UnknownVizError`、`VizSentEmptyBitmap`和`Current display surface not available for capture`最多捕获5次，间隔100/200/300/400ms并请求重绘。错误名称依据[固定Electron 44.4.5的CopyFromSurface实现](https://github.com/electron/electron/blob/v44.4.5/shell/browser/api/electron_api_web_contents.cc#L611)。每次只重新读取图像，页面导航和业务动作各执行一次；其他错误直接上报。默认总截止5秒，CDP截图沿调用方原30秒截止，预览仍受整体45秒限制。取消、窗口销毁或截止后停止后续尝试，最终错误保留原因和次数。
+
+原生窗口验收按目标`getMediaSourceId()`等待对应来源及有效缩略图，保留整窗和子视图内容。Linux图形入口通过Xvfb提供1920×1080×24显示，Openbox报告窗口管理器就绪后再执行测试；失败日志包含显示状态、捕获错误及Electron/GPU信息。`Graphics checks`提供手动短测，覆盖故障注入、真实隐藏页/双视口/子视图窗口及原浏览器Agent和预览链路；完整业务CI沿相同显示入口执行。
+
 ## 验证
 
 标准入口：根目录 `pnpm run test:browser`。后端使用本机 Node、独立 SQLite 数据目录及本地模型协议夹具，页面由真实 Electron Chromium 加载。夹具仅替换测试模型响应及无资源待恢复的容器 bootstrap 钩子。

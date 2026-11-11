@@ -51,5 +51,6 @@ test('desktop CI builds the imported service before tests and server shards rece
  const steps=workflow.jobs.desktop.steps,build=steps.findIndex(s=>s.run==='pnpm run build'),testStep=steps.findIndex(s=>s.run==='pnpm run test:desktop');assert.ok(build>=0&&testStep>build);
  assert.ok(steps.some(s=>s.run?.includes('prepare-ci-tests.mjs')));
  const server=workflow.jobs.business.steps.find(s=>s.name?.startsWith('Run all server tests'));assert.match(server.run,/ZELOS_TEST_TEMP="\$ZELOS_TEST_TEMP"/);
+ assert.match(server.run,/run-ci-graphics\.sh node --test/);
  assert.equal(workflow.concurrency['cancel-in-progress'],true);
 });
