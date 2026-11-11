@@ -17,7 +17,14 @@ const database = sqlite ? new (await import('./sqlite-database.mjs')).SqliteData
   : new (await importBuiltinDependency('legacy-storage','@electric-sql/pglite',{cache:capabilityCache(root)})).PGlite(storage.servicePath(root, 'postgres'));
 await database.waitReady;
 const digest = createHash('sha256').update(root).digest('hex').slice(0, 24);
-const address = process.platform === 'win32' ? '\\\\.\\pipe\\zelos-db-' + digest : join(state, 'database.sock');
+const socketPath = join(state, 'database.sock');
+// Linux sockaddr_un has a bounded byte path. Long AgentHome paths use a
+// random abstract endpoint; the private 0600 record and token still authorize
+// every client before any scope or SQL access. The kernel reclaims it on exit.
+const abstract = process.platform === 'linux' && Buffer.byteLength(socketPath) > 100;
+const address = process.platform === 'win32' ? '\\\\.\\pipe\\zelos-db-' + digest
+  : abstract ? '\0zelos-db-' + randomBytes(24).toString('hex') : socketPath;
+const filesystemSocket = process.platform !== 'win32' && !abstract;
 const token = randomBytes(32).toString('hex'), scopes = new Map(), connections = new Set();
 let closing = false, idle;
 const record = join(state, 'database-broker.json');
@@ -93,11 +100,11 @@ async function shutdown() {
   try{if(sqlite){const {cleanupStorageLocked}=await import('./storage-cleanup.mjs');await cleanupStorageLocked(root,{automatic:true});}}
   catch(error){process.stderr.write('Storage cleanup: '+error.message+'\n');}
   await rm(record, { force: true }); await release();
-  if (process.platform !== 'win32') await rm(address, { force: true });
+  if (filesystemSocket) await rm(address, { force: true });
 }
-if (process.platform !== 'win32') await rm(address, { force: true });
+if (filesystemSocket) await rm(address, { force: true });
 await new Promise((resolve, reject) => { server.once('error', reject); server.listen(address, resolve); });
-if (process.platform !== 'win32') await chmod(address, 0o600);
+if (filesystemSocket) await chmod(address, 0o600);
 const temporary = record + '.' + process.pid + '.tmp';
 await writeFile(temporary, JSON.stringify({ protocol: 1, address, token, pid: process.pid }), { flag: 'wx', mode: 0o600 });
 await rename(temporary, record);

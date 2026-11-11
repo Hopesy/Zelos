@@ -1,4 +1,5 @@
 import test from 'node:test';
+import storage from '../storage-layout.cjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {mkdtemp,mkdir,writeFile,readFile,rm} from 'node:fs/promises';
@@ -46,7 +47,7 @@ test('delegation selects independent supplier credentials for same-id models and
   const api=async(method,path,payload)=>{const result=await http.inject({method,url:'/api'+path,payload,headers:cookie?{cookie}:{}});assert.ok(result.statusCode<400,result.body);return result;};
   const registered=await api('POST','/auth/register',{email:'subtask-models@test.example',password:randomUUID(),name:'Models'});cookie=registered.headers['set-cookie'].split(';')[0];const owner=registered.json().id;
   await app.get(ModelAccounts).credentials(owner).modify('anthropic',()=>({type:'oauth',access:'worker-private',refresh:'worker-refresh',expires:Date.now()+3600000}));
-  const workspace=(await api('POST','/workspaces',{name:'Independent models'})).json(),root=join(process.env.DATA_DIR,'workspaces',owner,workspace.id);
+  const workspace=(await api('POST','/workspaces',{name:'Independent models'})).json(),root=storage.workspace(process.env.DATA_DIR,owner,workspace.id);
   await mkdir(join(root,'.zelos/agents'),{recursive:true});
   const role='---\nname: worker\ndescription: Worker with separate supplier\nprovider: anthropic\nmodel: account-fixture\n---\nComplete the assigned work.';
   await writeFile(join(root,'.zelos/agents/worker.md'),role);

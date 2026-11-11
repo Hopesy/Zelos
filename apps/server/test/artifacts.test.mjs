@@ -57,7 +57,8 @@ test('artifact paths, immutable versions, authenticated workspace access and rev
       assert.equal((await req(`/files/${first.id}/shares`, cookie, 'POST', { days: 7, publish: true })).status, 400);
     });
     await t.test('workspace tree and snapshots are authenticated, bounded, read-only to files and reject traversal', async () => {
-      const root = join(dir, 'workspaces', owner.data.id, taskId);
+      const {taskWorkspaceRoot}=await import('../dist/workspace-catalog.js');
+      const root = taskWorkspaceRoot(dir,{id:taskId,owner_id:owner.data.id});
       await mkdir(join(root, 'src'), { recursive: true }); await writeFile(join(root, 'src', 'MainWindow.xaml'), '<Window Title="Zelos"/>');
       const tree = await req(`/tasks/${taskId}/workspace-files`, cookie); assert.equal(tree.status, 200); assert.ok(tree.data.entries.some(e => e.path === 'src/MainWindow.xaml'));
       assert.equal((await req(`/tasks/${taskId}/workspace-files`, otherCookie)).status, 404);

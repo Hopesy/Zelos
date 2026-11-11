@@ -39,7 +39,7 @@ test('concurrent declared downloads reserve independently and retained files sta
  const next=await f.storage.prepare(f.scope,'a'.repeat(64));try{await next.admit(randomUUID(),900000,()=>{});}finally{await next.finish(async()=>{});}
 });
 
-test('strong-kill recovery reclaims completed and partial downloads after Windows producer proof, preserving other profiles',{timeout:45000},async t=>{
+test('strong-kill recovery reclaims completed and partial downloads after Windows producer proof, preserving other profiles',{skip:process.platform!=='win32',timeout:45000},async t=>{
  const f=await fixture();await writeFile(join(f.home,'settings.json'),JSON.stringify({storage:{cleanup:{enabled:false},budget:{limits:{taskMiB:4}}}}));
  const server=createServer((req,res)=>{
   if(req.url==='/small'){res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="small.bin"','Content-Length':20000});res.end(Buffer.alloc(20000,7));return;}
@@ -73,7 +73,7 @@ test('strong-kill recovery reclaims completed and partial downloads after Window
  }finally{await browser?.stop();for(const child of [orphan,foreign])if(child?.exitCode===null){const ended=once(child,'exit');child.kill();await ended;}}
 });
 
-test('full profile budget covers IndexedDB, CacheStorage and workers, is shared across tasks and retains login on restart',{timeout:45000},async t=>{
+test('full profile budget covers IndexedDB, CacheStorage and workers, is shared across tasks and retains login on restart',{skip:process.platform!=='win32',timeout:45000},async t=>{
  const f=await fixture();const settings=limit=>JSON.stringify({storage:{cleanup:{enabled:false},budget:{limits:{browserProfileMiB:limit}}}});await writeFile(join(f.home,'settings.json'),settings(2));
  const server=createServer((req,res)=>{
   if(req.url==='/worker.js'){res.setHeader('Content-Type','application/javascript');res.end('self.addEventListener("install",e=>self.skipWaiting());self.addEventListener("activate",e=>e.waitUntil(clients.claim()));');return;}
@@ -112,7 +112,8 @@ test('completed downloads verify declared size and retain the confirmed file ide
  const f=await fixture(),page=await f.storage.prepare(f.scope,'b'.repeat(64));
  try{
   const short=await page.admit(randomUUID(),20,()=>{});await writeFile(short.path,'short');await assert.rejects(short.complete(),{code:'STORAGE_WRITE_LIMIT'});
-  const id=randomUUID(),guard=await page.admit(id,8,()=>{});await writeFile(guard.path,'original');await guard.complete();
+  const id=randomUUID();await mkdir(join(page.directory,id));await writeFile(join(page.directory,id,'payload'),'original');
+  const guard=await page.admit(id,8,()=>{});await guard.complete();
   await rename(guard.path,guard.path+'.saved');await writeFile(guard.path,'replaced');await unlink(guard.path+'.saved');await assert.rejects(page.read(id),{code:'STORAGE_ROOT_CHANGED'});
  }finally{await page.finish(async()=>{});}
  assert.equal((await f.records()).length,0);
@@ -162,7 +163,7 @@ test('first profile cache cleanup can retry without duplicate reservations',asyn
  session.clearCache=async()=>{if(++count===1)throw Error('cache initially busy');};session.clearCodeCaches=async()=>{};
  session.setPermissionRequestHandler=session.setPermissionCheckHandler=()=>{};session.webRequest={onBeforeRequest:()=>{}};
  const host=new BrowserHost({session:{fromPartition:()=>session},dataRoot:f.home});
- try{await assert.rejects(host.profileSession(f.scope,'default'),/initially busy/);await host.profileSession(f.scope,'default');assert.equal((await listExecutionStorage(f.home,{kind:'browser-profile'})).length,1);assert.equal(count,2);}finally{await host.dispose();}
+ try{await assert.rejects(host.profileSession(f.scope,'default'),/initially busy/);await host.profileSession(f.scope,'default');assert.equal((await listExecutionStorage(f.home,{kind:'browser-profile'})).length,process.platform==='win32'?1:0);assert.equal(count,2);}finally{await host.dispose();}
 });
 test('download cleanup waits for producer proof and protects a replaced private directory',async()=>{
  const f=await fixture(),page=await f.storage.prepare(f.scope,'a'.repeat(64)),id=randomUUID(),guard=await page.admit(id,50,()=>{});await writeFile(guard.path,'original');

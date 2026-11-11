@@ -1,5 +1,5 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, relative } from 'node:path';
 import { packageContainer } from './package-container.mjs';
 import { pruneContainer } from './prune-container.mjs';
 import { runtimeWorkerSources } from './verify-pi-runtime.mjs';
@@ -15,7 +15,7 @@ for (const name of ['runner', 'command', 'preview-fetch', 'file-tools', 'browser
   await cp(`packages/execution-runtime/${name}.mjs`, join(target, 'opt/zelos', name + '.mjs'));
 for (const source of await runtimeWorkerSources()) {
   // Workers keep source-relative imports, including the audited pi/ adapters.
-  const destination = join(target, 'opt/zelos', source.slice('apps/server/src/'.length));
+  const destination = join(target, 'opt/zelos', relative(resolve('apps/server/src'),resolve(source)));
   await mkdir(dirname(destination), { recursive: true });
   await cp(source, destination);
 }

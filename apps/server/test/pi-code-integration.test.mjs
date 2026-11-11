@@ -1,4 +1,5 @@
 import test from 'node:test';
+import storage from '../storage-layout.cjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
@@ -35,8 +36,9 @@ test('real Pi task uses account-scoped prompt/agent hooks and settles an async c
  t.after(async()=>{try{for(const task of await db.rows('SELECT * FROM tasks'))await app.get(WorkspacesService).stopTask(task);}finally{await app.close();remote.closeAllConnections();await new Promise(done=>remote.close(done));const rel=relative(resolve(tmpdir()),resolve(directory));assert.ok(rel.startsWith('zelos-pi-code-integration-')&&!isAbsolute(rel));await rm(directory,{recursive:true,force:true,maxRetries:5});}});
  const api=async(method,path,payload)=>{const result=await http.inject({method,url:'/api'+path,payload,headers:cookie?{cookie}:{}});assert.ok(result.statusCode<400,result.body);return result;};
  const owner=await api('POST','/auth/register',{email:'hooks@test.example',password:randomUUID(),name:'Hooks'});cookie=owner.headers['set-cookie'].split(';')[0];
- await db.query("UPDATE users SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{documentConnectors}','1'::jsonb) WHERE id=$1",[owner.json().id]);
- const workspace=(await api('POST','/workspaces',{name:'Hook fixture'})).json();const root=join(directory,'workspaces',owner.json().id,workspace.id);await mkdir(join(root,'.claude'),{recursive:true});
+ const {McpService}=await import('../dist/mcp.js');await app.get(McpService).list(owner.json().id);
+ await db.query('UPDATE mcp_servers SET enabled=false WHERE owner_id=$1',[owner.json().id]);
+ const workspace=(await api('POST','/workspaces',{name:'Hook fixture'})).json();const root=storage.workspace(directory,owner.json().id,workspace.id);await mkdir(join(root,'.claude'),{recursive:true});
  await writeFile(join(root,'.claude/settings.json'),JSON.stringify({hooks:{
   SessionStart:[{hooks:[{type:'prompt',prompt:'Confirm the fixture may start.'}]}],
   PreToolUse:[{matcher:'Write',hooks:[{type:'prompt',prompt:'Check $ARGUMENTS'}]}],

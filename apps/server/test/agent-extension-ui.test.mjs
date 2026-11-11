@@ -55,7 +55,7 @@ test('native extension prompts persist, resume, expire and bind to the current r
     const other = await api('POST', '/auth/register', { email: 'extension-other@test.example', name: 'Other', password: randomUUID() });
     // This fixture specifically exercises an empty MCP catalog. Default PDF/CAD
     // connectors have their own integration tests.
-    await db.query("UPDATE users SET settings=jsonb_set(COALESCE(settings,'{}'::jsonb),'{documentConnectors}','1'::jsonb) WHERE id=$1",[owner.data.id]);
+    const {McpService}=await import('../dist/mcp.js');await app.get(McpService).list(owner.data.id);
     await db.query('UPDATE mcp_servers SET enabled=false WHERE owner_id=$1',[owner.data.id]);
     const start = async (callback, prompt = '检查插件交互') => {
       handler = callback; requests = [];

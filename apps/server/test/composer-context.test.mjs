@@ -1,4 +1,5 @@
 import test from 'node:test';
+import storage from '../storage-layout.cjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, readdir } from 'node:fs/promises';
 import { join, relative, resolve, isAbsolute } from 'node:path';
@@ -67,7 +68,7 @@ test('cloud and local context files use existing durable message attachments and
   try {
     const owner = await api('POST', '/auth/register', { email: 'composer@test.example', name: 'Composer', password: 'Composer-test-2026' }, 201); cookie = owner.cookie;
     const other = await api('POST', '/auth/register', { email: 'other-composer@test.example', name: 'Other', password: 'Composer-test-2026' }, 201, '');
-    const workspace = (await api('POST', '/workspaces', { name: '输入区测试' }, 201)).data, root = join(process.env.DATA_DIR, 'workspaces', owner.data.id, workspace.id);
+    const workspace = (await api('POST', '/workspaces', { name: '输入区测试' }, 201)).data, root = storage.workspace(process.env.DATA_DIR, owner.data.id, workspace.id);
     await mkdir(join(root, 'docs'), { recursive: true }); await writeFile(join(root, 'docs', '说明 文档.txt'), 'CLOUD_SELECTED_VERSION');
     await mkdir(join(root, '.pi', 'prompts'), { recursive: true }); await writeFile(join(root, '.pi', 'prompts', 'review.md'), '---\ndescription: 检查指定文件\nargument-hint: <文件>\n---\nReview $1');
     await api('POST', '/skill-packages', { name: 'composer-skill', files: [{ path: 'SKILL.md', data: Buffer.from('---\nname: composer-skill\ndescription: 检查上下文技能\n---\nRead the selected context.').toString('base64') }] }, 201);

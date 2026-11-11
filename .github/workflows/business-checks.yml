@@ -28,6 +28,8 @@ jobs:
       - name: Build desktop service and web prerequisites
         run: pnpm run build
       - run: pnpm run test:desktop
+      - name: Verify Windows process ownership and browser storage
+        run: node --test --test-concurrency=1 apps/server/test/native-process-owner.test.mjs apps/server/test/browser-download-storage.test.mjs apps/server/test/plugin-storage.test.mjs
   business:
     strategy:
       fail-fast: false

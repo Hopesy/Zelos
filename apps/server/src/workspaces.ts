@@ -271,6 +271,7 @@ export class WorkspacesService {
     signal?.throwIfAborted();
     const timeoutMs = executionTimeoutMs(config.timeoutSeconds);
     const state = await this.ensure(task,signal,update);
+    signal?.throwIfAborted();
     signal=signal?AbortSignal.any([signal,state.storage.signal]):state.storage.signal;
     signal?.throwIfAborted();
     if (state.busy)

@@ -18,6 +18,25 @@ import {Database} from '../dist/database.js';
 const json=async(path,value)=>{await mkdir(join(path,'..'),{recursive:true});await writeFile(path,JSON.stringify(value));};
 const makeHome=async(t,version=3)=>{const parent=await mkdtemp(join(tmpdir(),'zelos-sqlite-')),root=join(parent,'home');await json(join(root,'state/layout.json'),{version,scope:'local'});t.after(()=>rm(parent,{recursive:true,force:true,maxRetries:20,retryDelay:200}));return root;};
 
+test('SQLite broker opens long Unicode home paths and authenticates its endpoint',{timeout:15000},async t=>{
+  const parent=await makeHome(t),root=join(parent,'中文数据库路径'.repeat(7));await json(join(root,'state/layout.json'),{version:3,scope:'local'});
+  assert.ok(Buffer.byteLength(join(root,'state/database.sock'))>108);
+  let db=await localDatabase(root);
+  try{
+    const recordPath=join(root,'state/database-broker.json'),record=JSON.parse(await readFile(recordPath,'utf8'));
+    if(process.platform==='linux'){assert.equal(record.address[0],'\0');assert.equal((await stat(recordPath)).mode&0o777,0o600);}
+    const {createConnection}=await import('node:net'),{send,receive}=await import('../dist/local-database-wire.mjs');
+    const socket=createConnection(record.address);
+    try{
+      const denied=new Promise((resolve,reject)=>{socket.once('error',reject);receive(socket,resolve);});
+      socket.once('connect',()=>send(socket,{id:1,token:'wrong',scope:'public'}));
+      assert.match((await denied).error.message,/验证失败/);
+    }finally{socket.destroy();}
+    await db.query("INSERT INTO users(id,email,name,password_hash) VALUES('long-home','long@test','Long','hash')");
+    await db.close();db=await localDatabase(root);assert.equal((await db.query('SELECT name FROM users WHERE id=$1',['long-home'])).rows[0].name,'Long');
+  }finally{await db.close();}
+});
+
 test('large JSON catalogs revoke availability in bounded time and LIKE remains case-sensitive',async()=>{
   const db=new SqliteDatabase(':memory:');await db.exec('CREATE SCHEMA IF NOT EXISTS public');
   try{

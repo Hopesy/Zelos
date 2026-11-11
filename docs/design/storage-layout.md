@@ -2,6 +2,8 @@
 
 桌面端、CLI 和后端共用 `storage-layout.cjs` 定义的目录合同。默认本机根目录是 `~/.zelos`；`ZELOS_HOME` 选择其他本机配置目录。容器使用 `DATA_DIR=/app/data`，持久化到数据卷。`state/layout.json` 记录布局版本和账号模式。
 
+Linux数据库broker在socket路径超过100字节时使用随机abstract Unix端点，避免长路径或中文路径超出系统地址长度。连接信息仍保存于0600的`state/database-broker.json`，所有客户端在SQL/范围访问前验证随机token；进程退出由内核回收端点。短路径继续使用0600文件socket，Windows沿原命名管道。
+
 ## 控制空间与满盘恢复
 
 2026-11-10：宿主控制层复用固定 Pi 1.4.0 / pi-code 1.5.2 的执行流程；数据库、协调账本和执行回执通过 `storage-emergency.mjs` 处理空间耗尽。三个位置分别为 `state/state.sqlite.emergency-reserve`、协调目录的 `control.sqlite.emergency-reserve`、执行器目录的 `receipts.emergency-reserve`。每个文件总长 1 MiB，其中 4 KiB 为固定身份头；逐块实际写入并同步，多个进程通过既有 proper-lockfile 复用同一路径。

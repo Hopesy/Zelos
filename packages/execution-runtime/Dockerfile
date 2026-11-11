@@ -81,6 +81,8 @@ COPY apps/server/src/storage-scope.mjs ./storage-scope.mjs
 COPY apps/server/src/storage-history.mjs ./storage-history.mjs
 COPY apps/server/src/storage-retention.mjs ./storage-retention.mjs
 COPY apps/server/src/storage-maintenance-coordination.mjs ./storage-maintenance-coordination.mjs
+COPY apps/server/storage-layout.cjs /opt/storage-layout.cjs
+COPY apps/server/runtime-home.cjs /opt/runtime-home.cjs
 USER 1000:1000
 WORKDIR /work
 ENTRYPOINT ["node","/opt/zelos/runner.mjs"]

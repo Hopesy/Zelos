@@ -136,7 +136,9 @@ export class BrowserStorage {
     const entry={directory,
       async admit(id,total,cancel){
         if(ending||downloads.has(id)||!/^[a-f0-9-]{36}$/.test(id))throw changed();
-        await verify();const target=join(directory,id);await mkdir(target);const targetIdentity=await identity(target);
+        // Chromium may create its save directory before the paused callback's
+        // asynchronous admission resumes. Validate that directory either way.
+        await verify();const target=join(directory,id);await mkdir(target,{recursive:true});const targetIdentity=await identity(target);
         const item={target,reservation:null,done:false,checking:undefined,timer:undefined,closing:false};downloads.set(id,item);
         item.verify=async()=>{await verify();if(await identity(target)!==targetIdentity)throw changed();};
         // Chromium can create its temporary file while paused. Retain the

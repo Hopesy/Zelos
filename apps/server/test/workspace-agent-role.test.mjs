@@ -1,4 +1,5 @@
 import test from 'node:test';
+import storage from '../storage-layout.cjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {mkdtemp,mkdir,writeFile,rm,readFile} from 'node:fs/promises';
@@ -45,7 +46,7 @@ test('real Pi delegation freezes a selected role, preloads its skill and limits 
   const api=async(method,path,payload)=>{const r=await server.inject({method,url:'/api'+path,payload,headers:cookie?{cookie}:{}});assert.ok(r.statusCode<400,r.body);return r;};
   const account=await api('POST','/auth/register',{email:'role@test.example',password:randomUUID(),name:'Role'});cookie=account.headers['set-cookie'].split(';')[0];
   const workspace=(await api('POST','/workspaces',{name:'Role workspace'})).json();
-  root=join(process.env.DATA_DIR,'workspaces',account.json().id,workspace.id);
+  root=storage.workspace(process.env.DATA_DIR,account.json().id,workspace.id);
   await mkdir(join(root,'.zelos/agents'),{recursive:true});await mkdir(join(root,'.zelos/skills/role-helper'),{recursive:true});
   await writeFile(join(root,'AGENTS.md'),'COMMON_PROJECT_RULE');await writeFile(join(root,'source.txt'),'SOURCE_FIXTURE');
   await writeFile(join(root,'.zelos/agents/reviewer.md'),definition('ROLE_BODY_ONE'));

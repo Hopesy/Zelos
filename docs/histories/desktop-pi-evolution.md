@@ -1208,3 +1208,5 @@ D0 开始实施。server/execution-runtime 固定依赖 zelos-recad/zelos-repdf 
 第一阶段改用平台对应ZIP清单工具，纳入固定checksum对应的12文件运行索引；CI统一规范化独立TEMP/账号/测试夹具目录，desktop先构建，server分片显式传入ZELOS_TEST_TEMP。重复分支运行取消旧代次，Docker上下文排除测试目录。新增三项合同回归，本机test:release 37项与完整pnpm run build通过。真实Actions结果接续核对，原业务与打包断言保持执行。
 
 3d943fc真实Actions的Linux打包及Web检查通过；Windows继续暴露tar中文参数编码、临时JS继承根type=module、换行链接外框中心落在空白及首次进程身份查询超时。第二阶段Windows ZIP改用.NET Unicode API，tar.gz通过Node文件流传输；夹具边界显式定义package.json，新增CommonJS/ESM及中文成员回读。换行链接已在旧实现复现，修复后原生点击及遮挡拒绝通过。Windows身份查询复用同一SessionId API并省去无关C#编译，宿主模块按PowerShell自身路径导入。发布37项、桌面/进程19项通过（44.28秒，保留此前循环证据）；Linux分片已进入业务测试，仍有待定位失败，下一轮使用即时TAP诊断并限制单文件等待。
+
+8f27d89真实Windows桌面和Web通过；Windows Server tar崩溃，tar.gz进一步改用锁定的tar 7.5.22（既有依赖版本），发布37项再次通过。Linux即时日志确认长socket路径造成启动超时、执行镜像遗漏父目录CJS模块、Chromium抢先建下载目录、取消后的访问顺序及旧夹具路径/默认连接版本问题。已补齐镜像闭包校验与对应合同；Windows专属浏览器/进程预算纳入Windows job，通用用例继续跨平台执行。源码tsc、verify:pi、存储/业务16项（19.14秒）、扩展交互6项（36.23秒）通过。一次完整构建在本机低内存时esbuild VirtualAlloc失败，随后定向编译通过；远程构建与最终分片结果继续验收。
