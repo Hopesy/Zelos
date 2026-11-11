@@ -2,7 +2,7 @@
 
 ## 接续摘要
 
-- 当前图形捕获修复（2026-11-11，用户“把图形分片偶发的捕获异常也解决掉，测试不要耗时太久，完成后提交并push”）：已补齐捕获就绪重试、取消/关闭/截止与诊断，Linux等待Openbox就绪，增加手动Graphics checks短测。旧实现2项定向失败；修复后捕获/打包13项通过（8.97秒）、原链路4项通过（60.73秒），真实Electron还捕获到一次原生UnknownVizError并成功恢复。下一动作：提交实现并运行独立Linux图形短测，更新同一history与证据；沿用先前完整业务基线，推送触发的全量CI另记结果。
+- 图形捕获修复已验收（2026-11-11，用户要求短测后提交push）：实现4d113e0及显示启动补充a807e3e已推送；捕获就绪重试、取消/关闭/截止、原生窗口身份与显示诊断已验证。旧实现2项失败；本机21项通过（70.92秒），真实Electron原生UnknownVizError恢复成功；[Linux图形短测12项](https://github.com/Hopesy/Zelos/actions/runs/43007340598)全过（32.15秒），[双平台打包2/2](https://github.com/Hopesy/Zelos/actions/runs/43007338704)通过。按用户短测范围完成验收；推送自动触发的[全量业务CI](https://github.com/Hopesy/Zelos/actions/runs/43007338679)在收尾时继续运行，后续接续先核对其最终状态。[正式证据](../../histories/evidence/2026-11-11-graphics-capture-recovery.json)及同一history保留首次Linux启动失败和修复过程。
 
 - CI修复已验收（2026-11-11）：实现6e745dd的[业务CI](https://github.com/Hopesy/Zelos/actions/runs/42997385101)6/6成功：桌面101、Web203、服务端1386通过/67条件跳过，Python50项通过。第3分片首次两项图形捕获失败，同一提交仅重跑该分片后334项通过；首次失败和attempt2均留证。3445516的[双平台打包](https://github.com/Hopesy/Zelos/actions/runs/42990409921)2/2成功，后续浏览器回收、夹具与文档变更沿用未受影响的打包证据。已关闭本轮CI修复项，后续开发按下方原TODO继续；原生目录回收、13份执行器夹具及固定资源字节合同均已验证。[正式证据](../../histories/evidence/2026-11-11-github-ci-repair.json)、[完整记录](../../histories/desktop-pi-evolution.md#2026-11-11-github-ci-修复)。
 - 最新接续（2026-11-11，用户“做整个 AgentHome 跨卷迁移、外部协调账本迁移和回收细目展示，测试不要耗时太久，完成后接着往下推进”）：整根/外部协调复制、共享账本冻结与恢复、Windows ACL/备用流、账号回收细目已实现并实测；随后补齐外部共享账本下整根迁移、原子冻结竞态和小文件显示。最终迁移10项及清理1项通过（26.91秒），协调/回收/实际CLI补验4项及清理1项通过（8.10秒），消费者33项及清理1项通过（47.36秒）；真实Electron刷新、回收记录展开、520px布局通过。[合同](../../design/storage-layout.md#整个-agenthome-迁移与桌面状态)、[分阶段证据](../../histories/evidence/2026-11-11-home-copy-coordinator-recovery.json)。

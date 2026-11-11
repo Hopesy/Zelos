@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-11-11T10:58:56.520468+00:00",
+  "goal": "解决图形分片偶发捕获异常，采用短测后提交并push",
+  "implementationCommit": "a807e3e0d0827bbb80599f18d62054d3c12c272c",
+  "baselineCommit": "a81c3eb",
+  "electronVersion": "44.4.5",
+  "upstreamEvidence": "https://github.com/electron/electron/blob/v44.4.5/shell/browser/api/electron_api_web_contents.cc#L611",
+  "changes": [
+    "网页和预览共享有界捕获及重绘，原生窗口等待精确来源及有效图像。",
+    "只重试空图像及明确的表面/Viz捕获失败，其他错误立即保留；导航和业务动作各执行一次。",
+    "最多5次，等待100/200/300/400ms，取消、销毁和总截止阻止后续尝试。",
+    "Linux等待Openbox就绪，原始错误保留次数、Electron/GPU和显示诊断，提供独立Graphics checks入口。"
+  ],
+  "localChecks": {
+    "before.log": {
+      "tests": 2,
+      "pass": 0,
+      "fail": 2,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 140.3822
+    },
+    "capture-final.log": {
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 8971.9261
+    },
+    "original-paths.log": {
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 60726.4774
+    },
+    "contracts.log": {
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 1221.645
+    }
+  },
+  "nativeCaptureProof": {
+    "browserCaptures": 3,
+    "previewCaptures": [
+      2,
+      2
+    ],
+    "windowCaptures": 2,
+    "hiddenPreserved": true,
+    "parentPixels": 2009748,
+    "childPixels": 332750,
+    "nativeFailures": [
+      {
+        "path": "browser",
+        "error": "UnknownVizError"
+      }
+    ]
+  },
+  "windowsRunnerCapture": {
+    "jobId": 130475675526,
+    "headSha": "4d113e00853fe4d744162baa7df1af0ee11afd26",
+    "realCapturePassed": true,
+    "durationMs": 2493.417,
+    "scope": "真实捕获用例通过；后续整个job因新版提交替代而取消，记录仅用于未受后续Linux脚本修改影响的捕获用例。",
+    "log": ".Zelos-temp/ci-capture/windows-previous.log"
+  },
+  "nativeProofScope": "每条捕获路径先注入一次可重试故障，再调用真实Electron；nativeFailures只记录随后原生API实际返回的失败。",
+  "visualInspection": "已查看原浏览器Agent原生整窗截图，页面、两个标签、用户接管状态及UI preserved输入均可见。",
+  "proofSha256": {
+    ".Zelos-temp/ci-capture/proofs/desktop.png": "723b07047d598e5beafc945927277a4b8ff01ff49506a37e98664b674f6ea8ec",
+    ".Zelos-temp/ci-capture/proofs/mobile.png": "f3720086fd2b63d54b897b7c81484477778a4ca5714403cd79f0d66060c35206",
+    ".Zelos-temp/ci-capture/proofs/native-window.png": "6cee979509a4fedb7ddeaf5a1eea1082c46366e7df6d436751b93c04252f97be",
+    ".Zelos-temp/ci-capture/proofs/browser.jpg": "16ecb1074a69573d8e273f36dcefe3066e4b4801f52bd5293b745d9ed2d59082",
+    ".Zelos-temp/ci-capture/original-proofs/browser-workspace.png": "66a6d08193973236008556adcfc44b7f808be0659597ffe27585f83cab6f3c5c"
+  },
+  "sourceSha256": {
+    ".github/workflows/business-checks.yml": "dbfd6a0d78bf314cf95cfeb502a23a41e616f42df4cdbe37450a1b32df1487dd",
+    ".github/workflows/graphics-checks.yml": "c068db74394ca47e8dd4d97f9234fb2e5b814fe5fb46adbf7946eb7ffec272c5",
+    "apps/desktop/electron-builder.yml": "34ab13256a6e59e2ab3f2d3822e58ea4ac695a8a56ff5eaf3eaf4c7f85fa06b4",
+    "apps/desktop/main/browser-cdp.cjs": "536240696376abdafef33e78a417920fc2a8adafcb66631ba405099714d45276",
+    "apps/desktop/main/capture-image.cjs": "33422f28796e8c44acc6b18f52059710f9c081678a53f7a2956dde217d4e5a65",
+    "apps/desktop/main/preview-renderer.cjs": "a72d225e6c47491eb5f985b74ec2d99a98baa93b8f40a58d85e3fcf02692a575",
+    "apps/server/test/desktop-capture.test.mjs": "05cbd848e7fe392e41d4842492114ce3936c457c33e4deecd99f11380157470c",
+    "apps/server/test/helpers/browser-electron.cjs": "29119eb9549b1081b96454b5ca23af2a45b52a110f3035e0ddbff639d77d66b7",
+    "apps/server/test/helpers/browser-electron.mjs": "ab8994d7b9d615d3fb834b2c621f2a8b81389185c95f3f592b2f7ff27e8d7ad0",
+    "apps/server/test/helpers/capture-electron.cjs": "27f4c5ce4e81c77a653e2f8bb7706dbe0292a37ec8a95674b02ce2f3fd0c770a",
+    "apps/server/test/preview-electron.mjs": "bf45c5b85218104690700f5b5a94a21b5624ac30b16e5e594c6acdaedd2241c1",
+    "scripts/preview-render-fixture.cjs": "1b31bbd765811bb9109b87dab650a923b9bf32e9e24f4ae5ff60530917a3db85",
+    "scripts/run-ci-graphics.sh": "57b2c1deb4c8366e58032ee60a865813391c93fd0b71ea3927f47be774a8d5d7",
+    "tests/tooling/ci-inputs.test.mjs": "b49a4e8606707e051f8a350724cc154391729e0e7764a6c7a3349bf687580209"
+  },
+  "graphicsRun": {
+    "attempt": 1,
+    "conclusion": "success",
+    "databaseId": 43007340598,
+    "headSha": "a807e3e0d0827bbb80599f18d62054d3c12c272c",
+    "jobs": [
+      {
+        "databaseId": 130477994385,
+        "name": "captures",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-11T10:53:17Z",
+        "completedAt": "2026-11-11T10:55:20Z"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/Hopesy/Zelos/actions/runs/43007340598"
+  },
+  "graphicsCounts": {
+    "tests": 12,
+    "pass": 12,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "duration_ms": 32150.758336
+  },
+  "firstGraphicsRun": {
+    "id": 43006648866,
+    "headSha": "4d113e00853fe4d744162baa7df1af0ee11afd26",
+    "failure": "Openbox首次连接显示失败，随后X查询成功；就绪门槛在业务测试前中止，继续补齐独占Xvfb、-noreset及X连接探针。",
+    "log": ".Zelos-temp/ci-capture/linux-graphics-first.log"
+  },
+  "packagingRunSnapshot": {
+    "attempt": 1,
+    "conclusion": "success",
+    "databaseId": 43007338704,
+    "headSha": "a807e3e0d0827bbb80599f18d62054d3c12c272c",
+    "jobs": [
+      {
+        "databaseId": 130477981522,
+        "name": "contracts (ubuntu-24.04)",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-11T10:53:16Z",
+        "completedAt": "2026-11-11T10:53:42Z"
+      },
+      {
+        "databaseId": 130477981993,
+        "name": "contracts (windows-2025)",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-11T10:53:15Z",
+        "completedAt": "2026-11-11T10:54:19Z"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/Hopesy/Zelos/actions/runs/43007338704"
+  },
+  "businessRunSnapshot": {
+    "attempt": 1,
+    "conclusion": "",
+    "databaseId": 43007338679,
+    "headSha": "a807e3e0d0827bbb80599f18d62054d3c12c272c",
+    "jobs": [
+      {
+        "databaseId": 130478121660,
+        "name": "desktop",
+        "status": "in_progress",
+        "conclusion": "",
+        "startedAt": "2026-11-11T10:53:33Z",
+        "completedAt": "0001-01-01T00:00:00Z"
+      },
+      {
+        "databaseId": 130478122031,
+        "name": "business (web)",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-11T10:53:33Z",
+        "completedAt": "2026-11-11T10:55:26Z"
+      },
+      {
+        "databaseId": 130478122060,
+        "name": "business (server, 4/4)",
+        "status": "in_progress",
+        "conclusion": "",
+        "startedAt": "2026-11-11T10:53:33Z",
+        "completedAt": "0001-01-01T00:00:00Z"
+      },
+      {
+        "databaseId": 130478122314,
+        "name": "business (server, 1/4)",
+        "status": "in_progress",
+        "conclusion": "",
+        "startedAt": "2026-11-11T10:53:33Z",
+        "completedAt": "0001-01-01T00:00:00Z"
+      },
+      {
+        "databaseId": 130478122328,
+        "name": "business (server, 2/4)",
+        "status": "in_progress",
+        "conclusion": "",
+        "startedAt": "2026-11-11T10:53:34Z",
+        "completedAt": "0001-01-01T00:00:00Z"
+      },
+      {
+        "databaseId": 130478122502,
+        "name": "business (server, 3/4)",
+        "status": "in_progress",
+        "conclusion": "",
+        "startedAt": "2026-11-11T10:53:33Z",
+        "completedAt": "0001-01-01T00:00:00Z"
+      }
+    ],
+    "status": "in_progress",
+    "url": "https://github.com/Hopesy/Zelos/actions/runs/43007338679"
+  },
+  "acceptanceScope": "本轮以本机短测和Linux独立图形短测验收；推送自动触发的完整业务检查另列实时状态。",
+  "logs": ".Zelos-temp/ci-capture"
+}

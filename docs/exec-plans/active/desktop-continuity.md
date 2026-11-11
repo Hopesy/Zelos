@@ -2,7 +2,7 @@
 
 ## 接续摘要
 
-- 最新CI基线（2026-11-11）：实现6e745dd的业务检查6/6与未受影响的双平台打包2/2通过；图形分片首次失败及同提交单独重跑通过均已留证。验收范围见[平台接续](platform-roadmap.md#接续摘要)和[正式证据](../../histories/evidence/2026-11-11-github-ci-repair.json)。
+- 最新图形捕获基线（2026-11-11）：a807e3e已推送，本机21项、Linux独立图形短测12项与双平台打包2/2通过；取消、截止、原生整窗及子视图均已验。推送后的完整业务CI在收尾时继续执行；先前6e745dd完整业务6/6通过范围保留。接续见[平台摘要](platform-roadmap.md#接续摘要)及[本轮证据](../../histories/evidence/2026-11-11-graphics-capture-recovery.json)。
 
 - 最新切片（2026-11-11复制/回收）：整根与外部协调账本校验复制、共享账本下整根迁移、Windows ACL/备用流及账号回收细目已验；真实源码Electron展开回收记录、刷新和520px布局通过。最终迁移10项及清理1项（26.91秒），协调/回收/CLI补验4项及清理1项（8.10秒），消费者33项及清理1项（47.36秒）；单C盘显式`--copy`，真实双卷沿待验。[证据](../../histories/evidence/2026-11-11-home-copy-coordinator-recovery.json)、[合同](../../design/storage-layout.md#整个-agenthome-迁移与桌面状态)，接续[平台TODO](platform-roadmap.md#接续摘要)。
 - 最新切片（2026-11-11整根与桌面）：v3内置账本AgentHome同卷迁移、全部SQLite scope/原生会话/配置路径、启动保护和强杀恢复已验；真实源码Electron账号状态、刷新、520px布局、退出迁移后重开通过。最终13项及清理1项通过（21.72秒），迁移/旧入口19项及清理1项通过（10.34秒）。[证据](../../histories/evidence/2026-11-11-agent-home-desktop-storage.json)、[合同](../../design/storage-layout.md#整个-agenthome-迁移与桌面状态)；跨卷整根/外部协调及回收细目沿[唯一平台TODO](platform-roadmap.md#接续摘要)。
