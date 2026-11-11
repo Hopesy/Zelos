@@ -1,0 +1,487 @@
+{
+  "schemaVersion": 1,
+  "goal": "解决每次提交 GitHub CI 报错",
+  "recordedAt": "2026-11-11T10:24:30.212172+00:00",
+  "repository": "Hopesy/Zelos",
+  "runs": {
+    "packaging": {
+      "id": 42990409921,
+      "attempt": 1,
+      "url": "https://github.com/Hopesy/Zelos/actions/runs/42990409921",
+      "headSha": "344551614205159395a4e4b1b5bae71b8801208e",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "databaseId": 130421633036,
+          "name": "contracts (ubuntu-24.04)",
+          "conclusion": "success",
+          "startedAt": "2026-11-11T08:51:57Z",
+          "completedAt": "2026-11-11T08:52:18Z"
+        },
+        {
+          "databaseId": 130421633261,
+          "name": "contracts (windows-2025)",
+          "conclusion": "success",
+          "startedAt": "2026-11-11T08:51:57Z",
+          "completedAt": "2026-11-11T08:52:59Z"
+        }
+      ]
+    },
+    "business": {
+      "id": 42997385101,
+      "attempt": 2,
+      "url": "https://github.com/Hopesy/Zelos/actions/runs/42997385101",
+      "headSha": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "databaseId": 130453277511,
+          "name": "business (server, 3/4)",
+          "conclusion": "success",
+          "startedAt": "2026-11-11T10:01:35Z",
+          "completedAt": "2026-11-11T10:20:13Z"
+        },
+        {
+          "databaseId": 130453278962,
+          "name": "business (server, 1/4)",
+          "conclusion": "success",
+          "startedAt": "2026-11-11T09:42:12Z",
+          "completedAt": "2026-11-11T09:59:34Z"
+        },
+        {
+          "databaseId": 130453279666,
+          "name": "desktop",
+          "conclusion": "success",
+          "startedAt": "2026-11-11T09:42:12Z",
+          "completedAt": "2026-11-11T09:47:46Z"
+        },
+        {
+          "databaseId": 130453339309,
+          "name": "business (web)",
+          "conclusion": "success",
+          "startedAt": "2026-11-11T09:42:12Z",
+          "completedAt": "2026-11-11T09:44:17Z"
+        },
+        {
+          "databaseId": 130453339359,
+          "name": "business (server, 4/4)",
+          "conclusion": "success",
+          "startedAt": "2026-11-11T09:42:12Z",
+          "completedAt": "2026-11-11T09:59:51Z"
+        },
+        {
+          "databaseId": 130453356997,
+          "name": "business (server, 2/4)",
+          "conclusion": "success",
+          "startedAt": "2026-11-11T09:42:12Z",
+          "completedAt": "2026-11-11T09:53:45Z"
+        }
+      ]
+    }
+  },
+  "packagingEvidenceReuse": {
+    "validatedCommit": "344551614205159395a4e4b1b5bae71b8801208e",
+    "currentCommit": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6",
+    "changedPaths": [
+      "apps/server/src/storage-browser.mjs",
+      "apps/server/test/browser-download-storage.test.mjs",
+      "apps/server/test/cloud-file-tools.test.mjs",
+      "apps/server/test/cloud-native-tools.test.mjs",
+      "apps/server/test/composer-context.test.mjs",
+      "apps/server/test/executor-search.test.mjs",
+      "apps/server/test/local-documents.test.mjs",
+      "apps/server/test/local-executor.test.mjs",
+      "apps/server/test/local-preview.test.mjs",
+      "apps/server/test/local-render.test.mjs",
+      "apps/server/test/office-preview.test.mjs",
+      "apps/server/test/office-reader.test.mjs",
+      "apps/server/test/project-output.test.mjs",
+      "apps/server/test/project-preview.test.mjs",
+      "apps/server/test/workspace-execution-settings.test.mjs",
+      "docs/design/storage-layout.md",
+      "docs/exec-plans/active/platform-roadmap.md",
+      "docs/histories/desktop-pi-evolution.md"
+    ],
+    "reason": "后续修复浏览器空目录回收、执行器测试夹具关闭顺序及对应记录，沿用未受影响的打包检查；业务CI完整复跑。"
+  },
+  "implementationCommit": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6",
+  "businessRetry": {
+    "initialAttempt": 1,
+    "retryScope": "仅 Linux 服务端第 3/4 分片，开启 runner 诊断",
+    "initialFailedCases": [
+      "browser-agent: Native window capture unavailable",
+      "local-preview: UnknownVizError"
+    ],
+    "initialFailedJob": 130444754230,
+    "initialLog": ".Zelos-temp/ci-repair/server-three-round-eight.log",
+    "unchangedCommit": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6",
+    "explanation": "两项图形捕获在同一临时 runner 失败；保留首次失败，使用同一提交在新 runner 重跑确认结果。"
+  },
+  "businessLogOrigins": {
+    "desktop-final.log": {
+      "jobId": 130444753843,
+      "attempt": 1,
+      "headSha": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6"
+    },
+    "web-final.log": {
+      "jobId": 130444754168,
+      "attempt": 1,
+      "headSha": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6"
+    },
+    "server-one-final.log": {
+      "jobId": 130444754190,
+      "attempt": 1,
+      "headSha": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6"
+    },
+    "server-two-final.log": {
+      "jobId": 130444754147,
+      "attempt": 1,
+      "headSha": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6"
+    },
+    "server-three-final.log": {
+      "jobId": 130453277511,
+      "attempt": 2,
+      "headSha": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6"
+    },
+    "server-four-final.log": {
+      "jobId": 130444754299,
+      "attempt": 1,
+      "headSha": "6e745ddc9a9fe05ba9a7982b4accf9cd5e92a4b6"
+    }
+  },
+  "serverShards": {
+    "one": {
+      "tests": 362,
+      "pass": 316,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 46,
+      "duration_ms": 625611.594717
+    },
+    "two": {
+      "tests": 371,
+      "pass": 363,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 8,
+      "duration_ms": 382525.337487
+    },
+    "three": {
+      "tests": 340,
+      "pass": 334,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 6,
+      "duration_ms": 737669.200098
+    },
+    "four": {
+      "tests": 380,
+      "pass": 373,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 7,
+      "duration_ms": 610634.907072
+    }
+  },
+  "desktop": {
+    "tests": [
+      75,
+      26
+    ],
+    "pass": [
+      75,
+      26
+    ],
+    "fail": [
+      0,
+      0
+    ],
+    "cancelled": [
+      0,
+      0
+    ],
+    "skipped": [
+      0,
+      0
+    ],
+    "duration_ms": [
+      165022.7712,
+      41384.6725
+    ]
+  },
+  "web": {
+    "tests": [
+      200,
+      3
+    ],
+    "pass": [
+      200,
+      3
+    ],
+    "fail": [
+      0,
+      0
+    ],
+    "cancelled": [
+      0,
+      0
+    ],
+    "skipped": [
+      0,
+      0
+    ],
+    "duration_ms": [
+      56702.447135,
+      62.80038
+    ]
+  },
+  "browserCleanupRegression": {
+    "before": {
+      "tests": [
+        2
+      ],
+      "pass": [
+        0
+      ],
+      "fail": [
+        2
+      ],
+      "cancelled": [
+        0
+      ],
+      "skipped": [
+        0
+      ],
+      "duration_ms": [
+        585.2263
+      ]
+    },
+    "after": {
+      "tests": [
+        2
+      ],
+      "pass": [
+        2
+      ],
+      "fail": [
+        0
+      ],
+      "cancelled": [
+        0
+      ],
+      "skipped": [
+        0
+      ],
+      "duration_ms": [
+        630.1641
+      ]
+    },
+    "fullBrowserAndCleanup": {
+      "tests": [
+        12,
+        1
+      ],
+      "pass": [
+        12,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "cancelled": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "duration_ms": [
+        51406.2055,
+        2606.5219
+      ]
+    },
+    "observedPeakBytes": 57638036,
+    "ownedRunRemoved": true
+  },
+  "executorFixtureLifecycle": {
+    "changedFiles": 13,
+    "sourceFailureRun": 42993039030,
+    "failure": "PDF 业务断言通过，收尾 hook 因执行器维护未关闭而发生 ENOTEMPTY。",
+    "fix": "等待执行器、重启实例及后台维护关闭，再删除各自测试根目录。",
+    "localActualCasesPassed": 14,
+    "localUnmatchedFileReportedPassed": 1,
+    "localEnvironmentSkip": 1,
+    "localEnvironmentFailures": [
+      "cloud-native-tools 缺少本机 fd",
+      "office-reader 缺少独立 LibreOffice 入口"
+    ],
+    "localLogs": [
+      ".Zelos-temp/ci-repair/fixture-lifecycle-final.log",
+      ".Zelos-temp/ci-repair/fixture-readers-final.log"
+    ],
+    "finalAcceptance": "最终完整业务 CI 在已配置依赖的 Linux 环境执行全部相关用例。"
+  },
+  "localChecks": [
+    {
+      "name": "ci-and-execution-authority",
+      "log": ".Zelos-temp/ci-repair/contracts-round-six.log",
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 4185.5368
+    },
+    {
+      "name": "authenticated-workbench-and-sdk",
+      "log": ".Zelos-temp/ci-repair/workbench-final.log",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 28205.3918
+    },
+    {
+      "name": "legacy-conversation-migration",
+      "log": ".Zelos-temp/ci-repair/thinking-round-six.log",
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 94320.961
+    },
+    {
+      "name": "large-native-history",
+      "log": ".Zelos-temp/ci-repair/large-history-round-five.log",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 6899.1403
+    },
+    {
+      "name": "empty-model-selection",
+      "log": ".Zelos-temp/ci-repair/model-disabled-round-five.log",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 1429.8801
+    },
+    {
+      "name": "model-and-search",
+      "log": ".Zelos-temp/ci-repair/model-grep-round-four.log",
+      "tests": 49,
+      "pass": 49,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 43328.9375
+    },
+    {
+      "name": "attachment-and-resource-contracts",
+      "log": ".Zelos-temp/ci-repair/remaining-round-four.log",
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 95995.4093
+    },
+    {
+      "name": "execution-deadline",
+      "log": ".Zelos-temp/ci-repair/timeouts-round-four.log",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 23688.7904
+    },
+    {
+      "name": "release-contracts",
+      "log": ".Zelos-temp/ci-repair/release-round-four.log",
+      "tests": 37,
+      "pass": 37,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 39631.6358
+    },
+    {
+      "name": "clean-checkout-contract",
+      "log": ".Zelos-temp/ci-repair/checkout-contract-final.log",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 1178.0192
+    },
+    {
+      "name": "native-digitization-verifier",
+      "log": ".Zelos-temp/ci-repair/digitize-final.log",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "duration_ms": 56427.7055
+    }
+  ],
+  "localChecksScope": "本地检查保留各修复阶段范围；最终业务状态以完整CI运行及未受影响的打包证据为准。",
+  "pythonChecks": [
+    {
+      "name": "project-delivery",
+      "tests": 19,
+      "seconds": 9.216,
+      "status": "passed"
+    },
+    {
+      "name": "terminal-review",
+      "tests": 17,
+      "seconds": 6.316,
+      "status": "passed"
+    },
+    {
+      "name": "terminal-sample-score",
+      "tests": 9,
+      "seconds": 0.001,
+      "status": "passed"
+    },
+    {
+      "name": "terminal-conversion-preflight",
+      "tests": 5,
+      "seconds": 0.006,
+      "status": "passed"
+    }
+  ],
+  "fixedResourceBytes": {
+    "filesVerifiedFromGitIndex": 1508,
+    "provenanceFilesCheckedInCleanCheckout": 109,
+    "newlineOnlyFilesRestored": 445,
+    "checksum": "280f3a5d3be15d8a81c3854fff8f4e03d105804850371ec0f559ffdd652777e0"
+  },
+  "rootCauses": [
+    "固定版本 Skill 运行索引被 .gitignore 排除，干净检出缺少构建输入。",
+    "Git 自动换行转换改变固定工具链字节，使 Linux 干净检出触发 SHA-256 拒绝；中文长路径夹具单个目录名超过 Linux UTF-8 字节限制。",
+    "Windows Unicode 压缩包、PowerShell 模块路径与临时目录别名；Linux ZIP 工具、长 Unix socket 和镜像 CJS 闭包存在平台差异。",
+    "CI 缺少桌面 dist、窗口管理器、LibreOffice 全组件及独立数字化 Skill 的锁定私有依赖，Runner 余量需满足真实存储恢复阈值。",
+    "旧夹具沿用历史路径、数据库版本、默认插件和 runId；修复后继续执行原业务断言。",
+    "真实回归包括并发根登记、无任务文件引用、空模型选择配置同步及工作台作业运行权限核验。",
+    "Windows Chromium 终止后空目录删除存在可见性延迟；有界重试逐次核对身份，替换目录保留现场。",
+    "旧执行器测试夹具遗漏关闭后台维护，或先删除根目录再关闭；统一等待全部实例退出后清理。"
+  ],
+  "scope": {
+    "serverTestFiles": 285,
+    "nativePlatformSkips": "各平台条件跳过沿原能力范围记录；Windows 桌面额外验证进程归属、浏览器和插件存储。",
+    "testArtifacts": ".Zelos-temp/ci-repair",
+    "retainedUserFile": ".codex/hooks.json"
+  }
+}
