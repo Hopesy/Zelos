@@ -12,12 +12,13 @@ process.env.PI_OFFLINE = '1';
 
 test('packaged fd and rg execute Pi search on the device with Windows glob and ignore semantics', { skip: process.platform !== 'win32' || !staged }, async t => {
   const { LocalExecutor } = await import('../dist/executor/local.js');
-  const dir = await mkdtemp(join(tmpdir(), 'zelos-native-search-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = await mkdtemp(join(tmpdir(), 'zelos-native-search-'));
   const root = join(dir, 'project'); await mkdir(join(root, 'src'), { recursive: true }); await mkdir(join(root, '.git'));
   await writeFile(join(root, '.gitignore'), 'ignored.ts\n');
   await writeFile(join(root, 'ignored.ts'), 'needle'); await writeFile(join(root, 'src/中文.spec.ts'), 'before\nneedle\nafter');
   await mkdir(join(root, 'src/nested')); await writeFile(join(root, 'src/nested/child.spec.ts'), 'nested');
   const workspaceId = randomUUID(), taskId = randomUUID(), executor = new LocalExecutor(join(dir, 'state'), [{ id: workspaceId, name: 'search', root }], async () => false);
+  t.after(async () => { await executor.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   const call = (tool, args) => executor.execute({ version: 1, id: randomUUID(), taskId, runId: 'search', workspaceId, tool, args, deadline: Date.now() + 10000 });
   const found = await call('find', { pattern: 'src/**/*.spec.ts' });
   assert.equal(found.error, undefined, found.error?.message);

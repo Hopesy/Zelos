@@ -22,7 +22,7 @@ async function cleanup(directory) {
 }
 
 test('cloud search uses real fd/rg and matches local Pi globs, ignores, context and limits', async t => {
-  const directory = await mkdtemp(join(tmpdir(), 'zelos-cloud-native-')); t.after(() => cleanup(directory));
+  const directory = await mkdtemp(join(tmpdir(), 'zelos-cloud-native-'));
   const root = join(directory, 'workspace'); await mkdir(join(root, 'src/nested'), { recursive: true }); await mkdir(join(root, '.git'));
   await writeFile(join(root, '.gitignore'), 'ignored.ts\n');
   await writeFile(join(root, 'ignored.ts'), 'needle');
@@ -34,7 +34,8 @@ test('cloud search uses real fd/rg and matches local Pi globs, ignores, context 
   const host = { root, taskId, runId: 'search', save: async () => { throw Error('search must not create artifacts'); }, emit: async () => {} };
   const cloud = (name, args) => service.create(host).find(tool => tool.name === name).execute(randomUUID(), args, undefined, undefined, { cwd: root });
   const { LocalExecutor } = await import('../dist/executor/local.js');
-  const grant = { id: randomUUID(), root, name: 'Search' }, local = new LocalExecutor(join(directory, 'state'), [grant], async () => false); t.after(() => local.close());
+  const grant = { id: randomUUID(), root, name: 'Search' }, local = new LocalExecutor(join(directory, 'state'), [grant], async () => false);
+  t.after(async () => { await local.close(); await cleanup(directory); });
   for (const [tool, args] of [
     ['find', { pattern: 'src/**/*.spec.ts' }], ['find', { pattern: '*.spec.ts', limit: 1 }],
     ['grep', { path:'src/中文.spec.ts',pattern: 'needle', context: 1 }], ['grep', { path:'src/中文.spec.ts',pattern: 'NEEDLE', ignoreCase: true, glob: '*.spec.ts', limit: 1 }],

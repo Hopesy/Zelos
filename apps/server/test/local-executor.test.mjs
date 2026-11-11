@@ -47,24 +47,24 @@ for(const area of ['project','logs','temporary'])test(`desktop Shell stops real 
 });
 
 test('executor initialization recovers a crashed Shell host before advertising new work',{skip:process.platform!=='win32',timeout:30000},async t=>{
- const {root,state,grant,call,executor}=await fixture(t,async()=>true);await executor.close();
+ const {root,state,grant,call,executor,restart,cleanup}=await fixture(t,async()=>true);await executor.close();
  const childCode="require('fs').writeFileSync('background.pid',String(process.pid));require('fs').writeFileSync('saved.bin',Buffer.alloc(4096));setInterval(()=>{},1000);";
  await writeFile(join(root,'start.cjs'),`require('child_process').spawn(process.execPath,['-e',${JSON.stringify(childCode)}],{detached:true,stdio:'ignore',windowsHide:true}).unref();`);
  const source=`import {LocalExecutor} from ${JSON.stringify(new URL('../dist/executor/local.js',import.meta.url).href)};const executor=new LocalExecutor(${JSON.stringify(state)},[${JSON.stringify(grant)}],async()=>true);await executor.initialize();const result=await executor.execute(${JSON.stringify(call('powershell',{command:'node start.cjs'}))});process.send(result);setInterval(()=>{},1000);`;
  const host=spawn(process.execPath,['--input-type=module','-e',source],{stdio:['ignore','ignore','pipe','ipc'],windowsHide:true});host.stderr.resume();const exited=once(host,'exit');
- t.after(async()=>{if(host.exitCode===null&&host.signalCode===null){host.kill();await exited;}});
+ cleanup.push(async()=>{if(host.exitCode===null&&host.signalCode===null){host.kill();await exited;}});
  const [result]=await Promise.race([once(host,'message'),exited.then(()=>{throw Error('fixture host exited');})]);assert.equal(result.status,'completed',JSON.stringify(result));
  const records=await listExecutionStorage(state,{kind:'desktop-shell'});assert.equal(records.length,3);
  for(let i=0;i<150;i++){try{await readFile(join(root,'background.pid'));break;}catch{await delay(20);}}
  const pid=Number(await readFile(join(root,'background.pid'),'utf8'));process.kill(pid,0);
- const restarted=new LocalExecutor(state,[grant],async()=>true);t.after(()=>restarted.close());
+ const restarted=restart();
  await assert.rejects(restarted.initialize(),{code:'STORAGE_OPERATION_BUSY'});
  host.kill();await exited;await restarted.initialize();
  assert.equal((await listExecutionStorage(state,{kind:'desktop-shell'})).length,0);assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
  assert.equal((await readFile(join(root,'saved.bin'))).length,4096);
 });
 test('task generation reuses one worker, releases only its run and refuses late effects after restart',{skip:process.platform!=='win32',timeout:45000},async t=>{
- const {root,state,executor,call,grant}=await fixture(t,async()=>true);
+ const {root,state,executor,call,grant,restart}=await fixture(t,async()=>true);
  await writeFile(join(root,'write.cjs'),"console.log('worker-output');");
  const first=call('powershell',{command:'node write.cjs'}),run=first.runId;
  assert.equal((await executor.execute(first)).status,'completed');
@@ -77,7 +77,7 @@ test('task generation reuses one worker, releases only its run and refuses late 
  const newer=(await [...executor.commandLogs.groups.values()][0].session).owner;
  await executor.releaseRun(first.taskId,run,grant.id);process.kill(newer.pid,0);
  await executor.close();
- const restarted=new LocalExecutor(state,[grant],async()=>true);t.after(()=>restarted.close());
+ const restarted=restart();
  const repeated=await restarted.execute(call('powershell',{command:"Set-Content restart-effect bad"}));assert.equal(repeated.status,'failed');await assert.rejects(readFile(join(root,'restart-effect')),{code:'ENOENT'});
 });
 
@@ -175,17 +175,20 @@ async function fixture(t, approve = async () => false) {
   const root = join(dir, 'workspace'); await mkdir(root);
   const grant = { id: randomUUID(), name: 'fixture', root }, taskId = randomUUID(), state = join(dir, 'state');
   const executor = new LocalExecutor(state, [grant], approve);
+  const instances = [executor], cleanup = [];
+  const restart = () => { const next = new LocalExecutor(state, [grant], approve); instances.push(next); return next; };
   t.after(async()=>{
-    await executor.close();
+    for (const close of cleanup) await close();
+    for (const instance of instances) await instance.close();
     const path=relative(resolve(tmpdir()),resolve(dir));assert.ok(path.startsWith('zelos-executor-')&&!isAbsolute(path)&&!path.startsWith('..'));
     await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});
   });
   const call = (tool, args = {}, extra = {}) => ({ version: 1, id: randomUUID(), taskId, runId: 'fixture', workspaceId: grant.id, tool, args, deadline: Date.now() + 20000, ...extra });
-  return { dir, root, grant, executor, call, state };
+  return { dir, root, grant, executor, call, state, restart, cleanup };
 }
 
 test('desktop view_image exposes crop/rotation through the real executor and persists visual evidence', async t => {
-  const { root, executor, call, state, grant } = await fixture(t);
+  const { root, executor, call, state, grant, restart } = await fixture(t);
   const path = Array.from({length: 6}, (_, i) => `图纸-${i}-${'a'.repeat(45)}`).join('/') + '/page.png';
   await mkdir(join(root, path, '..'), {recursive: true});
   const source = createCanvas(8, 6), ctx = source.getContext('2d');
@@ -213,7 +216,7 @@ test('desktop view_image exposes crop/rotation through the real executor and per
   await execution.wrap({name:'view_image',execute:async()=>result}).execute('visual-crop',{path,region,rotate:90});
   assert.equal(observations.length,1);assert.equal(observations[0].sha256,hash(png));
   assert.deepEqual(observations[0].imageToSource,[0,1,2,-1,0,3]);
-  const restarted=new LocalExecutor(state,[grant],async()=>false);
+  const restarted=restart();
   await writeFile(join(root,path),createCanvas(1,1).toBuffer('image/png'));
   assert.deepEqual((await restarted.execute(envelope)).result,JSON.parse(JSON.stringify(result)),'replay retains the observed version');
   await restarted.close();
@@ -303,11 +306,11 @@ test('writes require current read versions, with no filesystem escape through tr
   assert.ok((await executor.execute(call('read', { path: 'proof.txt', offset: 0 }))).error);
 });
 test('durable receipts replay results but never repeat completed or uncertain effects', async t => {
-  const { root, executor, call, state, grant } = await fixture(t);
+  const { root, executor, call, state, grant, restart } = await fixture(t);
   const request = call('write', { path: 'once.txt', content: 'first' });
   const first = await executor.execute(request);
   await writeFile(join(root, 'once.txt'), 'external change');
-  const restarted = new LocalExecutor(state, [grant], async () => false);
+  const restarted = restart();
   assert.deepEqual(await restarted.execute(request), JSON.parse(JSON.stringify(first)));
   assert.equal(await readFile(join(root, 'once.txt'), 'utf8'), 'external change');
   await assert.rejects(restarted.execute({ ...request, args: { path: 'once.txt', content: 'changed' } }), /冲突/);
@@ -370,7 +373,7 @@ test('workspace grants can be revoked, and bounded exports verify the registered
 });
 
 test('local artifact snapshots survive edits, deletion and restart without weakening current-version checks', async t => {
-  const { executor, call, root, state, grant } = await fixture(t);
+  const { executor, call, root, state, grant, restart } = await fixture(t);
   const first = await executor.execute(call('write', { path: 'draft.txt', content: 'first\n' }));
   assert.equal(first.error, undefined);
   assert.equal(first.result.localChanges[0].kind, 'created');
@@ -381,7 +384,7 @@ test('local artifact snapshots survive edits, deletion and restart without weake
   const old = first.result.localFile;
   assert.ok((await executor.execute(call('stat_file', { path: old.path, hash: old.hash }))).error);
   await rm(join(root, 'draft.txt'));
-  const restarted = new LocalExecutor(state, [grant], async () => false);
+  const restarted = restart();
   const readOld = await restarted.execute(call('export_file', { path: old.path, hash: old.hash }));
   assert.equal(readOld.error, undefined, readOld.error?.message);
   assert.equal(Buffer.from(readOld.result.base64, 'base64').toString(), 'first\n');

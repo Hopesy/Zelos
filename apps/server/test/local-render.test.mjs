@@ -14,10 +14,11 @@ import { wordFixture } from './document-fixtures.mjs';
 const officeRoot = process.env.ZELOS_TEST_OFFICE_ROOT;
 const engine = await findOffice(officeRoot);
 async function fixture(t) {
-  const dir = await mkdtemp(join(tmpdir(), 'zelos-render-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const dir = await mkdtemp(join(tmpdir(), 'zelos-render-'));
   const root = join(dir, 'files'), state = join(dir, 'state'); await mkdir(root);
   const grant = { id: randomUUID(), root, name: 'render' }, taskId = randomUUID();
   const executor = new LocalExecutor(state, [grant], async () => { assert.fail('document rendering must not become a shell tool'); }, { officeRoot });
+  t.after(async () => { await executor.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   const call = (tool, args) => ({ version: 1, id: randomUUID(), taskId, runId: 'render', workspaceId: grant.id, tool, args, deadline: Date.now() + 120000 });
   return { dir, root, state, executor, call };
 }

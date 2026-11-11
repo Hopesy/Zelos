@@ -13,7 +13,7 @@ test('project snapshots include dependent-only revisions, keep old resources and
   const directory=await mkdtemp(join(tmpdir(),'zelos-project-test-')), root=join(directory,'files'), state=join(directory,'state');
   await mkdir(join(root,'site/assets'),{recursive:true});
   const grant={id:randomUUID(),root,name:'fixture'},taskId=randomUUID(),executor=new LocalExecutor(state,[grant],async()=>assert.fail('preview does not execute tools'));
-  t.after(async()=>{executor.close();const inside=relative(resolve(tmpdir()),resolve(directory));if(inside.startsWith('zelos-project-test-')&&!isAbsolute(inside)&&!inside.startsWith('..'))await rm(directory,{recursive:true,force:true});});
+  t.after(async()=>{await executor.close();const inside=relative(resolve(tmpdir()),resolve(directory));if(inside.startsWith('zelos-project-test-')&&!isAbsolute(inside)&&!inside.startsWith('..'))await rm(directory,{recursive:true,force:true});});
   const call=async(tool,args)=>{const value=await executor.execute({version:1,id:randomUUID(),taskId,runId:'preview',workspaceId:grant.id,tool,args,deadline:Date.now()+60000});assert.equal(value.status,'completed',value.error?.message);return value.result;};
   await writeFile(join(root,'site/index.html'),'<link rel="stylesheet" href="/assets/base.css"><script src="/app.js"></script><img src="/missing.png"><h1>Site</h1>');
   await writeFile(join(root,'site/assets/base.css'),'body{color:red}');await writeFile(join(root,'site/app.js'),'document.title="site"');await writeFile(join(root,'site/.env'),'private');

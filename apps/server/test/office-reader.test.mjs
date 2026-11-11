@@ -45,9 +45,9 @@ test('read-only PDF and workbook previews retain versions and access boundaries'
     assert.match((await f.api(`/files/${macro.id}/workbook`)).body,/宏/);
     assert.equal((await f.api(`/files/${f.saved.docx.file.id}/workbook`)).statusCode,400);
   });
-  await t.test('local table preview reads the registered snapshot with no write receipts',async()=>{
+  await t.test('local table preview reads the registered snapshot with no write receipts',async child=>{
     const root=join(f.directory,'local'),state=join(f.directory,'executor');await mkdir(root);
-    const grant={id:randomUUID(),root,name:'Preview'},executor=new LocalExecutor(state,[grant],async()=>assert.fail('preview never asks for shell approval'));t.after(()=>executor.close());
+    const grant={id:randomUUID(),root,name:'Preview'},executor=new LocalExecutor(state,[grant],async()=>assert.fail('preview never asks for shell approval'));child.after(()=>executor.close());
     const snapshots=new LocalSnapshots(state);await snapshots.put(grant.id,root,'budget.xlsx',f.saved.xlsx.bytes);
     await writeFile(join(root,'budget.xlsx'),'new working copy');
     const call={version:2,id:randomUUID(),taskId:randomUUID(),runId:'office-preview',workspaceId:grant.id,tool:'office_preview',args:{path:'budget.xlsx',hash:hash(f.saved.xlsx.bytes),mode:'workbook'},deadline:Date.now()+30000};

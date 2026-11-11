@@ -13,10 +13,10 @@ import { wordFixture, pdfFixture } from './document-fixtures.mjs';
 
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-local-docs-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, 'files'), state = join(dir, 'executor'); await mkdir(root);
   const grant = { id: randomUUID(), root, name: 'documents' }, taskId = randomUUID();
   const executor = new LocalExecutor(state, [grant], async () => false);
+  t.after(async () => { await executor.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   const call = (tool, args) => ({ version: 1, id: randomUUID(), taskId, runId: 'documents', workspaceId: grant.id, tool, args, deadline: Date.now() + 30000 });
   return { dir, root, state, grant, executor, call };
 }

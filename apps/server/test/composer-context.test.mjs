@@ -16,7 +16,8 @@ import { SessionManager } from '@earendil-works/pi-coding-agent';
 
 test('context selection reads a stable version, skips links and dependencies, and reports partial results', async t => {
   const base = await mkdtemp(join(tmpdir(), 'zelos-context-unit-')), root = join(base, 'workspace'); await mkdir(root);
-  t.after(async () => { const path = relative(tmpdir(), base); assert.ok(path.startsWith('zelos-context-unit-') && !isAbsolute(path)); await rm(base, { recursive: true, force: true }); });
+  let executor;
+  t.after(async () => { await executor?.close(); const path = relative(tmpdir(), base); assert.ok(path.startsWith('zelos-context-unit-') && !isAbsolute(path)); await rm(base, { recursive: true, force: true }); });
   const guard = path => path === '.' ? Promise.resolve(root) : workspacePath(root, path), signal = new AbortController().signal;
   await mkdir(join(root, 'node_modules')); await writeFile(join(root, 'node_modules', 'secret.txt'), 'IGNORED');
   await mkdir(join(base, 'outside')); await writeFile(join(base, 'outside', 'secret.txt'), 'OUTSIDE');
@@ -32,7 +33,7 @@ test('context selection reads a stable version, skips links and dependencies, an
   for (let index = 0; index < 42; index++) await writeFile(join(root, `match-${index}.txt`), 'x');
   const many = await searchWorkspaceContext(guard, 'match-', signal); assert.equal(many.entries.length, 40); assert.equal(many.truncated, true);
   await assert.rejects(searchWorkspaceContext(guard, '', AbortSignal.abort()), /abort/i);
-  const grant = { id: randomUUID(), root, name: 'Unit' }, executor = new LocalExecutor(join(base, 'state'), [grant], async () => true); t.after(() => executor.close());
+  const grant = { id: randomUUID(), root, name: 'Unit' }; executor = new LocalExecutor(join(base, 'state'), [grant], async () => true);
   // Hold a real process to prove metadata selection does not queue behind shell execution.
   const call = (tool, args, id = randomUUID()) => ({ version: 2, id, taskId: randomUUID(), runId: randomUUID(), workspaceId: grant.id, tool, args, deadline: Date.now() + 15000 });
   const command = call(process.platform === 'win32' ? 'powershell' : 'bash', { command: process.platform === 'win32' ? 'Write-Output READY; Start-Sleep -Seconds 10' : 'echo READY; sleep 10' });

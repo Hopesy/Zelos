@@ -16,9 +16,10 @@ import {attachWorkspaceHooks} from '../dist/agent-workspace-hooks.js';
 
 async function fixture(t){
  const base=await mkdtemp(join(tmpdir(),'zelos-execution-settings-'));
- t.after(async()=>{const rel=relative(resolve(tmpdir()),resolve(base));assert.ok(rel.startsWith('zelos-execution-settings-')&&!isAbsolute(rel));await rm(base,{recursive:true,force:true,maxRetries:5,retryDelay:100});});
+ const cleanup=[];
+ t.after(async()=>{for(const close of cleanup)await close();const rel=relative(resolve(tmpdir()),resolve(base));assert.ok(rel.startsWith('zelos-execution-settings-')&&!isAbsolute(rel));await rm(base,{recursive:true,force:true,maxRetries:5,retryDelay:100});});
  const put=async(path,value)=>{await mkdir(join(base,path,'..'),{recursive:true});await writeFile(join(base,path),typeof value==='string'?value:JSON.stringify(value));};
- return {base,put};
+ return {base,put,cleanup};
 }
 
 test('personal Claude settings preserve known lifecycle hooks and long deadlines, with actionable diagnostics',async t=>{
@@ -78,10 +79,10 @@ test('hook command gets real stdin and project env, supports decisions, redactio
 });
 
 test('local executor pins env per run and executes inherited project hooks inside an isolated child',async t=>{
- const {base,put}=await fixture(t),root=join(base,'project');await mkdir(root);
+ const {base,put,cleanup}=await fixture(t),root=join(base,'project');await mkdir(root);
  await put('project/.zelos/settings.json',{env:{ZELOS_ENV_FIXTURE:'FIRST'},hooks:{PreToolUse:[{matcher:'Bash',hooks:[{type:'command',command:'node "$CLAUDE_PROJECT_DIR/.zelos/hooks/check.cjs"'}]}]}});
  await put('project/.zelos/hooks/check.cjs',`let s='';process.stdin.on('data',x=>s+=x);process.stdin.on('end',()=>{const input=JSON.parse(s);console.log(JSON.stringify({cwd:process.cwd(),env:process.env.ZELOS_ENV_FIXTURE,event:input.hook_event_name}));});`);
- const grant={id:randomUUID(),root,name:'fixture'},executor=new LocalExecutor(join(base,'state'),[grant],async()=>true);t.after(()=>executor.close());
+ const grant={id:randomUUID(),root,name:'fixture'},executor=new LocalExecutor(join(base,'state'),[grant],async()=>true);cleanup.push(()=>executor.close());
  const call={version:2,id:randomUUID(),taskId:randomUUID(),runId:randomUUID(),workspaceId:grant.id,deadline:null,authorized:true,tool:'workspace_resources',args:{}};
  const first=await executor.execute(call);assert.equal(first.status,'completed',JSON.stringify(first.error));const version=executionSettingsVersion(first.result.executionSettings);
  await put('project/.zelos/settings.json',{env:{ZELOS_ENV_FIXTURE:'SECOND'}});
@@ -92,7 +93,7 @@ test('local executor pins env per run and executes inherited project hooks insid
  }
  const response=await executor.execute({...call,id:randomUUID(),tool:'workspace_hook',settingsVersion:version,subtaskLayout:3,subtaskInputs:[],args:{index:0,event:'PreToolUse',input:{hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{}}}});
  assert.equal(response.status,'completed',JSON.stringify(response.error));const details=JSON.parse(response.result.stdout);assert.equal(details.env,'FIRST');assert.equal(details.event,'PreToolUse');assert.ok(details.cwd.includes(join('tasks',call.taskId)));
- await executor.close();const reopened=new LocalExecutor(join(base,'state'),[grant],async()=>true);t.after(()=>reopened.close());
+ await executor.close();const reopened=new LocalExecutor(join(base,'state'),[grant],async()=>true);cleanup.push(()=>reopened.close());
  const stale=await reopened.execute({...call,id:randomUUID(),tool:'bash',settingsVersion:version,args:{command:'echo MUST_NOT_RUN'}});assert.equal(stale.status,'failed');assert.match(stale.error.message,/配置已变化/);
 });
 

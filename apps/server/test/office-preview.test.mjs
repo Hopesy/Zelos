@@ -94,8 +94,9 @@ test('Office previews preserve file versions and permission boundaries through r
 });
 
 test('local preview validates arguments and cancels queued reads without persisting execution receipts',async t=>{
-  const dir=await mkdtemp(join(tmpdir(),'zelos-office-read-')),root=join(dir,'root');await mkdir(root);t.after(()=>rm(dir,{recursive:true,force:true}));
-  const grant={id:randomUUID(),root,name:'Preview'},executor=new LocalExecutor(join(dir,'state'),[grant],async()=>assert.fail('no shell approval'));t.after(()=>executor.close());
+  const dir=await mkdtemp(join(tmpdir(),'zelos-office-read-')),root=join(dir,'root');await mkdir(root);
+  const grant={id:randomUUID(),root,name:'Preview'},executor=new LocalExecutor(join(dir,'state'),[grant],async()=>assert.fail('no shell approval'));
+  t.after(async()=>{await executor.close();await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});});
   const call=args=>({version:1,id:randomUUID(),taskId:randomUUID(),runId:'preview',workspaceId:grant.id,tool:'office_preview',args,deadline:Date.now()+20000});
   for(const args of [{path:'../escape.docx',hash:'a'.repeat(64),page:1},{path:'x.docx',hash:'invalid',page:1},{path:'x.docx',hash:'a'.repeat(64),page:201}])assert.equal((await executor.execute(call(args))).status,'failed');
   assert.deepEqual(await readdir(join(dir,'state','receipts')).catch(()=>[]),[]);

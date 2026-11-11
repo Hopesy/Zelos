@@ -15,16 +15,17 @@ async function cleanup(directory) { const inside = relative(resolve(tmpdir()), r
 const text = value => value.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-cloud-files-')), root = join(directory, 'workspace'); await mkdir(root);
-  t.after(() => cleanup(directory));
+  const closers = [];
+  t.after(async () => { for (const close of closers) await close(); await cleanup(directory); });
   const service = new CloudFileTools(), taskId = randomUUID(), saved = [], events = [];
   const host = { root, taskId, runId: 'files', save: async (path, bytes) => { const file = { id: randomUUID(), path, bytes: Buffer.from(bytes) }; saved.push(file); return file; }, emit: async (type, data) => { events.push({ type, data }); } };
   const call = (name, args, signal, using = host) => service.create(using).find(tool => tool.name === name).execute(randomUUID(), args, signal, undefined, { cwd: root, model: { input: ['text', 'image'] } });
-  return { directory, root, service, taskId, host, saved, events, call };
+  return { directory, root, service, taskId, host, saved, events, call, closers };
 }
 
 test('cloud read, edit and ls match actual local Pi pagination, images, preparation and results', async t => {
   const f = await fixture(t), grant = { id: randomUUID(), root: f.root, name: 'Comparison' };
-  const local = new LocalExecutor(join(f.directory, 'state'), [grant], async () => true); t.after(() => local.close());
+  const local = new LocalExecutor(join(f.directory, 'state'), [grant], async () => true); f.closers.push(() => local.close());
   const native = async (tool, args) => { const result = await local.execute({ version: 1, id: randomUUID(), taskId: f.taskId, runId: 'native', workspaceId: grant.id, tool, args, deadline: Date.now() + 20000 }); assert.equal(result.error, undefined, result.error?.message); return result.result; };
   await writeFile(join(f.root, 'large.txt'), Array.from({ length: 2505 }, (_, n) => `line-${n + 1} 中文🙂`).join('\n'));
   for (const args of [{ path: 'large.txt' }, { path: 'large.txt', offset: 2001, limit: 2 }]) {

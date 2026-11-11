@@ -26,7 +26,7 @@ async function fixture(t, render) {
 function ok(receipt) { assert.equal(receipt.status, 'completed', receipt.error?.message); return receipt.result; }
 
 test('static preview enforces grant, instance, file and receipt boundaries', async t => {
-  const { root, state, executor, grant, call, execute } = await fixture(t);
+  const { root, state, executor, grant, call, execute, cleanup } = await fixture(t);
   const started = await execute('start_preview', { path: 'dist' }), previewId = started.preview.previewId;
   const before = await readdir(join(state, 'receipts'));
   assert.equal((await execute('preview_status')).previewId, previewId);
@@ -49,8 +49,8 @@ test('static preview enforces grant, instance, file and receipt boundaries', asy
   assert.equal((await executor.execute(call('preview_fetch', { previewId, path: '' }))).status, 'failed');
   await execute('stop_preview'); assert.equal((await execute('preview_status')).running, false);
   const startCall = call('start_preview', { path: 'dist' }); ok(await executor.execute(startCall));
-  executor.close();
-  const restarted = new LocalExecutor(state, [grant], async () => false); t.after(() => restarted.close());
+  await executor.close();
+  const restarted = new LocalExecutor(state, [grant], async () => false); cleanup.unshift(() => restarted.close());
   ok(await restarted.execute(startCall)); assert.equal(ok(await restarted.execute(call('preview_status'))).running, false, 'receipt replay must not relaunch services');
   ok(await restarted.execute(call('start_preview', { path: 'dist' })));
   restarted.setGrants([]); assert.equal((await restarted.execute(call('preview_status'))).status, 'failed');

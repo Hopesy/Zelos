@@ -30,7 +30,7 @@ function fixture(){
     files:files.map(file=>({path:`drawings/${sourceHash}/${file.path}`,fileId:file.id,sourceId,taskId,version:file.version,sha256:file.sha256,bytes:file.bytes,role:file.path.endsWith('.json')||file.path.endsWith('.xlsx')?'result':'evidence'}))};
   return {archive,bytes,taskId,manifest:buildProjectOutput(archive),read:file=>Promise.resolve(bytes.get(file.fileId))};
 }
-async function temporary(t){const root=await mkdtemp(join(tmpdir(),'zelos-output-'));t.after(async()=>{assert.ok(relative(resolve(tmpdir()),resolve(root)).startsWith('zelos-output-'));await rm(root,{recursive:true,force:true,maxRetries:5});});return root;}
+async function temporary(t,beforeCleanup=async()=>{}){const root=await mkdtemp(join(tmpdir(),'zelos-output-'));t.after(async()=>{await beforeCleanup();assert.ok(relative(resolve(tmpdir()),resolve(root)).startsWith('zelos-output-'));await rm(root,{recursive:true,force:true,maxRetries:5});});return root;}
 
 async function budgetFixture(t,limits={accountMiB:8}){
  const root=await temporary(t),home=join(root,'home'),project=join(root,'project');await mkdir(join(home,'state'),{recursive:true});await mkdir(project);
@@ -130,9 +130,9 @@ test('partial projects retain missing originals and reuse the verified source id
 test('desktop output copies immutable child snapshots locally and checks host authorization',async t=>{
   const {LocalExecutor}=await import('../dist/executor/local.js');
   const {LocalSnapshots}=await import('../dist/executor/snapshots.js');
-  const {archive,bytes,taskId}=fixture(),manifest=buildProjectOutput(archive),root=await temporary(t),state=join(root,'state'),workspace=join(root,'project');
-  await mkdir(workspace);const grant={id:randomUUID(),name:'Project',root:workspace},executor=new LocalExecutor(state,[grant],async()=>false);
-  t.after(()=>executor.close());
+  let executor;
+  const {archive,bytes,taskId}=fixture(),manifest=buildProjectOutput(archive),root=await temporary(t,()=>executor?.close()),state=join(root,'state'),workspace=join(root,'project');
+  await mkdir(workspace);const grant={id:randomUUID(),name:'Project',root:workspace};executor=new LocalExecutor(state,[grant],async()=>false);
   const call=(tool,args={},extra={})=>({version:2,id:randomUUID(),taskId:archive.projectTaskId,runId:'fixture',workspaceId:grant.id,tool,args,deadline:null,...extra});
   const scope={taskId,subtaskInputs:[],subtaskLayout:3};
   const info=await executor.execute(call('workspace_info',{},scope));assert.equal(info.status,'completed');
