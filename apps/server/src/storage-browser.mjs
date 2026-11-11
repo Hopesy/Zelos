@@ -16,6 +16,18 @@ const changed=()=>Object.assign(Error('浏览器存储目录身份已变化，�
 const identity=async path=>{await safeStorageDirectory(path);const value=await lstat(path,{bigint:true});return String(value.dev)+':'+String(value.ino);};
 const maxBytes=64*1024*1024,chunk=262144;
 
+async function removeEmptyDirectory(path,verify){
+  // Windows may retain a delete-pending child entry after DownloadItem.done.
+  // Retry empty-directory removal with fresh identity checks on every attempt.
+  for(let attempt=0;;attempt++){
+    await verify().catch(error=>{if(error.code==='ENOENT')throw changed();throw error;});
+    try{await rmdir(path);return;}catch(error){
+      if(attempt>=9||!['ENOTEMPTY','EBUSY','EPERM'].includes(error.code))throw error;
+      await delay(25*(attempt+1));
+    }
+  }
+}
+
 /** Each Chromium download has an independent atomic reservation. The caller
  * pauses DownloadItem before admission and supplies its terminal-event proof. */
 export class BrowserStorage {
@@ -130,7 +142,7 @@ export class BrowserStorage {
       for(const name of await readdir(item.target))await rm(join(item.target,name),{recursive:true,force:true,maxRetries:3});
       await item.verify();
       if(item.reservation&&!item.settled){await item.reservation.finish({actualBytes:0,actualFiles:0,keepOnError:true});item.settled=true;item.reservation.signal.removeEventListener('abort',item.abort);}
-      await rmdir(item.target);item.removed=true;
+      await removeEmptyDirectory(item.target,item.verify);item.removed=true;
     };
     let stopped=false,ending=false,finishing;
     const entry={directory,
@@ -192,7 +204,7 @@ export class BrowserStorage {
             await confirmStopped();await verify();
             for(const item of downloads.values())await remove(item);
             if(pageReservation){await pageReservation.finish({actualBytes:0,actualFiles:0,keepOnError:true});pageReservation=undefined;}
-            await rmdir(directory).catch(error=>{if(error.code!=='ENOENT')throw error;});stopped=true;this.pending.delete(entry);
+            await removeEmptyDirectory(directory,verify);stopped=true;this.pending.delete(entry);
           }catch(error){this.pending.add(entry);throw error;}
         })().finally(()=>{finishing=undefined;});
       },

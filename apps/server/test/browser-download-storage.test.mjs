@@ -2,13 +2,14 @@ import 'reflect-metadata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,readFile,readdir,rename,rmdir,unlink} from 'node:fs/promises';
+import fs from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {EventEmitter} from 'node:events';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {createRequire} from 'node:module';
+import {createRequire,syncBuiltinESMExports} from 'node:module';
 import {setTimeout as delay} from 'node:timers/promises';
 import {BrowserStorage} from '../dist/storage-browser.mjs';
 import {listExecutionStorage} from '../dist/storage-execution.mjs';
@@ -172,6 +173,27 @@ test('download cleanup waits for producer proof and protects a replaced private 
  await assert.rejects(page.finish(async()=>{}),{code:'STORAGE_ROOT_CHANGED'});assert.equal(await readFile(join(page.directory,'sentinel'),'utf8'),'foreign');
  await unlink(join(page.directory,'sentinel'));await rmdir(page.directory);await rename(saved,page.directory);await page.finish(async()=>{});await page.finish(async()=>{});
  assert.equal((await f.records()).length,0);assert.equal(f.storage.pending.size,0);
+});
+
+test('page cleanup waits for a native directory deletion to become visible after producer stop',async()=>{
+ const f=await fixture(),page=await f.storage.prepare(f.scope,'a'.repeat(64)),pending=join(page.directory,'native-delete-pending');
+ await mkdir(pending);
+ const released=delay(80).then(()=>rmdir(pending));
+ try{await page.finish(async()=>{});}finally{await released;}
+ await assert.rejects(readdir(page.directory),{code:'ENOENT'});assert.equal(f.storage.pending.size,0);
+});
+
+test('page cleanup retries preserve a substituted directory and its sentinel',async t=>{
+ const f=await fixture(),page=await f.storage.prepare(f.scope,'a'.repeat(64)),pending=join(page.directory,'native-delete-pending'),saved=page.directory+'.original';
+ await mkdir(pending);
+ const original=fs.rmdir;let replaced=false;
+ const mocked=t.mock.method(fs,'rmdir',async(path,...args)=>{
+  if(path===page.directory&&!replaced){replaced=true;await rename(page.directory,saved);await mkdir(page.directory);await writeFile(join(page.directory,'sentinel'),'foreign');throw Object.assign(Error('native deletion pending'),{code:'ENOTEMPTY'});}
+  return original(path,...args);
+ });syncBuiltinESMExports();
+ try{await assert.rejects(page.finish(async()=>{}),{code:'STORAGE_ROOT_CHANGED'});}finally{mocked.mock.restore();syncBuiltinESMExports();}
+ assert.equal(await readFile(join(page.directory,'sentinel'),'utf8'),'foreign');assert.equal(f.storage.pending.size,1);
+ await unlink(join(page.directory,'sentinel'));await rmdir(page.directory);await rename(saved,page.directory);await rmdir(pending);await page.finish(async()=>{});
 });
 
 test('real Chromium downloads enforce early known-size admission, unknown growth, page-close cleanup and preserve login storage',{timeout:90000},async t=>{
