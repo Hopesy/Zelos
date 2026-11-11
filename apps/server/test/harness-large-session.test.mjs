@@ -16,7 +16,7 @@ test('long histories remain readable, cached, invalidated and copyable after the
   const value=await readNativeContext(path,128000);assert.ok(value.size>64*1024*1024);assert.equal(value.branch.length,1050);assert.equal(value.branch[0].id,'item-0');
   const copy=join(root,'copy.jsonl');await value.copyTo(copy);assert.equal(await sessionFileHash(copy),value.version);
   const task={id:'task',owner_id:'owner',session_path:path,status:'completed',agent_state:{},model:'fixture'},config={provider:'openai-completions',baseUrl:'https://fixture.test',apiKey:'fixture',model:'fixture',options:{contextWindow:128000}};
-  const context=new AgentContext({one:async()=>task},{dataDir:root},{resolveTask:async()=>config,resolve:async()=>config,require:async()=>config},{},{},{effectiveHarness:async()=>({}),runtimeDiagnostics:()=>({})});
+  const context=new AgentContext({one:async()=>task,rows:async()=>[]},{dataDir:root},{resolveTask:async()=>config,resolve:async()=>config,require:async()=>config},{},{},{effectiveHarness:async()=>({}),runtimeDiagnostics:()=>({})});
   const started=performance.now(),memory=process.memoryUsage().rss,first=await context.detail(task),coldMs=performance.now()-started;
   const cachedAt=performance.now(),cached=await context.detail(task),cachedMs=performance.now()-cachedAt;
   assert.equal(first.version,value.version);assert.equal(cached.version,first.version);assert.equal(first.reason,'对话尚短或已经压缩，无需再次整理');

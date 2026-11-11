@@ -152,6 +152,28 @@ test('a waiting run stays sealed after cleanup acknowledgement and a fresh run g
  await assert.rejects(devices.authorizeExecutionRun('offline','next-call'),{code:'EXECUTION_RUN_RELEASED'});
 });
 
+test('workbench run authority follows persisted jobs, linked tasks and cancellation before shell execution',async t=>{
+ const f=await fixture(t),devices=new DeviceExecution(f.db);t.after(()=>devices.onModuleDestroy());let executed=0,cancelBeforeAuthorization=false;
+ devices.embedded.set('device',{execute:async call=>{
+  if(cancelBeforeAuthorization)await f.db.query("UPDATE integration_jobs SET status='cancelled' WHERE id='job'");
+  try{await devices.authorizeExecutionRun('device',call.id);}catch(error){return {error:{code:error.code,message:error.message}};}
+  executed++;return {result:'authorized'};
+ },cancel(){},revokeGrant(){},close:async()=>{}});
+ await f.db.query("INSERT INTO integration_jobs(id,owner_id,kind,status,request) VALUES('job','owner','code','running','{\"workspaceId\":\"workspace\"}')");
+ const call={id:'job-call',taskId:'job',runId:'workbench:job',workspaceId:'workspace',tool:'powershell',authorized:true,args:{command:'test'}};
+ assert.equal(await devices.call('owner',call),'authorized');
+ await assert.rejects(devices.call('owner',{...call,id:'wrong-task',taskId:'task'}),{code:'EXECUTION_RUN_RELEASED'});
+ await f.db.query("UPDATE integration_jobs SET task_id='task' WHERE id='job'");
+ assert.equal(await devices.call('owner',{...call,id:'linked',taskId:'task'}),'authorized','a linked completed conversation retains its independently submitted job');
+ await f.db.query("UPDATE integration_jobs SET owner_id='other' WHERE id='job'");
+ await assert.rejects(devices.call('owner',{...call,id:'foreign',taskId:'task'}),{code:'EXECUTION_RUN_RELEASED'});
+ await f.db.query("UPDATE integration_jobs SET owner_id='owner' WHERE id='job'");cancelBeforeAuthorization=true;
+ await assert.rejects(devices.call('owner',{...call,id:'cancelled',taskId:'task'}),{code:'EXECUTION_RUN_RELEASED'});
+ assert.equal(executed,2);
+ await assert.rejects(devices.call('owner',{...call,id:'after-cancel',taskId:'task'}),{code:'EXECUTION_RUN_RELEASED'});
+ assert.equal(await devices.call('owner',call),'authorized','recorded results remain replayable without executing effects');
+});
+
 test('legacy marker retirement proves database ownership before forgetting deleted or foreign history',async t=>{
  const f=await fixture(t),devices=new DeviceExecution(f.db);t.after(()=>devices.onModuleDestroy());
  await f.db.query("UPDATE tasks SET status='waiting',agent_state='{\"runId\":\"legacy\"}' WHERE id='task'");

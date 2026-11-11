@@ -4,8 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, cp, stat } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
-import { spawn,execFile } from 'node:child_process';
-import {promisify} from 'node:util';
+import { spawn } from 'node:child_process';
 import JSZip from 'jszip';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -191,9 +190,11 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     });
     await t.test('desktop project inventory, trusted delivery and complete archive transfer only on download',async()=>{
       const {Config}=await import('../dist/config.js'),{TasksService}=await import('../dist/tasks.js'),{ProjectSources}=await import('../dist/project-sources.js'),{ProjectDelivery}=await import('../dist/project-delivery.js');
-      const fixture=join(dir,'project-fixture'),python=process.env.ZELOS_TERMINAL_PYTHON||(process.platform==='win32'?'python':'python3');
-      await promisify(execFile)(python,['-X','utf8',resolve('../../tests/tooling/project-delivery.test.py'),'--fixture',fixture],{windowsHide:true});
-      await mkdir(join(root,'project-inputs'));await cp(join(fixture,'图纸.png'),join(root,'project-inputs','source.png'));
+      const fixture=join(dir,'project-fixture');await mkdir(join(fixture,'task'),{recursive:true});
+      // Transport verifies the caller's fixed contract and every file revision.
+      // Business recognition fixtures have their own Python regression suite.
+      await Promise.all(Array.from({length:12},(_,index)=>writeFile(join(fixture,'task',`附件-${index}.txt`),`immutable attachment ${index}\n`)));
+      await mkdir(join(root,'project-inputs'));await writeFile(join(root,'project-inputs','source.png'),createCanvas(64,64).toBuffer('image/png'));
       const parentId=randomUUID(),childId=randomUUID(),files=app.get(FilesService),signal=new AbortController().signal;
       await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,permission_mode) VALUES($1,$2,$3,'Desktop project','Fixture','running','full')",[parentId,user.data.id,workspaceId]);
       await db.query('UPDATE tasks SET scene_context=$2 WHERE id=$1',[parentId,JSON.stringify({id:'caller-fixture',projectDelivery:{format:'zelos.caller-output.v1',resultFile:'caller-result.json',resultSchema:{type:'object',required:['fixtureProof'],properties:{fixtureProof:{const:true}}}}})]);
@@ -334,9 +335,11 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       const jobState = async id => (await api('GET', '/jobs')).data.find(job => job.id === id);
       try {
         const failed = await wait(async () => { const job = await jobState(created.data.id); return job?.status === 'failed' && job; });
+        assert.match(failed.error, /fixture registration interruption/);
         assert.equal(failed.retryMode, 'resume');
         assert.equal((await api('POST', `/jobs/${created.data.id}/retry`, {})).status, 201);
-        const finished = await wait(async () => { const job = await jobState(created.data.id); return job?.status === 'completed' && job; });
+        const finished = await wait(async () => { const job = await jobState(created.data.id); return ['completed', 'failed', 'cancelled'].includes(job?.status) && job; });
+        assert.equal(finished.status, 'completed', JSON.stringify(finished));
         assert.match(finished.result.text, /local-workbench-success/);
         assert.equal(await readFile(join(root, 'job-once.txt'), 'utf8'), 'once\n');
         assert.ok(finished.result.files.every(file => file.device_id === device.id));

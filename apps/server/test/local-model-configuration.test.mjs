@@ -12,6 +12,21 @@ import sharedSession from '../../desktop/runtime/shared-session.cjs';
 import { readDesktopConfiguration } from '../dist/cli/configuration.js';
 import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 
+test('an empty service selection stays disabled on disk while retaining encrypted connection credentials',async t=>{
+  const home=await mkdtemp(join(tmpdir(),'zelos-model-disabled-'));t.after(()=>rm(home,{recursive:true,force:true}));
+  const model={provider:'openai-completions',baseUrl:'https://model.invalid/v1',model:'selected',modelIds:['selected'],apiKey:'retained-fixture-key',headers:{'X-Private':'retained-header'}};
+  localModels.write(home,{model});
+  const disabled={model:{...model,model:'',modelIds:[]}};
+  assert.throws(()=>localModels.write(home,disabled),/模型配置/);
+  localModels.write(home,disabled,{source:'service',allowDisabled:true});
+  const restored=localModels.read(home);
+  assert.equal(localModels.summary(home).configured,false);assert.equal(restored.model.model,'');assert.deepEqual(restored.model.modelIds,[]);
+  assert.equal(restored.model.apiKey,model.apiKey);assert.deepEqual(restored.model.headers,model.headers);
+  assert.doesNotMatch(await readFile(join(home,'models.json'),'utf8'),/retained-fixture-key|retained-header/);
+  localModels.write(home,{model:{...restored.model,model:'selected',modelIds:['selected']}});
+  assert.equal(localModels.summary(home).configured,true);
+});
+
 test('fresh npm CLI initializes shared home, configures locally and executes with desktop offline', { timeout: 90000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'zelos-local-model-')), home = join(directory, '运行 目录');
   const entry = process.env.ZELOS_TEST_CLI_ENTRY || fileURLToPath(new URL('../../../scripts/zelos.mjs', import.meta.url));

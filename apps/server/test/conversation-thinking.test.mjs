@@ -32,6 +32,8 @@ test('conversation reasoning stays isolated through followup, fork, resume and r
   try {
     const registered = await api('POST', '/auth/register', { email: 'thinking@zelos.test', password: 'Thinking-fixture-2026', name: 'Thinking' });
     owner = ok(registered, 201); cookie = registered.cookies.map(c => `${c.name}=${c.value}`).join('; ');
+    const {McpService}=await import('../dist/mcp.js');await app.get(McpService).list(owner.id);
+    await db.query('UPDATE mcp_servers SET enabled=false WHERE owner_id=$1',[owner.id]);
     const other = await api('POST', '/auth/register', { email: 'other-thinking@zelos.test', password: 'Thinking-fixture-2026', name: 'Other' }, '');
     ok(other, 201); otherCookie = other.cookies.map(c => `${c.name}=${c.value}`).join('; ');
     ok(await api('POST', '/models', { provider: 'openai-completions', model: 'custom-model', apiKey: 'thinking-fixture-only', baseUrl: mock.baseUrl }), 201);

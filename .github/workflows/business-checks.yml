@@ -58,6 +58,12 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - name: Isolate test runtime state
         run: node scripts/prepare-ci-tests.mjs ${{ matrix.target }}-${{ strategy.job-index }}
+      - name: Reserve disk headroom for storage and container regressions
+        if: matrix.target == 'server'
+        run: |
+          # Hosted runner SDKs occupy the same volume as real storage tests.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
       - run: pnpm install --frozen-lockfile
       - name: Prepare shared server contracts for web tests
         if: matrix.target == 'web'
@@ -69,8 +75,8 @@ jobs:
           # Real Electron preview tests use the workspace web toolchain.
           node apps/desktop/node_modules/electron/install.js
           sudo apt-get update
-          sudo apt-get install -y xvfb openbox poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl libreoffice-writer libreoffice-impress
-          npm ci --prefix skills/digitize-drawing/runtime --ignore-scripts --no-audit --no-fund
+          sudo apt-get install -y xvfb openbox poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl libreoffice-writer libreoffice-calc libreoffice-impress
+          node skills/digitize-drawing/runtime/setup.mjs
       - name: Prepare production-compatible test ownership and Chromium sandbox
         if: matrix.target == 'server'
         run: |
@@ -112,6 +118,8 @@ jobs:
         env:
           CI_TEST_SHARD: ${{ matrix.shard }}
         run: |
+          df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+          test "$(df --output=avail -B1 "$RUNNER_TEMP" | tail -1)" -gt 8589934592
           sudo -u "$(id -nu 1000)" -g '#1000' env \
             PATH="$PATH" HOME="$ZELOS_TEST_USER_HOME" CI=true \
             PI_OFFLINE="$PI_OFFLINE" ZELOS_HOME="$ZELOS_HOME" ZELOS_USER_DATA="$ZELOS_USER_DATA" \
@@ -119,6 +127,9 @@ jobs:
             ZELOS_TERMINAL_PYTHON="$ZELOS_TERMINAL_PYTHON" ZELOS_SKILL_PYTHON="$ZELOS_TERMINAL_PYTHON" ZELOS_TEST_OFFICE_ROOT=/usr/lib/libreoffice CI_TEST_SHARD="$CI_TEST_SHARD" \
             bash -c 'pnpm run build && xvfb-run -a bash -c "openbox >/dev/null 2>&1 & exec node --test --test-reporter=tap --test-timeout=600000 --test-concurrency=1 --test-shard=$CI_TEST_SHARD test/*.test.mjs"'
         working-directory: apps/server
+      - name: Report remaining regression disk space
+        if: always() && matrix.target == 'server'
+        run: df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
       - run: node --test tests/tooling/terminal-review.test.mjs
         if: matrix.target == 'web'
       - name: Check delivery evidence and reviewed exports

@@ -1214,3 +1214,7 @@ D0 开始实施。server/execution-runtime 固定依赖 zelos-recad/zelos-repdf 
 7b694e6的[双平台打包全部通过](https://github.com/Hopesy/Zelos/actions/runs/42977544180)，[完整业务分片](https://github.com/Hopesy/Zelos/actions/runs/42977544263)暴露此前被构建问题遮住的旧夹具。第四阶段按现行SQLite/历史PGlite、插件显式选择、任务runId及持久文件引用合同修订夹具；CI提供Openbox、独立LibreOffice、锁定Skill依赖与同一Python虚拟环境，临时目录移到RUNNER_TEMP下的.Zelos-temp以隔离Git祖先。真实缺陷包括同根并发登记的事务外读取、工作空间附件提前写入任务引用，以及取消全部模型时未发布空选择；均保留原回归判据。模型配置允许服务明确提交空modelIds并保留加密凭据，普通配置入口维持原校验。
 
 第四阶段本机tsc/语法/差异检查、CI合同3项通过；存储等首组40/41通过（86.60秒），资源桩修正后由后续组合补验；模型/搜索49项通过（43.33秒），附件/会话维护/资源设置11项通过（96.00秒）。旧数据库全链在本机负载下达到120秒限时；桌面长链本机缺少Pillow且旧手工runId触发释放保护，已按诊断补齐夹具，交由完整Linux CI复验。当前保留远端最终验收项，详细过程日志位于.Zelos-temp/ci-repair。
+
+c2e63f4的[打包检查](https://github.com/Hopesy/Zelos/actions/runs/42982615973)、[业务检查中的Windows桌面与Web](https://github.com/Hopesy/Zelos/actions/runs/42982615974)通过；四个Linux分片完整收齐，剩余为Calc依赖、数字化插件私有Python缺失、大历史桩rows遗漏、磁盘控制预留压力及工作台运行权限回归。工作台现按持久作业核对账号、设备、工作空间和running状态，沿稳定call ID重试；真实登记失败复现与单次副作用/OCR/PDF补验通过。CI调用Skill锁定依赖setup入口，提供Calc并清理临时Runner预装SDK，测试前要求8 GiB余量且前后报告磁盘；原6 GiB恢复阈值保留。桌面项目传输夹具改为12份小附件与PNG，保持完整SHA/归档/交付合同断言。
+
+收尾本机tsc、运行权限与CI合同17项通过（4.19秒）；真实SDK及工作台链3项通过（28.21秒）；旧数据库对话迁移7项通过（94.32秒），大历史1项通过（6.90秒），空模型配置凭据保留1项通过（1.43秒）。先前完整桌面链15项已通过，本轮针对余下工作台用例及其前置数据补验。最终Actions待收齐。

@@ -67,6 +67,8 @@ SQLite显式迁移为旧回执填充`run_id=null`、旧释放行填充`requested
 
 ### 桌面运行轮次核验与旧标记回收
 
+工作台使用持久作业派生的`workbench:<jobId>`运行标识。派发及Shell启动均在账号锁下核对`integration_jobs`的所有者、running状态、workspace绑定设备及`task_id || job.id`；关联已结束会话的独立作业按自身状态授权。登记成果失败后的重试沿原call ID读取回执，确保副作用只执行一次；取消或归属变更会阻止新命令。
+
 2026-11-10接入`runAuthority:1`。服务端在任务状态事务中将当前被释放的run写入`tasks.execution_released_run_id`，每个任务保留一个值；新运行由现有AgentExecution生成新UUID，旧run的释放请求仅封存匹配的当前run。字段独立于Pi原生历史及agent_state保存，清理队列确认删除后仍保留封存结果，任务删除后新的命令核验会拒绝该任务。
 
 生产桌面每次启动Bash/PowerShell前，通过已认证设备通道发送一次`run-authorize`，每次使用新随机请求ID。服务端从当前pending调用派生任务、run和工作区，在账号锁下核对设备、当前绑定、running/waiting状态、停止请求及封存字段；发送核验结果前再次确认pending身份。CLI沿`attachEmbedded`注入同一核验入口。核验增加一次控制通道往返，Pi工具schema、模型上下文和工具循环保持现有实现。

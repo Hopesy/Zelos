@@ -71,6 +71,16 @@ export class DeviceExecution implements OnModuleDestroy {
     });
   }
   online(id: string) { return this.embedded.has(id) || this.sockets.get(id)?.readyState === WebSocket.OPEN; }
+  private async authorizeWorkbenchRun(tx:Sql,owner:string,device:string,call:DeviceCall){
+    if(!call.runId.startsWith('workbench:'))return false;
+    const id=call.runId.slice('workbench:'.length);
+    const job=(await tx.query(`SELECT j.id,j.task_id,j.status,w.device_id FROM integration_jobs j
+      JOIN workspace_catalog w ON w.id=j.request->>'workspaceId' AND w.owner_id=j.owner_id
+      WHERE j.id=$1 AND j.owner_id=$2 AND w.id=$3`,[id,owner,call.workspaceId])).rows[0];
+    if(!job||job.status!=='running'||job.device_id!==device||(job.task_id||job.id)!==call.taskId)
+      throw new DeviceExecutionError('工作台作业已结束或执行目录已变化','EXECUTION_RUN_RELEASED');
+    return true;
+  }
   async authorizeExecutionRun(device:string,callId:string){
     const pending=this.pending.get(callId);
     if(!pending||pending.device!==device||!['bash','powershell'].includes(pending.call.tool))throw new DeviceExecutionError('命令已结束或派发身份已变化','EXECUTION_RUN_RELEASED');
@@ -79,6 +89,7 @@ export class DeviceExecution implements OnModuleDestroy {
       const registered=(await tx.query('SELECT owner_id FROM execution_devices WHERE id=$1 AND revoked IS NULL',[device])).rows[0];
       if(!registered)throw new DeviceExecutionError('执行设备授权已变化','EXECUTION_RUN_RELEASED');
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[registered.owner_id]);
+      if(await this.authorizeWorkbenchRun(tx,registered.owner_id,device,call))return;
       const task=(await tx.query(`SELECT t.status,t.agent_state,t.stop_requested_at,t.execution_released_run_id,w.device_id
         FROM tasks t JOIN workspace_catalog w ON w.id=t.workspace_id WHERE t.id=$1 AND t.owner_id=$2 AND w.owner_id=$2 AND w.id=$3`,[call.taskId,registered.owner_id,call.workspaceId])).rows[0];
       if(!task||task.device_id!==device||!['running','waiting'].includes(task.status)||task.stop_requested_at||task.agent_state?.runId!==call.runId||task.execution_released_run_id===call.runId)
@@ -356,7 +367,8 @@ export class DeviceExecution implements OnModuleDestroy {
     }
     if(!ephemeral)await this.db.transaction(async tx=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
-      if(scope&&!call.accountScope){
+      const workbench=await this.authorizeWorkbenchRun(tx,owner,target.device_id,call);
+      if(scope&&!call.accountScope&&!workbench){
         const latest=(await tx.query('SELECT workspace_id,status,agent_state,execution_released_run_id FROM tasks WHERE id=$1 AND owner_id=$2 FOR UPDATE',[call.taskId,owner])).rows[0];
         const binding=(await tx.query('SELECT device_id FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[call.workspaceId,owner])).rows[0];
         if(!latest||latest.workspace_id!==call.workspaceId||binding?.device_id!==target.device_id)
