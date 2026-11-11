@@ -1232,3 +1232,5 @@ c2e63f4的[打包检查](https://github.com/Hopesy/Zelos/actions/runs/4298261597
 3445516的[Packaging checks](https://github.com/Hopesy/Zelos/actions/runs/42990409921)Ubuntu与Windows均成功。后续变更仅浏览器空目录回收、执行器夹具及文档，已核对差异清单，打包输入保持；正式证据明确记录打包与业务各自提交及复用范围。最终原始日志逐一核对提交身份，重跑日志同时保留原始任务ID和attempt，详见[验收证据](evidence/2026-11-11-github-ci-repair.json)。本轮CI目标验收完成，源码已推送main；收尾仅更新合同、接续摘要与证据，原本机.codex/hooks.json保留。
 
 用户随后要求继续解决偶发图形捕获，短测后提交并push。核对Electron 44.4.5源码及既有记录：捕获会返回未就绪表面、空图像与UnknownVizError，原网页/预览仅捕获一次，原生窗口固定等待300ms后也仅枚举一次。新增共用捕获入口，只对明确图像失败有界重试和重绘；保留取消、目标销毁、整体截止、原始错误及次数。原生窗口按精确来源身份等待，Linux显示入口先等待Openbox就绪并保留诊断，新增手动Graphics checks快速复验。旧代码2项定向检查失败；修复后捕获/打包13项通过（8.97秒），原浏览器Agent/预览4项通过（60.73秒）。真实Windows Electron在注入一次故障后又产生一次原生UnknownVizError，第三次捕获成功；两份预览与含子视图的原生窗口均按真实图像像素验证。Linux短测继续验收，详细日志及图像位于.Zelos-temp/ci-capture。
+
+4d113e0已推送，双平台打包通过。首次独立Linux图形短测在业务测试前捕获Openbox首次连接显示失败，而紧接着的X查询可成功连接；该状态此前由静默后台启动掩盖。显示入口继续补齐独占Xvfb、`-noreset`及X连接探针，再启动和等待窗口管理器，原始显示日志保留。此修正按独立图形短测复验，完整业务运行保持独立状态记录。
