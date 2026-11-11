@@ -74,7 +74,7 @@ test('four isolated children execute together and writes within one child remain
   try {
     await until(() => started.length === 4);
     assert.deepEqual(new Set(started), new Set(requests.map(request => request.id)));
-  } finally { release(); assert.ok((await Promise.all(work)).every(result => result.status === 'completed')); }
+  } finally { release(); const results=await Promise.all(work);assert.ok(results.every(result => result.status === 'completed'),JSON.stringify(results)); }
   assert.equal(started.at(-1), next.id);
   assert.equal(executor.diagnostics().running, 0);assert.equal(executor.diagnostics().waiting, 0);
 });

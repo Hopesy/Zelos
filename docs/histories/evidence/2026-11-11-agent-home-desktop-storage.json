@@ -1,0 +1,479 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-11T05:17:46.475282+00:00",
+  "request": "继续，按原 TODO 做整个 AgentHome 迁移和桌面状态展示，测试不要耗时太久，完成后接着往下推进。",
+  "baseline": {
+    "head": "753f627814222ace583dadea0f9765d26e310637",
+    "inheritedDirtyPaths": 230,
+    "finalDirtyPaths": 236,
+    "commitOrPublish": false
+  },
+  "implemented": [
+    "v3 SQLite/内置协调账本的离线整根同卷迁移与只读预演",
+    "源/目标树外标记、旧入口保护及真实强杀恢复",
+    "全部SQLite scope与本机路径、原生会话头、环境/配置重绑定",
+    "原实例/资源/任务引用保留及物理指纹刷新",
+    "远程服务模式桌面PID归属",
+    "账号存储Vue页面、快照时效/额度/引用及请求取消"
+  ],
+  "stages": [
+    {
+      "name": "first",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-home-migration'",
+      "groups": [
+        {
+          "tests": 3,
+          "suites": 0,
+          "pass": 0,
+          "fail": 3,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 1162.8197
+        }
+      ],
+      "log": {
+        "path": ".Zelos-temp/home-move-first.log",
+        "bytes": 3686,
+        "sha256": "cd9430dc940acde60cd78ac19bfe6ce0cc8f2e100ab69ba2e12f5162dadfa3c4"
+      },
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 0,
+        "ownedRunRemoved": true
+      }
+    },
+    {
+      "name": "second",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-home-migration'",
+      "groups": [
+        {
+          "tests": 3,
+          "suites": 0,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 2980.1504
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 1428.7702
+        }
+      ],
+      "log": {
+        "path": ".Zelos-temp/home-move-second.log",
+        "bytes": 784,
+        "sha256": "a9ee34abcf2a97d09eaf754006c972f7ed02b1af4d564eb9ba29e95a00c2beac"
+      },
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 14887434,
+        "ownedRunRemoved": true
+      }
+    },
+    {
+      "name": "combined",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-home-migration,storage-root-copy,storage-root-migration,storage-account-index'",
+      "groups": [
+        {
+          "tests": 21,
+          "suites": 0,
+          "pass": 21,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 8666.8497
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 1479.4955
+        }
+      ],
+      "log": {
+        "path": ".Zelos-temp/home-move-combined.log",
+        "bytes": 2655,
+        "sha256": "a53b3b4004f8e561a78a2b4cfcf6384ae89c4558db6ca07fe5dca5c14542da3d"
+      },
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 44552656,
+        "ownedRunRemoved": true
+      }
+    },
+    {
+      "name": "final",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-home-migration,runtime-home,storage-root-copy,storage-root-migration'",
+      "groups": [
+        {
+          "tests": 19,
+          "suites": 0,
+          "pass": 19,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 8847.4096
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 1495.5573
+        }
+      ],
+      "log": {
+        "path": ".Zelos-temp/home-move-final.log",
+        "bytes": 2509,
+        "sha256": "2d450c5bbe67bc70c308356e3f79818383bff95fd004d4b05c8dfd04d2eb41f9"
+      },
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 35568347,
+        "ownedRunRemoved": true
+      }
+    },
+    {
+      "name": "final-api",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-home-migration,storage-writes'",
+      "groups": [
+        {
+          "tests": 13,
+          "suites": 0,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 19896.6185
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 1822.7057
+        }
+      ],
+      "log": {
+        "path": ".Zelos-temp/home-move-final-api.log",
+        "bytes": 1886,
+        "sha256": "f3b5cc3661ae7510d7f9832f5edb12cfbc9917d3a317546f25a5548c5133f570"
+      },
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 22706807,
+        "ownedRunRemoved": true
+      }
+    }
+  ],
+  "versionScope": [
+    "second 3项及清理验证初始整根迁移、实际SQLite broker重连、移动后强杀与CLI。",
+    "combined 21项及清理验证账号归属与原根迁移/复制消费者；随后补充准备锁恢复、环境字段、后续路径列表。",
+    "final 19项及清理验证准备/移动强杀、目录替换、远程桌面归属、旧启动/复制和迁移入口。",
+    "final-api 13项及清理覆盖最终生产代码、全部scope/CLI技能路径、嵌套旧根保护及双布局真实HTTP与备份；此后生产代码保持。",
+    "源码Electron最后两次启动使用最终迁移模块；HTTP服务此前启动，其账号API实现保持，后续治理变化只影响迁移入口。"
+  ],
+  "failuresAndCorrections": [
+    {
+      "stage": "first",
+      "issue": "测试夹具使用SET search_path，SQLite公开适配支持SET LOCAL；资源登记签名同步对齐现有API。",
+      "result": "second及后续通过"
+    },
+    {
+      "stage": "verify-pi",
+      "issue": "SQL别名_row被既有Pi边界检查视为内部成员访问。",
+      "action": "更名migration_row，原Pi代码保持。",
+      "result": "最终verify:pi通过"
+    },
+    {
+      "stage": "ego-browser",
+      "issue": "两个本轮CLI控制调用一直未返回，也未取得空间ID。",
+      "action": "核对命令行后终止仅本轮CLI，使用项目真实Electron入口验收。"
+    },
+    {
+      "stage": "desktop-first/second",
+      "issue": "账号按钮在未登录时已存在；任务附件参数应使用fileIds。",
+      "action": "按真实登录状态进入表单，夹具改用生产字段并重建隔离服务。"
+    },
+    {
+      "stage": "desktop-third",
+      "issue": "被动v-model尚未同步时在同一JS调用提交。",
+      "action": "输入与表单提交分开，保留真实HTTP登录。"
+    },
+    {
+      "stage": "desktop-fourth",
+      "issue": "源码桌面最小窗口限制阻止520px测试尺寸。",
+      "action": "测试窗口显式调整最小尺寸再验证布局。"
+    },
+    {
+      "stage": "desktop-fixture-model",
+      "issue": "夹具仅配置全局虚拟模型，桌面同步密钥请求404。",
+      "action": "通过实际API保存该测试账号的持久模型配置后复验。"
+    }
+  ],
+  "desktop": {
+    "result": {
+      "entry": "apps/desktop/main.cjs",
+      "accountText": "当前账号\n\n已保存文件与任务历史的存储用量\n\n刷新\n0.3 MB\n已用空间\n0.0 MB\n写入预留\n2.0 MB\n账号空间额度\n\n1 个文件 · 预留 0 个 · 文件额度 1,000\n\n测量已过期 · 2026/11/11 13:06:43；下一次写入或维护后更新计量。\n\n任务历史引用\n\n1 个任务保留 1 个文件版本，共 1 处引用。删除相关任务后释放其文件引用。",
+      "requests": 2,
+      "narrowWidth": 520,
+      "nativeBridge": true,
+      "passed": true,
+      "reopenedAfterMigration": true
+    },
+    "entry": "apps/desktop/main.cjs",
+    "environment": "Windows本机Electron44.4.5、Vite源码、隔离Nest服务、测试账号、无容器",
+    "observed": [
+      "真实登录、账号0.3MB/2MB和1个文件版本引用",
+      "两次账号状态HTTP请求（加载及刷新）",
+      "真实本机storage桥接并列显示",
+      "520px视口无横向溢出，截图回读账号卡片换行",
+      "桌面退出、完整测试home迁移、重新启动及账号回读"
+    ],
+    "scope": "远程连接到本机测试服务；桌面home的浏览器资料/认证/协调数据实际移动，公共/CLI双SQLite scope迁移由专项独立覆盖。",
+    "shutdownObservation": "关闭窗口时执行器连接回调记录本机执行器已退出；本轮保留日志，执行器业务沿既有验收。",
+    "artifacts": [
+      {
+        "path": ".Zelos-temp/home-ui/ui-result.json",
+        "bytes": 584,
+        "sha256": "d0608c9138fdde0326024dc55a0890d286b33eedf6e952749d73dc1bf8ff846e"
+      },
+      {
+        "path": ".Zelos-temp/home-ui/desktop-move-final.json",
+        "bytes": 986,
+        "sha256": "abe0398ed85d631ea4d3adcd36a2b26f14023ae7593317a171b15dedc7b23a64"
+      },
+      {
+        "path": ".Zelos-temp/home-ui/desktop-storage.png",
+        "bytes": 68156,
+        "sha256": "2fe57b488b45d7d5cdc0dbba9090cf7099cfbc299a1a71365063afbf0b46d0aa"
+      },
+      {
+        "path": ".Zelos-temp/home-ui/desktop-storage-narrow.png",
+        "bytes": 49557,
+        "sha256": "613d16d752ee7aac99ab7b92a80619341fc9823b0e6318362f68509dcc3b0daf"
+      },
+      {
+        "path": ".Zelos-temp/home-ui/electron-reopen.log",
+        "bytes": 559,
+        "sha256": "213682181e67380a31a23759521117099f22f68f5f851237f36c152559c9db66"
+      },
+      {
+        "path": ".Zelos-temp/home-ui/electron-resumed.log",
+        "bytes": 368,
+        "sha256": "ee299982b258ffaf33a0d3c66072393efec63822459cedfdbb19179bd86ba0e0"
+      }
+    ]
+  },
+  "validation": {
+    "typescript": {
+      "command": "pnpm exec tsc -p tsconfig.json",
+      "cwd": "apps/server",
+      "exitCode": 0,
+      "durationSeconds": 5.301,
+      "scope": "最终生产修改后final-api之前"
+    },
+    "webTypes": {
+      "command": "pnpm exec vue-tsc -b",
+      "cwd": "apps/web",
+      "exitCode": 0
+    },
+    "desktopSyntax": {
+      "command": "node --check apps/desktop/main.cjs",
+      "exitCode": 0
+    },
+    "verifyPi": {
+      "command": "pnpm run verify:pi",
+      "exitCode": 0,
+      "log": {
+        "path": ".Zelos-temp/home-move-verify-pi-complete.log",
+        "bytes": 2987,
+        "sha256": "a510a6d292e06b7a111b1068a4ed0d89ab3321609c8d1dd6659a2c11e28092ad"
+      }
+    },
+    "diffCheck": {
+      "command": "git -c core.safecrlf=false diff --check",
+      "exitCode": 0
+    },
+    "fullPi": "沿2026-11-11插件TEMP等原分阶段证据复用，本轮Pi核心保持。"
+  },
+  "cleanup": {
+    "controlledRunBudgetBytes": 134217728,
+    "entryLimit": 25000,
+    "controlledRunPeakBytes": 44552656,
+    "allControlledRunsRemoved": true,
+    "audit": {
+      "recordedAt": "2026-11-11T05:16:32.8032895Z",
+      "ownedCapsules": [],
+      "uiDirectories": [
+        "jiti",
+        "tsx-zhouh",
+        "vite-cache"
+      ],
+      "matchingTestProcesses": [],
+      "uiBackendCleanup": {
+        "peakBytes": 3866289,
+        "removed": true
+      },
+      "protectedPriorTargets": "preserved",
+      "newCleanupRejection": {
+        "action": "preserved; no retry",
+        "reason": "automatic approval: blocked by policy",
+        "target": ".Zelos-temp/home-ui/vite-cache"
+      }
+    },
+    "retainedUiCaches": [
+      {
+        "path": ".Zelos-temp/home-ui/jiti",
+        "files": 25,
+        "bytes": 180148,
+        "retained": true
+      },
+      {
+        "path": ".Zelos-temp/home-ui/tsx-zhouh",
+        "files": 122,
+        "bytes": 2327670,
+        "retained": true
+      },
+      {
+        "path": ".Zelos-temp/home-ui/vite-cache",
+        "files": 40,
+        "bytes": 20155142,
+        "retained": true
+      }
+    ],
+    "realUserHomeMoved": false,
+    "autoReviewRejection": "删除Vite缓存被blocked by policy拒绝，原目标保留且未重试。"
+  },
+  "remaining": [
+    "真实双卷及整根跨卷",
+    "NTFS特殊元数据与重写配置元数据专项",
+    "外部数据库/DATA_DIR/协调账本及外部根协同迁移",
+    "回收细目、设备/卷告警及完整DISK/SBX",
+    "跨表对象GC和Pi首次溢出公开目录接口"
+  ],
+  "contracts": [
+    "docs/design/storage-layout.md#整个-agenthome-迁移与桌面状态",
+    "docs/design/cli.md#统一存储与历史迁移",
+    "docs/exec-plans/active/platform-roadmap.md#接续摘要"
+  ],
+  "fingerprints": [
+    {
+      "path": "apps/server/src/storage-home-migration.mjs",
+      "bytes": 15176,
+      "sha256": "856ae8344cab4b6c57f5805d039cd906d0f57abeec4010dd22613443cb75409f"
+    },
+    {
+      "path": "apps/server/storage-layout.cjs",
+      "bytes": 6398,
+      "sha256": "00e86546b9eeaeb8e3c7ea264a203d6777f8f0cc509d8a3c87b7e0090891d49b"
+    },
+    {
+      "path": "apps/server/runtime-home.cjs",
+      "bytes": 11985,
+      "sha256": "b26ec6f6dd51f644127b1fb69b833ea6c3a373bb327c007aa17a9e5bb05aa07e"
+    },
+    {
+      "path": "apps/server/src/local-database.mjs",
+      "bytes": 6027,
+      "sha256": "873e838be3b68781c570231a2875716bc025934c82a0e776aeaeaee7642de22e"
+    },
+    {
+      "path": "apps/server/src/storage-governance.mjs",
+      "bytes": 14453,
+      "sha256": "423fbc1578cb4cda5640953a57f2e5a18e729cfa6b5cb879d97590e81fc67dac"
+    },
+    {
+      "path": "apps/server/src/cli/storage.ts",
+      "bytes": 6758,
+      "sha256": "a429e0c51a8721d867520b4f2a0716cabcbc7f0beba6adfa0b8c459519c9729e"
+    },
+    {
+      "path": "apps/server/src/storage-account-status.mjs",
+      "bytes": 1457,
+      "sha256": "82b7e3d4392ec372fa348a6ff301ba5ce983623fda895a340f4387c841cd4c76"
+    },
+    {
+      "path": "apps/server/src/api.ts",
+      "bytes": 29911,
+      "sha256": "ae5202fda13de431a5c44b1983ea83f55e34ec27c14e31ebde5efebb492a75a0"
+    },
+    {
+      "path": "apps/desktop/main.cjs",
+      "bytes": 34324,
+      "sha256": "1929395457d5c025e5dec8dc56935e27a1675f65b25f5e269cd032bfd952ae28"
+    },
+    {
+      "path": "apps/web/src/components/StorageSettings.vue",
+      "bytes": 9221,
+      "sha256": "1d19cc7d1c04163cb5eaa6551143a11e9cf23289ee35c9ddff510b4f8a4940c2"
+    },
+    {
+      "path": "apps/server/test/storage-home-migration.test.mjs",
+      "bytes": 11396,
+      "sha256": "0802f4d1ec302b61cc836fbe4423833806d932b4c1be025b498caa3e9783cda2"
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 5947,
+      "sha256": "89285257bfcebe9a8cc22ec56b40a2bb7b3f13d6128dffbd2de6057e8123c3fa"
+    },
+    {
+      "path": "docs/design/storage-layout.md",
+      "bytes": 91996,
+      "sha256": "5613b32f53c6ff287a19676697aa0d0231a9f04ec9c57219cf456e0baec11935"
+    },
+    {
+      "path": "docs/design/storage-evolution.md",
+      "bytes": 19403,
+      "sha256": "bfbc51373a729fe29eba5a7c0c064be546b26292626b0add9db69b128204d395"
+    },
+    {
+      "path": "docs/design/cli.md",
+      "bytes": 17974,
+      "sha256": "063da4fb9c9fe8830693ce08e56aea2f80ac516f718264eed145871d6a16f3ec"
+    },
+    {
+      "path": "docs/exec-plans/README.md",
+      "bytes": 1682,
+      "sha256": "bf5505cf65348e2042ce59cf0c6af1d369a5da8ff6939eee40e27c5681effe4b"
+    },
+    {
+      "path": "docs/exec-plans/active/platform-roadmap.md",
+      "bytes": 74552,
+      "sha256": "edddf133c80f0a993134cd3ba8fd4ffee4829905b01479fc835872568c9ccc25"
+    },
+    {
+      "path": "docs/exec-plans/active/desktop-continuity.md",
+      "bytes": 38401,
+      "sha256": "c42ca835a729236d9efab64eececd5a6fa0ca937d9c97b0a0f959826bd643fc8"
+    },
+    {
+      "path": "docs/histories/desktop-pi-evolution.md",
+      "bytes": 274785,
+      "sha256": "613181823b3d14c5dcfd3fc6b304101375f49be2ea13cc9ba46d8c5128a04d05"
+    }
+  ]
+}

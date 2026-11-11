@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "objective": "DISK-01–08 and SBX-01–05 remain in progress. Per-run authorization and bounded legacy release-marker retention.",
+  "implemented": [
+    "One tasks.execution_released_run_id seals the current run, including after release acknowledgement.",
+    "Desktop and CLI use runAuthority:1. Each Shell admission has a new nonce, a 10-second timeout and at most 32 pending control requests.",
+    "Release aborts queued/admitting calls and stops the owned Job. New production executors create no local release markers.",
+    "Legacy markers migrate in batches of 128 entries with a 1-second scheduling budget, at connection and every 30 seconds. Authenticated ownership and durable confirmation precede version-checked deletion.",
+    "Missing tasks require a device receipt in the current database. Other CLI schemas, links, changed and invalid files remain retained.",
+    "Structured admission errors remain available to the existing Agent stop/recovery pipeline."
+  ],
+  "schema": {
+    "previousCatalog": "b1e80da5e370ea4bed5cd44681cdb41873ef129a75113bfab5df563be643d7c1",
+    "column": "tasks.execution_released_run_id TEXT",
+    "tables": 69,
+    "currentCatalog": "6eaa429b0896bed6ebd2e1393ffd83beb304efbfd6be9d815357c5371756bc18"
+  },
+  "runs": [
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=execution-run-authority,execution-release,sqlite-catalog-upgrade",
+      "durationsMs": [
+        18282.6507,
+        1282.8663
+      ],
+      "skipped": 0,
+      "failed": 0,
+      "phase": "initial protocol, migration and retirement",
+      "observedPeakBytes": 1259404,
+      "passed": 25,
+      "ownedRunRemoved": true,
+      "cleanupPassed": 1
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=local-space-binding,cli,local-command-logs,execution-run-authority,execution-release,sqlite-catalog-upgrade,device-receipt-lifecycle,account-backup",
+      "backupPassed": 1,
+      "skipped": 0,
+      "failed": 0,
+      "phase": "desktop, CLI, real Pi, migrations and backup before later migration enhancements",
+      "ownedRunRemoved": true,
+      "observedPeakBytes": 25655436,
+      "passed": 52,
+      "durationsMs": [
+        237967.0493,
+        10158.7797,
+        1971.3793
+      ],
+      "cleanupPassed": 1
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=local-executor,local-space-binding,execution-run-authority,execution-release",
+      "durationsMs": [
+        118831.7882,
+        1885.9018
+      ],
+      "skipped": 0,
+      "failed": 0,
+      "phase": "release reservation activation, reconnect rescan and real desktop legacy migration",
+      "observedPeakBytes": 12877978,
+      "passed": 46,
+      "ownedRunRemoved": true,
+      "cleanupPassed": 1
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=execution-run-authority,local-command-logs",
+      "durationsMs": [
+        38725.0819,
+        1806.4568
+      ],
+      "skipped": 0,
+      "failed": 0,
+      "phase": "final structured admission error codes and real Pi/WebSocket logs",
+      "observedPeakBytes": 25314848,
+      "passed": 13,
+      "ownedRunRemoved": true,
+      "cleanupPassed": 1
+    }
+  ],
+  "verification": [
+    "1100 releases produce zero new markers",
+    "Restart rejects delayed calls and admits a fresh run",
+    "Release during authorization produces no command side effect",
+    "Real source desktop startup removes an authenticated legacy marker and rejects its old run",
+    "TypeScript build passed after final production edit",
+    "Full Pi and full storage consumers retain their previous version-specific evidence"
+  ],
+  "cleanup": {
+    "entryLimit": 25000,
+    "existingDeniedPathsPreserved": true,
+    "maximumObservedBytes": 25655436,
+    "allOwnedRunsRemoved": true,
+    "limitBytes": 134217728
+  },
+  "remaining": [
+    "Other process/output budgets and emergency control space",
+    "Complete original DISK/SBX gates in platform-roadmap.md"
+  ],
+  "fingerprints": [
+    {
+      "sha256": "aba11524ae802a70379da4ef0d50ab631501bd7e932be969499c2c28ad303e17",
+      "path": "apps/server/src/database.ts",
+      "bytes": 18216
+    },
+    {
+      "sha256": "1808187d20e208ac5a20dc3a123767b399c6dd21f80122ee08c3dc1dfa01ddb7",
+      "path": "apps/server/src/execution-release.ts",
+      "bytes": 6752
+    },
+    {
+      "sha256": "188445b08b5208100daaeb6462b1bfd00b795ef4907ec9930733068b9b653d1d",
+      "path": "apps/server/src/device-execution.ts",
+      "bytes": 38873
+    },
+    {
+      "sha256": "72d085add182f769773f5674fb724c9c95f42e597e21c4908ea5177b7bb943aa",
+      "path": "apps/server/src/executor/run-authority.ts",
+      "bytes": 2777
+    },
+    {
+      "sha256": "b25c1dca3029fcf088430af25d355d4b75d3a319b16eba43f18f9dc707fe3370",
+      "path": "apps/server/src/executor/release-markers.ts",
+      "bytes": 4733
+    },
+    {
+      "sha256": "c54d11b03f14e0b2dab7b0f0cd68e8ad83094b062537fbfc3ac0a4da215ebe7f",
+      "path": "apps/server/src/executor/command-logs.ts",
+      "bytes": 16235
+    },
+    {
+      "sha256": "6a6f855e323429762cd1b9fa664e4b5e8c3ce7841925f477641d97776fbd7c7c",
+      "path": "apps/server/src/executor/local.ts",
+      "bytes": 66557
+    },
+    {
+      "sha256": "f73f5e166f1bb28829a6997b3518fc622b9fb2c095d13ff87f4566489d4637ae",
+      "path": "apps/server/src/executor/worker.ts",
+      "bytes": 11464
+    },
+    {
+      "sha256": "5a307c4eac224a678df8a72390e399ac6dfa6879d42029d4b75bab66e2a2b79b",
+      "path": "apps/server/src/sqlite-database.mjs",
+      "bytes": 12963
+    },
+    {
+      "sha256": "01fa2ced649e628c6322c1814f315587000c2f97472f151c452f6416859feabf",
+      "path": "apps/server/src/sqlite-catalog.mjs",
+      "bytes": 223628
+    },
+    {
+      "sha256": "8648359f955a20aa14f2e9bacbfceaa4a648789df898319bf7e0f44d9bad1c58",
+      "path": "apps/server/src/backup.ts",
+      "bytes": 24665
+    },
+    {
+      "sha256": "417699155854143da6f95693cb33d8ade4d5058b0115660e5c15bc95b8ca1b7a",
+      "path": "apps/server/dist/execution-release.js",
+      "bytes": 7184
+    },
+    {
+      "sha256": "a2823f8e3c15293155d85a8603ccaae4f5b5c04bb77b45b5c92e56e2c1383299",
+      "path": "apps/server/dist/device-execution.js",
+      "bytes": 43990
+    },
+    {
+      "sha256": "906bf956722089ca6c96365693912f8775237a9d425357a2d141a39e27620864",
+      "path": "apps/server/dist/executor/run-authority.js",
+      "bytes": 2907
+    },
+    {
+      "sha256": "a57c0de81221705d327e02746132bb7be4d6815fffb028b7f308accb1216c03d",
+      "path": "apps/server/dist/executor/release-markers.js",
+      "bytes": 5890
+    },
+    {
+      "sha256": "feebb46e4776f6b30dc440fe82a6fe888450c332a2e637b4902be1a09eda8f2c",
+      "path": "apps/server/dist/executor/command-logs.js",
+      "bytes": 18478
+    },
+    {
+      "sha256": "202f0fc0c1dd3fd803e28aada7a6fa5a402763f2199993eb19750c65fcf9b316",
+      "path": "apps/server/dist/executor/local.js",
+      "bytes": 73957
+    },
+    {
+      "sha256": "35969e36b716f8397d832e41214aeeb06a520a1e80f9aa47e059e9e49462caa3",
+      "path": "apps/server/dist/executor/worker.js",
+      "bytes": 12280
+    },
+    {
+      "sha256": "02ffbc4c9083ffebb2df21b9695264e0dec64255a207aa3ec3f2802476136de3",
+      "path": "apps/server/test/execution-run-authority.test.mjs",
+      "bytes": 7692
+    },
+    {
+      "sha256": "a7d733d781c174a4e93006c5dc93206e988f3b6c0ec04fc205305301b1bffb0b",
+      "path": "apps/server/test/execution-release.test.mjs",
+      "bytes": 15013
+    },
+    {
+      "sha256": "f1e9ddd01d3d2215e0a178c2a448b2fac38f5211b6b76e97175c4dc279b27208",
+      "path": "apps/server/test/local-space-binding.test.mjs",
+      "bytes": 16745
+    },
+    {
+      "sha256": "1170f5b9e5a86fa319460026c26b686c781d578ee5ef49773a432efcddeaeb34",
+      "path": "apps/server/test/sqlite-catalog-upgrade.test.mjs",
+      "bytes": 13267
+    },
+    {
+      "sha256": "c2650f163c4f79e31f66ef27f6aee4484f02067a3c976d1c81fff4b35d9cedd1",
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 5141
+    }
+  ],
+  "checks": {
+    "fingerprintScope": "Recorded at the end of the run-authority slice, before the following output-admission edits.",
+    "piBoundary": "passed before next milestone: 381 files, Pi 1.4.0 / pi-code 1.5.2",
+    "diffWhitespace": "passed before next milestone"
+  }
+}

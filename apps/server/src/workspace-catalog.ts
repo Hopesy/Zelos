@@ -14,7 +14,7 @@ import {
   Req,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "./guarded-fs.mjs";
+import { mkdir, rm, rmdir, writeFile } from "./guarded-fs.mjs";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { Config } from "./config.js";
@@ -25,6 +25,9 @@ import { isolatedSubtask, subtaskDirectory, type SubtaskScope } from './subtask-
 import { DeviceExecution } from "./device-execution.js";
 import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-lifecycle.js";
 import { storage } from './storage.js';
+import { reserveWorkspaceWrite } from './storage-workspace.mjs';
+import { StorageWriteError, storageWriteError } from './storage-errors.mjs';
+import { safeStorageDirectory } from './storage-ledger.mjs';
 
 export type WorkspaceScope = SubtaskScope & {
   id: string;
@@ -143,15 +146,21 @@ export class WorkspaceCatalog {
     const id = randomUUID(),
       root = taskWorkspaceRoot(this.config.dataDir, { id, owner_id: owner });
     const directory = root;
+    const bytes = files.reduce((sum, file) => sum + file.bytes.length, 0);
+    if (!Number.isSafeInteger(bytes)) throw new BadRequestException('导入文件总量超过计量范围');
+    let reservation: Awaited<ReturnType<typeof reserveWorkspaceWrite>> | undefined;
+    let committed = false, cleaned = false;
     // A fresh, server-generated directory makes imports atomic to other requests.
     try {
-      await mkdir(directory, { recursive: true });
+      reservation = await reserveWorkspaceWrite(this.config.dataDir, { ownerId: owner, workspaceId: id }, { bytes, files: files.length });
       for (const file of files) {
+        reservation.signal.throwIfAborted();
         const path = await workspacePath(directory, file.path);
         await mkdir(dirname(path), { recursive: true });
-        await writeFile(path, file.bytes, { flag: "wx" });
+        await writeFile(path, file.bytes, { flag: "wx", signal: reservation.signal });
       }
-      return await this.db.transaction(async (tx) => {
+      await reservation.check();
+      const result = await this.db.transaction(async (tx) => {
         await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
         const count = (
           await tx.query(
@@ -168,13 +177,25 @@ export class WorkspaceCatalog {
           )
         ).rows[0];
       });
+      committed = true;
+      return result;
     } catch (error) {
       // This root is exclusively the new UUID created above, never a client path.
+      await safeStorageDirectory(root).catch((failure:any) => { if (failure.code !== 'ENOENT') throw failure; });
       await rm(root, { recursive: true, force: true });
+      if (storage.unified(this.config.dataDir)) await rmdir(dirname(root)).catch((failure:any) => { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes(failure.code)) throw failure; });
+      cleaned = true;
+      error = storageWriteError(error);
+      if (error instanceof StorageWriteError) throw error;
       if (error instanceof BadRequestException) throw error;
       throw new BadRequestException(
         "无法导入文件夹，请检查文件路径是否有效或重复",
       );
+    } finally {
+      if (reservation) {
+        if (committed || cleaned) await reservation.finish({ actualBytes: committed ? bytes : 0, actualFiles: committed ? files.length : 0, outcome: committed ? 'completed' : 'failed' });
+        else await reservation.abandon();
+      }
     }
   }
 }

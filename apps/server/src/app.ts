@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { Module } from "@nestjs/common";
-import { APP_GUARD, NestFactory } from "@nestjs/core";
+import { APP_GUARD, APP_FILTER, NestFactory } from "@nestjs/core";
+import { StorageErrorsFilter } from './storage-errors-filter.js';
 import {
   FastifyAdapter,
   type NestFastifyApplication,
@@ -10,6 +11,7 @@ import multipart from "@fastify/multipart";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { Config } from "./config.js";
+import { StorageMaintenanceService } from './storage-maintenance-service.js';
 import { Database } from "./database.js";
 import { AuthGuard, AuthService } from "./auth.js";
 import { AuthEmail } from './auth-email.js';
@@ -122,6 +124,7 @@ import { ServiceResourcesController } from './service-resources-api.js';
     MemorySuggestionsController,
   ],
   providers: [
+    StorageMaintenanceService,
     ServiceResources,
     A2AService,
     A2AActivity,
@@ -179,6 +182,7 @@ import { ServiceResourcesController } from './service-resources-api.js';
     JobsService,
     ExtensionTools,
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_FILTER, useClass: StorageErrorsFilter },
   ],
 })
 export class AppModule {}

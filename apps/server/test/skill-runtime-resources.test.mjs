@@ -8,9 +8,12 @@ import {SkillRuntime,skillRuntimeBinding} from '../dist/skill-runtime.js';
 import {importCapability,prepareEmbeddedCapability} from '../src/capability-artifacts.mjs';
 import {capabilityFixture,digest} from './helpers/capability-fixture.mjs';
 import {exportEmbeddedSkillCapabilities} from '../../../scripts/prepare-skill-capabilities.mjs';
+import {openStorageLedger} from '../src/storage-ledger.mjs';
+import {storageLocation} from '../src/storage-governance.mjs';
 
 test('Skill runtime verifies dependency metadata, prepares through the common cache, and leaves loaded resources unchanged',async t=>{
   const fixture=await capabilityFixture(t);await fixture.seed();
+  await mkdir(join(fixture.root,'state'),{recursive:true});await writeFile(join(fixture.root,'state','layout.json'),JSON.stringify({version:3,scope:'local'}));
   const previous=process.env.ZELOS_CAPABILITY_CACHE;process.env.ZELOS_CAPABILITY_CACHE=fixture.cache;
   t.after(()=>previous===undefined?delete process.env.ZELOS_CAPABILITY_CACHE:process.env.ZELOS_CAPABILITY_CACHE=previous);
   const skill=join(fixture.root,'skill'),runtime=join(skill,'runtime');await mkdir(runtime,{recursive:true});
@@ -24,6 +27,10 @@ test('Skill runtime verifies dependency metadata, prepares through the common ca
   const host=new SkillRuntime(join(fixture.root,'state'));t.after(()=>host.close());
   const execute=async()=>host.execute(fixture.root,{id:randomUUID(),taskId:randomUUID(),binding:await skillRuntimeBinding(skill),args:{skill:'test-skill',command:'prepare',args:{}}},new AbortController().signal);
   const result=await execute();assert.equal(await readFile(join(result.value.dependency,'entry.mjs'),'utf8'),fixture.body);
+  if(process.platform==='win32'){
+    const ledger=await openStorageLedger((await storageLocation(fixture.cache)).directory);
+    try{assert.equal(ledger.db.prepare("SELECT COUNT(*) AS n FROM resource_leases WHERE state='active'").get().n,0,'finished Skill releases its dependency closure');}finally{ledger.close();}
+  }
   assert.ok(result.value.environment.endsWith(checksum));
   for(const [path,source]of Object.entries(sources))assert.equal(await readFile(join(runtime,path),'utf8'),source);
   assert.equal((await readdir(join(fixture.root,'state','skill-runs'))).some(name=>name.startsWith('run-')),false);

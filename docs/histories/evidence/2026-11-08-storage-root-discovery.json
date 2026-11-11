@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T12:01:40.061Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "schema": 7,
+  "sourceSha256": {
+    "apps/server/src/storage-paths.mjs": "7438f89bb8cb2bb29925050d4dc826a5e47131af179072e894fea3d7c19665d4",
+    "apps/server/src/storage-roots.mjs": "f62b434c9c1d7fbe5f5acc428618c92b78db100e66a1303e2068a86b5ca2e255",
+    "apps/server/src/storage-control.mjs": "d09fff1552b67ce335a26d3c8d3eceb7bf149a10b9409fd17f8c87ed16f2e00f",
+    "apps/server/src/storage-maintenance.mjs": "74df695181899af5b7e4276c59f49ba3e461e491d02897c30f661453df4f0929",
+    "apps/server/src/capability-artifacts.mjs": "d480a16333fd6585667152e60b25bdfb651e448adfb18b9c079110eed85ccbee",
+    "apps/server/test/storage-roots.test.mjs": "edc5858a60230ecd6fa36632a638f61870b7fed2108b88e00320ba5e7e7972ab",
+    "scripts/test-storage-governance.mjs": "e7b38556cde7742f01dfaf882057e05766c21ba6415ba7ff071423a2f0e11aef"
+  },
+  "typescript": "passed",
+  "runs": [
+    {
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-roots,storage-maintenance,storage-gc,capability-artifacts,builtin-capabilities'",
+      "passed": 31,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        39564.841,
+        2070.2183
+      ],
+      "peakBytes": 1245988
+    },
+    {
+      "command": "pnpm run test:storage-governance '--only=storage-roots,storage-maintenance,storage-gc'",
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        24404.3697,
+        1769.8673
+      ],
+      "peakBytes": 1502674
+    }
+  ],
+  "verificationSummary": "Second run covers final external-cache pressure-hint change; preceding run also covers unchanged capability preparation integration. Test sets overlap; no combined distinct count claimed.",
+  "verified": [
+    "Four registered roots across two coordinators for a standalone executor",
+    "External configured cache receives release and pressure triggers",
+    "Shared coordinator roots outside requested scope remain intact",
+    "Junctions and missing paths are visible and discovery creates no directories",
+    "Active consumers and unknown sentinel files retained"
+  ],
+  "cleanup": {
+    "runDirectories": 0,
+    "testProcessResidue": 0,
+    "retainedEarlierDenied": [
+      ".Zelos-temp/storage-milestone/record.mjs",
+      ".Zelos-temp/storage-gc",
+      ".Zelos-temp/storage-resources",
+      ".Zelos-temp/storage-governance"
+    ],
+    "diskFreeBytesObserved": 31286919168
+  },
+  "pending": [
+    "Explicit verified migration and root rebinding",
+    "Task/upload/export budgets and legacy workspace limit",
+    "Plugin/preview/browser resource lifecycle",
+    "External process ownership and session leases",
+    "Account API and sandbox stages"
+  ]
+}

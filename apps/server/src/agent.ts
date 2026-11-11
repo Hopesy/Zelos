@@ -268,7 +268,8 @@ export class AgentService implements OnModuleDestroy {
       }
     }
     if (isolatedSubtask(task) && selectedWorkspace?.execution_target !== 'desktop')
-      await prepareSubtaskWorkspace(taskWorkspaceRoot(this.config.dataDir,{...task,id:task.parent_task_id,subtask_spec:null}),task.id,task.subtask_spec.inputFiles||[],signal,task.subtask_spec.retryOf,task.subtask_spec.source,task.subtask_spec.workspaceLayout);
+      await prepareSubtaskWorkspace(taskWorkspaceRoot(this.config.dataDir,{...task,id:task.parent_task_id,subtask_spec:null}),task.id,task.subtask_spec.inputFiles||[],signal,task.subtask_spec.retryOf,task.subtask_spec.source,task.subtask_spec.workspaceLayout,
+        undefined,undefined,undefined,{dataDir:this.config.dataDir,ownerId:task.owner_id,workspaceId:task.workspace_id||task.parent_task_id});
     const desktop = selectedWorkspace?.execution_target === "desktop" ? await this.devices.target(task.owner_id, task.workspace_id) : null;
     if (desktop && !this.devices.online(desktop.device_id)) throw Error("本地执行环境未就绪，请在桌面版中检查本地文件夹后继续任务");
     const deviceContext = desktop ? await this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, workspaceId: task.workspace_id, runId: "workspace-context", tool: "workspace_info", args: {} }, signal) : null;
@@ -870,7 +871,7 @@ export class AgentService implements OnModuleDestroy {
       modelConfig.options?.maxOutputTokens ||
         Number(process.env.AGENT_MAX_TOKENS || 4096),
       signal,
-      true,commandOnly,
+      true,commandOnly,{home:this.config.dataDir,ownerId:task.owner_id,workspaceId:task.workspace_id||undefined,taskId:task.id},
     );
     signal.throwIfAborted();
     if(!host?.entry&&task.session_path){const file=await lstat(task.session_path).catch(()=>null);if(!file?.isFile()||file.isSymbolicLink())throw Error('已保存的原生会话记录缺失或不是普通文件，请先核对会话记录');

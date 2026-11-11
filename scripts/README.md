@@ -20,6 +20,7 @@
 | 构建空间与隔离验收 | `build-scratch.mjs`、`verify-detached-runtime.mjs`；空间预检、成功/失败清理及真实能力加载验证 |
 | 发布部署 | `release-*.mjs`、`create-release-*.mjs`、`check-release-draft.mjs`、`publish-release.mjs`、`pull-release.mjs`、`cloud-preflight.mjs` |
 | Pi 合同 | `verify-pi-runtime.mjs`、`audit-pi-tools.mjs` |
+| 磁盘治理与受控回归 | `pnpm run test:storage-governance`；`--consumers` 覆盖消费者，`--only=<测试名,...>` 定向运行；独立 `--pi` 顺序调用 `verify:pi` / `test:pi`。含执行释放、SQLite升级、真实Pi命令日志及`storage-process/local-render/mcp`；设置`ZELOS_TEST_OFFICE_ROOT`可复用已安装的LibreOffice实测。`account-backup`仅选中账号备份用例。过程数据统一进入短路径 `.Zelos-temp/st-*`，保持 Windows 原生解释器路径验收，上限128MiB/25000条目，结束校验路径并回收本轮目录 |
 | 环境验证 | `verify-desktop.mjs`、`verify-production.mjs`、`verify-managed-execution.mjs`、`verify-release-images.mjs`、`verify-core-image.mjs` 及配套 probe/fixture |
 | 按需真实验证 | `verify-cloud-long-task.mjs`、`verify-cloud-tool-skills.mjs`、`verify-web-live.mjs`；按脚本显式参数使用，不在普通构建中调用真实模型 |
 | Skill 与静态资产 | `sync-xdterminal-resources.mjs`、`prepare-skill-capabilities.mjs`、`prepare-fonts.py` |

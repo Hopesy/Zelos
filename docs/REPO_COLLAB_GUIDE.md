@@ -58,7 +58,7 @@
 
 - `docs/architecture.md`：Agent 架构、主子任务及 A2A 交付合同。
 - `docs/exec-plans/README.md`：开发与验收待办，包含 XDTerminal 接入事项。
-- XDTerminal 仓库的 `docs/design/zelos-agent-integration.md`：业务侧接入与成果校验流程。
+- XDTerminal 仓库的 `docs/design/运行部署与外部服务.md#远程执行`：业务侧接入与成果校验流程。
 
 ## 沟通约定
 

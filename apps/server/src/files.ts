@@ -1,8 +1,9 @@
-import { storage, putObject, objectPath } from './storage.js';
+import { storage, putStoredFile, objectPath } from './storage.js';
 import {
   Inject,
   Injectable,
   BadRequestException,
+  ConflictException,
   NotFoundException,
 } from "@nestjs/common";
 import { randomUUID, createHash } from "node:crypto";
@@ -20,6 +21,7 @@ import { DeviceExecution } from "./device-execution.js";
 import { z } from "zod";
 
 import { fileColumns } from './file-columns.js';
+import {retainTaskFiles} from './task-file-references.js';
 export { fileColumns } from './file-columns.js';
 @Injectable()
 export class FilesService {
@@ -32,7 +34,7 @@ export class FilesService {
   ) {}
   list(owner: string) {
     return this.db.rows(
-      `SELECT ${fileColumns},COALESCE(execution_workspace_id,(SELECT workspace_id FROM tasks WHERE tasks.id=files.task_id AND tasks.owner_id=$1)) AS workspace_id FROM files WHERE ${resourceAccess("files", "$1")} ORDER BY created DESC`,
+      `SELECT ${fileColumns},(SELECT COUNT(*) FROM task_file_references r JOIN tasks t ON t.id=r.task_id WHERE r.file_id=files.id AND t.owner_id=$1) AS task_reference_count,COALESCE(execution_workspace_id,(SELECT workspace_id FROM tasks WHERE tasks.id=files.task_id AND tasks.owner_id=$1)) AS workspace_id FROM files WHERE ${resourceAccess("files", "$1")} ORDER BY created DESC`,
       [owner],
     );
   }
@@ -68,14 +70,13 @@ export class FilesService {
         .replace(/[\x00-\x1f]/g, "")
         .slice(0, 180) || "file.txt";
     const id = randomUUID(), shared = storage.unified(this.config.dataDir);
-    const path = shared ? (await putObject(this.config.dataDir, owner, buffer)).path : resolve(this.config.dataDir, "uploads", owner, id);
-    if (!shared) { await mkdir(resolve(path, ".."), { recursive: true }); await writeFile(path, buffer, { flag: "wx", mode: 0o600 }); }
+    const path = (await putStoredFile(this.config.dataDir, owner, buffer, { legacyId: id })).path;
     try {
       return await this.db.transaction(async tx => {
         // Serialize versions per owner, including concurrent agent jobs.
         await tx.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [owner]);
         const version = artifactKey ? Number((await tx.query("SELECT COALESCE(MAX(version),0)+1 AS version FROM files WHERE artifact_key=$1", [artifactKey])).rows[0].version) : 1;
-        return (await tx.query(
+        const saved = (await tx.query(
         `INSERT INTO files(id,owner_id,project_id,task_id,name,path,size,kind,relative_path,artifact_key,version,content_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${fileColumns}`,
         [
           id,
@@ -89,6 +90,8 @@ export class FilesService {
           relativePath, artifactKey, version, contentHash,
         ],
       )).rows[0];
+        if(options.taskId)await retainTaskFiles(tx,options.taskId,[id],'output');
+        return saved;
       });
     } catch (error) {
       if (!shared) await rm(path, { force: true });
@@ -114,7 +117,8 @@ export class FilesService {
       if (existing?.task_id === task.id && existing.content_hash === parsed.hash) return existing;
       if (kind === 'workspace' && existing?.task_id === task.id && existing.kind === 'artifact') kind = 'artifact';
       const version = Number((await tx.query("SELECT COALESCE(MAX(version),0)+1 AS n FROM files WHERE artifact_key=$1", [key])).rows[0].n);
-      return (await tx.query(`INSERT INTO files(id,owner_id,project_id,task_id,name,path,size,kind,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id,search_status) VALUES($1,$2,$3,$4,$5,'',$6,$7,$8,$9,$10,$11,$12,$13,'unsupported') RETURNING ${fileColumns}`, [randomUUID(), task.owner_id, task.project_id || null, task.id, parsed.name, parsed.size, kind, parsed.path, key, version, parsed.hash, target.device_id, task.workspace_id])).rows[0];
+      const saved=(await tx.query(`INSERT INTO files(id,owner_id,project_id,task_id,name,path,size,kind,relative_path,artifact_key,version,content_hash,device_id,execution_workspace_id,search_status) VALUES($1,$2,$3,$4,$5,'',$6,$7,$8,$9,$10,$11,$12,$13,'unsupported') RETURNING ${fileColumns}`, [randomUUID(), task.owner_id, task.project_id || null, task.id, parsed.name, parsed.size, kind, parsed.path, key, version, parsed.hash, target.device_id, task.workspace_id])).rows[0];
+      await retainTaskFiles(tx,task.id,[saved.id],'output');return saved;
     });
   }
   async verify(file: any) {
@@ -169,10 +173,12 @@ export class FilesService {
   }
   async remove(owner: string, id: string) {
     const file = await this.get(owner, id, true);
-    await this.db.query("DELETE FROM files WHERE id=$1 AND owner_id=$2", [
-      id,
-      file.owner_id,
-    ]);
+    await this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM files WHERE id=$1 FOR UPDATE',[id]);
+      if((await tx.query('SELECT task_id FROM task_file_references WHERE file_id=$1 LIMIT 1',[id])).rows.length)
+        throw new ConflictException('文件仍被任务历史引用，请先删除相关任务');
+      await tx.query('DELETE FROM files WHERE id=$1 AND owner_id=$2',[id,file.owner_id]);
+    });
     if (!file.device_id && !(file.content_hash && file.path === objectPath(this.config.dataDir, file.owner_id, file.content_hash))) await rm(file.path, { force: true });
     else await rm(storage.servicePath(this.config.dataDir,'local-previews',file.id), { force: true });
     return { ok: true };

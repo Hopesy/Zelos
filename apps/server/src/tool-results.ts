@@ -2,11 +2,12 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { createHash, randomUUID } from 'node:crypto';
 import { Database, type Sql } from './database.js';
 import { CommandLogs } from './command-logs.js';
-import { storage, putObject, readObject } from './storage.js';
+import { storage, putStoredFile, readObject } from './storage.js';
+import { StorageWriteError } from './storage-errors.mjs';
 
 import { redactDiagnosticText } from './agent-observation.js';
 
-type Part = { type: 'text'; text: string } | { type: 'image' | 'file'; asset: string; mime: string; name: string; size: number }
+type Part = { type: 'text'; text: string; storageFailure?: { code: string; retryable: boolean } } | { type: 'image' | 'file'; asset: string; mime: string; name: string; size: number }
   | { type: 'link'; uri: string; name: string };
 type Asset = { id: string; mime: string; name: string; data: string };
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
@@ -60,26 +61,56 @@ export function prepareToolResult(result: unknown, secrets: string[] = []) {
   return { parts, assets, raw, text, structured: safe?.structuredContent === undefined ? null : JSON.stringify(safe.structuredContent, null, 2) };
 }
 
+/** Preserve the small diagnostic receipt when host admission refuses an optional binary asset. */
+function reportUnavailableAssets(prepared: ReturnType<typeof prepareToolResult>, failures: Map<string, StorageWriteError>) {
+  const visit = (value: any): any => {
+    if (!value || typeof value !== 'object') return value;
+    const failure = typeof value.asset === 'string' ? failures.get(value.asset) : undefined;
+    if (failure && ['image', 'file'].includes(value.type)) return { type: 'text',
+      text: `工具附件暂未保存（${failure.code}）。${failure.message}。释放空间或调整预算后可重新生成附件。`,
+      storageFailure: { code: failure.code, retryable: failure.retryable } };
+    return Array.isArray(value) ? value.map(visit) : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, visit(item)]));
+  };
+  const parts = visit(prepared.parts) as Part[];
+  return { ...prepared, parts, assets: prepared.assets.filter(asset => !failures.has(asset.id)),
+    raw: JSON.stringify(visit(JSON.parse(prepared.raw)), null, 2),
+    structured: prepared.structured === null ? null : JSON.stringify(visit(JSON.parse(prepared.structured)), null, 2),
+    text: parts.filter((part): part is Extract<Part, { type: 'text' }> => part.type === 'text').map(part => part.text).join('\n\n') };
+}
+
 @Injectable()
 export class ToolResults {
   constructor(@Inject(Database) private db: Database, @Inject(CommandLogs) private logs: CommandLogs) {}
   async save(taskId: string, runId: string, callId: string, name: string, result: unknown, secrets: string[], sql?: Sql) {
-    const prepared = prepareToolResult(result, secrets), id = randomUUID();
+    let prepared = prepareToolResult(result, secrets);
+    const id = randomUUID(), unavailable = new Map<string, StorageWriteError>();
     const save = async (tx: Sql) => {
-      const previous = (await tx.query('SELECT id FROM tool_results WHERE task_id=$1 AND run_id=$2 AND call_id=$3', [taskId, runId, callId])).rows[0];
-      if (previous) return previous.id;
+      const previous = (await tx.query('SELECT id,parts,output,structured FROM tool_results WHERE task_id=$1 AND run_id=$2 AND call_id=$3', [taskId, runId, callId])).rows[0];
+      if (previous) {
+        prepared = { ...prepared, parts: previous.parts, text: previous.output, structured: previous.structured };
+        return previous.id;
+      }
       await tx.query('INSERT INTO tool_results(id,task_id,run_id,call_id,name,parts,output,raw,structured) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
         [id, taskId, runId, callId, name, JSON.stringify(prepared.parts), prepared.text, prepared.raw, prepared.structured]);
       const owner=prepared.assets.length&&storage.unified(this.db.config.dataDir)?(await tx.query('SELECT owner_id FROM tasks WHERE id=$1',[taskId])).rows[0]?.owner_id:undefined;
       for (const asset of prepared.assets) {
-        const object=owner?await putObject(this.db.config.dataDir,owner,Buffer.from(asset.data,'base64')):undefined;
+        let object;
+        try { object=owner?await putStoredFile(this.db.config.dataDir,owner,Buffer.from(asset.data,'base64')):undefined; }
+        catch (error) { if (!(error instanceof StorageWriteError)) throw error; unavailable.set(asset.id, error); continue; }
         await tx.query('INSERT INTO tool_result_assets(id,result_id,mime,name,data,object_hash) VALUES($1,$2,$3,$4,$5,$6)', [asset.id, id, asset.mime, asset.name, object?'':asset.data,object?.hash||null]);
+      }
+      if (unavailable.size) {
+        prepared = reportUnavailableAssets(prepared, unavailable);
+        await tx.query('UPDATE tool_results SET parts=$2,output=$3,raw=$4,structured=$5 WHERE id=$1',
+          [id, JSON.stringify(prepared.parts), prepared.text, prepared.raw, prepared.structured]);
       }
       return id;
     };
     const stored = sql ? await save(sql) : await this.db.transaction(save);
+    const storageWarnings = [...new Set(prepared.parts.flatMap(part => part.type === 'text' && part.storageFailure ? [part.storageFailure.code] : []))];
     return { url: `/tasks/${taskId}/tool-results/${stored}`, parts: prepared.parts.length,
-      images: prepared.parts.filter(part => part.type === 'image').length, characters: prepared.text.length, hasStructured: prepared.structured !== null };
+      images: prepared.parts.filter(part => part.type === 'image').length, characters: prepared.text.length, hasStructured: prepared.structured !== null,
+      ...(storageWarnings.length ? { storageWarnings } : {}) };
   }
   async row(taskId: string, id: string) {
     const row = await this.db.one('SELECT * FROM tool_results WHERE id=$1 AND task_id=$2', [id, taskId]);

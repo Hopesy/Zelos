@@ -386,6 +386,7 @@ export class ModelsService {
         storage.userPath(this.config.dataDir,user,'runtime','connection-test'),
         maxTokens,
         signal,
+        true,false,{home:this.config.dataDir,ownerId:user},
       );
       const response = await runtime.completeSimple(
         runtime.getModel(config.accountProvider || "zelos", config.model)!,

@@ -5,12 +5,10 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { randomUUID, createHash } from "node:crypto";
-import { mkdir, writeFile, readFile } from './guarded-fs.mjs';
-import { join } from 'node:path';
 import { Config } from './config.js';
 import { projectAccess } from "./access.js";
 import { Database } from "./database.js";
-import { storage, putObject } from './storage.js';
+import { putStoredFile } from './storage.js';
 
 @Injectable()
 export class ProjectsService {
@@ -26,9 +24,7 @@ export class ProjectsService {
       const hash=createHash('sha256').update('project-notes:'+id).digest('hex');
       const fileId=`${hash.slice(0,8)}-${hash.slice(8,12)}-${hash.slice(12,16)}-${hash.slice(16,20)}-${hash.slice(20,32)}`;
       const content=[`# ${row.title} · 工作记录`,...(row.plan.length?['\n## 原计划',...row.plan.map((item:any)=>`- [${item.status==='已完成'?'x':' '}] ${item.title}（${item.status}）${item.owner?' · '+item.owner:''}`)]:[]),...(row.notes.length?['\n## 原笔记',...row.notes.map((item:any)=>`\n${item.created||''}${item.author?' · '+item.author:''}\n\n${item.text}`)]:[])].join('\n');
-      const bytes=Buffer.from(content),path=storage.unified(this.config.dataDir)?(await putObject(this.config.dataDir,row.owner_id,bytes)).path:join(this.config.dataDir,'uploads',row.owner_id,fileId);
-      await mkdir(join(path,'..'),{recursive:true});
-      try{await writeFile(path,bytes,{flag:'wx',mode:0o600});}catch(error:any){if(error.code!=='EEXIST'||!bytes.equals(await readFile(path)))throw error;}
+      const bytes=Buffer.from(content),path=(await putStoredFile(this.config.dataDir,row.owner_id,bytes,{legacyId:fileId})).path;
       await tx.query("INSERT INTO files(id,owner_id,project_id,name,path,size,kind,content_hash) VALUES($1,$2,$3,$4,$5,$6,'document',$7) ON CONFLICT(id) DO NOTHING",[fileId,row.owner_id,row.id,'工作记录.md',path,bytes.length,createHash('sha256').update(bytes).digest('hex')]);
       await tx.query('UPDATE projects SET legacy_document_id=$2 WHERE id=$1',[id,fileId]);
     });

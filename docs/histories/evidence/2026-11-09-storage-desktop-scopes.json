@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-09T11:22:53.525Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "ledgerSchema": 10,
+  "sourceSha256": {
+    "apps/server/src/storage-desktop.mjs": "3d84f37d8ef2467de5ea32f815f3876d665925868ca53905f4e54d7570bf0cbb",
+    "apps/server/src/storage-ledger.mjs": "f25db3f685bf7cb27c73ac843b13aa5aeb1faa29bbe236f8f24dce42f94d8ca0",
+    "apps/server/src/storage-governance.mjs": "c031463898f8a5cb2d19c8ead0cb47ae23afeaef2dd104066f641750a157c6cc",
+    "apps/server/src/storage-inventory.mjs": "ca32e17e51129bb1358c43b64a4b09bbc8ad1659a02f90cbfea618eb0c612450",
+    "apps/server/src/storage-execution.mjs": "08dd893e7a134e804f14d0da32af6e67e85aa9c07d0249a4f7f6300e76724cc5",
+    "apps/server/src/subtask-workspace.ts": "085b86523e88e31f29b3b2a9dde193088f4197cd3c20331e114bcfa4ecb42fbb",
+    "apps/server/src/executor/local.ts": "e883c541cb649bd871b64f9f7034facb3d69c0882ef1d6b12c5b3a2b3aa5fc91",
+    "apps/server/src/executor/worker.ts": "16b3d076d98aeef2a982a81c44af1e88647130730d838c9aaa45edb2d68dd183",
+    "apps/desktop/runtime/execution.cjs": "b92d34290cc067fcbfbedd4aab315bfcdc1d58eadcf2b4729134a9d1ecdf7afe",
+    "apps/server/src/cli/main.ts": "1f8337c2e6b8b7a72a4f535620492ec6d3f2f8383972dae6464ba29919ed9415",
+    "apps/server/test/storage-desktop.test.mjs": "a28477695b24d170a6c4f1ad3a894cb181a6f9dc3fc109dd1099cfd8af998449",
+    "apps/server/test/storage-ledger.test.mjs": "1a800b8ac7c11aa84756b3ac91c45f8dfbdc35cfa6a3f9d58324e074978853d3",
+    "apps/server/test/storage-execution.test.mjs": "f779d8daa915709f71cfb75a216f399aec4381d747463044aea9d3da31e68df4",
+    "apps/server/test/local-space-binding.test.mjs": "202aaa766883ec5166c46100cd5b0d2abcc570df8182a4ade158c9a8475d642a",
+    "apps/server/test/local-executor.test.mjs": "e064273da78b96145302fa3c31fcff4615b968db738580bddb4e90db4c9e19cc",
+    "apps/server/test/executor-admission.test.mjs": "c0e4f0a168594996f4181165e4f59d663fc9d95e8a846bb2343217b834442ac3",
+    "apps/server/test/cli.test.mjs": "2c673b9a81dfc225abe133c182221725e7027f4829baf5e7aa0a8af5b6091082",
+    "scripts/test-storage-governance.mjs": "7d8ef2d8da6988779dd603b89a2795114568ede7d45abdcd19dc6415dfc85b2b",
+    "apps/server/dist/executor/local.js": "48591953088192122e5aefb90bfb3e1d5a628b17c2e4795d4116e175621cbdf6",
+    "apps/server/dist/executor/worker.js": "0f9afcd3a7315b5a2aa016dc05e4203d27fa9abb0ee50c56336dfa9edc93de29",
+    "apps/server/dist/cli/main.js": "f83be7b1fd64fe736290dbcabd546221a7409d8112c4661ca922d5e524a2b9d4"
+  },
+  "build": "pnpm --filter @zelos/server run build passed; final tsc passed after moving account binding inside tracked execution",
+  "runs": [
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-desktop,storage-ledger,storage-execution,runtime-storage,executor-admission,local-executor",
+      "scope": "Initial run: intermittent four-child preparation failure, test cleanup lifecycle, stale scan expectation and cancelled test gate",
+      "passed": 53,
+      "failed": 4,
+      "durationMs": [
+        197103.8032
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 3284382,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "828411aff05405f83df29a125d13819d6fd0f54f5af79415562a7490ea76e159"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-desktop,executor-admission",
+      "scope": "Cancellation gate corrected; shared subscriptions and account budgets",
+      "passed": 15,
+      "failed": 0,
+      "durationMs": [
+        9666.524,
+        1420.8368
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 3106708,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "a9325b6d6ccc2c4b2e55dcf1ebad2014fd41e8a31e362d9f22bca6b2d560cdca"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-desktop,storage-ledger,storage-execution,runtime-storage,executor-admission,local-executor",
+      "scope": "59 checks before final shutdown audit",
+      "passed": 59,
+      "failed": 0,
+      "durationMs": [
+        33539.9229,
+        1742.0544
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 1739195,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "bab1ac7fac507069fa99232c98637857051ed79d419fc6eac7e72f5009dc3352"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-desktop",
+      "scope": "Real regression reproduction against previous compiled LocalExecutor: shutdown returned before account binding",
+      "passed": 9,
+      "failed": 1,
+      "durationMs": [
+        5404.2937
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 687980,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "c5b92885870d22b51db2cad807dd51d29e200d551952ff17063beae940b120cb"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --consumers",
+      "scope": "Intermediate full run; reproduced shutdown race and corrected test worker service cwd",
+      "passed": 202,
+      "failed": 2,
+      "durationMs": [
+        269954.2953
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 25155964,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "e072b5941f727c49bb36563b50c8f8847253b1f0374ccdecbb85c65046dd9ef3"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=storage-desktop,storage-ledger,local-space-binding,executor-admission,local-executor",
+      "scope": "Final compiled ownership/shutdown paths and actual desktop worker",
+      "passed": 45,
+      "failed": 0,
+      "durationMs": [
+        50623.7917,
+        1843.5423
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 4797066,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "ad8ec6fc13a3d9b748d0ea094bb336b6c1571bb2370e9633f8dbee06d26aaa13"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --consumers",
+      "scope": "Final complete storage and consumer regression",
+      "passed": 205,
+      "failed": 0,
+      "durationMs": [
+        268676.1065,
+        1167.4637
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 25138291,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "0999c70e2ec5dc72601b7195fb53c257eae564e0c255ec1e04c68384aee00cef"
+    }
+  ],
+  "implemented": [
+    "Trusted desktop identity passed through actual worker startup",
+    "Stable CLI home storage principal across synthetic session accounts",
+    "Private and historical task snapshots use existing budgeted immutable input publisher",
+    "Persistent multi-path scopes, hardlink aggregation and exclusive account binding",
+    "Schema nine migration preserves unknown historical usage through partial mapping and host recovery",
+    "Shared preparation cancellation and shutdown drain",
+    "Parent execution excludes both historical and current isolated task namespaces"
+  ],
+  "realVerification": [
+    "Real files, hashes, SQLite, process exit and quota admission",
+    "Real LocalExecutor tool calls and durable receipts",
+    "Desktop createExecution starts real TypeScript worker, authenticates to local API and binds account scope",
+    "Actual CLI processes use Pi with local model protocol fixture; concurrent sessions, recovery, models and cancellation"
+  ],
+  "failureCorrections": [
+    "Initial cancellation test used serial workspace_info calls; corrected to independent read subscriptions and released injected gate in finally",
+    "LocalExecutor test fixture now closes maintenance/executors before removing its data",
+    "Concurrent scan test keeps writer revisions advancing through asynchronous registration",
+    "Four-child preparation initially failed without a detailed receipt; subsequent runs passed and unstable directory scans now use bounded conservative retries",
+    "Shutdown regression first failed against previous dist, then passed with binding inside tracked operation",
+    "Desktop integration fixture resolves server directory from test URL for root-level runner"
+  ],
+  "cleanup": {
+    "limitBytes": 134217728,
+    "limitEntries": 25000,
+    "peakAcrossRuns": 25155964,
+    "ownedRunsRemoved": true,
+    "remainingTestProcesses": 0,
+    "temporaryLogsAndRecordScriptRemoved": { "files": 9, "bytes": 76378 },
+    "userDesktopData": "unchanged in this verification slice",
+    "containersOrInstallers": "none",
+    "previousRejectedTargets": "preserved; no retries"
+  },
+  "pending": [
+    "Full old-account project index and explicit scope path migration/rebinding/removal",
+    "Desktop Shell and preview lifetime budgets; conversions, exports and checkpoints",
+    "Disk-full emergency receipts and application database reserve",
+    "Remaining resource categories, MCP/Skill process-tree ownership and account state API/UI",
+    "Native sandbox and actual deployment hard quota validation; installed Electron GUI not exercised in this slice"
+  ]
+}

@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { sqliteCatalog } from './sqlite-catalog.mjs';
 import { SqliteCompiler, quote, parseSql, typeOf } from './sqlite-sql.mjs';
 import { canonical, registerFunctions } from './sqlite-functions.mjs';
+import { StorageEmergencyReserve } from './storage-emergency.mjs';
+import { storageWriteError } from './storage-errors.mjs';
 const lit=value=>"'"+String(value).replaceAll("'","''")+"'";
 const sequenceKey=(scope,table,column)=>scope+'__'+table+'.'+column;
 // Reviewed additive transition. Unknown schema identities still require an
@@ -20,8 +22,20 @@ const compatibleMigrations=[{
   to:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',
   tables:['model_profiles','task_model_bindings','service_resource_profiles','task_resource_bindings','a2a_activity'],
 },{version:1,from:'755036548e82d940c80b8a355cf9fb92e1813934ab4d00bbaeb700f976385414',to:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',tables:['service_resource_profiles','task_resource_bindings','a2a_activity']},{version:1,from:'f54b9e24c0460daa37b4aef06be5652611a36c66dcd2b3ac0dd9773a7eb4741f',to:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',tables:['a2a_activity']}];
+compatibleMigrations.push({version:1,from:'005d8b1fe3a8c06fcee581d63884c59c9e7f54864cf705c13862e2af579643aa',to:'35954ea3bd775dcdd26ad8324cb2fd9584caac92cb2b7481602fd8aada5990dc',tables:['execution_releases']});
+compatibleMigrations.push({version:1,from:'35954ea3bd775dcdd26ad8324cb2fd9584caac92cb2b7481602fd8aada5990dc',to:'b1e80da5e370ea4bed5cd44681cdb41873ef129a75113bfab5df563be643d7c1',tables:[],columns:[
+ {table:'execution_calls',name:'run_id',type:'TEXT',definition:'TEXT'},
+ {table:'execution_releases',name:'requested',type:'BIGINT',definition:'BIGINT NOT NULL DEFAULT (1) CHECK (requested IN (0,1))'},
+]});
+compatibleMigrations.push({version:1,from:'b1e80da5e370ea4bed5cd44681cdb41873ef129a75113bfab5df563be643d7c1',to:'6eaa429b0896bed6ebd2e1393ffd83beb304efbfd6be9d815357c5371756bc18',tables:[],columns:[
+ {table:'tasks',name:'execution_released_run_id',type:'TEXT',definition:'TEXT'},
+]});
+compatibleMigrations.push({version:1,from:'6eaa429b0896bed6ebd2e1393ffd83beb304efbfd6be9d815357c5371756bc18',to:'d6d103d9dc8a9308140c9d693e94232d3ce63b0df6a73fafa4fff6a6f6ef9955',tables:['task_file_references']});
 export class SqliteDatabase {
   constructor(file,{readOnly=false}={}) {
+    this.emergency=file!==':memory:'?new StorageEmergencyReserve(file+'.emergency-reserve'):null;
+    try {
+    if(!readOnly)this.emergency?.initialize();
     this.file=file;this.db=new DatabaseSync(file,{readOnly,enableForeignKeyConstraints:true,timeout:5000});
     this.chain=Promise.resolve();this.scope='public';this.transactionTime=null;this.compilers=new Map();
     registerFunctions(this.db,()=>this.transactionTime||new Date().toISOString());
@@ -30,12 +44,17 @@ export class SqliteDatabase {
     if(!readOnly){this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;');
       this.db.exec('CREATE TABLE IF NOT EXISTS _zelos_scopes(name TEXT PRIMARY KEY,version INTEGER NOT NULL,source_hash TEXT NOT NULL); CREATE TABLE IF NOT EXISTS _zelos_sequences(name TEXT PRIMARY KEY,value INTEGER NOT NULL);');}
     this.waitReady=Promise.resolve();
+    } catch(error) { try{this.db?.close();}catch{} throw this.storageFailure(error); }
   }
+  storageFailure(error){return this.emergency?.handle(error)||storageWriteError(error);}
   compiler(scope=this.scope){if(!this.compilers.has(scope))this.compilers.set(scope,new SqliteCompiler(scope));return this.compilers.get(scope);}
   async transaction(callback){const run=this.chain.then(async()=>{
-    this.db.exec('BEGIN IMMEDIATE');this.transactionTime=new Date().toISOString();
-    try{const value=await callback({query:(sql,params)=>this.queryDirect(sql,params),exec:sql=>this.execDirect(sql)});this.db.exec('COMMIT');return value;}
-    catch(error){this.db.exec('ROLLBACK');throw error;}finally{this.transactionTime=null;}
+    let aborted;
+    const guarded=async run=>{if(aborted)throw aborted;try{return await run();}catch(error){if(!this.db.isTransaction)aborted=error;throw error;}};
+    try{this.emergency?.maintain();this.db.exec('BEGIN IMMEDIATE');this.transactionTime=new Date().toISOString();
+      const value=await callback({query:(sql,params)=>guarded(()=>this.queryDirect(sql,params)),exec:sql=>guarded(()=>this.execDirect(sql))});
+      if(aborted)throw aborted;this.db.exec('COMMIT');return value;}
+    catch(error){try{if(this.db.isTransaction)this.db.exec('ROLLBACK');}catch{}throw this.storageFailure(error);}finally{this.transactionTime=null;}
   });this.chain=run.catch(()=>{});return run;}
   query(sql,params=[]){return this.transaction(tx=>tx.query(sql,params));}
   exec(sql){return this.transaction(tx=>tx.exec(sql));}
@@ -44,10 +63,21 @@ export class SqliteDatabase {
     const current=this.db.prepare('SELECT * FROM _zelos_scopes WHERE name=?').get(scope);
     if(current){
       if(current.version===sqliteCatalog.version&&current.source_hash===sqliteCatalog.sourceHash)return;
-      const migration=compatibleMigrations.find(item=>item.version===current.version&&item.version===sqliteCatalog.version&&
-        item.from===current.source_hash&&item.to===sqliteCatalog.sourceHash);
-      if(!migration)throw Error('SQLite schema version requires an explicit compatible migration');
-      this.createCatalogTables(scope,migration.tables);
+      let source=current.source_hash;const seen=new Set();
+      while(source!==sqliteCatalog.sourceHash){
+        const migration=compatibleMigrations.find(item=>item.version===current.version&&item.version===sqliteCatalog.version&&item.from===source);
+        if(!migration||seen.has(source)||seen.size>=8)throw Error('SQLite schema version requires an explicit compatible migration');
+        seen.add(source);this.createCatalogTables(scope,migration.tables);
+        for(const column of migration.columns||[]){
+          const table=this.compiler(scope).physical(column.table);
+          const existing=this.db.prepare('PRAGMA table_info('+quote(table)+')').all().find(item=>item.name===column.name);
+          // Earlier steps create new tables from the current catalog. Verify
+          // existing additive columns and leave their values intact.
+          if(existing){if(existing.type!==column.type)throw Error('SQLite additive column type mismatch');}
+          else this.db.exec('ALTER TABLE '+quote(table)+' ADD COLUMN '+quote(column.name)+' '+column.definition);
+        }
+        source=migration.to;
+      }
       this.db.prepare('UPDATE _zelos_scopes SET version=?,source_hash=? WHERE name=?').run(sqliteCatalog.version,sqliteCatalog.sourceHash,scope);
       return;
     }
@@ -91,7 +121,7 @@ export class SqliteDatabase {
     if(createHash('sha256').update(sql.replaceAll('\r\n','\n')).digest('hex')===sqliteCatalog.sourceHash){this.initializeScope(this.scope);return [];}
     const schema=sql.match(/^\s*(?:CREATE SCHEMA IF NOT EXISTS|SET LOCAL search_path TO)\s+"?(public|cli_[a-f0-9]{32})"?\s*;?$/i);
     if(schema){this.scope=schema[1];this.initializeScope(this.scope);return [];}
-    const result=[];for(const statement of parseSql(sql))result.push(this.executeAst(statement,[]));return result;
+    try{const result=[];for(const statement of parseSql(sql))result.push(this.executeAst(statement,[]));return result;}catch(error){throw this.storageFailure(error);}
   }
   async queryDirect(sql,params=[]){
     try{
@@ -121,6 +151,6 @@ export class SqliteDatabase {
     })));
     return {rows};
   }
-  normalizeError(error){const map={1555:'23505',2067:'23505',787:'23503',275:'23514',1299:'23502',5:'SQLITE_BUSY'};if(map[error.errcode])error.code=map[error.errcode];return error;}
-  async close(){await this.chain;this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');this.db.close();}
+  normalizeError(error){const map={1555:'23505',2067:'23505',787:'23503',275:'23514',1299:'23502',5:'SQLITE_BUSY'};if(map[error.errcode])error.code=map[error.errcode];return this.storageFailure(error);}
+  async close(){await this.chain;try{this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');}catch(error){throw this.storageFailure(error);}finally{this.db.close();}}
 }

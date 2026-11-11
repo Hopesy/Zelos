@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "objective": "DISK-03 host tool-output admission. Full DISK-01–08 and SBX-01–05 remain in progress.",
+  "implemented": [
+    "Pi public file operations keep their SDK behavior and publish through shared temporary-copy admission and atomic replacement.",
+    "Desktop generated and converted final documents, browser downloads and modern/legacy input imports use authenticated account/workspace/task accounting.",
+    "MCP image publication uses host-supplied quota-aware immutable publishers on desktop and server; up to 8 MiB per image and 32 MiB / 32 images per result.",
+    "Gzip objects and snapshot references admit actual stored bytes and deduplicate existing content. Desktop shared content uses account and instance scope.",
+    "Document Worker private inputs reserve before creation; worker termination and input cleanup precede zero-growth settlement. Unconfirmed cleanup retains the reservation.",
+    "Receipt temporary files are removed on failed publication; previously published snapshots remain readable under budget pressure."
+  ],
+  "runs": [
+    {
+      "durationsMs": [
+        8350.0161,
+        1161.9322
+      ],
+      "passed": 8,
+      "observedPeakBytes": 1345132,
+      "failed": 0,
+      "ownedRunRemoved": true,
+      "phase": "initial eight quota scenarios",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-tool-output",
+      "cleanupPassed": 1
+    },
+    {
+      "passed": 64,
+      "observedPeakBytes": 25610091,
+      "failed": 1,
+      "durationMs": 316563.3762,
+      "failure": "Cancellation now occurs before private-input directory creation. The old test required the directory to exist, and failed with ENOENT; no output was created. It now accepts an absent or empty area and retains result/queue assertions.",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=local-documents,local-space-binding,local-executor,project-preview,local-preview,storage-writes,storage-owned-write,cli",
+      "ownedRunRemoved": true,
+      "phase": "real consumers before final error-detail changes",
+      "coverage": "Actual CLI, source desktop workers, all Shell cases, binary Office/OCR and real desktop Chromium preview were exercised."
+    },
+    {
+      "passed": 17,
+      "observedPeakBytes": 1067489,
+      "failed": 1,
+      "durationMs": 36658.1154,
+      "failure": "Runtime-storage test directly called the former image helper signature; migrated to the actual LocalExecutor MCP publication entry with a protocol-result fixture.",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=storage-tool-output,local-documents,runtime-storage,project-preview",
+      "ownedRunRemoved": true,
+      "phase": "final production code, cancellation fix and legacy compatibility",
+      "coverage": "All five real document tests, project snapshots and eight quota scenarios passed."
+    },
+    {
+      "durationMs": 14563.1585,
+      "failed": 1,
+      "passed": 11,
+      "observedPeakBytes": 442766,
+      "ownedRunRemoved": true,
+      "phase": "server publication fixture setup",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-tool-output,runtime-storage",
+      "failure": "Stub stored connection omitted parsed env default; fixture corrected."
+    },
+    {
+      "durationMs": 20185.8937,
+      "failed": 1,
+      "passed": 11,
+      "observedPeakBytes": 1038551,
+      "ownedRunRemoved": true,
+      "phase": "server publication fixture mount contract",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-tool-output,runtime-storage",
+      "failure": "Fixture supplied bindMount instead of actual WorkspacesService.mount; corrected at the protocol boundary. No container started."
+    },
+    {
+      "passed": 12,
+      "observedPeakBytes": 463283,
+      "failed": 0,
+      "command": "node scripts/test-storage-governance.mjs --only=storage-tool-output,runtime-storage",
+      "skipped": 0,
+      "ownedRunRemoved": true,
+      "phase": "final quota and runtime compatibility tests",
+      "cleanupPassed": 1,
+      "durationsMs": [
+        13419.5249,
+        1554.1691
+      ],
+      "coverage": "Nine quota scenarios plus three runtime compatibility cases. Includes actual desktop MCP publication, server orchestration with local result/mount fixtures, real Worker success/cancellation, concurrent writes and immutable object reuse."
+    },
+    {
+      "durationMs": 588270.0743,
+      "observedPeakBytes": 21922735,
+      "phase": "complete Pi regression on final production code",
+      "failed": 2,
+      "skippedCase": "packaged fd and rg device search requires packaged search executables",
+      "command": "pnpm run test:storage-governance --pi",
+      "passed": 228,
+      "tests": 231,
+      "ownedRunRemoved": true,
+      "skipped": 1,
+      "failure": "One restart scenario and its parent failed: fixture created running tasks without device dispatch receipts but expected release rows. Current documented ownership contract only queues actual dispatched devices. Fixture now records two dispatched runs and asserts a third undispatched run is sealed without a release row.",
+      "productionChangedAfterRun": false,
+      "failedFixtureSHA256": "620a9a9c2b3faec6604d0989c5099ba08443e2c7f82d08408a07e4c19dcd6aa6"
+    },
+    {
+      "coverage": "All failed scenarios from previous phases are covered by passing follow-up runs. Pi restart fixture now proves dispatched and undispatched generations separately.",
+      "failed": 0,
+      "durationsMs": [
+        65929.2794,
+        1776.6955
+      ],
+      "skipped": 0,
+      "phase": "final restart, release, real documents and output-admission regression",
+      "cleanupPassed": 1,
+      "observedPeakBytes": 5441192,
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=agent-coordination-contract,execution-release,storage-tool-output,local-documents",
+      "passed": 40,
+      "ownedRunRemoved": true
+    }
+  ],
+  "checks": {
+    "piBoundary": "passed: Pi 1.4.0 / pi-code 1.5.2; 381 source files",
+    "diffWhitespace": "passed",
+    "fullPi": "228 passed, one scenario and parent failed (2), one packaging-dependent skip; corrected fixture passed in final 40-case regression. Full suite not repeated after the fixture-only edit.",
+    "typescript": "passed"
+  },
+  "remaining": [
+    "Database/control emergency disk space and minimal full-disk receipts.",
+    "Office, MCP and Skill process output monitoring; OS temporary directories and original browser download caches.",
+    "Shared content task-reference projection, lifecycle registration and reclamation.",
+    "Remaining original DISK/SBX gates."
+  ],
+  "cleanup": {
+    "maximumObservedBytes": 25610091,
+    "entryLimit": 25000,
+    "allCompletedOwnedRunsRemoved": true,
+    "limitBytes": 134217728,
+    "existingDeniedPathsPreserved": true,
+    "remainingOwnedRunDirectories": 0,
+    "finalFreeGiB": 104.35
+  },
+  "fingerprints": [
+    {
+      "sha256": "2570d92ea95745a9f07fb7455c94cc2f693773823a4b283d3d06e2cb591ee197",
+      "path": "apps/server/src/executor/content-store.ts",
+      "bytes": 2791
+    },
+    {
+      "sha256": "e54751cd4c42e7065acf8442485f091b36e17c3a5e9662641e47617c83761d21",
+      "path": "apps/server/src/executor/snapshots.ts",
+      "bytes": 3341
+    },
+    {
+      "sha256": "f57fa38bd34b61bb0cf9fbec4b1a0728d9709e8ef7dfc169e38e1a62579ada1a",
+      "path": "apps/server/src/executor/documents.ts",
+      "bytes": 6361
+    },
+    {
+      "sha256": "4cc7c984bb591ce595b5afa2b0e6ff087eeaea76359d0ea03bd1384ed7d0d312",
+      "path": "apps/server/src/executor/local.ts",
+      "bytes": 68663
+    },
+    {
+      "sha256": "9f2d41fee5f8fca27099a630f6da383ec8b230499aa5b2c2ea8d5e56de5a8495",
+      "path": "apps/server/src/document-mcp-images.ts",
+      "bytes": 2076
+    },
+    {
+      "sha256": "2ec8ac152c16edb715824300008f497669cce14e3a88f4a10e4d01dd2b6c0054",
+      "path": "apps/server/src/mcp.ts",
+      "bytes": 54576
+    },
+    {
+      "sha256": "6aad680fc60ebf15996b121fa232995e6c9604459e712d3c83d737f53583ef7f",
+      "path": "apps/server/src/storage-owned-write.mjs",
+      "bytes": 3612
+    },
+    {
+      "sha256": "d81fadec7fe095c0a96780d4f7f66232d93a665fc590e784fb1f0aa694b9f1fa",
+      "path": "apps/server/src/storage-writes.mjs",
+      "bytes": 7601
+    },
+    {
+      "sha256": "3e1938b7c12bd1758a65c977144e300c5d22b2a8db3e22544cd2cde8bc877460",
+      "path": "apps/server/dist/executor/content-store.js",
+      "bytes": 2754
+    },
+    {
+      "sha256": "aad267156dbe29e5f912951c0c691782d6dd6aa5b1f8c2fb187e4eccd3589d79",
+      "path": "apps/server/dist/executor/snapshots.js",
+      "bytes": 3810
+    },
+    {
+      "sha256": "3fadb09be6079b891a0354d2ad3d34db7441cead0b32ddd50d4a37a62652a19b",
+      "path": "apps/server/dist/executor/documents.js",
+      "bytes": 6968
+    },
+    {
+      "sha256": "c16e251c4a2bb931e602d07d24ceb4e37c31e6625d052494bd90a35f1938a4f3",
+      "path": "apps/server/dist/executor/local.js",
+      "bytes": 76580
+    },
+    {
+      "sha256": "1e1a2383f505cd7913c85cbf3fb9b763add418792a27611769801325d0db9b6d",
+      "path": "apps/server/dist/document-mcp-images.js",
+      "bytes": 2038
+    },
+    {
+      "sha256": "af436aa3e15d015f2545aaada79f974814a81977c817adfc05f0c25b7cff07e1",
+      "path": "apps/server/dist/mcp.js",
+      "bytes": 63009
+    },
+    {
+      "sha256": "619794c4fce709cfd9fd063a58eebe17a1103b08e53ef28443d00f479a3ad92b",
+      "path": "apps/server/test/storage-tool-output.test.mjs",
+      "bytes": 12024
+    },
+    {
+      "sha256": "3e2124f655e005cee4172c7c078c138e7b12d4659d6f507f82075644b06189e7",
+      "path": "apps/server/test/runtime-storage.test.mjs",
+      "bytes": 6880
+    },
+    {
+      "sha256": "f8eaadd13a4848e2e7e531f75d639119850bf74d81e638ec8d4ab6d80a6d362f",
+      "path": "apps/server/test/local-documents.test.mjs",
+      "bytes": 9931
+    },
+    {
+      "sha256": "eaca187844125e5384ff37eb71fdbfaa0d9267171b422216dc25853052f78d4e",
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 5210
+    },
+    {
+      "bytes": 34422,
+      "sha256": "88c36001ce39ed7b5daf3dfb0a531e7690db97ea0eab2af61bd2cb05de92da9b",
+      "path": "apps/server/test/agent-coordination-contract.test.mjs"
+    }
+  ]
+}

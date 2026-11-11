@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-09T14:37:05.4897203Z",
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "scope": "Windows durable Job recovery API plus external-root storage composition; LocalCommandLogs production continuous budget integration remains pending",
+  "implemented": [
+    "Same-instance held execution records discovered across all registered roots and filtered by kind",
+    "Trusted reserve callback, persistent context, bounded initial byte/file windows",
+    "Random Job name before admission; original Windows SessionId verified during recovery",
+    "Desktop external execution counts legacy-named task directories; workspace child accounting preserved"
+  ],
+  "verified": [
+    "Live original host rejects ledger takeover",
+    "Terminated real Windows host allows takeover and token rotation",
+    "Wrong Windows session keeps reservation held",
+    "Correct Job stop or absence proof precedes settlement of 4096 retained bytes and one file",
+    "External project reservation discovers and settles 12345 bytes under .zelos/runtime/tasks",
+    "Existing Job-name collision executes no duplicate command"
+  ],
+  "build": {
+    "exitCode": 0,
+    "command": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json"
+  },
+  "runs": [
+    {
+      "findings": [
+        "Old monitor observed 0 instead of independently expected 12345 bytes",
+        "New fixture used an internal recovery outcome outside public settle enum; corrected to failed"
+      ],
+      "failed": 2,
+      "peakBytes": 1962922,
+      "ownedRunRemoved": true,
+      "command": "node scripts/test-storage-governance.mjs --only=storage-execution",
+      "phase": "before fix",
+      "passed": 13
+    },
+    {
+      "cleanupPassed": 1,
+      "limitBytes": 134217728,
+      "skipped": 0,
+      "passed": 32,
+      "peakBytes": 1712747,
+      "durationMs": 27520.5884,
+      "phase": "final",
+      "command": "node scripts/test-storage-governance.mjs --only=native-process-owner,storage-execution,storage-owned-write",
+      "failed": 0,
+      "cleanupDurationMs": 1529.6615,
+      "ownedRunRemoved": true
+    }
+  ],
+  "pi": "Public tools, schema, operations and worker unchanged in this slice; earlier full compatibility result retains its own version scope",
+  "remaining": [
+    "LocalCommandLogs project/log/temp production budget wiring",
+    "Shared execution generation and double-count coordination",
+    "Task terminal release and startup recovery protocol",
+    "OS file/network enforcement and other tool families"
+  ],
+  "fingerprints": [
+    {
+      "path": "apps/server/src/storage-execution.mjs",
+      "sha256": "4d9a097d3c91438a1b4d9556a8a795fc58f130a2296ad9279dbecf10b72a28c7",
+      "bytes": 6946
+    },
+    {
+      "path": "apps/server/src/storage-owned-write.mjs",
+      "sha256": "6aad680fc60ebf15996b121fa232995e6c9604459e712d3c83d737f53583ef7f",
+      "bytes": 3612
+    },
+    {
+      "path": "apps/server/src/native-process-owner.mjs",
+      "sha256": "44da42ffc667edb30a00ee2c3b471cdae155814bc64c2812cd020005fca28f98",
+      "bytes": 8056
+    },
+    {
+      "path": "apps/server/src/windows-process-owner.mjs",
+      "sha256": "780f00100f2ff3320c268dbd70317af82f1ad6b140aa42bf571d048714773a37",
+      "bytes": 11225
+    },
+    {
+      "path": "apps/server/test/storage-execution.test.mjs",
+      "sha256": "22b0f031c98d69cc8a37434422b0bb0d7711b458a18cd5b904ee31c1e7540222",
+      "bytes": 24325
+    },
+    {
+      "path": "apps/server/test/native-process-owner.test.mjs",
+      "sha256": "1e8b4b373e4cb63baffbd6e44cdef76b0b3fb02607d3629678f77596bd271b89",
+      "bytes": 8715
+    },
+    {
+      "path": "apps/server/test/storage-owned-write.test.mjs",
+      "sha256": "8f7a974593f6457e77ad1ab378b5a6a2a1a8b43740302e65231fd7fcce082170",
+      "bytes": 8960
+    },
+    {
+      "path": "apps/server/dist/storage-execution.mjs",
+      "sha256": "bfeab649b54f5ee54dd74c6d8c28100a3c3ae78648041da8c6e8e357cbd47064",
+      "bytes": 8198
+    },
+    {
+      "path": "apps/server/dist/storage-owned-write.mjs",
+      "sha256": "e3b2945559c145979d4b9945bfd4580ffcffdfb8927122acc1f17793f462c2d6",
+      "bytes": 4140
+    },
+    {
+      "path": "apps/server/dist/native-process-owner.mjs",
+      "sha256": "f6e225ef183b3d5f7b83ac20a5adc70ceceed4656b317c50b302b969f3994aa0",
+      "bytes": 9873
+    },
+    {
+      "path": "apps/server/dist/windows-process-owner.mjs",
+      "sha256": "7ac5c434972ac6c6f7584efd21e9b88fa35b4e586e1bc1d929a9ecf346581976",
+      "bytes": 11280
+    }
+  ]
+}

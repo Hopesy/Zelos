@@ -1,9 +1,10 @@
 import { detectSupportedImageMimeTypeFromFile } from '@earendil-works/pi-coding-agent';
 import { loadPiInternal } from '../pi/compatibility.mjs';
 import { executionOnly } from '../execution-profile.js';
-import { storeReceipt, loadReceipt } from './content-store.js';
+import { StorageMaintenance } from '../storage-maintenance.mjs';
+import { storeReceipt, loadReceipt, type StorageAdmission } from './content-store.js';
 import { isInternalInput, isInputTransferPath } from '../workspace-internals.js';
-import { access, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
+import { access, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, unlink } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createHash, randomUUID } from "node:crypto";
 import { Check } from "typebox/value";
@@ -12,7 +13,13 @@ import type { DeviceCall } from "../device-execution.js";
 import { windowsGlob } from "./find.js";
 import { readResultMetadata } from '../tool-summary.js';
 import { LocalDocuments } from "./documents.js";
-import {preparationUpdate} from '../resource-preparation.mjs';
+import {preparationUpdate,sharePreparation} from '../resource-preparation.mjs';
+import {bindDesktopStorage,reserveDesktopWorkspaceWrite} from '../storage-desktop.mjs';
+import {reserveOwnedDirectoriesWrite} from '../storage-owned-write.mjs';
+import {StorageWriteError,storageWriteError} from '../storage-errors.mjs';
+import {StorageEmergencyReserve} from '../storage-emergency.mjs';
+import {ProcessStorage} from '../storage-process.mjs';
+import {writeImmutableStorageFile,replaceStorageFile} from '../storage-writes.mjs';
 import { LocalSkills } from "./skills.js";
 import { LocalOffice, findOffice } from "./office.js";
 import { localDocumentTools, localDocumentFormats } from "../local-document-tools.js";
@@ -31,6 +38,7 @@ import { capturePreview, previewPath } from './project-preview.js';
 import { isReadOnlyTool, ToolQueueFullError, ToolScheduler } from '../tool-scheduler.js';
 import { ExecutionScheduler, executionClass } from '../execution-scheduler.js';
 import { LocalCommandLogs } from './command-logs.js';
+import type {RunAuthority} from './run-authority.js';
 import { localBashOperations } from './bash.js';
 import { executionDeadlineTimer, executionTimeoutMs, validExecutionDeadline } from '../execution-timing.js';
 import { contextRequest, searchWorkspaceContext, readWorkspaceContext } from '../workspace-context.js';
@@ -62,29 +70,64 @@ type Receipt = { digest: string; status: string; result?: any; scheduling?: {sou
 
 /** Dedicated desktop process: no model, account session or provider credentials. */
 export class LocalExecutor {
+  private maintenance: StorageMaintenance;
   private skillRuntime:SkillRuntime;
   private settingsCache=new Map<string,ExecutionSettings>();
   private plugins:LocalPlugins;
   private mcp = new McpRuntime();
   private mcpClosures = new Set<Promise<void>>();
-  private active = new Map<string, { digest: string; controller: AbortController; result: Promise<Receipt> }>();
+  private active = new Map<string, { digest: string; call:DeviceCall; controller: AbortController; result: Promise<Receipt> }>();
   private scheduler: ExecutionScheduler;
   private contextScheduler = new ToolScheduler({ concurrency: 4, maxQueued: 24 });
   private pluginScheduler = new ToolScheduler({ concurrency: 8, maxQueued: 32 });
   private controlScheduler = new ToolScheduler({ concurrency: 8, maxQueued: 24 });
   private closing?: Promise<void>;
   private scopedRoots = new Map<string, Promise<string>>();
-  private async executionGrant(call: DeviceCall): Promise<LocalGrant | undefined> {
+  private preparations=new Set<Promise<string>>();
+  private grantController=new AbortController();
+  private storageBinding?:Promise<unknown>;
+  private emergency?:StorageEmergencyReserve;
+  private processes:ProcessStorage;
+  private storageIdentity(){return this.options.storage||{ownerId:'executor-'+sha(resolve(this.stateDir))};}
+  private accountWrite:StorageAdmission=request=>reserveOwnedDirectoriesWrite(this.options.storage?.home||this.stateDir,
+    {ownerId:this.storageIdentity().ownerId},{...request,targetRoot:this.stateDir,accountPaths:[this.stateDir]});
+  private bindStorage(){return this.storageBinding??=bindDesktopStorage(this.stateDir,this.storageIdentity()).then(async location=>{
+    this.emergency??=new StorageEmergencyReserve(join(this.stateDir,'receipts.emergency-reserve'));
+    this.emergency.initialize();await this.commandLogs.recover();await this.processes.recover();return location;
+  }).catch(error=>{this.storageBinding=undefined;throw this.emergency?.handle(error)||storageWriteError(error);});}
+  private async persistReceipt(file:string,value:Receipt,compact=false){
+    const temp=file+'.'+randomUUID()+'.tmp';
+    const encoded=JSON.stringify(compact?value:await storeReceipt(this.stateDir,value,this.accountWrite));
+    let created=false,failed=false;
+    try{
+      const handle=await open(temp,'wx',0o600);created=true;
+      try{await handle.writeFile(encoded);await handle.sync();}finally{await handle.close();}
+      await rename(temp,file);
+    }catch(error){failed=true;throw error;}
+    finally{if(created)await unlink(temp).catch(error=>{if(error.code!=='ENOENT'&&!failed)throw error;});}
+  }
+  private async executionGrant(call: DeviceCall,signal?:AbortSignal): Promise<LocalGrant | undefined> {
+    signal=signal?AbortSignal.any([signal,this.grantController.signal]):this.grantController.signal;
     const grant=this.grants.get(call.workspaceId);
-    if(!grant || !call.subtaskInputs)return grant;
-    const key=JSON.stringify([grant.root,call.taskId,call.subtaskInputs,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout]);
-    let prepared=this.scopedRoots.get(key);
-    if(!prepared){prepared=(async()=>{
+    if(!grant)return;
+    await this.bindStorage();
+    signal.throwIfAborted();
+    if(!call.subtaskInputs)return grant;
+    const key=JSON.stringify([this.stateDir,this.storageIdentity().ownerId,grant.id,grant.root,call.taskId,call.subtaskInputs,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout]);
+    const prepared=this.scopedRoots.get(key);
+    const root=prepared?await prepared:await sharePreparation('desktop-inputs:'+key,signal,undefined,async (sharedSignal:AbortSignal)=>{
+      const preparation=(async()=>{
+      await this.path(grant,'.');
       const destination=call.subtaskLayout===3?await privateRuntimePath(this.stateDir,grant.root,`tasks/${call.taskId}`,true):undefined;
       const previous=call.subtaskLayout===3&&call.subtaskRetryOf?await privateRuntimePath(this.stateDir,grant.root,`tasks/${call.subtaskRetryOf}`):undefined;
-      return prepareSubtaskWorkspace(grant.root,call.taskId,call.subtaskInputs!,undefined,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout,destination,previous,source=>this.path(grant,source));
-    })();this.scopedRoots.set(key,prepared);void prepared.catch(()=>this.scopedRoots.delete(key));}
-    const root=await prepared;
+      return prepareSubtaskWorkspace(grant.root,call.taskId,call.subtaskInputs!,sharedSignal,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout,destination,previous,source=>this.path(grant,source),{
+        reserve:request=>reserveDesktopWorkspaceWrite(this.stateDir,{ownerId:this.storageIdentity().ownerId,workspaceId:grant.id,taskId:call.taskId,projectRoot:grant.root},
+          {...request,home:this.options.storage?.home,workspaceLayout:call.subtaskLayout||1}),
+      });
+      })();this.preparations.add(preparation);
+      try{const result=await preparation;this.scopedRoots.set(key,Promise.resolve(result));return result;}finally{this.preparations.delete(preparation);}
+    });
+    signal.throwIfAborted();
     if(this.grants.get(grant.id)?.root!==grant.root)throw Error('本机目录授权已撤销');
     return {...grant,root,parentRoot:grant.root};
   }
@@ -97,41 +140,59 @@ export class LocalExecutor {
   private previews: LocalPreviews;
   private previewReadCount = 0;
   private commandLogs: LocalCommandLogs;
-  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; browser?:BrowserExecute; userHome?: string; userAgentsHome?: string; explicitSkills?: string[]; executionLimits?: { concurrency?: number; maxQueued?: number } } = {}) {
+  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; browser?:BrowserExecute; userHome?: string; userAgentsHome?: string; storage?:{home:string;ownerId:string}; explicitSkills?: string[]; executionLimits?: { concurrency?: number; maxQueued?: number } } = {}) {
     this.scheduler = new ExecutionScheduler(options.executionLimits);
-    this.skillRuntime = new SkillRuntime(stateDir);
-    this.plugins = new LocalPlugins(stateDir);
-    this.commandLogs = new LocalCommandLogs(stateDir);
+    this.processes=new ProcessStorage(stateDir,{home:options.storage?.home||stateDir,ownerId:this.storageIdentity().ownerId});
+    this.mcp=new McpRuntime(16,this.processes);
+    this.skillRuntime = new SkillRuntime(stateDir,undefined,this.processes);
+    this.plugins = new LocalPlugins(stateDir,{home:options.storage?.home||stateDir,ownerId:this.storageIdentity().ownerId});
+    this.commandLogs = new LocalCommandLogs(stateDir,{home:options.storage?.home||stateDir,ownerId:this.storageIdentity().ownerId});
     this.previews = new LocalPreviews(options.render);
     this.setGrants(grants);
-    this.documents = new LocalDocuments(stateDir);
+    this.documents = new LocalDocuments(stateDir,this.accountWrite);
     this.skills = new LocalSkills(stateDir);
-    this.office = new LocalOffice(stateDir, this.documents, options.officeRoot);
+    this.office = new LocalOffice(stateDir, this.documents, options.officeRoot,this.processes);
+    this.maintenance = new StorageMaintenance(stateDir);
+    this.maintenance.start();
   }
   setGrants(grants: LocalGrant[]) {
-    if ([...this.grants.values()].some(old => !grants.some(grant => grant.id === old.id && grant.root === old.root))) this.cancelAll();
+    if ([...this.grants.values()].some(old => !grants.some(grant => grant.id === old.id && grant.root === old.root))) void this.cancelAll().catch(error=>console.error('授权撤销后的进程回收待核对：',error.message));
     this.grants = new Map(grants.map(grant => [grant.id, grant]));
   }
   revokeGrant(id: string) { this.setGrants([...this.grants.values()].filter(grant => grant.id !== id)); }
-  cancel(id: string) { this.active.get(id)?.controller.abort(); }
+  cancel(id: string) { this.active.get(id)?.controller.abort();void this.commandLogs.cancel(id).catch(error=>console.error('命令进程树取消待核对：',error.message)); }
+  setRunAuthority(authority:RunAuthority){this.commandLogs.setRunAuthority(authority);}
+  async releaseRun(taskId:string,runId:string,workspaceId:string){
+    const active=[...this.active.values()].filter(entry=>entry.call.taskId===taskId&&entry.call.runId===runId&&entry.call.workspaceId===workspaceId);
+    for(const entry of active)entry.controller.abort(Object.assign(Error('此轮执行环境已释放'),{code:'EXECUTION_RUN_RELEASED'}));
+    await this.commandLogs.release(taskId,runId,workspaceId);
+    await Promise.all(active.map(entry=>entry.result.catch(()=>{})));
+    await this.mcp.closeMatching((key,scope)=>key.startsWith(workspaceId+':')&&key.endsWith(':'+taskId)&&scope?.runId===runId);
+    await this.processes.recover();
+  }
   diagnostics() { return this.scheduler.diagnostics(); }
+  async initialize(){await this.bindStorage();}
   cancelAll() {
+    this.grantController.abort();this.grantController=new AbortController();
     for (const item of this.active.values()) item.controller.abort();
     this.previews.stopAll();
     const pluginClose=this.plugins.close();
     const previous = this.mcp;
     // A disconnected executor can reconnect with the remaining grants.
-    this.mcp = new McpRuntime();
+    this.mcp = new McpRuntime(16,this.processes);
     const closing = previous.close().finally(() => this.mcpClosures.delete(closing));
     this.mcpClosures.add(closing);
     // Revocation and reconnect can replace the runtime before its old child
     // processes exit. A final shutdown must also await those prior runtimes.
-    return Promise.all([pluginClose,...this.mcpClosures,...[...this.active.values()].map(item=>item.result.catch(()=>{}))]).then(()=>this.skillRuntime.flush());
+    return Promise.all([pluginClose,this.commandLogs.stopAll(),...this.mcpClosures,...[...this.active.values()].map(item=>item.result.catch(()=>{}))]).then(()=>Promise.allSettled([...this.preparations])).then(()=>this.skillRuntime.flush());
   }
   close() {
     return this.closing ??= Promise.resolve().then(async () => {
+      await this.maintenance.close();
+      await this.commandLogs.close();
       this.previews.close();
       await this.cancelAll();
+      await this.storageBinding?.catch(()=>{});
       await this.skillRuntime.close();
     });
   }
@@ -185,7 +246,7 @@ export class LocalExecutor {
         const grant = await this.executionGrant(call); if (!grant) throw Error("本机目录授权已撤销");
         await this.path(grant, ".");
         if (call.tool === 'preview_snapshot' || call.tool === 'preview_resource') {
-          const snapshots = new LocalSnapshots(this.stateDir), root = await this.path(grant, '.');
+          const snapshots = new LocalSnapshots(this.stateDir,this.accountWrite), root = await this.path(grant, '.');
           const guard = async (path: string) => {
             if (!this.validGrant(grant)) throw Error('本机目录授权已撤销');
             return this.path(grant, path, true);
@@ -205,7 +266,7 @@ export class LocalExecutor {
         const result = call.tool === "preview_status" ? this.previews.status(call.taskId, grant.id)
           : await this.previews.fetch(call.taskId, grant.id, call.args?.previewId, typeof call.args?.path === "string" ? call.args.path : "");
         return { digest: signature, status: "completed", result };
-      } catch (error: any) { return { digest: signature, status: "failed", error: { code: "TOOL_ERROR", message: error.message } }; }
+      } catch (error: any) { return { digest: signature, status: "failed", error: { code: error instanceof StorageWriteError?error.code:"TOOL_ERROR", message: error.message } }; }
       finally { this.previewReadCount--; }
     }
     if(['plugin_reply','plugin_close','plugin_poll'].includes(call.tool)){
@@ -214,12 +275,12 @@ export class LocalExecutor {
       if(call.deadline!==null&&Date.now()>=call.deadline)controller.abort();
       // Replies and teardown must progress while plugin RPCs await host input.
       const result=this.controlScheduler.run(true,async()=>{
-        const grant=await this.executionGrant(call);if(!grant)throw Error('Workspace authorization revoked');
+        const grant=await this.executionGrant(call,controller.signal);if(!grant)throw Error('Workspace authorization revoked');
         controller.signal.throwIfAborted();
         return {digest:signature,status:'completed',result:await this.plugins.execute(call,await this.path(grant,'.'),controller.signal,update)};
       },controller.signal).catch((error:any)=>({digest:signature,status:'failed',error:{code:error.code==='EXECUTOR_BUSY'?error.code:'EXECUTION_UNCERTAIN',message:error.message}}))
         .finally(()=>{stopTimer();this.active.delete(call.id);});
-      this.active.set(call.id,{digest:signature,controller,result});return result;
+      this.active.set(call.id,{digest:signature,call,controller,result});return result;
     }
     const controller = new AbortController();
     const queuedAt=performance.now();let admittedAt:number|undefined,cancelledAt:number|undefined;
@@ -229,8 +290,13 @@ export class LocalExecutor {
     const stopTimer = executionDeadlineTimer(call.deadline, () => controller.abort());
     if (call.deadline !== null && Date.now() >= call.deadline) controller.abort();
     const operation = async (admissionError?: unknown): Promise<Receipt> => {
+      // Keep binding inside the tracked operation so shutdown/cancellation owns
+      // its wait, and verify ownership before receipt replay or any state write.
+      try { await this.bindStorage(); }
+      catch (error:any) { return {digest:signature,status:'failed',error:{code:error.code||'TOOL_ERROR',message:error.message||String(error)}}; }
       const directory = join(this.stateDir, "receipts");
-      if (!ephemeral) await mkdir(directory, { recursive: true });
+      try { if (!ephemeral) await mkdir(directory, { recursive: true }); }
+      catch (error:any) { const failure=this.emergency?.handle(error)||storageWriteError(error);return {digest:signature,status:'failed',error:{code:failure.code||'TOOL_ERROR',message:failure.message}}; }
       const file = join(directory, call.id + ".json");
       const stored = ephemeral ? undefined : await readFile(file, "utf8").then(JSON.parse).catch((error: any) => { if (error.code !== "ENOENT") throw error; });
       const previous: Receipt | undefined = stored === undefined ? undefined : await loadReceipt(this.stateDir,stored);
@@ -239,31 +305,40 @@ export class LocalExecutor {
         if (previous.status !== "started") return previous;
         return { digest: signature, status: "failed", error: { code: "EXECUTION_UNCERTAIN", message: "上次本机执行已开始但没有完成回执，禁止自动重放；请先核对文件和命令结果" } };
       }
-      const persist = async (value: Receipt) => {
+      const persist = async (value: Receipt,compact=false) => {
         if (ephemeral) return;
-        const temp = file + "." + randomUUID() + ".tmp";
-        const handle = await open(temp, "wx", 0o600);
-        try { await handle.writeFile(JSON.stringify(await storeReceipt(this.stateDir,value))); await handle.sync(); } finally { await handle.close(); }
-        await rename(temp, file);
+        await this.persistReceipt(file,value,compact);
       };
-      let effectStarted = false;
+      let effectStarted = false,invoked=false,resultObtained=false;
       try {
         if (admissionError) throw admissionError;
         if (call.deadline !== null && Date.now() >= call.deadline) controller.abort();
         controller.signal.throwIfAborted();
+        if(!ephemeral)this.emergency?.assertReady();
         if (accountGrant) await mkdir(accountGrant.root, { recursive: true });
-        const grant = accountGrant || await this.executionGrant(call);
+        if(accountGrant)await this.bindStorage();
+        const grant = accountGrant || await this.executionGrant(call,controller.signal);
         if (!grant) throw Error("此工作空间尚未在本机授权或授权已撤销");
         controller.signal.throwIfAborted();
         await persist({ digest: signature, status: "started" });
+        invoked=true;
         const result = await this.invoke(call, grant, controller.signal, update, () => { effectStarted = true; });
+        resultObtained=true;
         const completed: Receipt = { digest: signature, status: "completed", result, scheduling:scheduling() };
         await persist(completed);
         return completed;
       } catch (error: any) {
-        const failed: Receipt = { digest: signature, status: "failed", error: { code: ['MCP_AUTH_REQUIRED', 'MCP_CATALOG_CHANGED'].includes(error.code) ? error.code : !ephemeral && (effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN") ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error), ...(error.code === 'MCP_AUTH_REQUIRED' ? { authChallenge: error.authChallenge } : {}) } };
+        error=this.emergency?.handle(error)||storageWriteError(error);
+        const admissionFailure=error instanceof StorageWriteError||['EXECUTION_RUN_RELEASED','DEVICE_UNAVAILABLE','EXECUTION_CONTROL_CAPACITY','EXECUTOR_UPDATE_REQUIRED'].includes(error.code);
+        const failed: Receipt = { digest: signature, status: "failed", error: { code: ['MCP_AUTH_REQUIRED', 'MCP_CATALOG_CHANGED'].includes(error.code) || admissionFailure && !effectStarted && !controller.signal.aborted ? error.code : !ephemeral && (effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN") ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error), ...(error.code === 'MCP_AUTH_REQUIRED' ? { authChallenge: error.authChallenge } : {}) } };
         failed.scheduling=scheduling();
-        await persist(failed);
+        if(failed.error)failed.error.message=failed.error.message.slice(0,512);
+        if(error instanceof StorageWriteError&&(effectStarted||resultObtained)&&!ephemeral){failed.error={code:'EXECUTION_UNCERTAIN',message:'本机调用已进入执行，结果因存储空间不足待核对；请释放空间并核对成果后继续'};}
+        try { await persist(failed,true); }
+        catch (persistenceError:any) {
+          const failure=this.emergency?.handle(persistenceError)||storageWriteError(persistenceError);
+          failed.error={code:invoked&&!ephemeral?'EXECUTION_UNCERTAIN':failure.code||'TOOL_ERROR',message:invoked&&!ephemeral?'本机调用已进入执行，完成回执保存失败；请核对成果后继续':String(failure.message).slice(0,512)};
+        }
         return failed;
       }
     };
@@ -283,9 +358,10 @@ export class LocalExecutor {
       stopTimer();
       controller.signal.removeEventListener('abort',cancelled);
     });
-    this.active.set(call.id, { digest: signature, controller, result: pending });
+    this.active.set(call.id, { digest: signature, call, controller, result: pending });
     try { return await pending; } finally {
       this.active.delete(call.id);
+      this.maintenance.request(call.tool==='plugin_remove'?'resource-uninstalled':'resource-released');
     }
   }
   async path(grant: LocalGrant, input: string, write = false, allowMissing = write): Promise<string> {
@@ -326,6 +402,14 @@ export class LocalExecutor {
     if (executionOnly() && (call.tool === 'run_skill' || localDocumentTools.some(tool => tool.name === call.tool) || localPreviewTools.some(tool => tool.name === call.tool)))
       throw Error('CLI 使用调用方项目脚本或 MCP 执行该业务操作');
     const root = await realpath(grant.root), args = { ...call.args };
+    const runtime=runtimeRoot(this.stateDir,root);
+    const fileRoot=(target:string)=>{
+      const normalized=(path:string)=>process.platform==='win32'?path.toLowerCase():path;
+      return normalized(target)===normalized(runtime)||normalized(target).startsWith(normalized(runtime)+sep)?runtime:root;
+    };
+    const admitFile=(target:string,buffer:Buffer)=>reserveOwnedDirectoriesWrite(this.options.storage?.home||this.stateDir,
+      {ownerId:this.storageIdentity().ownerId,workspaceId:grant.id,taskId:call.taskId},
+      {targetRoot:fileRoot(target),accountPaths:[this.stateDir,root],workspacePaths:[root,runtime],taskPaths:[root,runtime],bytes:buffer.length,files:1,signal});
     let settings=emptyExecutionSettings();
     if(call.settingsVersion&&call.tool!=='workspace_resources'&&!call.accountScope){
       const key=`${grant.id}:${grant.parentRoot||root}:${call.settingsVersion}`;
@@ -345,11 +429,15 @@ export class LocalExecutor {
     if(call.tool==='file_checkpoint'){
       if(call.authorized!==true)throw Error('文件检查点操作尚未授权');
       await this.path(grant,'.');
-      const history=new FileCheckpoints(root,join(this.stateDir,'checkpoints',sha(grant.id+'\0'+root)));
+      const historyPath=join(this.stateDir,'checkpoints',sha(grant.id+'\0'+root));
+      const history=new FileCheckpoints(root,historyPath,undefined,(destination,request)=>reserveOwnedDirectoriesWrite(this.options.storage?.home||this.stateDir,
+        {ownerId:this.storageIdentity().ownerId,workspaceId:grant.id,taskId:call.taskId},{...request,targetRoot:destination==='history'?historyPath:root,
+          accountPaths:[this.stateDir,...destination==='workspace'?[root]:[]],exclusiveAccountPaths:true,
+          workspacePaths:[runtimeRoot(this.stateDir,grant.parentRoot||root),historyPath,...destination==='workspace'?[root]:[]],taskPaths:[historyPath,...destination==='workspace'?[root]:[]]}),markEffect);
       if(args.action==='list')return history.list();
       if(args.action==='preview'&&typeof args.checkpointId==='string')return history.preview(args.checkpointId,signal);
-      if(args.action==='capture'&&typeof args.label==='string'){markEffect();return history.capture(args.label,call.id,signal);}
-      if(args.action==='restore'&&typeof args.checkpointId==='string'&&/^[a-f0-9]{64}$/.test(args.version)){markEffect();return history.restore(args.checkpointId,args.version,call.id,signal);}
+      if(args.action==='capture'&&typeof args.label==='string')return history.capture(args.label,call.id,signal);
+      if(args.action==='restore'&&typeof args.checkpointId==='string'&&/^[a-f0-9]{64}$/.test(args.version))return history.restore(args.checkpointId,args.version,call.id,signal);
       throw Error('文件检查点操作无效');
     }
     if (['mcp_request', 'mcp_auth', 'mcp_catalog'].includes(call.tool)) {
@@ -361,13 +449,13 @@ export class LocalExecutor {
         if (operation.action !== 'oauth' || call.authorized !== true) throw Error('MCP 登录尚未授权');
         await this.path(grant, '.');
         // Private OAuth responses never reach local or cloud execution receipts.
-        return this.mcp.request({ connection, operation, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs }, signal);
+        return this.mcp.request({ connection, operation, stateDir: this.stateDir, cloud: false, scope:{taskId:call.taskId,workspaceId:grant.id,runId:call.runId},timeoutMs: args.timeoutMs }, signal);
       }
       if (operation.action === 'oauth') throw Error('MCP 登录必须使用专用通道');
       await this.path(grant, ".");
       if (call.tool === 'mcp_catalog') {
         if (operation.action !== 'catalog' || call.authorized !== true) throw Error('无效的 MCP 工具目录请求');
-        return this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs,
+        return this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, scope:{taskId:call.taskId,workspaceId:grant.id,runId:call.runId},timeoutMs: args.timeoutMs,
           accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined,
           sessionKey: `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` }, signal);
       }
@@ -381,9 +469,11 @@ export class LocalExecutor {
       if (!call.accountScope && !this.validGrant(grant)) throw Error("本机目录授权已撤销");
       if (operation.action === "call") markEffect();
       try {
-        const result = await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || ''])));
+        const result = await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, scope:{taskId:call.taskId,workspaceId:grant.id,runId:call.runId},timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || ''])));
         return connection.transport === 'stdio' && connection.command === documentMcpCommand && operation.action === 'call'
-          ? await saveDocumentImages(result, call.id, relative => this.path(grant, relative, true),true) : result;
+          ? await saveDocumentImages(result,call.id,relative=>this.path(grant,relative,true),{absolutePaths:true,signal,
+            publish:(target,buffer)=>writeImmutableStorageFile(fileRoot(target),target,buffer,{signal,admit:()=>admitFile(target,buffer),
+              beforePublish:async()=>{if(!this.validGrant(grant))throw Error('本机目录授权已撤销');await this.path(grant,target,true);}})}) : result;
       }
       catch (error: any) { throw Object.assign(Error(redactMcp(String(error.message), connection, [args.accessToken || ''])), { code: error.code, authChallenge: error.authChallenge }); }
     }
@@ -400,7 +490,7 @@ export class LocalExecutor {
       if(call.authorized!==true||call.subtaskInputs||grant.parentRoot)throw Error('标准项目输出需要宿主主任务授权');
       const manifest=outputSchema.parse(args.manifest);
       if(manifest.projectTaskId!==call.taskId||!Array.isArray(args.sources))throw Error('标准项目输出身份无效');
-      const snapshots=new LocalSnapshots(this.stateDir);markEffect();
+      const snapshots=new LocalSnapshots(this.stateDir,this.accountWrite,signal);
       return writeProjectOutput(root,manifest,async file=>{
         signal.throwIfAborted();if(!this.validGrant(grant))throw Error('本机目录授权已撤销');
         const references=args.sources.filter((item:any)=>item.fileId===file.fileId);
@@ -413,7 +503,10 @@ export class LocalExecutor {
         const bytes=await snapshots.get(scoped.id,scoped.root,runtimeRelative(this.stateDir,scoped.root,original),file.sha256,128*1024*1024);
         if(!bytes)throw Error('固定版本的交付快照缺失：'+file.originalPath);
         return bytes;
-      },signal);
+      },signal,request=>reserveOwnedDirectoriesWrite(this.options.storage?.home||this.stateDir,
+        {ownerId:this.storageIdentity().ownerId,workspaceId:grant.id,taskId:call.taskId},
+        {...request,targetRoot:join(root,manifest.rootDirectory),accountPaths:[this.stateDir,join(root,manifest.rootDirectory)],exclusiveAccountPaths:true,
+          workspacePaths:[runtimeRoot(this.stateDir,root),join(root,manifest.rootDirectory)],taskPaths:[join(root,manifest.rootDirectory)]}),markEffect);
     }
     if (call.tool === 'verify_project_delivery') {
       const request = verificationRequest.parse(args);
@@ -424,7 +517,7 @@ export class LocalExecutor {
         (path,limit)=>readWorkspaceContext(async value=>{
           signal.throwIfAborted();if(!this.validGrant(grant))throw Error('本机目录授权已撤销');return guard(value);
         },path,signal,limit));
-      return verifyLocalDigitization(root,request,signal);
+      return verifyLocalDigitization(root,request,signal,{runtime:this.skillRuntime,scope:{id:call.id,taskId:call.taskId,workspaceId:call.workspaceId}});
     }
     if (call.tool === 'workspace_context') {
       const input = contextRequest.parse(args);
@@ -487,7 +580,7 @@ export class LocalExecutor {
       return readFile(target);
     };
     const guardedRead = async (path: string) => { const result = await bytes(path); this.versions.set(versionKey(path), sha(result)); return result; };
-    const snapshots = new LocalSnapshots(this.stateDir);
+    const snapshots = new LocalSnapshots(this.stateDir,this.accountWrite,signal);
     const localChanges: NonNullable<ReturnType<typeof fileDifference>>[] = [];
     const relativePath = (path: string) => runtimeRelative(this.stateDir,root,path);
     if (call.tool === 'view_image') {
@@ -514,13 +607,14 @@ export class LocalExecutor {
         before = bufferSnapshot(existing);
       } catch (error: any) { if (error.code !== "ENOENT") throw error; }
       const buffer = Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8");
-      // Persist intended bytes before modifying the working copy. A disk failure
-      // cannot leave a successfully registered revision without its snapshot.
-      await snapshots.put(grant.id, root, relativePath(target), buffer);
-      signal.throwIfAborted();
-      markEffect();
-      try { await writeFile(target, buffer); }
-      catch (cause) { throw Object.assign(Error("本机写入未确认完成，请先核对文件再继续", { cause }), { code: "EXECUTION_UNCERTAIN" }); }
+      const mode=before.exists?(await lstat(target)).mode&0o777:0o600;
+      await replaceStorageFile(root,target,buffer,{signal,mode,admit:()=>admitFile(target,buffer),beforePublish:async()=>{
+        if(!this.validGrant(grant))throw Error('本机目录授权已撤销');await this.path(grant,target,true);
+        if(before.exists&&sha(await bytes(target))!==this.versions.get(versionKey(target)))throw Error('文件已被其他程序修改，请重新 read 后再修改');
+        // Keep the intended immutable version before atomically publishing it.
+        await snapshots.put(grant.id,root,relativePath(target),buffer);
+        signal.throwIfAborted();if(!this.validGrant(grant))throw Error('本机目录授权已撤销');markEffect();
+      }});
       this.versions.set(versionKey(target), sha(content));
       const change = fileDifference(relativePath(target), before, bufferSnapshot(buffer));
       if (change) localChanges.push(change);
@@ -546,8 +640,10 @@ export class LocalExecutor {
         if(!/^[a-f0-9-]{36}$/i.test(download.id)||typeof download.bytes!=='string'||download.bytes.length>90*1024*1024)throw Error('下载结果格式无效');
         const name=String(download.name).replace(/[^\p{L}\p{N}_.-]/gu,'_').slice(-100)||'download';
         const output=`deliverables/browser-${download.id}-${name}`,destination=await this.path(grant,output,true);
-        await mkdir(dirname(destination),{recursive:true});signal.throwIfAborted();markEffect();
-        await writeFile(destination,Buffer.from(download.bytes,'base64'),{flag:'wx'});
+        const buffer=Buffer.from(download.bytes,'base64');
+        await writeImmutableStorageFile(root,destination,buffer,{signal,admit:()=>admitFile(destination,buffer),beforePublish:async()=>{
+          if(!this.validGrant(grant))throw Error('本机目录授权已撤销');await this.path(grant,destination,true);markEffect();
+        }});
         localFile=await inspect(output);
       }
       return {content:[{type:'text',text:JSON.stringify(metadata)},...(image?[{type:'image',data:image,mimeType}]:[])],details:{},
@@ -563,9 +659,9 @@ export class LocalExecutor {
       const source = await snapshots.get(grant.id, root, relativePath(path), args.hash) ?? await bytes(path);
       if (source.length > 20 * 1024 * 1024 || sha(source) !== args.hash) throw Error("所选成果版本不可用，请重新登记文件");
       const input = { bytes: source, name: basename(path) };
-      const result = mode === 'pdf' ? { pdf:(await this.office.convert(input,'pdf',signal,`preview:${grant.id}`)).toString('base64'),contentHash:args.hash }
+      const result = mode === 'pdf' ? { pdf:(await this.office.convert(input,'pdf',signal,`preview:${grant.id}`,{taskId:call.taskId,workspaceId:grant.id})).toString('base64'),contentHash:args.hash }
         : mode === 'workbook' ? { ...(await this.documents.execute('preview_spreadsheet',{},signal,input)),contentHash:args.hash }
-          : await renderOfficePage(this.office, this.documents, input, args.page, signal, `preview:${grant.id}`);
+          : await renderOfficePage(this.office, this.documents, input, args.page, signal, `preview:${grant.id}`,{taskId:call.taskId,workspaceId:grant.id});
       if (!this.validGrant(grant)) throw Error("本机目录授权已撤销");
       signal.throwIfAborted();
       return result;
@@ -636,9 +732,8 @@ export class LocalExecutor {
         buffer = await snapshots.get(grant.id, root, relativePath(source), args.hash) ?? await bytes(source);
       } else buffer = Buffer.from(args.base64 || "", "base64");
       if (buffer.length > 20 * 1024 * 1024 || sha(buffer) !== args.hash) throw Error("输入文件校验失败");
-      await mkdir(dirname(path), { recursive: true });
-      await this.path(grant, path, true);
-      try { await writeFile(path, buffer, { flag: "wx" }); } catch (error: any) { if (error.code !== "EEXIST" || sha(await bytes(path)) !== args.hash) throw error; }
+      await writeImmutableStorageFile(fileRoot(path),path,buffer,{signal,expectedHash:args.hash,admit:()=>admitFile(path,buffer),
+        beforePublish:async()=>{if(!this.validGrant(grant))throw Error('本机目录授权已撤销');await this.path(grant,path,true);}});
       return {...text("输入文件已保存到应用运行目录。"),path:args.path,absolutePath:path};
     }
     if (call.tool === "list_tree") {
@@ -673,7 +768,7 @@ export class LocalExecutor {
         }
         update(text(call.tool === "render_artifact" ? "正在本机渲染文档页面…" : "正在本机转换文档…"));
         const pdfInput = extname(sourcePath).toLowerCase() === ".pdf";
-        const converted = call.tool === "render_artifact" && pdfInput ? source : await this.office.convert({ bytes: source, name: basename(sourcePath) }, call.tool === "render_artifact" ? "pdf" : args.format, signal, `${call.taskId}:${call.runId}`);
+        const converted = call.tool === "render_artifact" && pdfInput ? source : await this.office.convert({ bytes: source, name: basename(sourcePath) }, call.tool === "render_artifact" ? "pdf" : args.format, signal, `${call.taskId}:${call.runId}`,{taskId:call.taskId,workspaceId:grant.id});
         if (sha(await bytes(sourcePath)) !== sourceHash) throw Error("原稿在处理期间发生变化，请重新读取后重试");
         if (target) {
           await mkdir(await this.path(grant, dirname(target), true), { recursive: true });

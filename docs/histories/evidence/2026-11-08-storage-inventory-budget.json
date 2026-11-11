@@ -1,0 +1,317 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T09:26:59.240Z",
+  "objective": "DISK-01 inventory and DISK-02 initial budget assessment",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "sourceSha256": {
+    "apps/server/cli-entry.mjs": "f49e49eb17c760e3b64e3e426031f70bef6aa81b2573c6a526ae29d15e7c1723",
+    "apps/server/src/cli/storage.ts": "3108dad0957c5a3b22340802869d3aebb35f17a4db5c2b557351be05508e965e",
+    "apps/server/src/cli/options.ts": "ade5130a54a5776815bf11ce45c7783614b9e16530ed5c356b11efdff7207fd5",
+    "apps/server/src/storage-migration.ts": "3ca17d170f8e844be817a51d534bbc3d9d124e0997b3c9ad111c4b59b1213bf1",
+    "apps/server/src/storage-inventory.mjs": "ebf196b32ae8e600891af648cfd85e5a961351ecac1c07f1098ba04fc557b101",
+    "apps/server/src/storage-budget.mjs": "71445c8efe98e4c634219c6ba843a0cd8e069759d8ee55ec33102f2d528c7f2e",
+    "apps/server/test/storage-inventory.test.mjs": "e357a280cd9e8f938b9362208d1eadab5f733c804b2a37d42929934966db8090",
+    "apps/server/test/storage-budget.test.mjs": "aaa1e3da20897def94a03d98e4585df084e26fd3de82d826c8c0eacaca54f891",
+    "package.json": "d5086bb1b07fbd4f420b75d490194b2c3cbf5f97fc514a0b3d381c10b691a463"
+  },
+  "verification": [
+    {
+      "command": "pnpm run test:storage-inventory",
+      "result": "passed",
+      "note": "TypeScript compilation and 16 tests passed; one migration dry-run regression was subsequently added and all 17 tests passed with the same compiled implementation."
+    },
+    {
+      "command": "node --test --test-concurrency=1 apps/server/test/storage-inventory.test.mjs apps/server/test/storage-budget.test.mjs",
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "node --test --test-concurrency=1 apps/server/test/runtime-home.test.mjs",
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "temp": ".Zelos-temp/baseline"
+    },
+    {
+      "command": "node --test --test-name-pattern \"manual and automatic cleanup\" apps/server/test/sqlite-storage.test.mjs",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "temp": ".Zelos-temp/baseline"
+    }
+  ],
+  "actualCli": {
+    "command": "node scripts/zelos.mjs storage inspect --home C:/Users/zhouh/.zelos --timeout-ms 45000 --max-entries 400000",
+    "exitCode": 0,
+    "root": "C:\\Users\\zhouh\\.zelos",
+    "status": "complete",
+    "bytes": 3557031374,
+    "files": 23676,
+    "durationMs": 22769,
+    "startedAt": "2026-11-08T09:23:54.383Z",
+    "completedAt": "2026-11-08T09:24:17.152Z",
+    "errorCount": 0,
+    "skippedCount": 0,
+    "groups": [
+      {
+        "name": "cache",
+        "bytes": 1619892630,
+        "files": 19787
+      },
+      {
+        "name": "deployments",
+        "bytes": 1510788717,
+        "files": 52
+      },
+      {
+        "name": "state",
+        "bytes": 339633798,
+        "files": 2938
+      },
+      {
+        "name": "projects",
+        "bytes": 49867039,
+        "files": 394
+      },
+      {
+        "name": "objects",
+        "bytes": 31751992,
+        "files": 166
+      },
+      {
+        "name": "logs",
+        "bytes": 5093537,
+        "files": 331
+      },
+      {
+        "name": "models.json",
+        "bytes": 1025,
+        "files": 1
+      },
+      {
+        "name": "container-deployment.json",
+        "bytes": 607,
+        "files": 1
+      },
+      {
+        "name": "mcp.json",
+        "bytes": 582,
+        "files": 1
+      },
+      {
+        "name": "settings.json",
+        "bytes": 570,
+        "files": 1
+      },
+      {
+        "name": "container.env",
+        "bytes": 563,
+        "files": 1
+      },
+      {
+        "name": ".env",
+        "bytes": 240,
+        "files": 1
+      },
+      {
+        "name": "plugins",
+        "bytes": 74,
+        "files": 2
+      },
+      {
+        "name": "skills",
+        "bytes": 0,
+        "files": 0
+      }
+    ],
+    "volume": {
+      "device": "1949683088",
+      "type": "0",
+      "totalBytes": 510462521344,
+      "freeBytes": 42502807552,
+      "availableBytes": 42502807552,
+      "totalFiles": null,
+      "freeFiles": null,
+      "measuredAt": "2026-11-08T09:23:54.390Z"
+    },
+    "budget": {
+      "state": "normal",
+      "mode": "assessment-only",
+      "policy": {
+        "version": 1,
+        "volume": {
+          "reserveMiB": 2048,
+          "warningMiB": 4096,
+          "resumeMiB": 6144
+        },
+        "limits": {
+          "instanceMiB": null,
+          "accountMiB": null,
+          "workspaceMiB": 512,
+          "taskMiB": 512,
+          "taskFiles": null
+        },
+        "maxMeasurementAgeMs": 30000,
+        "source": "defaults",
+        "compatibility": {
+          "workspaceLimit": "existing-512-MiB-policy",
+          "cleanup": "storage.cleanup-unchanged"
+        }
+      },
+      "measurementAgeMs": 22762,
+      "observedRemainingBytes": 42502807552,
+      "reservedBytes": null,
+      "requestBytes": 0,
+      "availableToReserveBytes": null,
+      "reasons": [
+        "reservation-ledger-not-connected"
+      ],
+      "admission": "awaiting-reservation-ledger",
+      "scopeUsage": "account-workspace-task-ledger-required"
+    },
+    "measurement": {
+      "logical": "lstat-size",
+      "unique": "device-inode-within-scan",
+      "allocated": "unavailable",
+      "consistency": "live-best-effort",
+      "deletionAuthority": false
+    }
+  },
+  "earlierReadOnlyInventory": [
+    {
+      "root": "C:\\Users\\zhouh\\Desktop\\Zelos\\logs",
+      "status": "complete",
+      "bytes": 0,
+      "files": 0,
+      "durationMs": 3,
+      "startedAt": "2026-11-08T09:13:15.365Z",
+      "completedAt": "2026-11-08T09:13:15.368Z",
+      "errorCount": 0,
+      "skippedCount": 0,
+      "groups": [],
+      "volume": {
+        "device": "1949683088",
+        "type": "0",
+        "totalBytes": 510462521344,
+        "freeBytes": 42747273216,
+        "availableBytes": 42747273216,
+        "totalFiles": null,
+        "freeFiles": null,
+        "measuredAt": "2026-11-08T09:13:15.367Z"
+      }
+    },
+    {
+      "root": "C:\\Users\\zhouh\\Desktop\\Zelos\\release",
+      "status": "complete",
+      "bytes": 177985134,
+      "files": 4,
+      "durationMs": 7,
+      "startedAt": "2026-11-08T09:13:15.368Z",
+      "completedAt": "2026-11-08T09:13:15.375Z",
+      "errorCount": 0,
+      "skippedCount": 0,
+      "groups": [
+        {
+          "name": "Zelos-0.1.0-win-x64-setup.exe",
+          "bytes": 171687494,
+          "files": 1
+        },
+        {
+          "name": "desktop-package.json",
+          "bytes": 6186682,
+          "files": 1
+        },
+        {
+          "name": "win-unpacked",
+          "bytes": 110862,
+          "files": 1
+        },
+        {
+          "name": "Zelos-0.1.0-win-x64-setup.exe.sha256",
+          "bytes": 96,
+          "files": 1
+        }
+      ],
+      "volume": {
+        "device": "1949683088",
+        "type": "0",
+        "totalBytes": 510462521344,
+        "freeBytes": 42747273216,
+        "availableBytes": 42747273216,
+        "totalFiles": null,
+        "freeFiles": null,
+        "measuredAt": "2026-11-08T09:13:15.369Z"
+      }
+    },
+    {
+      "root": "C:\\Users\\zhouh\\Desktop\\Zelos\\apps\\desktop\\.stage",
+      "status": "missing",
+      "bytes": 0,
+      "files": 0,
+      "durationMs": 1,
+      "startedAt": "2026-11-08T09:13:15.376Z",
+      "completedAt": "2026-11-08T09:13:15.377Z",
+      "errorCount": 1,
+      "skippedCount": 0,
+      "groups": [],
+      "volume": null
+    },
+    {
+      "root": "C:\\Users\\zhouh\\Desktop\\Zelos\\.qa",
+      "status": "missing",
+      "bytes": 0,
+      "files": 0,
+      "durationMs": 1,
+      "startedAt": "2026-11-08T09:13:15.377Z",
+      "completedAt": "2026-11-08T09:13:15.377Z",
+      "errorCount": 1,
+      "skippedCount": 0,
+      "groups": [],
+      "volume": null
+    }
+  ],
+  "cleanupPreview": {
+    "command": "node scripts/zelos.mjs storage gc --home C:/Users/zhouh/.zelos --dry-run",
+    "status": "planned",
+    "files": 78,
+    "bytes": 1037495,
+    "reason": "expired logs",
+    "actualDeletion": false,
+    "source": "captured CLI result during this implementation turn"
+  },
+  "limits": {
+    "assessmentOnly": true,
+    "referencesInspected": false,
+    "windowsAllocatedBytes": null,
+    "activeReservationLedger": false,
+    "liveGcImplemented": false,
+    "linuxQuotaVerified": false,
+    "fullMigrationRegressionRun": false
+  },
+  "fixtureBudgetBytes": 134217728,
+  "cleanup": {
+    "paths": [
+      ".Zelos-temp/storage-inventory",
+      ".Zelos-temp/baseline",
+      ".Zelos-temp/disk01"
+    ],
+    "status": "completed",
+    "retained": [
+      "docs/histories/evidence/2026-11-08-storage-inventory-budget.json"
+    ],
+    "productionDataDeleted": false,
+    "availableBytesBeforeCleanup": 42464788480,
+    "completedAt": "2026-11-08T09:29:26.225Z",
+    "removedFiles": 5,
+    "removedBytes": 105104,
+    "availableBytesAfterCleanup": 42304614400,
+    "remainingTemporaryEntries": [],
+    "note": "Own fixture directories were removed by test hooks. Final cleanup removed only the three verified owned process directories; volume differences include concurrent host activity."
+  },
+  "finalChecks": {
+    "addedDocumentationLinks": 31,
+    "sourceHashesMatch": true,
+    "diffCheck": "passed"
+  }
+}

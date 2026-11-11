@@ -1,13 +1,15 @@
-import { createHash, randomUUID } from "node:crypto";
-import { lstat, mkdir, open, readFile, realpath, rename, unlink } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, mkdir, readFile, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { putContent, getContent } from './content-store.js';
+import { putContent, getContent, type StorageAdmission } from './content-store.js';
+import {writeImmutableStorageFile} from '../storage-writes.mjs';
+import {reserveStorageWrite} from '../storage-governance.mjs';
 
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 
 /** Private, immutable copies. A hash is scoped to the granted root AND file path. */
 export class LocalSnapshots {
-  constructor(private stateDir: string) {}
+  constructor(private stateDir: string,private admit:StorageAdmission=request=>reserveStorageWrite(stateDir,request),private signal?:AbortSignal) {}
 
   private async location(workspace: string, root: string, path: string, digest: string) {
     if (!/^[a-f0-9]{64}$/.test(digest)) throw Error("成果版本哈希无效");
@@ -43,16 +45,13 @@ export class LocalSnapshots {
   }
 
   async put(workspace: string, root: string, path: string, bytes: Buffer) {
+    this.signal?.throwIfAborted();
     if (bytes.length > 128 * 1024 * 1024) throw Error("本机成果快照上限为 128 MB");
     const digest = hash(bytes);
     if (await this.get(workspace, root, path, digest, 128 * 1024 * 1024)) return digest;
     const target = await this.location(workspace, root, path, digest);
-    const temp = target + "." + randomUUID() + ".tmp";
-    try {
-      const handle = await open(temp, "wx", 0o600);
-      try { await handle.writeFile(JSON.stringify({storageVersion:2,...await putContent(this.stateDir,bytes)})); await handle.sync(); } finally { await handle.close(); }
-      await rename(temp, target);
-    } finally { await unlink(temp).catch(error => { if (error.code !== "ENOENT") throw error; }); }
+    const reference=Buffer.from(JSON.stringify({storageVersion:2,...await putContent(this.stateDir,bytes,this.admit,this.signal)}));
+    await writeImmutableStorageFile(this.stateDir,target,reference,{signal:this.signal,admit:()=>this.admit({bytes:reference.length,files:1,signal:this.signal})});
     return digest;
   }
 }

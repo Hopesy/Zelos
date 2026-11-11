@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, readdir, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -112,7 +113,7 @@ test('real Pi and WebSocket executor provide on-demand native logs with encrypte
     const device = await devices.register(owner.id, { name: 'Log fixture', platform: process.platform });
     const workspace = await devices.bind(owner.id, device.id, { id: randomUUID(), name: '本机日志测试' });
     const startWorker = async () => {
-      worker = spawn(process.execPath, [resolve('dist/executor/worker.js')], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+      worker = spawn(process.execPath, [fileURLToPath(new URL('../dist/executor/worker.js',import.meta.url))], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
       worker.stderr.resume(); worker.send({ type: 'start', settings: { origin, token: device.token, stateDir: state, grants: [{ id: workspace.id, root, name: 'Log fixture' }] } });
       await wait(() => devices.online(device.id));
     };

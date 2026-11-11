@@ -11,8 +11,12 @@ if (Number(process.versions.node.split('.')[0]) < 24) {
 }
 const service = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-const home = require('./runtime-home.cjs').initializeHome();
-require('./model-configuration.cjs').initialize(home.home);
+// Storage commands resolve their explicit home themselves. In particular, inspection must
+// leave even an absent home untouched and must not initialize unrelated model credentials.
+if (process.argv[2] !== 'storage') {
+  const home = require('./runtime-home.cjs').initializeHome();
+  require('./model-configuration.cjs').initialize(home.home);
+}
 const tools = join(service, 'executor-tools');
 const pkg = JSON.parse(readFileSync(join(service, 'package.json'), 'utf8'));
 const version = pkg.version;

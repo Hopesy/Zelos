@@ -4,6 +4,7 @@ import {mkdir,realpath} from './guarded-fs.mjs';import {resolve} from 'node:path
 import {Database} from './database.js';import {Config} from './config.js';import {WorkspacesService} from './workspaces.js';import {DeviceExecution} from './device-execution.js';import {taskWorkspaceRoot} from './workspace-catalog.js';import {PluginProcess,type PluginRequest} from './plugin-process.js';
 import {pluginFetch} from './plugin-fetch.js';
 import {sweepPrivateTemporary} from './private-temporary.js';
+import {recoverPrivateProcesses} from './plugin-storage.mjs';
 import {AccountPackageStore,type PackageChange} from './plugin-account-store.js';
 import {sandboxIsolation} from './sandbox-policy.mjs';
 import {executionDocker,managedExecution} from './managed-execution.mjs';
@@ -16,6 +17,7 @@ export class PluginPackages {
  private namespace:string;
  constructor(@Inject(Database)private db:Database,@Inject(Config)private config:Config,@Inject(WorkspacesService)private workspaces:WorkspacesService,@Inject(DeviceExecution)private devices:DeviceExecution){this.namespace=createHash('sha256').update(config.dataDir).digest('hex').slice(0,16);this.accounts=new AccountPackageStore(db,config,devices,(task,install)=>this.cloud(task,install),owner=>this.closeOwner(owner));}
  async onApplicationBootstrap(){
+  await recoverPrivateProcesses(this.config.dataDir);
     if (process.env.NODE_ENV === 'cli') return;
   await sweepPrivateTemporary();
   await this.accounts.start();
@@ -34,7 +36,7 @@ export class PluginPackages {
   const personal=storage.userPath(this.config.dataDir,task.owner_id,'personalPlugins');await mkdir(personal,{recursive:true});if(await realpath(personal)!==personal)throw Error('个人插件目录不能是符号链接');
   const inherited=install?[]:['--mount',await this.workspaces.mount(personal,'/personal-plugins',true)];
   return new PluginProcess('docker',['run','--rm','-i','--name',name,'--label','zelos.plugin='+this.namespace,...sandboxIsolation('plugin'),
-   '--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',mount,'--mount',pluginMount,'--mount',inputs,...inherited,...(install?['-e','ZELOS_INSTALLER_NETWORK=1']:[]),'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-app:0.1.0','/opt/zelos/plugin-worker.mjs'],undefined,undefined,async()=>{await executionDocker(['rm','-f',name],{windowsHide:true,timeout:10000}).catch(error=>{if(managedExecution())throw error;});},install);
+   '--tmpfs','/tmp:rw,size=256m,uid=1000,gid=1000,mode=1777','--mount',mount,'--mount',pluginMount,'--mount',inputs,...inherited,...(install?['-e','ZELOS_INSTALLER_NETWORK=1']:[]),'--entrypoint','node',process.env.SANDBOX_IMAGE||'zelos-app:0.1.0','/opt/zelos/plugin-worker.mjs'],undefined,undefined,async()=>{await executionDocker(['rm','-f',name],{windowsHide:true,timeout:10000}).catch(error=>{if(managedExecution())throw error;});},install,{home:this.config.dataDir,ownerId:task.owner_id,workspaceId:task.workspace_id,taskId:task.id});
  }
  private async legacyWorkspace(owner:string,id?:string){if(id&&!await this.db.one('SELECT id FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[id,owner]))throw new NotFoundException('工作空间不存在');}
  async list(owner:string,workspace?:string){await this.legacyWorkspace(owner,workspace);return this.accounts.list(owner);}

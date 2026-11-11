@@ -1,0 +1,543 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-11T04:49:58.808799+00:00",
+  "request": "继续，按原 TODO 做持久对象任务引用、失效根移除及跨卷迁移，测试不要耗时太久，完成后接着往下推进。",
+  "baseline": {
+    "head": "753f627814222ace583dadea0f9765d26e310637",
+    "inheritedDirtyPaths": 218,
+    "finalDirtyPaths": 230,
+    "commitOrPublish": false
+  },
+  "implemented": [
+    "应用数据库按不可变fileId保存任务引用；业务事务、历史批次补录及备份恢复同步维护",
+    "任务历史保护文件删除；账号过滤文件引用计数",
+    "缺失根的原卷/空闲/引用核对、元数据移除、1024条有界回执及重复调用",
+    "同协调账本受管根跨卷复制协议：副本峰值预算、目标卷余量、SHA256、256KiB分块、恢复及源逐项清理",
+    "迁移保留资源逻辑身份，显式原协调目录配置支持后续写入/能力登记",
+    "认证账号状态API及管理CLI的迁移阶段/进度/移除回执"
+  ],
+  "stages": [
+    {
+      "name": "core",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-root-copy,storage-root-migration,storage-ledger,storage-history,storage-resource-lifecycle'",
+      "log": {
+        "path": ".Zelos-temp/object-migration-core.log",
+        "bytes": 8124,
+        "sha256": "f7ec57c2d36f1f4a061ca2dcc32923ee01ae279ca670971d3df0912afcf2b4ee"
+      },
+      "groups": [
+        {
+          "tests": 34,
+          "suites": 0,
+          "pass": 31,
+          "fail": 3,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 17571.8534
+        }
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 16884528,
+        "ownedRunRemoved": true
+      },
+      "status": "failed-assertion"
+    },
+    {
+      "name": "focused",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-root-copy,task-file-references,sqlite-catalog-upgrade'",
+      "log": {
+        "path": ".Zelos-temp/object-migration-focused.log",
+        "bytes": 13388,
+        "sha256": "5a157be2b2dd80329087ec223a4c711f4adc384d208587042829f8068bc75537"
+      },
+      "groups": [
+        {
+          "tests": 16,
+          "suites": 0,
+          "pass": 7,
+          "fail": 9,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 2771.6491
+        }
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 5191571,
+        "ownedRunRemoved": true
+      },
+      "status": "failed-assertion"
+    },
+    {
+      "name": "integration",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-root-copy,task-file-references,sqlite-catalog-upgrade,storage-writes'",
+      "log": {
+        "path": ".Zelos-temp/object-migration-integration.log",
+        "bytes": 4374,
+        "sha256": "d3296b30fa694203a9c782eb18a465981a594d94e647f3019b56bbf72b36bb29"
+      },
+      "groups": [
+        {
+          "tests": 25,
+          "suites": 0,
+          "pass": 23,
+          "fail": 2,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 15076.3575
+        }
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 10561339,
+        "ownedRunRemoved": true
+      },
+      "status": "failed-assertion"
+    },
+    {
+      "name": "integrated-fixed",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-root-copy,task-file-references,sqlite-catalog-upgrade,storage-writes'",
+      "log": {
+        "path": ".Zelos-temp/object-migration-integrated-fixed.log",
+        "bytes": 3046,
+        "sha256": "d000d4c767430d41b206aaaf268a372d4f2643c0f7bfdb72a87119083524ed9c"
+      },
+      "groups": [
+        {
+          "tests": 25,
+          "suites": 0,
+          "pass": 25,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 25337.3513
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 1964.428
+        }
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 14304402,
+        "ownedRunRemoved": true
+      },
+      "status": "passed"
+    },
+    {
+      "name": "final-core",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-root-copy,storage-root-migration,storage-ledger,storage-history,storage-resource-lifecycle,task-file-references,project-sources,project-delivery'",
+      "log": {
+        "path": ".Zelos-temp/object-migration-final-core.log",
+        "bytes": 6153,
+        "sha256": "83c579c86dd8b73f52ff2af453562e74edb99b3b6f0a4e0eeff603d58d9d1370"
+      },
+      "groups": [
+        {
+          "tests": 40,
+          "suites": 0,
+          "pass": 39,
+          "fail": 1,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 28043.9991
+        }
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 17064676,
+        "ownedRunRemoved": true
+      },
+      "status": "failed-assertion"
+    },
+    {
+      "name": "final-focused",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-root-copy,task-file-references,project-delivery'",
+      "log": {
+        "path": ".Zelos-temp/object-migration-final-focused.log",
+        "bytes": 1505,
+        "sha256": "14b1308752bf10166b47a38dac632f528d5467bbde641d1e9ae269349d3a5df9"
+      },
+      "groups": [
+        {
+          "tests": 10,
+          "suites": 0,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 10727.6369
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 1634.5074
+        }
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 16811873,
+        "ownedRunRemoved": true
+      },
+      "status": "passed"
+    },
+    {
+      "name": "final-api",
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-root-copy,storage-resource-lifecycle,storage-writes,task-file-references'",
+      "log": {
+        "path": ".Zelos-temp/object-migration-final-api.log",
+        "bytes": 3045,
+        "sha256": "c74477f8a5ce5a2dc561325f2dbd968d4f0adce057367f6705e79e7d7c9c1df7"
+      },
+      "groups": [
+        {
+          "tests": 24,
+          "suites": 0,
+          "pass": 24,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 21366.781
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "durationMs": 1991.4555
+        }
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 17452239,
+        "ownedRunRemoved": true
+      },
+      "status": "passed"
+    }
+  ],
+  "versionScope": [
+    "core 34项中31项通过；修正卷测量时间后相关复制用例后续多轮通过。",
+    "focused 16项中7项通过；旧catalog夹具修订后9项升级用例在integrated-fixed通过，此后目录schema保持。",
+    "integrated-fixed 25项及清理通过，覆盖备份、历史引用、旧目录升级与真实双布局HTTP；早于最后复制恢复/生产者绑定和状态API。",
+    "final-core 40项中39项通过；交付损坏历史夹具及不完整交付补录在final-focused关闭。",
+    "final-focused 10项与清理通过，验证交付/历史引用以及真实强杀、取消、部分复制/发布/切换恢复；此后交付与引用实现保持。",
+    "final-api 24项与清理通过，位于所有最终生产修改及编译之后；包含真实账号状态HTTP、原协调账本重绑定及能力登记。"
+  ],
+  "failuresAndCorrections": [
+    {
+      "stage": "core",
+      "issue": "复制卷快照漏传measuredAt，准入按未知测量拒绝。",
+      "action": "补充测量时间。",
+      "verifiedBy": "focused及后续复制测试"
+    },
+    {
+      "stage": "focused",
+      "issue": "9项旧catalog夹具保留新增引用表，同时声明旧hash。",
+      "action": "旧版本夹具同步去除task_file_references。",
+      "verifiedBy": "integrated-fixed"
+    },
+    {
+      "stage": "integration",
+      "issue": "两个测试向尚无路由的DELETE /api/files/:id发请求并收到404。",
+      "action": "改为生产FilesService.remove验证409；HTTP上传/账号状态保持真实服务调用。",
+      "verifiedBy": "integrated-fixed和final-api"
+    },
+    {
+      "stage": "final-core",
+      "issue": "旧损坏交付夹具的原始文件DELETE被新引用外键拦截。",
+      "action": "先断言引用保护，再显式构造旧缺引用/缺文件状态；不完整交付补录忽略缺失文件ID。",
+      "verifiedBy": "final-focused"
+    },
+    {
+      "stage": "review",
+      "issue": "已复制根再次rename留有旧copy上下文；迁移后外部消费者需要沿原账本绑定。",
+      "action": "rename清除context；显式协调目录与完成迁移身份校验重绑定，能力入口按已登记父根换算。",
+      "verifiedBy": "final-focused和final-api"
+    }
+  ],
+  "validation": {
+    "typescript": {
+      "command": "pnpm exec tsc -p tsconfig.json",
+      "cwd": "apps/server",
+      "exitCode": 0,
+      "durationSeconds": 5.97,
+      "scope": "最后生产修改后、final-api之前"
+    },
+    "catalog": {
+      "command": "node scripts/generate-sqlite-catalog.mjs --check",
+      "exitCode": 0,
+      "tables": 70,
+      "sourceHash": "d6d103d9dc8a9308140c9d693e94232d3ce63b0df6a73fafa4fff6a6f6ef9955",
+      "log": {
+        "path": ".Zelos-temp/object-migration-catalog.log",
+        "bytes": 27,
+        "sha256": "66ba2fdb09f550adc48ad4bef265f8c4b14831c510679ba218b319ea75a2e1d5"
+      }
+    },
+    "verifyPi": {
+      "command": "pnpm run verify:pi",
+      "exitCode": 0,
+      "log": {
+        "path": ".Zelos-temp/object-migration-verify-pi-final.log",
+        "bytes": 2987,
+        "sha256": "f8288f76ee66effb290efebb21495a160d4000d32045fcc224dc6c28f00637a6"
+      }
+    },
+    "diffCheck": {
+      "command": "git -c core.safecrlf=false diff --check",
+      "exitCode": 0
+    },
+    "fullPi": "复用2026-11-11-plugin-temporary-budgets.json对应版本已通过与定向补验部分；本轮Pi核心保持。"
+  },
+  "realAcceptance": [
+    "Windows实际Node进程在文件复制后被强杀，恢复完整复制/切换/源清理；存活宿主拒绝并行接管",
+    "真实文件的前缀续写、取消、发布后及切换后中断；故障注入阶段与真实强杀分别记录",
+    "真实CLI只读预演、--copy及forget执行、幂等回执、旧路径新身份、FK检查",
+    "复制后原协调账本生产写入与能力登记；原资源ID、引用、依赖和租约历史保留",
+    "真实accounts/local HTTP上传、预算、认证账号状态及备份恢复；TasksService创建与FilesService删除保护通过生产服务调用",
+    "任务共享版本最后引用释放、事务回滚、旧历史补录、丢失旧文件与交付降级"
+  ],
+  "cleanup": {
+    "budgetBytes": 134217728,
+    "entryLimit": 25000,
+    "peakObservedBytes": 17452239,
+    "allOwnedRunsRemoved": true,
+    "audit": {
+      "recordedAt": "2026-11-11T04:48:48.4943275Z",
+      "remainingOwnedCapsules": [],
+      "matchingTestProcesses": [],
+      "availableLetteredVolumes": [
+        {
+          "DriveLetter": "C",
+          "FileSystem": "NTFS",
+          "SizeRemaining": 100381761536,
+          "Size": 510462521344
+        }
+      ],
+      "previousProtectedTargets": "preserved; no delete retry"
+    },
+    "protectedPreviousCleanupTargets": "旧自动审批拒绝目标保持原位，本轮未重试；新测试由受控wrapper回收。",
+    "realUserDirectoriesMoved": false
+  },
+  "remaining": [
+    "当前仅可用C盘；显式--copy实际覆盖复制协议，真实双物理卷自动选择与部署验收待补",
+    "当前复制普通独立文件/目录并保留POSIX权限位；NTFS ACL、扩展流及其他文件系统元数据保留/验收待接续",
+    "含协调账本的整个AgentHome、跨协调账本迁移；当前home/协调账本须稳定存在于移动树外",
+    "完整跨表对象GC（本轮task_file_references位于应用数据库，资源缓存refs与其分别维护）",
+    "桌面账号状态界面及完整DISK/SBX平台验收"
+  ],
+  "contracts": [
+    "docs/design/storage-layout.md#持久对象任务引用与跨卷复制",
+    "docs/design/cli.md#统一存储与历史迁移",
+    "docs/exec-plans/active/platform-roadmap.md#接续摘要"
+  ],
+  "fingerprints": [
+    {
+      "path": "apps/server/src/task-file-references.ts",
+      "bytes": 2583,
+      "sha256": "6e74cdc1ef4fd167a8f270f9421e1970b81813c8be9a9b24328cca6fb24d3050"
+    },
+    {
+      "path": "apps/server/src/database.ts",
+      "bytes": 19584,
+      "sha256": "ce8b8396c52a94272cf88ef71ea3195565f90012facca0b1414c37c72ebb5d96"
+    },
+    {
+      "path": "apps/server/src/files.ts",
+      "bytes": 12144,
+      "sha256": "0e9902b41d4b5f9d3c4707fa3a4cba908cc84dc5538d0ba3d2706cfcb65a5a7e"
+    },
+    {
+      "path": "apps/server/src/tasks.ts",
+      "bytes": 103016,
+      "sha256": "e5e74e1db77e5ecfc381e1cbb59d4ee9da6cc75e13bb3b9d5022c81c0e886448"
+    },
+    {
+      "path": "apps/server/src/conversation-branches.ts",
+      "bytes": 32381,
+      "sha256": "f5a46c5bd0bc2493ea485892c3ff0691b219e8f7beb0549339d1ed14bfeecd19"
+    },
+    {
+      "path": "apps/server/src/project-runs.ts",
+      "bytes": 11944,
+      "sha256": "c3ba6a84641c482fe5c64dfb9d86343d2bf189d65749930e10b83e849e4b7d73"
+    },
+    {
+      "path": "apps/server/src/project-sources.ts",
+      "bytes": 14743,
+      "sha256": "9686a84583ceba7b13613aca91edec955ed4f6ee6d958fd8387ef41d5a11f99b"
+    },
+    {
+      "path": "apps/server/src/project-delivery.ts",
+      "bytes": 16550,
+      "sha256": "29b1e55303745c507dcf28feda322a047635df1fc3f61ebce8149209ef97db3a"
+    },
+    {
+      "path": "apps/server/src/backup.ts",
+      "bytes": 24944,
+      "sha256": "f8aab6424ca28197170c356ccec198c6938058f875846f0c9b97b269b9baa95d"
+    },
+    {
+      "path": "apps/server/src/sqlite-catalog.mjs",
+      "bytes": 225332,
+      "sha256": "6858eb3dc79f1980223005f47710a7d601e06a0649bcd02474c9ad6bfe8a595e"
+    },
+    {
+      "path": "apps/server/src/sqlite-database.mjs",
+      "bytes": 14088,
+      "sha256": "702bd56c3e55d0745e8146a97468863c5204eb4ca16151b3fda4cf7f8f301016"
+    },
+    {
+      "path": "apps/server/src/storage-root-copy.mjs",
+      "bytes": 18325,
+      "sha256": "813a9e8af6068eb92a4a2d00f832c3ab96be3c50ef4ccdc67f524176a54100bc"
+    },
+    {
+      "path": "apps/server/src/storage-root-removal.mjs",
+      "bytes": 4282,
+      "sha256": "3cd6a9f5d67ad5e36fa69798f560ad2b064f74e9c743b3178ec68d6184630a7a"
+    },
+    {
+      "path": "apps/server/src/storage-root-migration.mjs",
+      "bytes": 8150,
+      "sha256": "be70b1c50daaadd389b6a702e995d383e31694a3b5f2398a6f58ac37b1b3261f"
+    },
+    {
+      "path": "apps/server/src/storage-ledger.mjs",
+      "bytes": 58884,
+      "sha256": "15e1598e2c51888f1ad5796deff969eb7e1ced18f9ae22416914379cde79afe2"
+    },
+    {
+      "path": "apps/server/src/storage-governance.mjs",
+      "bytes": 13966,
+      "sha256": "3f93cceb151ff7cfcf52c04a5f88a41cc809712ec35a37134b5679ca9d40349f"
+    },
+    {
+      "path": "apps/server/src/storage-resource-lifecycle.mjs",
+      "bytes": 7311,
+      "sha256": "9c5225efc0d3ef889fdb6652c06b9760037ed6e502fce9bda3a0a5363cab51f2"
+    },
+    {
+      "path": "apps/server/src/storage-control.mjs",
+      "bytes": 6216,
+      "sha256": "a8960b7a5d8702276d5bb1e777888e4a51286547ebf8757eadb4be7f4c617ffe"
+    },
+    {
+      "path": "apps/server/src/storage-account-status.mjs",
+      "bytes": 1457,
+      "sha256": "82b7e3d4392ec372fa348a6ff301ba5ce983623fda895a340f4387c841cd4c76"
+    },
+    {
+      "path": "apps/server/src/cli/storage.ts",
+      "bytes": 6259,
+      "sha256": "7361df848121e871c6fc6ad7ff86e4bfbb42f025c7cb0cb8cb191171052fef92"
+    },
+    {
+      "path": "apps/server/src/api.ts",
+      "bytes": 29911,
+      "sha256": "ae5202fda13de431a5c44b1983ea83f55e34ec27c14e31ebde5efebb492a75a0"
+    },
+    {
+      "path": "apps/server/test/task-file-references.test.mjs",
+      "bytes": 3079,
+      "sha256": "5666ea20d5cc591d79885a0e8ed45b8b4a3bcb1acfb86762e1c007800f4254df"
+    },
+    {
+      "path": "apps/server/test/storage-root-copy.test.mjs",
+      "bytes": 10735,
+      "sha256": "f01e62c77977edcbde094ee2aa8e3691ec88061c7837e3fb123916c2950cef9d"
+    },
+    {
+      "path": "apps/server/test/storage-writes.test.mjs",
+      "bytes": 20642,
+      "sha256": "6c6bde2386a2fe656cc204a5117dde4e88a70d33d22f6ac3aa8b5cf80170327b"
+    },
+    {
+      "path": "apps/server/test/sqlite-catalog-upgrade.test.mjs",
+      "bytes": 13170,
+      "sha256": "c258df879a942bc4a3ca02392b36ff38f5f8000306b3e2087273fbba8f9167be"
+    },
+    {
+      "path": "apps/server/test/project-delivery.test.mjs",
+      "bytes": 15681,
+      "sha256": "f03a13af18a767edcb524922d7eb89b49d2492fee34062310ffae5fcaa15eb79"
+    },
+    {
+      "path": "apps/server/test/storage-ledger.test.mjs",
+      "bytes": 22163,
+      "sha256": "af06af4e428409b1b6438dd10e5046b9b59ec4c1249099e729b0726441dbdcf2"
+    },
+    {
+      "path": "apps/server/test/storage-history.test.mjs",
+      "bytes": 9964,
+      "sha256": "7dcee0e926e6b9b98f93bb0fb0dee91503c6c6fb0cd1b34900cdcadd3d76b200"
+    },
+    {
+      "path": "apps/server/test/storage-resource-lifecycle.test.mjs",
+      "bytes": 9850,
+      "sha256": "f1d349dc0c54263b60b4df4e32130fb96fbcb0af316d1dd8acf6fc4f03cfa63f"
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 5909,
+      "sha256": "7ab349cc474a540945aae0f9827494cbf93c45ccdaf1b933f8d14b3bf8414d23"
+    },
+    {
+      "path": "docs/design/storage-layout.md",
+      "bytes": 89128,
+      "sha256": "3288552248ad32385ba739ca1379194176609ae7800c2ae050cc34e8b5826dcc"
+    },
+    {
+      "path": "docs/design/cli.md",
+      "bytes": 17417,
+      "sha256": "19f3a245009289d9bb5e8744c2c72ac1c5906c1da5b610cf0699108d82259c30"
+    },
+    {
+      "path": "docs/design/storage-evolution.md",
+      "bytes": 19358,
+      "sha256": "d74163dc1a5a7d03c6662b712de3bb90c322c9dfd1652c681d7da4bbe4f38be6"
+    },
+    {
+      "path": "docs/exec-plans/README.md",
+      "bytes": 1699,
+      "sha256": "213adbe069886d5612c98acdb4baece391416fc6d98a70e0474609301ab5111f"
+    },
+    {
+      "path": "docs/exec-plans/active/platform-roadmap.md",
+      "bytes": 73214,
+      "sha256": "05cc6dcd0e7a1c8f42ed6d9552812dc08d0ac644d2f6455a6a9462e1084602ae"
+    },
+    {
+      "path": "docs/exec-plans/active/desktop-continuity.md",
+      "bytes": 37778,
+      "sha256": "811ea15f53a417945e51c5b41efa1a7510213ca56847d5125187fe3462f12595"
+    },
+    {
+      "path": "docs/histories/desktop-pi-evolution.md",
+      "bytes": 271509,
+      "sha256": "3fc21487df3817df7b8d6b4bd98405a723f11a1fe2ee674d4c6b2839a8bcd6ba"
+    }
+  ]
+}

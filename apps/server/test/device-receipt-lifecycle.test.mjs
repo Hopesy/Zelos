@@ -12,6 +12,7 @@ function fixture(t) {
   const owner = randomUUID(), device = randomUUID(), workspace = randomUUID();
   const records = new Map(), executions = [], writes = [];
   const db = {
+    transaction: async callback=>callback(db),
     one: async (sql, args) => sql.includes('FROM execution_calls') ? records.get(args[0]) : undefined,
     query: async (sql, args) => {
       if (sql.startsWith('INSERT INTO execution_calls')) records.set(args[0], { owner_id: args[1], device_id: args[2], digest: args[5] });

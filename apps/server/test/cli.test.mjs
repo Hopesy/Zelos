@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { answerTitleRequest } from './helpers/model-title-fixture.mjs';
 import { createCanvas } from '@napi-rs/canvas';
 import localModels from '../model-configuration.cjs';
+import {openStorageLedger} from '../dist/storage-ledger.mjs';
 
 const entry = process.env.ZELOS_TEST_CLI_ENTRY || fileURLToPath(new URL('../../../scripts/zelos.mjs', import.meta.url));
 const node = process.env.ZELOS_TEST_CLI_NODE || process.execPath;
@@ -188,6 +189,11 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
     const results = await Promise.all([start(['exec', '--json', 'CLI_PARALLEL_1']).done, start(['exec', '--json', 'CLI_PARALLEL_2']).done]);
     for (const result of results) assert.equal(result.code, 0, result.stderr);
     assert.notEqual(events(results[0])[0].session_id, events(results[1])[0].session_id);
+    const ledger=await openStorageLedger(join(home,'state','storage-control'));
+    try{
+      const rows=ledger.db.prepare('SELECT DISTINCT scope FROM scope_paths WHERE exclusive=1').all();
+      assert.equal(rows.length,1);assert.match(JSON.parse(rows[0].scope)[1],/^cli-[a-f0-9]{64}$/);
+    }finally{ledger.close();}
   });
   await t.test('timeout cancels local command and leaves a resumable session', async () => {
     // Allow the first packaged extension load to finish before testing cancellation

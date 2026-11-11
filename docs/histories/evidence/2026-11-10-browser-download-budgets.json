@@ -1,0 +1,266 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-10T07:22:19.017Z",
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "objective": "DISK-03 browser raw-download admission and normal shutdown, regenerable HTTP/code cache lifecycle. Full DISK/SBX remains in progress.",
+  "runtime": {
+    "node": "v24.19.0",
+    "electron": "44.4.5",
+    "platform": "win32",
+    "pi": "1.4.0",
+    "piCode": "1.5.2",
+    "piCoreChanged": false,
+    "piReuse": "Existing tool schema, Pi tool pipeline, authenticated desktop executor and delivery receipts."
+  },
+  "implemented": [
+    "One independent atomic reservation per Chromium DownloadItem; known total admitted in full, unknown length starts at 256 KiB and samples each second.",
+    "Trusted account/workspace/task accounting, retained completed download charged until cleanup, existing final-output publication admission retained.",
+    "Paused Chromium may create initial temporary bytes. Failed admission retains the private directory until DownloadItem.done; original budget error and cleanup error remain separate.",
+    "Completion verifies declared size; bounded save reads a single normal file handle and checks inode, single link, size and mtime. Temporary rename scans retry ENOENT twice.",
+    "Page close waits for WebContents destruction, download admission/terminal events and active operations before identity-checked cleanup and zero settlement.",
+    "Clear/dispose await pending profile creation; failed directory/cache cleanup remains retryable; disposal removes late session listeners.",
+    "Electron HTTP cache disabled; first profile open and last-page close clear HTTP/code caches while preserving cookie/localStorage."
+  ],
+  "runs": [
+    {
+      "phase": "initial per-download real integration",
+      "command": "node scripts/test-storage-governance.mjs --only=browser-download-storage,desktop-browser",
+      "passed": 13,
+      "failed": 1,
+      "durationMs": 28819.2878,
+      "observedPeakBytes": 33995758,
+      "ownedRunRemoved": true,
+      "reason": "Rejected admission attempted rmdir before Chromium done; ENOTEMPTY masked STORAGE_BUDGET_EXCEEDED."
+    },
+    {
+      "phase": "admission rejection cleanup correction",
+      "command": "node scripts/test-storage-governance.mjs --only=browser-download-storage",
+      "passed": 2,
+      "failed": 1,
+      "durationMs": 6384.3666,
+      "observedPeakBytes": 13251782,
+      "ownedRunRemoved": true,
+      "reason": "cancelled state published before cleanup and external reservation settlement; shifted terminal publication after cleanup."
+    },
+    {
+      "phase": "state settlement correction",
+      "command": "node scripts/test-storage-governance.mjs --only=browser-download-storage",
+      "passed": 3,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "durationMs": 9971.3151,
+      "observedPeakBytes": 15861226,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "browser and output consumer combination",
+      "command": "node scripts/test-storage-governance.mjs --only=browser-download-storage,desktop-browser,browser-contract,storage-tool-output",
+      "passed": 30,
+      "failed": 1,
+      "durationMs": 29097.656,
+      "observedPeakBytes": 33961061,
+      "ownedRunRemoved": true,
+      "reason": "Replacement fixture retained the old file beside the new one, correctly triggering declared-size mismatch before inode comparison. Remove the old copy after creating replacement to test equal-size inode substitution."
+    },
+    {
+      "phase": "identity fixture correction and Pi/UI integration",
+      "command": "node scripts/test-storage-governance.mjs --only=browser-download-storage,browser-agent",
+      "passed": 5,
+      "failed": 1,
+      "durationMs": 24656.3466,
+      "observedPeakBytes": 17401013,
+      "ownedRunRemoved": true,
+      "reason": "Real Pi integration failed before browser calls when the controlled test root plus executor Skill identities produced a deep Windows path. Shortened fixture prefix and Electron directory within the same .Zelos-temp capsule."
+    },
+    {
+      "phase": "real Pi/Electron/Vue integration final",
+      "command": "node scripts/test-storage-governance.mjs --only=browser-agent",
+      "passed": 1,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "durationMs": 36059.0256,
+      "cleanupDurationMs": 2206.8094,
+      "observedPeakBytes": 52053974,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "download/cache lifecycle final",
+      "command": "node scripts/test-storage-governance.mjs --only=browser-download-storage",
+      "passed": 6,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "durationMs": 9922.268,
+      "cleanupDurationMs": 2129.6662,
+      "observedPeakBytes": 13693484,
+      "ownedRunRemoved": true
+    }
+  ],
+  "finalCoverage": {
+    "distinctTestCases": 33,
+    "description": "6 browser contract + 11 real desktop browser including nested cases + 9 tool-output consumers + final 6 download/cache cases + 1 real Pi/UI integration; overlapping runs are counted once. Earlier consumer combination is retained; final targeted runs cover subsequent changes.",
+    "realBrowser": [
+      "700000-byte download succeeds under 1 MiB task budget; second declared download rejected with STORAGE_BUDGET_EXCEEDED.",
+      "Unknown-length growth and declared size above 64 MiB cancel and release reservations; later small download succeeds.",
+      "Closing during download releases all reservations and private page contents; known successful download remains readable before close.",
+      "Cache size below 65536 bytes after last page closes; cookie and localStorage values survive Electron restart.",
+      "HTTP task through Pi and authenticated worker opens real Chromium; native Vue tabs, takeover, renderer reload preservation, close and account isolation pass."
+    ],
+    "focused": [
+      "Atomic concurrent admission; retained completed bytes charged; rejected initial chunks removed after proof.",
+      "Declared-size mismatch and equal-size inode substitution refused.",
+      "Failed producer proof and replaced page directory preserve original reservation and foreign sentinel.",
+      "Pending profile creation is awaited on clear/dispose; late listeners detached.",
+      "Cache cleanup error retains retryable close state; later cleanup succeeds with same session."
+    ]
+  },
+  "checks": {
+    "typescript": {
+      "command": "pnpm --filter @zelos/server exec tsc -p tsconfig.json",
+      "exitCode": 0
+    },
+    "syntax": {
+      "command": "node --check for browser-host, storage-browser, download tests and Electron helper",
+      "exitCode": 0
+    },
+    "diff": {
+      "command": "git diff --check",
+      "exitCode": 0
+    },
+    "fullPi": {
+      "runThisSlice": false,
+      "previousEvidence": "2026-11-10-external-process-budgets.json",
+      "reason": "Pi core unchanged; this slice additionally validates actual Pi/browser consumer integration."
+    }
+  },
+  "cleanup": {
+    "perRunLimitBytes": 134217728,
+    "perRunEntryLimit": 25000,
+    "highestObservedPeakBytes": 52053974,
+    "ownedRunDirectories": [],
+    "processCheck": {
+      "observedAt": "2026-11-10T07:21:09.4569226Z",
+      "matchingTestProcesses": [],
+      "freeBytesOnC": 109314555904
+    },
+    "priorApprovalRejectedPaths": "Preserved as listed in platform-roadmap; no deletion attempted for those paths."
+  },
+  "remaining": [
+    "Electron hard-kill process-tree exit proof and orphan-download recovery; external reservations currently persist for later reconciliation.",
+    "Old unregistered browser-download import and IndexedDB/ServiceWorker/full-profile accounting and retention.",
+    "Other system TEMP consumers and per-generation capability resource leases.",
+    "OS-enforced hard quotas and other platform sandbox milestones remain in platform-roadmap."
+  ],
+  "fingerprints": [
+    {
+      "path": "apps/desktop/main.cjs",
+      "bytes": 33233,
+      "sha256": "33bb18350380ae3bf2ad10bb45eb3f1477e0b2f2cae50108c9e0a4a733ccf682"
+    },
+    {
+      "path": "apps/desktop/main/browser-host.cjs",
+      "bytes": 21430,
+      "sha256": "53c0b7b381705300da8053d643f9c34eba8ccf152b6f87f775c9601142f485b1"
+    },
+    {
+      "path": "apps/desktop/main/browser-cdp.cjs",
+      "bytes": 14134,
+      "sha256": "90d19db71e7985613a66925ad1399acfee6eb71c606956c994ef0f75dece7a91"
+    },
+    {
+      "path": "apps/desktop/runtime/execution.cjs",
+      "bytes": 24912,
+      "sha256": "b92d34290cc067fcbfbedd4aab315bfcdc1d58eadcf2b4729134a9d1ecdf7afe"
+    },
+    {
+      "path": "apps/server/src/storage-browser.mjs",
+      "bytes": 7347,
+      "sha256": "59d12401fa39d275193f84698dfb503f66beaf261cc2206bd599ab5b5117401b"
+    },
+    {
+      "path": "apps/server/dist/storage-browser.mjs",
+      "bytes": 10341,
+      "sha256": "c378315ba8eec46b1ba0ff9874590cd0592541fcdd2be4b4a1f0a386a893268b"
+    },
+    {
+      "path": "apps/server/src/storage-owned-write.mjs",
+      "bytes": 3612,
+      "sha256": "6aad680fc60ebf15996b121fa232995e6c9604459e712d3c83d737f53583ef7f"
+    },
+    {
+      "path": "apps/server/dist/storage-owned-write.mjs",
+      "bytes": 4140,
+      "sha256": "e3b2945559c145979d4b9945bfd4580ffcffdfb8927122acc1f17793f462c2d6"
+    },
+    {
+      "path": "apps/server/src/storage-governance.mjs",
+      "bytes": 12085,
+      "sha256": "9232966a5479e9bf84a5f1e937b0f806c5f39eae12f7d13bc3e5c7a36a3679dc"
+    },
+    {
+      "path": "apps/server/dist/storage-governance.mjs",
+      "bytes": 14371,
+      "sha256": "00473ce73a3323acaaf51014652eeefaaad54081574339571e60609a72df7ebd"
+    },
+    {
+      "path": "apps/server/src/storage-ledger.mjs",
+      "bytes": 51671,
+      "sha256": "cf9f4b27314d1c52cf708a9a31324ec1ace5c213799cb62dfd8d0e9a4c351bad"
+    },
+    {
+      "path": "apps/server/dist/storage-ledger.mjs",
+      "bytes": 58200,
+      "sha256": "2c720cb2b8c01345f658876406b0975f5d130452b3eec80c6b4204758c48606c"
+    },
+    {
+      "path": "apps/server/src/storage-inventory.mjs",
+      "bytes": 18397,
+      "sha256": "ca32e17e51129bb1358c43b64a4b09bbc8ad1659a02f90cbfea618eb0c612450"
+    },
+    {
+      "path": "apps/server/dist/storage-inventory.mjs",
+      "bytes": 21729,
+      "sha256": "1e9c19eebb62e50c63718497731ab43d843c4b624a0d83728814da6684e8280a"
+    },
+    {
+      "path": "apps/server/test/browser-download-storage.test.mjs",
+      "bytes": 10799,
+      "sha256": "b86b2a831214f28e5d8adbefb3598ab05844db4b159817880d349e457000ec0c"
+    },
+    {
+      "path": "apps/server/test/desktop-browser.test.mjs",
+      "bytes": 12311,
+      "sha256": "37f9e07262780d70e98628b7e89f9ad0cdaa238e2fe2c09d50c2131ced601d73"
+    },
+    {
+      "path": "apps/server/test/browser-contract.test.mjs",
+      "bytes": 7218,
+      "sha256": "d2e7e1169cc80c1c14563b8817362e0f2e844d0bf083eb49dec860c5fbcb710b"
+    },
+    {
+      "path": "apps/server/test/browser-agent.test.mjs",
+      "bytes": 9362,
+      "sha256": "e1a117b1e523813c1ef86003af54f31a9af31f4d989bbe46092306f79c5d6fd9"
+    },
+    {
+      "path": "apps/server/test/storage-tool-output.test.mjs",
+      "bytes": 12120,
+      "sha256": "f9ac3da31e7949fece116780b8fb7250c0b33aaf7f72b8707ff5677fb4079c65"
+    },
+    {
+      "path": "apps/server/test/helpers/browser-electron.cjs",
+      "bytes": 5074,
+      "sha256": "adea547f1a93a2770dbb58e3cbc508da548615dd28cfdf05ae6f388489719166"
+    },
+    {
+      "path": "apps/server/test/helpers/browser-electron.mjs",
+      "bytes": 2078,
+      "sha256": "1d92293b119ec1deeb2f61a4d07cde4a0f578c37bd29b6650550ae59ee1f5554"
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 5388,
+      "sha256": "87a51a776b61dbc8d60f03745fcdf9aefba56f9d5db2b7743e46a950ab80d8f9"
+    }
+  ]
+}

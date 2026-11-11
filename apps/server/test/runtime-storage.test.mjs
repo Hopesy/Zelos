@@ -7,7 +7,6 @@ import {randomUUID,createHash} from 'node:crypto';
 import {LocalExecutor} from '../dist/executor/local.js';
 import {runtimeRoot} from '../dist/executor/runtime-storage.mjs';
 import {skillChecksum} from '../dist/skill-bundle.js';
-import {saveDocumentImages} from '../dist/document-mcp-images.js';
 import {DeviceExecution} from '../dist/device-execution.js';
 import {WebSocket} from 'ws';
 
@@ -16,7 +15,7 @@ test('desktop runtime stays outside the project, remains readable and preserves 
   await mkdir(root);await writeFile(join(root,'source.txt'),'original');
   await writeFile(join(root,'AGENTS.md'),'PROJECT_CONTEXT');
   const grant={id:randomUUID(),root,name:'fixture'},taskId=randomUUID(),runId=randomUUID();
-  const executor=new LocalExecutor(state,[grant],async()=>false);
+  const executor=new LocalExecutor(state,[grant],async call=>call.tool==='mcp_request');
   t.after(async()=>{await executor.close();const rel=relative(resolve(tmpdir()),resolve(base));assert.ok(!isAbsolute(rel)&&rel.startsWith('zelos-private-runtime-'));await rm(base,{recursive:true,force:true});});
   const call=(tool,args,extra={})=>({version:2,id:randomUUID(),workspaceId:grant.id,taskId,runId,deadline:null,tool,args,...extra});
   const success=async request=>{const value=await executor.execute(request);assert.equal(value.status,'completed',JSON.stringify(value.error));return value.result;};
@@ -30,7 +29,9 @@ test('desktop runtime stays outside the project, remains readable and preserves 
   const files=[{path:'SKILL.md',data:Buffer.from('---\nname: fixture\ndescription: fixture\n---\nRULE').toString('base64')}];
   const skill=await success(call('install_skill',{name:'fixture',files,checksum:skillChecksum(files)}));
   assert.ok(skill.filePath.startsWith(runtimeRoot(state,root)));assert.match(await readFile(skill.filePath,'utf8'),/RULE/);
-  const image=await saveDocumentImages({content:[{type:'image',mimeType:'image/png',data:Buffer.from('png-bytes').toString('base64')}]},randomUUID(),path=>executor.path(grant,path,true),true);
+  t.mock.method(executor.mcp,'request',async()=>({content:[{type:'image',mimeType:'image/png',data:Buffer.from('png-bytes').toString('base64')}]}));
+  const image=await success(call('mcp_request',{connection:{transport:'stdio',command:'zelos-document-mcp',args:['pdf']},
+    operation:{action:'call',tool:'pdf_read_artifact',args:{}},serverId:randomUUID(),version:1,timeoutMs:30000,name:'PDF fixture'}));
   assert.ok(image.details.images[0].path.startsWith(runtimeRoot(state,root)));
   assert.equal(await readFile(image.details.images[0].path,'utf8'),'png-bytes');
   const legacyImage='output/'+relative(runtimeRoot(state,root),image.details.images[0].path).replaceAll('\\','/');

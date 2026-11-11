@@ -8,7 +8,8 @@ const generation=(base:string,id:string,revision:string)=>join(base,createHash('
  * for a host prompt or a newly-created session while the reply arrives. */
 export class LocalPlugins {
  private sessions=new Map<string,{workspace:string;task:string;owner?:string;packages?:{id:string;revision:string;scope?:string}[];process:PluginProcess;background:any[];responses:Map<string,{resolve:(value:any)=>void;reject:(error:Error)=>void}>}>();
- constructor(private directory:string){}
+ constructor(private directory:string,private storage:any={}){}
+ private processScope(call:DeviceCall){return {...this.storage,stateDir:this.directory,workspaceId:call.workspaceId,taskId:call.taskId};}
  async close(){await Promise.allSettled([...this.sessions.values()].map(item=>item.process.close()));this.sessions.clear();}
  async execute(call:DeviceCall,root:string,signal:AbortSignal,update:(value:any)=>void){
   if(call.authorized!==true)throw Error('插件执行尚未授权');
@@ -26,7 +27,7 @@ export class LocalPlugins {
    const id=uuid(args.id),revision=uuid(args.revision),directory=args.scope==='account'?generation(base,id,revision):join(base,id,revision);
    if(args.ensure){const metadata=await readFile(join(directory,'zelos-install.json'),'utf8').then(JSON.parse).catch(error=>{if(error.code==='ENOENT')return null;throw error;});if(metadata)return metadata;}
    await mkdir(directory,{recursive:true});if(await realpath(directory)!==resolve(directory))throw Error('扩展目录不能是符号链接');
-   const process=PluginProcess.local(root,true);let installed=false;try{const result=await process.request({type:'install',cwd:root,directory,source:args.source,npmCommand:args.npmCommand,installation:args.installation,bundle:args.bundle},signal);await writeFile(join(directory,'zelos-install.json'),JSON.stringify({...result,packageId:id,revision}));installed=true;return result;}finally{await process.close();if(!installed){const inside=relative(resolve(base),resolve(directory));if(!inside.startsWith('..')&&!isAbsolute(inside))await rm(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});}}
+   const process=PluginProcess.local(root,true,this.processScope(call));let installed=false;try{const result=await process.request({type:'install',cwd:root,directory,source:args.source,npmCommand:args.npmCommand,installation:args.installation,bundle:args.bundle},signal);await writeFile(join(directory,'zelos-install.json'),JSON.stringify({...result,packageId:id,revision}));installed=true;return result;}finally{await process.close();if(!installed){const inside=relative(resolve(base),resolve(directory));if(!inside.startsWith('..')&&!isAbsolute(inside))await rm(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});}}
   }
   if(call.tool==='plugin_remove'){
    const id=uuid(args.id),revision=args.revision===undefined?undefined:uuid(args.revision);
@@ -52,7 +53,7 @@ export class LocalPlugins {
   }
   if(call.tool!=='plugin_rpc')throw Error('无效的插件操作');
   const message={...args.message};if(!['load','event','command','complete','tool','callback','autocomplete','history','prepare','lifecycle','provider','presentation','eventbus','shortcut'].includes(message.type))throw Error('无效的插件消息');
-  if(!item){if(message.type!=='load')throw Error('插件进程已中断，请重新发送命令或消息');item={workspace:call.workspaceId,task:call.taskId,process:PluginProcess.local(root),background:[],responses:new Map()};this.sessions.set(key,item);}
+  if(!item){if(message.type!=='load')throw Error('插件进程已中断，请重新发送命令或消息');item={workspace:call.workspaceId,task:call.taskId,process:PluginProcess.local(root,false,this.processScope(call)),background:[],responses:new Map()};this.sessions.set(key,item);}
   if(message.type==='load'){
    item.owner=args.ownerId;item.packages=message.packages.map(({id,revision,scope}:any)=>({id,revision,scope}));
    message.cwd=root;message.packages=message.packages.map((value:any)=>({directory:value.scope==='account'?generation(accountBase,value.id,value.revision):join(value.scope==='personal'?personalBase:workspaceBase,uuid(value.id),uuid(value.revision)),filters:value.filters}));

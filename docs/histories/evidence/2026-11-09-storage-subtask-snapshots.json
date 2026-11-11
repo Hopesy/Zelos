@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-09T08:28:17.489Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "typescript": "passed",
+  "sourceSha256": {
+    "apps/server/src/agent.ts": "967475bb9595d7fba6e1eeffea17c57633d88f353d6e3adbeec182ba90ecb45e",
+    "apps/server/src/subtask-workspace.ts": "c3d04ff40682277277a6a25fa67b8d890d7f3473c424da35f0290819c71d267a",
+    "apps/server/src/storage-writes.mjs": "9463fd47c53b5b964158965b1781065ba5eaa874cf0c1507025bbdde6e37aaff",
+    "apps/server/src/guarded-fs.mjs": "7a664c84ecc1106c99945ed3deee8f6bc1d92885925a92dae5f46f9505b55247",
+    "apps/server/src/storage-workspace.mjs": "8935deed80e1c38f6cb0e181ebaa23d1d74c8aabecd15305c5bbd8af7a3cd0dd",
+    "apps/server/src/storage-governance.mjs": "bfe87711c11ac18a59ec71e1c09d50a7b57ad28a51a82344127448df4a2147b9",
+    "apps/server/src/storage-ledger.mjs": "d54bfae5e4d7feb9fe00699b6d9e7f1453ba771eb3218484cd51915e538e5053",
+    "apps/server/test/storage-subtask.test.mjs": "45dbfd161db8728f5161fae050f902c4ff5b093537f716653398fe15a9546217",
+    "apps/server/test/storage-workspace.test.mjs": "e33237945cabf711621efed5510ee4cc0bda934f63349e9c07442888cbf383ad",
+    "apps/server/test/storage-writes.test.mjs": "feda898c66e956e42262d39f8bc311dba514055285816ec73525e62234648925",
+    "apps/server/test/agent-coordination-contract.test.mjs": "452b211c6ca0a9a10ab69f6906c921a44bfa46f84384f06c3b03a995db21269e",
+    "apps/server/test/project-sources.test.mjs": "6eebe8b74f6d3fe87debaef65a50c57fa19c211a48bd565ba278e3871a3adb28",
+    "apps/server/test/project-delivery.test.mjs": "7b4949afa452a0740926bc9b3c98ac85e5a043ffc04fe13043bc551f45f20a6d",
+    "scripts/test-storage-governance.mjs": "514c5c9227512c2374c5e87d2d7f0abd37019191f92b97d2c80abaf41b828f0f"
+  },
+  "runs": [
+    {
+      "command": "pnpm run test:storage-governance --consumers",
+      "passed": 134,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        124531.049,
+        2615.968
+      ],
+      "peakBytes": 15716348,
+      "scope": "Full storage, capability and document consumers plus project coordination/source/delivery; before final publication-finalization error fix"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-subtask",
+      "passed": 9,
+      "failed": 1,
+      "skipped": 0,
+      "durationMs": [
+        13785.0223
+      ],
+      "peakBytes": 2544002,
+      "scope": "Regression reproduces lost retained-publication flag after lock-release failure; assertion fails before fix"
+    },
+    {
+      "command": "pnpm run test:storage-governance --only=storage-subtask,storage-workspace,storage-writes,resource-preparation-locks",
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        27223.8688,
+        2048.2185
+      ],
+      "peakBytes": 3059596,
+      "scope": "Final publisher and snapshot implementation; lock-release and settlement-acknowledgement failure tests, actual Agent.run and business HTTP/restore regression"
+    }
+  ],
+  "verified": [
+    "Service Agent.run reserves account/workspace/task input growth before model startup; oversized input refuses without copied file or model call",
+    "Same-task concurrent preparation publishes and charges once; full snapshot resumes without additional reservations",
+    "Partial snapshot recovery reserves missing files and receipt only; verified existing file mtime and bytes remain",
+    "Retry reads the previous verified snapshot after original changes; source identity, task identity, lengths and hashes remain checked",
+    "Streaming publication enforces declared length/hash, cancellation and binary chunks; reuse hashing is bounded to 256KiB buffers",
+    "Second-input identity failure removes only this attempts created files and settles zero; conflicting prior bytes remain",
+    "Post-publication finalization failure carries retained-file state; aggregate reservation remains held for recovery",
+    "Existing desktop private-path and legacy call signatures preserve snapshots",
+    "Existing message coordination, A2A question/retry/restart, project source and delivery contracts pass using local no-container bootstrap"
+  ],
+  "verificationBoundaries": [
+    "Production Agent.run uses real host preparation and SQLite; its subsequent model startup is an explicit throwing fixture",
+    "Desktop snapshot publication behavior tested; desktop private-runtime scoped budgets are still pending",
+    "Windows native filesystem exercised; Linux descriptor-relative link branch awaits platform verification",
+    "No container, installer build or model business inference performed",
+    "Task quota reservation is for host-prepared input snapshots; persistent execution/background writers remain pending"
+  ],
+  "cleanup": {
+    "runDirectories": 0,
+    "ownedRunsRemoved": true,
+    "limitBytes": 134217728,
+    "peakBytes": 15716348,
+    "finalPeakBytes": 3059596,
+    "diskFreeBytesObserved": 42973995008,
+    "retainedEarlierDenied": [
+      ".Zelos-temp/storage-milestone/record.mjs",
+      ".Zelos-temp/storage-gc",
+      ".Zelos-temp/storage-resources",
+      ".Zelos-temp/storage-governance"
+    ]
+  },
+  "pending": [
+    "Persistent workspace execution generation, background writers, unified configured quota and 512MiB compatibility",
+    "Desktop private-runtime input budget and externally-owned workspace account attribution",
+    "Conversion/export/checkpoint write admission and minimal disk-full receipts",
+    "Same-process failed-finalization reservation reconciliation; current conservative retention waits for owner exit",
+    "Migration root rebinding, plugin/preview/browser resource enrollment, MCP/Skill ownership and session leases",
+    "Account-scoped API/UI status and remaining SBX requirements"
+  ]
+}

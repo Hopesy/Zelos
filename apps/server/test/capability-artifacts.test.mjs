@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {readFile,writeFile,readdir} from 'node:fs/promises';
+import {readFile,writeFile,readdir,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
-import {prepareCapability,prepareEmbeddedCapability,importCapability,listCapabilities,manifestSchema} from '../src/capability-artifacts.mjs';
+import {prepareCapability,prepareEmbeddedCapability,importCapability,listCapabilities,manifestSchema,acquireArtifact} from '../src/capability-artifacts.mjs';
+import {openStorageLedger} from '../src/storage-ledger.mjs';
+import {storageLocation} from '../src/storage-governance.mjs';
+import {resolveStorageBudget} from '../src/storage-budget.mjs';
 import {capabilityFixture} from './helpers/capability-fixture.mjs';
 
 async function server(t){
@@ -66,4 +69,23 @@ test('pinned Skill manifests use the shared download, cancellation, recovery and
   await prepareEmbeddedCapability(fixture.manifestBytes,fixture.cache);assert.equal(http.counts['/archive'],count);
   assert.equal((await readdir(join(fixture.cache,'objects'))).some(file=>file.endsWith('.partial')||file.endsWith('.lock')),false);
   await assert.rejects(prepareEmbeddedCapability(Buffer.from(JSON.stringify({...fixture.manifest,arch:'wrong'})),fixture.cache),/平台/);
+});
+
+test('configured capacity refuses an oversized download before HTTP and an oversized expansion before publication',async t=>{
+  const http=await server(t),fixture=await capabilityFixture(t,{url:http.url,body:'x'.repeat(2*1024*1024)});
+  await mkdir(join(fixture.root,'state'));
+  await writeFile(join(fixture.root,'state/layout.json'),JSON.stringify({version:3,scope:'local'}));
+  await writeFile(join(fixture.root,'settings.json'),JSON.stringify({storage:{budget:{limits:{instanceMiB:1}}}}));
+  http.serve((_req,res)=>res.end('unexpected'));
+  await assert.rejects(acquireArtifact({bytes:2*1024*1024,sha256:'a'.repeat(64),urls:[http.url+'/oversized']},join(fixture.cache,'objects')),{code:'STORAGE_BUDGET_EXCEEDED'});
+  assert.deepEqual(http.counts,{});
+  // The compressed archive is tiny; the declared expansion exceeds the same 1 MiB policy.
+  await fixture.seed();
+  await assert.rejects(prepareCapability(fixture.ref,fixture.cache),{code:'STORAGE_BUDGET_EXCEEDED'});
+  assert.deepEqual(await readdir(join(fixture.cache,'runtimes')),[]);
+  const location=await storageLocation(fixture.cache),ledger=await openStorageLedger(location.directory);
+  try{
+    const rootId=await ledger.registerRoot(location.root,{instanceId:location.instanceId,policy:resolveStorageBudget(location.settings)});
+    assert.equal(ledger.status(rootId).activeOperations,0);
+  }finally{ledger.close();}
 });

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import './helpers/no-container-bootstrap.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -10,7 +11,7 @@ test('project delivery is independently verified, complete, versioned and fenced
   const directory=await mkdtemp(join(tmpdir(),'zelos-project-delivery-'));
   let app;
   t.after(async()=>{await app?.close();assert.ok(relative(resolve(tmpdir()),resolve(directory)).startsWith('zelos-project-delivery-'));await rm(directory,{recursive:true,force:true,maxRetries:5});});
-  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_BASE_URL:'http://127.0.0.1:1/v1'});
+  Object.assign(process.env,{DATA_DIR:directory,ZELOS_HOME:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_BASE_URL:'http://127.0.0.1:1/v1'});
   const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{Config}=await import('../dist/config.js');
   const {TasksService}=await import('../dist/tasks.js'),{FilesService}=await import('../dist/files.js'),{DeviceExecution}=await import('../dist/device-execution.js');
   const {ProjectSources}=await import('../dist/project-sources.js'),{prepareSubtaskWorkspace}=await import('../dist/subtask-workspace.js');
@@ -99,7 +100,10 @@ test('project delivery is independently verified, complete, versioned and fenced
   const outputZip=await server.inject({url:`/api/a2a/tasks/${parent.id}/project-output/archive.zip`,headers});
   assert.equal(outputZip.statusCode,200);assert.ok((await JSZip.loadAsync(outputZip.rawPayload)).file(standard.manifestPath));
   await db.query("UPDATE tasks SET status='running' WHERE id=$1",[parent.id]);
+  await assert.rejects(db.query('DELETE FROM files WHERE id=$1',[canonical.id]),/FOREIGN KEY/i,'task references protect registered evidence');
   await assert.rejects(db.transaction(async tx=>{
+    // Simulate a pre-index damaged catalog, then roll the fixture back.
+    await tx.query('DELETE FROM task_file_references WHERE file_id=$1',[canonical.id]);
     await tx.query('DELETE FROM files WHERE id=$1',[canonical.id]);
     assert.match(await projectCompletionProblem(tx,parent.id),/交付核验/,'missing registered evidence invalidates completion');
     assert.equal((await reconcileProjectDelivery(tx,(await tx.query('SELECT * FROM tasks WHERE id=$1',[parent.id])).rows[0],'running')).deliveryStatus,'incomplete');

@@ -274,7 +274,7 @@ export class AgentContext implements OnApplicationBootstrap, OnModuleDestroy {
       const manager = SessionManager.open(stage, paths.directory, cwd);
       borrowed=await this.agent.borrowMaintenance(task,manager,model,operation.id,signal);session=borrowed?.session;
       const structural=operation.kind==='tree'&&!operation.summarize;
-      const runtime = session?.modelRuntime||await createModelRuntime(model, paths.directory, model.options?.maxOutputTokens || 4096, signal,true,structural);
+      const runtime = session?.modelRuntime||await createModelRuntime(model, paths.directory, model.options?.maxOutputTokens || 4096, signal,true,structural,{home:this.config.dataDir,ownerId:task.owner_id,workspaceId:task.workspace_id||undefined,taskId:task.id});
       if(!borrowed)extensions=await this.agent.maintenanceExtensions(task,signal,()=>session!,secrets,model,operation.id,runtime);
       if(!structural&&!runtime.getModel(sessionModelProvider(model),model.model))throw Error('所选模型已移除，请重新选择模型');
       const user = await this.db.one('SELECT settings FROM users WHERE id=$1', [task.owner_id]);

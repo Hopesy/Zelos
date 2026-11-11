@@ -6,6 +6,7 @@ import type { PreviewRender } from "./previews.js";
 import {sendWireAsync,WireReceiver} from '../plugin-wire.mjs';
 import { proxyRoutes, proxyAgent } from './network-proxy.mjs';
 import type {BrowserExecute} from '../browser-tools.js';
+import {RunAuthorityClient,unavailableRunAuthority} from './run-authority.js';
 
 const browsers=new Map<string,(value:any)=>void>();
 const browser:BrowserExecute=(request,signal)=>new Promise((resolve,reject)=>{
@@ -27,7 +28,7 @@ const render: PreviewRender = (request, signal) => new Promise((resolve, reject)
   renders.set(id, finish); signal.addEventListener("abort", abort, { once: true });
   if (signal.aborted) abort(); else process.send?.({ type: "preview-render", id, request });
 });
-let settings: { origin: string; token: string; stateDir: string; grants: LocalGrant[]; officeRoot?: string; userHome?: string; userAgentsHome?: string; desktopProxy?: boolean; browser?:boolean };
+let settings: { origin: string; token: string; stateDir: string; grants: LocalGrant[]; ownerId?:string; officeRoot?: string; userHome?: string; userAgentsHome?: string; desktopProxy?: boolean; browser?:boolean };
 let activeCalls = 0;
 const proxyRequests = new Map<string, (value: any) => void>();
 let routeIndex = 0, connecting = false, networkEpoch = 0;
@@ -76,7 +77,8 @@ async function connect() {
   const url = new URL("/api/devices/connect", settings.origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   framing=false;const receiver=new WireReceiver();
-  const current = socket = new WebSocket(url, { agent, headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1','X-Zelos-Workspace-Layout':'3','X-Zelos-Execution-Settings':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
+  let authority:RunAuthorityClient|undefined;
+  const current = socket = new WebSocket(url, { agent, headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1','X-Zelos-Workspace-Layout':'3','X-Zelos-Execution-Settings':'1','X-Zelos-Execution-Lifecycle':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
   let ready = false;
   let connectionError = '';
   current.on("error", (error: Error & {code?: string}) => {
@@ -85,12 +87,13 @@ async function connect() {
     process.send?.({ type: "status", online: false, phase: "reconnecting", error: connectionError });
   });
   current.on("close", code => {
+    authority?.close();
     agent?.destroy();
     if (!ready && epoch === networkEpoch) routeIndex++;
     receiver.close();
     process.send?.({ type: "status", online: false, phase: code === 4003 ? "revoked" : code === 4002 ? "error" : "reconnecting", error: code === 4003 ? "设备凭据已更新或授权已撤销，请重新连接并核对授权" : code === 4002 ? "设备连接被另一连接替代" : connectionError || "设备通道已断开，正在自动重连" });
     if (code === 4003 || code === 4002) { shutdown(); return; }
-    disconnectTimeout ??= setTimeout(() => { executor?.cancelAll(); disconnectTimeout = undefined; }, 30000);
+    disconnectTimeout ??= setTimeout(() => { void executor?.cancelAll().catch(error=>console.error('断线后的进程回收待核对：',error.message)); disconnectTimeout = undefined; }, 30000);
     if (!closing) { clearTimeout(reconnect); reconnect = setTimeout(connect, epoch === networkEpoch ? 1500 : 0); }
   });
   current.on("unexpected-response", (_req, response) => {
@@ -100,9 +103,22 @@ async function connect() {
     response.resume(); current.terminate();
   });
   current.on("message", async data => {
+    if(current!==socket)return;
     let message: any; try { const frame=JSON.parse(data.toString());message=framing?receiver.receive(frame):frame;if(!message)return; } catch { current.close(1007); return; }
-    if (message.type === "ready") { ready=true;framing=message.framing===1;clearTimeout(disconnectTimeout); disconnectTimeout = undefined; process.send?.({ type: "status", online: true, deviceId: message.deviceId }); return; }
+    if (message.type === "ready") {
+      if(message.runAuthority!==1){process.send?.({type:'status',online:false,phase:'error',error:'执行服务需要更新运行轮次核验协议'});shutdown();return;}
+      ready=true;framing=message.framing===1;
+      authority=new RunAuthorityClient(value=>{if(current!==socket||current.readyState!==WebSocket.OPEN)throw Error('执行设备通道已变化');send(value);});
+      executor?.setRunAuthority(authority);
+      clearTimeout(disconnectTimeout); disconnectTimeout = undefined; process.send?.({ type: "status", online: true, deviceId: message.deviceId }); return;
+    }
+    if(authority?.receive(message))return;
     if (message.type === "cancel") { executor?.cancel(message.id); return; }
+    if(message.type==='release-run'&&executor&&typeof message.id==='string'){
+      try{await executor.releaseRun(message.taskId,message.runId,message.workspaceId);send({type:'release-result',id:message.id,stopped:true});}
+      catch(error){send({type:'release-result',id:message.id,error:String((error as Error).message)});}
+      return;
+    }
     if (message.type === "revoke-workspace" && typeof message.workspaceId === "string") { executor?.revokeGrant(message.workspaceId); process.send?.({ type: "grant-revoked", workspaceId: message.workspaceId }); return; }
     if (message.type !== "call" || !executor) return;
     const call: DeviceCall = message.call;
@@ -124,8 +140,12 @@ process.on("message", (message: any) => {
     // local and cloud tools. Never create a second desktop approval dialog.
     executor = new LocalExecutor(settings.stateDir, settings.grants,
       async (call, _grant, signal) => !signal.aborted && call.authorized === true,
-      { officeRoot: settings.officeRoot, render, browser:settings.browser?browser:undefined,userHome: settings.userHome, userAgentsHome: settings.userAgentsHome });
-    connect();
+      { officeRoot: settings.officeRoot, render, browser:settings.browser?browser:undefined,userHome: settings.userHome, userAgentsHome: settings.userAgentsHome,
+        ...(settings.ownerId&&settings.userHome?{storage:{home:settings.userHome,ownerId:settings.ownerId}}:{}) });
+    executor.setRunAuthority(unavailableRunAuthority);
+    void executor.initialize().then(()=>connect()).catch(error=>{
+      process.send?.({type:'status',online:false,phase:'error',error:'执行器存储恢复待核对：'+error.message});shutdown();
+    });
   } else if (message?.type === "grants") executor?.setGrants(message.grants);
   else if (message?.type === "preview-result") renders.get(message.id)?.(message);
   else if (message?.type === 'browser-result') browsers.get(message.id)?.(message);

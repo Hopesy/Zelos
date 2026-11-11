@@ -1,14 +1,13 @@
-import {createInterface} from 'node:readline';
 import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {loadPiInternal} from './pi/compatibility.mjs';
 import {randomUUID} from 'node:crypto';
 import {ModelRuntime} from '@earendil-works/pi-coding-agent';
-import {sendWire,WireReceiver} from './plugin-wire.mjs';
-const receiver=new WireReceiver(process.env.ZELOS_PLUGIN_WIRE_DIR),pending=new Map(),controllers=new Map();delete process.env.ZELOS_PLUGIN_WIRE_DIR;
+import {sendWire,WireReceiver,receiveWireStream} from './plugin-wire.mjs';
+import {wireAdmission} from './plugin-wire-storage.mjs';
+const receiver=new WireReceiver(process.env.ZELOS_PLUGIN_WIRE_DIR,{},process.env.ZELOS_PLUGIN_WIRE_BUDGET?wireAdmission(JSON.parse(process.env.ZELOS_PLUGIN_WIRE_BUDGET)):undefined),pending=new Map(),controllers=new Map();delete process.env.ZELOS_PLUGIN_WIRE_DIR;delete process.env.ZELOS_PLUGIN_WIRE_BUDGET;
 const send=value=>sendWire(value,line=>process.stdout.write('\x1eZELOS'+line+'\n'));
-const lines=createInterface({input:process.stdin});
-lines.on('line',line=>{let message;try{message=receiver.receive(JSON.parse(line));if(!message)return;}catch{lines.close();return;}
+const lines=receiveWireStream(process.stdin,receiver,message=>{
  if(message.type==='reply'){const reply=pending.get(message.id);if(reply){pending.delete(message.id);message.error?reply.reject(Error(message.error)):reply.resolve(message.value);}return;}
  if(message.type==='cancel'){controllers.get(message.target)?.abort();return;}
  if(message.type!=='model')return;
@@ -29,5 +28,5 @@ lines.on('line',line=>{let message;try{message=receiver.receive(JSON.parse(line)
   }catch(error){send({type:'result',callId:message.callId,error:String(error.message)});}
   finally{controllers.delete(message.callId);}
  })();
-});
-lines.on('close',()=>{receiver.close();process.exit();});
+},error=>{process.stderr.write(String(error.message));process.exit(1);});
+process.stdin.on('end',()=>{void lines.drained().then(()=>receiver.closeAsync()).then(()=>process.exit(),()=>process.exit(1));});

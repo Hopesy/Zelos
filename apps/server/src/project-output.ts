@@ -1,12 +1,17 @@
-import {createHash,randomUUID} from 'node:crypto';
-import {dirname,extname,posix,resolve,relative,sep,isAbsolute} from 'node:path';
-import {mkdir,readFile,lstat,open,rename,unlink,realpath} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {extname,posix,resolve,relative,sep,isAbsolute} from 'node:path';
+import {readFile,lstat,realpath} from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import JSZip from 'jszip';
 import type {z} from 'zod';
 import {outputSchema,outputSummarySchema} from './project-contracts.js';
 import {permissionDigest} from './tool-permissions.js';
 import {callerResultName} from './caller-delivery-contract.js';
+import {safeStorageDirectory} from './storage-ledger.mjs';
+import {reserveStorageWrite} from './storage-governance.mjs';
+import {writeImmutableStorageFile,replaceStorageFile} from './storage-writes.mjs';
+import {preparationLock} from './resource-preparation.mjs';
+import {storageWriteError} from './storage-errors.mjs';
 
 export type ProjectOutput=z.infer<typeof outputSchema>;
 type OutputFile=ProjectOutput['files'][number];
@@ -104,32 +109,56 @@ async function outputPath(root:string,path:string){
 
 /** Write immutable revisions first, then atomically publish the fixed manifest.
  * An interrupted export leaves the previous entrypoint usable. */
-export async function writeProjectOutput(root:string,raw:unknown,read:(file:OutputFile)=>Promise<Buffer>,signal?:AbortSignal){
+export async function writeProjectOutput(root:string,raw:unknown,read:(file:OutputFile)=>Promise<Buffer>,signal?:AbortSignal,
+  budget?:(request:{bytes:number;files:number;signal?:AbortSignal})=>ReturnType<typeof reserveStorageWrite>,onEffect?:()=>void){
   const manifest=outputSchema.parse(raw);
   // Strip output-only keys before recomputing the host-generated contract.
   const {rootDirectory,manifestPath,revisionDirectory,revision,version,drawings,...archive}=manifest;
   const expected=buildProjectOutput({...archive,schemaVersion:'zelos.project-archive.v1'},version);
   if(permissionDigest(manifest)!==permissionDigest(expected))throw Error('标准交付索引身份或路径无效');
-  root=await realpath(root);
-  const immutable=async(path:string,bytes:Buffer)=>{
-    signal?.throwIfAborted();const target=await outputPath(root,path);await mkdir(dirname(target),{recursive:true});await outputPath(root,path);
-    const existing=await readFile(target).catch((error:any)=>{if(error.code!=='ENOENT')throw error;return undefined;});
-    if(existing){if(!bytes.equals(existing))throw Error('已发布版本的文件内容发生变化：'+path);return;}
-    const temporary=path+'.'+randomUUID()+'.tmp',temp=await outputPath(root,temporary);
-    try{const handle=await open(temp,'wx',0o600);try{await handle.writeFile(bytes);await handle.sync();}finally{await handle.close();}
-      signal?.throwIfAborted();await outputPath(root,path);await rename(temp,target);
-    }finally{await unlink(temp).catch((error:any)=>{if(error.code!=='ENOENT')throw error;});}
-  };
-  for(const file of manifest.files)await immutable(`${revisionDirectory}/${file.path}`,checkOutputBytes(file,await read(file)));
-  const documents=projectOutputDocuments(manifest);
-  for(const [name,bytes] of documents)await immutable(`${revisionDirectory}/${name}`,bytes);
-  const target=await outputPath(root,manifestPath);
-  const previous=await readFile(target,'utf8').then(JSON.parse).catch((error:any)=>{if(error.code!=='ENOENT')throw error;return undefined;});
-  if(previous?.version>version)throw Error('较新的交付索引已发布，保留当前版本');
-  signal?.throwIfAborted();
-  const temporary=manifestPath+'.'+randomUUID()+'.tmp',temp=await outputPath(root,temporary);
-  try{const handle=await open(temp,'wx',0o600);try{await handle.writeFile(documents.get('manifest.json')!);await handle.sync();}finally{await handle.close();}
-    await outputPath(root,manifestPath);signal?.throwIfAborted();await rename(temp,target);
-  }finally{await unlink(temp).catch((error:any)=>{if(error.code!=='ENOENT')throw error;});}
-  return {manifestPath,revisionDirectory,revision,version,files:manifest.files.length,deliveryStatus:manifest.deliveryStatus};
+  signal?.throwIfAborted();root=await realpath(root);
+  const directory=await outputPath(root,rootDirectory);await safeStorageDirectory(directory,{create:true});
+  const release=await preparationLock(directory,resolve(directory,'.publish.lock'),signal);
+  let reservation:Awaited<ReturnType<typeof reserveStorageWrite>>|undefined,retainedBytes=0,retainedFiles=0,completed=false,cleanupRequired=false;
+  try{
+    const documents=projectOutputDocuments(manifest),fixed=documents.get('manifest.json')!;
+    const target=await outputPath(root,manifestPath),previousInfo=await lstat(target).catch((error:any)=>{if(error.code!=='ENOENT')throw error;return undefined;});
+    if(previousInfo&&(!previousInfo.isFile()||previousInfo.nlink!==1))throw Error('标准交付索引文件类型无效');
+    const previousBytes=previousInfo?await readFile(target):undefined,previous=previousBytes?JSON.parse(previousBytes.toString()):undefined;
+    if(previous?.version>version)throw Error('较新的交付索引已发布，保留当前版本');
+    const plans:{path:string;bytes:number;hash:string;file?:OutputFile;content?:Buffer}[]=[
+      ...manifest.files.map(file=>({path:`${revisionDirectory}/${file.path}`,bytes:file.bytes,hash:file.sha256,file})),
+      ...[...documents].map(([name,content])=>({path:`${revisionDirectory}/${name}`,bytes:content.length,hash:sha(content),content}))];
+    const pending:typeof plans=[];
+    for(const plan of plans){
+      signal?.throwIfAborted();const path=await outputPath(root,plan.path),info=await lstat(path).catch((error:any)=>{if(error.code!=='ENOENT')throw error;return undefined;});
+      if(!info){pending.push(plan);continue;}
+      if(!info.isFile()||info.nlink!==1||info.size!==plan.bytes||sha(await readFile(path))!==plan.hash)throw Error('已发布版本的文件内容发生变化：'+plan.path);
+    }
+    const replace=!previousBytes?.equals(fixed),bytes=pending.reduce((sum,plan)=>sum+plan.bytes,replace?fixed.length:0),files=pending.length+(replace?1:0);
+    // Admission covers the entire missing revision and the fixed entrypoint's
+    // temporary copy while its previous version remains available.
+    if(files){const request={bytes,files,signal};reservation=budget?await budget(request):await reserveStorageWrite(directory,request);}
+    const activeSignal=reservation?.signal||signal;
+    const observe=async()=>{await reservation?.observe({actualBytes:retainedBytes,actualFiles:retainedFiles});};
+    for(const plan of pending){
+      await reservation!.check();activeSignal?.throwIfAborted();
+      const content=plan.content||checkOutputBytes(plan.file!,await read(plan.file!));
+      onEffect?.();const result=await writeImmutableStorageFile(root,await outputPath(root,plan.path),content,{signal:activeSignal,expectedHash:plan.hash});
+      if(result.created){retainedBytes+=result.size;retainedFiles++;}await observe();
+    }
+    if(replace){
+      await reservation!.check();activeSignal?.throwIfAborted();onEffect?.();
+      const result=await replaceStorageFile(root,target,fixed,{signal:activeSignal,beforePublish:async()=>{
+        const latest=await readFile(await outputPath(root,manifestPath)).catch((error:any)=>{if(error.code!=='ENOENT')throw error;return undefined;});
+        if(Boolean(latest)!==Boolean(previousBytes)||latest&&!latest.equals(previousBytes!))throw Error('发布期间交付索引已变化，请重新发布');
+      }});
+      if(result.created){retainedBytes+=Math.max(0,fixed.length-(previousBytes?.length||0));retainedFiles+=previousBytes?0:1;}await observe();
+    }
+    completed=true;return {manifestPath,revisionDirectory,revision,version,files:manifest.files.length,deliveryStatus:manifest.deliveryStatus};
+  }catch(error:any){cleanupRequired=!!error.storageCleanupRequired;throw storageWriteError(error);}
+  finally{
+    try{if(reservation){if(cleanupRequired)await reservation.abandon();else await reservation.finish({actualBytes:retainedBytes,actualFiles:retainedFiles,outcome:completed?'completed':reservation.signal.aborted?'cancelled':'failed'});}}
+    finally{await release();}
+  }
 }

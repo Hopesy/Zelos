@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T11:16:04.8654492Z",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "sourceSha256": {
+    "apps/server/src/storage-ledger.mjs": "4ad8cd064b2c660b23d1e5b7a3480889b06f4f712c49acc235eaba1988a525e5",
+    "apps/server/src/storage-resources.mjs": "6d798069c93b85622358989b180059c2a212d570fab59c067e9bf71164085368",
+    "apps/server/src/storage-resource-lifecycle.mjs": "cc1a333b9a456ff8f78b2d3aa956b71178b8ca9c60810d9997f2a30f15a0fb95",
+    "apps/server/src/capability-artifacts.mjs": "57497d579e25767526233c3cf8bf958d7a1b30adf4b1994b6e7899abffb38ba9",
+    "apps/server/src/native-runtime.mjs": "14b8c517b693b07c0d05bead902dbece2ac5f020448de8c2956b7d276e9195b3",
+    "apps/server/src/builtin-capabilities.mjs": "12f41939eeae1f798c4d6fdf9ba97c8443e42539789e3d45d957fd30a279221c",
+    "apps/server/src/skill-runtime.ts": "ef974007aeb5b44c3534f4590193284e4d8c972f44b41bdbf13236be9c80a206",
+    "apps/server/src/documents.ts": "098e8e05abdb696aafeef54ac292a3949ed24a9e62fe094b409d0f4502b8b1a3",
+    "apps/server/src/executor/documents.ts": "e0a85f87f69e3758be086490c5788669d8648b3e88d8da250d5d9f2e1ce7c67c",
+    "apps/server/src/ocr.ts": "b72b185ed7865fa463cc99330218d59fbbdc1f22e8c0c0516b1d6cc7b58e783d",
+    "apps/server/test/storage-resource-lifecycle.test.mjs": "d1138d8bded7536f475c23d1ca270e541a007d6a5a80202fdbed7813e45b41ba",
+    "apps/server/test/builtin-capabilities.test.mjs": "ace192cedcde5c035ded155e2f9365dcfa0e4a291fcef8e9f30f36fa787544a3",
+    "apps/server/test/helpers/capability-fixture.mjs": "12e8a3bce5ca115d8b67c4f083e81a4c4cb06cd7330b752365c7c2e8cd29e91d",
+    "scripts/test-storage-governance.mjs": "6b7e9515250611323d62e8ba806c18eeadaca2fe3454bde1b34eb347d1888e47"
+  },
+  "command": "pnpm run test:storage-governance --consumers",
+  "typescript": "passed",
+  "tests": {
+    "skipped": 0,
+    "passed": 84,
+    "durationMs": [
+      74444.5586,
+      1633.0231
+    ],
+    "failed": 0
+  },
+  "schema": 5,
+  "verified": [
+    "real capability download/archive/runtime/record registration and dependency leases",
+    "four consumers; release three preserves shared bytes; final release permits GC",
+    "publication mutation excludes new consumers and GC; active consumers prevent repair",
+    "same-version repair preserves resource identity and references",
+    "real Worker termination awaited before release",
+    "external uncertain teardown preserves leases",
+    "killed publisher takeover and schema4 upgrade retain state",
+    "PDF/Office/OCR real binary and cancellation regressions"
+  ],
+  "testStorage": {
+    "productionDataDeleted": false,
+    "retainedReason": "Previously denied cleanup targets retained; no alternate deletion attempted.",
+    "retained": [
+      ".Zelos-temp/storage-milestone/record.mjs",
+      ".Zelos-temp/storage-gc",
+      ".Zelos-temp/storage-resources",
+      ".Zelos-temp/storage-governance"
+    ],
+    "limitBytes": 134217728,
+    "ownedRunRemoved": true,
+    "observedPeakBytes": 852466
+  },
+  "remaining": [
+    "explicit MCP/Skill process-tree ownership and release",
+    "automatic GC lifecycle triggers and old maintenance coordination",
+    "remaining task/upload/export write admission",
+    "account-filtered API and UI",
+    "platform capabilities, root migration, bounded ledger histories",
+    "SBX unified policy and native sandbox verification"
+  ]
+}

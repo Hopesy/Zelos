@@ -144,7 +144,7 @@ export class AccountPackageStore {
    if(host.execution_target==='desktop')metadata=await this.invoke(row.owner_id,host,'plugin_install',{id:row.id,revision:row.revision,source,installation:{...installation,development:false},npmCommand,bundle,ensure},signal);
    else{
     await mkdir(directory,{recursive:true});let process:PluginProcess|undefined,installed=false;
-    try{const local=host.execution_target==='host';process=local?PluginProcess.local(directory,true):await this.cloud({id:row.id,revision:row.revision,owner_id:row.owner_id,workspace_id:'_account'},true);metadata=await process.request({type:'install',cwd:local?directory:'/work',directory:local?directory:'/account-plugins/'+row.id+'/'+row.revision,source,installation:{...installation,development:false},npmCommand,bundle},signal);installed=true;}
+    try{const local=host.execution_target==='host';process=local?PluginProcess.local(directory,true,{home:this.config.dataDir,ownerId:row.owner_id}):await this.cloud({id:row.id,revision:row.revision,owner_id:row.owner_id,workspace_id:'_account'},true);metadata=await process.request({type:'install',cwd:local?directory:'/work',directory:local?directory:'/account-plugins/'+row.id+'/'+row.revision,source,installation:{...installation,development:false},npmCommand,bundle},signal);installed=true;}
     finally{await process?.close();if(!installed)await this.removeDirectory(this.base(row.owner_id),row.id,row.revision);}
    }
    signal.throwIfAborted();

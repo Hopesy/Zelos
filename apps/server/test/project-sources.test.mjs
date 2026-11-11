@@ -1,4 +1,5 @@
 import test from 'node:test';
+import './helpers/no-container-bootstrap.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 
 test('project originals: byte identity, complete attachments, single assignment and immutable snapshots', {timeout:90000}, async t => {
   const directory=await mkdtemp(join(tmpdir(),'zelos-project-sources-'));
-  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_BASE_URL:'http://127.0.0.1:1/v1'});
+  Object.assign(process.env,{DATA_DIR:directory,ZELOS_HOME:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_BASE_URL:'http://127.0.0.1:1/v1'});
   const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{Config}=await import('../dist/config.js');
   const {TasksService}=await import('../dist/tasks.js'),{FilesService}=await import('../dist/files.js'),{DeviceExecution}=await import('../dist/device-execution.js');
   const {ProjectSources}=await import('../dist/project-sources.js'),{prepareSubtaskWorkspace}=await import('../dist/subtask-workspace.js');

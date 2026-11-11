@@ -7,6 +7,7 @@ import lockfile from 'proper-lockfile';
 import { send, receive } from './local-database-wire.mjs';
 import {importBuiltinDependency} from './builtin-capabilities.mjs';
 import {capabilityCache} from './capability-artifacts.mjs';
+import { StorageWriteError, storageWriteError } from './storage-errors.mjs';
 const storage = createRequire(import.meta.url)('../storage-layout.cjs');
 const root = resolve(process.argv[2]), state = join(root, 'state');
 await mkdir(state, { recursive: true, mode: 0o700 });
@@ -22,7 +23,7 @@ let closing = false, idle;
 const record = join(state, 'database-broker.json');
 const server = createServer(socket => {
   clearTimeout(idle); connections.add(socket);
-  let scope, tx, finish, abort, transaction, chain = Promise.resolve();
+  let scope, tx, finish, abort, transaction, failedTransaction, chain = Promise.resolve();
   const finishTransaction = async error => {
     if (!transaction) return;
     if (error) abort(error); else finish();
@@ -41,6 +42,7 @@ const server = createServer(socket => {
           send(socket, { id: message.id, value: { protocol: 1 } }); return;
         }
         let value;
+        if (failedTransaction && message.op !== 'rollback' && message.op !== 'close') throw failedTransaction;
         if (message.op === 'begin') {
           if (transaction) throw Error('事务已开始');
           let ready, failed; const started = new Promise((yes, no) => { ready = yes; failed = no; });
@@ -53,6 +55,7 @@ const server = createServer(socket => {
           });
           transaction.catch(failed); await started; value = {};
         } else if (message.op === 'commit' || message.op === 'rollback') {
+          if (message.op === 'rollback' && failedTransaction) { failedTransaction = undefined; send(socket, {id:message.id,value:{}}); return; }
           if (!transaction) throw Error('事务尚未开始');
           if (message.op === 'rollback') await finishTransaction(Error('rollback')).catch(error => { if (error.message !== 'rollback') throw error; });
           else await finishTransaction();
@@ -65,7 +68,12 @@ const server = createServer(socket => {
         else throw Error('数据库操作无效');
         send(socket, { id: message.id, value });
       } catch (error) {
-        if (!socket.destroyed) send(socket, { id: message.id, error: { message: error.message, code: error.code, detail: error.detail, constraint: error.constraint } });
+        // A statement error ends an explicit transaction immediately. SQLite
+        // FULL may already have rolled it back; later commands must start anew.
+        if (transaction) { failedTransaction = error; await finishTransaction(error).catch(() => {}); }
+        error = storageWriteError(error);
+        if (!socket.destroyed) send(socket, { id: message.id, error: { message: error.message, code: error.code, detail: error.detail, constraint: error.constraint,
+          ...(error instanceof StorageWriteError ? {storageWrite:true,details:error.details} : {}) } });
       }
     }).catch(() => socket.destroy());
   });

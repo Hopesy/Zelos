@@ -5,6 +5,7 @@ import {
   type OnApplicationShutdown,
 } from "@nestjs/common";
 import { Pool, type PoolClient } from "pg";
+import { storageWriteError } from './storage-errors.mjs';
 import lockfile from "proper-lockfile";
 import type { PGlite } from "@electric-sql/pglite";
 import {importBuiltinDependency} from './builtin-capabilities.mjs';
@@ -22,6 +23,8 @@ import { coordinationSchema } from './agent-coordination.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { storage } from './storage.js';
 import { localDatabase } from './local-database.mjs';
+import {bindStorageAccountSource} from './storage-account-index.mjs';
+import {backfillTaskFiles} from './task-file-references.js';
 
 export type ExecutionFence = { id: string; taskId: string; owner: string; epoch: number };
 export class ExecutionLeaseLost extends Error {
@@ -88,7 +91,16 @@ CREATE TABLE IF NOT EXISTS execution_calls (
  workspace_id text NOT NULL REFERENCES workspace_catalog(id), task_id text NOT NULL,
  digest text NOT NULL, status text NOT NULL, result jsonb, updated timestamptz NOT NULL DEFAULT now());
 ALTER TABLE execution_calls ALTER COLUMN workspace_id DROP NOT NULL;
+ALTER TABLE execution_calls ADD COLUMN IF NOT EXISTS run_id text;
+CREATE TABLE IF NOT EXISTS execution_releases (
+ id text PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), device_id text NOT NULL REFERENCES execution_devices(id),
+ workspace_id text NOT NULL, task_id text NOT NULL, run_id text NOT NULL,
+ attempts integer NOT NULL DEFAULT 0, last_error text, retry_at timestamptz NOT NULL DEFAULT now(),
+ created timestamptz NOT NULL DEFAULT now(), updated timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(device_id,workspace_id,task_id,run_id));
+ALTER TABLE execution_releases ADD COLUMN IF NOT EXISTS requested boolean NOT NULL DEFAULT true;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS execution_released_run_id text;
 CREATE INDEX IF NOT EXISTS task_workspace_status ON tasks(workspace_id,status);
 ALTER TABLE schedules ADD COLUMN IF NOT EXISTS workspace_id text REFERENCES workspace_catalog(id);
 ALTER TABLE schedules ADD COLUMN IF NOT EXISTS waiting_for_device boolean NOT NULL DEFAULT false;
@@ -135,6 +147,11 @@ ALTER TABLE files ADD COLUMN IF NOT EXISTS content_hash text;
 ALTER TABLE files ADD COLUMN IF NOT EXISTS device_id text REFERENCES execution_devices(id);
 ALTER TABLE files ADD COLUMN IF NOT EXISTS execution_workspace_id text REFERENCES workspace_catalog(id);
 CREATE UNIQUE INDEX IF NOT EXISTS artifact_version ON files(artifact_key,version) WHERE artifact_key IS NOT NULL;
+CREATE TABLE IF NOT EXISTS task_file_references (
+ task_id text NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+ file_id text NOT NULL REFERENCES files(id), kind text NOT NULL,
+ PRIMARY KEY(task_id,file_id));
+CREATE INDEX IF NOT EXISTS task_file_reference_file ON task_file_references(file_id);
 CREATE TABLE IF NOT EXISTS artifact_shares (
  id text PRIMARY KEY, file_id text REFERENCES files(id) ON DELETE SET NULL,
  owner_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -184,6 +201,8 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
   }
   async assertExecution() { if(this.execution.getStore()) await this.transaction(async()=>{}); }
   constructor(@Inject(Config) readonly config: Config) {}
+  private releaseStorageAccountSource?:()=>void;
+  private storageIndexTransaction=new AsyncLocalStorage<{sql:Sql;active:boolean}>();
   async onModuleInit() {
     if (!storage.unified(this.config.dataDir) || this.config.databaseUrl) this.release = await lockfile
       .lock(this.config.dataDir, {
@@ -225,6 +244,11 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
       await this.query('CREATE TABLE IF NOT EXISTS harness_schema (id integer PRIMARY KEY CHECK(id=1),version integer NOT NULL)');
       await this.query('INSERT INTO harness_schema(id,version) VALUES(1,1) ON CONFLICT(id) DO NOTHING');
       await finishDataMigration(this);
+      await this.transaction(tx=>backfillTaskFiles(tx));
+      this.releaseStorageAccountSource=bindStorageAccountSource(this.config.dataDir,()=>{
+        const active=this.storageIndexTransaction.getStore(),sql=active?.active?active.sql:this;
+        return sql.query(`SELECT id,owner_id FROM workspace_catalog UNION SELECT id,owner_id FROM projects UNION SELECT COALESCE(workspace_id,project_id,parent_task_id,id) AS id,owner_id FROM tasks LIMIT 10001`).then(result=>result.rows);
+      });
     } catch (error) {
       await this.onApplicationShutdown();
       throw error;
@@ -238,9 +262,9 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
     // CTEs, writes and locking reads still go through the guarded transaction.
     const plainRead=/^\s*SELECT\b/i.test(sql)&&! /\b(FOR\s+(UPDATE|SHARE)|INTO|nextval|setval)\b/i.test(sql);
     if (this.execution.getStore()&&!plainRead) return this.transaction(tx=>tx.query(sql,params));
-    return this.pg
+    return (this.pg
       ? this.pg.query(sql, params)
-      : this.local!.query(sql, params);
+      : this.local!.query(sql, params)).catch(error=>{throw storageWriteError(error);});
   }
   async rows<T = any>(sql: string, params: any[] = []): Promise<T[]> {
     return (await this.query(sql, params)).rows;
@@ -256,12 +280,12 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
       if(fence)await this.checkExecution(tx,fence);
       const context={sql:tx,active:true,fence:fence?.id||''};
       let value:T;
-      try{value=fence?await this.executionTransaction.run(context,()=>callback(tx)):await callback(tx);}
+      try{value=await this.storageIndexTransaction.run(context,()=>fence?this.executionTransaction.run(context,()=>callback(tx)):callback(tx));}
       finally{context.active=false;}
       if(fence)await this.checkExecution(tx,fence,true);
       return value;
     };
-    if (this.local) return this.local.transaction((tx) => guarded(tx));
+    if (this.local) return this.local.transaction((tx) => guarded(tx)).catch(error=>{throw storageWriteError(error);});
     const client = await this.pg!.connect();
     try {
       await client.query("BEGIN");
@@ -269,13 +293,14 @@ export class Database implements OnModuleInit, OnApplicationShutdown {
       await client.query("COMMIT");
       return result;
     } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
+      await client.query("ROLLBACK").catch(()=>{});
+      throw storageWriteError(error);
     } finally {
       client.release();
     }
   }
   async onApplicationShutdown() {
+    this.releaseStorageAccountSource?.();this.releaseStorageAccountSource=undefined;
     if (this.lease) {
       await this.lease
         .query("SELECT pg_advisory_unlock(739128)")

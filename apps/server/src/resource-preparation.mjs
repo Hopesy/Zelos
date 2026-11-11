@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {rename} from 'node:fs/promises';
+import {resolve,relative,isAbsolute} from 'node:path';
 import lockfile from 'proper-lockfile';
 
 const jobs = new Map();
@@ -56,9 +57,14 @@ export function sharePreparation(key, signal, progress, run) {
 }
 
 export async function preparationLock(root, path, signal) {
+  path=resolve(path);
+  const location=relative(resolve(root),path);
+  if(!location||isAbsolute(location)||location==='..'||location.startsWith('..\\')||location.startsWith('../'))throw Error('运行环境锁超出缓存目录');
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted();
-    try { return await lockfile.lock(root, {lockfilePath:path, retries:0, stale:120000}); }
+    // proper-lockfile keys ownership by its first argument, even with lockfilePath.
+    // Give every resource a distinct canonical key; the directory lock may be absent before acquisition.
+    try { return await lockfile.lock(path, {realpath:false,lockfilePath:path, retries:0, stale:120000}); }
     catch (error) {
       if (error.code !== 'ELOCKED' || attempt >= 1800) throw error;
       await delay(500, undefined, {signal});

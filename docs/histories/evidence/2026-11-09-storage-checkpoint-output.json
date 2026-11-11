@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-09T12:22:11.728Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "ledgerSchema": 10,
+  "sourceSha256": {
+    "apps/server/src/storage-owned-write.mjs": "552dfc52ea9ff3d19f21516cd40a68fa77c7d326edb13deb79e4a7d7a48f50db",
+    "apps/server/src/storage-ledger.mjs": "b35a0954a8bc31c3904ab29b16fa1f42d98ebc7587b6d6866b69ec1b565ddb12",
+    "apps/server/src/storage-governance.mjs": "0f1b629bbc8b3af9aa4d1cdc2c952443a9f3b367ed7fa8c374f47a8671336067",
+    "apps/server/src/storage-writes.mjs": "d81fadec7fe095c0a96780d4f7f66232d93a665fc590e784fb1f0aa694b9f1fa",
+    "apps/server/src/file-checkpoints.ts": "0eb4ae452d34bcf44f872b0500ed791e02e2695b181593f3a00897cfcf56099b",
+    "apps/server/src/file-checkpoints-api.ts": "2f671d446c5ad764d6ebd68a6e01e0d6e659ce94b30d8e2ae6b810997b70bc05",
+    "apps/server/src/project-output.ts": "10cb47e177a3fe5be86b261349cb1b473731ae0a6c2107e90e53519240d66681",
+    "apps/server/src/tasks.ts": "5af3b8f0e3311c6e3de83f9e80eadce23c330f9866abe170e13af04d203f14e6",
+    "apps/server/src/executor/local.ts": "af555037fccc9db201706163b0307e4cd7a35c35a375c5493e64841b67406cdb",
+    "apps/server/test/storage-owned-write.test.mjs": "8f7a974593f6457e77ad1ab378b5a6a2a1a8b43740302e65231fd7fcce082170",
+    "apps/server/test/storage-checkpoints.test.mjs": "9f43685198cb3c1a7560f89f4104db8d691644006eb7c652ebe1c56bcdbd4eca",
+    "apps/server/test/storage-writes.test.mjs": "311128f3fb358e4c31fdd3401a7d2599dbf317d14ce5f424b7c57c817bb25cd6",
+    "apps/server/test/file-checkpoints.test.mjs": "24484929b1b1c2088d3ee628a9bb188031b0117f02d7f1a86adeff58aade8d20",
+    "apps/server/test/file-checkpoints-api.test.mjs": "7f5676fe527b7b16c87c2ef32e48d7ee1eaf98a2ad672f9209889bb68e68131c",
+    "apps/server/test/project-output.test.mjs": "0488d693c4545bd0c48431e194ae44890742055a64aef9f9723e2ef0e17259d6",
+    "scripts/test-storage-governance.mjs": "ed90d7361ee2e4102aacd7c3cbfbf443920e1f4b46bdb4586faa0d368ac2902d",
+    "apps/server/dist/file-checkpoints.js": "fa137f464170572a250e04fbf02d91b1b92ebf2aeefc8970dafc06abc68112dc",
+    "apps/server/dist/file-checkpoints-api.js": "8929ad2bab3fcaba91a8899ac4cae843a898f7483f52a4aac83f7e85d87e6d98",
+    "apps/server/dist/project-output.js": "36f733ea5b130de3405da5d07cf07606f9afc11f1195bbd3a7fa905a2eade9b7",
+    "apps/server/dist/executor/local.js": "91caa155c897c8b1087b743e048ba82fea6d6b93cc9c9b9e3d3ab1027e7e4c33",
+    "apps/server/dist/storage-owned-write.mjs": "56e645d43603e530484008778773da718f914a3e88c5e208b6088f3c3b698f19",
+    "apps/server/dist/storage-ledger.mjs": "15fd3540d77a1c683ab5ef07c9d9c5b9062c6fcaf436b8d752314febf43225be",
+    "apps/server/dist/storage-governance.mjs": "9a1b598fa21081c75ba56660a852a5a7198a130415286ce74ca4bb76ed1e3287",
+    "apps/server/dist/storage-writes.mjs": "efee6d9a9b5fb980d651dcbaba253ff75e168be8ed48b08d8affe39c136c31e6"
+  },
+  "build": "pnpm --filter @zelos/server build passed (Pi boundary/version, TypeScript, SQLite catalog and bundled resources). Final tsc passed after growth observations and reused-root policy refresh.",
+  "runs": [
+    {
+      "command": "node scripts/test-storage-governance.mjs --consumers",
+      "scope": "Intermediate compiled candidate: new refresh regression reproduced checkpoint double charging; one failure",
+      "passed": 239,
+      "failed": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "durationMs": [
+        276072.3019
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 24469267,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "f9d639e81b4933d34763f9ae9769a9eb2ee0ad6ec08138187bf155aecd8f2fed"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-owned-write,storage-checkpoints,file-checkpoints-api,project-output,storage-writes",
+      "scope": "Final compiled candidate focused checks and cleanup regression",
+      "passed": 39,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "durationMs": [
+        30389.8379,
+        1186.9508
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 5458510,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "72fac67adf877ebc7b74379ce8acf2a157aa7c3bc1281b2abbc8746d2fc07c8b"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --consumers",
+      "scope": "Final compiled candidate complete storage and consumers suite plus cleanup regression",
+      "passed": 241,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "durationMs": [
+        260793.4878,
+        1142.1328
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 25155174,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "ff6b0490f717d93fd7d41eb4c6bcd2cacf3341ce779545e81f580bc9a41177b2"
+    }
+  ],
+  "otherRuns": [
+    {
+      "scope": "Checkpoint and export first combined regression",
+      "passed": 31,
+      "failed": 0,
+      "observedPeakBytes": 2798772
+    },
+    {
+      "scope": "Actual checkpoint API and worker including quota and backup restore, before isolated legacy subtask addition",
+      "passed": 7,
+      "failed": 0,
+      "observedPeakBytes": 2250226
+    },
+    {
+      "scope": "Export budget/concurrency and accounting root migrations",
+      "passed": 17,
+      "failed": 0,
+      "observedPeakBytes": 616120
+    }
+  ],
+  "findings": [
+    "Checkpoint refresh double charging reproduced against the previous compiled implementation: 900000 bytes refused at a 1 MiB workspace ceiling. Per-blob growth observations fix this; the exact regression passes in final builds.",
+    "Publisher cancellation test exposed caller AbortSignal being hidden by an independently admitted reservation signal. Signals now combine and cancellation after beforePublish is checked.",
+    "Trusted idle accounting roots merge without moving files; ordinary admissions convert legacy relative paths and refresh the current volume policy. Active/overdrawn writers, maintenance, resource areas and foreign instances preserve original roots.",
+    "Checkpoint history parents reject junctions; capture deduplicates, preallocates and cleans uncommitted content. Restore keeps undo and journal, admits both destinations, preserves manual edits and settles partial results.",
+    "Project exports preallocate missing revision files and fixed manifest temporary bytes. One publication lock preserves version order; partial files are accounted and reused; repeated successful exports add no bytes.",
+    "An initial test fixture kept its SQLite handle open during cleanup. The specific owned child process was terminated; the test runner reclaimed its run. Cleanup now closes the handle first. Closed-operation replay assertions follow the existing redacted-token contract."
+  ],
+  "actualIntegration": [
+    "FileCheckpointService HTTP with SQLite, server workspace and real desktop WebSocket worker",
+    "Server and desktop structured quota refusals",
+    "Capture/preview/restore/undo, repeated requests, manual edit protection, workspace scheduler lock",
+    "Legacy isolated child workspace ownership with unchanged history identity",
+    "Encrypted backup restore to a new directory",
+    "LocalExecutor project output from actual immutable child snapshots",
+    "Complete storage/CLI/document consumers using local protocol fixtures for model and Docker/Broker boundaries"
+  ],
+  "cleanup": {
+    "ownedRunDirectoriesRemoved": true,
+    "testProcessesRemaining": 0,
+    "guardedBudgetBytes": 134217728,
+    "guardedMaxEntries": 25000,
+    "maximumObservedBytes": 25155174,
+    "freeVolumeBytes": 107376746496,
+    "userInstalledAppAndData": "preserved",
+    "logs": "Compact run summaries and hashes retained here. Automatic approval rejected removal of the following four files with blocked by policy; retained without retry.",
+    "retainedTemporaryBytes": 64344,
+    "retainedTemporaryFiles": [
+      { "path": ".Zelos-temp/storage-checkpoint-output-full.log", "bytes": 27228 },
+      { "path": ".Zelos-temp/storage-checkpoint-output-final-focused.log", "bytes": 4470 },
+      { "path": ".Zelos-temp/storage-checkpoint-output-final-full.log", "bytes": 26016 },
+      { "path": ".Zelos-temp/record-storage-checkpoint-output.mjs", "bytes": 6630 }
+    ]
+  },
+  "pending": [
+    "Desktop Shell and persistent preview write monitoring",
+    "Conversion intermediates and remaining write consumers",
+    "Full resource-root/index migration, rebinding and removal",
+    "Cross-volume physical deployment and system hard quotas",
+    "Live-host reconciliation and minimal disk-full receipts",
+    "Remaining DISK and SBX checklist"
+  ]
+}

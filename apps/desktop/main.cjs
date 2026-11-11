@@ -4,7 +4,7 @@ const { createBrowserBridge } = require('./main/browser-bridge.cjs');
 const { createLifecycle } = require('./main/lifecycle.cjs');
 const { createLogger } = require('./main/logging.cjs');
 const { diagnosticReport } = require('./main/diagnostics.cjs');
-const { stageUpdate, windowsSignature, launchUpdate } = require('./main/updates.cjs');
+const { stageUpdate, windowsSignature, launchUpdate, cancelUpdate, recoverUpdates } = require('./main/updates.cjs');
 const { createStorage } = require('./main/storage.cjs');
 const { createNotifications } = require('./main/notifications.cjs');
 const { createGeneralPreferences } = require('./main/general-preferences.cjs');
@@ -25,6 +25,7 @@ const runtimeHome = require('../server/runtime-home.cjs');
 
 // A branded Electron executable still runs source entries via default_app.
 const packaged = app.isPackaged && !process.defaultApp;
+const serviceRoot=packaged?join(process.resourcesPath,'service'):resolve(__dirname,'../server');
 app.setName('Zelos');
 const appId = 'com.zelos.desktop';
 const windowIcon = join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
@@ -47,7 +48,7 @@ function readJson(path) { try { return JSON.parse(readFileSync(path, 'utf8').rep
 const logger = createLogger(logPath);
 const log = message => logger.write(message);
 let win, backend, backendSession, origin, stopping = false, stopped = false;
-const browserHost=new BrowserHost({BrowserWindow,WebContentsView,session,win:()=>win,dataRoot,profileNamespace:scope=>localMode?'embedded:'+dataRoot:scope.origin,emit:value=>{
+const browserHost=new BrowserHost({BrowserWindow,WebContentsView,session,win:()=>win,dataRoot,sessionDataRoot:app.getPath('sessionData'),serviceRoot:packaged?join(process.resourcesPath,'service'):resolve(__dirname,'../server'),profileNamespace:scope=>localMode?'embedded:'+dataRoot:scope.origin,emit:value=>{
   if(win&&!win.isDestroyed()&&value.scope.origin===origin)win.webContents.send('browser:changed',{...value,ownerId:value.scope.ownerId,scope:undefined});
 }});
 const browserBridge=createBrowserBridge({host:browserHost,win:()=>win,origin:()=>origin,execution:()=>execution});
@@ -134,16 +135,19 @@ ipcMain.handle('runtime:update', async event => {
   requireMainFrame(event);
   if (!packaged) throw Error('请在安装版中使用离线升级');
   if (updating) throw Error('正在准备升级'); updating = true;
+  let candidate,handedOff=false,failure;
   try {
     const selected = await dialog.showOpenDialog(win, { title: '选择 Zelos 安装包（同目录须有 desktop-package.json）', properties: ['openFile'], filters: [{ name: 'Zelos 安装包', extensions: ['exe'] }] });
     if (selected.canceled || !selected.filePaths[0]) return { cancelled: true };
     const allowUnsigned = readJson(join(resources, 'build-info.json')).channel === 'internal';
-    const candidate = await stageUpdate(selected.filePaths[0], { allowUnsigned, signature: windowsSignature, helper: join(resources, 'install-desktop-update.ps1') });
+    candidate = await stageUpdate(selected.filePaths[0], { home:dataRoot,serviceRoot,allowUnsigned, signature: windowsSignature, helper: join(resources, 'install-desktop-update.ps1') });
     const answer = await dialog.showMessageBox(win, { type: 'question', title: '安装更新', message: `安装 Zelos ${candidate.buildId}？`, detail: `文件 SHA256 已验证。${candidate.signature === 'Valid' ? '签名有效。' : '内部测试包，未签名。'}\n升级将退出应用并停止本机任务，保留用户数据和原程序备份。`, buttons: ['取消', '退出并安装'], defaultId: 0, cancelId: 0, noLink: true });
     if (answer.response !== 1) return { cancelled: true };
     await launchUpdate(candidate, { destination: dirname(process.execPath), pid: process.pid, allowUnsigned });
+    handedOff=true;
     lifecycle.approve(); app.quit(); return { installing: true };
-  } finally { updating = false; }
+  } catch(error){failure=error;throw error;}
+  finally { try{if(candidate&&!handedOff)await cancelUpdate(candidate);}catch(error){if(failure)log('Update cleanup: '+error.message);else throw error;}finally{updating = false;} }
 });
 async function runtimeStatus() {
   const [service, state, activity] = await Promise.all([
@@ -400,6 +404,14 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
 else {
+  // Remote-service desktops also own this home until their process exits.
+  runtimeHome.layout();
+  runtimeHome.atomicJson(join(dataRoot,'state','desktop-owner.json'),{pid:process.pid,host:require('node:os').hostname()});
+  runtimeHome.layout();
+  void browserHost.storage().catch(error=>log('Browser storage recovery: '+error.message));
+  let updateRecoveryAttempts=0;
+  const recoverUpdate=()=>{void recoverUpdates(dataRoot,{serviceRoot}).then(result=>{if(result.pending&&++updateRecoveryAttempts<12){const timer=setTimeout(recoverUpdate,5000);timer.unref();}}).catch(error=>log('Update storage recovery: '+error.message));};
+  recoverUpdate();
   if (development) process.on('message', message => { if (message?.type === 'zelos-launcher-stop') { lifecycle.approve(); app.quit(); } });
   if (development && process.connected) process.on('disconnect', () => { lifecycle.approve(); app.quit(); });
   if (process.env.ZELOS_SMOKE_TEST === '1' && process.env.ZELOS_USER_DATA)

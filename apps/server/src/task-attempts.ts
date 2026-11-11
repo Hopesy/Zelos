@@ -8,6 +8,7 @@ import { readSessionJsonl } from './session-jsonl.js';
 import { isReadOnlyTool } from './tool-scheduler.js';
 import { userCommand } from './agent-user-command.js';
 import { ActivityService } from './activity.js';
+import {enqueueExecutionRelease} from './execution-release.js';
 
 const leaseSeconds = 30;
 const operationPrefixes: Record<string,string> = {
@@ -72,6 +73,9 @@ export class TaskAttempts {
         const state={...task.agent_state,restartPending:undefined,backgroundInput:undefined};
         if(verdict.status==='queued'){state.resume=!!task.session_path||isAssistantMain(task);state.backgroundInput=isAssistantMain(task)||!!task.agent_state.backgroundInput;}
         await tx.query('UPDATE tasks SET status=$2,error=$3,agent_state=$4,updated=now() WHERE id=$1',[task.id,verdict.status,verdict.status==='queued'?null:verdict.reason,JSON.stringify(state)]);
+        // Recovery starts a fresh run; retire the interrupted generation even
+        // when the next turn is queued or waiting for its original question.
+        if(task.workspace_id&&task.agent_state?.runId)await enqueueExecutionRelease(tx,task.owner_id,task.workspace_id,task.id,task.agent_state.runId);
         const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'task_recovery',$2) RETURNING id",[task.id,JSON.stringify(verdict)])).rows[0];
         await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state',$2)",[task.id,JSON.stringify({status:verdict.status,error:verdict.status==='queued'?null:verdict.reason})]);
         await this.assistants.taskResult(tx,task,`recovery:${event.id}`,verdict.status,verdict.reason);

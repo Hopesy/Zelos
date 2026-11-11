@@ -38,6 +38,7 @@ import { builtinSkillNames } from './builtin-skills.js';
 import { imageProfile } from './image-profile.js';
 import { serverBuild } from './build-info.js';
 import { resourceChoicesSchema } from './resource-request.js';
+import {accountStorageStatus} from './storage-account-status.mjs';
 
 const str = (max = 200) => z.string().trim().min(1).max(max);
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -134,6 +135,10 @@ const prefs = z.object({
 
 @Controller("api")
 export class ApiController {
+  @Get('storage/status') async storageStatus(@Req() req:Request){
+    const [storage,references]=await Promise.all([accountStorageStatus(this.db.config.dataDir,req.user.id),this.db.one(`SELECT COUNT(*) AS links,COUNT(DISTINCT r.file_id) AS files,COUNT(DISTINCT r.task_id) AS tasks FROM task_file_references r JOIN tasks t ON t.id=r.task_id WHERE t.owner_id=$1`,[req.user.id])]);
+    return {...storage,taskReferences:Object.fromEntries(Object.entries(references||{}).map(([key,value])=>[key,Number(value)]))};
+  }
   constructor(
     @Inject(AuthService) private auth: AuthService,
     @Inject(Database) private db: Database,

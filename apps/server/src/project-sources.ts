@@ -115,6 +115,7 @@ export class ProjectSources {
       const manifest: ProjectSourceManifest = { schemaVersion: 'zelos.project-sources.v1', revision: (prior?.revision || 0) + 1, sources: inventory,...(inputDirectory?{inputDirectory}:{}) };
       const coordinationId = current.coordination_id || randomUUID();
       await tx.query('UPDATE tasks SET project_sources=$2,coordination_id=$3,updated=now() WHERE id=$1', [task.id,JSON.stringify(manifest),coordinationId]);
+      await retainTaskFiles(tx,task.id,manifestFileIds(manifest),'source');
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'project_sources',$2)", [task.id,JSON.stringify(manifest)]);
       return { manifest, coordinationId };
     });
@@ -162,3 +163,4 @@ export async function sourceForDispatch(tx: Sql, parent: any, spec: any): Promis
   if (spec.retryOf && !existing) throw Error('恢复任务与原图 sourceId 不匹配');
   return source;
 }
+import {retainTaskFiles,manifestFileIds} from './task-file-references.js';

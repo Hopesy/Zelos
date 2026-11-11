@@ -148,6 +148,9 @@ test('real worker reenters model selection and completes void compaction callbac
   };`);
   await writeFile(join(root,'settings.json'),JSON.stringify({packages:[pkg]}));worker=PluginProcess.local(root);
   const runtime=await createModelRuntime({provider:'openai-completions',model:'fixture',modelIds:['fixture','second'],baseUrl:'http://127.0.0.1:1/v1',apiKey:'private-secret'},join(root,'models'),4096);
+  // This regression exercises 140 preparations and reentry with its two models.
+  // Large catalog/attachment transport has a separate real 40 MiB round-trip.
+  for(const provider of runtime.getProviders())if(provider.id!=='zelos')runtime.registerNativeProvider({...provider,getModels:()=>[],getAllModels:()=>[]});
   const catalog=await worker.request({type:'load',cwd:root,packages:[{directory:root}]});assert.deepEqual(catalog.errors,[]);
   let commits=0;
   const extensions=pluginExtensions(catalog,worker.request,{runtime,session:()=>session,signal:new AbortController().signal,wrap:tool=>tool,sanitize:value=>redactModelValue(value,['private-secret']),refresh(){},selectionChanged:async()=>{commits++;}});

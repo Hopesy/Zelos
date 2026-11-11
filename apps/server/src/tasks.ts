@@ -17,10 +17,13 @@ import { resourceAccess } from "./access.js";
 import { Database, type ExecutionFence, type Sql } from "./database.js";
 import { TaskAttempts } from './task-attempts.js';
 import { Config } from "./config.js";
+import { requestStorageMaintenance } from './storage-maintenance-events.mjs';
+import {reserveWorkspaceWrite} from './storage-workspace.mjs';
 import { AgentService } from "./agent.js";
 import { ModelsService } from "./models.js";
 import { ProjectsService } from "./projects.js";
 import { FilesService, fileColumns } from "./files.js";
+import {retainTaskFiles} from './task-file-references.js';
 import { UsageService } from "./usage.js";
 import { ActivityService } from "./activity.js";
 import { WorkspacesService } from "./workspaces.js";
@@ -105,12 +108,18 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     for(const task of bootstrap)await this.event(task.id,'state',{status:task.status});
     // Children which were not dispatched belong to the interrupted delegation,
     // not the ordinary queue. A restart must not launch their side effects.
-    const queuedChildren=await this.db.rows("UPDATE tasks SET status='interrupted',error='父任务中断，子任务尚未执行；请核对后继续',updated=now() WHERE parent_task_id IS NOT NULL AND status='queued' AND coordination_id IS NULL RETURNING id");
+    const queuedChildren=await this.db.transaction(async tx=>{
+      const rows=(await tx.query("UPDATE tasks SET status='interrupted',error='父任务中断，子任务尚未执行；请核对后继续',updated=now() WHERE parent_task_id IS NOT NULL AND status='queued' AND coordination_id IS NULL RETURNING id,owner_id,workspace_id,agent_state")).rows;
+      for(const task of rows)if(task.workspace_id&&task.agent_state?.runId)await this.devices.enqueueRunRelease(task.owner_id,task.workspace_id,task.id,task.agent_state.runId,tx);
+      return rows;
+    });
     for(const child of queuedChildren)await this.event(child.id,'state',{status:'interrupted'});
     await this.attempts.recover(new Set(),true);
-    const interrupted = await this.db.rows(
-      "UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' AND assistant_id IS NULL RETURNING id,owner_id,title,agent_state,source",
-    );
+    const interrupted = await this.db.transaction(async tx=>{
+      const rows=(await tx.query("UPDATE tasks SET status='interrupted',error='服务重启导致任务中断，可从已有会话继续',updated=now() WHERE status='running' AND assistant_id IS NULL RETURNING id,owner_id,title,workspace_id,agent_state,source")).rows;
+      for(const task of rows)if(task.workspace_id&&task.agent_state?.runId)await this.devices.enqueueRunRelease(task.owner_id,task.workspace_id,task.id,task.agent_state.runId,tx);
+      return rows;
+    });
     for (const task of interrupted) {
       const event=await this.event(task.id, "state", { status: "interrupted" });
       if(task.source!=='a2a')await this.db.transaction(tx=>this.activity.notify(tx,{owner:task.owner_id,key:`restart:${event.id}`,title:task.title,
@@ -252,7 +261,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         const output=await this.devices.call(owner,{id:randomUUID(),taskId:id,runId:'project-output',workspaceId:task.workspace_id,tool:'project_output',authorized:true,args:{manifest,sources}},signal);
         return {output,manifest,complete};
       }
-      const output=await writeProjectOutput(taskWorkspaceRoot(this.config.dataDir,task),manifest,file=>this.files.bytes(owner,file.fileId,signal),signal);
+      const root=taskWorkspaceRoot(this.config.dataDir,task);
+      const output=await writeProjectOutput(root,manifest,file=>this.files.bytes(owner,file.fileId,signal),signal,
+        request=>reserveWorkspaceWrite(this.config.dataDir,{ownerId:owner,workspaceId:task.workspace_id||task.id,taskId:id},{...request,taskRoot:root}));
       return {output,manifest,complete};
     })().then(async ({output,manifest,complete})=>{
       if(complete)await this.db.transaction(async tx=>{
@@ -405,6 +416,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       );
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
         [task.id, JSON.stringify({ messageId, fileIds: attachedFiles.map(file => file.id), files: attachedFiles })]);
+      await retainTaskFiles(tx,task.id,attachedFiles.map(file=>file.id));
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)", [
         task.id,
         "state",
@@ -477,6 +489,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       );
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
         [id, JSON.stringify({ messageId, fileIds: attachedFiles.map(file => file.id), files: attachedFiles })]);
+      await retainTaskFiles(tx,id,attachedFiles.map(file=>file.id));
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,$2,$3)", [
         id,
         "state",
@@ -741,6 +754,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         "INSERT INTO events(task_id,type,data) VALUES($1,'agent_input',$2)",
         [id, JSON.stringify({ key, prompt, mode, messageId, version: 1, fileIds: files.map(file => file.id), files, resourceChoices })],
       );
+      await retainTaskFiles(tx,id,files.map(file=>file.id));
       await tx.query('UPDATE tasks SET instruction_version=instruction_version+1,updated=now() WHERE id=$1',[id]);
       if (coordinating && running.status === 'waiting') {
         await tx.query(`UPDATE tasks SET status='queued',error=NULL,agent_state=agent_state || '{"resume":true,"backgroundInput":true}'::jsonb,updated=now() WHERE id=$1`, [id]);
@@ -772,13 +786,15 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
       await tx.query("UPDATE tasks SET stop_requested_at=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','running','waiting')",[id,owner]);
       if (task.agent_state?.question) await this.activity.resolveQuestion(tx,owner,id,task.agent_state.question.id);
-      const cancelled=(await tx.query("UPDATE tasks SET status='cancelled',agent_state=(agent_state-'question') || '{\"phase\":\"cancelled\"}'::jsonb,updated=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','waiting') RETURNING id",[id,owner])).rows[0];
+      const cancelled=(await tx.query("UPDATE tasks SET status='cancelled',agent_state=(agent_state-'question') || '{\"phase\":\"cancelled\"}'::jsonb,updated=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','waiting') RETURNING id,workspace_id,agent_state",[id,owner])).rows[0];
       if(cancelled){
+        if(cancelled.workspace_id&&cancelled.agent_state?.runId)await this.devices.enqueueRunRelease(owner,cancelled.workspace_id,id,cancelled.agent_state.runId,tx);
         const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state','{\"status\":\"cancelled\"}') RETURNING id",[id])).rows[0];
         if(task.assistant_id)await this.assistants.taskResult(tx,task,`state:${event.id}`,'cancelled');
       }
     });
     this.active.get(id)?.controller.abort(new Error("任务已停止"));
+    if(task.workspace_id)void this.devices.flushExecutionReleases().catch(error=>console.error('执行释放待重试：',error.message));
     if(!this.active.has(id))await this.publishProjectOutput(owner,id);
     return this.get(owner, id);
   }
@@ -857,7 +873,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         SELECT * FROM tasks WHERE id=$1 AND owner_id=$2
         UNION ALL
         SELECT child.* FROM tasks child JOIN tree parent ON child.parent_task_id=parent.id
-      ) SELECT id,status,file_checkpoint_operation,agent_state FROM tree`, [id,owner])).rows;
+      ) SELECT id,owner_id,workspace_id,status,file_checkpoint_operation,agent_state FROM tree`, [id,owner])).rows;
       const current = tree.find(row => row.id === id);
       if (!current || ['queued','running'].includes(current.status)) throw new ConflictException('任务状态已变化，请先停止任务再删除');
       const active = tree.find(row => ['queued','running'].includes(row.status)
@@ -871,10 +887,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         SELECT child.id FROM tasks child JOIN tree parent ON child.parent_task_id=parent.id
       ) SELECT j.id FROM integration_jobs j JOIN tree ON tree.id=j.task_id WHERE j.status IN ('queued','running') LIMIT 1`, [id,owner]);
       if (job.rows.length) throw new BadRequestException('请先停止任务及其子智能体任务中的后台作业再永久删除');
+      for(const row of tree)if(row.workspace_id&&row.agent_state?.runId)await this.devices.enqueueRunRelease(row.owner_id,row.workspace_id,row.id,row.agent_state.runId,tx);
       const removed = await tx.query("DELETE FROM tasks WHERE id=$1 AND owner_id=$2 AND status NOT IN ('queued','running') RETURNING id", [id,owner]);
       if (!removed.rows.length) throw new ConflictException('任务状态已变化，请先停止任务再删除');
     });
     if (!task.workspace_id) await this.workspaces.stopTask(task);
+    else void this.devices.flushExecutionReleases().catch(error=>console.error('执行释放待重试：',error.message));
     await this.agent.releaseSession(id);
     for(const child of descendants)await this.agent.releaseSession(child.id);
     return { ok: true };
@@ -1000,6 +1018,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,prompt,selection.model,selection.thinkingLevel,mode,
             JSON.stringify(spec.inputFileIds||[]),parent.id,callId,index,JSON.stringify({mode:request.mode,...(request.background?{background:true}:{}),...spec}),selection.provider])).rows[0];
         await copyTaskModelBinding(tx,parent.owner_id,replacedId||parent.id,id);
+        await retainTaskFiles(tx,id,spec.inputFileIds||[]);
         await copyTaskResourceBinding(tx,parent.owner_id,replacedId||parent.id,id);
         if (scope) await tx.query('UPDATE tasks SET coordination_id=$2 WHERE id=$1',[id,scope]);
         await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,prompt]);
@@ -1040,7 +1059,10 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           if(current.status==='waiting') await delay(250,undefined,{signal:controller.signal}).catch(()=>{});
         }
         if(controller.signal.aborted || this.closing) {
-          await this.db.query("UPDATE tasks SET status='cancelled',error='父任务已停止',agent_state=agent_state-'question',updated=now() WHERE id=$1 AND status IN ('queued','waiting')",[child.id]);
+          await this.db.transaction(async tx=>{
+            const stopped=(await tx.query("UPDATE tasks SET status='cancelled',error='父任务已停止',agent_state=agent_state-'question',updated=now() WHERE id=$1 AND status IN ('queued','waiting') RETURNING owner_id,workspace_id,agent_state",[child.id])).rows[0];
+            if(stopped?.workspace_id&&stopped.agent_state?.runId)await this.devices.enqueueRunRelease(stopped.owner_id,stopped.workspace_id,child.id,stopped.agent_state.runId,tx);
+          });
         }
       })();
       this.active.set(child.id,{controller,done});
@@ -1316,6 +1338,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             if(child.agent_state?.question)await this.activity.resolveQuestion(tx,task.owner_id,child.id,child.agent_state.question.id);
             if(child.status!=='running'){
               await tx.query(`UPDATE tasks SET status='cancelled',agent_state=(agent_state-'question')||'{"phase":"cancelled"}'::jsonb,updated=now() WHERE id=$1`,[child.id]);
+              if(child.workspace_id&&child.agent_state?.runId)await this.devices.enqueueRunRelease(child.owner_id,child.workspace_id,child.id,child.agent_state.runId,tx);
               const event=(await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state','{\"status\":\"cancelled\"}') RETURNING id",[child.id])).rows[0];
               if(child.assistant_id)await this.assistants.taskResult(tx,child,`state:${event.id}`,'cancelled');
             }
@@ -1323,14 +1346,18 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
             if(active && (active.epoch===undefined || active.epoch===child.execution_epoch))descendantsToAbort.push(active.controller);
           }
         }
+        if(!bootstrap&&task.workspace_id&&latest?.agent_state?.runId&&['completed','blocked','failed','cancelled','interrupted'].includes(status))
+          await this.devices.enqueueRunRelease(task.owner_id,task.workspace_id,task.id,latest.agent_state.runId,tx);
         await this.attempts.finish(tx,fence);
       });
       // Abort only the captured executions, only after commit. A rollback must
       // leave them running; a newly resumed execution has a different controller.
       for(const child of descendantsToAbort)child.abort(new Error('任务已停止'));
+      if(task.workspace_id)void this.db.withoutExecution(()=>this.devices.flushExecutionReleases()).catch(error=>console.error('执行释放待重试：',error.message));
       // The agent attempt is finished. Publishing is a host operation with its
       // own immutable revision and must not inherit the closed execution lease.
       await this.db.withoutExecution(()=>this.publishProjectOutput(task.owner_id,task.id));
+      requestStorageMaintenance({path:this.config.dataDir,reason:'task-ended'});
     }
   }
   async onModuleDestroy() {

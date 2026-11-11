@@ -105,7 +105,8 @@ test('cancelling a running document worker leaves no output and releases the que
   await writeFile(join(root, 'read.docx'), await wordFixture('cancel read'));
   const read = call('read_file', { path: 'read.docx' });
   assert.equal((await executor.execute(read, () => setTimeout(() => executor.cancel(read.id), 20))).error?.code, 'EXECUTION_UNCERTAIN');
-  assert.deepEqual(await readdir(join(state, 'document-inputs')), []);
+  // Admission can observe cancellation before creating the private input area.
+  assert.deepEqual(await readdir(join(state, 'document-inputs')).catch(error=>{if(error.code==='ENOENT')return [];throw error;}), []);
   text(await executor.execute(call('read_file', { path: 'read.docx' })));
 });
 

@@ -8,11 +8,26 @@ function segment(value) {
   return value;
 }
 function readLayout(root) {
+  assertHomeAvailable(root);
   const file = join(root, 'state', 'layout.json');
   if (!fs.existsSync(file)) return null;
   const value = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (![2, VERSION].includes(value.version) || !['local', 'accounts'].includes(value.scope)) throw Error('存储目录版本不受支持，请使用匹配的 Zelos 版本');
   return value;
+}
+function assertHomeAvailable(root) {
+  root = resolve(root);
+  const source = root + '.zelos-home-move.json', target = root + '.zelos-home-target.json';
+  let record;
+  if (fs.existsSync(source)) record = JSON.parse(fs.readFileSync(source, 'utf8'));
+  else if (fs.existsSync(target)) {
+    const guard = JSON.parse(fs.readFileSync(target, 'utf8'));
+    record = JSON.parse(fs.readFileSync(guard.journal, 'utf8'));
+    if (guard.id !== record.id || resolve(record.destination) !== root) throw Error('存储迁移标记需要核对');
+  }
+  if (!record) return;
+  if (record.phase === 'completed' && resolve(record.destination) === root) return;
+  throw Object.assign(Error(record.phase === 'completed' ? 'AgentHome 已迁移，请使用新目录：' + record.destination : 'AgentHome 迁移待恢复，请重跑原 relocate-home 命令'), {code:'STORAGE_HOME_MOVING'});
 }
 function unified(root) { return Boolean(readLayout(root)); }
 function scope(env = process.env) {
@@ -76,4 +91,4 @@ function localPath(home, area, ...parts) {
 }
 function projectKey(path) { return createHash('sha256').update(process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path)).digest('hex').slice(0, 32); }
 function inside(root, path) { const value = relative(resolve(root), resolve(path)); return value === '' || (!isAbsolute(value) && value !== '..' && !value.startsWith('..\\') && !value.startsWith('../')); }
-module.exports = { VERSION, segment, readLayout, unified, scope, account, projectId, session, workspace, userPath, servicePath, localPath, projectKey, inside };
+module.exports = { VERSION, segment, readLayout, assertHomeAvailable, unified, scope, account, projectId, session, workspace, userPath, servicePath, localPath, projectKey, inside };

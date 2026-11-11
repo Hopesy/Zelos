@@ -14,6 +14,7 @@ import { AssistantStore } from '../dist/assistant-store.js';
 import { TaskAttempts } from '../dist/task-attempts.js';
 import {pluginModelCall} from '../dist/plugin-models.js';
 import {coordinationSchema} from '../dist/agent-coordination.js';
+import {onStorageMaintenanceRequest} from '../dist/storage-maintenance-events.mjs';
 
 const policy = { maxTools: 60, maxTurns: 30, maxTokens: 200000, retries: 0, autoCompact: true };
 const assistant = { role: 'assistant', content: [{ type: 'text', text: 'ack' }], api: 'openai-completions', provider: 'fixture', model: 'fixture', stopReason: 'stop', timestamp: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } };
@@ -45,7 +46,10 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
     get sessionFile() { return manager.getSessionFile(); }, isStreaming: true, isIdle: true,
     steer: async text => offered.push(['steer', text]), followUp: async text => offered.push(['followUp', text]), clearQueue: () => {},
   });
-  const tasksFor = (database, agent) => { const assistants=new AssistantStore(database,{});return new TasksService(database, { timeout: 5000 }, agent, {}, {}, {}, { reserve: async () => {}, record: async () => {} }, { notify: async () => {} }, {}, {}, { catalog: () => ({ commands: [] }) },assistants,new TaskAttempts(database,assistants)); };
+  const tasksFor = (database, agent) => { const assistants=new AssistantStore(database,{});return new TasksService(database, { timeout: 5000, dataDir: directory }, agent, {}, {}, {}, { reserve: async () => {}, record: async () => {} }, { notify: async () => {} }, {}, {}, { catalog: () => ({ commands: [] }) },assistants,new TaskAttempts(database,assistants)); };
+  // The production Config always supplies dataDir. Keep the fixture's new
+  // task-end maintenance event in its isolated home and verify the contract.
+  const maintenance=[];const stopMaintenance=onStorageMaintenanceRequest(event=>maintenance.push(event));
   try {
     await t.test('long-running tasks and long answers have no retired task-wide cap; user cancellation still works', async t => {
       const task = await newTask(), controller = new AbortController();
@@ -68,6 +72,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       } finally { t.mock.timers.reset(); }
       const saved = await db.one('SELECT status,output,error FROM tasks WHERE id=$1', [task.id]);
       assert.equal(saved.status, 'completed'); assert.equal(saved.output, answer); assert.equal(saved.error, null);
+      assert.deepEqual(maintenance,[{path:directory,coordinator:undefined,reason:'task-ended'}]);
       const stopped = await newTask(), stop = new AbortController();
       stop.abort(new Error('用户停止'));
       await tasksFor(db, { run: async (_task, signal) => { signal.throwIfAborted(); } }).execute(stopped, stop);
@@ -258,6 +263,7 @@ test('durable inputs and authoritative checkpoints', { timeout: 60000 }, async t
       assert.equal(effects, 0); assert.ok(aborted > 0); assert.equal(execution.state.phase, 'halted');
     });
   } finally {
+    stopMaintenance();
     await pg.close();
     const inside = relative(resolve(tmpdir()), resolve(directory)); assert.ok(inside.startsWith('zelos-durability-') && !inside.startsWith('..') && !isAbsolute(inside));
     await rm(directory, { recursive: true, force: true });

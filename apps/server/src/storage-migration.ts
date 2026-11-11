@@ -14,6 +14,8 @@ import { storage, atomicFile, putObject } from './storage.js';
 import { publishSkill, readSkill, writePluginIndex } from './resource-files.js';
 import { skillChecksum } from './skill-bundle.js';
 import { storeReceipt, loadReceipt, putContent, getContent } from './executor/content-store.js';
+import { inspectStorage } from './storage-inventory.mjs';
+export { inspectStorage } from './storage-inventory.mjs';
 const require=createRequire(import.meta.url), models=require('../model-configuration.cjs');
 const credentialStore=require('../credential-store.cjs');
 const exists=async(path:string)=>lstat(path).then(()=>true,(e:NodeJS.ErrnoException)=>{if(e.code==='ENOENT')return false;throw e;});
@@ -22,19 +24,6 @@ const digest=async(path:string)=>{const hash=createHash('sha256');for await(cons
 const plain=(value:any):any=>value instanceof Date?value.toISOString():Array.isArray(value)?value.map(plain):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,plain(value[key])])):value;
 const rowHash=(rows:any[])=>createHash('sha256').update(rows.map(row=>JSON.stringify(plain(row))).sort().join('\n')).digest('hex');
 
-export async function inspectStorage(root:string){
-  root=resolve(root);const groups:any[]=[];
-  async function size(path:string):Promise<{bytes:number;files:number;links:number}>{
-    const sum={bytes:0,files:0,links:0},pending=[path];
-    while(pending.length)await Promise.all(pending.splice(0,32).map(async file=>{
-      const info=await lstat(file);if(info.isSymbolicLink())sum.links++;
-      else if(info.isFile()){sum.bytes+=info.size;sum.files++;}
-      else if(info.isDirectory())for(const name of await readdir(file))pending.push(join(file,name));
-    }));return sum;
-  }
-  for(const name of await readdir(root)){const path=join(root,name);groups.push({name,...await size(path)});}
-  return{root,layout:storage.readLayout(root),groups:groups.sort((a,b)=>b.bytes-a.bytes),bytes:groups.reduce((sum,item)=>sum+item.bytes,0),files:groups.reduce((sum,item)=>sum+item.files,0)};
-}
 export async function backupStorage(root:string,destination:string,onProgress:(value:any)=>void=()=>{}){
   root=await realpath(resolve(root));destination=resolve(destination);
   if(storage.inside(root,destination)||storage.inside(destination,root))throw Error('备份目标请放在运行目录外');
@@ -230,7 +219,7 @@ export async function migrateCloudStorage(root:string,options:{databaseUrl:strin
   root=await realpath(resolve(root));const marker=join(root,'state','migration-active.json');
   const pending=await exists(marker)?JSON.parse(await readFile(marker,'utf8')):null;
   if(storage.unified(root)&&!pending)return{status:'current',root,layout:storage.readLayout(root)};
-  if(options.dryRun)return{status:'planned',scope:'accounts',...await inspectStorage(root)};
+  if(options.dryRun){const inventory=await inspectStorage(root);return{...inventory,status:'planned',inspectionStatus:inventory.status,scope:'accounts'};}
   const progress=options.onProgress||(()=>{}),id=new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8);
   const backup=join(root,'state','backups','layout-v2-'+id),source=join(backup,'source');
   const pool=new Pool({connectionString:options.databaseUrl,max:1}),client=await pool.connect();let unlock:(()=>Promise<void>)|undefined,transaction=false,backedUp=false,commitAttempted=false;
@@ -287,7 +276,7 @@ export async function migrateStorage(root:string,options:{dryRun?:boolean;onProg
   const cliRoot=await exists(join(root,'cli','sessions'))?join(root,'cli'):root;
   const sessions:any[]=[];
   if(await exists(join(cliRoot,'sessions')))for(const id of await readdir(join(cliRoot,'sessions')))if(/^[a-f0-9-]{36}$/.test(id)&&await exists(join(cliRoot,'sessions',id,'session.json')))sessions.push({id,path:join(cliRoot,'sessions',id)});
-  if(options.dryRun)return{status:'planned',sourceData,cliSessions:sessions.length,backup:'Sibling directory retained at cutover',...await inspectStorage(root)};
+  if(options.dryRun){const inventory=await inspectStorage(root);return{...inventory,status:'planned',inspectionStatus:inventory.status,sourceData,cliSessions:sessions.length,backup:'Sibling directory retained at cutover'};}
   if(process.env.DATABASE_URL)throw Error('云端迁移请使用 storage migrate --cloud；先完成服务停写与数据库快照');
   const {PGlite}=await importBuiltinDependency('legacy-storage','@electric-sql/pglite',{cache:capabilityCache(root)}) as typeof import('@electric-sql/pglite');
   const release:((()=>Promise<void>))[]=[];

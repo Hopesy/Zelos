@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T10:46:46.6518539Z",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "sourceSha256": {
+    "apps/server/src/storage-ledger.mjs": "37ce1269e0c728e19e21d4302ca0d05b92f8ec3ef286307d6ef9cfd0a3dde77e",
+    "apps/server/src/storage-resources.mjs": "657f4d1192e992c928ef03e145b2ca3cfbbb88479875b2f42d59c47d05e61a7b",
+    "apps/server/src/storage-gc.mjs": "bea9317509b2c2abaf3cff14f3de4761fbde8b300273dbe198444bb03222c2f4",
+    "apps/server/src/storage-control.mjs": "31eea6061892de51bb61988bca35ba023be0ce6eead9afbb97b9f8d3c98b24f3",
+    "apps/server/src/storage-inventory.mjs": "0a05a3ba0e9a6c365d4ec8f1ee0335b07d7130d20b633407bdef307349508958",
+    "apps/server/src/storage-retention.mjs": "34bf2450c7ccb79e302e02bec4dea0b9aba2233a3fa705e8c11a56a992fd7818",
+    "apps/server/src/storage-governance.mjs": "5d90231b5515a48bb8b3eb1d919306c9131bfb45ba9cb6da131402f0c55017ce",
+    "apps/server/src/storage-budget.mjs": "bbc37f1b09edd2cd65f0026853d289734dc024219937a67ac737450009242105",
+    "apps/server/src/capability-artifacts.mjs": "635708c2c7a3a0b68c810da1ff6a6af9e612e3262408367441315393fca67ed6",
+    "apps/server/src/native-runtime.mjs": "84a71dff619a0e112cf7283e015181256c3d3022ea83ee2989603a4e136667dd",
+    "apps/server/src/resource-preparation.mjs": "49cbd8cc09a1528fbaeb127ed53d218159483dac3cb2ee8de0998bc813a312bf",
+    "apps/server/src/cli/storage.ts": "4269ad9688ccf35cbe7bf402cd1b2968a39c7dc0343ec2e60488465c6f4919fb",
+    "apps/server/src/cli/options.ts": "36b7c57b8770b7c62502899b15b029562034eb793b50fe367430355c7160e77e",
+    "apps/server/test/storage-resources.test.mjs": "3ddd8820220933b5fa7cd82105762e03c93fb20ac837d82e798f7a618b3c8fef",
+    "apps/server/test/storage-gc.test.mjs": "eb82c2459b52e839896276f9bb9605370367f822877645a922ebd3f4247ea378",
+    "apps/server/test/storage-ledger.test.mjs": "6e8dcf7d79b1c6cbd24c6ce963441ce9bf1565fe95ad5b0b16351b484dd6473e",
+    "apps/server/test/storage-inventory.test.mjs": "4d6e1fa530cb719ef5057ecef128da85b151de51007285f023b5f8471ece46cd",
+    "apps/server/test/storage-budget.test.mjs": "807b924e40d4c0f81c072e99103b5e43aedb68e9187b16c35b26c457227e4f48",
+    "scripts/test-storage-governance.mjs": "93aa2b5eca348c53b7ade01abc91dd36849b3f1b7c3a918583b7960199147e0a",
+    "package.json": "2b86a7e3b64000f5f8e927e210f5a8eba1c13392b07c08757ec82e2d97677c05"
+  },
+  "command": "pnpm run test:storage-governance",
+  "typescript": "passed",
+  "tests": {
+    "skipped": 0,
+    "suites": [
+      {
+        "tests": 60,
+        "durationMs": 14456.7776
+      },
+      {
+        "tests": 1,
+        "durationMs": 1430.7523
+      }
+    ],
+    "passed": 61,
+    "failed": 0
+  },
+  "registry": {
+    "gcAndCliTests": 10,
+    "activeResourceLimit": 20000,
+    "activeLeaseLimit": 8192,
+    "capabilityKeepVersions": 2,
+    "dependencyClosureLimit": 4096,
+    "schema": 4,
+    "directResourceTests": 5
+  },
+  "collection": {
+    "manifestEntries": 50000,
+    "defaultBatchEntries": 256,
+    "manifestBytes": 8388608,
+    "measurement": "successful unlink logical bytes; missing entries separate; before/after statfs affected by concurrent writers",
+    "physicalReclaimedBytes": null,
+    "reportsRetained": 50,
+    "defaultBatchDurationMs": 5000
+  },
+  "verified": [
+    "four consumers retain shared resource until final release",
+    "persistent references and dependency closure protect resources",
+    "expired token cannot release replacement lease",
+    "dead direct host owners reconcile; external owners remain protected",
+    "read-only dry run preserves resource rows and creates no trash",
+    "same-size content change and junction preserve external sentinels",
+    "bounded batches and cancellation resume persisted manifests",
+    "unknown new files remain after partial deletion",
+    "recreated original path survives old quarantine collection",
+    "real process kill after quarantine recovers",
+    "crashes after rename or unlink and before receipt recover without overstated bytes",
+    "Windows FileShare.None handle causes durable retry; owner exit permits reclamation",
+    "independent lease and GC processes have a single committed winner",
+    "real CLI status and online gc work while consumer remains alive",
+    "history rotates at fifty reports"
+  ],
+  "testStorage": {
+    "productionDataDeleted": false,
+    "observedPeakBytes": 263253,
+    "limitBytes": 134217728,
+    "retainedProcessFiles": [
+      {
+        "path": ".Zelos-temp/storage-milestone/record.mjs",
+        "reason": "Previously blocked by automatic approval review; retained without alternate deletion.",
+        "bytes": 3890
+      }
+    ],
+    "ownedRunRemoved": true,
+    "retainedEmptyDirectories": [
+      ".Zelos-temp/storage-gc",
+      ".Zelos-temp/storage-resources",
+      ".Zelos-temp/storage-governance"
+    ],
+    "emptyDirectoryCleanup": "Automatic approval review rejected the native PowerShell empty-directory removal command with blocked by policy. Read-only inspection confirmed zero children in each directory. Retained without alternate deletion.",
+    "remainingTestProcesses": 0
+  },
+  "remaining": [
+    "production capability/native/MCP/Skill/Worker/download/preview registration and lifetime bindings",
+    "shared publication mutual exclusion for preparation, repair, lease acquisition and GC",
+    "legacy exit maintenance coordination with registered resources",
+    "startup/periodic/task/uninstall/pressure collection triggers",
+    "account-filtered API and desktop status",
+    "remaining task/upload/delivery budget entries",
+    "bounded reservation and resource tombstone history",
+    "external process-tree and Worker reclamation proof",
+    "explicit root migration rebind and platform quota probes",
+    "SBX-01–05"
+  ],
+  "diffCheck": "passed"
+}

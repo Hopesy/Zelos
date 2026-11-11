@@ -1,5 +1,5 @@
 import {mkdtempSync,writeFileSync} from 'node:fs';
-import {readdir,lstat,readFile,rm} from './guarded-fs.mjs';
+import {readdir,lstat,readFile} from './guarded-fs.mjs';
 import {tmpdir} from 'node:os';
 import {join,resolve,relative,isAbsolute} from 'node:path';
 const marker='.zelos-owner.json';
@@ -8,8 +8,9 @@ export function privateTemporary(kind:'plugin-wire'|'enterprise'){
  writeFileSync(join(directory,marker),JSON.stringify({format:'zelos-private-temporary-v1',pid:process.pid}),{mode:0o600,flag:'wx'});
  return directory;
 }
-/** Only known, marked directories of dead owners are eligible. Live processes,
- * unreadable ownership records and symlinks are deliberately left alone. */
+/** V1 markers record only the parent PID. Retain these historical directories
+ * until their producer tree and directory identity can be established. New
+ * Windows generations recover through ProcessStorage's persisted Job record. */
 export async function sweepPrivateTemporary(root=tmpdir()){
  const base=resolve(root);let removed=0;
  for(const name of await readdir(base)){
@@ -19,7 +20,8 @@ export async function sweepPrivateTemporary(root=tmpdir()){
    const ownership=join(directory,marker),record=await lstat(ownership);if(!record.isFile()||record.isSymbolicLink())continue;
    const owner=JSON.parse(await readFile(ownership,'utf8'));if(owner.format!=='zelos-private-temporary-v1'||!Number.isSafeInteger(owner.pid)||owner.pid<=0)continue;
    try{process.kill(owner.pid,0);continue;}catch(error:any){if(error.code!=='ESRCH')continue;}
-   await rm(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});removed++;
+   // A dead parent can leave a detached model/plugin writer behind.
+   continue;
   }catch{/* Another process may already have removed a stale directory. */}
  }
  return removed;

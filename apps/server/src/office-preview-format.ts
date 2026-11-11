@@ -16,9 +16,9 @@ export function officePage(page: number, totalPages: number, bytes: Buffer, cont
   if (!width || !height || Math.max(width, height) > 1568) throw Error("文档页面尺寸无效");
   return { page, totalPages, width, height, image: bytes.toString("base64"), contentHash };
 }
-export async function renderOfficePage(office: LocalOffice, documents: LocalDocuments, source: { name: string; bytes: Buffer }, page: number, signal: AbortSignal, scope: string) {
+export async function renderOfficePage(office: LocalOffice, documents: LocalDocuments, source: { name: string; bytes: Buffer }, page: number, signal: AbortSignal, scope: string,processScope:{taskId?:string;workspaceId?:string}={}) {
   if (!officePreviewExtension(source.name) || source.bytes.length > 20 * 1024 * 1024) throw Error("仅支持 20 MiB 以内的 DOCX/XLSX/PPTX/ODT/ODS/ODP 版式预览");
-  const pdf = await office.convert(source, "pdf", signal, scope).catch(error => { throw Error(officePreviewError(error)); });
+  const pdf = await office.convert(source, "pdf", signal, scope,processScope).catch(error => { throw Object.assign(Error(officePreviewError(error)),{code:error.code}); });
   const { rendered } = await documents.execute("render_pdf", { pages: [page] }, signal, { name: "preview.pdf", bytes: pdf });
   signal.throwIfAborted();
   if (!rendered || rendered.pages.length !== 1 || rendered.pages[0]!.page !== page) throw Error("文档引擎没有返回所选页面");

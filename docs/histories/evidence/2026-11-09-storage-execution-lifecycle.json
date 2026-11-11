@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-09T10:15:30.2922904Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "ledgerSchema": 9,
+  "sourceSha256": {
+    "apps/server/src/workspaces.ts": "27df8c33c87740808ae2b7a35ba5c20fab52f10caa5b23f613e0851fed3277a7",
+    "apps/server/src/storage-execution.mjs": "3aa6b72c9f4db326c2f9977caff60ff988900dd8cf3ea64f0e4b38bd152b565a",
+    "apps/server/src/storage-ledger.mjs": "25f1312e64aeee66e268d7a40bf4d190b3e8f2e1ae99959acd0edd6f7f7233f5",
+    "apps/server/src/storage-inventory.mjs": "a7363a9cb17b8437655af6ac9d86e97ea752ed41c6993047387268c4adf060b0",
+    "apps/server/src/storage-governance.mjs": "09083323063eaed10a0af30dc074cd77b53a836f18e66d36ebe64c9b862c1801",
+    "apps/server/src/storage-workspace.mjs": "55ccf41b6161a9d4c3478083ec6dd9a29dbfda4807b770b19bd739cb2efde29b",
+    "apps/server/src/storage-scope.mjs": "5dba4cfda462b94feedf5afeeea704d7a9bfb30fd862d0661d3b3e70ab2ddde1",
+    "apps/server/src/storage-history.mjs": "47c0510cdcaab41495b2c9528481a55dcf702598f6989b99866661ceb30586ec",
+    "apps/server/test/storage-execution.test.mjs": "c23e3c941535f5d1764846840930739f2a0e7f024f49fb54881485343131d2fb",
+    "apps/server/test/storage-ledger.test.mjs": "be824dc41a5b73104eec9fb47df595b90b7d1aa5553e54e44b59e8a11aabef5a",
+    "apps/server/test/storage-history.test.mjs": "37fbf1b2b35a7db2a328cb5ab3580fe6b5b94effaf429d41909bd934f222cdc8",
+    "apps/server/test/storage-resource-lifecycle.test.mjs": "c04f02d59b110e1fc0946e09242e62488268b17789e7b328adab2c5f1eded3dd",
+    "scripts/test-storage-governance.mjs": "25e4247e961689f4c01f2f0831725fb11d5c6307ae755fa57cfdd0ce4ef4b878"
+  },
+  "build": "Server build, Pi boundary/version checks and SQLite catalog check passed; final TypeScript compilation passed",
+  "runs": [
+    {
+      "command": "pnpm run test:storage-governance --only=storage-execution,storage-ledger,storage-workspace",
+      "passed": 20,
+      "failed": 0,
+      "durationMs": [
+        38523.8648,
+        2974.1209
+      ],
+      "peakBytes": 1692195,
+      "scope": "Initial lifecycle integration"
+    },
+    {
+      "command": "pnpm run test:storage-governance --only=storage-execution,storage-ledger,storage-history,storage-resource-lifecycle",
+      "passed": 30,
+      "failed": 0,
+      "durationMs": [
+        45384.362,
+        6640.8937
+      ],
+      "peakBytes": 15958684,
+      "scope": "Ownership, interrupted command, file count and schema migration"
+    },
+    {
+      "command": "pnpm run test:storage-governance --only=storage-execution,storage-ledger,storage-inventory",
+      "passed": 32,
+      "failed": 0,
+      "durationMs": [
+        14544.7471,
+        1681.9137
+      ],
+      "peakBytes": 1692195,
+      "scope": "Parent/child accounting and link-entry measurement"
+    },
+    {
+      "command": "pnpm run test:storage-governance --consumers",
+      "passed": 153,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        90511.6867,
+        1409.0673
+      ],
+      "peakBytes": 5404204,
+      "scope": "Complete storage and consumers before final concurrent-stop slot-release correction"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-execution",
+      "passed": 10,
+      "failed": 1,
+      "durationMs": [
+        8940.6923
+      ],
+      "peakBytes": 1692195,
+      "scope": "New regression against preceding compiled implementation: two concurrent stops release one slot twice (actual 2, expected 1)"
+    },
+    {
+      "command": "pnpm run test:storage-governance --only=storage-execution,storage-ledger,storage-workspace",
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        11731.5869,
+        1166.9993
+      ],
+      "peakBytes": 1692195,
+      "scope": "Final source, including concurrent-stop correction, all execution/ledger/workspace scenarios and legacy cleanup"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-execution",
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        11065.4954,
+        1718.5987
+      ],
+      "peakBytes": 1692195,
+      "scope": "Final execution regressions including failed removal retaining real child, reservation and capacity until confirmed retry"
+    },
+    {
+      "command": "pnpm run test:storage-governance --only=storage-ledger",
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        3002.5987,
+        4031.84
+      ],
+      "peakBytes": 304713,
+      "scope": "Final compilation and ledger recovery with link-entry accounting consistent with live quota measurements; external target preserved"
+    }
+  ],
+  "verified": [
+    "Production WorkspacesService holds a generation-specific external reservation before starting execution",
+    "A real child process writes 1200000 bytes after command completion; the host monitor requests generation removal, waits for process exit and retains output with overdrawn receipt",
+    "Idle preview shutdown issues pause and detaches ownership; restart claims the same operation, checks budget and resumes the generation",
+    "Live owners, including another service in the same process, retain exclusive ownership; real owner-process exit permits recovery",
+    "Unknown interrupted command retires its generation; unconfirmed teardown retains reservation and capacity for retry",
+    "Byte and file count limits use unified configured policy; legacy command-scoped du monitor removed",
+    "Rolling reservations are clamped atomically to scope and volume capacity",
+    "Parent observation excludes reserved isolated task trees; child observation remains charged to the shared workspace scope",
+    "Quota scans count symbolic-link entries without traversing their targets; read-only inventory defaults remain unchanged",
+    "Schema 8 migration preserves observations and tokens; external handoff rotates the ownership token",
+    "Settlement acknowledgement failure can retry the same durable receipt after confirmed exit",
+    "Concurrent stop requests release one capacity slot exactly once; stopped cloud generation registrations are removed"
+  ],
+  "verificationBoundaries": [
+    "Filesystem, SQLite, child writers, owner process exit, command-runner process and termination waiting are real local operations",
+    "Docker/Broker control and cloud_environments SQL are explicit local protocol fixtures in the new production lifecycle tests",
+    "Actual container pause/unpause, engine failure and kernel hard-quota enforcement await the separate deployment validation arrangement",
+    "Two-second sampling is cooperative growth control; burst writes can exceed an allowance before termination",
+    "General host writes and external project ownership attribution remain tracked in the full plan",
+    "No container, installer or model business inference was run"
+  ],
+  "cleanup": {
+    "limitBytes": 134217728,
+    "peakBytes": 15958684,
+    "finalPeakBytes": 1692195,
+    "allOwnedRunsRemoved": true,
+    "retainedEarlierDenied": [
+      ".Zelos-temp/storage-milestone/record.mjs",
+      ".Zelos-temp/storage-gc",
+      ".Zelos-temp/storage-resources",
+      ".Zelos-temp/storage-governance",
+      ".Zelos-temp/storage-governance/run-qgcklj"
+    ],
+    "newDeniedActions": 0,
+    "diskFreeBytesObserved": 107237810176,
+    "activeTestProcesses": []
+  },
+  "pending": [
+    "Desktop private snapshot budgets and external project attribution",
+    "Conversion, export, checkpoint and other host workspace write admission",
+    "Minimal disk-full receipt/emergency space and general failed-publication reconciliation",
+    "Migration rebinding, remaining resource kinds, MCP/Skill process-tree and session leases",
+    "Account-scoped status API/UI and remaining sandbox permission/platform acceptance requirements"
+  ]
+}

@@ -55,6 +55,8 @@ COPY apps/server/src/plugin-registrations-worker.mjs ./plugin-registrations-work
 COPY apps/server/src/plugin-presentation-worker.mjs ./plugin-presentation-worker.mjs
 COPY apps/server/src/plugin-mutations.mjs ./plugin-mutations.mjs
 COPY apps/server/src/plugin-wire.mjs ./plugin-wire.mjs
+COPY apps/server/src/plugin-wire-storage.mjs ./plugin-wire-storage.mjs
+COPY apps/server/src/storage-owned-write.mjs ./storage-owned-write.mjs
 COPY apps/server/src/guarded-fs.mjs ./guarded-fs.mjs
 COPY apps/server/src/plugin-capabilities-worker.mjs ./plugin-capabilities-worker.mjs
 COPY apps/server/src/mcp-command.mjs ./mcp-command.mjs
@@ -64,6 +66,21 @@ COPY apps/server/src/builtin-capabilities.mjs ./builtin-capabilities.mjs
 COPY apps/server/src/capability-artifacts.mjs ./capability-artifacts.mjs
 COPY apps/server/src/native-runtime.mjs ./native-runtime.mjs
 COPY apps/server/src/resource-preparation.mjs ./resource-preparation.mjs
+COPY apps/server/src/storage-resource-lifecycle.mjs ./storage-resource-lifecycle.mjs
+COPY apps/server/src/storage-governance.mjs ./storage-governance.mjs
+COPY apps/server/src/storage-ledger.mjs ./storage-ledger.mjs
+COPY apps/server/src/storage-migration-gate.mjs ./storage-migration-gate.mjs
+COPY apps/server/src/storage-resources.mjs ./storage-resources.mjs
+COPY apps/server/src/storage-paths.mjs ./storage-paths.mjs
+COPY apps/server/src/storage-inventory.mjs ./storage-inventory.mjs
+COPY apps/server/src/storage-budget.mjs ./storage-budget.mjs
+COPY apps/server/src/storage-maintenance-events.mjs ./storage-maintenance-events.mjs
+COPY apps/server/src/storage-errors.mjs ./storage-errors.mjs
+COPY apps/server/src/storage-emergency.mjs ./storage-emergency.mjs
+COPY apps/server/src/storage-scope.mjs ./storage-scope.mjs
+COPY apps/server/src/storage-history.mjs ./storage-history.mjs
+COPY apps/server/src/storage-retention.mjs ./storage-retention.mjs
+COPY apps/server/src/storage-maintenance-coordination.mjs ./storage-maintenance-coordination.mjs
 USER 1000:1000
 WORKDIR /work
 ENTRYPOINT ["node","/opt/zelos/runner.mjs"]

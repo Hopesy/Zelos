@@ -7,6 +7,8 @@ import { nodeWorkerArgs } from './node-worker.js';
 import {prepareBuiltinCapability} from './builtin-capabilities.mjs';
 import {capabilityCache} from './capability-artifacts.mjs';
 import {preparationUpdate} from './resource-preparation.mjs';
+import {ProcessStorage} from './storage-process.mjs';
+import {createOwnedMcpProcess} from './mcp-owned-process.js';
 import {
   mcpConnection,
   mcpOperation,
@@ -25,11 +27,18 @@ type RuntimeInput = {
   sessionKey?: string;
   accessToken?: string;
   container?:{image:string;mounts:string[];cwd:string;namespace:string};
+  scope?:{taskId?:string;workspaceId?:string;runId?:string};
+  documentDirectory?:string;
 };
 type McpSession = {
   key: string;
   signature: string;
-  child: ChildProcess;
+  child: {
+    pid?:number;connected:boolean;exitCode:number|null;signalCode:NodeJS.Signals|null;stderr:ChildProcess['stderr'];
+    on(event:string,listener:(...args:any[])=>void):unknown;once(event:string,listener:(...args:any[])=>void):unknown;off(event:string,listener:(...args:any[])=>void):unknown;
+    send(message:any,callback?:(error:Error|null)=>void):boolean;kill(signal?:NodeJS.Signals):boolean;
+  };
+  budget?:Awaited<ReturnType<ProcessStorage['prepare']>>;
   directory: string;
   root: string;
   ready: boolean;
@@ -38,6 +47,7 @@ type McpSession = {
   idle?: NodeJS.Timeout;
   containerName?:string;
   stderr: string;
+  scope?:RuntimeInput['scope'];
 };
 
 /** Each conversation/server owns a process and a private runtime directory.
@@ -48,11 +58,12 @@ export class McpRuntime {
   private busy = new Set<string>();
   private creation: Promise<unknown> = Promise.resolve();
   private closing = false;
-  constructor(private maxSessions = 16) {}
-  async closeMatching(predicate: (key: string) => boolean) {
+  private localProcesses=new Map<string,ProcessStorage>();
+  constructor(private maxSessions = 16,private processes?:ProcessStorage) {}
+  async closeMatching(predicate: (key: string,scope?:RuntimeInput['scope']) => boolean) {
     await Promise.all(
       [...new Set([...this.sessions.values(), ...this.closingSessions])]
-        .filter((session) => predicate(session.key))
+        .filter((session) => predicate(session.key,session.scope))
         .map((session) => this.dispose(session)),
     );
   }
@@ -90,8 +101,9 @@ export class McpRuntime {
     if (this.sessions.get(session.key) === session)
       this.sessions.delete(session.key);
     this.closingSessions.add(session);
-    this.stop(session.child);
+    if(!session.budget)this.stop(session.child as ChildProcess);
     return (session.closing = (async () => {
+      if(session.budget)await session.budget.finish();
       await session.exited;
       if(session.containerName)await executionDocker(['rm','-f',session.containerName],{windowsHide:true,timeout:10000}).catch(error=>{if(managedExecution())throw error;});
       const rel = relative(session.root, session.directory);
@@ -102,7 +114,7 @@ export class McpRuntime {
           maxRetries: 3,
           retryDelay: 100,
         }).catch(() => {});
-    })().finally(() => { this.closingSessions.delete(session); }));
+    })().then(()=>{this.closingSessions.delete(session);},error=>{session.closing=undefined;throw error;}));
   }
   private create(key: string, signature: string, input: RuntimeInput) {
     // Serialize allocation so simultaneous conversations cannot overrun the
@@ -124,7 +136,11 @@ export class McpRuntime {
     }
     const root = resolve(input.stateDir, "mcp");
     await mkdir(root, { recursive: true });
-    const directory = await mkdtemp(join(root, "session-"));
+    let processes=this.processes||this.localProcesses.get(resolve(input.stateDir));
+    if(!processes){processes=new ProcessStorage(input.stateDir);this.localProcesses.set(resolve(input.stateDir),processes);}
+    const budget=process.platform==='win32'&&!input.cloud?await processes.prepare({...input.scope,project:input.cwd,
+      paths:input.documentDirectory?[input.documentDirectory]:[],category:'mcp'}):undefined;
+    const directory = budget?.privateRoot||await mkdtemp(join(root, "session-"));
     // Do not inherit provider keys, backend secrets or device credentials.
     const env: NodeJS.ProcessEnv = {};
     for (const key of [
@@ -149,7 +165,8 @@ export class McpRuntime {
       env.NODE_ENV = "test";
       env.ZELOS_TEST_ALLOW_LOOPBACK = process.env.ZELOS_TEST_ALLOW_LOOPBACK;
     }
-    const child = spawn(
+    let child:McpSession['child'];
+    try { child = budget?await createOwnedMcpProcess(budget,env):spawn(
       process.execPath,
       nodeWorkerArgs(new URL("./mcp-runner.mjs", import.meta.url)),
       {
@@ -159,7 +176,7 @@ export class McpRuntime {
         detached: process.platform !== "win32",
         stdio: ["ignore", "ignore", "pipe", "ipc"],
       },
-    );
+    ); }catch(error){if(budget)await budget.finish();else await rm(directory,{recursive:true,force:true});throw error;}
     child.on("error", () => {});
     const exited = new Promise<void>((done) =>
       child.once("close", () => done()),
@@ -174,12 +191,14 @@ export class McpRuntime {
       exited,
       containerName:input.container?'zelos-mcp-'+randomUUID():undefined,
       stderr: '',
+      budget,
+      scope:input.scope,
     };
     child.stderr?.setEncoding('utf8');
     child.stderr?.on('data', chunk => { session.stderr = (session.stderr + chunk).slice(-4000); });
     this.sessions.set(key, session);
     child.once("close", () => {
-      void this.dispose(session);
+      void this.dispose(session).catch(()=>{});
     });
     return session;
   }
@@ -214,14 +233,20 @@ export class McpRuntime {
         )
         .digest("hex");
       session = this.sessions.get(key);
+      // Conversations retain their MCP state across turns. Remember the latest
+      // run for release fencing while preserving the existing client process.
+      if(session)session.scope=input.scope;
       if (operation.action === 'catalog' && !session) return { connected: false };
       if (session && session.signature !== signature)
         throw Error("MCP 会话配置已变化，请开始新的执行");
       const documentKind=connection.transport==='stdio'&&connection.command==='zelos-document-mcp'?connection.args?.[0]:undefined;
-      const documentRuntime = !session && !input.container && ['cad','pdf'].includes(documentKind || '')
-        ? await prepareBuiltinCapability(documentKind==='cad'?'cad':'pdf-connector',{signal,cache:capabilityCache(input.stateDir),progress:(value:any)=>update?.(preparationUpdate(value))}) : undefined;
+      const preparing=!session;
+      const persistentDocumentDirectory=input.sessionKey&&!input.container&&['cad','pdf'].includes(documentKind||'')
+        ?join(resolve(input.stateDir),'mcp','document-services',createHash('sha256').update(JSON.stringify([key,signature])).digest('hex')):undefined;
+      session ||= await this.create(key, signature, {...input,documentDirectory:persistentDocumentDirectory});
+      const documentRuntime = preparing && !input.container && ['cad','pdf'].includes(documentKind || '')
+        ? await prepareBuiltinCapability(documentKind==='cad'?'cad':'pdf-connector',{signal:session.budget?AbortSignal.any([session.budget.signal,...signal?[signal]:[]]):signal,cache:capabilityCache(input.stateDir),use:session.budget?.resources,progress:(value:any)=>update?.(preparationUpdate(value))}) : undefined;
       signal?.throwIfAborted();
-      session ||= await this.create(key, signature, input);
       // The engine owns durable documents/jobs. Its data survives transport
       // eviction and host restart, while probes remain disposable. Scope by the
       // authenticated task/connection identity and its filesystem authority.
@@ -235,6 +260,7 @@ export class McpRuntime {
         child = active.child,
         id = randomUUID();
       clearTimeout(active.idle);
+      if(active.budget)signal=signal?AbortSignal.any([signal,active.budget.signal]):active.budget.signal;
       const result = await new Promise<any>((resolveResult, reject) => {
         let settled = false;
         const finish = (error?: Error, result?: any) => {
@@ -317,6 +343,7 @@ export class McpRuntime {
           );
         else failed();
       });
+      await active.budget?.check();
       success = true;
       return result;
     } catch (error: any) {
@@ -325,7 +352,7 @@ export class McpRuntime {
       if (error.code === 'MCP_CATALOG_CHANGED') success = true;
       throw error;
     } finally {
-      if (session) {
+      try { if (session) {
         if (!input.sessionKey || !success || session.closing)
           await this.dispose(session);
         else {
@@ -333,12 +360,11 @@ export class McpRuntime {
           this.sessions.delete(session.key);
           this.sessions.set(session.key, session);
           session.idle = setTimeout(() => {
-            void this.dispose(session!);
+            void this.dispose(session!).catch(()=>{});
           }, 10 * 60_000);
           session.idle.unref();
         }
-      }
-      this.busy.delete(key);
+      } } finally { this.busy.delete(key); }
     }
   }
 }

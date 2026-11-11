@@ -1,4 +1,4 @@
-import {mkdtemp,rm} from './guarded-fs.mjs';
+import {rm} from './guarded-fs.mjs';
 import {tmpdir} from 'node:os';
 import {join,resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -45,7 +45,7 @@ export function enterpriseLogin(provider:string,fallback:any){
 
 /** AWS and Google clients consult ambient variables even when scoped values
  * are empty. Use a private process with only this request's account material. */
-export function enterpriseStream(method:string,model:any,context:any,options:any={}){
+export function enterpriseStream(method:string,model:any,context:any,options:any={},storage:any={}){
  return pluginEventStream(async(update:(event:any)=>void)=>{
   options.signal?.throwIfAborted();
   if(options.fetch&&options.fetch!==globalThis.fetch)throw Error('此企业云接口不支持自定义 fetch，请使用运行环境的网络代理配置');
@@ -54,13 +54,13 @@ export function enterpriseStream(method:string,model:any,context:any,options:any
   // this exact session/auth/network identity, instead of losing the connection
   // between turns. No other account or conversation may reuse the process.
   const cached=model.api==='openai-codex-responses'&&options.sessionId&&['auto','websocket','websocket-cached'].includes(options.transport||'auto');
-  const key=cached?createHash('sha256').update(JSON.stringify([options.sessionId,model.provider,model.baseUrl,options.apiKey,options.env,proxy,options.zelosHttpIdleTimeoutMs])).digest('hex'):undefined;
+  const key=cached?createHash('sha256').update(JSON.stringify([storage.home,storage.ownerId,storage.workspaceId,storage.taskId,options.sessionId,model.provider,model.baseUrl,options.apiKey,options.env,proxy,options.zelosHttpIdleTimeoutMs])).digest('hex'):undefined;
   let value=key?cachedWorkers.get(key):undefined;
   if(value?.worker.closed){cachedWorkers.delete(key!);await closeWorker(value);value=undefined;}
-  if(!value){const directory=privateTemporary('enterprise'),env:NodeJS.ProcessEnv={HOME:directory,USERPROFILE:directory,APPDATA:directory,PI_OFFLINE:'1',AWS_EC2_METADATA_DISABLED:'true',ELECTRON_RUN_AS_NODE:'1'};
+  if(!value){const directory=process.platform==='win32'?'':privateTemporary('enterprise'),env:NodeJS.ProcessEnv={...(directory?{HOME:directory,USERPROFILE:directory,APPDATA:directory}:{}),PI_OFFLINE:'1',AWS_EC2_METADATA_DISABLED:'true',ELECTRON_RUN_AS_NODE:'1'};
     if(proxy){env.HTTP_PROXY=env.HTTPS_PROXY=proxy;env.NO_PROXY='';}
     for(const name of ['SystemRoot','SYSTEMROOT','WINDIR','PATH','Path','TEMP','TMP','LANG'])if(process.env[name])env[name]=process.env[name];
-    value={worker:new PluginProcess(process.execPath,[fileURLToPath(new URL('./model-enterprise-worker.mjs',import.meta.url))],directory,env),directory,active:0};if(key)cachedWorkers.set(key,value);
+    value={worker:new PluginProcess(process.execPath,[fileURLToPath(new URL('./model-enterprise-worker.mjs',import.meta.url))],directory||undefined,env,undefined,false,{...storage,privateHome:true,category:'enterprise'}),directory,active:0};if(key)cachedWorkers.set(key,value);
   }
   clearTimeout(value.timer);value.active++;const {worker}=value;
   // Telemetry spans are process-local handles. Pi 1.4 renamed this option;

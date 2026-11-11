@@ -226,7 +226,7 @@ function createExecution({ dataRoot, resources, development, win, origin, dialog
           .finally(() => { if (renders.get(message.id) === controller) renders.delete(message.id); });
       }
     });
-    current.send({ type: 'start', settings: { origin: origin(), token: registered.token, stateDir, grants: account.grants, userHome: dataRoot, officeRoot: storageLayout.localPath(dataRoot, 'office', officeManifest.version), desktopProxy: true, browser:!!browserHost } });
+    current.send({ type: 'start', settings: { origin: origin(), token: registered.token, stateDir, grants: account.grants, ownerId:account.ownerId, userHome: dataRoot, officeRoot: storageLayout.localPath(dataRoot, 'office', officeManifest.version), desktopProxy: true, browser:!!browserHost } });
     await ready(current);
     return status();
   }

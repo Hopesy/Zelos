@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T12:23:50.416Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "schema": 7,
+  "sourceSha256": {
+    "apps/server/src/storage-budget.mjs": "bbc37f1b09edd2cd65f0026853d289734dc024219937a67ac737450009242105",
+    "apps/server/src/storage-cleanup.mjs": "d904ffd989e76783fc596ddc2cb4e566293007e9ca6cce33def09381b00a21d9",
+    "apps/server/src/storage-control.mjs": "d09fff1552b67ce335a26d3c8d3eceb7bf149a10b9409fd17f8c87ed16f2e00f",
+    "apps/server/src/storage-errors-filter.ts": "ea8f3bf56f15687a96b4c4bdfb1f5cf659d37d22cfaa2f6fed32b8bd9bd863b3",
+    "apps/server/src/storage-errors.mjs": "72990c9306d0fbce7526176902be92a74c629cd241311390ff832e1c82b18847",
+    "apps/server/src/storage-gc.mjs": "dac4d9619152684cb6ecc68bec77367c4af5c301642e0eb0e2e90fb3dd34d858",
+    "apps/server/src/storage-governance.mjs": "bfe87711c11ac18a59ec71e1c09d50a7b57ad28a51a82344127448df4a2147b9",
+    "apps/server/src/storage-history.mjs": "e19f490216a6f4cc23cb4d5d8eec6b989861537f2d12ecca1fb8e5080607932c",
+    "apps/server/src/storage-inventory.mjs": "0a05a3ba0e9a6c365d4ec8f1ee0335b07d7130d20b633407bdef307349508958",
+    "apps/server/src/storage-ledger.mjs": "d54bfae5e4d7feb9fe00699b6d9e7f1453ba771eb3218484cd51915e538e5053",
+    "apps/server/src/storage-maintenance-coordination.mjs": "dfe3bb7fe9f5af826a51bdb0cd77abb6f9ef55bd577df1840abaf4dd5cb16ef7",
+    "apps/server/src/storage-maintenance-events.mjs": "81cba995c356b60d41ee92b6a8cda9d752da224c9e2b05379c32c33ab5904814",
+    "apps/server/src/storage-maintenance-service.ts": "572af0b3e0ffc1642c1371dbd1f20b9f9b24d66250c92b3deed5c778acd54a34",
+    "apps/server/src/storage-maintenance.mjs": "74df695181899af5b7e4276c59f49ba3e461e491d02897c30f661453df4f0929",
+    "apps/server/src/storage-migration.ts": "3ca17d170f8e844be817a51d534bbc3d9d124e0997b3c9ad111c4b59b1213bf1",
+    "apps/server/src/storage-paths.mjs": "7438f89bb8cb2bb29925050d4dc826a5e47131af179072e894fea3d7c19665d4",
+    "apps/server/src/storage-resource-lifecycle.mjs": "39da95d06e14ffa11a57a99f4abdb462e2577b50f749815d319c3a1743a408ea",
+    "apps/server/src/storage-resources.mjs": "3e7e6e6166143a72160a5b004220fb580353dc13c030365b256ac2d7d2954e77",
+    "apps/server/src/storage-retention.mjs": "34bf2450c7ccb79e302e02bec4dea0b9aba2233a3fa705e8c11a56a992fd7818",
+    "apps/server/src/storage-roots.mjs": "f62b434c9c1d7fbe5f5acc428618c92b78db100e66a1303e2068a86b5ca2e255",
+    "apps/server/src/storage-scope.mjs": "87563aee383e30620578a3af40272adc69db75ce8a2a98a8e6bc6beed5b47c80",
+    "apps/server/src/storage-writes.mjs": "3bc8c15d557c15212e8744ba899a2d0b39f9d30edb5308f456fd87cf1092519e",
+    "apps/server/src/storage.ts": "a54cab5450831a96100eeaca45f0af56f6ad89a338f489ceed01ccd3b157e684",
+    "apps/server/src/files.ts": "1937144473fdd4e63ffbb570f575f103af4c5ff60c1de00a0ee51269fcd92913",
+    "apps/server/src/projects.ts": "0ebd4dc6a9972123d4d3fb9e53b3ebe2942ccc37086aff0af7952daad149f99a",
+    "apps/server/src/tool-results.ts": "9b78761a7f8d1852462559ef3b983c83060f3ad5cffd1aa837ad7166f4a7421a",
+    "apps/server/src/backup.ts": "3fcc829b026b765525bba76e7d151476ebfa10493d363b749ab8b4734e81d05c",
+    "apps/server/src/app.ts": "29a2456ead109a1691b6cf9533da6318f992ec77cd4d1781a342bd07be9e4007",
+    "apps/server/test/storage-writes.test.mjs": "d1b6dab68845fef1c523e3b1f1a1a8a5f0dbfb03e3679d133c2f3c54e49017c9",
+    "scripts/test-storage-governance.mjs": "b936f4aa358d5e7c824b0b1e119a5aa6c693984a12342fcb982f26c5d35138ab"
+  },
+  "typescript": "passed",
+  "runs": [
+    {
+      "command": "pnpm run test:storage-governance '--only=storage-writes,storage-ledger,storage-budget'",
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        12780.2233,
+        2025.6115
+      ],
+      "peakBytes": 1144358
+    },
+    {
+      "command": "pnpm run test:storage-governance '--only=storage-writes,storage-maintenance,capability-artifacts,builtin-capabilities'",
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        35129.0602,
+        8240.5181
+      ],
+      "peakBytes": 2645348
+    },
+    {
+      "command": "pnpm run test:storage-governance --consumers",
+      "passed": 107,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        75573.3388,
+        2063.0819
+      ],
+      "peakBytes": 15716348
+    },
+    {
+      "command": "pnpm run test:storage-governance '--only=storage-writes'",
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        13473.774,
+        1750.5967
+      ],
+      "peakBytes": 5116772
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-writes'",
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        9027.2838,
+        1483.9813
+      ],
+      "peakBytes": 2645389
+    },
+    {
+      "command": "pnpm run test:storage-governance '--only=storage-writes'",
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        24822.8647,
+        1826.3594
+      ],
+      "peakBytes": 2942865,
+      "scope": "Final production diagnostic fallback, replay projection and native write-error mapping"
+    }
+  ],
+  "verificationSummary": "Full 107 scenarios passed before final immutable digest and optional-asset diagnostic changes. Affected 8-case reruns cover final production source and TypeScript compilation, including actual HTTP, ToolResults and project services. Counts overlap; no aggregate 115-test claim.",
+  "compileCorrections": [
+    "Added explicit JSDoc option types for TS callers of the JavaScript reservation and publisher APIs; initial compile failures occurred before creating test run directories."
+  ],
+  "verified": [
+    "Four real processes uploading 400000 bytes under one 1MiB account limit: two succeed, two receive budget refusal; retained bytes 800000, held reservations zero",
+    "Four concurrent identical uploads create one physical object and one settled charge; other accounts remain independently writable",
+    "Real local HTTP multipart upload, download hash and cross-account 404; over-budget 507 includes structured reasons and no private path",
+    "Production project-note conversion and ToolResults asset persistence use the shared admission path; over-budget tool assets preserve text, structured result and safe diagnostic placeholders; repeat call returns the same receipt",
+    "Verified immutable publication, readback SHA256, junction and hardlink protection, early/later mutable input rejection",
+    "Cancellation and simulated ENOSPC/EDQUOT/EFBIG after temporary write remove owned temporary files and settle zero retained bytes",
+    "Logical backup excludes host coordinator; restore reuses durable original and accepts a new budgeted file",
+    "HTTP tool-result history contains no broken attachment URL or binary body after budget refusal, while existing assets remain available"
+  ],
+  "measurement": {
+    "serviceAccounts": "full authoritative account directory",
+    "localAndLegacyAccounts": "conservative whole-home baseline",
+    "includedScopes": [
+      "instance",
+      "account"
+    ],
+    "pendingScopes": [
+      "workspace/task association for durable shared objects",
+      "other unintegrated writers"
+    ],
+    "guarantee": "host admission and monitoring"
+  },
+  "cleanup": {
+    "runDirectories": 0,
+    "testProcessResidue": 0,
+    "observedPeakBytes": 15716348,
+    "budgetBytes": 134217728,
+    "diskFreeBytesObserved": 33309908992,
+    "retainedEarlierDenied": [
+      ".Zelos-temp/storage-milestone/record.mjs",
+      ".Zelos-temp/storage-gc",
+      ".Zelos-temp/storage-resources",
+      ".Zelos-temp/storage-governance"
+    ]
+  },
+  "pending": [
+    "Task/working-directory/conversion/export writes and the legacy 512MiB monitor",
+    "Local account project-ownership inventory",
+    "Remaining task/checkpoint emergency persistence, including application-database disk-full behavior",
+    "Explicit full-directory migration/rebinding",
+    "Plugin/preview/browser lifecycle and external process tree ownership",
+    "Account status API/UI and sandbox stages"
+  ]
+}

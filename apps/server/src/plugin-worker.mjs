@@ -1,7 +1,6 @@
 import { loadPiInternal } from './pi/compatibility.mjs';
 // Loaded only in a dedicated desktop process or cloud container. Never import
 // user JavaScript in the Nest application process.
-import {createInterface} from 'node:readline';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {randomUUID,createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile,lstat,realpath,readdir} from 'node:fs/promises';
@@ -12,7 +11,8 @@ import {pluginEventStream} from './plugin-event-stream.mjs';
 import {bridgedFetch} from './plugin-fetch-worker.mjs';
 import {workerRegistrations} from './plugin-registrations-worker.mjs';
 import {portableTheme,renderComponent,presentMessage,presentEntry,clearToolPresentation} from './plugin-presentation-worker.mjs';
-import {sendWire,WireReceiver,assertEventData} from './plugin-wire.mjs';
+import {sendWire,WireReceiver,assertEventData,receiveWireStream} from './plugin-wire.mjs';
+import {wireAdmission} from './plugin-wire-storage.mjs';
 import {pluginCapabilities} from './plugin-capabilities-worker.mjs';
 import {installPackage,packageLocalRoot,installedPackageRoot} from './plugin-install-worker.mjs';
 import {readSceneContributions} from './scene-contributions.mjs';
@@ -23,7 +23,7 @@ const { loadExtensions } = await loadPiInternal('extensions');
 const { loadPromptTemplates } = await loadPiInternal('promptTemplates');
 const { takeOverStdout } = await loadPiInternal('outputGuard');
 const output=process.stdout.write.bind(process.stdout),send=value=>sendWire(value,line=>output('\x1eZELOS'+line+'\n'));
-const receiver=new WireReceiver(process.env.ZELOS_PLUGIN_WIRE_DIR);delete process.env.ZELOS_PLUGIN_WIRE_DIR;
+const receiver=new WireReceiver(process.env.ZELOS_PLUGIN_WIRE_DIR,{},process.env.ZELOS_PLUGIN_WIRE_BUDGET?wireAdmission(JSON.parse(process.env.ZELOS_PLUGIN_WIRE_BUDGET)):undefined);delete process.env.ZELOS_PLUGIN_WIRE_DIR;delete process.env.ZELOS_PLUGIN_WIRE_BUDGET;
 let installerProxy;
 // Also tells the native package manager to detach child stdin. Inheriting the
 // RPC input pipe can stall npm on Windows, and must never consume host frames.
@@ -252,8 +252,7 @@ async function perform(message){
  if(message.type==='tool'){const tool=extension.tools.get(message.name)?.definition;if(!tool)throw Error('插件工具已移除');return tool.execute(message.toolCallId,message.args,ctx.signal,value=>defer('update',[value]),ctx);}
  throw Error('无效的插件消息');
 }
-const lines=createInterface({input:process.stdin});lines.on('line',line=>{
- let message;try{message=receiver.receive(JSON.parse(line));if(!message)return;}catch(error){process.stderr.write(String(error.message));receiver.close();process.exitCode=1;lines.close();return;}
+const lines=receiveWireStream(process.stdin,receiver,message=>{
  if(message.type==='cancel'){controllers.get(message.target)?.abort(Error('插件调用已取消'));return;}
  if(message.type==='installer-network'){installerProxy?.receive(message.value);return;}
  if(message.type==='reply'){const pending=replies.get(message.id);if(pending){replies.delete(message.id);message.error?pending.reject(Error(message.error)):pending.resolve(message.value);}return;}
@@ -265,4 +264,5 @@ const lines=createInterface({input:process.stdin});lines.on('line',line=>{
   catch(error){if(message.type!=='load')registrations?.rollback(owner);send({type:'result',callId:message.callId,error:String(error.message||error)});}
   finally{owner.completed=true;controllers.delete(message.callId);if(!owner.snapshot.sessionId)owner.active=false;}
  });
-});lines.on('close',()=>{receiver.close();process.exit();});
+},error=>{process.stderr.write(String(error.message));process.exit(1);});
+process.stdin.on('end',()=>{void lines.drained().then(()=>receiver.closeAsync()).then(()=>process.exit(),()=>process.exit(1));});

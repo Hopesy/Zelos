@@ -9,6 +9,7 @@ const storage = require('./storage-layout.cjs');
 const defaultHome = () => join(homedir(), '.zelos');
 function layout(env = process.env) {
   const home = resolve(env.ZELOS_HOME || env.ZELOS_USER_DATA || defaultHome());
+  storage.assertHomeAvailable(home);
   return { home, settingsFile: join(home, 'settings.json'), envFile: resolve(env.DOTENV_CONFIG_PATH || join(home, '.env')),
     dataDir: resolve(env.DATA_DIR || (storage.unified(home) ? home : join(home, 'data'))), logsDir: join(home, 'logs'), skillsDir: join(home, 'skills'), pluginsDir: join(home, 'plugins'),
     source: env.ZELOS_HOME ? 'ZELOS_HOME' : env.ZELOS_USER_DATA ? 'ZELOS_USER_DATA（兼容）' : '用户主目录默认值' };

@@ -7,7 +7,8 @@ import {answerTitleRequest} from './helpers/model-title-fixture.mjs';
 import {createRequire} from 'node:module';import {fileURLToPath,pathToFileURL} from 'node:url';
 
 test('HTTP task -> Pi -> authenticated desktop worker -> Electron browser -> persistent workspace events',{timeout:100000},async t=>{
- const directory=await mkdtemp(join(tmpdir(),'zelos-browser-agent-')),root=join(directory,'workspace');await mkdir(root);
+ // Keep the isolated root compact; private executor Skill paths add identities.
+ const directory=await mkdtemp(join(tmpdir(),'ba-')),root=join(directory,'workspace');await mkdir(root);
  const artifacts=process.env.ZELOS_TEST_ARTIFACTS||directory;await mkdir(artifacts,{recursive:true});
  let step=0,app,browser,vite,cookie='';const requests=[];
  const web=createServer((_req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><title>Pi Browser Integration</title><h1>Native browser fixture</h1><label>Project <input></label>');});await new Promise(resolve=>web.listen(0,'127.0.0.1',resolve));
@@ -25,7 +26,7 @@ test('HTTP task -> Pi -> authenticated desktop worker -> Electron browser -> per
   app=await createApp(true);await app.listen(0,'127.0.0.1');const origin=await app.getUrl();
   const api=async(method,path,payload,auth=cookie)=>{const response=await fetch(origin+'/api'+path,{method,headers:{...(auth?{cookie:auth}:{}),...(payload?{'content-type':'application/json'}:{})},body:payload?JSON.stringify(payload):undefined});const text=await response.text();assert.ok(response.ok,text);return {data:JSON.parse(text),cookie:response.headers.get('set-cookie')?.split(';')[0]};};
   const user=await api('POST','/auth/register',{email:'browser@fixture.test',name:'Browser',password:randomUUID()});cookie=user.cookie;
-  browser=await browserElectron(join(directory,'electron'));
+  browser=await browserElectron(join(directory,'e'));
   const workspace=await browser.call('connect',{}, {origin,cookie,node:process.execPath,root});
   const task=(await api('POST','/tasks',{prompt:'Use the native browser to inspect the fixture.',workspaceId:workspace.id,permissionMode:'full'})).data;
   let done;for(let i=0;i<1400;i++){done=(await api('GET','/tasks/'+task.id)).data;if(!['queued','running'].includes(done.status))break;await delay(30);}

@@ -21,6 +21,7 @@ import { resolve, relative, sep, isAbsolute } from "node:path";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
 import { storage,atomicFile } from './storage.js';
+import {backfillTaskFiles} from './task-file-references.js';
 const derive = promisify(scrypt),
   zip = promisify(gzip),
   unzip = promisify(gunzip);
@@ -70,11 +71,12 @@ const tables = [
   "tool_result_assets",
   "command_logs",
   "command_log_chunks",
-  "execution_calls",
+  "execution_calls", "execution_releases",
   "task_tool_permissions",
   "messages",
   "events",
   "files",
+  "task_file_references",
   "a2a_credentials",
   "a2a_tasks",
   "a2a_activity",
@@ -160,16 +162,21 @@ export async function createBackup(
     for(const plugin of rows.pi_packages!){plugin.enabled=false;plugin.metadata={...plugin.metadata,restoreRequired:true};}
     rows.pi_package_deployments=[];
     rows.pi_package_cleanup=[];
+    rows.execution_releases=[];
     for(const state of rows.pi_package_state!){state.operation={};state.runtimes={};}
     const files: any[] = [];
+    const configuredCoordinator = process.env.ZELOS_STORAGE_CONTROL_DIR ? resolve(process.env.ZELOS_STORAGE_CONTROL_DIR) : null;
+    const pathKey = (path:string) => process.platform === 'win32' ? path.toLowerCase() : path;
     let size = 0;
     async function walk(path: string) {
       for (const entry of await readdir(path, { withFileTypes: true })) {
+        if (configuredCoordinator && (pathKey(resolve(path,entry.name)) === pathKey(configuredCoordinator) ||
+          pathKey(path) === pathKey(configuredCoordinator) && /^control\.sqlite(?:-wal|-shm|\.emergency-reserve(?:\.lock)?)?$/.test(entry.name))) continue;
         const sub=relative(root,resolve(path,entry.name)).replaceAll('\\','/');
-        if(storage.unified(root)&&(/^state\/(postgres|backups|legacy|executors|maintenance)(\/|$)/.test(sub)||/^state\/(\.zelos\.lock|database-broker\.json|database\.sock|\.database-start\.lock)$/.test(sub)||sub==='state/auth/encryption.key'||/^state\/state\.sqlite(?:-wal|-shm)?$/.test(sub)||sub==='cache'||sub==='logs'||sub==='deployments'||/^accounts\/[^/]+\/cache$/.test(sub)||/^(?:accounts\/[^/]+\/)?plugins\/packages$/.test(sub)))continue;
+        if(storage.unified(root)&&(/^state\/(postgres|backups|legacy|executors|maintenance|storage-control)(\/|$)/.test(sub)||/^state\/(\.zelos\.lock|database-broker\.json|database\.sock|\.database-start\.lock)$/.test(sub)||sub==='state/auth/encryption.key'||/^state\/state\.sqlite(?:-wal|-shm|\.emergency-reserve(?:\.lock)?)?$/.test(sub)||sub==='cache'||sub==='logs'||sub==='deployments'||/^accounts\/[^/]+\/cache$/.test(sub)||/^(?:accounts\/[^/]+\/)?plugins\/packages$/.test(sub)))continue;
         if (
           path === root &&
-          ["postgres", ".zelos.lock", ".encryption-key", "plugins"].includes(entry.name)
+          ["postgres", ".zelos.lock", ".encryption-key", ".zelos-storage-control", "plugins"].includes(entry.name)
         )
           continue;
         const full = resolve(path, entry.name),
@@ -281,7 +288,7 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
   ) {
     bundle.rows.notifications = [];
   }
-  for (const table of ["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_cleanup", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
+  for (const table of ["task_file_references", "assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_cleanup", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "execution_releases", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"])
     if (!Object.hasOwn(bundle.rows, table) && !bundle.schema.some((c: any) => c.table_name === table)) bundle.rows[table] = [];
   for (const name of ['service_resource_profiles','task_resource_bindings','service_accounts','model_profiles','task_model_bindings','auth_email_codes','auth_email_sends','a2a_credentials','a2a_tasks','a2a_activity','a2a_messages','a2a_uploads','conversation_shares']) {
     if (!Object.hasOwn(bundle.rows,name) && !bundle.schema.some((c:any) => c.table_name === name)) bundle.rows[name] = [];
@@ -296,8 +303,9 @@ export async function inspectBackup(bytes: Buffer, passphrase: string) {
     if (
       names.has(folded) ||
       file.name === ".encryption-key" ||
+      /^(?:state\/storage-control|\.zelos-storage-control)(?:\/|$)/i.test(file.name) ||
       file.name.startsWith("postgres/") ||
-      (/^state\/state\.sqlite(?:-wal|-shm)?$/.test(file.name)) || file.name.startsWith('state/postgres/') || file.name==='state/auth/encryption.key' ||
+      (/^state\/state\.sqlite(?:-wal|-shm|\.emergency-reserve(?:\.lock)?)?$/.test(file.name)) || file.name.startsWith('state/postgres/') || file.name==='state/auth/encryption.key' ||
       file.name.startsWith(".zelos.lock")
     )
       throw Error("备份存在重复或保留路径");
@@ -366,13 +374,14 @@ export async function restoreBackup(
     // Allow only known additive migrations; compare column identities, not the
     // physical ALTER order (fresh and upgraded PostgreSQL databases differ).
     const additions: Record<string, Record<string, unknown>> = {
+      execution_calls: {run_id:null}, execution_releases: {requested:true},
       agent_messages: { invalidated_at: null },
       assistant_subscriptions: { provider: "webhook", event_types: ["release"], creation_key:null, creation_digest:null },
       assistant_followups: { cancelled_at: null },
       assistant_events: { sequence: 1 }, task_attempts: { snapshot: {} },
       schedules: { last_error: null, last_attempt: null, workspace_id: null, waiting_for_device: false },
       assistants: { memory_version: 1 }, assistant_wakeups: { responsibility_id: null },
-      tasks: { project_relations: null, project_run: null, project_sources: null, project_delivery: null, coordination_id: null, trigger_event_id: null, assistant_observation: null, responsibility_id: null, responsibility_version: null, execution_epoch: 0, stop_requested_at: null, instruction_version: 1, kind: "task", assistant_id: null, assistant_version: null, agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
+      tasks: { execution_released_run_id:null, project_relations: null, project_run: null, project_sources: null, project_delivery: null, coordination_id: null, trigger_event_id: null, assistant_observation: null, responsibility_id: null, responsibility_version: null, execution_epoch: 0, stop_requested_at: null, instruction_version: 1, kind: "task", assistant_id: null, assistant_version: null, agent_state: {}, workspace_id: null, permission_mode: "default", conversation_view_id: null, resource_refresh:{}, file_checkpoint_operation:{}, extension_operation:{}, parent_task_id:null,parent_tool_call_id:null,subtask_index:null,subtask_spec:null,model_provider:null,model_catalog:{},plugin_bootstrap:{} }, models: { options: {}, request_headers: "", account_provider:null }, users: { recovery_hash: null },
       files: { search_text: '', search_status: 'pending', search_error: null, search_revision: 0, relative_path: null, artifact_key: null, version: 1, content_hash: null, device_id: null, execution_workspace_id: null },
       workspace_catalog: { execution_target: 'cloud', device_id: null,plugin_operation:{},plugin_runtime:{},runtime_settings:{},instructions:'' },
       projects:{legacy_document_id:null},
@@ -395,7 +404,7 @@ export async function restoreBackup(
       if (column.table_name.startsWith('auth_email_') && !bundle.rows[column.table_name].length) continue;
       if (column.table_name.startsWith('a2a_') && !bundle.rows[column.table_name].length && !bundle.schema.some((c:any)=>c.table_name===column.table_name)) continue;
       if (column.table_name === 'notifications' && bundle.rows.notifications.length === 0 && !bundle.schema.some((c: any) => c.table_name === 'notifications')) continue;
-      if (["assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_cleanup", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
+      if (["task_file_references", "assistant_subscriptions", "assistant_external_events", "assistant_browsers", "cloud_environments", "assistant_responsibilities", "assistant_followups", "assistant_notes", "assistants", "assistant_operations", "assistant_events", "assistant_wakeups", "task_attempts", "agent_messages", "pi_package_state", "pi_package_cleanup", "pi_package_deployments", "pi_package_overrides", "llama_operations", "pi_packages", "model_credentials", "workspace_catalog", "task_tool_permissions", "artifact_shares", "execution_devices", "execution_calls", "execution_releases", "mcp_servers", "mcp_oauth", "mcp_workspace_overrides", "tool_results", "tool_result_assets", "command_logs", "command_log_chunks", "conversation_views"].includes(column.table_name) && bundle.rows[column.table_name].length === 0 && !bundle.schema.some((c: any) => c.table_name === column.table_name)) continue;
       const defaults = additions[column.table_name];
       if (!defaults || !Object.hasOwn(defaults, column.column_name)) throw Error('备份缺少未知数据库字段');
       for (const row of bundle.rows[column.table_name]) {
@@ -461,6 +470,7 @@ export async function restoreBackup(
         }
       }
       await tx.query("SELECT setval(pg_get_serial_sequence('assistant_events','sequence'),GREATEST(COALESCE((SELECT max(sequence) FROM assistant_events),0),1),EXISTS(SELECT 1 FROM assistant_events))");
+      await backfillTaskFiles(tx,{force:true});
       for (const table of ["events", "audit_log"])
         await tx.query(
           `SELECT setval(pg_get_serial_sequence('${table}','id'),GREATEST(COALESCE((SELECT max(id) FROM "${table}"),0),1),EXISTS(SELECT 1 FROM "${table}"))`,

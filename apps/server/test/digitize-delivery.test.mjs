@@ -4,8 +4,12 @@ import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {join,relative,isAbsolute} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
-import {verifyLocalDigitization} from '../dist/digitization-verifier.js';
+import {tsImport} from 'tsx/esm/api';
+// Use the prepared source runtime; the lightweight build omits native dependencies.
+const {verifyLocalDigitization}=await tsImport('../src/digitization-verifier.ts',import.meta.url);
 import {verificationRequest} from '../dist/delivery-verification.js';
+import {privateProcessStorage} from '../dist/plugin-storage.mjs';
+import {listExecutionStorage} from '../dist/storage-execution.mjs';
 
 test('digital host verification uses its independent SkillRuntime and host contract',async t=>{
   const root=await mkdtemp(join(tmpdir(),'zelos-digital-host-'));
@@ -17,6 +21,7 @@ test('digital host verification uses its independent SkillRuntime and host contr
   const request={contract:'zelos.digitized-drawing.v1',directory:'deliverables',sourcePath:'original.png',
     sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,visualImageHashes:[]};
   const report=await verifyLocalDigitization(root,request,new AbortController().signal);
+  const state=privateProcessStorage();assert.equal((await listExecutionStorage(state.home,{kind:'desktop-process'})).filter(record=>record.external.context.executorState===state.stateDir).length,0);
   assert.equal(report.delivery_valid,false);
   assert.equal(report.scope.contract,request.contract);
   assert.match(report.errors.join('\n'),/digitization-result.json/);

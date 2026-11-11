@@ -29,6 +29,7 @@ export async function respond(message) {
     if (params.name === 'slow') await new Promise(done => setTimeout(done, 120000).unref());
     result = { content: [{ type: 'text', text: params.name === 'echo' ? params.arguments.text === '__session__' ? `${process.pid}:${++sessionCount}` : String(params.arguments.text) : 'fixture failure' }], ...(params.name === 'failure' ? { isError: true } : {}) };
     if(params.name==='echo'&&params.arguments.text==='__large__')result={content:[{type:'text',text:'x'.repeat(100020)}],structuredContent:{value:'y'.repeat(100020)}};
+    if(params.name==='echo'&&params.arguments.text==='__environment__')result={content:[{type:'text',text:JSON.stringify({inherited:Boolean(process.env.ZELOS_MCP_TEST_HOST_SECRET),explicit:Boolean(process.env.ZELOS_MCP_TEST_EXPLICIT),temp:process.env.TEMP,tmp:process.env.TMP,tmpdir:process.env.TMPDIR})}]};
   } else return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Unknown method' } };
   return { jsonrpc: '2.0', id, result };
 }

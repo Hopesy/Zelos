@@ -8,6 +8,7 @@ import { extname } from "node:path";
 import { Worker } from "node:worker_threads";
 import { requireDocumentTools } from './image-profile.js';
 import {prepareBuiltinCapability} from './builtin-capabilities.mjs';
+import {StorageResourceUse} from './storage-resource-lifecycle.mjs';
 
 export interface DocumentContent {
   content: string;
@@ -140,11 +141,14 @@ export class DocumentsService {
     if (this.workers.size+this.preparations.size >= 2)
       throw new ServiceUnavailableException("文档正在处理中，请稍后重试");
     const preparing=new AbortController();this.preparations.add(preparing);
+    const resources=new StorageResourceUse({writer:'host'});
+    let workerReclaimed=true;
+    try {
     let documentRuntime:string|null;
-    try{documentRuntime=await prepareBuiltinCapability('documents',{signal:preparing.signal});}
+    try{documentRuntime=await prepareBuiltinCapability('documents',{signal:AbortSignal.any([preparing.signal,resources.signal]),use:resources});}
     finally{this.preparations.delete(preparing);}
     preparing.signal.throwIfAborted();
-    return new Promise((resolve, reject) => {
+    return await new Promise<DocumentContent>((resolve, reject) => {
       const worker = new Worker(
         new URL("./document-worker.mjs", import.meta.url),
         {
@@ -157,16 +161,18 @@ export class DocumentsService {
         },
       );
       this.workers.add(worker);
+      workerReclaimed=false;
       let finished = false;
       const finish = (error?: Error, result?: DocumentContent) => {
         if (finished) return;
         finished = true;
         clearTimeout(timer);
+        resources.signal.removeEventListener('abort',abort);
         // Keep the slot occupied until termination actually completes.
-        void worker.terminate().finally(() => this.workers.delete(worker));
-        if (error) reject(error);
-        else resolve(result!);
+        void worker.terminate().then(()=>{workerReclaimed=true;this.workers.delete(worker);if(error)reject(error);else resolve(result!);},reject);
       };
+      const abort=()=>finish(Error('文档资源租约已中断'));
+      resources.signal.addEventListener('abort',abort,{once:true});
       const timer = setTimeout(
         () =>
           finish(
@@ -191,7 +197,9 @@ export class DocumentsService {
         if (!finished)
           finish(new BadRequestException("文档处理已中断，请重试"));
       });
+      if(resources.signal.aborted)abort();
     });
+    } finally { await resources.close({reclaimed:workerReclaimed}); }
   }
   async onApplicationShutdown() {
     for(const preparation of this.preparations)preparation.abort();

@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "scope": "Windows per-task/run reusable shell worker; durable task lifecycle release and reconnect protocol. Continuous project/log/temp storage budgets remain pending.",
+  "implemented": [
+    "Pi public operations per command; one Job and worker per task/run/workspace/root",
+    "Persistent release intent in task terminal/cancel/delete/recovery transactions; same owner/device/workspace/task/run",
+    "Late generation refusal survives executor restart; exact run release leaves other runs/tasks active",
+    "Release waits for OS process-tree confirmation and original log completion; failures retain ownership",
+    "SQLite reviewed additive migration chain and account backup compatibility"
+  ],
+  "verified": [
+    "Actual source desktop runtime, WebSocket transport, TasksService and SQLite; controlled short Agent result in lifecycle fixture",
+    "Completed and waiting-cancelled task kills detached child, preserves files/logs; offline delete retains parent/child release intents through reconnect",
+    "Coordinator failure cancels waiting child with durable release; ordinary and coordinated interrupted runs enqueue during service restart",
+    "Same worker PID reused across commands; old release does not stop new run or separate task",
+    "Release intent rollback/deduplication, foreign account, offline backlog, backoff and resumed queue",
+    "Injected stop acknowledgement loss after actual OS exit retains the ShellGroup; late call is refused and a confirmed retry removes the group."
+  ],
+  "build": {
+    "command": "pnpm --filter @zelos/server exec tsc -p tsconfig.json",
+    "exitCode": 0
+  },
+  "runs": [
+    {
+      "phase": "final focused",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=execution-release,local-space-binding,agent-coordination-contract,agent-durability,executor-admission,local-executor,local-command-logs,sqlite-catalog-upgrade,account-backup,device-receipt-lifecycle",
+      "passed": 74,
+      "failed": 0,
+      "backupPassed": 1,
+      "cleanupPassed": 1,
+      "durationMs": 116696.0812,
+      "peakBytes": 25315203,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "full Pi",
+      "command": "pnpm run test:storage-governance --pi",
+      "verifyPi": "passed",
+      "serverBuild": "passed",
+      "passed": 219,
+      "failed": 2,
+      "skipped": 1,
+      "durationMs": 453076.5392,
+      "peakBytes": 23735527,
+      "ownedRunRemoved": true,
+      "failure": "agent-completion-review: Data cannot be cloned, out of memory; child case and file counted as two failures",
+      "skip": "packaged fd/rg staging absent; follow-up uses installed executables"
+    },
+    {
+      "phase": "isolated Pi failed-file rerun",
+      "command": "node scripts/test-storage-governance.mjs --only=agent-completion-review",
+      "passed": 16,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "durationMs": 59374.9682,
+      "peakBytes": 17236993,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "final stop-acknowledgement regression",
+      "command": "node scripts/test-storage-governance.mjs --only=local-executor",
+      "passed": 20,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "durationMs": 27438.5992,
+      "peakBytes": 5484358,
+      "ownedRunRemoved": true
+    }
+  ],
+  "findings": [
+    "Initial cancelled-group exit race fixed by waiting before reuse",
+    "Source worker initially lacked TypeScript loader; now shares nodeWorkerArgs",
+    "Local command log fixture path now resolves relative to import.meta.url",
+    "Delete fixture adjusted to existing requirement that child tasks finish before deletion",
+    "An earlier broad account suite attempted missing Docker image; governed entry now selects backup-only case, production behavior unchanged",
+    "Full Pi error diagnosed from database response as allocation exhaustion; subsequent system snapshot: free physical 750336 KiB and free virtual 3327332 KiB. A causal leak has not been established; same source isolated rerun passed."
+  ],
+  "remaining": [
+    "Production durable Job enrollment and startup storage reconciliation",
+    "One accounting domain for shared project writes and external observers; project/log/temp budgets",
+    "Release queue/marker capacity and retention, device handover ownership audit",
+    "Other process families; native file/network policies and platform-specific sandbox acceptance"
+  ],
+  "combined": {
+    "status": "passed",
+    "command": "ZELOS_TEST_SEARCH_TOOLS=<installed executor-tools> node scripts/test-storage-governance.mjs --consumers",
+    "passed": 318,
+    "failed": 0,
+    "skipped": 0,
+    "backupPassed": 1,
+    "cleanupPassed": 1,
+    "durationMs": 474608.5834,
+    "backupDurationMs": 8916.0372,
+    "cleanupDurationMs": 1553.0164,
+    "peakBytes": 25306989,
+    "ownedRunRemoved": true,
+    "searchTools": "C:/Users/zhouh/AppData/Local/Programs/Zelos/resources/service/executor-tools",
+    "notes": "Same production source; later added lost-stop-acknowledgement case is covered by the final focused run."
+  },
+  "recordedAt": "2026-11-09T16:08:05.5582958Z",
+  "fingerprints": [
+    {
+      "path": "apps/server/src/execution-release.ts",
+      "sha256": "29550a22e44ecd98ba318479a7bad77c71c2deb7dfc3f21d82a75012b8dc1903",
+      "bytes": 3141
+    },
+    {
+      "path": "apps/server/src/executor/owned-shell.ts",
+      "sha256": "8ef6a504e07336a31e49ec422885ba7580455056f90f8fd58d04751f9c71ced9",
+      "bytes": 3140
+    },
+    {
+      "path": "apps/server/src/executor/owned-shell-worker.mjs",
+      "sha256": "5315c457e690dfbc96e703c4b71048a027c659b8c034e3f546a5f18633403aba",
+      "bytes": 1787
+    },
+    {
+      "path": "apps/server/src/executor/command-logs.ts",
+      "sha256": "0851300014a97440681bb3178fba85c146411dd02440272c9abca8205afcd69a",
+      "bytes": 13756
+    },
+    {
+      "path": "apps/server/src/executor/local.ts",
+      "sha256": "bf397487155b8d8e28fb934b358ea9c1aad421cdda0b47f19ec40533bce73038",
+      "bytes": 65662
+    },
+    {
+      "path": "apps/server/src/executor/worker.ts",
+      "sha256": "f01f3339c187d06f07528bf8b7068dbc7b40a44c2d7564d55a6ecd7768a08ea4",
+      "bytes": 10584
+    },
+    {
+      "path": "apps/server/src/device-execution.ts",
+      "sha256": "82e7fbb80943d544929f34e88a3165f40cc0db8b1f3d295fbd5d1ae2aba5c0fc",
+      "bytes": 31665
+    },
+    {
+      "path": "apps/server/src/tasks.ts",
+      "sha256": "a39c583b3e6f4205645e18ca1a5a57d23ed553df959bd617b69a5c174f364ab0",
+      "bytes": 102693
+    },
+    {
+      "path": "apps/server/src/task-attempts.ts",
+      "sha256": "6fe603504d3bb2301cde89531d6057c2bdb84af8e24c442ab3ab07ada30da00c",
+      "bytes": 10974
+    },
+    {
+      "path": "apps/server/src/database.ts",
+      "sha256": "fccb7babcf17eec5a08308b2a7a598184ec1251e134f3e68815f7cccdf13bd5d",
+      "bytes": 17978
+    },
+    {
+      "path": "apps/server/src/sqlite-database.mjs",
+      "sha256": "d63693f32e73b0172719b592c5ef2323b365951e59b159010709547e9814265c",
+      "bytes": 11625
+    },
+    {
+      "path": "apps/server/src/sqlite-catalog.mjs",
+      "sha256": "0f1cd2076c9294fdd9494bbc1cc597b95b1798b8e0dd9c65bbc3dcddfccf6418",
+      "bytes": 222990
+    },
+    {
+      "path": "apps/server/src/backup.ts",
+      "sha256": "61060e3c5624e7195ad96e4ccebcd3b48a759cb5ac799ce463996550e7fdf09d",
+      "bytes": 24556
+    },
+    {
+      "path": "apps/server/test/execution-release.test.mjs",
+      "sha256": "f317721e2e1cbd37d620fd7e951e78c4d7ad2d7179c7328bf84b189b26ac1166",
+      "bytes": 3795
+    },
+    {
+      "path": "apps/server/test/local-executor.test.mjs",
+      "sha256": "21649be069ad43cb3ee2d3f7a73c555d97f3cb5dfe453f5753593a7522973f80",
+      "bytes": 29474
+    },
+    {
+      "path": "apps/server/test/local-space-binding.test.mjs",
+      "sha256": "ecd788e815127a0fe2702f5bba8c4b8af5205908c24d8a42c400483acbcf7eaf",
+      "bytes": 12409
+    },
+    {
+      "path": "apps/server/test/agent-coordination-contract.test.mjs",
+      "sha256": "620a9a9c2b3faec6604d0989c5099ba08443e2c7f82d08408a07e4c19dcd6aa6",
+      "bytes": 33322
+    },
+    {
+      "path": "apps/server/test/local-command-logs.test.mjs",
+      "sha256": "b92add226768e4e6db05d283ee043726b6f72d1b40bf170c739b4ff59b2afceb",
+      "bytes": 19714
+    },
+    {
+      "path": "apps/server/test/sqlite-catalog-upgrade.test.mjs",
+      "sha256": "0e50b2179ecc221727ec55b84e385ecc485e3f1b04b697ea315055f96ba5434d",
+      "bytes": 10161
+    },
+    {
+      "path": "apps/server/test/account-packages.test.mjs",
+      "sha256": "e884bdd6bfac04ec2cc571bfb9a21c46a4ae547326f37134bc642e3e23aed1aa",
+      "bytes": 17195
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "sha256": "425e9907401a5f0e4e7c71f025c53902207331f6fc679f05ba178f08ee3f53a5",
+      "bytes": 5102
+    },
+    {
+      "path": "apps/server/dist/execution-release.js",
+      "sha256": "cb8d58a5ca993f9da82f1f4fe03621f3edfde64949c0ded769e7ffae8924eada",
+      "bytes": 3464
+    },
+    {
+      "path": "apps/server/dist/executor/owned-shell.js",
+      "sha256": "bced9fe007f8f7076b8bd266dbb9966d55b53d60cc74f6e976b28f5edc11abbc",
+      "bytes": 3828
+    },
+    {
+      "path": "apps/server/dist/executor/owned-shell-worker.mjs",
+      "sha256": "55ba73182118fa797729410965f62e6db638b209f2a601fac08f993318031dba",
+      "bytes": 2132
+    },
+    {
+      "path": "apps/server/dist/executor/command-logs.js",
+      "sha256": "7b654ffe47f14e752e995ff8e5e381179cb3b3b89f07926aed6a9433d257ad90",
+      "bytes": 15682
+    },
+    {
+      "path": "apps/server/dist/tasks.js",
+      "sha256": "3d8f31ea30f05f4235652a609af10012d9a8a3d58924a3af25364f688fbded33",
+      "bytes": 112613
+    },
+    {
+      "path": "apps/server/dist/task-attempts.js",
+      "sha256": "0195bcac1cd73cf7aab9f22156034b2e21ec4c8d7c7d5ae940e6b23919cc5bbf",
+      "bytes": 13453
+    },
+    {
+      "path": "apps/server/dist/device-execution.js",
+      "sha256": "a2b70b6fa963b6a6ade373ca0fd583f0b34c78546147510306705679606f6e3f",
+      "bytes": 35803
+    }
+  ],
+  "cleanup": {
+    "matchingTestNodeProcesses": 0,
+    "previousDeniedTargets": "retained",
+    "newRunDirectories": 0,
+    "budgetBytes": 134217728
+  }
+}

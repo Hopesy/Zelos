@@ -100,10 +100,12 @@ test('backup preserves account sources, restores older schemas and resets enviro
   const device=randomUUID();
   await db.query("INSERT INTO execution_devices(id,owner_id,name,platform,token_hash) VALUES($1,$2,'Offline','test',$3)",[device,owner,randomUUID()]);
   await db.query('INSERT INTO pi_package_cleanup(owner_id,device_id,package_id) VALUES($1,$2,$3)',[owner,device,randomUUID()]);
+  await db.query('INSERT INTO execution_releases(id,owner_id,device_id,workspace_id,task_id,run_id) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),owner,device,randomUUID(),randomUUID(),randomUUID()]);
   await app.close();app=null;
   const archive=await createBackup(data,'','Package-backup-2026'),decoded=await inspectBackup(archive,'Package-backup-2026');
   assert.deepEqual(decoded.rows.pi_packages[0].bundle,bundle);assert.deepEqual(decoded.rows.pi_package_deployments,[]);assert.deepEqual(decoded.rows.pi_package_state[0].operation,{});
   assert.deepEqual(decoded.rows.pi_package_cleanup,[]);
+  assert.deepEqual(decoded.rows.execution_releases,[]);
   process.env.DATA_DIR=restored;await restoreBackup(archive,'Package-backup-2026',restored,'');app=await createApp(true);
   const row=await app.get(Database).one('SELECT * FROM pi_packages WHERE id=$1',[id]);assert.equal(row.scope,'account');assert.equal(row.enabled,false);assert.equal(row.metadata.restoreRequired,true);assert.deepEqual(row.bundle,bundle);
   await app.close();app=null;
@@ -111,6 +113,7 @@ test('backup preserves account sources, restores older schemas and resets enviro
   // real encrypted restore path instead of only checking migration constants.
   const removed={workspace_catalog:['instructions'],projects:['legacy_document_id'],mcp_servers:['account_migrated','legacy_scope']};
   decoded.schema=decoded.schema.filter(column=>column.table_name!=='pi_package_cleanup');delete decoded.rows.pi_package_cleanup;
+  decoded.schema=decoded.schema.filter(column=>column.table_name!=='execution_releases');delete decoded.rows.execution_releases;
   decoded.schema=decoded.schema.filter(column=>column.table_name!=='service_accounts');delete decoded.rows.service_accounts;
   for(const table of ['model_profiles','task_model_bindings','service_resource_profiles','task_resource_bindings']){decoded.schema=decoded.schema.filter(column=>column.table_name!==table);delete decoded.rows[table];}
   decoded.schema=decoded.schema.filter(column=>!removed[column.table_name]?.includes(column.column_name));

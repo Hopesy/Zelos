@@ -55,6 +55,8 @@ import { saveDocumentImages } from './document-mcp-images.js';
 import { workspacePath } from './workspace.js';
 import { ServiceResources, mcpAuthorizationIdentity } from './service-resources.js';
 import { contentDigest as requestHash } from './content-digest.js';
+import {reserveOwnedDirectoriesWrite} from './storage-owned-write.mjs';
+import {writeImmutableStorageFile} from './storage-writes.mjs';
 
 const text = (value: unknown) => ({
   content: [
@@ -727,9 +729,12 @@ export class McpService implements OnModuleDestroy {
         throw Object.assign(error as Error,{code:operation.action==='call'?'EXECUTION_UNCERTAIN':'MCP_ERROR'});
       }
       if (row.target === 'cloud' && connection.transport === 'stdio' && connection.command === documentMcpCommand && operation.action === 'call') {
-        const scope=await this.db.one('SELECT parent_task_id,subtask_spec FROM tasks WHERE id=$1 AND owner_id=$2',[context.id,owner]);
+        const scope=await this.db.one('SELECT parent_task_id,subtask_spec,workspace_id FROM tasks WHERE id=$1 AND owner_id=$2',[context.id,owner]);
         const root = taskWorkspaceRoot(this.config.dataDir, { ...scope,id: context.id, owner_id: owner, workspace_id: row.workspace_id });
-        result = await saveDocumentImages(result, context.callId || id, relative => workspacePath(root, relative));
+        result=await saveDocumentImages(result,context.callId||id,relative=>workspacePath(root,relative),{signal:combined,
+          publish:(target,bytes)=>writeImmutableStorageFile(root,target,bytes,{signal:combined,admit:()=>reserveOwnedDirectoriesWrite(this.config.dataDir,
+            {ownerId:owner,workspaceId:row.workspace_id||scope?.workspace_id||context.id,taskId:context.id},
+            {targetRoot:root,accountPaths:[storage.account(this.config.dataDir,owner)],workspacePaths:[root],taskPaths:[root],bytes:bytes.length,files:1,signal:combined})})});
       }
       return redactMcp(result, connection, [accessToken || '']);
     } catch (error: any) {

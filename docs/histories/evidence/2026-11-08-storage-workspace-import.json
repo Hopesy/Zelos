@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T12:37:03.851Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "schema": 7,
+  "sourceSha256": {
+    "apps/server/src/storage-workspace.mjs": "8935deed80e1c38f6cb0e181ebaa23d1d74c8aabecd15305c5bbd8af7a3cd0dd",
+    "apps/server/src/workspace-catalog.ts": "57029026ad9885139063fdb7cafd2eae25fb380c93f467f3aa1c797d3480dcc1",
+    "apps/server/src/storage-governance.mjs": "bfe87711c11ac18a59ec71e1c09d50a7b57ad28a51a82344127448df4a2147b9",
+    "apps/server/src/storage-ledger.mjs": "d54bfae5e4d7feb9fe00699b6d9e7f1453ba771eb3218484cd51915e538e5053",
+    "apps/server/test/storage-workspace.test.mjs": "e33237945cabf711621efed5510ee4cc0bda934f63349e9c07442888cbf383ad",
+    "apps/server/test/storage-writes.test.mjs": "feda898c66e956e42262d39f8bc311dba514055285816ec73525e62234648925",
+    "scripts/test-storage-governance.mjs": "cff9e1a1351c1138084ba05649a749c3d43123faf0b25f7f4d43ac3ecb64a655"
+  },
+  "typescript": "passed",
+  "runs": [
+    {
+      "command": "pnpm run test:storage-governance '--only=storage-workspace,storage-writes'",
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        14796.4377,
+        1630.168
+      ],
+      "peakBytes": 2922499,
+      "scope": "Initial catalog and scoped admission implementation"
+    },
+    {
+      "command": "pnpm run test:storage-governance '--only=storage-workspace'",
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        5408.2482,
+        1241.9308
+      ],
+      "peakBytes": 442845,
+      "scope": "Final production cleanup of newly-created empty project parents and shared policy reuse"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-workspace,storage-writes'",
+      "passed": 9,
+      "failed": 1,
+      "skipped": 0,
+      "peakBytes": 2098814,
+      "failure": "New HTTP fixture sent multipart field file; existing import contract requires file_0. Request rejected with 400 before import. Fixture corrected to match production contract."
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs '--only=storage-workspace,storage-writes'",
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        11708.5901,
+        1518.1848
+      ],
+      "peakBytes": 3034876,
+      "scope": "Final source and real HTTP import plus existing business file/backup regression"
+    }
+  ],
+  "verified": [
+    "Authoritative owner/workspace/task paths feed the existing ledger; sibling task reservations share workspace/account charges",
+    "Task budget enforcement and administrative per-account overrides reuse storage.budget",
+    "Production WorkspaceCatalog import reserves before writing and settles after successful catalog commit",
+    "Real local HTTP multipart import succeeds within budget and returns structured 507 on a 1.2MB import under 1MiB workspace budget; refused catalog entry absent",
+    "Injected SQL commit failure cleans its generated workspace and empty project parent, settles zero retained bytes, and preserves prior imports",
+    "Out-of-workspace task paths fail before creation"
+  ],
+  "verificationBoundaries": [
+    "Catalog commit failure uses a SQL protocol fixture; filesystem and coordinator are real",
+    "HTTP success/refusal uses production Nest/Fastify, authentication and SQLite with no-container bootstrap",
+    "Scoped task admission helper tested; subtask snapshot/execution production lifecycle remains pending",
+    "Legacy command du monitor still uses its prior 512MiB threshold"
+  ],
+  "cleanup": {
+    "runDirectories": 0,
+    "testProcessResidue": 0,
+    "peakBytes": 3034876,
+    "limitBytes": 134217728,
+    "diskFreeBytesObserved": 31053570048,
+    "retainedEarlierDenied": [
+      ".Zelos-temp/storage-milestone/record.mjs",
+      ".Zelos-temp/storage-gc",
+      ".Zelos-temp/storage-resources",
+      ".Zelos-temp/storage-governance"
+    ]
+  },
+  "pending": [
+    "Subtask snapshot production budget/atomic copy integration",
+    "Command monitoring, configured 512MiB compatibility and background preview writer lifetime",
+    "Project output/export writes and checkpoint budgets",
+    "Original remaining DISK and SBX stages"
+  ]
+}

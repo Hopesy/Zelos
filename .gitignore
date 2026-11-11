@@ -17,6 +17,7 @@
 *.backup.env
 backups/
 /.qa/
+/.Zelos-temp/
 release/
 apps/desktop/.stage/
 apps/desktop/.qa/

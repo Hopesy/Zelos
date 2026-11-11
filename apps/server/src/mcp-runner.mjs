@@ -12,13 +12,16 @@ import { redactMcp,resolveMcpConnection } from './mcp-schema.js';
 import { resolveDocumentMcp } from './document-mcp-command.mjs';
 import { sandboxIsolation } from './sandbox-policy.mjs';
 import { executionProcess } from './managed-execution.mjs';
+import {createInterface} from 'node:readline';
 
 let client, clientClosing, controller, configuration, dispatcher, guardedFetch, catalog;
 let catalogRevision = 0, initialized = false, closing = false;
 let accessToken,activeRequest,transportLog='';
 const maxMessageBytes = 8 * 1024 * 1024;
+const parentStdio=process.env.ZELOS_MCP_PARENT_STDIO==='1';
 const send = (value) => {
-  if (process.connected) process.send(value, () => {});
+  if(parentStdio)process.stdout.write(JSON.stringify(value)+'\n');
+  else if (process.connected) process.send(value, () => {});
 };
 function closeClient() {
   // Cancellation during initialize and host shutdown may both request closure.
@@ -53,7 +56,7 @@ async function connect(signal) {
         command: containerProcess?.command || connection.command,
         args: containerProcess?.args || connection.args,
         cwd:container?undefined:connection.cwd?resolve(cwd,connection.cwd):cwd,
-        env: container?process.env:{ ...process.env, ...connection.env }, inheritEnv: false,
+        env: container?process.env:{ ...process.env, ...connection.env,...parentStdio?{TEMP:process.env.TEMP,TMP:process.env.TMP,TMPDIR:process.env.TMPDIR}:{} }, inheritEnv: false,
         maxMessageBytes, closeTimeoutMs: 750,onStderr:chunk=>{transportLog=(transportLog+chunk).slice(-8000);if(activeRequest)send({type:'log',id:activeRequest,result:{level:'stderr',text:chunk.slice(-4000)}});},
       });
   if(container){const start=transport.start.bind(transport);transport.start=async()=>{await start();await transport.send({jsonrpc:'2.0',method:'zelos/bootstrap',params:{command:connection.command,args:connection.args,env:connection.env,cwd:container.cwd,documentStateDirectory:configuration.documentStateDirectory}});};}
@@ -78,7 +81,7 @@ async function tools(signal, refresh) {
   return catalog;
 }
 process.on("disconnect", close);
-process.on("message", async (message) => {
+const onParentMessage = async (message) => {
   if (message.type === "close") return close();
   if (message.type === "cancel") { controller?.abort(); return; }
   if (closing) return;
@@ -240,4 +243,9 @@ process.on("message", async (message) => {
         resourceMetadataUrl: challenge.resourceMetadataUrl?.href?.slice(0, 3000), scope: challenge.scope?.slice(0, 2000), insufficientScope: challenge.error === 'insufficient_scope',
       } } : {}) });
   }
-});
+};
+if(parentStdio){
+  const lines=createInterface({input:process.stdin});
+  lines.on('line',line=>{try{if(Buffer.byteLength(line)>16*1024*1024)throw Error('MCP host request too large');void onParentMessage(JSON.parse(line));}catch{void close();}});
+  lines.once('close',()=>void close());
+}else process.on('message',onParentMessage);

@@ -69,7 +69,9 @@
     "image:build": "node scripts/build-runtime.mjs",
     "storage:inspect": "node scripts/zelos.mjs storage inspect",
     "storage:migrate": "node scripts/migrate-storage.mjs",
-    "test:storage": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json && node --test --test-concurrency=1 apps/server/test/sqlite-catalog-upgrade.test.mjs apps/server/test/sqlite-storage.test.mjs apps/server/test/unified-storage.test.mjs apps/server/test/storage-migration.test.mjs apps/server/test/runtime-home.test.mjs apps/server/test/runtime-migration.test.mjs apps/server/test/local-model-configuration.test.mjs",
+    "test:storage-inventory": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json && node --test --test-concurrency=1 apps/server/test/storage-inventory.test.mjs apps/server/test/storage-budget.test.mjs",
+    "test:storage-governance": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json && node scripts/test-storage-governance.mjs",
+    "test:storage": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json && node --test --test-concurrency=1 apps/server/test/storage-inventory.test.mjs apps/server/test/storage-budget.test.mjs apps/server/test/sqlite-catalog-upgrade.test.mjs apps/server/test/sqlite-storage.test.mjs apps/server/test/unified-storage.test.mjs apps/server/test/storage-migration.test.mjs apps/server/test/runtime-home.test.mjs apps/server/test/runtime-migration.test.mjs apps/server/test/local-model-configuration.test.mjs",
     "storage:gc": "node scripts/zelos.mjs storage gc",
     "test:browser": "pnpm --filter @zelos/server run build && node --test --test-concurrency=1 apps/server/test/browser-contract.test.mjs apps/server/test/desktop-browser.test.mjs apps/server/test/desktop-browser-continuity.test.mjs apps/server/test/browser-agent.test.mjs"
   },

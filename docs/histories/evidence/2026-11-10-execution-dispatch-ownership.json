@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "objective": "DISK-01–08 and SBX-01–05 remain in progress. This milestone implements original-device release routing, dispatch-time cleanup capacity and stopping a Windows Job when release-marker persistence fails.",
+  "implemented": [
+    "Persist execution_calls.run_id before dispatch; exact modern receipts and legacy possible owners route cleanup after rebind or detach.",
+    "Reserve cleanup slots in the owner/task transaction before task execution: 1024 per device, 4096 per account, including legacy possible owners. Terminal transitions activate existing slots; acknowledgement removes them.",
+    "Rebind/revoke atomically persist release intent; previously acknowledged historical tasks are not rebuilt into cleanup debt.",
+    "A terminal transition winning admission rejects dispatch and rolls back its receipt and slot. Host publication/checkpoint/preview operations keep their separate operation identities.",
+    "Explicit SQLite migration and backup compatibility preserve old receipts, credentials and pending retries. Legacy queued work remains retained when above new admission limits.",
+    "ENOSPC while persisting a release marker still stops the real Windows Job; the server receives failure and retains retry intent."
+  ],
+  "schema": {
+    "previousCatalog": "35954ea3bd775dcdd26ad8324cb2fd9584caac92cb2b7481602fd8aada5990dc",
+    "currentCatalog": "b1e80da5e370ea4bed5cd44681cdb41873ef129a75113bfab5df563be643d7c1",
+    "columns": {
+      "execution_calls.run_id": "nullable text; null for legacy receipts",
+      "execution_releases.requested": "boolean default true; false for reserved live runs"
+    },
+    "rollbackTested": true
+  },
+  "regression": {
+    "command": "node scripts/test-storage-governance.mjs --only=execution-release",
+    "passed": 2,
+    "failed": 1,
+    "failure": "Legacy receipt belongs to device; workspace now points to offline. Original implementation enqueued offline instead of device.",
+    "observedPeakBytes": 0,
+    "peakNote": "Sub-second run completed before periodic sampling.",
+    "ownedRunRemoved": true
+  },
+  "runs": [
+    {
+      "phase": "initial routing, capacity, migration and receipt tests",
+      "command": "node scripts/test-storage-governance.mjs --only=execution-release,sqlite-catalog-upgrade,device-receipt-lifecycle",
+      "passed": 17,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "durationMs": 4124.3076,
+      "observedPeakBytes": 1238804,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "real Windows Shell and first transfer consumer",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=local-space-binding,account-backup,local-executor",
+      "passed": 26,
+      "failed": 1,
+      "skipped": 0,
+      "durationMs": 81706.8242,
+      "failure": "Transfer fixture exposed an unrelated read operation retaining a dormant cleanup slot. Admission was narrowed to persisted task runs and owned Shell execution; host operations remain available independently.",
+      "coverage": "All 26 local-executor cases passed, including injected marker ENOSPC followed by real Job exit. command-logs production code remained unchanged in later phases.",
+      "deferred": [
+        "account-backup",
+        "cleanup"
+      ],
+      "observedPeakBytes": 8800889,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "corrected host-operation handling and real Pi/WebSocket logs",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=local-space-binding,account-backup,local-command-logs,execution-release,device-receipt-lifecycle",
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0,
+      "backupPassed": 1,
+      "cleanupPassed": 1,
+      "durationsMs": [
+        60732.284,
+        8297.3429,
+        1228.7475
+      ],
+      "observedPeakBytes": 25379652,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "final production code with mixed legacy ownership and cleanup admission",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=execution-release,sqlite-catalog-upgrade,device-receipt-lifecycle,local-space-binding,account-backup",
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "backupPassed": 1,
+      "cleanupPassed": 1,
+      "durationsMs": [
+        44301.2628,
+        8523.7382,
+        1688.525
+      ],
+      "observedPeakBytes": 9779846,
+      "ownedRunRemoved": true,
+      "coverage": "Real source desktop workers, SQLite and WebSocket; intentionally dropped revoke-workspace frame; release-run reaches the original device and its background Job exits. Also terminal/cancel/delete/reconnect, mixed legacy/modern ownership, 1024-slot pressure, terminal-versus-dispatch ordering, host publication and rollback."
+    }
+  ],
+  "checks": {
+    "typescript": "passed: pnpm --filter @zelos/server exec tsc -p tsconfig.json",
+    "piBoundaryAndPinnedRuntime": "passed: pnpm run verify:pi; Pi 1.4.0 / pi-code 1.5.2",
+    "fullPiSuite": "not repeated; real Pi consumer coverage listed separately",
+    "fullStorageConsumers": "not repeated; previous full-run result remains tied to its prior version",
+    "diffWhitespace": "passed: git diff --check"
+  },
+  "remaining": [
+    "Bounded desktop release-marker retention with durable rejection of delayed old calls; establish generation/dispatch-validity and legacy migration contract before eviction.",
+    "Database/control emergency disk space and minimal full-disk receipts.",
+    "Remaining process/category budgets, resource registration, account-scoped status/UI, unified policy and OS file/network isolation per the original DISK/SBX plan."
+  ],
+  "cleanup": {
+    "limitBytes": 134217728,
+    "entryLimit": 25000,
+    "maximumObservedBytes": 25379652,
+    "allOwnedRunsRemoved": true,
+    "existingDeniedPathsPreserved": true,
+    "remainingOwnedRunDirectories": 0
+  },
+  "fingerprints": [
+    {
+      "path": "apps/server/src/execution-release.ts",
+      "bytes": 6424,
+      "sha256": "95732b2ac479002dd0d2352afb23c2f3c622d4cc68a3520de739f1eda2b268a3"
+    },
+    {
+      "path": "apps/server/src/device-execution.ts",
+      "bytes": 33958,
+      "sha256": "9f447e9469896d39ee18dcb2d1ceb760ad989b7442264524c032e948c5f68261"
+    },
+    {
+      "path": "apps/server/src/database.ts",
+      "bytes": 18141,
+      "sha256": "7234400735eccb2261f2b9f70857ef2d91b2269b43ccb7441ac50e9270d050c4"
+    },
+    {
+      "path": "apps/server/src/sqlite-database.mjs",
+      "bytes": 12675,
+      "sha256": "0046b0d995ce8dd917b4ac07da4b2071990ad39d0501fa3a7b62e91ec1ce270a"
+    },
+    {
+      "path": "apps/server/src/sqlite-catalog.mjs",
+      "bytes": 223455,
+      "sha256": "4e797c53ca4367521ca0f9fa892bcfb69f8f9aa10fa320c85d67a396149be925"
+    },
+    {
+      "path": "apps/server/src/backup.ts",
+      "bytes": 24633,
+      "sha256": "7490b179f44167bc645e82f0cfaeae53611f6edb9c2beafbff94986659ce62f5"
+    },
+    {
+      "path": "apps/server/src/executor/command-logs.ts",
+      "bytes": 14709,
+      "sha256": "b6b092934ce01bf46534eeb580f9fbc8655dab4b750cb1432a0dfd6e2e48696d"
+    },
+    {
+      "path": "apps/server/dist/execution-release.js",
+      "bytes": 6870,
+      "sha256": "c1b62e50e435c3453f59ed9a46e1f47b26bc585dbe7a60f3f6bfe3de15e80776"
+    },
+    {
+      "path": "apps/server/dist/device-execution.js",
+      "bytes": 38591,
+      "sha256": "242be7092e591a10d36b2ff6bbfa872825814271d0c0ec2aa4af5598b429ca17"
+    },
+    {
+      "path": "apps/server/dist/database.js",
+      "bytes": 19089,
+      "sha256": "4396e9cc51e6cfbc8a9aa2465fb7516550d83648d9fb0604c44e20c4f7508602"
+    },
+    {
+      "path": "apps/server/dist/sqlite-database.mjs",
+      "bytes": 15270,
+      "sha256": "095d36b149cd2d91e62572c1b1b1250f5969c2932e38e6315c07231db8374dde"
+    },
+    {
+      "path": "apps/server/dist/sqlite-catalog.mjs",
+      "bytes": 301192,
+      "sha256": "9eba38ac553b7beb0d76d793dc1f7ca6e8fac833d2beafdd4b3bb371a8a50758"
+    },
+    {
+      "path": "apps/server/dist/backup.js",
+      "bytes": 26887,
+      "sha256": "9ee3994139c072a12ab1d90025c04075707448dcb35b15a17e48b4681eafc6c5"
+    },
+    {
+      "path": "apps/server/dist/executor/command-logs.js",
+      "bytes": 16829,
+      "sha256": "2452af5876920955e3da2dc138408bbf4c21b645cd931e0a5fb0ab21b2a519b9"
+    },
+    {
+      "path": "apps/server/test/execution-release.test.mjs",
+      "bytes": 12417,
+      "sha256": "7568c108e68f3b85c64da8fba9f3c4b58f95aa4f6dcd19a0d276188a0b9f8376"
+    },
+    {
+      "path": "apps/server/test/device-receipt-lifecycle.test.mjs",
+      "bytes": 4558,
+      "sha256": "96c7c281965ed8254897ee141d69754b7e4900646f366dc6c7c26866dbae0e50"
+    },
+    {
+      "path": "apps/server/test/sqlite-catalog-upgrade.test.mjs",
+      "bytes": 12350,
+      "sha256": "ee932a57ec12bdbb0583489b9eff6fcaed5557db13a7a658adc14f059a22fb20"
+    },
+    {
+      "path": "apps/server/test/local-space-binding.test.mjs",
+      "bytes": 15133,
+      "sha256": "362425ee8dfa7e7d2c90e51cadab35cb70e75f27f3dfe032f9dc9c2fff10b846"
+    },
+    {
+      "path": "apps/server/test/local-executor.test.mjs",
+      "bytes": 36183,
+      "sha256": "832bc387b19c7619cd2d5a47d11a30fed5efc73fe86d95be34c10447cdf8f015"
+    }
+  ],
+  "recordedAt": "2026-11-10T01:42:29.9199875Z"
+}

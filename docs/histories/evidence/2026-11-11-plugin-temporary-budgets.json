@@ -1,0 +1,685 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-11T02:15:10.895036+00:00",
+  "objective": "Continue the existing TODO: plugin attachments and enterprise private directories, then codemode output adoption and independent digitization verification.",
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted; inherited changes preserved",
+  "initialChangedPaths": 180,
+  "changedPathsBeforeEvidence": 203,
+  "runtime": {
+    "node": "v24.19.0",
+    "platform": "win32",
+    "pi": "1.4.0",
+    "piCode": "1.5.2",
+    "piCoreChanged": false
+  },
+  "implemented": [
+    "Plugin and enterprise Node workers use ProcessStorage generations and Windows Job exit proof. Trusted account/workspace/task scope is bound outside provider requests and preserved across wrapper recomposition.",
+    "All TEMP variables use private tmp; enterprise HOME, USERPROFILE, APPDATA, LOCALAPPDATA and cwd share the measured generation. Cached WebSocket identity includes storage scope.",
+    "Bidirectional wire attachments reserve declared bytes before file creation. Pinned descriptors, directory/file identities and SHA256 protect readback and cleanup. Original 192 KiB / 128 MiB / 256 MiB / 8 limits retained.",
+    "Interrupted attachment reservations record generation, private directory identity and scope. The claimed parent generation confirms Job exit and empty private directory before settling only matching attachment reservations. Normal close and host-kill tests assert every held reservation is cleared.",
+    "Concurrent local directory observers share a complete root inventory. Repeated attachment admission reuses authenticated mappings while reading current policy.",
+    "Codemode manifests and streamed immutable copies use task/account/workspace admission. Source inode/size/mtime/hash are verified; quota rejection and source replacement retain recovery state without repeating script side effects.",
+    "Digitization verification reuses the executor SkillRuntime or a managed persistent state root. Source URL detection supports tsx query parameters; real prepared Python verification was exercised."
+  ],
+  "runs": [
+    {
+      "phase": "initial",
+      "selection": "harness-enterprise-models,harness-cached-transport,harness-http-proxy",
+      "groups": [
+        {
+          "tests": 6,
+          "suites": 0,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 74974.3343
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 2909.5707
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 3504063,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "c4b7120c2eeca43077d5ea147ca2c721458ae83a94234c692119ccd18bf36560",
+      "logBytes": 1177
+    },
+    {
+      "phase": "focused",
+      "selection": "plugin-storage,harness-large-wire",
+      "groups": [
+        {
+          "tests": 6,
+          "suites": 0,
+          "pass": 4,
+          "fail": 2,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 49599.0806
+        }
+      ],
+      "failures": [
+        "wire declarations compete atomically and replaced spool directories retain their files (2617.9766ms)",
+        "real plugin request, callback and response use private spool budgets and reject excess before file creation (9098.2362ms)",
+        "failing tests:"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 41943826,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "b0697d85c740f88cdd852e3f49c83cff13fbb2aeed99a96f7643831fc011ad75",
+      "logBytes": 2762
+    },
+    {
+      "phase": "focused2",
+      "selection": "plugin-storage,harness-large-wire",
+      "groups": [
+        {
+          "tests": 6,
+          "suites": 0,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 28992.7081
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 2888.4395
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 41943791,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "c497b5c0893516d6c8a96e0b2aaaff89f565ee29f7aafd61e661987ced492885",
+      "logBytes": 1131
+    },
+    {
+      "phase": "pi",
+      "selection": "--pi",
+      "groups": [],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 0,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "5b4b53c9c436c2afd17c46fa53d7273afa59d01e81745fcb317b7af56cbc96db",
+      "logBytes": 1163
+    },
+    {
+      "phase": "pi2",
+      "selection": "--pi",
+      "groups": [
+        {
+          "tests": 231,
+          "suites": 0,
+          "pass": 227,
+          "fail": 3,
+          "cancelled": 0,
+          "skipped": 1,
+          "todo": 0,
+          "duration_ms": 891732.7703
+        }
+      ],
+      "failures": [
+        "real worker reenters model selection and completes void compaction callbacks with production redaction (7754.8412ms)",
+        "manual compaction and branch summary route virtual selections and bill their actual physical model (16277.5199ms)",
+        "test\\pi-harness-conformance.test.mjs (12338.7118ms)",
+        "failing tests:"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 24020465,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "3b47a818617296c5d61c4ce90267fccc24455ac7d80de49ee877bdde0dac3cbd",
+      "logBytes": 35692
+    },
+    {
+      "phase": "audit",
+      "selection": "harness-audit-regressions",
+      "groups": [
+        {
+          "tests": 12,
+          "suites": 0,
+          "pass": 11,
+          "fail": 0,
+          "cancelled": 1,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 41829.3579
+        }
+      ],
+      "failures": [
+        "real worker reenters model selection and completes void compaction callbacks with production redaction (15024.8637ms)",
+        "failing tests:"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 951466,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "db1c6bdc0cdc434085d7af8996807b75272120cc45791aa4d2aa4225884108cb",
+      "logBytes": 1780
+    },
+    {
+      "phase": "audit-trace",
+      "selection": "harness-audit-regressions",
+      "groups": [
+        {
+          "tests": 12,
+          "suites": 0,
+          "pass": 11,
+          "fail": 0,
+          "cancelled": 1,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 31407.7565
+        }
+      ],
+      "failures": [
+        "real worker reenters model selection and completes void compaction callbacks with production redaction (15003.5987ms)",
+        "failing tests:"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 951467,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "92b063590a90a7d0cf543d566d9834e90a23bd960cbea8b7ce29e01381436fa4",
+      "logBytes": 1963
+    },
+    {
+      "phase": "final-focused",
+      "selection": "plugin-storage,harness-output-recovery,digitize-delivery,harness-temporary,harness-audit-regressions,harness-virtual-maintenance,pi-harness-conformance",
+      "groups": [
+        {
+          "tests": 22,
+          "suites": 0,
+          "pass": 18,
+          "fail": 3,
+          "cancelled": 1,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 88928.6397
+        }
+      ],
+      "failures": [
+        "digital host verification uses its independent SkillRuntime and host contract (5100.9709ms)",
+        "real worker reenters model selection and completes void compaction callbacks with production redaction (15016.3751ms)",
+        "codemode quota rejection retains a recoverable source and verifies its identity before retry (431.2439ms)",
+        "manual compaction and branch summary route virtual selections and bill their actual physical model (14079.3614ms)",
+        "failing tests:"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 16024230,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "71fd68dec41320c7f2fc4679d09f4ed4c01eac183d49cf7c77ef86703b5463ab",
+      "logBytes": 9035
+    },
+    {
+      "phase": "probe",
+      "selection": "harness-audit-regressions,harness-output-recovery,digitize-delivery",
+      "groups": [
+        {
+          "tests": 15,
+          "suites": 0,
+          "pass": 13,
+          "fail": 2,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 27257.0957
+        }
+      ],
+      "failures": [
+        "digital host verification uses its independent SkillRuntime and host contract (1277.4171ms)",
+        "real worker reenters model selection and completes void compaction callbacks with production redaction (13298.3363ms)",
+        "failing tests:"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 29186035,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "34b7d83531d4e7b75c6452227eb043801886d83fe695ba95c7ea42081bd2f1dc",
+      "logBytes": 3733
+    },
+    {
+      "phase": "probe2",
+      "selection": "harness-audit-regressions,digitize-delivery",
+      "groups": [
+        {
+          "tests": 13,
+          "suites": 0,
+          "pass": 11,
+          "fail": 1,
+          "cancelled": 1,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 42362.6722
+        }
+      ],
+      "failures": [
+        "digital host verification uses its independent SkillRuntime and host contract (1258.696ms)",
+        "real worker reenters model selection and completes void compaction callbacks with production redaction (15004.0297ms)",
+        "failing tests:"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 2894565,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "d028e6d2585c3405ea6f893eb390ff37641ddc32eb8d69e60cce048fc8604f31",
+      "logBytes": 3553
+    },
+    {
+      "phase": "probe3",
+      "selection": "harness-audit-regressions,harness-virtual-maintenance,digitize-delivery",
+      "groups": [
+        {
+          "tests": 14,
+          "suites": 0,
+          "pass": 13,
+          "fail": 0,
+          "cancelled": 1,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 84774.9251
+        }
+      ],
+      "failures": [
+        "real worker reenters model selection and completes void compaction callbacks with production redaction (19993.5575ms)",
+        "failing tests:"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 6723752,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "25aaf518de36e6148f2afa7dcb20f6d97afbbf9108980a529773505fa337cb6a",
+      "logBytes": 2549
+    },
+    {
+      "phase": "final-core",
+      "selection": "harness-audit-regressions,plugin-storage,storage-execution,harness-large-wire",
+      "groups": [
+        {
+          "tests": 37,
+          "suites": 0,
+          "pass": 37,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 62767.7623
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 1770.2607
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 43567864,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "44640f2ca749c8df3ea8828693285a963ee6713d93e2ec6460c4d489cf3b188b",
+      "logBytes": 4619
+    },
+    {
+      "phase": "final-settlement",
+      "selection": "plugin-storage,storage-execution,harness-cached-transport,harness-output-recovery,harness-temporary",
+      "groups": [
+        {
+          "tests": 27,
+          "suites": 0,
+          "pass": 27,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 65487.8066
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 2362.6232
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 15888181,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "08d2b72fa43f529722fe547e6fcff7b2a597b816726d5e9cb40f45ad6d4f9b6a",
+      "logBytes": 3564
+    },
+    {
+      "phase": "final-smoke",
+      "selection": "plugin-storage,digitize-delivery,harness-audit-regressions",
+      "groups": [
+        {
+          "tests": 17,
+          "suites": 0,
+          "pass": 17,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 22045.058
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 1578.795
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 7512050,
+        "ownedRunRemoved": true
+      },
+      "logSha256": "f8610f5a703dd047a3197c4cedf543c045bbf63f35cbf1905ef5c77cf8c46f24",
+      "logBytes": 2319
+    }
+  ],
+  "corrections": [
+    {
+      "issue": "Worker dependency closure initially pulled host-only ProcessStorage through wire admission.",
+      "resolution": "Split plugin-wire-storage.mjs and included its lightweight dependencies in the execution image source list. Final verify:pi passes."
+    },
+    {
+      "issue": "Standalone test default inherited a shared legacy parent ledger.",
+      "resolution": "Use an isolated layout 3 home inside the test capsule; production callers provide authenticated homes."
+    },
+    {
+      "issue": "Concurrent complete inventories invalidated one another.",
+      "resolution": "Share pending complete inventory per coordinator/root; virtual-model maintenance and concurrent execution accounting pass."
+    },
+    {
+      "issue": "140 prepareArguments calls transported roughly 950208 bytes each and exceeded a 15-second unrelated regression deadline.",
+      "resolution": "Keep 140 calls, reentry/redaction assertions and original deadline, use only the two fixture models. Separate actual 40 MiB attachment round-trip retained. Final reentry case 3562.9574 ms."
+    },
+    {
+      "issue": "Lightweight dist omits native digitization Python; tsx appends a query to import.meta.url.",
+      "resolution": "Exercise prepared source runtime and identify TypeScript via fileURLToPath. Final real verification 3219.2521 ms."
+    },
+    {
+      "issue": "Quota fixture assumed legacy runtime directory despite a unified layout marker.",
+      "resolution": "Use storage.session; quota refusal, replacement and recover-once assertions pass."
+    },
+    {
+      "issue": "Force-killed host cleanup removed spool bytes but left ordinary attachment reservations.",
+      "resolution": "Bind each attachment to durable generation metadata and settle after parent exit/cleanup. Final test asserts one recovered attachment receipt and zero total held rows."
+    }
+  ],
+  "coverage": {
+    "fullPiFirstRun": {
+      "passed": 227,
+      "failed": 3,
+      "skipped": 1,
+      "durationMs": 891732.7703,
+      "failureFollowups": {
+        "harness-audit-regressions": "final-smoke passed",
+        "harness-virtual-maintenance": "probe3 passed 39884.8745 ms",
+        "pi-harness-conformance": "final-focused passed 11833.8065 ms"
+      },
+      "skip": "packaged fd/rg dependency",
+      "note": "Full suite ran once before later codemode/digitization changes; final changed paths validated with focused real consumers."
+    },
+    "finalSettlement": {
+      "passed": 27,
+      "cleanupPassed": 1,
+      "durationMs": 65487.8066,
+      "cleanupDurationMs": 2362.6232
+    },
+    "finalSmoke": {
+      "passed": 17,
+      "cleanupPassed": 1,
+      "durationMs": 22045.058,
+      "cleanupDurationMs": 1578.795
+    },
+    "largeWire": {
+      "phase": "final-core",
+      "bytesAtLeast": 41943040,
+      "realRequestCallbackResult": true,
+      "durationMs": 16420.0992
+    },
+    "initialEnterpriseConsumers": "IAM/Vertex credentials, proxy, cancellation and idle timeout passed in initial; cached WebSocket reuse and isolation revalidated in final-settlement."
+  },
+  "checks": {
+    "typeScript": "pass",
+    "verifyPi": "pass: 388 source files, 3 compatibility files; dependency closure checked",
+    "diffCheck": "pass",
+    "verifyLogSha256": "e09eb6ebcc9e3f189daa62a7112d4f67025c88d1e08a178349a6999e231b9558"
+  },
+  "pending": [
+    "Pi 1.4.0 initial codemode text/image spill still uses SDK system TEMP; public CodemodeToolOptions has no writer/directory injection. Durable host adoption is implemented.",
+    "Desktop update staging admission, cancellation cleanup and detached installer-helper recovery; preserve backup/rollback and outliving-Electron semantics.",
+    "Per-generation capability resource leases, Linux process ownership/profile budgets, container attachment admission and remaining DISK/SBX gates.",
+    "Historical v1 PID-only private-temp markers retained for producer-tree/directory verification."
+  ],
+  "cleanup": {
+    "perRunLimitBytes": 134217728,
+    "maxEntries": 25000,
+    "observedPeakBytes": 43567864,
+    "allRunCapsulesRemoved": true,
+    "oldFixtureCoordinator": {
+      "path": "C:\\Users\\zhouh\\Desktop\\Zelos\\.Zelos-temp\\.zelos-storage-control",
+      "roots": [
+        "C:\\Users\\zhouh\\Desktop\\Zelos\\.Zelos-temp\\st-3TI06Y",
+        "C:\\Users\\zhouh\\Desktop\\Zelos\\.Zelos-temp\\st-98djFe",
+        "C:\\Users\\zhouh\\Desktop\\Zelos\\.Zelos-temp\\st-DL8Wo2",
+        "C:\\Users\\zhouh\\Desktop\\Zelos\\.Zelos-temp\\st-Xk3rAr",
+        "C:\\Users\\zhouh\\Desktop\\Zelos\\.Zelos-temp\\st-h0HTtv",
+        "C:\\Users\\zhouh\\Desktop\\Zelos\\.Zelos-temp\\st-qYxjSh"
+      ],
+      "heldOrdinaryWriters": [
+        {
+          "pid": 33144,
+          "writer": "host",
+          "external": null
+        },
+        {
+          "pid": 30212,
+          "writer": "host",
+          "external": null
+        },
+        {
+          "pid": 42352,
+          "writer": "host",
+          "external": null
+        },
+        {
+          "pid": 44408,
+          "writer": "host",
+          "external": null
+        },
+        {
+          "pid": 34868,
+          "writer": "host",
+          "external": null
+        }
+      ],
+      "allRootPathsAbsent": true,
+      "pidAndTestProcessCheck": "All five PIDs absent; no matching test/plugin/enterprise processes at final inspection.",
+      "removed": false
+    },
+    "rawLogsRemoved": false,
+    "inheritedCleanupExceptions": "Preserved as recorded in platform-roadmap.md.",
+    "autoReviewRejected": {
+      "reason": "blocked by policy",
+      "action": "Remove this turn temporary logs, recording script and legacy fixture coordinator",
+      "targets": [
+        {
+          "path": ".Zelos-temp/plugin-temp-initial.log",
+          "bytes": 1177
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-focused.log",
+          "bytes": 2762
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-focused2.log",
+          "bytes": 1131
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-pi.log",
+          "bytes": 1163
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-pi2.log",
+          "bytes": 35692
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-audit.log",
+          "bytes": 1780
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-audit-trace.log",
+          "bytes": 1963
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-final-focused.log",
+          "bytes": 9035
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-probe.log",
+          "bytes": 3733
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-probe2.log",
+          "bytes": 3553
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-probe3.log",
+          "bytes": 2549
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-final-core.log",
+          "bytes": 4619
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-final-settlement.log",
+          "bytes": 3564
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-final-smoke.log",
+          "bytes": 2319
+        },
+        {
+          "path": ".Zelos-temp/plugin-temp-verify-final.log",
+          "bytes": 2987
+        },
+        {
+          "path": ".Zelos-temp/record-plugin-temporary.py",
+          "bytes": 10346
+        },
+        {
+          "path": ".Zelos-temp/.zelos-storage-control/control.sqlite",
+          "bytes": 565248
+        },
+        {
+          "path": ".Zelos-temp/.zelos-storage-control/control.sqlite-shm",
+          "bytes": 32768
+        },
+        {
+          "path": ".Zelos-temp/.zelos-storage-control/control.sqlite-wal",
+          "bytes": 0
+        },
+        {
+          "path": ".Zelos-temp/.zelos-storage-control/control.sqlite.emergency-reserve",
+          "bytes": 1048576
+        }
+      ],
+      "retainedBytes": 1734965,
+      "retries": 0,
+      "status": "retained"
+    }
+  },
+  "fingerprints": {
+    "apps/server/src/agent-context.ts": "48a8bafa8c790d2df90bbdd6d01a316fdd1ea707e94306cb75bbc8f1b8bd6b95",
+    "apps/server/src/agent.ts": "1f6ec8e5502cc25d44fa09564a19b4314a670518abecc5da279354e7220989e1",
+    "apps/server/src/codemode-outputs.ts": "8e9c245d4b3c061922e1b62a17d26999a430c7eed63ca9fd90f304c7cfefcf5e",
+    "apps/server/src/digitization-verifier.ts": "e64c91020127cb9393ffa6fcd995d71842161a9bb88ac43c61193933c660947d",
+    "apps/server/src/executor/local.ts": "7373e54614b1334bd889d4b7e018a2f3833793c5c082a0a6e42a5326fd96ea27",
+    "apps/server/src/executor/plugins.ts": "cf1833b3d20fef8b314b749fc227c0b2bfd82b9e4705269a9abb5e27a72464b4",
+    "apps/server/src/model-accounts.ts": "d56be5e4d0f61c8ff75a4189f42410ba548f73cbcd54c90e6966114db633575c",
+    "apps/server/src/model-enterprise-worker.mjs": "e1a1000fb595dd50e859761de19813cf37b8e12154c819aff7aedeacdc720140",
+    "apps/server/src/model-enterprise.ts": "1791c6a97baf373a0a364151e40e9a9f4a6bca917ab1143058325fee63538dd4",
+    "apps/server/src/model-provider-boundary.ts": "9697b5dce8d97d4b201515429807271b99592f0d39cf965bbd864e31d23bb1a8",
+    "apps/server/src/model-runtime.ts": "5d9c9b83a38c6f8cf5eab7b92622726d8e568e63684f45fb35c99626504bd6c4",
+    "apps/server/src/models.ts": "dd9e3f08c692ab735a5de5dfb72dd1b9a8e4d8d70a92f28c2e8fd3b75cf2d537",
+    "apps/server/src/plugin-account-store.ts": "8f29ea75935eaf9c7663566743b362c9efb1473b2beb7eb5c19f814d22ffa6e0",
+    "apps/server/src/plugin-packages.ts": "6e9fd304bb91c601333ce35e01752f7de17036d07e6cc5060d5a9a95503fc3a7",
+    "apps/server/src/plugin-process.ts": "e5ab1363458a23c46cc8d4e6ee3f5dd032620df84a837c0d90599f97808a767a",
+    "apps/server/src/plugin-wire.mjs": "10c3b4971c80195c694db5938178b57faed70fc49407ed83a616694365bf01f6",
+    "apps/server/src/plugin-wire-storage.mjs": "c4cbc9a1f9ec90ff8298d3d959e0a0659a4567f1ad6a2c162a3bd08c4b566c93",
+    "apps/server/src/plugin-worker.mjs": "2ce20b6185f838c1f9650b9bec9c8dbfa657d30e3e9a66b6541644563d72dd7a",
+    "apps/server/src/plugin-storage.mjs": "5204e65816437f7ccc146cc0690aab8e3518dbb9b487b4d5944ca74ce6e9e909",
+    "apps/server/src/private-temporary.ts": "679b93008e1bd206018f9cd225ace365b4369aafcfb3e9c35ca50f42f77c7c1f",
+    "apps/server/src/skill-runtime.ts": "bdd93842133a914de924f2f7b69210e94d8bee3de5f2a3e32aee40c609dac8d5",
+    "apps/server/src/storage-governance.mjs": "1d12cbd53332d2714a5f74c31e9e570237ffd87cacd4e8077b75f731b26ee2f6",
+    "apps/server/src/storage-ledger.mjs": "dc03ff4de43a8346606d6f1ecf864032aafcd8d13117eac0690143092a6847c2",
+    "apps/server/src/storage-execution.mjs": "bfa2f0360b9b5133d260f2fdbdcad075d478c96ce813a1307b4e47fc9ace6e44",
+    "apps/server/test/plugin-storage.test.mjs": "8215d68170fbeb2b8dccb53c92524193a4d1c3e9a18dadb8137f4bf68c269fe9",
+    "apps/server/test/digitize-delivery.test.mjs": "eaae87e1ae0916e71f1a8d22244c4dc09992619f6bcfbed5d5cfe0d6b6ea4c64",
+    "apps/server/test/harness-output-recovery.test.mjs": "626fa71f45eb65978e05adb3a7ef1c71576182c7d5014c6b8cdc7b9fe977a862",
+    "apps/server/test/harness-temporary.test.mjs": "38266d4dde6eca605c85d4898e7f6caaada6ccd2d65271114ab0ab0a90b9b0a8",
+    "apps/server/test/harness-audit-regressions.test.mjs": "983b3e881c7f36edf48ad26e324cdb8f4c47e3f4742c1344c33a4a95f6fceebd",
+    "scripts/test-storage-governance.mjs": "0e3f1824d6058940f3cd154a4c418b0dec198792edee5e02af3ad04d90c401be",
+    "packages/execution-runtime/Dockerfile": "f5f9c565a2199327b45c7507e1b9b8ea51e7008fd0bf4caf58dd2c7cfe5a57f8",
+    "docs/design/storage-layout.md": "f1e207853784405d424c02393cc1e27d1144a10f641b50156fa93cff1dfbff3e",
+    "docs/exec-plans/active/platform-roadmap.md": "6ed6e9b51018e17f350047931ece60fe3fadb4da6c299b648a5195466f43fae8",
+    "docs/exec-plans/active/desktop-continuity.md": "bc3e0f6d6c542088c4f95e55fc05c875276a85ed44bc1ced24c2bce9e12eb40d",
+    "docs/histories/desktop-pi-evolution.md": "d3b7ec093df42260279ad221eed193c72362cc0cf3bbb45f4919c057dfb0bf45"
+  }
+}

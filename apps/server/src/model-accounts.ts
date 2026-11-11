@@ -14,10 +14,10 @@ import {enterpriseCredential,enterpriseLogin,vertexCredentialKey} from './model-
 import {registerLlamaProvider} from './llama-native.js';
 
 export type ModelCredentialStore = NonNullable<NonNullable<Parameters<typeof ModelRuntime.create>[0]>['credentials']>;
-export function isolateModelAuth(runtime:ModelRuntime) {
+export function isolateModelAuth(runtime:ModelRuntime,processStorage?:any) {
   for(const provider of runtime.getProviders()){
     const auth=provider.auth,original=auth?.apiKey;if(!original)continue;
-    runtime.registerNativeProvider({...accountProviderBoundary(provider),auth:{...auth,apiKey:{...original,
+    runtime.registerNativeProvider({...accountProviderBoundary(provider,{},processStorage),auth:{...auth,apiKey:{...original,
       login:enterpriseLogin(provider.id,original.login),
       check:async input=>input.credential?{type:'api_key',source:'stored'}:undefined,
       resolve:async input=>{
@@ -72,7 +72,7 @@ export class ModelAccounts implements OnModuleDestroy {
   }
   async runtime(owner:string,secrets:string[]=[]){
     const runtime=await ModelRuntime.create({credentials:this.credentials(owner,secrets),modelsPath:null,modelsStore:modelCatalogStore(storage.userPath(this.config.dataDir,owner,'model-accounts','catalog.json')),allowModelNetwork:false,refreshOnCreate:false});
-    registerLlamaProvider(runtime);isolateModelAuth(runtime);await runtime.refresh({allowNetwork:false});return runtime;
+    registerLlamaProvider(runtime);isolateModelAuth(runtime,{home:this.config.dataDir,ownerId:owner});await runtime.refresh({allowNetwork:false});return runtime;
   }
   async list(owner:string,sessionProviders:{id:string;name:string;oauth?:boolean;apiKey?:boolean;oauthLabel?:string}[]=[],ready=false){
     const runtime=await nativeModelCatalog(),saved=await this.credentials(owner).list();

@@ -121,6 +121,7 @@ export class ProjectRuns {
             JSON.stringify(isTerminalScene(current.scene_context)?{...current.scene_context,qualityPolicy:'zelos.terminal-quality.v1'}:current.scene_context),current.model,current.model_provider,JSON.stringify(current.model_catalog||{}),current.thinking_level,
             JSON.stringify({resourceChoices:current.agent_state?.resourceChoices||[]}),JSON.stringify(manifest),JSON.stringify(run),JSON.stringify(relations)])).rows[0];
         await copyTaskModelBinding(tx,owner,current.id,id);
+        await retainTaskFiles(tx,id,current.file_ids||[]);
         await copyTaskResourceBinding(tx,owner,current.id,id);
         await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,prompt]);
         await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state',$2),($1,'project_run',$3)",[id,JSON.stringify({status:'queued'}),JSON.stringify(run)]);
@@ -142,3 +143,4 @@ export class ProjectRuns {
     }
   }
 }
+import {retainTaskFiles} from './task-file-references.js';

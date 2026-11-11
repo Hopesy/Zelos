@@ -3,6 +3,8 @@ import {BadRequestException,Body,ConflictException,Controller,Get,Inject,Injecta
 import {randomUUID} from 'node:crypto';import {mkdir} from './guarded-fs.mjs';import {resolve} from 'node:path';import {z} from 'zod';
 import {Database} from './database.js';import {Config} from './config.js';import {TasksService} from './tasks.js';import {WorkspacesService} from './workspaces.js';import {DeviceExecution} from './device-execution.js';import {taskWorkspaceRoot} from './workspace-catalog.js';import {FileCheckpoints} from './file-checkpoints.js';import {requireActiveWorkspace} from './workspace-lifecycle.js';
 import {permissionDigest} from './tool-permissions.js';
+import {reserveOwnedDirectoriesWrite} from './storage-owned-write.mjs';
+import {isolatedSubtask} from './subtask-workspace.js';
 
 export const checkpointRequest=z.discriminatedUnion('action',[
  z.object({action:z.literal('capture'),label:z.string().trim().max(120).default('文件检查点'),idempotencyKey:z.uuid()}),
@@ -19,7 +21,10 @@ export class FileCheckpointService implements OnApplicationBootstrap,OnModuleDes
  private async engine(task:any,args:any,signal?:AbortSignal){
   const workspace=task.workspace_id?await this.db.one('SELECT execution_target FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[task.workspace_id,task.owner_id]):null;
   if(workspace?.execution_target==='desktop')return this.devices.call(task.owner_id,{id:args.idempotencyKey||randomUUID(),taskId:task.id,runId:args.idempotencyKey||'checkpoint-list',workspaceId:task.workspace_id,tool:'file_checkpoint',args,authorized:true,deadline:null},signal);
-  const root=taskWorkspaceRoot(this.config.dataDir,task);await mkdir(root,{recursive:true});const history=new FileCheckpoints(root,storage.userPath(this.config.dataDir,task.owner_id,'checkpoints',task.workspace_id||task.id),task.owner_id+':'+(task.workspace_id||task.id));
+  const root=taskWorkspaceRoot(this.config.dataDir,task);await mkdir(root,{recursive:true});
+  const historyId=task.workspace_id||task.id,workspaceId=task.workspace_id||(isolatedSubtask(task)?task.parent_task_id:task.id),historyPath=storage.userPath(this.config.dataDir,task.owner_id,'checkpoints',historyId);
+  const history=new FileCheckpoints(root,historyPath,task.owner_id+':'+historyId,(destination,request)=>reserveOwnedDirectoriesWrite(this.config.dataDir,{ownerId:task.owner_id,workspaceId,taskId:task.id},
+   {...request,targetRoot:destination==='history'?historyPath:root,accountPaths:[storage.account(this.config.dataDir,task.owner_id)],workspacePaths:[storage.workspace(this.config.dataDir,task.owner_id,workspaceId),historyPath],taskPaths:[root,historyPath]}));
   if(args.action==='list')return history.list();
   return this.workspaces.withFrozenFiles(task,()=>args.action==='capture'?history.capture(args.label,args.idempotencyKey,signal):args.action==='preview'?history.preview(args.checkpointId,signal):history.restore(args.checkpointId,args.version,args.idempotencyKey,signal));
  }
@@ -39,7 +44,7 @@ export class FileCheckpointService implements OnApplicationBootstrap,OnModuleDes
   });
   if(!decision.duplicate){const controller=new AbortController(),operation:any=decision.operation;const done=(async()=>{
    try{operation.result=await this.engine(task,input,controller.signal);operation.status='completed';}
-   catch(error){operation.status=controller.signal.aborted?'interrupted':'failed';operation.error=error instanceof Error?error.message:'文件检查点操作失败';}
+   catch(error:any){operation.status=controller.signal.aborted?'interrupted':'failed';operation.error=error instanceof Error?error.message:'文件检查点操作失败';if(/^STORAGE_/.test(error.code||''))operation.errorCode=error.code;}
    operation.finishedAt=new Date().toISOString();await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[task.owner_id]);await tx.query("UPDATE tasks SET file_checkpoint_operation=$2 WHERE id=$1 AND file_checkpoint_operation->>'id'=$3",[task.id,JSON.stringify(operation),operation.id]);await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'file_checkpoint',$2)",[task.id,JSON.stringify(operation)]);});
   })().finally(()=>this.active.delete(operation.id));this.active.set(operation.id,{controller,done});void done.catch(error=>console.error('Checkpoint persistence:',error.message));}
   return decision.operation;

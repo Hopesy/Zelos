@@ -5,6 +5,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {prepareBuiltinCapability,builtinCapabilityLabels} from '../src/builtin-capabilities.mjs';
 import {importCapability} from '../src/capability-artifacts.mjs';
 import {capabilityFixture} from './helpers/capability-fixture.mjs';
+import {StorageResourceUse} from '../src/storage-resource-lifecycle.mjs';
 
 test('builtin capabilities keep source fallback, fail missing releases clearly and recover imported bytes',async t=>{
   const f=await capabilityFixture(t),registry=join(f.root,'builtin.json'),options={registry,cache:f.cache};
@@ -12,10 +13,15 @@ test('builtin capabilities keep source fallback, fail missing releases clearly a
   await writeFile(registry,JSON.stringify({schema:1,capabilities:{cad:f.ref}}));
   await assert.rejects(prepareBuiltinCapability('cad',options),/CAD.*导入运行环境/);
   await importCapability(f.file,f.cache);
-  const roots=await Promise.all(Array.from({length:4},()=>prepareBuiltinCapability('cad',options)));
+  const uses=Array.from({length:4},()=>new StorageResourceUse({writer:'host'}));
+  f.beforeCleanup(()=>Promise.all(uses.map(use=>use.close())));
+  const roots=await Promise.all(uses.map(use=>prepareBuiltinCapability('cad',{...options,use})));
   assert.ok(roots.every(root=>root===roots[0]));
   await writeFile(join(roots[0],'entry.mjs'),'corrupted');
-  assert.equal(await prepareBuiltinCapability('cad',options),roots[0]);
+  await assert.rejects(prepareBuiltinCapability('cad',options),/活动消费者/);
+  await Promise.all(uses.map(use=>use.close()));
+  const repairedUse=new StorageResourceUse({writer:'host'});f.beforeCleanup(()=>repairedUse.close());
+  assert.equal(await prepareBuiltinCapability('cad',{...options,use:repairedUse}),roots[0]);
   assert.equal(await readFile(join(roots[0],'entry.mjs'),'utf8'),f.body);
   await assert.rejects(prepareBuiltinCapability('cad',{...options,signal:AbortSignal.abort()}),{name:'AbortError'});
 });

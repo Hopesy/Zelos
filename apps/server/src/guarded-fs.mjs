@@ -138,6 +138,13 @@ export async function rename(source, destination) {
     await fs.rename(from, to);
   }));
 }
+export async function link(source, destination) {
+  if (!guardedPath(source) && !guardedPath(destination)) return fs.link(source, destination);
+  return parent(source, from => parent(destination, async to => {
+    const info = await fs.lstat(from); if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1) throw deny();
+    await fs.link(from, to);
+  }));
+}
 export async function copyFile(source, destination, mode = 0) {
   if (!guardedPath(source) && !guardedPath(destination)) return fs.copyFile(source, destination, mode);
   const input = await open(source, 'r'); let output;

@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T10:04:39.437Z",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "sourceSha256": {
+    "apps/server/src/storage-budget.mjs": "bbc37f1b09edd2cd65f0026853d289734dc024219937a67ac737450009242105",
+    "apps/server/src/storage-retention.mjs": "10298634c186a6abddf7461047faf9b9e568003afb5b4fcc129e9a41472afc94",
+    "apps/server/src/storage-ledger.mjs": "6cf7cfb53e92294f07bcb1c59de3435cc3781bd75913309b968a04c2bff6fb83",
+    "apps/server/src/storage-governance.mjs": "de43b24fc2742d27d3fac46d945e5bd1be08571163e39bac4a5dd4ef5518655b",
+    "apps/server/src/storage-inventory.mjs": "9125edc7ccec58f20a15d844cf4ce151a85e4fa7b7600426c1a7a6d99b1da2d8",
+    "apps/server/src/storage-cleanup.mjs": "1c087eb79f3489f3c95f79cd392a8f2a023b42322c385dd141d82a9d7ee1dc40",
+    "apps/server/src/capability-artifacts.mjs": "635708c2c7a3a0b68c810da1ff6a6af9e612e3262408367441315393fca67ed6",
+    "apps/server/src/native-runtime.mjs": "84a71dff619a0e112cf7283e015181256c3d3022ea83ee2989603a4e136667dd",
+    "apps/server/src/resource-preparation.mjs": "49cbd8cc09a1528fbaeb127ed53d218159483dac3cb2ee8de0998bc813a312bf",
+    "apps/server/test/storage-budget.test.mjs": "807b924e40d4c0f81c072e99103b5e43aedb68e9187b16c35b26c457227e4f48",
+    "apps/server/test/storage-ledger.test.mjs": "6e8dcf7d79b1c6cbd24c6ce963441ce9bf1565fe95ad5b0b16351b484dd6473e",
+    "apps/server/test/storage-inventory.test.mjs": "4d6e1fa530cb719ef5057ecef128da85b151de51007285f023b5f8471ece46cd",
+    "apps/server/test/resource-preparation-locks.test.mjs": "20e859d729eb018737237efb7d7b5de132e52ecbefaacf30c67a04e4717be27d",
+    "apps/server/test/capability-artifacts.test.mjs": "24735ef4c71461238fc925981f7a25fa8155a1f0faf6e7e47de347a010367a50",
+    "scripts/test-storage-governance.mjs": "81ae58eb4cdf69f7e67335a9161f2b33784b6ce04244d359997b6ce9f6bdcd0e",
+    "package.json": "2b86a7e3b64000f5f8e927e210f5a8eba1c13392b07c08757ec82e2d97677c05"
+  },
+  "command": "pnpm run test:storage-governance",
+  "typescript": "passed",
+  "tests": {
+    "passed": 46,
+    "failed": 0,
+    "skipped": 0
+  },
+  "realProcesses": [
+    "four writers: two 400000-byte reservations accepted under 1 MiB, two refused",
+    "two instances share volume accounting; large reservations contain metadata only",
+    "cancel and repeated settlement preserve accounting",
+    "killed direct writer retains reservation until process-exit proof and complete rescan",
+    "external process tree keeps reservation pending cleanup proof",
+    "oversized HTTP download refused before first network request",
+    "tiny archive with 2 MiB expansion refused under 1 MiB quota before publication"
+  ],
+  "regression": {
+    "initialFailure": "pinned Skill preparation: proper-lockfile updateTimeout after conflicting ownership",
+    "oldImplementationReproduction": "independent resources regression failed with ERELEASED",
+    "fix": "lockfile ownership key is the canonical resource lock path",
+    "final": "14 resource/native/lock tests passed; included in final 46"
+  },
+  "testStorage": {
+    "limitBytes": 134217728,
+    "observedPeakBytes": 140166,
+    "ownedRunRemoved": true,
+    "removedEmptyDirectories": [
+      "storage-integration",
+      "storage-inventory",
+      "storage-ledger",
+      "resource-locks",
+      "storage-governance"
+    ],
+    "productionDataDeleted": false
+  },
+  "implemented": [
+    "administrative account and file-count policies",
+    "unified legacy cleanup and category retention projection",
+    "deduplicated peak calculations",
+    "host SQLite transactional reservations",
+    "download/import/embedded-manifest/prepared-record/native-unpack write admission",
+    "stream growth guards and 1s volume monitoring"
+  ],
+  "remaining": [
+    "all task/upload/delivery write entries",
+    "resource registry/references/leases and online GC",
+    "bounded ledger history",
+    "Worker thread ownership and external process-tree proof",
+    "explicit root rebind during migration",
+    "actual platform hard-quota probe",
+    "SBX stages"
+  ],
+  "retainedProcessFiles": [
+    {
+      "path": ".Zelos-temp/storage-milestone/record.mjs",
+      "bytes": 3890,
+      "reason": "Automatic approval review rejected the explicit cleanup command with blocked by policy; file retained and no alternate deletion attempted."
+    }
+  ],
+  "diffCheck": "passed"
+}

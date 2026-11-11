@@ -27,6 +27,7 @@ export async function createModelRuntime(
   signal?: AbortSignal,
   restoreCatalog = true,
   allowMissingModel = false,
+  storage?:any,
 ) {
   if(config.runtimeBase){const base=config.runtimeBase;config={...base,options:base.options?{...base.options,harness:config.options?.harness||base.options.harness}:config.options};}
   if(!config.accountProvider)config = await resolveModelCapabilities(config);
@@ -41,7 +42,7 @@ export async function createModelRuntime(
     refreshOnCreate: false,
     signal,
   });
-  registerLlamaProvider(runtime);isolateModelAuth(runtime);
+  registerLlamaProvider(runtime);isolateModelAuth(runtime,storage);
   if(config.options?.harness&&(config.options.harness.httpProxy||config.options.harness.httpIdleTimeoutMs!==undefined))for(const provider of runtime.getProviders())runtime.registerNativeProvider(accountProviderBoundary(provider,config.options.harness));
   if(restoreCatalog)await runtime.refresh({allowNetwork:false,signal});
   // Known models retain Pi's supported reasoning levels and protocol mappings.
@@ -97,7 +98,7 @@ export async function createModelRuntime(
     })),
   });
   await runtime.setRuntimeApiKey("zelos", config.apiKey);
-  runtime.registerNativeProvider(accountProviderBoundary(runtime.getProvider('zelos')!,config.options?.harness));
+  runtime.registerNativeProvider(accountProviderBoundary(runtime.getProvider('zelos')!,config.options?.harness,storage));
   return runtime;
 }
 

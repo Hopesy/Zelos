@@ -7,6 +7,10 @@ import type { OfficeWorkbook } from '../office-workbook.js';
 import { requireDocumentTools } from '../image-profile.js';
 import {prepareBuiltinCapability} from '../builtin-capabilities.mjs';
 import {capabilityCache} from '../capability-artifacts.mjs';
+import {StorageResourceUse} from '../storage-resource-lifecycle.mjs';
+import {reserveStorageWrite} from '../storage-governance.mjs';
+import {storageWriteError} from '../storage-errors.mjs';
+import type {StorageAdmission} from './content-store.js';
 
 type Source = { bytes: Buffer; name: string };
 export type RenderedDocument = { totalPages: number; pages: { page: number; bytes: Uint8Array; width: number; height: number }[] };
@@ -14,7 +18,7 @@ export type RenderedDocument = { totalPages: number; pages: { page: number; byte
 /** Local-only worker boundary: bounded parsing/generation and abortable CPU work. */
 export class LocalDocuments {
   private cache = new Map<string, DocumentContent>();
-  constructor(private stateDir: string) {}
+  constructor(private stateDir: string,private admit:StorageAdmission=request=>reserveStorageWrite(stateDir,request)) {}
 
   async execute(tool: string, args: any, signal: AbortSignal, source?: Source, progress?: (value:any)=>void): Promise<{ document?: DocumentContent; bytes?: Buffer; rendered?: RenderedDocument; workbook?: OfficeWorkbook }> {
     signal.throwIfAborted();
@@ -28,17 +32,25 @@ export class LocalDocuments {
     // Parse the exact bytes that passed the grant check. The snapshot stays on
     // this device; extensions come from the validated filename, never a path.
     let temporary: string | undefined;
+    let reservation:Awaited<ReturnType<StorageAdmission>>|undefined;
+    let workerReclaimed=true;
+    let succeeded=false;
+    const resources=new StorageResourceUse({writer:'host'});
+    signal=AbortSignal.any([signal,resources.signal]);
     try {
-      const ocrRuntime=tool==='ocr_file'?await prepareBuiltinCapability('ocr',{signal,progress,cache:capabilityCache(this.stateDir)}):undefined;
+      const ocrRuntime=tool==='ocr_file'?await prepareBuiltinCapability('ocr',{signal,progress,cache:capabilityCache(this.stateDir),use:resources}):undefined;
       const needsDocuments=tool!=='inspect_office'&&(tool!=='ocr_file'||/\.pdf$/i.test(source?.name||''))&&
         (!['read_file','search_file'].includes(tool)||/\.(pdf|docx|xlsx|pptx)$/i.test(source?.name||''));
-      const builtinRuntimes=needsDocuments?{documents:await prepareBuiltinCapability('documents',{signal,progress,cache:capabilityCache(this.stateDir)})}:{};
+      const builtinRuntimes=needsDocuments?{documents:await prepareBuiltinCapability('documents',{signal,progress,cache:capabilityCache(this.stateDir),use:resources})}:{};
       let path: string | undefined;
       if (source) {
+        reservation=await this.admit({bytes:source.bytes.length,files:1,signal});
+        signal=AbortSignal.any([signal,reservation.signal]);signal.throwIfAborted();
         const parent = join(this.stateDir, "document-inputs"); await mkdir(parent, { recursive: true });
         temporary = await mkdtemp(join(parent, "job-"));
         path = join(temporary, "source" + extname(source.name).toLowerCase());
-        await writeFile(path, source.bytes, { flag: "wx", mode: 0o600 });
+        await writeFile(path, source.bytes, { flag: "wx", mode: 0o600,signal });
+        await reservation.check();
       }
       signal.throwIfAborted();
       const result: any = await new Promise((resolve, reject) => {
@@ -47,15 +59,16 @@ export class LocalDocuments {
             sourceMode: new URL(import.meta.url).pathname.endsWith('.ts') }, execArgv: [],
           resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32 },
         });
+        workerReclaimed=false;
         let finished = false;
         const finish = (error?: Error, result?: any) => {
           if (finished) return;
           finished = true; clearTimeout(timer); signal.removeEventListener("abort", abort);
           // Await thread termination before releasing the device queue or its
           // snapshot. Cancelled work must not continue behind the next tool.
-          void worker.terminate().then(() => error ? reject(error) : resolve(result), reject);
+          void worker.terminate().then(() => {workerReclaimed=true;error ? reject(error) : resolve(result);}, reject);
         };
-        const abort = () => finish(Error("本机文档处理已取消"));
+        const abort = () => finish(signal.reason instanceof Error?signal.reason:Error("本机文档处理已取消"));
         const timer = setTimeout(() => finish(Error("本机文档处理超时，请拆分文件后重试")), tool === "ocr_file" ? 100000 : 30000);
         signal.addEventListener("abort", abort, { once: true });
         worker.once("message", message => finish(message.error ? Error(message.error) : undefined, message.result));
@@ -72,9 +85,15 @@ export class LocalDocuments {
           characters -= this.cache.get(oldest)!.content.length; this.cache.delete(oldest);
         }
       }
-      return result.bytes ? { bytes: Buffer.from(result.bytes) } : result;
-    } finally {
-      if (temporary) await rm(temporary, { recursive: true, force: true });
+      succeeded=true;return result.bytes ? { bytes: Buffer.from(result.bytes) } : result;
+    } catch(error){throw storageWriteError(error);}
+    finally {
+      let cleaned=false;
+      try { if (workerReclaimed){if (temporary) await rm(temporary, { recursive: true, force: true }); cleaned=true;} }
+      finally {
+        try {if(reservation){if(cleaned&&workerReclaimed)await reservation.finish({actualBytes:0,actualFiles:0,outcome:succeeded?'completed':signal.aborted?'cancelled':'failed'});else await reservation.abandon();}}
+        finally {await resources.close({reclaimed:workerReclaimed});}
+      }
     }
   }
 }

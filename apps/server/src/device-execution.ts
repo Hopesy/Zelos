@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
-import { Database } from "./database.js";
+import { Database,type Sql } from "./database.js";
 import type { Request } from "./auth.js";
 import { previewReads } from "./local-preview-tools.js";
 import { permissionDigest, permissionScope } from "./tool-permissions.js";
@@ -13,6 +13,8 @@ import {executionIdentity,type RuntimeShell} from './execution-identity.js';
 import { isolatedSubtask } from './subtask-workspace.js';
 import {executionContext} from './workspace-execution-settings.js';
 import {executionTiming} from './execution-scheduler.js';
+import {ExecutionReleaseQueue,enqueueWorkspaceExecutionReleases,reserveExecutionRelease,sealExecutionRun,type ExecutionRelease} from './execution-release.js';
+import type {RunAuthority,RunScope} from './executor/run-authority.js';
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -23,6 +25,8 @@ export interface EmbeddedExecutor {
   cancel(id: string): void;
   revokeGrant(id: string): void;
   close(): Promise<void>;
+  releaseRun?(taskId:string,runId:string,workspaceId:string):Promise<void>;
+  setRunAuthority?(authority:RunAuthority):void;
 }
 export class DeviceExecutionError extends HttpException {
   constructor(message: string, readonly code = "DEVICE_UNAVAILABLE") { super({ message, code }, code === "TOOL_ERROR" ? 400 : 503); }
@@ -36,22 +40,80 @@ export class DeviceExecution implements OnModuleDestroy {
   private framedExecutors=new WeakSet<WebSocket>();
   private externalRuntimeExecutors=new WeakSet<WebSocket>();
   private settingsExecutors=new WeakSet<WebSocket>();
+  private lifecycleExecutors=new WeakSet<WebSocket>();
+  private releases=new Map<string,{device:string;finish:(error?:Error)=>void}>();
+  private releaseQueue:ExecutionReleaseQueue;
   private pending = new Map<string, Pending>();
   private wss?: WebSocketServer;
   private heartbeat?: NodeJS.Timeout;
   private disconnected = new Map<string, NodeJS.Timeout>();
   private closing = false;
   private onlineListeners=new Set<(id:string)=>Promise<void>>();
-  constructor(@Inject(Database) private db: Database) {}
+  constructor(@Inject(Database) private db: Database) {this.releaseQueue=new ExecutionReleaseQueue(db,id=>this.online(id),row=>this.sendRelease(row));}
+  async onApplicationBootstrap(){await this.releaseQueue.start();}
+  enqueueRunRelease(owner:string,workspace:string,task:string,run:string,tx?:Sql){return this.releaseQueue.enqueue(owner,workspace,task,run,tx);}
+  flushExecutionReleases(){return this.releaseQueue.flush();}
+  private async sendRelease(row:ExecutionRelease){
+    // Also seal pending releases written before the authority protocol upgrade.
+    await this.db.transaction(async tx=>{await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[row.owner_id]);await sealExecutionRun(tx,row.owner_id,row.workspace_id,row.task_id,row.run_id);});
+    const device=await this.db.one('SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL',[row.device_id,row.owner_id]);
+    if(!device)throw Error('设备授权已变化，执行释放待核对');
+    const local=this.embedded.get(row.device_id);
+    if(local){if(!local.releaseRun)throw Error('执行器需要更新任务释放协议');await local.releaseRun(row.task_id,row.run_id,row.workspace_id);return;}
+    const socket=this.sockets.get(row.device_id);
+    if(!socket||socket.readyState!==WebSocket.OPEN)throw Error('设备离线，执行释放待重试');
+    if(!this.lifecycleExecutors.has(socket))throw Error('执行器需要更新任务释放协议');
+    await new Promise<void>((resolve,reject)=>{
+      const id=randomUUID(),finish=(error?:Error)=>{clearTimeout(timer);this.releases.delete(id);error?reject(error):resolve();};
+      const timer=setTimeout(()=>finish(Error('执行释放确认超时')),30000);timer.unref();
+      this.releases.set(id,{device:row.device_id,finish});
+      this.send(row.device_id,{type:'release-run',id,taskId:row.task_id,runId:row.run_id,workspaceId:row.workspace_id});
+    });
+  }
   online(id: string) { return this.embedded.has(id) || this.sockets.get(id)?.readyState === WebSocket.OPEN; }
+  async authorizeExecutionRun(device:string,callId:string){
+    const pending=this.pending.get(callId);
+    if(!pending||pending.device!==device||!['bash','powershell'].includes(pending.call.tool))throw new DeviceExecutionError('命令已结束或派发身份已变化','EXECUTION_RUN_RELEASED');
+    const call=pending.call;
+    await this.db.transaction(async tx=>{
+      const registered=(await tx.query('SELECT owner_id FROM execution_devices WHERE id=$1 AND revoked IS NULL',[device])).rows[0];
+      if(!registered)throw new DeviceExecutionError('执行设备授权已变化','EXECUTION_RUN_RELEASED');
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[registered.owner_id]);
+      const task=(await tx.query(`SELECT t.status,t.agent_state,t.stop_requested_at,t.execution_released_run_id,w.device_id
+        FROM tasks t JOIN workspace_catalog w ON w.id=t.workspace_id WHERE t.id=$1 AND t.owner_id=$2 AND w.owner_id=$2 AND w.id=$3`,[call.taskId,registered.owner_id,call.workspaceId])).rows[0];
+      if(!task||task.device_id!==device||!['running','waiting'].includes(task.status)||task.stop_requested_at||task.agent_state?.runId!==call.runId||task.execution_released_run_id===call.runId)
+        throw new DeviceExecutionError('此轮执行环境已释放，请开启新的运行轮次','EXECUTION_RUN_RELEASED');
+    });
+    if(this.pending.get(callId)!==pending)throw new DeviceExecutionError('命令派发已取消','EXECUTION_RUN_RELEASED');
+  }
+  async retireExecutionRun(device:string,scope:RunScope){
+    if(!scope||!['taskId','runId','workspaceId'].every(key=>typeof scope[key as keyof RunScope]==='string'&&scope[key as keyof RunScope].length>0&&scope[key as keyof RunScope].length<=160))throw Error('运行轮次身份无效');
+    await this.db.transaction(async tx=>{
+      const registered=(await tx.query('SELECT owner_id FROM execution_devices WHERE id=$1 AND revoked IS NULL',[device])).rows[0];
+      if(!registered)throw Error('执行设备授权已变化');
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[registered.owner_id]);
+      const task=(await tx.query('SELECT owner_id,workspace_id FROM tasks WHERE id=$1',[scope.taskId])).rows[0];
+      if(task&&(task.owner_id!==registered.owner_id||task.workspace_id!==scope.workspaceId))throw Error('运行轮次归属不一致');
+      const binding=(await tx.query('SELECT device_id FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[scope.workspaceId,registered.owner_id])).rows[0];
+      const receipt=(await tx.query('SELECT id FROM execution_calls WHERE owner_id=$1 AND device_id=$2 AND workspace_id=$3 AND task_id=$4 AND (run_id=$5 OR run_id IS NULL) LIMIT 1',[registered.owner_id,device,scope.workspaceId,scope.taskId,scope.runId])).rows[0];
+      // A shared executor can contain another CLI schema's history. Missing in
+      // this database proves obsolescence only with this device's own receipt.
+      if(!task){if(!receipt)throw Error('释放记录归属待核对');return;}
+      if(binding?.device_id!==device&&!receipt)throw Error('原执行设备身份待核对');
+      await sealExecutionRun(tx,registered.owner_id,scope.workspaceId,scope.taskId,scope.runId);
+      await tx.query('UPDATE execution_releases SET requested=true,retry_at=now(),updated=now() WHERE owner_id=$1 AND workspace_id=$2 AND task_id=$3 AND run_id=$4 AND requested=false',[registered.owner_id,scope.workspaceId,scope.taskId,scope.runId]);
+    });
+    this.releaseQueue.wake();
+  }
   onOnline(listener:(id:string)=>Promise<void>){this.onlineListeners.add(listener);return ()=>{this.onlineListeners.delete(listener);};}
-  private notifyOnline(id:string){for(const listener of this.onlineListeners)void listener(id).catch(error=>console.error('Device online maintenance:',error.message));}
+  private notifyOnline(id:string){for(const listener of this.onlineListeners)void listener(id).catch(error=>console.error('Device online maintenance:',error.message));this.releaseQueue.wake();}
   /** CLI transport: keep the same authorization, scope and durable receipts. */
   async attachEmbedded(owner: string, id: string, executor: EmbeddedExecutor) {
     const device = await this.db.one('SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL', [id, owner]);
     if (!device) throw new NotFoundException('设备不存在或授权已撤销');
     if (this.online(id) || this.closing) throw new ConflictException('执行器已连接或正在关闭');
     this.embedded.set(id, executor);
+    executor.setRunAuthority?.({authorize:(call,signal)=>{signal.throwIfAborted();return this.authorizeExecutionRun(id,call.id);},retire:scope=>this.retireExecutionRun(id,scope)});
     await this.db.query('UPDATE execution_devices SET last_seen=now() WHERE id=$1', [id]);
     this.notifyOnline(id);
   }
@@ -120,16 +182,24 @@ export class DeviceExecution implements OnModuleDestroy {
         (SELECT count(*) FROM integration_jobs WHERE status IN ('queued','running') AND (request->>'workspaceId'=$1 OR task_id IN (SELECT id FROM tasks WHERE workspace_id=$1))) AS total`, [workspace])).rows[0];
       if (Number(busy.total) || [...this.pending.values()].some(item => item.call.workspaceId === workspace)) throw new ConflictException('此空间仍有任务正在执行，请结束后再选择文件夹');
       previous = space.device_id;
+      if(previous&&previous!==device)await enqueueWorkspaceExecutionReleases(tx,owner,workspace,previous);
       return (await tx.query(`UPDATE workspace_catalog SET device_id=$3,updated=now(),version=version+1 WHERE id=$1 AND owner_id=$2
         RETURNING id,name,created,updated,execution_target,device_id,archived_at,deleted_at,version,is_default`, [workspace, owner, device])).rows[0];
     });
     if (previous && previous !== device) this.send(previous, { type: 'revoke-workspace', workspaceId: workspace });
+    this.releaseQueue.wake();
     return { ...result, online: true };
   }
   async revokeWorkspace(owner: string, device: string, workspace: string) {
-    const row = await this.db.one("UPDATE workspace_catalog SET device_id=NULL WHERE id=$1 AND owner_id=$2 AND device_id=$3 RETURNING id", [workspace, owner, device]);
-    if (!row) throw new NotFoundException("工作空间不存在");
+    await this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+      const row=(await tx.query('SELECT id FROM workspace_catalog WHERE id=$1 AND owner_id=$2 AND device_id=$3 FOR UPDATE',[workspace,owner,device])).rows[0];
+      if(!row)throw new NotFoundException('工作空间不存在');
+      await enqueueWorkspaceExecutionReleases(tx,owner,workspace,device);
+      await tx.query('UPDATE workspace_catalog SET device_id=NULL WHERE id=$1',[workspace]);
+    });
     this.send(device, { type: "revoke-workspace", workspaceId: workspace });
+    this.releaseQueue.wake();
     for (const item of [...this.pending.values()]) if (item.call.workspaceId === workspace) { this.send(device, { type: "cancel", id: item.call.id }); item.reject(new DeviceExecutionError("本机目录授权已撤销，请核对正在执行的操作", "EXECUTION_UNCERTAIN")); }
     return { ok: true };
   }
@@ -145,7 +215,7 @@ export class DeviceExecution implements OnModuleDestroy {
       void (async () => {
         const row = token && await this.db.one("SELECT id FROM execution_devices WHERE token_hash=$1 AND revoked IS NULL", [digest(token)]);
         if (!row || req.headers.origin || socket.destroyed) { socket.destroy(); return; }
-        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws, req.headers['x-zelos-execution-protocol'] === '2',req.headers['x-zelos-execution-framing']==='1',req.headers['x-zelos-workspace-layout']==='3',req.headers['x-zelos-execution-settings']==='1'));
+        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws, req.headers['x-zelos-execution-protocol'] === '2',req.headers['x-zelos-execution-framing']==='1',req.headers['x-zelos-workspace-layout']==='3',req.headers['x-zelos-execution-settings']==='1',req.headers['x-zelos-execution-lifecycle']==='1'));
       })().catch(() => socket.destroy()).finally(() => clearTimeout(timer));
     });
     const alive = new WeakSet<WebSocket>();
@@ -158,7 +228,8 @@ export class DeviceExecution implements OnModuleDestroy {
     this.heartbeat.unref();
     this.wss.on("connection", ws => { alive.add(ws); ws.on("pong", () => alive.add(ws)); });
   }
-  private connected(id: string, ws: WebSocket, unbounded = false,framed=false,externalRuntime=false,executionSettings=false) {
+  private connected(id: string, ws: WebSocket, unbounded = false,framed=false,externalRuntime=false,executionSettings=false,lifecycle=false) {
+    if(lifecycle)this.lifecycleExecutors.add(ws);
     if(executionSettings)this.settingsExecutors.add(ws);
     const receiver=new WireReceiver();if(framed)this.framedExecutors.add(ws);
     if(externalRuntime)this.externalRuntimeExecutors.add(ws);
@@ -175,6 +246,7 @@ export class DeviceExecution implements OnModuleDestroy {
       if (this.sockets.get(id) !== ws) return;
       void this.db.query("UPDATE execution_devices SET last_seen=now() WHERE id=$1", [id]).catch(() => {});
       this.sockets.delete(id);
+      for(const release of [...this.releases.values()])if(release.device===id)release.finish(Error('设备连接已断开，执行释放待重试'));
       if (this.closing) return;
       for (const item of this.pending.values()) if (item.device === id) item.update?.({ content: [{ type: "text", text: "本机连接已断开，等待设备重连并核对执行回执…" }], details: { disconnected: true } });
       const timer = setTimeout(() => {
@@ -183,10 +255,24 @@ export class DeviceExecution implements OnModuleDestroy {
       }, 30000);
       timer.unref(); this.disconnected.set(id, timer);
     });
+    let authorityRequests=0;
     ws.on("message", bytes => {
       let data: any;
       try { const frame=JSON.parse(bytes.toString());data=framed?receiver.receive(frame):frame; } catch { ws.close(1007); return; }
       if (!data || typeof data.id !== "string") return;
+      if(data.type==='run-authorize'||data.type==='run-retire'){
+        if(this.sockets.get(id)!==ws||data.id.length>80||authorityRequests>=32){ws.close(1008);return;}
+        authorityRequests++;
+        const operation=data.type==='run-authorize'?this.authorizeExecutionRun(id,data.callId):this.retireExecutionRun(id,data.scope);
+        void operation.then(()=>({ok:true}),error=>({ok:false,error:String(error.message).slice(0,1000),code:error.code||'EXECUTION_RUN_RELEASED'})).then(result=>{
+          if(this.sockets.get(id)===ws)this.send(id,{type:'run-authority-result',id:data.id,...result});
+        }).finally(()=>authorityRequests--);return;
+      }
+      if(data.type==='release-result'){
+        const release=this.releases.get(data.id);
+        if(release?.device===id&&this.sockets.get(id)===ws)release.finish(data.stopped===true?undefined:Error(String(data.error||'执行停止状态待核对')));
+        return;
+      }
       const pending = this.pending.get(data.id);
       if (!pending || pending.device !== id || this.sockets.get(id) !== ws) return;
       if (data.type === "update" && !pending.accepting && Number.isSafeInteger(data.seq) && data.seq > pending.seq) {
@@ -197,7 +283,7 @@ export class DeviceExecution implements OnModuleDestroy {
       // the local durable receipt is authoritative about execution, not the socket.
       this.acceptResult(pending, data);
     });
-    ws.send(JSON.stringify({ type: "ready", version: unbounded ? 2 : 1, deviceId: id,...(framed?{framing:1}:{}) }));
+    ws.send(JSON.stringify({ type: "ready", version: unbounded ? 2 : 1, deviceId: id,runAuthority:1,...(framed?{framing:1}:{}) }));
     for (const item of [...this.pending.values()]) if (item.device === id) {
       if (item.call.version === 2 && !unbounded || item.call.subtaskLayout===3&&!externalRuntime || item.call.settingsVersion&&!executionSettings) item.reject(new DeviceExecutionError('重连的本机执行器版本较旧，执行结果尚未确认；请更新桌面并核对回执', 'EXECUTION_UNCERTAIN'));
       else this.send(id,{ type: "call", call: item.call });
@@ -267,7 +353,30 @@ export class DeviceExecution implements OnModuleDestroy {
         if (previous.result.error) throw Object.assign(new DeviceExecutionError(previous.result.error.message, previous.result.error.code), { authChallenge: previous.result.error.authChallenge });
         return previous.result.result;
       }
-    } else if (!ephemeral) await this.db.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'started')", [call.id, owner, target.device_id, call.accountScope ? null : call.workspaceId, call.taskId, signature]);
+    }
+    if(!ephemeral)await this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+      if(scope&&!call.accountScope){
+        const latest=(await tx.query('SELECT workspace_id,status,agent_state,execution_released_run_id FROM tasks WHERE id=$1 AND owner_id=$2 FOR UPDATE',[call.taskId,owner])).rows[0];
+        const binding=(await tx.query('SELECT device_id FROM workspace_catalog WHERE id=$1 AND owner_id=$2',[call.workspaceId,owner])).rows[0];
+        if(!latest||latest.workspace_id!==call.workspaceId||binding?.device_id!==target.device_id)
+          throw new DeviceExecutionError('执行目录已变化，请重新读取工作空间','EXECUTION_UNCERTAIN');
+        const taskRun=latest.agent_state?.runId===call.runId||['bash','powershell'].includes(call.tool);
+        // Host operations (output publication, checkpoints, previews) have their
+        // own operation IDs and remain available after the Agent finishes.
+        if(taskRun){
+          if(latest.agent_state?.runId&&(latest.agent_state.runId!==call.runId||latest.execution_released_run_id===call.runId||['completed','blocked','failed','cancelled','interrupted'].includes(latest.status)))
+            throw new DeviceExecutionError('此轮执行环境已释放，请开启新的运行轮次','EXECUTION_RUN_RELEASED');
+          try{await reserveExecutionRelease(tx,{owner_id:owner,device_id:target.device_id,workspace_id:call.workspaceId,task_id:call.taskId,run_id:call.runId});}
+          catch(error){
+            const failure=error as Error&{code?:string};
+            if(failure.code==='EXECUTION_RELEASE_CAPACITY'||failure.code==='EXECUTION_RUN_RELEASED')throw new DeviceExecutionError(failure.message,failure.code);
+            throw error;
+          }
+        }
+      }
+      if(!previous)await tx.query("INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,digest,status,run_id) VALUES($1,$2,$3,$4,$5,$6,'started',$7)", [call.id, owner, target.device_id, call.accountScope ? null : call.workspaceId, call.taskId, signature,call.runId]);
+    });
     if (this.pending.has(call.id)) throw Error("工具调用已在进行中");
     if (this.closing) throw new DeviceExecutionError('服务正在关闭，本机调用尚未派发', 'EXECUTOR_CLOSED');
     return new Promise<any>((resolve, reject) => {
@@ -322,6 +431,8 @@ export class DeviceExecution implements OnModuleDestroy {
   }
   async onModuleDestroy() {
     this.closing = true;
+    for(const release of [...this.releases.values()])release.finish(Error('服务关闭，执行释放待重试'));
+    await this.releaseQueue.stop();
     clearInterval(this.heartbeat);
     for (const timer of this.disconnected.values()) clearTimeout(timer);
     this.disconnected.clear();

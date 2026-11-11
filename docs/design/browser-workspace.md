@@ -40,6 +40,7 @@
 - 关闭页面释放 WebContents、CDP 和临时下载；撤销目录/设备和退出执行器立即清理。账号变化及任务删除由界面清理和 Main 周期校验衔接。
 - 工具页面事件以 `workspace_browser` 写入任务事件。插件可以声明 `native-browser` renderer，资源为 `{pageId}`；宿主校验页面的任务归属。声明/展示仍使用工作区 v1。
 - 下载最多每页 20 项、单项 64 MiB。上传路径由 LocalExecutor 原有路径守卫解析；下载先落宿主临时目录，再经工具保存为任务成果和不可变快照。Pi 调用、设备执行和文件登记共享已有回执与成果索引。
+- 原始下载逐项申请账号/工作区/任务预算，未知长度每秒检查并滚动预留；取消和页面关闭等待Chromium终态再清理结算。Windows启动恢复按进程创建时间、句柄与资料目录确认旧生产者退出，再回收遗留下载。完整profile按账号共享计量，超额关闭页面和ServiceWorker；Cookie、localStorage、IndexedDB及CacheStorage持续保留。新资料使用`session.fromPath`短路径，已有资料优先原位复用。HTTP/code cache沿生命周期回收，失败可重试；详见[存储合同](storage-layout.md#浏览器强杀恢复与完整资料预算)。
 - CDP 调用 30 秒截止，导航 15 秒。取消或执行结果未确认时沿用 `EXECUTION_UNCERTAIN`，重新观察核对；相同执行 ID 读取持久回执。
 
 Windows 上验证发现：隐藏页面重新挂载后，CDP 截图等待合成帧可能超时。截图采用 Electron 公开 `webContents.capturePage(undefined, {stayHidden:true,stayAwake:true})` 能力维护捕获生命周期，观察与交互仍走 CDP。这项差异有真实 Electron 回归。

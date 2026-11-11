@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-09T09:29:41.6844558Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "typescript": "passed",
+  "ledgerSchema": 8,
+  "sourceSha256": {
+    "apps/server/src/storage-ledger.mjs": "307853b76807dd7490485624223f094b4e50ac05c814250f052bb33154f8f30a",
+    "apps/server/src/storage-governance.mjs": "8e670c6753f2df5f7ec33e7633fff7881f486ee6d8b0a87c13071e12bdf8cafc",
+    "apps/server/src/storage-workspace.mjs": "d2867aad9c1df22515ab3ff24e49d8be6b42140632c3e985883f85eb347049ea",
+    "apps/server/src/storage-scope.mjs": "5dba4cfda462b94feedf5afeeea704d7a9bfb30fd862d0661d3b3e70ab2ddde1",
+    "apps/server/src/storage-history.mjs": "47c0510cdcaab41495b2c9528481a55dcf702598f6989b99866661ceb30586ec",
+    "apps/server/test/storage-ledger.test.mjs": "4a450f5e90c1505855d2b9b1deb9f4595c8c4e3abeded0be9d3910f095dfde3d",
+    "apps/server/test/storage-history.test.mjs": "a46a2456713c69028bb8620b05f6a2f37748b5b635aa02c0484b3122fe263894",
+    "apps/server/test/storage-workspace.test.mjs": "0ad53f18429347492c9de1bed56522fc6c2f80decef3270dd1b7c528af6e49b5",
+    "apps/server/test/storage-resource-lifecycle.test.mjs": "42ec1959aef2be07ba0101573c1682631a279f13089654509578d3643f038e5f",
+    "scripts/test-storage-governance.mjs": "514c5c9227512c2374c5e87d2d7f0abd37019191f92b97d2c80abaf41b828f0f"
+  },
+  "runs": [
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-ledger,storage-history,storage-resource-lifecycle",
+      "passed": 21,
+      "failed": 0,
+      "durationMs": [
+        8571.556,
+        2479.198
+      ],
+      "peakBytes": 8069864,
+      "scope": "Initial observation and schema migration implementation"
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=storage-ledger",
+      "passed": 9,
+      "failed": 1,
+      "durationMs": [
+        20097.5145
+      ],
+      "peakBytes": 917073,
+      "scope": "Reproduced unreported truncation scan dropping known 500000-byte usage to zero"
+    },
+    {
+      "command": "pnpm run test:storage-governance --only=storage-ledger,storage-history,storage-resource-lifecycle,storage-workspace",
+      "passed": 26,
+      "failed": 0,
+      "durationMs": [
+        16565.3183,
+        1621.335
+      ],
+      "peakBytes": 15778536,
+      "scope": "Final conservative active scan and signed confirmed shrink implementation"
+    },
+    {
+      "command": "pnpm run test:storage-governance --consumers",
+      "passed": 142,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": [
+        154235.4733,
+        1507.1964
+      ],
+      "peakBytes": 21174264,
+      "scope": "Full storage, capability, document, project and cleanup regression; session 48454 exit 0"
+    }
+  ],
+  "verified": [
+    "Retained growth and remaining allowance count once before and after scans, settlement and receipt retention",
+    "Instance/account/workspace/task snapshots record the observed amount included per operation",
+    "Concurrent observation invalidates a running scan through root revision",
+    "Active scan retains known usage across unreported truncation; a confirmed later observation releases shrink",
+    "Observed overrun retains actual bytes and aborts the host reservation signal",
+    "Schema 7 upgrades preserve existing operations, tokens, resource references and consumers",
+    "Receipt pruning transfers only unmeasured signed deltas and cascades observation marker deletion",
+    "Existing native runtime, document, subtask snapshot, upload, workspace import and project delivery contracts pass"
+  ],
+  "verificationBoundaries": [
+    "Observation foundation is verified with real local filesystem and SQLite; persistent environment lifecycle is pending",
+    "WorkspacesService still uses its existing command-scoped 512MiB monitor",
+    "No container, installer or model business inference was run"
+  ],
+  "cleanup": {
+    "limitBytes": 134217728,
+    "peakBytes": 21174264,
+    "finalOwnedRunRemoved": true,
+    "retainedEarlierDenied": [
+      ".Zelos-temp/storage-milestone/record.mjs",
+      ".Zelos-temp/storage-gc",
+      ".Zelos-temp/storage-resources",
+      ".Zelos-temp/storage-governance"
+    ],
+    "retainedDeniedRun": {
+      "path": ".Zelos-temp/storage-governance/run-qgcklj",
+      "files": 0,
+      "bytes": 0,
+      "reason": "Automatic approval review rejected Remove-Item with blocked by policy; retained without retry"
+    },
+    "diskFreeBytesObserved": 68575584256,
+    "activeTestProcesses": []
+  },
+  "pending": [
+    "Persistent workspace generation and external writer ownership/recovery with confirmed stop before settlement",
+    "Continuous background/preview monitoring and unified configured quota",
+    "Remaining DISK and SBX work tracked in platform-roadmap.md"
+  ]
+}

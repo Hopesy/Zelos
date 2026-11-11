@@ -1,4 +1,5 @@
 import test from 'node:test';
+import './helpers/no-container-bootstrap.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ import { SendMessageRequest, GetTaskRequest, ListTasksRequest, TaskState } from 
 
 test('project coordination contracts: messages, A2A questions, retries, cancellation and restart', {timeout:90000}, async t=>{
   const directory=await mkdtemp(join(tmpdir(),'zelos-coordination-contract-'));
-  Object.assign(process.env,{DATA_DIR:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_BASE_URL:'http://127.0.0.1:1/v1'});
+  Object.assign(process.env,{DATA_DIR:directory,ZELOS_HOME:directory,DATABASE_URL:'',NODE_ENV:'test',PI_OFFLINE:'1',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_BASE_URL:'http://127.0.0.1:1/v1'});
   const {createApp}=await import('../dist/app.js');
   const {Database}=await import('../dist/database.js');
   const {TasksService}=await import('../dist/tasks.js');
@@ -320,12 +321,29 @@ test('project coordination contracts: messages, A2A questions, retries, cancella
   await t.test('restart preserves queued children and messages; running attempts become interrupted',async()=>{
     const parent=await create(),[queued,running]=await dispatch(parent,[{},{}]);
     await state(parent.id,'waiting',{phase:'coordinating'});await state(running.id,'running');
+    const device=randomUUID(),workspace=randomUUID(),runId=randomUUID(),ordinary=randomUUID(),ordinaryRun=randomUUID();
+    await db.query("INSERT INTO execution_devices(id,owner_id,name,platform,token_hash) VALUES($1,$2,'Offline recovery','win32',$1)",[device,owner]);
+    await db.query("INSERT INTO workspace_catalog(id,owner_id,name,execution_target,device_id) VALUES($1,$2,'Recovery','desktop',$3)",[workspace,owner,device]);
+    await db.query('UPDATE tasks SET workspace_id=$2,agent_state=$3 WHERE id=$1',[running.id,workspace,JSON.stringify({runId})]);
+    await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,agent_state) VALUES($1,$2,$3,'Interrupted ordinary','fixture','running',$4)",[ordinary,owner,workspace,JSON.stringify({runId:ordinaryRun})]);
+    // Device cleanup follows actual dispatch ownership. These receipts represent
+    // commands sent before the crash; an undispatched run only needs sealing.
+    for(const [task,run] of [[running.id,runId],[ordinary,ordinaryRun]])await db.query(
+      "INSERT INTO execution_calls(id,owner_id,device_id,workspace_id,task_id,run_id,digest,status) VALUES($1,$2,$3,$4,$5,$6,'fixture','completed')",
+      [randomUUID(),owner,device,workspace,task,run]);
+    const undispatched=randomUUID(),undispatchedRun=randomUUID();
+    await db.query("INSERT INTO tasks(id,owner_id,workspace_id,title,prompt,status,agent_state) VALUES($1,$2,$3,'No dispatched command','fixture','running',$4)",[undispatched,owner,workspace,JSON.stringify({runId:undispatchedRun})]);
     const message=await coordination.send(owner,running.id,'restart-progress',{to:'parent',kind:'progress',content:'Durable progress'});
     await db.transaction(async tx=>{const current=(await tx.query('SELECT * FROM tasks WHERE id=$1',[running.id])).rows[0];await app.get(TaskAttempts).claim(tx,current);});
     await app.close();await start();
     assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[queued.id])).status,'queued');
     assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[running.id])).status,'interrupted');
     assert.equal((await db.one('SELECT state FROM task_attempts WHERE task_id=$1',[running.id])).state,'interrupted');
+    assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[ordinary])).status,'interrupted');
+    assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[undispatched])).status,'interrupted');
+    for(const [task,run] of [[running.id,runId],[ordinary,ordinaryRun],[undispatched,undispatchedRun]])
+      assert.equal((await db.one('SELECT execution_released_run_id FROM tasks WHERE id=$1',[task])).execution_released_run_id,run);
+    assert.deepEqual((await db.rows('SELECT run_id FROM execution_releases WHERE device_id=$1',[device])).map(row=>row.run_id).sort(),[runId,ordinaryRun].sort());
     assert.equal((await db.rows('SELECT id FROM agent_messages WHERE id=$1',[message.messageId])).length,1);
     await coordination.reconcile();await coordination.reconcile();
     assert.equal((await db.rows("SELECT id FROM agent_messages WHERE sender_id=$1 AND kind='failure'",[running.id])).length,1);

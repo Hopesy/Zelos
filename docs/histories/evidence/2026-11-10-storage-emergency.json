@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-10T05:00:25.887672+00:00",
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "objective": "DISK-03 control-space reserve and minimal disk-full receipts. Full DISK-01–08 / SBX-01–05 remains in progress.",
+  "pi": {
+    "sdk": "1.4.0",
+    "piCode": "1.5.2",
+    "coreChanged": false
+  },
+  "implemented": [
+    "1 MiB physically written same-volume reserves for SQLite, storage coordinator and executor; 4 KiB identity header retained after release.",
+    "Cross-process lock, path/file identity checks, link rejection, 60-second persisted cooldown and default 6 GiB plus reserve recovery headroom.",
+    "SQLite FULL/ENOSPC/EDQUOT/EFBIG/PostgreSQL 53100 normalization, original-cause preservation and one-shot transactions.",
+    "Auto-rolled-back SQLite callbacks fence later statements. Broker aborted transactions require rollback before subsequent work.",
+    "Desktop started-before-invoke, compact failure receipt, stable uncertain return when even fallback fails, zero effects on started failure, same-ID replay protection.",
+    "Coordinator status includes reserve state. Existing inventory/quota accounting counts reserves; backup excludes host control reserve files and rebuilds them on restore.",
+    "Execution runtime source COPY list carries the new module; no new dependency or image/installer build."
+  ],
+  "runs": [
+    {
+      "phase": "initial fixture cleanup defect",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-emergency",
+      "passed": 4,
+      "failed": 1,
+      "failure": "Windows SQLite handle was still open when the earlier cleanup hook attempted deletion (EBUSY). Stopped only the owned test process; runner removed its capsule. Fixture now closes handles before runner cleanup.",
+      "observedPeakBytes": 619540,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "initial focused pass",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-emergency",
+      "passed": 12,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "observedPeakBytes": 14044862,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "expanded regressions",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=storage-emergency,storage-ledger,storage-writes,storage-tool-output,executor-admission,device-receipt-lifecycle,sqlite-catalog-upgrade,storage-maintenance,storage-roots",
+      "passed": 64,
+      "failed": 7,
+      "failure": "Four budget refusals were incorrectly changed to EXECUTION_UNCERTAIN; two tiny quota fixtures did not include the new 1 MiB control reserve; logical backup incorrectly included the database reserve and restore encountered EEXIST. Corrected outcome classification, explicitly included control space while retaining payload allowance, and excluded/rejected reserve paths in backup.",
+      "observedPeakBytes": 18567249,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "quota and backup corrections",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-emergency,storage-tool-output,storage-writes",
+      "passed": 29,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "observedPeakBytes": 22209485,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "strengthened real rename and post-FULL fencing",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-emergency",
+      "passed": 14,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "observedPeakBytes": 21315074,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "final combined verification",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=storage-emergency,storage-ledger,storage-writes,storage-tool-output,executor-admission,device-receipt-lifecycle,sqlite-catalog-upgrade,storage-maintenance,storage-roots,local-executor,agent-coordination-contract,execution-release",
+      "passed": 125,
+      "failed": 0,
+      "skipped": 0,
+      "cleanupPassed": 1,
+      "durationMs": 124377.3157,
+      "cleanupDurationMs": 1915.6965,
+      "observedPeakBytes": 26025555,
+      "ownedRunRemoved": true
+    }
+  ],
+  "checks": [
+    {
+      "command": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json",
+      "result": "passed"
+    },
+    {
+      "command": "pnpm run verify:pi",
+      "result": "passed after adding storage-emergency.mjs to runtime COPY dependency closure; initial check detected the omitted module"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed; existing CRLF normalization warnings only"
+    }
+  ],
+  "actualValidation": [
+    "Real SQLite DatabaseSync small max_page_count produces errcode 13 and automatic rollback, without filling the disk.",
+    "Four real Node processes release one shared reserve; external hardlink/junction sentinel remains intact.",
+    "Actual executor filesystem rename throws injected ENOSPC after writing and syncing completed receipt temp; only compact receipt remains, effect count equals one.",
+    "Restart replay after completed/fallback failures preserves counts, new calls are refused during pressure, and a fresh ID runs after cooldown recovery.",
+    "Actual broker rollback behavior, Windows Shell lifetime and release, task restart, HTTP upload and logical backup/restore covered by final suite."
+  ],
+  "limits": [
+    "PostgreSQL 53100 and rollback failure tested by injection; no remote PostgreSQL data volume exhaustion was performed.",
+    "No real host disk exhaustion, cross-platform hard-quota deployment, installer build, container build or GUI test in this slice.",
+    "Reserve release is best effort if lock creation, lock acquisition or file identity checks fail; structured initiating failure is retained.",
+    "Full Pi suite not repeated this slice; previous full-suite and fixture correction evidence remain in 2026-11-10-tool-output-admission.json.",
+    "Office/MCP/Skill processes, system temp, original browser download cache, resource references and remaining DISK/SBX tasks continue in the active plan."
+  ],
+  "cleanup": {
+    "budgetBytes": 134217728,
+    "budgetEntries": 25000,
+    "maxObservedBytes": 26025555,
+    "remainingOwnedRuns": [],
+    "remainingOwnedTestProcesses": 0,
+    "finalCDriveFreeBytesObserved": 110862417920
+  },
+  "fingerprints": [
+    {
+      "path": "apps/server/src/storage-emergency.mjs",
+      "sha256": "9bda35fdb40ff77f3dab90a2673d541a642c38b943921ea36ea69803ebe79a2d",
+      "bytes": 6460
+    },
+    {
+      "path": "apps/server/src/storage-errors.mjs",
+      "sha256": "ccba33123a5f8c73944bd0d0ee423583a227144eed52464b1409a4e1af1048c5",
+      "bytes": 1367
+    },
+    {
+      "path": "apps/server/src/storage-ledger.mjs",
+      "sha256": "cf9f4b27314d1c52cf708a9a31324ec1ace5c213799cb62dfd8d0e9a4c351bad",
+      "bytes": 51671
+    },
+    {
+      "path": "apps/server/src/sqlite-database.mjs",
+      "sha256": "1a9c20c8edb6fc3bf77768ed95640573b7a9241c9708ca1259f67b28b87ce23d",
+      "bytes": 13873
+    },
+    {
+      "path": "apps/server/src/local-database-worker.mjs",
+      "sha256": "53ce1b89937dd63d1d7885ab72d9f8afbdbc444174c4f61a8335bf0cc6b9ccbb",
+      "bytes": 7192
+    },
+    {
+      "path": "apps/server/src/local-database.mjs",
+      "sha256": "b74912d390b12a386fc6418449d5ae8f6cb9ea15a66ec346a3fad792ae311a49",
+      "bytes": 5990
+    },
+    {
+      "path": "apps/server/src/database.ts",
+      "sha256": "0bb36894c15145cf54181bea5b48b4e079bfc2413d09d79cead8d86c9054c7bc",
+      "bytes": 18405
+    },
+    {
+      "path": "apps/server/src/executor/local.ts",
+      "sha256": "388ae198add9c326d139fb06c3d5b9c56b4f24f450594c1d150758379140a1ab",
+      "bytes": 70356
+    },
+    {
+      "path": "apps/server/src/backup.ts",
+      "sha256": "829fa501330085f83f475225bbafa77ba273fb03a27c224e7d6c54703a7ecb3d",
+      "bytes": 24758
+    },
+    {
+      "path": "apps/server/test/storage-emergency.test.mjs",
+      "sha256": "a341af5d3f348e2eb075338e3830c0fb9ee740969e22f6b2c47f5d98982f6b32",
+      "bytes": 16590
+    },
+    {
+      "path": "apps/server/test/storage-tool-output.test.mjs",
+      "sha256": "f9ac3da31e7949fece116780b8fb7250c0b33aaf7f72b8707ff5677fb4079c65",
+      "bytes": 12120
+    },
+    {
+      "path": "apps/server/test/storage-writes.test.mjs",
+      "sha256": "b7084cba34d0b61e038328f86a43bb5936fcb3575b3f4981daff58aee39c959d",
+      "bytes": 19132
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "sha256": "b8e55c3c4a3b9a38a4b0f82586d30e716563523ae4d618bdceb33b30440a8def",
+      "bytes": 5243
+    },
+    {
+      "path": "packages/execution-runtime/Dockerfile",
+      "sha256": "5d5b829fe90a984648aaad290d77ec57e0c3bf9487ef830223da979732c284e1",
+      "bytes": 5557
+    },
+    {
+      "path": "apps/server/dist/storage-emergency.mjs",
+      "sha256": "f703a81af8862c72974fc088f95d59652d98e3a468fd52f32a3a2cbdbb13fcc5",
+      "bytes": 7723
+    },
+    {
+      "path": "apps/server/dist/storage-errors.mjs",
+      "sha256": "9fffbf5c02462dc5443c2d5757268dba9228284fe2509838727f792d5bb8b161",
+      "bytes": 1462
+    },
+    {
+      "path": "apps/server/dist/storage-ledger.mjs",
+      "sha256": "2c720cb2b8c01345f658876406b0975f5d130452b3eec80c6b4204758c48606c",
+      "bytes": 58200
+    },
+    {
+      "path": "apps/server/dist/sqlite-database.mjs",
+      "sha256": "c412ad78bc8da6d3e3ed18ec5eb5c17239b33def94853e80bab48d5f696eb9b2",
+      "bytes": 17114
+    },
+    {
+      "path": "apps/server/dist/local-database-worker.mjs",
+      "sha256": "569b8c110b8b99443532be2341d408711f64a168784047cdf11683ef62ac72c8",
+      "bytes": 8828
+    },
+    {
+      "path": "apps/server/dist/local-database.mjs",
+      "sha256": "157e0fe2e9db2acc06f54eb23d9a54b2195b25f9661094b08a1366cf2f3bc1e1",
+      "bytes": 7571
+    },
+    {
+      "path": "apps/server/dist/database.js",
+      "sha256": "abfc644bf088436e723014b1a048e19e7dc69aa17584c30210d9d4662ab9f143",
+      "bytes": 19364
+    },
+    {
+      "path": "apps/server/dist/executor/local.js",
+      "sha256": "9f3c80eb2de37a16b2a2ca00321b3ff22f0a0ceb65c40b70739dc2f66c58ef58",
+      "bytes": 78572
+    },
+    {
+      "path": "apps/server/dist/backup.js",
+      "sha256": "6cc2d2ae7383bae66f76159d2f67c241b4ed27546216c6299c04805c134f538e",
+      "bytes": 27013
+    }
+  ]
+}

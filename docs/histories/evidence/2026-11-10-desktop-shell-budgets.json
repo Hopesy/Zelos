@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-09T17:19:52.714Z",
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "objective": "DISK-01–08 and SBX-01–05 remain incomplete; this milestone completes directory observation accounting and Windows Shell budget/recovery wiring.",
+  "implemented": [
+    "Schema 11: shared complete inventory projects physical directory bytes into scopes; host deltas and directory totals are never summed as two writes.",
+    "Directory observations, scope snapshots and available rolling windows commit at one root revision; passive scans, ordinary live writers and unknown legacy scopes retain their prior protections.",
+    "Windows Shell registers project/log/temp reservations and Job/session identity before process start; OS exit and final log drain precede settlement.",
+    "Executor initialization reclaims dead hosts and stops exact Windows Jobs before device connection; live hosts retain ownership.",
+    "Settlement acknowledgement loss and partial admission cleanup retain live handles for an explicit retry; current Pi public tool operations continue unchanged."
+  ],
+  "regression": {
+    "before": {
+      "expectedBytes": 240000,
+      "actualBytes": 400000,
+      "command": "node scripts/test-storage-governance.mjs --only=storage-execution",
+      "passed": 15,
+      "failed": 1,
+      "peakBytes": 1712747,
+      "ownedRunRemoved": true,
+      "source": "previous goal turn and its retained regression test"
+    },
+    "after": {
+      "hostBytes": 160000,
+      "processBytes": 80000,
+      "workspaceBytes": 240000,
+      "taskBytes": 240000
+    }
+  },
+  "runs": [
+    {
+      "phase": "accounting focused",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-execution,storage-ledger,storage-owned-write,storage-history",
+      "passed": 44,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "durationMs": 20192.8093,
+      "peakBytes": 3729856,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "production Shell and WebSocket",
+      "command": "node scripts/test-storage-governance.mjs --only=local-executor,storage-execution,execution-release,local-command-logs",
+      "passed": 51,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "durationMs": 90571.4829,
+      "peakBytes": 25562210,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "full consumers",
+      "command": "ZELOS_TEST_SEARCH_TOOLS=<installed executor-tools>; node scripts/test-storage-governance.mjs --consumers",
+      "passed": 326,
+      "failed": 1,
+      "skipped": 0,
+      "durationMs": 484444.3556,
+      "peakBytes": 25621341,
+      "ownedRunRemoved": true,
+      "failure": "local-space-binding expected one exclusive account path; eager initialization now enrolls both device roots in their shared legacy coordinator. Follow-up verifies exact roots and authenticated owner."
+    },
+    {
+      "phase": "final production code focused",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=local-space-binding,local-executor,storage-execution,account-backup",
+      "passed": 44,
+      "failed": 1,
+      "skipped": 0,
+      "durationMs": 90586.9649,
+      "peakBytes": 10648974,
+      "ownedRunRemoved": true,
+      "failure": "same obsolete local-space-binding count assertion, independently reproduced with both account scope rows; backup/cleanup stages deferred by the failed file. All 44 Shell/accounting cases, including lost settlement acknowledgement retry, passed."
+    },
+    {
+      "phase": "corrected device identity assertion and deferred stages",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=local-space-binding,account-backup",
+      "passed": 1,
+      "failed": 0,
+      "backupPassed": 1,
+      "cleanupPassed": 1,
+      "durationsMs": [
+        34897.7416,
+        8571.6658,
+        1301.0699
+      ],
+      "peakBytes": 7797201,
+      "ownedRunRemoved": true,
+      "coverage": "exact two initialized device directories and account ownership, handover, actual source workers, terminal/cancel/delete/reconnect release, account backup and cleanup"
+    }
+  ],
+  "gates": {
+    "typescript": "passed",
+    "verifyPi": "passed; Pi 1.4.0 / pi-code 1.5.2",
+    "fullPi": "not repeated in this milestone; focused real-Pi/WebSocket and complete consumer suite exercised the changed host boundary. Earlier full-Pi failure and reruns retain their own version scope."
+  },
+  "guarantees": {
+    "layer": "admission, rolling reservations, sampled stop and Windows Job process-tree termination",
+    "sampling": "2-second trigger; one complete root inventory with 200000-entry/30-second bounds; bursts may exceed allowance before observation",
+    "platform": "Windows local processes and protocol fixtures; no container started"
+  },
+  "remaining": [
+    "release queue/marker capacity and device handover ownership",
+    "preview/conversion/MCP/Skill output admission",
+    "complete legacy catalog migration and root rebinding",
+    "account status API/UI and full resource enrollment",
+    "SBX file/network system restrictions, restricted tokens, graded grants and deployment-specific acceptance"
+  ],
+  "fingerprints": [
+    {
+      "path": "apps/server/src/storage-ledger.mjs",
+      "bytes": 51269,
+      "sha256": "9cee39db93f7515df5ec0dde97fe36b3cc3e125e4f45514107252a79e7e226cf"
+    },
+    {
+      "path": "apps/server/src/storage-scope.mjs",
+      "bytes": 1204,
+      "sha256": "5aec8e963c3f5f2179a91d1d2f2de2990e1bb5e87eb807b674fa66f124c63bce"
+    },
+    {
+      "path": "apps/server/src/storage-execution.mjs",
+      "bytes": 7161,
+      "sha256": "9683f2cb252ca7f0ebd640ff284d57e906bb2d26aecdc5a8342f21bb60e99df5"
+    },
+    {
+      "path": "apps/server/src/storage-governance.mjs",
+      "bytes": 12085,
+      "sha256": "9232966a5479e9bf84a5f1e937b0f806c5f39eae12f7d13bc3e5c7a36a3679dc"
+    },
+    {
+      "path": "apps/server/src/executor/shell-storage.ts",
+      "bytes": 6098,
+      "sha256": "954b9a446fe677ae8e65e4df81859eeb64e16d07bae1f7b5db37de66c5f6d216"
+    },
+    {
+      "path": "apps/server/src/executor/command-logs.ts",
+      "bytes": 14519,
+      "sha256": "a46c4d996fb949f97419456a785ba89b7a734e21566c6b405d0d4cafa7ba7840"
+    },
+    {
+      "path": "apps/server/src/executor/owned-shell.ts",
+      "bytes": 3176,
+      "sha256": "a2f3b5951de9becc3b391ffd310435ae812e56eef764c539cef86bb448aa41a3"
+    },
+    {
+      "path": "apps/server/src/executor/local.ts",
+      "bytes": 65863,
+      "sha256": "1d5bb1c780d7a9df8449537ee157553113bd628c0cb231ea3fef90e0dfcdf4cb"
+    },
+    {
+      "path": "apps/server/src/executor/worker.ts",
+      "bytes": 10778,
+      "sha256": "1fa32e6d41eb06143ae8350f9b41b3a62b6fc35bd6efe435179300e117e309b5"
+    },
+    {
+      "path": "apps/server/test/storage-ledger.test.mjs",
+      "bytes": 21878,
+      "sha256": "11594ca064a165675f9b4b57cff0dfdb1606ebde8c0c9a7f7c880bc9df0ca969"
+    },
+    {
+      "path": "apps/server/test/storage-execution.test.mjs",
+      "bytes": 31111,
+      "sha256": "8dc3f82147c7ad1725eff42a52a6334a95b0aebf839271acf97cd0410d30b1a2"
+    },
+    {
+      "path": "apps/server/test/storage-history.test.mjs",
+      "bytes": 9837,
+      "sha256": "8b45fe3d07ec8c4208164b45e7f71faabe579461aef59b7c6d4cc8133115d7a5"
+    },
+    {
+      "path": "apps/server/test/storage-resource-lifecycle.test.mjs",
+      "bytes": 9720,
+      "sha256": "0c09bca536b3389f8166a2d74581b02ac6aeeab6562d7c4828e0b6a0a053bd68"
+    },
+    {
+      "path": "apps/server/test/local-executor.test.mjs",
+      "bytes": 34847,
+      "sha256": "a4de4acec17f413d68e807fa8bd2eb0ba59e5c45e93b05a0b4b01bbccd81242d"
+    },
+    {
+      "path": "apps/server/test/local-space-binding.test.mjs",
+      "bytes": 12891,
+      "sha256": "7e61f7d017ba1769aae091aa4d2a52511ce1efe6c3e6f119d0ec32260ded5496"
+    },
+    {
+      "path": "apps/server/dist/storage-ledger.mjs",
+      "bytes": 57640,
+      "sha256": "d2a2a02a955feae9ae9f03df641432d08452204e53bdd6ef38d8cef2253f788c"
+    },
+    {
+      "path": "apps/server/dist/storage-scope.mjs",
+      "bytes": 1250,
+      "sha256": "35cc7b1cd65395c8a708dda1214fb4486f1570637512fb95429b4d8f83d389ae"
+    },
+    {
+      "path": "apps/server/dist/storage-execution.mjs",
+      "bytes": 8478,
+      "sha256": "5d97bc767860147d19b16a6273a9bb07d93fb827c866bea34b9db56da9183d53"
+    },
+    {
+      "path": "apps/server/dist/storage-governance.mjs",
+      "bytes": 14371,
+      "sha256": "00473ce73a3323acaaf51014652eeefaaad54081574339571e60609a72df7ebd"
+    },
+    {
+      "path": "apps/server/dist/executor/shell-storage.js",
+      "bytes": 7250,
+      "sha256": "bb38be5d1ed21fca12f6ccd0c7c9b908c876738842c5a3897754b6dc50233d64"
+    },
+    {
+      "path": "apps/server/dist/executor/command-logs.js",
+      "bytes": 16602,
+      "sha256": "69ca9a0bc866a931a09abe77c3f409d5c04aa05391223ca6e3e5b70c2f14de89"
+    },
+    {
+      "path": "apps/server/dist/executor/owned-shell.js",
+      "bytes": 3866,
+      "sha256": "20f0270a7f4f4a31fe960cb45b15fbe1f4c62a394ea51f40d1437d60cf928b86"
+    },
+    {
+      "path": "apps/server/dist/executor/local.js",
+      "bytes": 73270,
+      "sha256": "d65dac1064b4d23be66589e61b5909ead2371c029a119c85fea455742b7e2caf"
+    },
+    {
+      "path": "apps/server/dist/executor/worker.js",
+      "bytes": 11475,
+      "sha256": "4069c2d1c2491ab42e6717bc31617d6e086c41fab77cd3ec3568a335c7fa431f"
+    }
+  ]
+}

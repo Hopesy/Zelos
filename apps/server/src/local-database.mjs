@@ -10,6 +10,7 @@ import { send, receive } from './local-database-wire.mjs';
 import {createRequire} from 'node:module';
 import {prepareBuiltinCapability} from './builtin-capabilities.mjs';
 import {capabilityCache} from './capability-artifacts.mjs';
+import { storageErrorFromWire } from './storage-errors.mjs';
 const storage=createRequire(import.meta.url)('../storage-layout.cjs');
 
 async function connect(record, scope, recordPath) {
@@ -18,7 +19,7 @@ async function connect(record, scope, recordPath) {
   let sequence = 0, chain = Promise.resolve(); const pending = new Map();
   receive(socket, message => {
     const callback = pending.get(message.id); if (!callback) return; pending.delete(message.id);
-    if (message.error) callback.reject(Object.assign(Error(message.error.message), message.error)); else callback.resolve(message.value);
+    if (message.error) callback.reject(storageErrorFromWire(message.error)); else callback.resolve(message.value);
   });
   const rejectAll = error => { for (const item of pending.values()) item.reject(error); pending.clear(); };
   socket.on('error', rejectAll); socket.on('close', () => rejectAll(Error('本地存储连接已断开，操作状态将在恢复时核对')));
@@ -47,6 +48,7 @@ async function connect(record, scope, recordPath) {
   };
 }
 export async function localDatabase(root, scope = 'public') {
+  storage.assertHomeAvailable(root);
   if (!/^(public|cli_[a-f0-9]{32})$/.test(scope)) throw Error('本地数据库范围无效');
   const state = join(root, 'state'); await mkdir(state, { recursive: true, mode: 0o700 });
   if(await stat(join(state,'migration-active.json')).catch(e=>{if(e.code==='ENOENT')return null;throw e;}))throw Error('存储迁移正在执行，请等待完成后连接');

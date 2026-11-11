@@ -6,15 +6,17 @@ const {createExecution}=require(resolve(desktopRoot,'runtime/execution.cjs'));
 const {createBrowserBridge}=require(resolve(desktopRoot,'main/browser-bridge.cjs'));
 app.setPath('userData',process.argv[2]);
 app.on('window-all-closed',()=>{});
-let host,win,execution,bridge;const calls=new Map();
+let win,execution,bridge;const calls=new Map();
+const host=new BrowserHost({BrowserWindow,WebContentsView,session,win:()=>win,dataRoot:process.argv[2],emit:value=>{process.send?.({type:'event',value});win?.webContents.send('browser:changed',{...value,ownerId:value.scope.ownerId,scope:undefined});}});
+const browserReady=host.storage();browserReady.catch(()=>{});
 app.whenReady().then(async()=>{
+  await browserReady;
   win=new BrowserWindow({show:false,width:1400,height:1000,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:resolve(desktopRoot,'renderer/preload.cjs')}});
   await win.loadURL('about:blank');
-  host=new BrowserHost({BrowserWindow,WebContentsView,session,win:()=>win,dataRoot:process.argv[2],emit:value=>{process.send?.({type:'event',value});win.webContents.send('browser:changed',{...value,ownerId:value.scope.ownerId,scope:undefined});}});
   for(const name of ['list','open','display','hide','takeover','release','navigate','close'])ipcMain.handle('browser:'+name,(event,input)=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error('Fixture sender rejected');return bridge.call(name,input);});
   win.webContents.on('did-start-navigation',details=>{if(details.isMainFrame&&!details.isSameDocument)bridge?.invalidate();});
   process.send?.({type:'ready'});
-});
+}).catch(error=>{console.error(error);app.exit(1);});
 process.on('message',async message=>{
   if(message.type==='stop'){await execution?.stop();await host?.dispose();win?.destroy();app.quit();return;}
   if(message.type==='cancel'){calls.get(message.id)?.abort();return;}
@@ -39,6 +41,8 @@ process.on('message',async message=>{
     else if(message.type==='clear'){await host.clear(value=>value.ownerId===scope.ownerId);result=host.diagnostics();}
     else if(message.type==='metrics')result={...host.diagnostics(),processes:app.getAppMetrics().map(item=>({pid:item.pid,type:item.type,workingSetMiB:item.memory.workingSetSize/1024}))};
     else if(message.type==='profile-namespace'){host.profileNamespace=()=>args.value;result={};}
+    else if(message.type==='profile-stats'){result=await Promise.all([...host.profiles.values()].map(async value=>({cacheBytes:await value.session.getCacheSize(),storagePath:value.session.getStoragePath(),key:value.key,failure:value.failure?.code,workers:Object.keys(value.session.serviceWorkers.getAllRunning()).length})));}
+    else if(message.type==='profile-flush'){for(const profile of host.profiles.values()){profile.session.flushStorageData();await profile.session.cookies.flushStore();}result={};}
     else if(message.type==='ui'){await win.loadURL(args.url);win.showInactive();result={};}
     else if(message.type==='ui-evaluate')result=await win.webContents.executeJavaScript(args.expression);
     else if(message.type==='ui-shot'){

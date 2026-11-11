@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T11:42:30.0448091Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "schema": 7,
+  "sourceSha256": {
+    "apps/server/src/storage-ledger.mjs": "d54bfae5e4d7feb9fe00699b6d9e7f1453ba771eb3218484cd51915e538e5053",
+    "apps/server/src/storage-resources.mjs": "3e7e6e6166143a72160a5b004220fb580353dc13c030365b256ac2d7d2954e77",
+    "apps/server/src/storage-gc.mjs": "dac4d9619152684cb6ecc68bec77367c4af5c301642e0eb0e2e90fb3dd34d858",
+    "apps/server/src/storage-control.mjs": "10f24904f1d7d8e666f573ed7ba4b771f19e5689158d1ee8dff3d84b0788c3a9",
+    "apps/server/src/storage-history.mjs": "e19f490216a6f4cc23cb4d5d8eec6b989861537f2d12ecca1fb8e5080607932c",
+    "apps/server/src/storage-scope.mjs": "87563aee383e30620578a3af40272adc69db75ce8a2a98a8e6bc6beed5b47c80",
+    "apps/server/src/storage-maintenance.mjs": "82f435faf6593494d3bc01c27ac5f5eebcbc56ba45d8b135a6104047fca9f743",
+    "apps/server/test/storage-history.test.mjs": "b0d91f820f7dfff77d0f6c305ebe1ddfdf3230362ffd07a35803d745148adcb8",
+    "apps/server/test/storage-resource-lifecycle.test.mjs": "c851ca4f1945ad39e5caf9891ee2aec9e0b788373a57013cfbdb69ebe9feef70",
+    "scripts/test-storage-governance.mjs": "ed380fc3a96b1a8589dd3fa3dd77b70524f990b2b7f2be9e4887544917b39b62"
+  },
+  "typescript": "passed",
+  "runs": [
+    {
+      "skipped": 0,
+      "durationMs": [
+        52380.729,
+        5653.4084
+      ],
+      "passed": 32,
+      "command": "node scripts/test-storage-governance.mjs --only=storage-history,storage-ledger,storage-resources,storage-gc,storage-maintenance",
+      "failed": 0,
+      "peakBytes": 15536200
+    },
+    {
+      "skipped": 0,
+      "durationMs": 200679.4297,
+      "passed": 94,
+      "command": "pnpm run test:storage-governance --consumers",
+      "failed": 1,
+      "failure": "Schema migration fixture compared plain objects against SQLite null-prototype rows; all persisted field values matched. Expected rows normalized without changing production code.",
+      "peakBytes": 15716348
+    },
+    {
+      "skipped": 0,
+      "durationMs": [
+        18842.2764,
+        5198.2521
+      ],
+      "passed": 6,
+      "command": "node scripts/test-storage-governance.mjs --only=storage-history",
+      "failed": 0,
+      "peakBytes": 15536200
+    }
+  ],
+  "verificationSummary": "96 distinct final scenarios covered by full regression plus affected fixture and legacy maintenance rerun. Production code unchanged after the full regression; only expected-row prototypes normalized in test.",
+  "limits": {
+    "roots": 1024,
+    "resourceTombstones": 2000,
+    "operationDays": 30,
+    "usageScopes": 20000,
+    "releasedLeases": 4096,
+    "maxOperations": 20000,
+    "areas": 4096
+  },
+  "verified": [
+    "expired quota receipt compaction preserves instance/account/workspace/task bytes, files and reservations",
+    "complete rescans preserve accounting after compaction",
+    "unmeasured scopes remain missing; active and overdrawn receipts remain",
+    "released lease rotation preserves active tokens, references and deletion manifests",
+    "20000-row limit refuses growth while existing replay and queries work; expiry resumes admission",
+    "schema6 to7 preserves all resource fields, references and active lease ownership",
+    "source4 migration and all prior resource/GC/CLI/worker/document/maintenance tests passed"
+  ],
+  "testStorage": {
+    "productionDataDeleted": false,
+    "priorDeniedTargetsRetained": true,
+    "limitBytes": 134217728,
+    "observedPeakBytes": 15716348,
+    "ownedRunsRemoved": true
+  },
+  "remaining": [
+    "extra runtime roots and explicit rebind after migration",
+    "remaining task/upload/export storage admission and workspace policy",
+    "plugin/preview/browser cache lifecycle registration",
+    "MCP/Skill process-tree ownership and reclaim proof",
+    "account-filtered API and UI",
+    "sandbox policy and platform verification"
+  ]
+}

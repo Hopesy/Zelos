@@ -475,6 +475,7 @@ export class ConversationBranchesService {
           await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_link',$2)",
             [childId, JSON.stringify({ messageId, entryId: historical.id, role: item.role,runId:originalLink?.runId })]);
           const attachments = attachmentsByEntry.get(historical.id);
+          if(attachments)await retainTaskFiles(tx,childId,attachments.fileIds||attachments.files?.map((file:any)=>file.id)||[],'history');
           if (attachments) await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
             [childId, JSON.stringify({ messageId, fileIds: attachments.fileIds || attachments.files?.map((file:any)=>file.id) || [], files: attachments.files || [] })]);
         }
@@ -497,6 +498,7 @@ export class ConversationBranchesService {
         );
         await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'message_attachments',$2)",
           [childId, JSON.stringify({ messageId, fileIds: selectedFileIds, files: selectedAttachments?.files || [] })]);
+        await retainTaskFiles(tx,childId,selectedFileIds);
         await tx.query(
           "INSERT INTO events(task_id,type,data) VALUES($1,'branch_created',$2),($1,'state',$3)",
           [
@@ -589,3 +591,4 @@ export class ConversationBranchesController {
     return this.service.replay(req.user.id, id, messageId, value.data);
   }
 }
+import {retainTaskFiles} from './task-file-references.js';

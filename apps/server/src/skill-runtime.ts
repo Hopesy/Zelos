@@ -12,6 +12,9 @@ import {sandboxIsolation} from './sandbox-policy.mjs';
 import {executionDocker,executionSpawn} from './managed-execution.mjs';
 import {prepareNativeRuntime,safeRuntimePath} from './native-runtime.mjs';
 import {capabilityReference,prepareCapability,prepareEmbeddedCapability,capabilityCache} from './capability-artifacts.mjs';
+import {externalProcessResources} from './storage-resource-lifecycle.mjs';
+import {ProcessStorage} from './storage-process.mjs';
+import {recoverOwnedProcess} from './native-process-owner.mjs';
 
 const hash=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex');
 const name=z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64);
@@ -50,18 +53,20 @@ export async function validateSkillCall(root:string,raw:unknown,guard?:(path:str
   return {call,manifest,command};
 }
 export type SkillExecution={value:any;receipt?:any;event?:string};
-type Record={id:string;taskId:string;signature:string;skill:string;command:string;status:string;pid?:number;container?:string;request?:string;result?:SkillExecution};
+type Record={id:string;taskId:string;signature:string;skill:string;command:string;status:string;cleanupOutcome?:string;pid?:number;container?:string;request?:string;result?:SkillExecution;processOwner?:{name:string;sessionId:number}};
 type Cloud={mount:(root:string,target?:string,readOnly?:boolean)=>Promise<string>;privateRoot:string};
 
 /** Generic host control. Business code, dependencies and resources belong to the skill. */
 export class SkillRuntime {
   private running=new Map<string,{controller:AbortController;done:Promise<void>}>();
   private closing=false;
-  constructor(private stateDir:string,private cloud?:Cloud){}
+  private processes:ProcessStorage;
+  constructor(private stateDir:string,private cloud?:Cloud,processes?:ProcessStorage){this.processes=processes||new ProcessStorage(stateDir);}
   private directory(){return join(this.stateDir,'skill-runs');}
   private async records(){await mkdir(this.directory(),{recursive:true});return Promise.all((await readdir(this.directory())).filter(f=>/^[a-f0-9-]+\.json$/.test(f)).map(async f=>JSON.parse(await readFile(join(this.directory(),f),'utf8')) as Record));}
   private async save(value:Record){const file=join(this.directory(),value.id+'.json'),temp=file+'.'+randomUUID()+'.tmp';await writeFile(temp,JSON.stringify(value),{flag:'wx',flush:true});await rename(temp,file);}
   private async stop(record:Record){
+    if(record.processOwner){await recoverOwnedProcess(record.processOwner);return;}
     if(record.container){await executionDocker(['rm','-f',record.container],{timeout:15000}).catch((error:any)=>{if(!String(error.message).includes('No such container'))throw error;});return;}
     if(!record.pid)return;
     if(process.platform==='win32'){
@@ -70,9 +75,9 @@ export class SkillRuntime {
       if(record.request&&stdout.includes(record.request))await promisify(execFile)('taskkill.exe',['/PID',String(record.pid),'/T','/F'],{windowsHide:true});
     }else try{process.kill(-record.pid,'SIGKILL');}catch(error:any){if(error.code!=='ESRCH')throw error;}
   }
-  async flush(){for(const record of await this.records())if(['running','cleanup-pending'].includes(record.status)&&!this.running.has(record.id)){await this.stop(record);record.status='interrupted';await this.save(record);}}
+  async flush(){if(!this.cloud)await this.processes.recover();for(const record of await this.records())if(['running','cleanup-pending'].includes(record.status)&&!this.running.has(record.id)){await this.stop(record);record.status=record.cleanupOutcome||'interrupted';delete record.cleanupOutcome;await this.save(record);}}
   async close(){this.closing=true;for(const run of this.running.values())run.controller.abort();await Promise.all([...this.running.values()].map(run=>run.done));await this.flush();}
-  async execute(root:string,input:{id:string;taskId:string;ownerId?:string;args:unknown;binding?:SkillRuntimeBinding},signal:AbortSignal,progress?:(value:any)=>void):Promise<SkillExecution>{
+  async execute(root:string,input:{id:string;taskId:string;workspaceId?:string;ownerId?:string;args:unknown;binding?:SkillRuntimeBinding},signal:AbortSignal,progress?:(value:any)=>void):Promise<SkillExecution>{
     if(!/^[a-f0-9-]{16,64}$/.test(input.id))throw Error('技能调用标识无效');
     if(this.cloud&&!z.uuid().safeParse(input.ownerId).success)throw Error('技能执行账户无效');
     await this.flush();signal.throwIfAborted();if(this.closing)throw Error('技能执行器正在停止');
@@ -86,13 +91,21 @@ export class SkillRuntime {
       return prior.result;
     }
     const record:Record={id:input.id,taskId:input.taskId,skill:call.skill,command:call.command,signature,status:'running'};
-    const privateDir=this.cloud?join(this.cloud.privateRoot,input.ownerId!,randomUUID()):join(this.directory(),'run-'+randomUUID());await mkdir(privateDir,{recursive:true});
+    let privateDir=this.cloud?join(this.cloud.privateRoot,input.ownerId!,randomUUID()):join(this.directory(),'run-'+randomUUID());
     const controller=new AbortController();signal=AbortSignal.any([signal,controller.signal]);let finish!:()=>void;
     const done=new Promise<void>(resolve=>{finish=resolve;});this.running.set(record.id,{controller,done});
     let child:ReturnType<typeof spawn>|undefined,abort:()=>void=()=>{};
-    const lease=join(privateDir,'lease');await writeFile(lease,String(Date.now()));
-    const heartbeat=setInterval(()=>{void(async()=>{const temp=lease+'.'+randomUUID()+'.tmp';await writeFile(temp,String(Date.now()),{flag:'wx'});await rename(temp,lease);})().catch(()=>controller.abort());},2000);heartbeat.unref();
+    let budget:Awaited<ReturnType<ProcessStorage['prepare']>>|undefined,heartbeat:NodeJS.Timeout|undefined,heartbeating:Promise<void>|undefined;
+    let executionError:unknown;
     try{
+      if(!this.cloud&&process.platform==='win32'){
+        budget=await this.processes.prepare({taskId:input.taskId,workspaceId:input.workspaceId,project:root,category:'skill',
+          paths:manifest.resources?.length?[join(this.stateDir,'cache','skill-environments',manifest.checksum)]:[]});
+        privateDir=budget.privateRoot;signal=AbortSignal.any([signal,budget.signal]);
+        record.processOwner={name:budget.name,sessionId:budget.context.sessionId};
+      }else await mkdir(privateDir,{recursive:true});
+      const lease=join(privateDir,'lease');await writeFile(lease,String(Date.now()));
+      heartbeat=setInterval(()=>{if(heartbeating)return;heartbeating=(async()=>{const temp=lease+'.'+randomUUID()+'.tmp';await writeFile(temp,String(Date.now()),{flag:'wx'});await rename(temp,lease);})().catch(error=>controller.abort(error)).finally(()=>{heartbeating=undefined;});},2000);heartbeat.unref();
       const request:{root:string;private:string;command:string;args:any;receipts:any[];resources?:{[key:string]:string};environmentDirectory?:string}={root:this.cloud?'/work':root,private:this.cloud?'/private':privateDir,command:call.command,args:call.args,
         receipts:records.filter(r=>r.taskId===input.taskId&&r.result?.receipt).map(r=>r.result!.receipt)};
       const parameters=join(privateDir,'request.json');await writeFile(parameters,JSON.stringify(request));record.request=parameters;
@@ -108,14 +121,14 @@ export class SkillRuntime {
           '--mount',await this.cloud.mount(root,'/work'), '--mount',await this.cloud.mount(join(root,'input'),'/work/input',true),
           '--mount',await this.cloud.mount(privateDir,'/private'),'--workdir','/work',image.Id,'/private/request.json'],{windowsHide:true});
       }else{
-        const sourceRuntime=input.binding?.manifest.format==='zelos.skill-runtime.v2'?input.binding.directory:fileURLToPath(new URL(import.meta.url.endsWith('.ts')?`../../../skills/${call.skill}/runtime/`:`./skill-runtimes/${call.skill}/`,import.meta.url));
+        const sourceRuntime=input.binding?.manifest.format==='zelos.skill-runtime.v2'?input.binding.directory:fileURLToPath(new URL(fileURLToPath(import.meta.url).endsWith('.ts')?`../../../skills/${call.skill}/runtime/`:`./skill-runtimes/${call.skill}/`,import.meta.url));
         let runtime:string;
         if(manifest.native?.length){
           const ref=manifest.native.find(value=>value.platform===process.platform&&value.arch===process.arch);
           if(!ref)throw Error('该技能运行包尚未提供本机平台版本');
-          const prepared=await prepareCapability(ref,capabilityCache(this.stateDir),signal,progress);
+          const prepared=await prepareCapability(ref,capabilityCache(this.stateDir),signal,progress,{use:budget?.resources||externalProcessResources});
           if(prepared.checksum!==manifest.checksum)throw Error('运行环境与技能固定版本不匹配');runtime=prepared.runtime;
-        }else runtime=await prepareNativeRuntime(sourceRuntime,join(this.stateDir,'cache','native-runtimes'),signal);
+        }else runtime=await prepareNativeRuntime(sourceRuntime,join(this.stateDir,'cache','native-runtimes'),signal,{use:budget?.resources||externalProcessResources});
         const index=JSON.parse(await readFile(join(runtime,'runtime-manifest.json'),'utf8'));
         if(!index.files||!Object.hasOwn(index.files,manifest.entry)||Object.keys(index.files).some(path=>!safeRuntimePath(path)))throw Error('技能资源索引路径无效');
         if(hash(JSON.stringify(index.files))!==manifest.checksum)throw Error('技能资源索引版本不匹配');
@@ -126,7 +139,7 @@ export class SkillRuntime {
           request.resources={};
           for(const resource of resources){
             if(Object.hasOwn(request.resources,resource.name)||!Object.hasOwn(index.files,resource.manifest))throw Error('技能依赖资源声明无效');
-            const prepared=await prepareEmbeddedCapability(await readFile(join(runtime,resource.manifest)),capabilityCache(this.stateDir),signal,progress);
+            const prepared=await prepareEmbeddedCapability(await readFile(join(runtime,resource.manifest)),capabilityCache(this.stateDir),signal,progress,{use:budget?.resources||externalProcessResources});
             request.resources[resource.name]=prepared.runtime;
           }
           request.environmentDirectory=join(this.stateDir,'cache','skill-environments',manifest.checksum);
@@ -134,8 +147,15 @@ export class SkillRuntime {
           await writeFile(parameters,JSON.stringify(request));
         }
         signal.throwIfAborted();
-        child=spawn(process.execPath,[join(runtime,manifest.entry),parameters],{cwd:root,windowsHide:true,detached:process.platform!=='win32',stdio:['ignore','pipe','pipe']});
+        if(budget){
+          await budget.check();let tail='';const capture=(bytes:Buffer)=>{tail=(tail+bytes.toString()).slice(-14000);};
+          const owner=await budget.launch({program:process.execPath,args:[join(runtime,manifest.entry),parameters],cwd:root,signal,onData:capture,onErrorData:capture});
+          record.pid=owner.pid;await this.save(record);
+          const code=await owner.primaryExited;await budget.stop();signal.throwIfAborted();await budget.check();
+          if(code!==0)throw Error(`技能执行失败（退出码 ${code}）：`+tail);
+        }else child=spawn(process.execPath,[join(runtime,manifest.entry),parameters],{cwd:root,windowsHide:true,detached:process.platform!=='win32',stdio:['ignore','pipe','pipe']});
       }
+      if(child){
       let tail='';for(const stream of [child.stdout,child.stderr])stream?.on('data',(bytes:Buffer)=>{tail=(tail+bytes.toString('utf8')).slice(-14000);});
       const completed=new Promise<void>((resolve,reject)=>{child!.once('error',reject);child!.once('close',(code,signal)=>code===0?resolve():reject(Error(`技能执行失败（退出码 ${code}，信号 ${signal||'无'}）：`+tail)));});void completed.catch(()=>{});
       record.pid=child.pid;await this.save(record);
@@ -143,6 +163,7 @@ export class SkillRuntime {
       abort=()=>{stopping??=this.stop(record);void stopping.catch(()=>{});};signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();
       await completed;
       if(stopping)await stopping;signal.throwIfAborted();
+      }
       const result:SkillExecution=JSON.parse(await readFile(join(privateDir,'result.json'),'utf8'));
       if(result.receipt){
         if(!command.receiptEvent)throw Error('该技能命令未声明可信回执');
@@ -153,11 +174,21 @@ export class SkillRuntime {
       }
       record.result=result;record.status='completed';await this.save(record);return result;
     }catch(error){
-      try{if(child)await this.stop(record);}catch(cleanupError){record.status='cleanup-pending';await this.save(record);throw new AggregateError([error,cleanupError],'技能停止仍待确认，恢复时将继续清理');}
-      record.status=signal.aborted?'cancelled':'failed';await this.save(record);throw error;
+      executionError=error;record.status=signal.aborted?'cancelled':'failed';throw error;
     }finally{
-      clearInterval(heartbeat);signal.removeEventListener('abort',abort);this.running.delete(record.id);
-      try{if(record.status!=='cleanup-pending')await rm(privateDir,{recursive:true,force:true,maxRetries:3});}finally{finish();}
+      clearInterval(heartbeat);await heartbeating;signal.removeEventListener('abort',abort);
+      try{
+        try{
+          if(budget)await budget.finish(undefined,record.status==='completed'?'completed':record.status==='cancelled'?'cancelled':'failed');
+          else{if(record.status!=='completed'&&child)await this.stop(record);await rm(privateDir,{recursive:true,force:true,maxRetries:3});}
+        }catch(cleanupError){
+          record.cleanupOutcome=record.status;record.status='cleanup-pending';await this.save(record);
+          if(executionError)throw new AggregateError([executionError,cleanupError],'技能执行结束，进程与存储清理仍待确认');
+          throw cleanupError;
+        }
+        if(record.status!=='completed')await this.save(record);
+      }
+      finally{this.running.delete(record.id);finish();}
     }
   }
 }

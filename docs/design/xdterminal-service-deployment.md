@@ -316,7 +316,7 @@ A2A 的 `zelos.task.v1` 增加以下字段：
 
 本机验收覆盖两账号同名配置、实际 Pi 会话与 HTTP MCP、版本继承、配置更新、取消/撤权、工具目录变化、入口失效、重启和加密备份。调用方真实环境、真实供应商及业务图纸质量接续 ACC/OPS。实现见 [资源配置](../../apps/server/src/service-resources.ts)、[管理 API](../../apps/server/src/service-resources-api.ts)；证据集中在 [实施记录](../histories/desktop-pi-evolution.md#2026-11-04-svc-03-调用方资源配置与任务绑定)。
 
-2026-11-05 XDTerminal 已接通 `modelProfile`、固定 `resources` 的设置、部署变量、single/project 提交与 journal 恢复。调用方从现有业务 Skill 导出脚本包，连同当前 A2A Schema 经上述 API 发布。Pi 读取 Skill 后使用调用方 Python/MCP 执行生成与预检，复用业务脚本中的坐标和语义校验。配置、包导出、Windows 长路径入口和完整原件 prepared-input 说明见 [XD 接入专题](../../../XDTerminal/docs/design/zelos-agent-integration.md#账号模型与调用方-skill2026-11-05)，验证结果见[本轮记录](../histories/desktop-pi-evolution.md#2026-11-05-acc-02-调用方-skill-接入与预检)。
+2026-11-05 XDTerminal 已接通 `modelProfile`、固定 `resources` 的设置、部署变量、single/project 提交与 journal 恢复。调用方从现有业务 Skill 导出脚本包，连同当前 A2A Schema 经上述 API 发布。Pi 读取 Skill 后使用调用方 Python/MCP 执行生成与预检，复用业务脚本中的坐标和语义校验。配置、包导出、Windows 长路径入口和完整原件 prepared-input 说明见 [XD 接入专题](../../../XDTerminal/docs/design/运行部署与外部服务.md#远程执行-账号模型与调用方-skill2026-11-05)，验证结果见[本轮记录](../histories/desktop-pi-evolution.md#2026-11-05-acc-02-调用方-skill-接入与预检)。
 
 依据：[Agent](../../apps/server/src/agent.ts)、[资源准备](../../apps/server/src/agent-resources.ts)、[MCP](../../apps/server/src/mcp.ts)、[执行容器](../../apps/server/src/workspaces.ts)、[A2A 字段](../../apps/server/src/a2a-contract.ts)。
 
@@ -348,7 +348,7 @@ flowchart LR
 
 INT-01 输入基础保存 `xdterminal.project-input.v1`：选中一页时仍冻结该原件全部转换页与布局，记录原件/转换件 SHA256、libraryPageId、选择及分类；conversion 证明的实际字节摘要和源/页引用在提交前核对。批次绑定全部原件、页 PDF 与转换证明，服务重启时解析私有路径。提交响应丢失后重试沿首次保存的资产引用和名称，图纸库后续变更通过新提交进入。
 
-目录预检首次提交保存入口合同、选页顺序、确认状态及完整转换证明摘要；旧已保存提交继续使用原single合同。直接PDF复用现有转换流水线，将每份上传原件展开为页Job，保存 upload_index 并继承原文件屏柜分配。这两个入口通过统一资产准备层接入project，完整原件范围合计上限1000页；multipart原件数量沿现有默认20份限制。全部必要资产发布后回收临时上传和转换目录，发布失败清理本次无持有关系的资产。详细入口实现见 [XD接入设计](../../../XDTerminal/docs/design/zelos-agent-integration.md)。
+目录预检首次提交保存入口合同、选页顺序、确认状态及完整转换证明摘要；旧已保存提交继续使用原single合同。直接PDF复用现有转换流水线，将每份上传原件展开为页Job，保存 upload_index 并继承原文件屏柜分配。这两个入口通过统一资产准备层接入project，完整原件范围合计上限1000页；multipart原件数量沿现有默认20份限制。全部必要资产发布后回收临时上传和转换目录，发布失败清理本次无持有关系的资产。详细入口实现见 [XD接入设计](../../../XDTerminal/docs/design/运行部署与外部服务.md#远程执行)。
 
 新建场站沿识别后建档流程归档原件、全部页与尝试目录。场站包复制同时映射项目输入资产、图纸库身份、共享anchor和runId，保留远端交付身份与过程记录；导入检查完整页范围、资产摘要及业务映射，复制后支持恢复读取与再次导出。页级审核与原始来源证据仍沿各自业务版本保存。
 
@@ -410,7 +410,7 @@ XDTerminal 的 single/project 适配共用 `zelos-execution-worker.mjs` 的持�
 
 项目成果按 `xdterminal.drawing-project-result.v1` 携带全部页的 `{page,inputSha256,draft,layout}`。接收记录保留项目/子任务/fileId/version/sha256、manifest revision 与原件页序；下载和接收中断沿同一任务接续，已成功页保持原成果。单页业务校验或证据发布失败记录在本页，其他页继续接收。审核仍使用现有页级证据、结果哈希和历史。
 
-业务覆盖包含可见端子号的备用行，以及图面已有的两侧连接、功能和短接。文字层缺项由高清图继续取证；主任务沿现有协作消息与再次核验处理主动缩减或尚待补写的区域。调用方共用成果校验器解析从内层 draft 根开始的复核 JSON Pointer，并核对页归属和声明排/行数。原件质量按固定原图样本单独评分，模型会话及工具执行持续复用 Pi。具体字段合同见 [XD 接入](../../../XDTerminal/docs/design/zelos-agent-integration.md)。
+业务覆盖包含可见端子号的备用行，以及图面已有的两侧连接、功能和短接。文字层缺项由高清图继续取证；主任务沿现有协作消息与再次核验处理主动缩减或尚待补写的区域。调用方共用成果校验器解析从内层 draft 根开始的复核 JSON Pointer，并核对页归属和声明排/行数。原件质量按固定原图样本单独评分，模型会话及工具执行持续复用 Pi。具体字段合同见 [XD 接入](../../../XDTerminal/docs/design/运行部署与外部服务.md#远程执行)。
 
 “停止整个项目”传 `scope=project`，影响该远端执行的全部成员。项目接收结束后，“关联补跑”按下述合同建立新的业务尝试。新尝试与业务 descriptor 在同一事务发布；准备失败的预留尝试标记 INTERRUPTED，后续沿资产尝试编号接续。
 
@@ -434,7 +434,7 @@ XDTerminal 的 `zelos-execution.json` 按问题保存 `answers` 消息数组与 
 
 各页 Job 共享项目 anchor 的 `remote_questions` 和 `remote_answers`（questionId/pending/error），兼容字段 `remote_question/remote_answer_pending` 继续保留。界面按来源任务选择问题，每个问题独立保存草稿、发送状态和错误；通过任一项目页答复同一问题使用同一 journal。相关测试和实际操作范围在平台路线 INT-02 统一记录。
 
-字段与正式请求例子沿 [A2A 合同](agent-architecture.md#7-a2a-外部接口)；`modelProfile` 和 `resources` 合同见上方模型配置、调用方资源说明。业务实现入口见 [XDTerminal 接入设计](../../../XDTerminal/docs/design/zelos-agent-integration.md)。
+字段与正式请求例子沿 [A2A 合同](agent-architecture.md#7-a2a-外部接口)；`modelProfile` 和 `resources` 合同见上方模型配置、调用方资源说明。业务实现入口见 [XDTerminal 接入设计](../../../XDTerminal/docs/design/运行部署与外部服务.md#远程执行)。
 
 服务端现支持固定 `projectDelivery` 调用方合同，以 `zelos.caller-output.v1` 封装业务 JSON。宿主核对原件实际字节、调用方声明的完整页范围、业务 Schema 和附件摘要，沿现有 project manifest 发布；XDTerminal 接收后继续核对图页、证据并生成/回读 Excel。该选择保持精简服务与调用方资源配置路线；具体字段、核验依据和容量见 [调用方项目交付](project-output.md#调用方项目交付)。模型主循环、压缩、历史及工具执行继续复用固定 Pi。
 
@@ -442,7 +442,7 @@ XDTerminal 的 `zelos-execution.json` 按问题保存 `answers` 消息数组与 
 
 XDTerminal 已增加成功尝试的持久版本目录和历史 Excel/复核证据/页图读取接口。目录复用资产与尝试身份，固定本地输入/输出引用、摘要、远端交付文件版本及 manifest 身份；人工审核绑定该尝试与 Excel 摘要。后续重试失败仍可读取此前成功成果。项目复制保留远端来源，映射本地文件和任务，将源审核保存为来源历史，新项目沿自身流程审核。
 
-2026-11-05已接入显式选择/回退与图纸界面。选择历史保存版本、操作者、依据及幂等请求身份；并发切换按修订号检查。最新执行继续持有原taskId与尝试，结果表、下载、复核与标准保存读取所选成果；选择后既有已发布标准保留，重新核对保存时更新内容。完整原件补跑固定成功页的当前选择，新成果通过证据归档后登记候选，人工审核按候选自己的版本保存；旧选择在失败、取消和重启后继续可读。复制项目保留全部版本文件与来源选择、审核历史。接口、持久结构和前端重试合同见 [XD 成果版本目录](../../../XDTerminal/docs/design/zelos-agent-integration.md#成果版本目录与审核留存)。模型执行、历史和工具管线继续使用当前Pi集成。
+2026-11-05已接入显式选择/回退与图纸界面。选择历史保存版本、操作者、依据及幂等请求身份；并发切换按修订号检查。最新执行继续持有原taskId与尝试，结果表、下载、复核与标准保存读取所选成果；选择后既有已发布标准保留，重新核对保存时更新内容。完整原件补跑固定成功页的当前选择，新成果通过证据归档后登记候选，人工审核按候选自己的版本保存；旧选择在失败、取消和重启后继续可读。复制项目保留全部版本文件与来源选择、审核历史。接口、持久结构和前端重试合同见 [XD 成果版本目录](../../../XDTerminal/docs/design/运行部署与外部服务.md#远程执行-成果版本目录与审核留存)。模型执行、历史和工具管线继续使用当前Pi集成。
 
 ## 8. 部署、切换与恢复
 
@@ -467,7 +467,7 @@ XDTerminal 新批次使用当前设置，历史批次及重试沿用已保存执
 
 ### 逐页来源元数据
 
-2026-11-05真实复测发现模型将整份原件摘要抄入内层页PDF的document.source，XD来源校验准确拒收。调用方业务合同 `xdterminal.drawing-project-result.v2` 引入由XD从冻结页manifest确定性组装document，第三轮真实接收及Excel回读已通过。后续新项目采用v3，沿用来源组装，并要求每行显式提供独立function_text（未标注时合法null），将功能字段遗漏反馈到现有Agent交付核验；连接/功能分列与短接成员继续以原图验收。Zelos复用已有调用方JSON Schema核验、原件来源登记、Pi工具与交付文件版本；Schema保持64KiB约束及1000页容量。旧v1/v2及关联补跑继承原版本；原始候选、规范草稿和来源回执分别留存。详细字段及证据位置见 [XD逐页交付合同](../../../XDTerminal/docs/design/zelos-agent-integration.md)。
+2026-11-05真实复测发现模型将整份原件摘要抄入内层页PDF的document.source，XD来源校验准确拒收。调用方业务合同 `xdterminal.drawing-project-result.v2` 引入由XD从冻结页manifest确定性组装document，第三轮真实接收及Excel回读已通过。后续新项目采用v3，沿用来源组装，并要求每行显式提供独立function_text（未标注时合法null），将功能字段遗漏反馈到现有Agent交付核验；连接/功能分列与短接成员继续以原图验收。Zelos复用已有调用方JSON Schema核验、原件来源登记、Pi工具与交付文件版本；Schema保持64KiB约束及1000页容量。旧v1/v2及关联补跑继承原版本；原始候选、规范草稿和来源回执分别留存。详细字段及证据位置见 [XD逐页交付合同](../../../XDTerminal/docs/design/运行部署与外部服务.md#远程执行)。
 
 2026-11-04 已执行：
 
@@ -486,7 +486,7 @@ node --test --test-concurrency=1 apps/server/api/tests/unit/zelos-client.test.mj
 
 ## 10. 跨仓库依据
 
-- [XDTerminal 接入记录](../../../XDTerminal/docs/design/zelos-agent-integration.md)、[连接与执行器路由](../../../XDTerminal/apps/server/api/src/application/drawings/configured-worker.mjs)。
+- [XDTerminal 接入记录](../../../XDTerminal/docs/design/运行部署与外部服务.md#远程执行)、[连接与执行器路由](../../../XDTerminal/apps/server/api/src/application/drawings/configured-worker.mjs)。
 - [远端执行与恢复](../../../XDTerminal/apps/server/api/src/infrastructure/recognition/zelos-drawing-worker.mjs)、[HTTP 上传下载](../../../XDTerminal/apps/server/api/src/infrastructure/recognition/zelos-client.mjs)、[业务输入准备](../../../XDTerminal/apps/server/recognition/src/xdterminal/drawing/remote_input.py)。
 - [业务资产读取](../../../XDTerminal/apps/server/api/src/application/assets/service.mjs)、[逐页提交现状](../../../XDTerminal/apps/server/api/src/application/drawings/library-submissions.mjs)、[成果接收](../../../XDTerminal/apps/server/api/src/infrastructure/recognition/zelos-delivery.mjs)。
 - [A2A 官方协议](https://github.com/a2aproject/A2A/blob/main/docs/specification.md)、[Pi 接入合同](pi-integration.md)、[资源合同](resources.md)。

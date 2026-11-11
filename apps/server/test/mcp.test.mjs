@@ -269,7 +269,10 @@ test('persistent MCP sessions evict the least recently used idle connection with
     assert.equal((await request('first')).content[0].text.split(':')[0],first[0]);
     await request('third');
     assert.deepEqual([...runtime.sessions.keys()],['first','third']);
-    assert.equal((await readdir(join(dir,'mcp'))).length,2);
+    const directories=process.platform==='win32'
+      ?(await Promise.all((await readdir(join(dir,'process-jobs'))).map(name=>readdir(join(dir,'process-jobs',name))))).flat()
+      :await readdir(join(dir,'mcp'));
+    assert.equal(directories.length,2,'two live sessions own exactly two private process directories');
     const controller=new AbortController(), pending=request('first','slow',controller.signal);
     const stopped=assert.rejects(pending,error=>error.code==='EXECUTION_UNCERTAIN');
     await request('fourth');
@@ -322,4 +325,26 @@ test('cloud MCP cannot connect to loopback outside the explicit test override', 
   const server=createServer((req,res)=>{connected=true;res.end();});await new Promise(done=>server.listen(0,'127.0.0.1',done));
   try{await assert.rejects(new McpRuntime().request({connection:{transport:'http',url:`http://127.0.0.1:${server.address().port}/mcp`,headers:{}},operation:{action:'scan'},stateDir:dir,cloud:true,timeoutMs:5000}));assert.equal(connected,false);}
   finally{process.env.ZELOS_TEST_ALLOW_LOOPBACK=previous;await new Promise(done=>server.close(done));if(resolve(dir).startsWith(resolve(tmpdir())+requireSeparator())&&dir.includes('zelos-mcp-guard-'))await rm(dir,{recursive:true,force:true});}
+});
+
+test('MCP keeps its environment filter and a released old run preserves the newer conversation', {timeout:45000},async t=>{
+  const {LocalExecutor}=await import('../dist/executor/local.js');
+  const {listExecutionStorage}=await import('../dist/storage-execution.mjs');
+  const prior=process.env.ZELOS_MCP_TEST_HOST_SECRET;process.env.ZELOS_MCP_TEST_HOST_SECRET='host-only-fixture';
+  t.after(()=>{if(prior===undefined)delete process.env.ZELOS_MCP_TEST_HOST_SECRET;else process.env.ZELOS_MCP_TEST_HOST_SECRET=prior;});
+  const dir=await mkdtemp(join(tmpdir(),'mcp-release-')),state=join(dir,'state'),root=join(dir,'root'),counter=join(dir,'calls.txt');await mkdir(root);
+  const grant={id:randomUUID(),name:'MCP release',root},taskId=randomUUID(),serverId=randomUUID(),executor=new LocalExecutor(state,[grant],async()=>true);
+  t.after(async()=>{await executor.close();const part=resolve(dir).slice(resolve(tmpdir()).length);assert.ok(part.startsWith(requireSeparator())&&dir.includes('mcp-release-'));await rm(dir,{recursive:true,force:true});});
+  const request=(runId,text='__session__',tool='echo')=>executor.execute({version:1,id:randomUUID(),taskId,runId,workspaceId:grant.id,tool:'mcp_request',args:{name:'Fixture',serverId,version:1,timeoutMs:10000,
+    connection:{transport:'stdio',command:process.execPath,args:[fileURLToPath(new URL('./mcp-fixture.mjs',import.meta.url)),'--stdio'],env:{ZELOS_MCP_TEST_EXPLICIT:'configured',MCP_FIXTURE_COUNTER:counter}},operation:{action:'call',tool,args:tool==='echo'?{text}:{}}},deadline:Date.now()+20000});
+  const value=receipt=>{assert.equal(receipt.status,'completed',receipt.error?.message);return receipt.result.content[0].text;};
+  const environment=JSON.parse(value(await request('old','__environment__')));assert.equal(environment.inherited,false);assert.equal(environment.explicit,true);
+  if(process.platform==='win32'){assert.ok(environment.temp.startsWith(join(state,'process-jobs')));assert.equal(environment.tmp,environment.temp);assert.equal(environment.tmpdir,environment.temp);}
+  const first=value(await request('old')).split(':');const next=value(await request('new')).split(':');assert.equal(next[0],first[0]);
+  await executor.releaseRun(taskId,'old',grant.id);assert.equal(value(await request('new')).split(':')[0],first[0]);
+  const pending=request('new','', 'slow');
+  for(let n=0;n<200;n++){if((await readFile(counter,'utf8').catch(()=>'' )).includes('slow'))break;await delay(20);}
+  assert.match(await readFile(counter,'utf8'),/slow/);await executor.releaseRun(taskId,'new',grant.id);
+  assert.equal((await pending).status,'failed');assert.equal(executor.mcp.sessions.size,0);
+  if(process.platform==='win32'){assert.equal((await listExecutionStorage(state,{kind:'desktop-process'})).length,0);assert.throws(()=>process.kill(Number(first[0]),0),{code:'ESRCH'});}
 });

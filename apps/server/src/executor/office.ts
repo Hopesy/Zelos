@@ -4,6 +4,9 @@ import { pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import type { LocalDocuments } from "./documents.js";
+import {ProcessStorage} from '../storage-process.mjs';
+
+type ProcessScope={taskId?:string;workspaceId?:string;project?:string};
 
 const families: Record<string, string> = { docx: "writer", odt: "writer", xlsx: "calc", ods: "calc", pptx: "impress", odp: "impress" };
 const filters: Record<string, string> = { docx: "Office Open XML Text", xlsx: "Calc MS Excel 2007 XML", pptx: "Impress MS PowerPoint 2007 XML" };
@@ -24,8 +27,9 @@ export async function findOffice(officeRoot?: string) {
 
 export class LocalOffice {
   private cache = new Map<string, Buffer>();
-  constructor(private stateDir: string, private documents: LocalDocuments, private officeRoot?: string) {}
-  async convert(source: { bytes: Buffer; name: string }, format: string, signal: AbortSignal, scope = "") {
+  private processes:ProcessStorage;
+  constructor(private stateDir: string, private documents: LocalDocuments, private officeRoot?: string,processes?:ProcessStorage) {this.processes=processes||new ProcessStorage(stateDir);}
+  async convert(source: { bytes: Buffer; name: string }, format: string, signal: AbortSignal, scope = "", processScope:ProcessScope={}) {
     signal.throwIfAborted();
     const extension = extname(source.name).slice(1).toLowerCase(), family = families[extension];
     if (!family || (format !== "pdf" && (!filters[format] || families[format] !== family))) throw Error("不支持跨类型转换；文字文档、表格和演示文稿只能转成同类 Office 格式或 PDF");
@@ -35,31 +39,46 @@ export class LocalOffice {
     const cached = this.cache.get(key); if (cached) { signal.throwIfAborted(); this.cache.delete(key); this.cache.set(key, cached); return cached; }
     await this.documents.execute("inspect_office", {}, signal, source);
     const parent = join(this.stateDir, "office-jobs"); await mkdir(parent, { recursive: true });
-    const temp = await mkdtemp(join(parent, "job-"));
+    const budget=process.platform==='win32'?await this.processes.prepare({...processScope,category:'office'}):undefined;
+    const temp = budget?.privateRoot||await mkdtemp(join(parent, "job-"));
+    signal=budget?AbortSignal.any([signal,budget.signal]):signal;
     try {
       const input = join(temp, "source." + extension), output = join(temp, "output"), user = join(temp, "profile");
       await mkdir(output); await mkdir(join(user, "user"), { recursive: true });
       await writeFile(join(user, "user", "registrymodifications.xcu"), profile);
       await writeFile(input, source.bytes);
+      await budget?.check();
       signal.throwIfAborted();
       const filter = format === "pdf" ? `${family}_pdf_Export` : filters[format];
-      await runOffice(executable, [`-env:UserInstallation=${pathToFileURL(user).href}`, "--headless", "--nologo", "--nodefault", "--norestore", "--convert-to", `${format}:${filter}`, "--outdir", output, input], signal);
+      const diagnostic=await runOffice(executable, [`-env:UserInstallation=${pathToFileURL(user).href}`, "--headless", "--nologo", "--nodefault", "--norestore", "--convert-to", `${format}:${filter}`, "--outdir", output, input], signal,90_000,budget);
+      await budget?.check();
       signal.throwIfAborted();
       const resultPath = join(output, "source." + format), info = await stat(resultPath).catch(() => null);
-      if (!info?.isFile() || !info.size || info.size > 20 * 1024 * 1024) throw Error("文档转换未生成有效文件，文件可能已损坏、加密或输出超过 20 MiB");
+      if (!info?.isFile() || !info.size || info.size > 20 * 1024 * 1024) throw Error("文档转换未生成有效文件，文件可能已损坏、加密或输出超过 20 MiB"+(diagnostic?'：'+diagnostic.slice(-800):''));
       const bytes = await readFile(resultPath);
       if (format === "pdf" ? bytes.subarray(0, 4).toString() !== "%PDF" : bytes.subarray(0, 2).toString() !== "PK") throw Error("转换输出格式无效");
       this.cache.set(key, bytes);
       let size = [...this.cache.values()].reduce((total, bytes) => total + bytes.length, 0);
       while (this.cache.size > 4 || size > 40 * 1024 * 1024) { const first = this.cache.keys().next().value!; size -= this.cache.get(first)!.length; this.cache.delete(first); }
       return bytes;
-    } finally { await rm(temp, { recursive: true, force: true }); }
+    } finally { if(budget)await budget.finish();else await rm(temp, { recursive: true, force: true }); }
   }
 }
 
 // A unique profile makes this our own process tree, never a user's open Office.
-export async function runOffice(executable: string, args: string[], signal: AbortSignal, timeout = 90_000) {
+export async function runOffice(executable: string, args: string[], signal: AbortSignal, timeout = 90_000,budget?:Awaited<ReturnType<ProcessStorage['prepare']>>) {
   signal.throwIfAborted();
+  if(budget){
+    const controller=new AbortController(),active=AbortSignal.any([signal,controller.signal]);let diagnostic='';
+    const timer=setTimeout(()=>controller.abort(Error('本机文档转换超时，请拆分文档后重试')),timeout);timer.unref();
+    const capture=(bytes:Buffer)=>{diagnostic=(diagnostic+bytes.toString()).slice(-3000);};
+    try{
+      const owner=await budget.launch({program:executable,args,cwd:dirname(executable),signal:active,onData:capture,onErrorData:capture});
+      const code=await owner.primaryExited;await owner.exited;active.throwIfAborted();
+      if(code!==0)throw Error('文档引擎失败：'+diagnostic.slice(-800));
+      return diagnostic;
+    }finally{clearTimeout(timer);await budget.stop();}
+  }
   await new Promise<void>((resolve, reject) => {
     const child = spawn(executable, args, { cwd: dirname(executable), windowsHide: true, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
     let stopped = "", diagnostic = "", killing: Promise<void> | undefined;

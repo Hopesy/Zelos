@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-08T11:28:21.9247976Z",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "sourceSha256": {
+    "apps/server/src/storage-ledger.mjs": "6037bb0cf8143d2c9501ab7b73b48848cb12d189c05cc2f8d58917828a5eb449",
+    "apps/server/src/storage-resources.mjs": "3f58325262f27637f97638e57206e2ae33648f99b90e6dbf7ffddeea4bcaf268",
+    "apps/server/src/storage-gc.mjs": "ffa15b6e177abd82b457b3b46c175469697bfdf1c43cf64b533b42d82a5b379a",
+    "apps/server/src/storage-control.mjs": "201310e1257623b993d48265d61909adebd7c37191929ea472636f9a3ca6503e",
+    "apps/server/src/storage-cleanup.mjs": "d904ffd989e76783fc596ddc2cb4e566293007e9ca6cce33def09381b00a21d9",
+    "apps/server/src/storage-governance.mjs": "980c1daee3da97b276e496f7a2a03bf2ee28c905b021abf391f8e5e80b541200",
+    "apps/server/src/storage-resource-lifecycle.mjs": "39da95d06e14ffa11a57a99f4abdb462e2577b50f749815d319c3a1743a408ea",
+    "apps/server/src/storage-maintenance-coordination.mjs": "dfe3bb7fe9f5af826a51bdb0cd77abb6f9ef55bd577df1840abaf4dd5cb16ef7",
+    "apps/server/src/storage-maintenance-events.mjs": "81cba995c356b60d41ee92b6a8cda9d752da224c9e2b05379c32c33ab5904814",
+    "apps/server/src/storage-maintenance.mjs": "82f435faf6593494d3bc01c27ac5f5eebcbc56ba45d8b135a6104047fca9f743",
+    "apps/server/src/storage-maintenance-service.ts": "572af0b3e0ffc1642c1371dbd1f20b9f9b24d66250c92b3deed5c778acd54a34",
+    "apps/server/src/app.ts": "5b735ddfaecfbf129d1c12f0a27906b21ba7732d12df1f866b4ccce6e39989b3",
+    "apps/server/src/tasks.ts": "cbef6eeaf11b8144c48428bd5a46f3d3c53bc4d9ab005a1e399d6c67ef50ccd0",
+    "apps/server/src/executor/local.ts": "1d5d547ff2b1e1aa4a6a0c319a709d8272b72215bed58c4f590ce3202ff41a8e",
+    "apps/server/test/storage-maintenance.test.mjs": "0635d90367e9a1b4a92f4a55f70f1291bc4cc2133c4545fd06e6472b7a8fa927",
+    "scripts/test-storage-governance.mjs": "91583080961de80cdd662dde73f080301b0a21e5594e4ec35a891bb30cbab90e"
+  },
+  "command": "pnpm run test:storage-governance --consumers",
+  "typescript": "passed",
+  "tests": {
+    "failed": 0,
+    "passed": 91,
+    "skipped": 0,
+    "durationMs": [
+      61552.6843,
+      2009.6765
+    ]
+  },
+  "schema": 6,
+  "verified": [
+    "real SQLite client stays connected while registered idle cache is collected",
+    "four real independent processes coalesce collection in one coordinator",
+    "legacy cleanup skips registered namespaces and excludes concurrent online work and area registration",
+    "real maintenance process killed; ownership recovered after exit",
+    "event bursts coalesce, active shutdown aborts and waits",
+    "disabled cleanup and missing home preserve state",
+    "actual storage rejection emits pressure hint",
+    "server provider and desktop LocalExecutor lifecycle starts and stops collection",
+    "all previous resource, worker, CLI, PDF, Office and OCR regressions"
+  ],
+  "scheduler": {
+    "reportsRetained": 50,
+    "normalCooldownMs": 60000,
+    "durationMs": 5000,
+    "debounceMs": 250,
+    "rootsPerBatch": 4,
+    "tickMs": 60000,
+    "pressureCooldownMs": 10000
+  },
+  "testStorage": {
+    "limitBytes": 134217728,
+    "observedPeakBytes": 2281795,
+    "priorDeniedTargetsRetained": true,
+    "productionDataDeleted": false,
+    "ownedRunRemoved": true
+  },
+  "failuresAndRepairs": [
+    "First run: 89/90; test read the GC report between unlink and report commit. Fixture now waits for full batch completion. Final rerun passed 91/91."
+  ],
+  "remaining": [
+    "external MCP/Skill process-tree ownership and release",
+    "task/upload/export admission and 512MiB policy unification",
+    "plugin/preview/download lifecycle registration",
+    "standalone executor roots and migration rebind",
+    "bounded reservation and resource tombstone histories",
+    "account-filtered API and UI",
+    "native sandbox and platform-specific verification"
+  ]
+}

@@ -157,6 +157,9 @@ async function run(options: Options): Promise<number> {
       ...resourceRoots.map((root, index) => ({ id: 'cli-resource-' + index, root, name: 'Skill resource' })),
     ], async (call, _grant, signal) => !signal.aborted && call.authorized === true, {
       userHome: session.userResources ? sharedRuntime.home : undefined,
+      // CLI schemas have per-session synthetic users, while one local home is
+      // the storage principal for their shared executor and resource directories.
+      storage:{home,ownerId:'cli-'+createHash('sha256').update(process.platform==='win32'?home.toLowerCase():home).digest('hex')},
       explicitSkills: session.skills,
     });
     await devices.attachEmbedded(session.ownerId, session.deviceId, executor);

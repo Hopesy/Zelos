@@ -2,17 +2,158 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, resolve, isAbsolute } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn,spawnSync } from 'node:child_process';
+import {once} from 'node:events';
+import {listExecutionStorage} from '../dist/storage-execution.mjs';
+import {openStorageLedger} from '../dist/storage-ledger.mjs';
+import {storageLocation} from '../dist/storage-governance.mjs';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { LocalSnapshots } from '../dist/executor/snapshots.js';
 import { localAgentTools } from '../dist/local-agent-tools.js';
 import { AgentExecution } from '../dist/agent-execution.js';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { storeReceipt,loadReceipt } from '../dist/executor/content-store.js';
+import {setTimeout as delay} from 'node:timers/promises';
 
 process.env.PI_OFFLINE = '1';
+test('a committed budget settlement with a lost acknowledgement closes every retained guard on retry',{skip:process.platform!=='win32',timeout:15000},async t=>{
+ const {ShellStorage}=await import('../dist/executor/shell-storage.js');
+ const {root,state,call,executor}=await fixture(t,async()=>true);await executor.initialize();
+ const storage=new ShellStorage(state,{home:state,ownerId:'executor-'+createHash('sha256').update(resolve(state)).digest('hex')});
+ const bundle=await storage.prepare(call('powershell',{}),root,process.env),guard=bundle.guards[1],stop=guard.stop;let lost=false;
+ t.mock.method(guard,'stop',async(...args)=>{const value=await stop(...args);if(!lost){lost=true;throw Error('budget acknowledgement lost');}return value;});
+ await assert.rejects(bundle.stop(async()=>{}),/budget acknowledgement lost/);
+ assert.equal(storage.recovering.size,2);await storage.retryPending();assert.equal(storage.recovering.size,0);
+ assert.equal((await listExecutionStorage(state,{kind:'desktop-shell'})).length,0);
+});
+for(const area of ['project','logs','temporary'])test(`desktop Shell stops real ${area} growth and settles only after Job exit`,{skip:process.platform!=='win32',timeout:30000},async t=>{
+ const {root,state,executor,call}=await fixture(t,async()=>true);await mkdir(state,{recursive:true});
+ await writeFile(join(state,'settings.json'),JSON.stringify({storage:{budget:{limits:{workspaceMiB:1,taskMiB:1},streamChunkMiB:1}}}));
+ const code="const fs=require('fs'),path=require('path');fs.writeFileSync('writer.pid',String(process.pid));"+
+   (area==='logs'?"process.stdout.write('x'.repeat(1200000));":`fs.writeFileSync(${area==='project'?"'retained.bin'":"path.join(process.env.TEMP,'retained.bin')"},Buffer.alloc(1200000));`)+"setInterval(()=>{},1000);";
+ await writeFile(join(root,'writer.cjs'),code);
+ const request=call('powershell',{command:'node writer.cjs'}),result=await executor.execute(request);
+ assert.ok(result.status==='failed'||result.result?.isError,'quota violation must reach the caller');
+ const pid=Number(await readFile(join(root,'writer.pid'),'utf8'));
+ for(let i=0;i<200&&executor.commandLogs.groups.size;i++)await delay(20);
+ assert.equal(executor.commandLogs.groups.size,0);assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
+ assert.equal((await listExecutionStorage(state,{kind:'desktop-shell'})).length,0);
+ const path=area==='logs'?join(state,'command-logs',request.taskId,request.id+'.log'):area==='temporary'?join(state,'logs',request.taskId,'retained.bin'):join(root,'retained.bin');
+ assert.equal((await readFile(path)).length,1200000);
+ const ledger=await openStorageLedger((await storageLocation(state)).directory);
+ try{const rows=ledger.db.prepare("SELECT * FROM operations WHERE external_context IS NOT NULL").all();assert.equal(rows.length,3);assert.ok(rows.every(row=>row.status!=='held'));assert.ok(rows.some(row=>row.status==='overdrawn'));}finally{ledger.close();}
+});
+
+test('executor initialization recovers a crashed Shell host before advertising new work',{skip:process.platform!=='win32',timeout:30000},async t=>{
+ const {root,state,grant,call,executor}=await fixture(t,async()=>true);await executor.close();
+ const childCode="require('fs').writeFileSync('background.pid',String(process.pid));require('fs').writeFileSync('saved.bin',Buffer.alloc(4096));setInterval(()=>{},1000);";
+ await writeFile(join(root,'start.cjs'),`require('child_process').spawn(process.execPath,['-e',${JSON.stringify(childCode)}],{detached:true,stdio:'ignore',windowsHide:true}).unref();`);
+ const source=`import {LocalExecutor} from ${JSON.stringify(new URL('../dist/executor/local.js',import.meta.url).href)};const executor=new LocalExecutor(${JSON.stringify(state)},[${JSON.stringify(grant)}],async()=>true);await executor.initialize();const result=await executor.execute(${JSON.stringify(call('powershell',{command:'node start.cjs'}))});process.send(result);setInterval(()=>{},1000);`;
+ const host=spawn(process.execPath,['--input-type=module','-e',source],{stdio:['ignore','ignore','pipe','ipc'],windowsHide:true});host.stderr.resume();const exited=once(host,'exit');
+ t.after(async()=>{if(host.exitCode===null&&host.signalCode===null){host.kill();await exited;}});
+ const [result]=await Promise.race([once(host,'message'),exited.then(()=>{throw Error('fixture host exited');})]);assert.equal(result.status,'completed',JSON.stringify(result));
+ const records=await listExecutionStorage(state,{kind:'desktop-shell'});assert.equal(records.length,3);
+ for(let i=0;i<150;i++){try{await readFile(join(root,'background.pid'));break;}catch{await delay(20);}}
+ const pid=Number(await readFile(join(root,'background.pid'),'utf8'));process.kill(pid,0);
+ const restarted=new LocalExecutor(state,[grant],async()=>true);t.after(()=>restarted.close());
+ await assert.rejects(restarted.initialize(),{code:'STORAGE_OPERATION_BUSY'});
+ host.kill();await exited;await restarted.initialize();
+ assert.equal((await listExecutionStorage(state,{kind:'desktop-shell'})).length,0);assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
+ assert.equal((await readFile(join(root,'saved.bin'))).length,4096);
+});
+test('task generation reuses one worker, releases only its run and refuses late effects after restart',{skip:process.platform!=='win32',timeout:45000},async t=>{
+ const {root,state,executor,call,grant}=await fixture(t,async()=>true);
+ await writeFile(join(root,'write.cjs'),"console.log('worker-output');");
+ const first=call('powershell',{command:'node write.cjs'}),run=first.runId;
+ assert.equal((await executor.execute(first)).status,'completed');
+ const [group]=executor.commandLogs.groups.values(),owner=(await group.session).owner;
+ const next=await executor.execute(call('bash',{command:'node write.cjs'}));assert.equal(next.status,'completed',JSON.stringify(next));
+ assert.equal(executor.commandLogs.groups.size,1);assert.equal((await [...executor.commandLogs.groups.values()][0].session).owner.pid,owner.pid);
+ await executor.releaseRun(first.taskId,run,grant.id);assert.throws(()=>process.kill(owner.pid,0),{code:'ESRCH'});
+ const late=await executor.execute(call('powershell',{command:"Set-Content late-effect bad"}));assert.equal(late.status,'failed');await assert.rejects(readFile(join(root,'late-effect')),{code:'ENOENT'});
+ const newRun=call('powershell',{command:'node write.cjs'},{runId:'new-run'});assert.equal((await executor.execute(newRun)).status,'completed');
+ const newer=(await [...executor.commandLogs.groups.values()][0].session).owner;
+ await executor.releaseRun(first.taskId,run,grant.id);process.kill(newer.pid,0);
+ await executor.close();
+ const restarted=new LocalExecutor(state,[grant],async()=>true);t.after(()=>restarted.close());
+ const repeated=await restarted.execute(call('powershell',{command:"Set-Content restart-effect bad"}));assert.equal(repeated.status,'failed');await assert.rejects(readFile(join(root,'restart-effect')),{code:'ENOENT'});
+});
+
+test('release waits for active shell logs and leaves another task generation running',{skip:process.platform!=='win32',timeout:45000},async t=>{
+ const {root,state,executor,call,grant}=await fixture(t,async()=>true);
+ await writeFile(join(root,'wait.cjs'),"require('fs').writeFileSync(process.argv[2],String(process.pid));console.log('started');setInterval(()=>{},1000);");
+ const first=call('powershell',{command:'node wait.cjs first.pid'},{subtaskInputs:['wait.cjs']}),second=call('powershell',{command:'node wait.cjs second.pid'},{taskId:randomUUID(),subtaskInputs:['wait.cjs']});
+ // Different isolated tasks get different granted task roots. The production
+ // scheduler must allow both generations to exist independently.
+ const a=executor.execute(first),b=executor.execute(second);
+ for(let n=0;n<400&&executor.commandLogs.groups.size<2;n++)await delay(20);
+ assert.equal(executor.commandLogs.groups.size,2);
+ const other=[...executor.commandLogs.groups.values()].find(group=>group.taskId===second.taskId),otherOwner=(await other.session).owner;
+ await executor.releaseRun(first.taskId,first.runId,grant.id);await a;
+ const manifest=JSON.parse(await readFile(join(state,'command-logs',first.taskId,first.id+'.json'),'utf8'));assert.equal(manifest.status,'interrupted');assert.match(manifest.hash,/^[a-f0-9]{64}$/);
+ process.kill(otherOwner.pid,0);await executor.releaseRun(second.taskId,second.runId,grant.id);await b;
+});
+
+test('completed shell commands retain detached writers until executor shutdown confirms tree exit',{skip:process.platform!=='win32',timeout:30000},async t=>{
+ const {root,executor,call}=await fixture(t,async()=>true);
+ const child="require('fs').writeFileSync('background.pid',String(process.pid));setInterval(()=>require('fs').appendFileSync('background.bin',Buffer.alloc(64)),30);";
+ await writeFile(join(root,'start-background.cjs'),`require('child_process').spawn(process.execPath,['-e',${JSON.stringify(child)}],{detached:true,stdio:'ignore',windowsHide:true}).unref();console.log('started');`);
+ const result=await executor.execute(call('bash',{command:'node start-background.cjs'}));assert.equal(result.status,'completed',JSON.stringify(result));assert.equal(result.result.isError,undefined);
+ let pid;for(let i=0;i<150;i++){try{pid=Number(await readFile(join(root,'background.pid'),'utf8'));await readFile(join(root,'background.bin'));break;}catch{await delay(20);}}
+ assert.ok(pid);process.kill(pid,0);await executor.close();assert.throws(()=>process.kill(pid,0),{code:'ESRCH'});
+ const saved=await readFile(join(root,'background.bin'));await delay(100);assert.deepEqual(await readFile(join(root,'background.bin')),saved);
+});
+
+test('a lost stop acknowledgement retains the generation until a confirmed release retry',{skip:process.platform!=='win32',timeout:30000},async t=>{
+ const {executor,call,grant}=await fixture(t,async()=>true),request=call('powershell',{command:'Write-Output retained'});
+ assert.equal((await executor.execute(request)).status,'completed');
+ const [group]=executor.commandLogs.groups.values(),session=await group.session,stop=session.stop;let fail=true;
+ t.mock.method(session,'stop',async()=>{const proof=await stop();if(fail){fail=false;throw Error('stop acknowledgement lost');}return proof;});
+ await assert.rejects(executor.releaseRun(request.taskId,request.runId,grant.id),/stop acknowledgement lost/);
+ assert.ok([...executor.commandLogs.groups.values()].includes(group),'unconfirmed owner remains reachable for retry');
+ assert.equal((await executor.execute(call('powershell',{command:'Write-Output late'}))).status,'failed');
+ await executor.releaseRun(request.taskId,request.runId,grant.id);
+ assert.equal(executor.commandLogs.groups.size,0);assert.throws(()=>process.kill(session.owner.pid,0),{code:'ESRCH'});
+});
+
+test('a full disk during release still stops the real Job and preserves a retryable error',{skip:process.platform!=='win32',timeout:30000},async t=>{
+ const {executor,call,grant,state}=await fixture(t,async()=>true),request=call('powershell',{command:'Write-Output before-release'});
+ assert.equal((await executor.execute(request)).status,'completed');
+ const [group]=executor.commandLogs.groups.values(),session=await group.session,save=executor.commandLogs.save;
+ const stub=t.mock.method(executor.commandLogs,'save',async function(path,value){
+  if(value.released)throw Object.assign(Error('fixture disk full'),{code:'ENOSPC'});
+  return save.call(this,path,value);
+ });
+ await assert.rejects(executor.releaseRun(request.taskId,request.runId,grant.id),{code:'ENOSPC'});
+ assert.throws(()=>process.kill(session.owner.pid,0),{code:'ESRCH'});assert.equal(executor.commandLogs.groups.size,0);
+ assert.equal((await executor.execute(call('powershell',{command:'Write-Output late'}))).status,'failed');
+ stub.mock.restore();await executor.releaseRun(request.taskId,request.runId,grant.id);
+ const hash=createHash('sha256').update(JSON.stringify([request.taskId,request.runId,grant.id])).digest('hex');
+ assert.equal(JSON.parse(await readFile(join(state,'command-logs',request.taskId,'.released-'+hash+'.json'),'utf8')).released,true);
+});
+test('cancel and grant revocation reap writers from already completed shell calls',{skip:process.platform!=='win32',timeout:30000},async t=>{
+ const {root,executor,call,grant}=await fixture(t,async()=>true);
+ const writer="require('fs').writeFileSync('background.pid',String(process.pid));setInterval(()=>{},1000);";
+ await writeFile(join(root,'start-background.cjs'),`require('child_process').spawn(process.execPath,['-e',${JSON.stringify(writer)}],{detached:true,stdio:'ignore',windowsHide:true}).unref();`);
+ for(const reason of ['cancel','revoke']){
+  const request=call('powershell',{command:'node start-background.cjs'});
+  const result=await executor.execute(request);assert.equal(result.status,'completed',JSON.stringify(result));
+  let pid;for(let i=0;i<200;i++){try{pid=Number(await readFile(join(root,'background.pid'),'utf8'));break;}catch{await delay(20);}}assert.ok(pid);process.kill(pid,0);
+  if(reason==='cancel')executor.cancel(request.id);else executor.revokeGrant(grant.id);
+  let stopped=false;for(let i=0;i<300;i++){try{process.kill(pid,0);await delay(20);}catch(error){assert.equal(error.code,'ESRCH');stopped=true;break;}}
+  assert.equal(stopped,true,reason+' must stop the completed call background process');await rm(join(root,'background.pid'));
+ }
+});
+test('large native shell output preserves full bytes under pipe backpressure',{skip:process.platform!=='win32',timeout:30000},async t=>{
+ const {root,state,executor,call}=await fixture(t,async()=>true),expected=Buffer.from('中文输出\n'.repeat(131072));
+ await writeFile(join(root,'output.cjs'),"process.stdout.write('中文输出\\n'.repeat(131072));");
+ const request=call('bash',{command:'node output.cjs'}),result=await executor.execute(request);
+ assert.equal(result.status,'completed',JSON.stringify(result));assert.notEqual(result.result.isError,true);
+ assert.deepEqual(await readFile(join(state,'command-logs',request.taskId,request.id+'.log')),expected);
+ assert.equal(result.result.details.truncation.truncated,true);
+});
 const hash = value => createHash('sha256').update(value).digest('hex');
 const content = result => result.result?.content?.filter(c => c.type === 'text').map(c => c.text).join('\n');
 test('compressed receipts and snapshots share verified objects; missing receipts never replay effects',async t=>{
@@ -31,10 +172,14 @@ test('compressed receipts and snapshots share verified objects; missing receipts
 });
 async function fixture(t, approve = async () => false) {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-executor-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, 'workspace'); await mkdir(root);
   const grant = { id: randomUUID(), name: 'fixture', root }, taskId = randomUUID(), state = join(dir, 'state');
   const executor = new LocalExecutor(state, [grant], approve);
+  t.after(async()=>{
+    await executor.close();
+    const path=relative(resolve(tmpdir()),resolve(dir));assert.ok(path.startsWith('zelos-executor-')&&!isAbsolute(path)&&!path.startsWith('..'));
+    await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+  });
   const call = (tool, args = {}, extra = {}) => ({ version: 1, id: randomUUID(), taskId, runId: 'fixture', workspaceId: grant.id, tool, args, deadline: Date.now() + 20000, ...extra });
   return { dir, root, grant, executor, call, state };
 }
@@ -71,6 +216,7 @@ test('desktop view_image exposes crop/rotation through the real executor and per
   const restarted=new LocalExecutor(state,[grant],async()=>false);
   await writeFile(join(root,path),createCanvas(1,1).toBuffer('image/png'));
   assert.deepEqual((await restarted.execute(envelope)).result,JSON.parse(JSON.stringify(result)),'replay retains the observed version');
+  await restarted.close();
   enabled=false;
   await assert.rejects(tool.execute('disabled',{path}),/视觉/);assert.equal(calls,1);
   assert.equal(localAgentTools(devices,{},task,process.platform,'fixture',async()=>{},()=>{},false).some(t=>t.name==='view_image'),false);
@@ -170,6 +316,7 @@ test('durable receipts replay results but never repeat completed or uncertain ef
   await writeFile(join(state, 'receipts', interrupted.id + '.json'), JSON.stringify({ digest, status: 'started' }));
   assert.equal((await restarted.execute(interrupted)).error.code, 'EXECUTION_UNCERTAIN');
   await assert.rejects(readFile(join(root, 'uncertain.txt')), { code: 'ENOENT' });
+  await restarted.close();
 });
 test('local approval, cancellation, full logs and task-scoped continuation are enforced', { timeout: 30000 }, async t => {
   let allowed = false;
@@ -246,6 +393,7 @@ test('local artifact snapshots survive edits, deletion and restart without weake
   assert.ok((await restarted.execute(call('export_file', { path: 'different.txt', hash: old.hash }))).error);
   restarted.setGrants([{ ...grant, id: randomUUID() }]);
   assert.ok((await restarted.execute(call('export_file', { path: old.path, hash: old.hash }))).error);
+  await restarted.close();
 });
 
 test('explicit publishing captures shell output; snapshots validate bytes and are scoped to workspace and path', async t => {

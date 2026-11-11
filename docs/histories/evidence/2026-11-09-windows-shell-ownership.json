@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "worktree": "uncommitted",
+  "goal": "active: DISK-01–08 and SBX-01–05",
+  "scope": "Windows desktop Shell process ownership; continuous desktop disk reservation and OS file/network isolation remain pending.",
+  "upstream": {
+    "pi": "1.4.0",
+    "piCode": "1.5.2",
+    "publicEntry": "BashOperations.exec plus createLocalPowerShellOperations and existing localBashOperations adapter",
+    "hostGap": "Public operations expose command output, cancellation and timeout, without detached-descendant ownership or OS-confirmed process-tree exit."
+  },
+  "implemented": [
+    "Suspended admission to Windows Job Object before user command, KILL_ON_JOB_CLOSE without breakaway.",
+    "Pi operations remain in a dedicated worker; host owns job identity and zero-member stop proof.",
+    "Detached writer survives primary completion and remains cancellable by call, grant revocation and executor shutdown.",
+    "Host stdin EOF and owner loss close the job; blocked input has a bounded 5-second fallback with an unconfirmed receipt.",
+    "UTF-8 argv/environment and raw output integrity, pipe backpressure, output-end ordering, Windows exit code 259.",
+    "Runtime Dockerfile includes all 13 transitive storage modules; static verify:pi dependency closure passed."
+  ],
+  "build": "Server build in test:pi passed (Pi architecture/version, TypeScript, SQLite catalog and bundled skills); final tsc passed after environment transparency correction.",
+  "runs": [
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=local-executor,native-process-owner,executor-admission",
+      "phase": "Owner cancellation and failure-path implementation before later extra regressions",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "peakBytes": 1359220,
+      "ownedRunRemoved": true
+    },
+    {
+      "command": "pnpm run test:storage-governance --pi",
+      "phase": "Intermediate full Pi run",
+      "passed": 223,
+      "failed": 7,
+      "skipped": 1,
+      "durationMs": 464080.2895,
+      "peakBytes": 19657923,
+      "ownedRunRemoved": true
+    },
+    {
+      "command": "pnpm run test:storage-governance --pi",
+      "phase": "Full compatibility rerun before final one-line removal of forced ELECTRON_RUN_AS_NODE",
+      "tests": [
+        231
+      ],
+      "passed": [
+        230
+      ],
+      "failed": [
+        0
+      ],
+      "skipped": [
+        1
+      ],
+      "durationMs": [
+        472668.066
+      ],
+      "budget": [
+        {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 19605569,
+          "ownedRunRemoved": true
+        }
+      ]
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --consumers",
+      "phase": "Full storage and consumer suite before final environment correction; 277 plus 1 cleanup regression",
+      "tests": [
+        277,
+        1
+      ],
+      "passed": [
+        277,
+        1
+      ],
+      "failed": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        310450.4783,
+        2117.4349
+      ],
+      "budget": [
+        {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 24652151,
+          "ownedRunRemoved": true
+        }
+      ]
+    },
+    {
+      "command": "node scripts/test-storage-governance.mjs --only=native-process-owner,local-executor,executor-admission,local-skills",
+      "phase": "Final compiled source after environment correction; 39 plus 1 cleanup regression",
+      "tests": [
+        39,
+        1
+      ],
+      "passed": [
+        39,
+        1
+      ],
+      "failed": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        38149.3298,
+        1125.5471
+      ],
+      "budget": [
+        {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 3063156,
+          "ownedRunRemoved": true
+        }
+      ]
+    }
+  ],
+  "failuresAndCorrections": [
+    "verify:pi first failed: builtin-capabilities transitively imported storage-resource-lifecycle missing from runtime Dockerfile. Added complete 13-file module closure; static check passed; no image build performed.",
+    "Intermediate Pi run counted 7 failed test nodes: four task-durability subtests plus their parent suite lacked Config.dataDir; fixture now provides isolated home and asserts task-end maintenance event. Two local Skill tests hit the harness-induced long path and an unclosed executor. Preserved the original absolute path <250 assertion and actual Python sibling import, shortened temporary capsule/fixture names, and await all fixture executors before deletion.",
+    "After adjusting the path assertion experimentally, actual Python import still failed for the 280-character path. Restored the original assertion and used the compact test namespace; final Python import passed.",
+    "Native environment regression reproduced forced ELECTRON_RUN_AS_NODE=1 (8 passing / 1 failing). Desktop production uses a separate Node executable. Removed injection; final environment round-trip and Shell integrations passed."
+  ],
+  "skips": [
+    {
+      "test": "packaged fd and rg execute Pi search on the device with Windows glob and ignore semantics",
+      "reason": "Prepared desktop executor-tools/fd.exe absent; packaging/search asset test remains conditional."
+    }
+  ],
+  "cleanup": {
+    "namespace": ".Zelos-temp/st-*",
+    "limitBytesPerRun": 134217728,
+    "maxEntriesPerRun": 25000,
+    "peakBytesPerRun": 24652151,
+    "remainingCapsules": [],
+    "remainingTestProcesses": [],
+    "freeBytesAtFinish": 106518429696,
+    "newRawLogsOrRecorderFiles": [],
+    "priorDeniedTargets": "Retained as listed in platform-roadmap.md; no retry of rejected deletions.",
+    "userData": "User .zelos and installed desktop untouched in this slice."
+  },
+  "remaining": [
+    "Connect createExecutionStorage and trusted multi-directory admission to desktop workspace/log/temp writes; one coordinated generation per actual write root.",
+    "Persist Job identity before command, implement task-terminal release and crash recovery while retaining uncertain reservations.",
+    "Assess per-generation worker reuse to reduce 1.5–2 second light-command launch cost.",
+    "MCP/Skill/conversion/browser consumers, OS restricted-token/file/network policy and platform backends follow DISK/SBX.",
+    "Desktop GUI, installer and real container/rootless/hard-quota deployment validation follow their task-specific gates."
+  ],
+  "createdAt": "2026-11-09T13:52:13.031Z",
+  "revision": "753f627814222ace583dadea0f9765d26e310637",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "sourceSha256": {
+    "apps/server/src/native-process-owner.mjs": "39e44f70f28382d5c8725b08413ac68c240ed5674c87025ad75832e1dc42f3ab",
+    "apps/server/src/windows-process-owner.mjs": "8c66f018ad72f43f81987bf2038e99f8677faf3f96e4fbcf9f1b5ce7dfca77dd",
+    "apps/server/src/executor/owned-shell.ts": "d0bae8c90ba34a195df26d334ac70d5b8dd8f0fa7e84b88d882121a5c607e066",
+    "apps/server/src/executor/owned-shell-worker.mjs": "28b39a33ca775745274dc06fd1b9bc03931d3390228f2f3d771c2d40201f2683",
+    "apps/server/src/executor/command-logs.ts": "70a4541e2cdf003a2078eb41e368687f170e54360ddb830c35bce949b4586cd4",
+    "apps/server/src/executor/local.ts": "15093338a3a97b023f188658bd29f5ebcd2171e1519059bac26cd723af5433c7",
+    "apps/server/src/executor/worker.ts": "666722b541d49e6ba61210c7fbf7a5f4d2bb864797f94ae6da329182f096ca45",
+    "apps/server/test/native-process-owner.test.mjs": "1fe93d629b814b4a3631d85780f60452332b49bfef74f4d210b50890c6b75bf7",
+    "apps/server/test/local-executor.test.mjs": "7fe5b71cd4e1c4265dd0498d960a2db16b96df54a4b59bb04674ca96054aecac",
+    "apps/server/test/executor-admission.test.mjs": "c0e4f0a168594996f4181165e4f59d663fc9d95e8a846bb2343217b834442ac3",
+    "apps/server/test/agent-durability.test.mjs": "f9b997968a7d4f8ca83259bc9a11064e8c3b4b9a3707f64b903914ff4ec1b8a1",
+    "apps/server/test/local-skills.test.mjs": "d00fa69913e061d0108917df8fa99d624b8d0df64e295fdd8e6236fe4fe8af06",
+    "scripts/test-storage-governance.mjs": "849171f5f740116fbf45c196e065ff14a4b1ae57c6fc97446cc6121d01962338",
+    "packages/execution-runtime/Dockerfile": "862b384adafdcf66711289449595f8cb6ccd19c1c7e3a5cbbca0c5a6359aefeb",
+    "apps/server/dist/native-process-owner.mjs": "5b7360bfb9032dc96047d0970093730d52c67b650a68b218f73803f3e880a64a",
+    "apps/server/dist/windows-process-owner.mjs": "4b24b7301825aadd92886b348c28180bea270ddfa3951141ec0e58054545e4ed",
+    "apps/server/dist/executor/owned-shell.js": "0a852fd6d8f09dd7cf97ef10935cba130533220137ffc416f6d4eadc5c32ed87",
+    "apps/server/dist/executor/owned-shell-worker.mjs": "513c5aae85f1c67c94e77d925852cd9a99018d83dd5e140fd01c3ac81112405e",
+    "apps/server/dist/executor/command-logs.js": "c79b3c78dcb723135161ecc213208dd0407c5738b0d74b533fa0b565ab078737",
+    "apps/server/dist/executor/local.js": "037f5d0b040cefc3c959c13b55d61e15b1305665295112801b0b831038c34800",
+    "apps/server/dist/executor/worker.js": "5795a89f2bfcfeceb05a468d5e6b190b9c39d5af4b6c26a5f314409f405f5125"
+  },
+  "fullSuiteNativeOwnerBeforeEnvironmentFixSha256": "adcb22783e6118995746a7136bef5250ed40850329f00ba44d699be67a77e56e"
+}

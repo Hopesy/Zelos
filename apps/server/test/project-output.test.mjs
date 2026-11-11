@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
-import {mkdtemp,mkdir,readFile,writeFile,rm,symlink} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,writeFile,rm,symlink,readdir,lstat} from 'node:fs/promises';
 import {join,resolve,relative} from 'node:path';
 import {tmpdir} from 'node:os';
 import JSZip from 'jszip';
 import {buildProjectOutput,projectOutputDocuments,projectOutputArchive,writeProjectOutput} from '../dist/project-output.js';
 import {outputSchema} from '../dist/project-contracts.js';
+import {reserveOwnedDirectoriesWrite} from '../dist/storage-owned-write.mjs';
+import {storageLocation} from '../dist/storage-governance.mjs';
+import {openStorageLedger} from '../dist/storage-ledger.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 // This fixture starts at the independently verified file boundary. Real
@@ -28,6 +31,46 @@ function fixture(){
   return {archive,bytes,taskId,manifest:buildProjectOutput(archive),read:file=>Promise.resolve(bytes.get(file.fileId))};
 }
 async function temporary(t){const root=await mkdtemp(join(tmpdir(),'zelos-output-'));t.after(async()=>{assert.ok(relative(resolve(tmpdir()),resolve(root)).startsWith('zelos-output-'));await rm(root,{recursive:true,force:true,maxRetries:5});});return root;}
+
+async function budgetFixture(t,limits={accountMiB:8}){
+ const root=await temporary(t),home=join(root,'home'),project=join(root,'project');await mkdir(join(home,'state'),{recursive:true});await mkdir(project);
+ await writeFile(join(home,'state','layout.json'),JSON.stringify({version:3,scope:'local'}));
+ const settings=()=>writeFile(join(home,'settings.json'),JSON.stringify({storage:{cleanup:{enabled:false},budget:{limits}}}));await settings();
+ const scope={ownerId:'owner',workspaceId:'workspace',taskId:'task'};
+ const budget=manifest=>request=>reserveOwnedDirectoriesWrite(home,scope,{...request,targetRoot:join(project,manifest.rootDirectory),accountPaths:[home,join(project,manifest.rootDirectory)],workspacePaths:[join(project,manifest.rootDirectory)],taskPaths:[join(project,manifest.rootDirectory)]});
+ const records=async()=>{const db=await openStorageLedger((await storageLocation(home)).directory);try{return db.db.prepare('SELECT * FROM operations').all();}finally{db.close();}};
+ return {root,home,project,limits,settings,budget,records};
+}
+
+test('export preallocates the complete missing revision before reading sources, and replay writes no extra data',async t=>{
+ const {manifest,read}=fixture(),f=await budgetFixture(t,{accountFiles:2});let reads=0;
+ await assert.rejects(writeProjectOutput(f.project,manifest,async file=>{reads++;return read(file);},undefined,f.budget(manifest)),{code:'STORAGE_BUDGET_EXCEEDED'});
+ assert.equal(reads,0);assert.equal((await f.records()).length,0);await assert.rejects(readFile(join(f.project,manifest.manifestPath)),{code:'ENOENT'});
+ f.limits.accountFiles=100;await f.settings();
+ await writeProjectOutput(f.project,manifest,read,undefined,f.budget(manifest));
+ const documents=projectOutputDocuments(manifest),expected=manifest.files.reduce((n,file)=>n+file.bytes,0)+[...documents.values()].reduce((n,value)=>n+value.length,0)+documents.get('manifest.json').length;
+ const rows=await f.records();assert.equal(rows.length,1);assert.equal(rows[0].actual_bytes,expected);assert.equal(rows[0].actual_files,manifest.files.length+documents.size+1);
+ await writeProjectOutput(f.project,manifest,()=>{throw Error('replay uses verified published bytes');},undefined,f.budget(manifest));assert.equal((await f.records()).length,1);
+});
+
+test('interrupted output counts retained partial files, preserves the entrypoint and resumes only missing files',async t=>{
+ const {archive,manifest,read}=fixture(),f=await budgetFixture(t);await writeProjectOutput(f.project,manifest,read,undefined,f.budget(manifest));
+ const next=buildProjectOutput({...archive,executionStatus:'blocked',deliveryStatus:'incomplete'},2);let reads=0;
+ await assert.rejects(writeProjectOutput(f.project,next,async file=>{if(++reads===2)throw Error('fixture disconnect');return read(file);},undefined,f.budget(next)),/disconnect/);
+ assert.equal(JSON.parse(await readFile(join(f.project,manifest.manifestPath),'utf8')).revision,manifest.revision);
+ let rows=await f.records();assert.equal(rows[1].status,'settled');assert.equal(rows[1].actual_bytes,next.files[0].bytes);assert.equal(rows[1].actual_files,1);
+ await writeProjectOutput(f.project,next,read,undefined,f.budget(next));rows=await f.records();
+ let bytes=0,files=0;for(const name of await readdir(join(f.project,next.rootDirectory),{recursive:true})){const info=await lstat(join(f.project,next.rootDirectory,name));if(info.isFile()){bytes+=info.size;files++;}assert.doesNotMatch(name,/\.tmp$|\.write-lock$|\.publish.lock$/);}
+ assert.equal(rows.reduce((n,row)=>n+row.actual_bytes,0),bytes);assert.equal(rows.reduce((n,row)=>n+row.actual_files,0),files);
+});
+
+test('concurrent exports serialize publication and keep the newer manifest',async t=>{
+ const {archive,manifest,read}=fixture(),f=await budgetFixture(t),next=buildProjectOutput({...archive,executionStatus:'blocked'},2);
+ let release,started;const gate=new Promise(done=>release=done),ready=new Promise(done=>started=done);
+ const newer=writeProjectOutput(f.project,next,async file=>{started();await gate;return read(file);},undefined,f.budget(next));
+ await ready;const older=writeProjectOutput(f.project,manifest,read,undefined,f.budget(manifest));const rejected=assert.rejects(older,/较新的交付索引/);release();await newer;await rejected;
+ assert.equal(JSON.parse(await readFile(join(f.project,next.manifestPath),'utf8')).revision,next.revision);assert.equal((await f.records()).length,1);
+});
 
 test('fixed directory, standalone documents and ZIP share byte-identical versioned output',async t=>{
   const {archive,manifest,read}=fixture(),root=await temporary(t);
@@ -67,8 +110,8 @@ test('invalid bytes, forged paths and directory junctions never publish a manife
   await assert.rejects(writeProjectOutput(root,manifest,()=>Promise.resolve(Buffer.from('wrong'))),/SHA256/);
   await assert.rejects(readFile(join(root,manifest.manifestPath)),{code:'ENOENT'});
   await assert.rejects(writeProjectOutput(root,{...manifest,manifestPath:'outside.json'},read),/身份或路径/);
-  const outside=await temporary(t);await symlink(outside,join(root,'deliverables'),process.platform==='win32'?'junction':'dir');
-  await assert.rejects(writeProjectOutput(root,manifest,read),/符号链接|目录联接/);
+  const outside=await temporary(t),linked=await temporary(t);await symlink(outside,join(linked,'deliverables'),process.platform==='win32'?'junction':'dir');
+  await assert.rejects(writeProjectOutput(linked,manifest,read),/符号链接|目录联接/);
   const controller=new AbortController();controller.abort();await assert.rejects(writeProjectOutput(outside,manifest,read,controller.signal));
 });
 

@@ -3,19 +3,44 @@ import { resolve, join, dirname, relative } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import lockfile from 'proper-lockfile';
+import { resolveCleanupPolicy } from './storage-retention.mjs';
+import { storageLocation } from './storage-governance.mjs';
+import { resolveStorageBudget } from './storage-budget.mjs';
+import { openStorageLedger } from './storage-ledger.mjs';
+import { beginStorageMaintenance } from './storage-maintenance-coordination.mjs';
+export { cleanupDefaults } from './storage-retention.mjs';
 const storage=createRequire(import.meta.url)('../storage-layout.cjs');
 const DAY=86400000;
-export const cleanupDefaults=Object.freeze({enabled:true,intervalHours:24,cacheDays:7,logDays:30,cacheMaxMiB:1024,logMaxMiB:128});
 const readJson=async file=>readFile(file,'utf8').then(JSON.parse).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
 async function atomic(file,value){await mkdir(dirname(file),{recursive:true});const tmp=file+'.'+randomUUID()+'.tmp';try{await writeFile(tmp,JSON.stringify(value,null,2)+'\n',{flag:'wx',mode:0o600,flush:true});await rename(tmp,file);}finally{await rm(tmp,{force:true});}}
-function settings(value){const result={...cleanupDefaults,...value};if(typeof result.enabled!=='boolean')throw Error('storage.cleanup.enabled 应为布尔值');for(const key of ['intervalHours','cacheDays','logDays','cacheMaxMiB','logMaxMiB'])if(!Number.isFinite(result[key])||result[key]<1)throw Error('storage.cleanup.'+key+' 应为大于等于 1 的数值');return result;}
 
 /** Runs under the database broker's exclusive home lock, after all clients disconnect. */
-export async function cleanupStorageLocked(root,{dryRun=false,automatic=false,now=Date.now()}={}){
+export async function cleanupStorageLocked(root, options={}) {
+  root=await realpath(resolve(root));
+  const layout=storage.readLayout(root);
+  if(layout?.version!==3||layout.scope!=='local')return {status:'skipped',reason:'local-sqlite-required',root};
+  const location=await storageLocation(root,{create:false});
+  const present=await lstat(join(location.directory,'control.sqlite')).catch(error=>{if(error.code==='ENOENT')return null;throw error;});
+  if(options.dryRun&&!present)return cleanupLegacy(root,options,[]);
+  const ledger=await openStorageLedger(location.directory,{readOnly:!!options.dryRun});
+  let release;
+  try {
+    if(!options.dryRun){
+      const rootId=await ledger.registerRoot(location.root,{instanceId:location.instanceId,policy:resolveStorageBudget(location.settings)});
+      release=beginStorageMaintenance(ledger,rootId,'legacy');
+      if(!release)return {status:'skipped',reason:'maintenance-busy',root};
+    }
+    // Every enrolled namespace belongs to the lease-aware collector, including paths recreated after collection.
+    const areas=ledger.db.prepare('SELECT roots.path AS base,resource_areas.path AS path FROM resource_areas JOIN roots ON roots.id=resource_areas.root').all().map(row=>resolve(row.base,row.path));
+    return await cleanupLegacy(root,options,areas);
+  } finally { try{release?.();}finally{ledger.close();} }
+}
+
+async function cleanupLegacy(root,{dryRun=false,automatic=false,now=Date.now()}={},managedAreas){
   root=await realpath(resolve(root));const layout=storage.readLayout(root);
   if(layout?.version!==3||layout.scope!=='local')return {status:'skipped',reason:'local-sqlite-required',root};
   if(await readJson(join(root,'state','migration-active.json')))throw Error('存储迁移正在执行，请完成迁移后清理');
-  const config=settings((await readJson(join(root,'settings.json')))?.storage?.cleanup);
+  const config=resolveCleanupPolicy((await readJson(join(root,'settings.json')))?.storage?.cleanup ?? {});
   const reportFile=join(root,'state','maintenance','cleanup.json'),previous=await readJson(reportFile);
   if(automatic&&!config.enabled)return {status:'skipped',reason:'disabled',root};
   if(automatic&&previous?.completedAt&&now-Date.parse(previous.completedAt)<config.intervalHours*3600000)return {status:'skipped',reason:'not-due',root};
@@ -43,7 +68,9 @@ export async function cleanupStorageLocked(root,{dryRun=false,automatic=false,no
     const kind=area==='logs'?'log':'cache',units=[];
     for(const name of await readdir(base)){
       if(kind==='log'&&(!/\.(log|log\.\d+|log\.gz|jsonl)$/.test(name)||name==='database-worker.log'))continue;
-      const file=join(base,name),info=await inspect(file);if(!info)continue;
+      const file=join(base,name);
+      if(managedAreas.some(managed=>storage.inside(managed,file)||storage.inside(file,managed))){skipped.push({path:relative(root,file),reason:'registered-area'});continue;}
+      const info=await inspect(file);if(!info)continue;
       units.push({path:relative(root,file),kind,...info});
     }
     units.sort((a,b)=>a.mtime-b.mtime);

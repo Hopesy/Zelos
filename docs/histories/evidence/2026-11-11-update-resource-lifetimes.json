@@ -1,0 +1,629 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-11T02:50:04.348166+00:00",
+  "objective": "Continue existing TODO: governed desktop update staging and per-Job capability leases, including the shared-scope invalidation regression found during verification.",
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "initialChangedPaths": 204,
+  "changedPathsBeforeEvidence": 212,
+  "worktree": "uncommitted; inherited changes preserved",
+  "runtime": {
+    "node": "v24.19.0",
+    "platform": "win32",
+    "pi": "1.4.0",
+    "piCode": "1.5.2",
+    "piCoreChanged": false
+  },
+  "implemented": [
+    "Desktop stageUpdate reserves complete installer/manifest/helper copies plus 1 MiB and 12 metadata/log entries under AgentHome/cache/updates/<UUID>; streaming size checks and final hashes protect the copied inputs. Both staging and startup recovery use the desktop-selected source or packaged resources/service root.",
+    "Cancel and preparation failure clean verified staging before settlement. Durable launch intent and detached external reservations preserve a helper across Electron exit. Matching installed/rolled-back receipts and dead helper PID permit recovery; uncertain outcomes retain files and quota.",
+    "ProcessStorage creates a separate external capability consumer per random Windows Job. Skill native/embedded preparation and local document MCP preparation use that consumer and its cancellation signal.",
+    "Coordinator journals precede lease acquisition. Host/generation-bound release follows OS zero-members proof, drains pending acquisitions/renewal, releases all matching dependency leases across coordinators, then cleans private files. Failed stop, journal damage and replaced directories remain recoverable.",
+    "Every ongoing budget check refreshes invalidated shared-scope measurements before evaluation. A bounded retry covers pure measurement invalidation between refresh and check; quota thresholds and other failures retain existing behavior."
+  ],
+  "runs": [
+    {
+      "phase": "update-stage-initial",
+      "selection": "desktop-update,storage-update",
+      "groups": [
+        {
+          "tests": 7,
+          "suites": 0,
+          "pass": 5,
+          "fail": 2,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 21662.8158
+        }
+      ],
+      "failures": [
+        "✖ replaced update directories preserve their files and retain recovery state (212.3421ms)",
+        "✖ managed helper survives parent exit and terminal recovery releases staging; uncertain outcomes retain it (17453.162ms)"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 9865921,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-stage-initial.log",
+        "bytes": 2382,
+        "sha256": "b4fd1398bebf2cc52f5f5c1f2894be58fb87e899ed28bd4fa4057afd44d52ef1"
+      }
+    },
+    {
+      "phase": "update-stage-fixed",
+      "selection": "storage-update",
+      "groups": [
+        {
+          "tests": 4,
+          "suites": 0,
+          "pass": 4,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 3204.1878
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 3326.9996
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 11298000,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-stage-fixed.log",
+        "bytes": 888,
+        "sha256": "402933886ba87be368eb3d7a0fa8215ed7b532c9e3e1dded7a6c8897bc0b2707"
+      }
+    },
+    {
+      "phase": "update-resource-initial",
+      "selection": "storage-process-resources,storage-resource-lifecycle,storage-process,skill-runtime-resources",
+      "groups": [
+        {
+          "tests": 23,
+          "suites": 0,
+          "pass": 20,
+          "fail": 3,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 54851.2383
+        }
+      ],
+      "failures": [
+        "✖ parallel Job generations protect the shared closure, retain on failed stop and release independently (2964.5902ms)",
+        "✖ host crash recovery releases only the stopped generation across capability coordinators (9367.7317ms)",
+        "✖ private-directory removal remains retryable after settlement and the old bundle can finish after recovery (752.3718ms)"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 18680049,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-resource-initial.log",
+        "bytes": 6919,
+        "sha256": "2dfb5bd55bd7e162929e800bf139f2e935592d109a427de548f03256dffc6952"
+      }
+    },
+    {
+      "phase": "update-resource-fixed",
+      "selection": "storage-process-resources,storage-update,desktop-update,storage-process",
+      "groups": [
+        {
+          "tests": 22,
+          "suites": 0,
+          "pass": 22,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 45754.3454
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 1611.9029
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 28603780,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-resource-fixed.log",
+        "bytes": 2726,
+        "sha256": "0010b228af3bfb21fbf373831030a65962503df8b277e14c87065bbc79644c12"
+      }
+    },
+    {
+      "phase": "update-resource-consumers",
+      "selection": "storage-process-resources,storage-resource-lifecycle,skill-runtime-resources",
+      "groups": [
+        {
+          "tests": 12,
+          "suites": 0,
+          "pass": 11,
+          "fail": 1,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 20253.1014
+        }
+      ],
+      "failures": [
+        "✖ parallel Job generations protect the shared closure, retain on failed stop and release independently (3619.8707ms)"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 3370808,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-resource-consumers.log",
+        "bytes": 2323,
+        "sha256": "3d9d785f7e94b7d2fa213e18e1dfde95a05ae2cac32caa08d75e5eee67e56933"
+      }
+    },
+    {
+      "phase": "update-stage-final",
+      "selection": "storage-update",
+      "groups": [
+        {
+          "tests": 6,
+          "suites": 0,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 3367.6249
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 1578.1907
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 15063430,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-stage-final.log",
+        "bytes": 1118,
+        "sha256": "6f1304534963250ec7caa0182e3420b0bc4a4870341cf00be33a55569b9b7c29"
+      }
+    },
+    {
+      "phase": "update-resource-invalidation-repro",
+      "selection": "storage-owned-write",
+      "groups": [
+        {
+          "tests": 8,
+          "suites": 0,
+          "pass": 7,
+          "fail": 1,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 1109.6089
+        }
+      ],
+      "failures": [
+        "✖ a running writer refreshes immediately when another generation registers a shared scope path (128.2174ms)"
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 1048683,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-resource-invalidation-repro.log",
+        "bytes": 2141,
+        "sha256": "48842f36b492281c7fd1b723d08c9ac976517d10d082a5646bcf77d24f34adf1"
+      }
+    },
+    {
+      "phase": "update-resource-final",
+      "selection": "storage-owned-write,storage-process-resources,storage-resource-lifecycle,skill-runtime-resources,storage-update",
+      "groups": [
+        {
+          "tests": 26,
+          "suites": 0,
+          "pass": 26,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 24329.9568
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 1535.7312
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 16173782,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-resource-final.log",
+        "bytes": 3303,
+        "sha256": "6560807bf7da54adbfc46a9a9d994d4a891edc88a6634b52c82de0d9b2748688"
+      }
+    },
+    {
+      "phase": "update-resource-processes-final",
+      "selection": "storage-process,plugin-storage",
+      "groups": [
+        {
+          "tests": 16,
+          "suites": 0,
+          "pass": 16,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 43064.2178
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 1928.4594
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 23561576,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-resource-processes-final.log",
+        "bytes": 2115,
+        "sha256": "859f8662291feda6e5556fb407332f5d4b654ea5d26071e19be3db5679533ca2"
+      }
+    },
+    {
+      "phase": "update-stage-service-root",
+      "selection": "storage-update,desktop-update",
+      "groups": [
+        {
+          "tests": 10,
+          "suites": 0,
+          "pass": 10,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 7213.9698
+        },
+        {
+          "tests": 1,
+          "suites": 0,
+          "pass": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 3123.9377
+        }
+      ],
+      "failures": [],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 15979471,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/update-stage-service-root.log",
+        "bytes": 1517,
+        "sha256": "b7b52a4382778cfecb2e9bc1b7ab5ab242489dc55b013fd576abbc95772fada8"
+      }
+    }
+  ],
+  "resolvedFailures": [
+    {
+      "phase": "update-stage-initial",
+      "cause": "A pending recovery abandoned its ledger connection while retaining the current process ownership, blocking the next recovery claim.",
+      "fix": "Detach the external reservation when retaining uncertain or failed cleanup; both recovery regressions passed."
+    },
+    {
+      "phase": "update-resource-initial",
+      "cause": "Three fixture assumptions disagreed with existing contracts: cancellation already requests process stop, another live host owns the same executor directory, and private attachment settlement rejects late files before rmdir.",
+      "fix": "Assert retained leases until confirmed finish, use a distinct executor state for the crashed host, and assert STORAGE_ROOT_CHANGED plus held settlement for late files. Original retention requirements preserved."
+    },
+    {
+      "phase": "update-resource-consumers",
+      "cause": "A second Job registered a shared workspace path, invalidating the first writer measurement before its age timer elapsed. The first writer falsely raised workspace-bytes-measurement.",
+      "reproduction": "update-resource-invalidation-repro: the new deterministic case failed on the prior implementation (7 pass / 1 fail).",
+      "fix": "Check snapshot validity each time, refresh before deciding quota, and retry concurrent pure measurement invalidation. Final core 26 and affected production consumers 16 passed."
+    }
+  ],
+  "finalValidation": {
+    "coreTests": 26,
+    "coreCleanupTests": 1,
+    "coreDurationMs": 25865.688,
+    "productionConsumerTests": 16,
+    "productionCleanupTests": 1,
+    "productionDurationMs": 44992.6772,
+    "finalUpdateTests": 10,
+    "finalUpdateCleanupTests": 1,
+    "finalUpdateDurationMs": 10337.9075,
+    "distinctPassingTestsAcrossFinalSelections": 46,
+    "typescript": "pnpm exec tsc -p tsconfig.json in apps/server: passed",
+    "desktopSyntax": "node --check apps/desktop/main.cjs and main/updates.cjs: passed",
+    "piBoundary": {
+      "command": "pnpm run verify:pi",
+      "passed": true,
+      "log": {
+        "path": ".Zelos-temp/update-resource-verify-pi.log",
+        "bytes": 2987,
+        "sha256": "0ec3d41433d35947bbc3244ee4c32a6673616d31a9ede6ea92ff5cb6277156af"
+      }
+    },
+    "fullPi": "Reused prior plugin-temporary-budgets evidence; no Pi core changes and no full rerun in this slice."
+  },
+  "realOperations": [
+    "Real Node Job generations shared the same four-object capability closure; confirmed first/last shutdown preserved/collected it as expected.",
+    "A real staging parent and a real capability host were killed. Restart recovery reclaimed only the recorded generation and preserved another live consumer, including a second capability coordinator.",
+    "Real PowerShell helpers survived parent exit and emitted installed and rolled-back terminal fixtures; input mutation, directory substitution, concurrent quota competition and uncertain state were checked.",
+    "Real SkillRuntime executed the dependency fixture and released all capability leases. A tiny host-prepared capability fed the real MCP client/Job process, then two runs reused the session; latest-run close released it and GC removed the closure."
+  ],
+  "limitsAndNext": [
+    "The update helper is real PowerShell; terminal installer outcomes use small protocol fixtures. Full installer execution, payload/backup disk budgeting, actual rollback and update GUI await a delivery task.",
+    "The helper metadata/log allowance is reserved, with no continuous hard log cap. PID reuse conservatively retains staging.",
+    "Packaged builtin document capability resolution was wired by inspection; MCP session lease lifetime uses a tiny injected host-prepared capability and the real protocol/owned process.",
+    "Linux native ownership/profile budgets, other external consumers, production hard quotas, legacy account indexes, durable references, root migration/rebinding, account status API/UI and SBX remain on the original TODO.",
+    "Pi initial codemode text/image spill awaits a public directory/writer hook; previously implemented host adoption is retained."
+  ],
+  "cleanup": {
+    "limitBytesPerRun": 134217728,
+    "entryLimit": 25000,
+    "allRunsRemoved": true,
+    "maximumObservedBytes": 28603780,
+    "postRunCapsules": [],
+    "postRunMatchingProcesses": [],
+    "retained": [
+      {
+        "path": ".Zelos-temp/update-stage-initial.log",
+        "bytes": 2382,
+        "sha256": "b4fd1398bebf2cc52f5f5c1f2894be58fb87e899ed28bd4fa4057afd44d52ef1"
+      },
+      {
+        "path": ".Zelos-temp/update-stage-fixed.log",
+        "bytes": 888,
+        "sha256": "402933886ba87be368eb3d7a0fa8215ed7b532c9e3e1dded7a6c8897bc0b2707"
+      },
+      {
+        "path": ".Zelos-temp/update-resource-initial.log",
+        "bytes": 6919,
+        "sha256": "2dfb5bd55bd7e162929e800bf139f2e935592d109a427de548f03256dffc6952"
+      },
+      {
+        "path": ".Zelos-temp/update-resource-fixed.log",
+        "bytes": 2726,
+        "sha256": "0010b228af3bfb21fbf373831030a65962503df8b277e14c87065bbc79644c12"
+      },
+      {
+        "path": ".Zelos-temp/update-resource-consumers.log",
+        "bytes": 2323,
+        "sha256": "3d9d785f7e94b7d2fa213e18e1dfde95a05ae2cac32caa08d75e5eee67e56933"
+      },
+      {
+        "path": ".Zelos-temp/update-stage-final.log",
+        "bytes": 1118,
+        "sha256": "6f1304534963250ec7caa0182e3420b0bc4a4870341cf00be33a55569b9b7c29"
+      },
+      {
+        "path": ".Zelos-temp/update-resource-invalidation-repro.log",
+        "bytes": 2141,
+        "sha256": "48842f36b492281c7fd1b723d08c9ac976517d10d082a5646bcf77d24f34adf1"
+      },
+      {
+        "path": ".Zelos-temp/update-resource-final.log",
+        "bytes": 3303,
+        "sha256": "6560807bf7da54adbfc46a9a9d994d4a891edc88a6634b52c82de0d9b2748688"
+      },
+      {
+        "path": ".Zelos-temp/update-resource-processes-final.log",
+        "bytes": 2115,
+        "sha256": "859f8662291feda6e5556fb407332f5d4b654ea5d26071e19be3db5679533ca2"
+      },
+      {
+        "path": ".Zelos-temp/update-stage-service-root.log",
+        "bytes": 1517,
+        "sha256": "b7b52a4382778cfecb2e9bc1b7ab5ab242489dc55b013fd576abbc95772fada8"
+      },
+      {
+        "path": ".Zelos-temp/update-resource-verify-pi.log",
+        "bytes": 2987,
+        "sha256": "0ec3d41433d35947bbc3244ee4c32a6673616d31a9ede6ea92ff5cb6277156af"
+      },
+      {
+        "path": ".Zelos-temp/record-update-resource.py",
+        "bytes": 9979,
+        "sha256": "16a4c0e9d83737afc191ffd04ded8c0f70e6aeefaeab134de37a99537e169942"
+      }
+    ],
+    "priorApprovalRejections": "Prior protected paths and deletion rejections were retained; no retry of those targets in this slice."
+  },
+  "sourceFingerprints": [
+    {
+      "path": "apps/desktop/main.cjs",
+      "bytes": 34077,
+      "sha256": "e1d0660e9a0a4c8cbf73086d7417cf68f4986ce91bd493c51841d2dc34670f1c"
+    },
+    {
+      "path": "apps/desktop/main/updates.cjs",
+      "bytes": 6798,
+      "sha256": "0b39d6073661ddbb10d2185a776a0da6c714771ed2d1d12be843996c5d8320eb"
+    },
+    {
+      "path": "scripts/install-desktop-update.ps1",
+      "bytes": 6118,
+      "sha256": "6b1f343eb364ebd66c4f9458b275f56b4cc10a5375215366ea1342dcb2c5fd0c"
+    },
+    {
+      "path": "apps/server/src/storage-update.mjs",
+      "bytes": 6174,
+      "sha256": "58b7e5175c63641dcba79a28f4c7a5233a718a38b7fe7eed8444ffad5f9990be"
+    },
+    {
+      "path": "apps/server/src/storage-process-resources.mjs",
+      "bytes": 3279,
+      "sha256": "7070587715db7c72a9cff6dc66b6a3a927301b28e7c2f338bb16d4be7081f1fb"
+    },
+    {
+      "path": "apps/server/src/storage-process.mjs",
+      "bytes": 9258,
+      "sha256": "4808d64f086a49ee8e8e13e2e1c45fcd6a80400024b2c8c3422d519e7fcd7bbe"
+    },
+    {
+      "path": "apps/server/src/storage-resource-lifecycle.mjs",
+      "bytes": 7284,
+      "sha256": "51a19a3aa502f60e7fd94751a423562b89473d8f74a0b407e37cff04533edd50"
+    },
+    {
+      "path": "apps/server/src/storage-resources.mjs",
+      "bytes": 30331,
+      "sha256": "9cdaf5fbb705d0954e7134e9b12dd789b2cf8b0477ddd10531404c6877f47309"
+    },
+    {
+      "path": "apps/server/src/storage-governance.mjs",
+      "bytes": 12931,
+      "sha256": "8dc17fafc1b3de14f74f44086dd1e9d9cc6a20b3e3d9a4ac3442413061823e3a"
+    },
+    {
+      "path": "apps/server/src/storage-ledger.mjs",
+      "bytes": 53406,
+      "sha256": "dc03ff4de43a8346606d6f1ecf864032aafcd8d13117eac0690143092a6847c2"
+    },
+    {
+      "path": "apps/server/src/storage-execution.mjs",
+      "bytes": 7243,
+      "sha256": "bfa2f0360b9b5133d260f2fdbdcad075d478c96ce813a1307b4e47fc9ace6e44"
+    },
+    {
+      "path": "apps/server/src/storage-owned-write.mjs",
+      "bytes": 3612,
+      "sha256": "6aad680fc60ebf15996b121fa232995e6c9604459e712d3c83d737f53583ef7f"
+    },
+    {
+      "path": "apps/server/src/native-process-owner.mjs",
+      "bytes": 8056,
+      "sha256": "44da42ffc667edb30a00ee2c3b471cdae155814bc64c2812cd020005fca28f98"
+    },
+    {
+      "path": "apps/server/src/skill-runtime.ts",
+      "bytes": 17452,
+      "sha256": "a99d47c53869edfbce4b4d269bb46f99dbdf5c43fd3f672b993957ae5896f96e"
+    },
+    {
+      "path": "apps/server/src/mcp-runtime.ts",
+      "bytes": 16998,
+      "sha256": "902e405f3c96b1484c077823103d5ec5c4db696e2af52e723845c654e7522ca7"
+    },
+    {
+      "path": "apps/server/src/mcp-owned-process.ts",
+      "bytes": 2155,
+      "sha256": "911e0f4383a9aa8ad464917d9731a57bc867a405e2ee41589d976eeb2a27be44"
+    },
+    {
+      "path": "apps/server/src/capability-artifacts.mjs",
+      "bytes": 13485,
+      "sha256": "d480a16333fd6585667152e60b25bdfb651e448adfb18b9c079110eed85ccbee"
+    },
+    {
+      "path": "apps/server/src/builtin-capabilities.mjs",
+      "bytes": 2883,
+      "sha256": "12f41939eeae1f798c4d6fdf9ba97c8443e42539789e3d45d957fd30a279221c"
+    },
+    {
+      "path": "apps/server/test/storage-update.test.mjs",
+      "bytes": 8412,
+      "sha256": "f94f5f988d9f159ce8775bf764826de8bc6cb416563a57b6f1ea6e47d0b197a4"
+    },
+    {
+      "path": "apps/server/test/desktop-update.test.mjs",
+      "bytes": 4589,
+      "sha256": "07e15fde162e0dddd3f58df65758360d65cf15917e911685dcdda1168084691d"
+    },
+    {
+      "path": "apps/server/test/storage-process-resources.test.mjs",
+      "bytes": 9124,
+      "sha256": "96cee2a28aa8be1ca4611fda0f1a368c5bc1f2a4e73d7f024feff15419468050"
+    },
+    {
+      "path": "apps/server/test/storage-process.test.mjs",
+      "bytes": 14297,
+      "sha256": "590d9a2ec2f71d90587d96414ff2f0a3d1f011824b6377cf6f4aed14f81f332c"
+    },
+    {
+      "path": "apps/server/test/storage-owned-write.test.mjs",
+      "bytes": 9694,
+      "sha256": "8683538f5129a0d9bf03598a824357a2b11fac3baf37753a9092a55f5bdf34f3"
+    },
+    {
+      "path": "apps/server/test/storage-resource-lifecycle.test.mjs",
+      "bytes": 9720,
+      "sha256": "0c09bca536b3389f8166a2d74581b02ac6aeeab6562d7c4828e0b6a0a053bd68"
+    },
+    {
+      "path": "apps/server/test/skill-runtime-resources.test.mjs",
+      "bytes": 5421,
+      "sha256": "7969fb20a035a2618ff41cef8d9a4f3e70e03ec7052ba708fb96cd8ef6e667c5"
+    },
+    {
+      "path": "apps/server/test/plugin-storage.test.mjs",
+      "bytes": 8048,
+      "sha256": "8215d68170fbeb2b8dccb53c92524193a4d1c3e9a18dadb8137f4bf68c269fe9"
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 5791,
+      "sha256": "aa8222b3b6d4afac6410c4ba64f5ace39835f7e1613402cccd6cc9a25db633a2"
+    }
+  ]
+}

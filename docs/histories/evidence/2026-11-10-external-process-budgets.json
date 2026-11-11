@@ -1,0 +1,317 @@
+{
+  "version": 1,
+  "recordedAt": "2026-11-10T06:34:52.706Z",
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "worktree": "uncommitted",
+  "objective": "DISK-03 Windows local Office/Skill/MCP continuous budgets and confirmed cleanup. Full DISK/SBX remains in progress.",
+  "pi": {
+    "sdk": "1.4.0",
+    "piCode": "1.5.2",
+    "coreChanged": false,
+    "protocol": "Existing Pi MCP client and transports; host runner control channel adapted for Windows Job ownership."
+  },
+  "implemented": [
+    "Shared ProcessStorage uses existing directory reservations and Windows Job ownership; generation identity is persisted before launch.",
+    "Project/private/TEMP/environment/document-state directories receive 256 KiB / 16 file starting windows and two-second monitoring; idle MCP writers remain monitored.",
+    "TEMP/TMP/TMPDIR are private. Explicit MCP environment filtering is preserved through the owner adapter.",
+    "Stable scope directory and compact UUID generation names preserve entropy while shortening native Office paths. Earlier hexadecimal paths remain recoverable.",
+    "Zero-member proof precedes private cleanup, retained-output settlement and generation removal; failed proof or changed directory keeps recovery state.",
+    "Skill cleanup-pending records preserve the original terminal outcome/result and recover through flush.",
+    "MCP conversations retain one client across turns. Old-run release preserves the newer run; release waits for active tools and storage cleanup."
+  ],
+  "runs": [
+    {
+      "phase": "initial Skill integration",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=skill-runtime-resources",
+      "passed": 1,
+      "failed": 1,
+      "reason": "Absent workspaceId incorrectly supplied workspace paths; corrected trusted scope mapping."
+    },
+    {
+      "phase": "Skill integration correction",
+      "passed": 2,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "observedPeakBytes": 2593593,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "initial process cases",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-process",
+      "passed": 7,
+      "failed": 0,
+      "cleanupPassed": 1,
+      "observedPeakBytes": 12520997,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "consumer integration",
+      "passed": 26,
+      "failed": 3,
+      "skipped": 2,
+      "observedPeakBytes": 19072925,
+      "ownedRunRemoved": true,
+      "reason": "Cross-run MCP re-created its session and the old pool fixture counted the prior directory layout. Corrected reuse and fixture. Office engine not selected in this run."
+    },
+    {
+      "phase": "real Office enabled",
+      "passed": 29,
+      "failed": 2,
+      "skipped": 0,
+      "durationMs": 164860.5218,
+      "observedPeakBytes": 18985210,
+      "ownedRunRemoved": true,
+      "reason": "LibreOffice exited successfully without output at the new deeper private path."
+    },
+    {
+      "phase": "Office output-drain probe",
+      "passed": 2,
+      "failed": 2,
+      "durationMs": 33150.6086,
+      "observedPeakBytes": 2958724,
+      "ownedRunRemoved": true,
+      "reason": "Waiting for output alone did not resolve native path issue."
+    },
+    {
+      "phase": "full-Job wait and cleanup recovery",
+      "passed": 13,
+      "failed": 4,
+      "skipped": 0,
+      "durationMs": 130306.4572,
+      "observedPeakBytes": 16673519,
+      "ownedRunRemoved": true,
+      "reason": "Two Office path failures; crash fixture read a file before atomic publication; cleanup fixture expected replay without a trusted receipt. Fixed compact path layout and both fixture assumptions."
+    },
+    {
+      "phase": "native path diagnosis",
+      "engine": "C:/Users/zhouh/.zelos/cache/tools/libreoffice/26.2.6/program/soffice.com",
+      "observed": [
+        {
+          "privateRootCharacters": 139,
+          "profile": true,
+          "pdfCreated": true
+        },
+        {
+          "privateRootCharacters": 171,
+          "profile": true,
+          "pdfCreated": false,
+          "exitCode": 0
+        }
+      ],
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "final Office and process verification",
+      "command": "ZELOS_TEST_OFFICE_ROOT=<existing LibreOffice 26.2.6>; node scripts/test-storage-governance.mjs --only=local-render,storage-process",
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "cleanupPassed": 1,
+      "durationMs": 98769.8613,
+      "cleanupDurationMs": 1706.97,
+      "observedPeakBytes": 17539600,
+      "ownedRunRemoved": true
+    },
+    {
+      "phase": "consumer and release regression",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=mcp,skill-runtime-resources,execution-release,execution-run-authority,local-executor,storage-emergency",
+      "passed": 79,
+      "failed": 1,
+      "skipped": 0,
+      "durationMs": 452663.0687,
+      "observedPeakBytes": 24718639,
+      "ownedRunRemoved": true,
+      "reason": "Old authority fixture awaited release before unblocking its non-cancellable mock. Release now waits for all tool cleanup, so the fixture deadlocked. Stopped only that verified test worker; remaining consumers passed. Corrected fixture asserts release stays pending until the mock settles."
+    },
+    {
+      "phase": "final authority fixture verification",
+      "command": "node scripts/test-storage-governance.mjs --only=execution-run-authority",
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "cleanupPassed": 1,
+      "durationMs": 12709.6088,
+      "cleanupDurationMs": 2161.1089,
+      "observedPeakBytes": 3408140,
+      "ownedRunRemoved": true,
+      "overlap": "Five cases also passed in the prior consumer run."
+    },
+    {
+      "phase": "empty-directory removal retry reproduction",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-process",
+      "passed": 11,
+      "failed": 1,
+      "durationMs": 26021.2414,
+      "observedPeakBytes": 17598507,
+      "ownedRunRemoved": true,
+      "reason": "After settlement, a failed empty-directory removal retry deleted its in-memory pending entry too early. Retained recovery until directory removal succeeds; already removed directories now finish idempotently."
+    },
+    {
+      "phase": "final cleanup refinement verification",
+      "command": "node scripts/test-storage-governance.mjs --consumers --only=storage-process,skill-runtime-resources",
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "cleanupPassed": 1,
+      "durationMs": 32866.0867,
+      "cleanupDurationMs": 1691.7576,
+      "observedPeakBytes": 18604700,
+      "ownedRunRemoved": true
+    }
+  ],
+  "checks": [
+    {
+      "command": "pnpm --filter @zelos/server exec tsc -p tsconfig.json",
+      "status": "passed"
+    },
+    {
+      "command": "pnpm run verify:pi",
+      "status": "passed",
+      "sourceFiles": 384,
+      "compatibilityFiles": 3
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed"
+    }
+  ],
+  "fullPi": {
+    "command": "pnpm run test:storage-governance --pi",
+    "status": "passed",
+    "passed": 230,
+    "failed": 0,
+    "skipped": 1,
+    "durationMs": 622568.7608,
+    "observedPeakBytes": 24025774,
+    "ownedRunRemoved": true,
+    "skipReason": "Packaged fd/rg search fixture is unavailable in this source-only validation.",
+    "beforeFinalCleanupRefinement": {
+      "path": "apps/server/src/storage-process.mjs",
+      "sha256": "bcd43dd0959d73df3e62f7e49274638268ce3e2da2e718a5d25702ccbc24cc5b",
+      "note": "Subsequent changes only retain pending recovery after empty-directory removal failure and accept already removed directories. The final targeted real-process regression refreshes affected lifecycle evidence."
+    }
+  },
+  "limits": {
+    "perTestRunBytes": 134217728,
+    "perTestRunEntries": 25000,
+    "monitor": "application admission and sampled stop; kernel hard quota remains a separate deployment verification"
+  },
+  "remaining": [
+    "Browser raw download/cache lifecycle",
+    "Other system TEMP consumers and Linux local process ownership",
+    "Per-consumer capability lease release and persistent resource references",
+    "Remaining DISK/SBX platform scopes and production isolation checks"
+  ],
+  "cleanup": {
+    "testRoots": ".Zelos-temp/st-*",
+    "diagnosticRoots": ".Zelos-temp/lo-*",
+    "priorBlockedPaths": "Unchanged; see platform-roadmap cleanup exceptions",
+    "installerBuild": false,
+    "containerBuild": false,
+    "gitCommitOrPush": false,
+    "remainingOwnedTestRoots": 0,
+    "finalFingerprintVerification": "25 of 25 matched"
+  },
+  "fingerprints": {
+    "apps/server/src/storage-process.mjs": {
+      "bytes": 8738,
+      "sha256": "d0939b86024fb596a775d73274c42d62b1099d6a0bf93a0d23e7e11508495a97"
+    },
+    "apps/server/src/mcp-owned-process.ts": {
+      "bytes": 2155,
+      "sha256": "911e0f4383a9aa8ad464917d9731a57bc867a405e2ee41589d976eeb2a27be44"
+    },
+    "apps/server/src/mcp-runtime.ts": {
+      "bytes": 16850,
+      "sha256": "6676b61357e33faf78b1c79a3a8627a5d2b12f2548394478ad547c668fb1b9f7"
+    },
+    "apps/server/src/mcp-runner.mjs": {
+      "bytes": 14584,
+      "sha256": "b6c0fe36219911954fae2b2d39a1cb5924d44f0321ce3d6a7f3b9fe8aae06f40"
+    },
+    "apps/server/src/skill-runtime.ts": {
+      "bytes": 17380,
+      "sha256": "750fef046e9cd9f44ae54b5e11ffd433d63cc03a60eaf1f50280b493e64506da"
+    },
+    "apps/server/src/executor/local.ts": {
+      "bytes": 71266,
+      "sha256": "0470703328c0fbab8e7f26ce9d7130dfafb10ec99a1cdf73b77f4358326a2e47"
+    },
+    "apps/server/src/executor/office.ts": {
+      "bytes": 8346,
+      "sha256": "aa4929a90913c221dc5542354c2936f57356f4f0965684d76d76b83de5e677bb"
+    },
+    "apps/server/src/office-preview-format.ts": {
+      "bytes": 2569,
+      "sha256": "1f1abb2fa45d031532dcf16139f8aadeaa0e1e0b22f0d9586350fbdc44aa6fd4"
+    },
+    "apps/server/src/native-process-owner.mjs": {
+      "bytes": 8056,
+      "sha256": "44da42ffc667edb30a00ee2c3b471cdae155814bc64c2812cd020005fca28f98"
+    },
+    "apps/server/src/windows-process-owner.mjs": {
+      "bytes": 11225,
+      "sha256": "780f00100f2ff3320c268dbd70317af82f1ad6b140aa42bf571d048714773a37"
+    },
+    "apps/server/src/storage-execution.mjs": {
+      "bytes": 7161,
+      "sha256": "9683f2cb252ca7f0ebd640ff284d57e906bb2d26aecdc5a8342f21bb60e99df5"
+    },
+    "apps/server/dist/storage-process.mjs": {
+      "bytes": 10982,
+      "sha256": "2ed37eb24b206a49f76a70f343d74d41308901932c4801be7cc74457441815ca"
+    },
+    "apps/server/dist/mcp-owned-process.js": {
+      "bytes": 2260,
+      "sha256": "39e482ee97deb84c78109bbbbe39efbc85e1882b157312b17904c79723f31f27"
+    },
+    "apps/server/dist/mcp-runtime.js": {
+      "bytes": 17583,
+      "sha256": "42d72c0387d07032474332d9aba6ba1a6a24f013d12b08e9c36777b3f3dc6ec9"
+    },
+    "apps/server/dist/mcp-runner.mjs": {
+      "bytes": 17012,
+      "sha256": "f4271edeb6b866a06a6069ba0349c304ea0dc77dcf727655dc185a67a02786e9"
+    },
+    "apps/server/dist/skill-runtime.js": {
+      "bytes": 19848,
+      "sha256": "af592b0ca2f803ffb3165ce6b1f8e17eca052920ff936e358afa4eaabae83276"
+    },
+    "apps/server/dist/executor/local.js": {
+      "bytes": 79555,
+      "sha256": "a63fcae6ae1d32e4a57813fde944d4bb2dc6557e3e5dd5769c01f3c0b92b0089"
+    },
+    "apps/server/dist/executor/office.js": {
+      "bytes": 9188,
+      "sha256": "728cb51d3fe6dc609be002c9441f4b5038896339dd3bdf29d94186640ac9a92f"
+    },
+    "apps/server/dist/office-preview-format.js": {
+      "bytes": 2250,
+      "sha256": "d9e28babe0669f76d4ef1dd2c9e7d1b8e8dec5c015e36f7942438a7796d38917"
+    },
+    "apps/server/test/storage-process.test.mjs": {
+      "bytes": 14311,
+      "sha256": "eae320a1568732a9f97ef17550556c398fb1748b69caf7058848d05825d3a4e7"
+    },
+    "apps/server/test/local-render.test.mjs": {
+      "bytes": 7806,
+      "sha256": "0b9e9cfd0c1115eb1f47f820ead09a06e339823a9ce993ed9728fbe0b9238895"
+    },
+    "apps/server/test/mcp.test.mjs": {
+      "bytes": 34895,
+      "sha256": "189f420f7e5b036684c9e630a6fec4f161add13c789a8cf75d1990ef29bb97f1"
+    },
+    "apps/server/test/mcp-fixture.mjs": {
+      "bytes": 3299,
+      "sha256": "e1812a93b400da2e9065f3acf967bbf629dfd104d3eb668c88b8e5dde752995a"
+    },
+    "apps/server/test/execution-run-authority.test.mjs": {
+      "bytes": 7988,
+      "sha256": "fb91e8784bff523d82cad7511959d2a89f3913bbc47fb3b9be546340fb2180fa"
+    },
+    "scripts/test-storage-governance.mjs": {
+      "bytes": 5295,
+      "sha256": "350f1449ed7811106be90dcd127ba8b5bab416deb2722f0cfdcfcc281b515669"
+    }
+  }
+}

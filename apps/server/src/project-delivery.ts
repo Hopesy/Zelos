@@ -188,8 +188,10 @@ export async function reconcileProjectDelivery(tx:Sql,parent:any,executionStatus
   const previous=parent.project_delivery;
   const result=previous?.digest===digest?previous:{...value,version:(previous?.version||0)+1,digest,createdAt:new Date().toISOString()};
   if(result!==previous){
+    await retainTaskFiles(tx,parent.id,manifestFileIds(result),'delivery',{allowMissing:result.deliveryStatus!=='complete'});
     await tx.query('UPDATE tasks SET project_delivery=$2 WHERE id=$1',[parent.id,JSON.stringify(result)]);
     await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'project_delivery',$2)",[parent.id,JSON.stringify(result)]);
   }
   return result;
 }
+import {retainTaskFiles,manifestFileIds} from './task-file-references.js';

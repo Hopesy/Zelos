@@ -6,6 +6,8 @@ XDTerminal / XDTrace 可继续负责原件准备、任务提示、Skill、Recad 
 
 CLI 提供通用 Agent 执行能力。XDTerminal / XDTrace 继续提供项目的 Skill、MCP、业务脚本、Python、Recad、符号库和字体。包的内容与实测见 [打包方案](packaging.md)。
 
+存储预算按同一CLI home的稳定本机身份汇总，会话数据库与任务回执继续独立。输入快照使用桌面执行器的共用预算、取消与结算流程，详见[桌面快照与多目录归属](storage-layout.md#桌面快照与多目录归属)。
+
 ## 安装与初始化
 
 发布到 npm 后使用：
@@ -189,3 +191,13 @@ XDTerminal / XDTrace 已接入 Zelos CLI，并沿用各自业务 Skill、任务�
 旧目录先执行 `zelos storage migrate --dry-run` 查看，再执行 `zelos storage migrate`。`zelos storage inspect` 查看容量；关闭运行进程后可用 `zelos storage backup --destination <新目录>` 做完整校验备份。详见 [统一存储布局 v3](storage-layout.md)。
 
 `zelos storage gc --dry-run` 查看过期缓存与日志，`zelos storage gc` 在本机服务退出后执行清理。自动规则和设置见[自动清理](storage-layout.md#自动清理)。
+
+已登记受管根可执行`zelos storage relocate --home <AgentHome> --from <源目录> --destination <新目录> --dry-run`预演，再移除`--dry-run`执行；目标父目录预先创建，相关消费者停止后移动，并同步部署配置路径。当前沿同实例、同协调账本执行，同卷默认rename，跨卷采用校验复制；`--copy`可显式选择复制协议。AgentHome和协调账本保留在移动目录之外，中断后重跑相同命令，按持久意图和目录身份恢复。迁移后的独立根消费者通过`ZELOS_STORAGE_CONTROL_DIR`继续使用原账本。
+
+`zelos storage consolidate --home <AgentHome> --from <共同父目录> [--dry-run]`合并空闲子根的计量与受管资源目录，文件保留原位，资源ID、引用、依赖和租约历史保持。`zelos storage status --home <AgentHome>`查看账号索引来源及待恢复迁移。完整合同及后续迁移范围见[旧布局账号归属与目录迁移](storage-layout.md#旧布局账号归属与目录迁移)。
+
+`zelos storage forget --home <AgentHome> --root-id <登记ID> [--dry-run]`清理已缺失且空闲、引用已释放的根登记。命令核对原卷仍连接，保存可重放的移除回执，文件保持原位。复制阶段、迁移进度和移除回执通过`storage status`查看；[复制与引用合同](storage-layout.md#持久对象任务引用与跨卷复制)列明验收范围和后续事项。
+
+整个v3本地AgentHome使用`zelos storage relocate-home --home <原目录> --destination <新目录> --dry-run`预演，关闭桌面/服务/CLI后移除`--dry-run`执行。同卷默认移动、跨卷使用校验复制，也可加`--copy`显式复制；同时重绑定全部SQLite scope、会话、设置及内置或外部协调账本中的本树根；树外记录支持中断后重跑原命令。完成后按回执使用新`ZELOS_HOME`及显式数据/协调路径，旧入口保留迁移提示。[整根迁移与桌面状态合同](storage-layout.md#整个-agenthome-迁移与桌面状态)列明启动保护、路径字段和后续平台项。
+
+共享外部协调账本使用`zelos storage relocate-control --from <原协调目录> --destination <新目录> [--copy] [--dry-run]`。关闭全部关联实例的写入/租约/维护后执行，完成后按回执统一更新`ZELOS_STORAGE_CONTROL_DIR`；中断重跑相同命令恢复。目录身份、全部实例和引用关系由[整根与协调账本合同](storage-layout.md#整个-agenthome-迁移与桌面状态)约束。

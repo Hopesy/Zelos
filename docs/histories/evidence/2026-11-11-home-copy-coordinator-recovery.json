@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "date": "2026-11-11",
+  "objective": "整个AgentHome跨卷迁移、外部协调账本迁移和账号回收细目；短测后继续共享账本冻结和恢复完善",
+  "baseCommit": "753f627814222ace583dadea0f9765d26e310637",
+  "inheritedDirtyPaths": 236,
+  "finalDirtyPaths": 242,
+  "implementation": [
+    "v3 home rename/verified copy; automatically selects cross-device mode, explicit --copy",
+    "instance peak including other roots; target volume headroom",
+    "per-file hashes, stable root/resource IDs and refreshed physical identities",
+    "Windows owner/group/DACL, ADS, attributes and timestamps; metadata reapplied after path rebase",
+    "external shared coordinator rename/copy and actual relocate-control CLI",
+    "transaction fenced admission including previously open ledger handles",
+    "external coordinator home move preserves other instances; missing freeze receipt recovery",
+    "account-only bounded candidate/retained/pending and per-item unlink receipts",
+    "real Electron refresh, expansion, 520px layout, precise B/KB display"
+  ],
+  "checks": [
+    {
+      "name": "final home/control migration and custom ACL/ADS",
+      "log": ".Zelos-temp/tree-transfer-final-metadata.log",
+      "passed": 10,
+      "cleanupPassed": 1,
+      "testDurationMs": 26908.9015
+    },
+    {
+      "name": "final control CLI/account recovery",
+      "log": ".Zelos-temp/tree-transfer-final-control-cli.log",
+      "passed": 4,
+      "cleanupPassed": 1,
+      "testDurationMs": 8095.574
+    },
+    {
+      "name": "prior combined root/home/coordinator/recovery",
+      "log": ".Zelos-temp/tree-transfer-final-core.log",
+      "passed": 18,
+      "cleanupPassed": 1,
+      "testDurationMs": 32003.612,
+      "reuse": "unchanged independent managed-root protocol"
+    },
+    {
+      "name": "ledger/GC/real HTTP consumers",
+      "log": ".Zelos-temp/tree-transfer-consumers.log",
+      "passed": 33,
+      "cleanupPassed": 1,
+      "testDurationMs": 47363.84
+    },
+    {
+      "name": "server tsc and web vue-tsc",
+      "passed": true
+    },
+    {
+      "name": "verify:pi with execution-runtime dependency manifest",
+      "passed": true,
+      "log": ".Zelos-temp/tree-transfer-pi-final.log"
+    },
+    {
+      "name": "git diff --check and source/evidence links",
+      "passed": true,
+      "log": ".Zelos-temp/tree-transfer-diff-check.log"
+    }
+  ],
+  "ui": {
+    "entry": "apps/desktop/main.cjs",
+    "accountText": "当前账号\n\n已保存文件与任务历史的存储用量\n\n刷新\n293.0 KB\n已用空间\n0 B\n写入预留\n2.0 MB\n账号空间额度\n\n1 个文件 · 预留 0 个 · 文件额度 1,000\n\n测量已过期 · 2026/11/11 13:52:09；下一次写入或维护后更新计量。\n\n任务历史引用\n\n1 个任务保留 1 个文件版本，共 1 处引用。删除相关任务后释放其文件引用。\n\n自动回收\n\n可回收 976.6 KB（1 项） · 保留 1 项 · 待恢复 0 项\n\n以下为当前账号登记的逻辑大小；回收按保留策略与使用状态执行。\n\n预览缓存 · 可回收\n976.6 KB\n预览缓存 · 任务或能力引用中\n97.7 KB\n最近回收记录",
+    "requests": 2,
+    "narrowWidth": 520,
+    "nativeBridge": true,
+    "passed": true
+  },
+  "uiScreenshots": [
+    {
+      "path": ".Zelos-temp/transfer-ui/desktop-storage-narrow.png",
+      "sha256": "57d4983c34a0a6f37a77ea2fabf0e8c90fb698c11d74fb8ec4f07f0775e5d7c2"
+    },
+    {
+      "path": ".Zelos-temp/transfer-ui/desktop-storage.png",
+      "sha256": "80b6583413be9dc45ae68e7ca459d975a60a9965293a22c242f18958739fb1ab"
+    }
+  ],
+  "cleanup": {
+    "ownedRunsRemaining": [],
+    "testPeakBytes": 51706382,
+    "limitBytes": 134217728,
+    "uiBackend": {
+      "peakBytes": 4919525,
+      "removed": true
+    },
+    "uiProfilesRemaining": [],
+    "retainedCaches": [
+      {
+        "path": ".Zelos-temp/transfer-ui/jiti",
+        "files": 25,
+        "bytes": 180148,
+        "status": "preserved-auto-review-blocked-by-policy"
+      },
+      {
+        "path": ".Zelos-temp/transfer-ui/tsx-zhouh",
+        "files": 122,
+        "bytes": 2327670,
+        "status": "preserved-auto-review-blocked-by-policy"
+      },
+      {
+        "path": ".Zelos-temp/transfer-ui/vite-cache",
+        "files": 40,
+        "bytes": 20155142,
+        "status": "preserved-auto-review-blocked-by-policy"
+      }
+    ],
+    "approval": "Automatic approval rejected deletion of all three cache targets with blocked by policy; preserved without retry.",
+    "remainingTestProcesses": []
+  },
+  "pending": [
+    "Only physical C: is available; actual two-volume exercise pending. Explicit --copy exercised real complete copy/recovery path.",
+    "Other NTFS special metadata/filesystem combinations, external PostgreSQL/DATA_DIR and moving separately registered external roots.",
+    "DISK-07 volume/device warnings, queue/recovery conditions and bounded metrics; DISK-08/SBX continue existing TODO."
+  ],
+  "failuresResolved": [
+    "PowerShell module path inherited from pwsh broke Security module autoload; use Windows PowerShell built-in modules.",
+    "Classic .NET ADS path handling rejected colon; stream bytes copied/hashed via bounded Node file handles.",
+    "Directory timestamp methods use Directory APIs.",
+    "Initial fixture budget used storage.limits instead of storage.budget.limits; corrected to public contract.",
+    "verify:pi identified missing runtime image migration gate module; manifest updated and passed."
+  ],
+  "sourceFingerprints": [
+    {
+      "path": "apps/server/src/storage-tree-transfer.mjs",
+      "bytes": 11659,
+      "sha256": "3497cf8143b056e20a5e33055325c6d78163e8080e8398e52c5254208cd3a394"
+    },
+    {
+      "path": "apps/server/src/storage-control-migration.mjs",
+      "bytes": 7247,
+      "sha256": "f92a27774bdf69840d1361339179d1aa646e00d1275fcdce0c4af4462d3212ce"
+    },
+    {
+      "path": "apps/server/src/storage-migration-gate.mjs",
+      "bytes": 1454,
+      "sha256": "6f112b351a75d6857cbfaaa0a625fad24f0bc4099849d675c14dbc799ff2a2e4"
+    },
+    {
+      "path": "apps/server/src/storage-home-migration.mjs",
+      "bytes": 20189,
+      "sha256": "e0f9010e4194ea91f01bc8a50d18e50cfd50ce067ccff4efc3c649a412790e8a"
+    },
+    {
+      "path": "apps/server/src/storage-root-copy.mjs",
+      "bytes": 18432,
+      "sha256": "36a6456b6877c9924cbddac0435f45423dca6235b549f40df0ed6e0c02572293"
+    },
+    {
+      "path": "apps/server/src/storage-ledger.mjs",
+      "bytes": 60011,
+      "sha256": "40415e756e905b6defdfb66d243f32ce2181f0b14408633ac213a31d537ab9ce"
+    },
+    {
+      "path": "apps/server/src/storage-account-status.mjs",
+      "bytes": 3978,
+      "sha256": "a43a5caae1f91648c577624482196953bee1cef06a58e70abeae87ff337a1638"
+    },
+    {
+      "path": "apps/server/src/storage-gc.mjs",
+      "bytes": 13632,
+      "sha256": "070461449fc770480da5007d34459752c678d3bc15d1c9a06d0940d98db8111e"
+    },
+    {
+      "path": "apps/server/src/cli/storage.ts",
+      "bytes": 7477,
+      "sha256": "084483bc1aaa2c1c0745727b1c0e60e8e21cd9950bb02c9840b9e6dc882e1d18"
+    },
+    {
+      "path": "apps/web/src/components/StorageSettings.vue",
+      "bytes": 12796,
+      "sha256": "84e7cdcf5e1844b0cb7d5d9be8b4de3b82edc995ced5952f2b08cbcfbfeff5ce"
+    },
+    {
+      "path": "apps/server/test/storage-home-migration.test.mjs",
+      "bytes": 16894,
+      "sha256": "779c3d1e12b6fc49bae8356174eb722fa7d7fa9bd3436e257dc1607b2c3ffa80"
+    },
+    {
+      "path": "apps/server/test/storage-control-migration.test.mjs",
+      "bytes": 4289,
+      "sha256": "681dd83074221609b05fbb6e97fd7204aec12876380453f3f1f18a2b5c497a7d"
+    },
+    {
+      "path": "apps/server/test/storage-account-recovery.test.mjs",
+      "bytes": 2471,
+      "sha256": "d6182348a56df38d7736bfb77ccdfa002f6ea092cb03f9166b507e4591f3df41"
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 6003,
+      "sha256": "d4867bf693b707cdbc4e4f35e245e96e4063afce1fc3e77cd928c4c1708f54c0"
+    },
+    {
+      "path": "packages/execution-runtime/Dockerfile",
+      "bytes": 5869,
+      "sha256": "2b3e6f0029058d4b27a280239905716c12480dfb55b0fbbcd637777c35ad8288"
+    },
+    {
+      "path": "docs/design/storage-layout.md",
+      "bytes": 94150,
+      "sha256": "8dc2c9905663d5b743f3d3a09a173bdc1734777e52d753ed1c7ac637cb821e44"
+    },
+    {
+      "path": "docs/design/cli.md",
+      "bytes": 18500,
+      "sha256": "0e63000aded0b1f4d463de50fd0d265cdcb5c33f00f1f025a1408279c63984e3"
+    },
+    {
+      "path": "docs/exec-plans/active/platform-roadmap.md",
+      "bytes": 75845,
+      "sha256": "4f7738f81709e5e15b8d70ad8eb37783dd6116dfb9c17f9d67d1704f4d9cc639"
+    },
+    {
+      "path": "docs/exec-plans/active/desktop-continuity.md",
+      "bytes": 39058,
+      "sha256": "764b2bb98ec64904eb4a9f4d45386dadd87918283098aecf64b91ef9aed7e9b6"
+    },
+    {
+      "path": "docs/histories/desktop-pi-evolution.md",
+      "bytes": 276629,
+      "sha256": "2dbe96b4a1076a8ea57179bac5271fa9de23b75c28731236bcbcb5190e661cc2"
+    }
+  ],
+  "logs": [
+    {
+      "path": ".Zelos-temp/home-copy-first.log",
+      "bytes": 7795,
+      "sha256": "3c9b9b07c87f7e48f99df5bb138e6da980406f2676622838fab62081df7daacf"
+    },
+    {
+      "path": ".Zelos-temp/home-copy-second.log",
+      "bytes": 4161,
+      "sha256": "749692d9676e273785ae15a62a446c30fc0ff4759f081f0a9109cbfc42648979"
+    },
+    {
+      "path": ".Zelos-temp/home-copy-third.log",
+      "bytes": 3917,
+      "sha256": "25e94e0be1b7275ce7b94338fdfc39000aae3b26855b8274223baaf2a0612e93"
+    },
+    {
+      "path": ".Zelos-temp/control-recovery-first.log",
+      "bytes": 3574,
+      "sha256": "799a571fa075cef657543cbbcdb8ffd006cb9337a8accd5b8f0a8122e4b4bc65"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-fourth.log",
+      "bytes": 1371,
+      "sha256": "0276802a0b0e79c8ce00bf25529699633e971e6fbb182a252595fb68c6ca8975"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-final-core.log",
+      "bytes": 2281,
+      "sha256": "c0c4adf4a545cea9a3aa0fb06e5434aa342a2c192a72e38c5d44314eacf87e90"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-final-fence.log",
+      "bytes": 1578,
+      "sha256": "fb2bdcaf94908a84ddb138cdbcbfc550222cde24f97608ae57bea53e3b102975"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-final-metadata.log",
+      "bytes": 1472,
+      "sha256": "e1af7d0246cd5f35e7e63d6226ddebfc5b0ef888d0ff08bc1d2312c17d3ff1a9"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-final-control-cli.log",
+      "bytes": 874,
+      "sha256": "ef0dbbb83453cc5a4970cd846f7a40e79a02712d0dc44eec46844c04d2d75a96"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-consumers.log",
+      "bytes": 4054,
+      "sha256": "04a9d05e608111ffc9fa835560b7b663fc5abccf77a6a61c28a6d3513ea77ff6"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-pi-boundary.log",
+      "bytes": 900,
+      "sha256": "4b61b5a56407c60ccbb6ba0505fe4a1fdea82bb23d595263ac70c7bf4586aab5"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-pi-final.log",
+      "bytes": 3038,
+      "sha256": "956aa03aa814e7079f827da50f798aed123f16206fbead0a7cb48460b780b809"
+    },
+    {
+      "path": ".Zelos-temp/tree-transfer-web-types.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "preCommitFormatting": [
+    {
+      "path": "apps/server/src/storage-workspace.mjs",
+      "change": "remove extra trailing blank line",
+      "beforeSha256": "70751466c307c8ea30ca8bc5fb8445e03ef1e48ca631658608f4af2cd38e6bbe",
+      "afterSha256": "756a1cd40efa451475fbcf1122f424840c3d9b165d16089849c956941acd22b5"
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "change": "remove extra trailing blank line",
+      "beforeSha256": "807e8749045bc2a20eec4ff17251e7ec74138c7ee95f0f337122e5ae6e4d47da",
+      "afterSha256": "d4867bf693b707cdbc4e4f35e245e96e4063afce1fc3e77cd928c4c1708f54c0"
+    }
+  ]
+}
