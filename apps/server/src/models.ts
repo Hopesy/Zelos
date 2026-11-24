@@ -71,7 +71,7 @@ export class ModelsService {
   ) { this.profiles=new ModelProfiles(db,config);this.unwatchAccounts=accounts.onChanged(owner => { for (const listener of this.changes) listener(owner); }); }
   onModuleDestroy() { this.unwatchAccounts(); }
   private async capabilities(user:string,value:ModelConfig){return resolveModelCapabilities(value,value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined);}
-  private async validateThinking(user:string,value:ModelConfig){return requireConfiguredThinking(value,value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined);}
+  async validateThinking(user:string,value:ModelConfig){return requireConfiguredThinking(value,value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined);}
   async thinkingLevels(user:string,value:Pick<ModelConfig,'provider'|'model'|'accountProvider'>){
     const native=value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined;
     return {model:value.model,levels:await configuredThinkingLevels({...value,baseUrl:'',apiKey:''},native)};

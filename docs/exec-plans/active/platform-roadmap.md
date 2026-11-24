@@ -2,6 +2,10 @@
 
 ## 接续摘要
 
+- **2026-11-24 通用配置七项修复（已修复、复核并验收）**：云端全量校验/事务固定发布、稳定账号身份、用途原生基底和CLI只读能力/来源查询已交付；调用方七项全部闭合，TD-22关闭。13项专项及最终发布复测通过，`agent-panel-fixes-20261124`镜像9模块一致、健康healthy，真实high/low为2.117/1.068秒，账号默认与全部profile保持。见[交付记录](../../histories/desktop-pi-evolution.md#agent-panel-fixes-20261124)和[XDTerminal验收报告](../../../../XDTerminal/.xdterminal-temp/agent-panel-fixes-20261124/验收报告.md)。
+
+- **2026-11-24 通用模型配置管理（已完成）**：配合XDTerminal通用表单和启动开关，服务Token增加账号范围inspect/capabilities/publish/default/test；实际账号默认与默认命名profile分别处理，发布保持账号默认。CLI新增`credentials: native`复用同连接加密凭据。13项管理/能力/profile/CLI专项和实际调用方连续认证轮换通过；最终服务`agent-panel-final-20261124`四模块摘要一致，真实high/low测试4.589/3.017秒、默认low保持。详细实施与交付见[XDTerminal完成计划](../../../../XDTerminal/docs/exec-plans/completed/agent-configuration-panel-20261124.md)及[里程碑](../../histories/desktop-pi-evolution.md#agent-panel-20261124)。
+
 - **2026-11-24 思考档位选择与生效一致性（已完成）**：新配置、UI及显式调用按Pi模型原生能力校验；DeepSeek使用low/high/max，旧快照保持绑定。服务`native-thinking-20261124`已部署，XDTerminal原生默认配置改high、远端revision5引用xdterminal-high，low用途保持。Pi231项、最终CLI5项、API/旧任务回归及真实浏览器通过；真实CLI high、A2A high/low的绑定与实际回执一致，8个服务模块和Web入口摘要核对通过。详见[交付记录](../../histories/desktop-pi-evolution.md#native-thinking-20261124)、[现行合同](../../design/pi-integration.md#native-thinking-levels)及[验收报告](../../../.Zelos-temp/thinking-level-20261124/验收报告.md)。同目录多CLI会话归属问题另入技术债。
 
 - **2026-11-24 XDTerminal原生配置统一管理（已完成）**：CLI原生config/profile冻结、凭据引用、实际参数回执和观察入口，A2A账号内固定版本、提交/回执校验及同地址凭据轮换均已实施。native-config-20261124服务部署、三账号验证、6模块源码摘要核对、真实12行CLI/A2A与调用方三端244行验收完成。Zelos107个模型请求均完成、工具0；宿主中断后70个原taskId/messageId保持。Pi整套230通过，1项目录长度断言在项目短临时根复验通过。模型内容质量继续归XDTerminal TD-15/17，配置交付见[记录](../../histories/desktop-pi-evolution.md#native-configuration-20261124)和[完成计划](../../../../XDTerminal/docs/exec-plans/completed/agent-configuration-unification-20261124.md)。

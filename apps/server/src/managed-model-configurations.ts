@@ -4,7 +4,6 @@ import type {ModelsService,ModelConfig} from './models.js';
 import type {Config} from './config.js';
 import {modelProviders} from './models.js';
 import {contentDigest} from './content-digest.js';
-import {requireConfiguredThinking} from './model-capabilities.js';
 import {resolveModelOptions} from './agent-policy.js';
 import {createModelRuntime} from './model-runtime.js';
 import {storage} from './storage.js';
@@ -14,7 +13,9 @@ const formFields=z.object({model:z.string().trim().min(1).max(200),effort:z.enum
   connectionMode:z.enum(['existing','custom']),baseUrl:z.string().max(2000),protocol:z.enum(modelProviders)}).strict();
 const draftSchema=formFields.extend({usePurposes:z.boolean().default(true),purposes:z.partialRecord(z.enum(['layout','terminal','topology','review','focused-review','screening','photo','photo-review']),formFields.partial()).default({})});
 export const managedConfigurationRequest=z.object({profile:z.string().max(64).optional(),baseProfile:z.string().max(64).optional(),
-  model:z.string().max(200).optional(),draft:draftSchema.optional(),apiKey:z.string().max(8192).optional(),requestId:z.string().max(200).optional(),sourceMode:z.enum(['native','custom']).optional()}).strict();
+  basePurposeProfiles:z.record(z.string(),z.string().max(64)).optional(),
+  model:z.string().max(200).optional(),protocol:z.enum(modelProviders).optional(),connectionMode:z.enum(['existing','custom']).optional(),
+  draft:draftSchema.optional(),apiKey:z.string().max(8192).optional(),requestId:z.string().max(200).optional(),sourceMode:z.enum(['native','custom']).optional()}).strict();
 
 export class ManagedModelConfigurations {
   constructor(private models:ModelsService,private config:Config){}
@@ -26,14 +27,17 @@ export class ManagedModelConfigurations {
       connectionMode:'existing',protocol:model.provider,baseUrl:model.baseUrl,usePurposes:false,purposes:{}},
       native:{model:native.model,effort:native.options?.thinkingLevel},capabilities:await this.capabilities(owner,model.model,model)};
   }
-  async capabilities(owner:string,id?:string,base?:ModelConfig){
-    const model=base||await this.models.resolve(owner);
+  async capabilities(owner:string,id?:string,base?:ModelConfig,protocol?:ModelConfig['provider'],connectionMode?:string){
+    let model=base||await this.models.resolve(owner);
+    if(connectionMode==='custom')model={...model,provider:protocol||model.provider,accountProvider:undefined};
     const levels=await this.models.thinkingLevels(owner,{...model,model:id||model.model});
     return {thinkingLevels:levels.levels,outputPolicies:['native','auto','custom'],outputRange:{min:256,max:65536},protocols:modelProviders};
   }
   async convert(owner:string,base:ModelConfig,fields:z.infer<typeof formFields>,apiKey?:string){
     let model={...base,model:fields.model,modelIds:[fields.model],options:resolveModelOptions(base.options)};
     delete model.binding;
+    // Keep edited behavior in persisted snapshots while account authentication stays live.
+    delete model.runtimeBase;
     if(fields.connectionMode==='custom'){
       let url:URL;try{url=new URL(fields.baseUrl);}catch{throw new BadRequestException('请填写有效模型服务地址');}
       if(!['https:','http:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)throw new BadRequestException('模型服务地址格式无效');
@@ -47,8 +51,7 @@ export class ManagedModelConfigurations {
       if(!fields.maxOutputTokens)throw new BadRequestException('请输入最大输出 Token');
       model.options={...model.options,maxOutputTokens:fields.maxOutputTokens};
     }
-    // Account-specific capabilities were already resolved on the base selection.
-    await requireConfiguredThinking(model);return model;
+    await this.models.validateThinking(owner,model);return model;
   }
   async pinModel(owner:string,model:ModelConfig){
     const name='xdt-panel-'+contentDigest({owner,provider:model.provider,model:model.model,baseUrl:model.baseUrl,options:model.options,
@@ -63,15 +66,17 @@ export class ManagedModelConfigurations {
   }
   async publish(owner:string,request:z.infer<typeof managedConfigurationRequest>){
     if(!request.draft)throw new BadRequestException('请填写模型配置');
-    const base=await this.base(owner,request.baseProfile),selected:Record<string,string>={};
+    const base=await this.base(owner,request.baseProfile),prepared:Record<string,ModelConfig>={};
     for(const [purpose,overrides] of Object.entries({default:{},...(request.draft.usePurposes?request.draft.purposes:{})})){
-      const draft={...request.draft,...overrides};const model=await this.convert(owner,base,draft,request.apiKey);
-      selected[purpose]=(await this.pinModel(owner,model)).name;
+      const source=purpose!=='default'&&request.basePurposeProfiles?.[purpose]?await this.base(owner,request.basePurposeProfiles[purpose]):base;
+      prepared[purpose]=await this.convert(owner,source,{...request.draft,...overrides},request.apiKey);
     }
+    const published=await this.models.profiles.publish(owner,prepared);
+    const selected=Object.fromEntries(Object.entries(published).map(([purpose,value])=>[purpose,value.name]));
     const {default:modelProfile,...purposeProfiles}=selected;
     return {model:'',modelProfile,purposeProfiles,revision:contentDigest(selected)};
   }
-  async actualDefault(owner:string){const model=await this.models.resolve(owner);await requireConfiguredThinking(model);return this.pinModel(owner,model);}
+  async actualDefault(owner:string){const model=await this.models.resolve(owner);await this.models.validateThinking(owner,model);return this.pinModel(owner,model);}
   async test(owner:string,request:z.infer<typeof managedConfigurationRequest>){
     const base=await this.base(owner,request.sourceMode==='native'?undefined:request.baseProfile);
     const model=request.sourceMode==='native'?base:request.draft?await this.convert(owner,base,request.draft,request.apiKey):base;

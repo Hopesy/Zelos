@@ -522,7 +522,17 @@ node --test --test-concurrency=1 apps/server/api/tests/unit/zelos-client.test.mj
 
 验收任务和通过条件集中在 [平台路线](../exec-plans/active/platform-roadmap.md#独立服务接入实施顺序)，覆盖两账号并发、配置隔离、资源绑定、详细活动、完整原件、断线/重启、问题答复、取消、关联补跑、版本接收和业务评分。
 
-## 10. 跨仓库依据
+## 10. 调用方通用模型配置
+
+服务Token可调用`POST /api/a2a/model-configurations/:action`，操作包括`identity`、`inspect`、`capabilities`、`publish`、`default`和`test`，所有访问限定在Token所属账号。`identity`返回稳定accountId供调用方按Origin与账号管理草稿；`inspect`返回安全表单和实际默认摘要；`capabilities`与执行校验复用ModelsService/Pi原生能力。`publish`先校验默认及全部用途，再在单次事务中创建固定profile，内容身份包含表单凭据，相同内容重复发布复用引用。`basePurposeProfiles`为各用途指定原生基底，保留上下文等表单外参数。发布失败保留全部旧版本、旧凭据及账号默认选择。
+
+`default`捕获账号正常任务创建时的实际模型选择，默认命名profile独立维护。调用方关闭自定义开关后捕获该默认绑定，并继续按整图版本核验。`test`对指定来源发起最小模型请求，返回模型、请求档位和耗时。输出策略保持native/auto/custom，显式额度沿原生256–65536约束；DeepSeek新选择使用low/high/max。密钥在服务端加密保存，公开回执只返回引用与摘要。
+
+XDTerminal通过同一通用表单控制本机三CLI与云端入口；草稿自动保存，应用后新任务使用新绑定。现行调用方合同见[配置来源与任务身份](../../../XDTerminal/docs/design/agent参与流程.md#8-当前配置来源与任务身份)。
+
+本机CLI提供只读`configuration --model <ID> --provider <协议>`能力查询和`configuration --show`原生配置摘要。查询复用Pi模型元数据及共享`.env`/models解析，保留原目录内容，回执排除认证值；宿主可使用这些入口转换通用表单。
+
+## 11. 跨仓库依据
 
 - [XDTerminal 接入记录](../../../XDTerminal/docs/design/运行部署与外部服务.md#远程执行)、[连接与执行器路由](../../../XDTerminal/apps/server/api/src/application/drawings/configured-worker.mjs)。
 - [远端执行与恢复](../../../XDTerminal/apps/server/api/src/infrastructure/recognition/zelos-drawing-worker.mjs)、[HTTP 上传下载](../../../XDTerminal/apps/server/api/src/infrastructure/recognition/zelos-client.mjs)、[业务输入准备](../../../XDTerminal/apps/server/recognition/src/xdterminal/drawing/remote_input.py)。

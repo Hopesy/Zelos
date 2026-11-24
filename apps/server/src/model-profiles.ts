@@ -30,7 +30,7 @@ export class ModelProfiles {
   async capture(owner:string,name:string,expectedRevision:number,model:ModelConfig,subtaskModel:SubtaskModelDefault|null) {
     modelProfileName(name);
     if(!model.model||!(model.accountProvider?model.credentialVersion:model.apiKey))throw new BadRequestException('请先保存可用的账号模型配置');
-    return this.db.transaction(async tx=>{
+    const write=async(tx:Sql)=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
       const previous=(await tx.query('SELECT revision,metadata FROM model_profiles WHERE owner_id=$1 AND name=$2',[owner,name])).rows[0];
       if(previous?.metadata?.pinned)throw new ConflictException('已发布的任务配置版本保持固定，请发布新的配置版本');
@@ -40,11 +40,12 @@ export class ModelProfiles {
         ON CONFLICT(owner_id,name) DO UPDATE SET revision=$3,payload=$4,metadata=$5,updated=now()`,
         [owner,name,revision,this.config.encrypt(JSON.stringify({model:storedModel(model),subtaskModel})),JSON.stringify(metadata)]);
       return {name,revision,metadata};
-    });
+    };
+    return this.db.transaction(write);
   }
   async pin(owner:string,name?:string){
     if(name)modelProfileName(name);
-    return this.db.transaction(async tx=>{
+    const write=async(tx:Sql)=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
       const source=(await tx.query(name?'SELECT * FROM model_profiles WHERE owner_id=$1 AND name=$2'
         :'SELECT * FROM model_profiles WHERE owner_id=$1 AND is_default=true',name?[owner,name]:[owner])).rows[0];
@@ -57,6 +58,23 @@ export class ModelProfiles {
       await tx.query(`INSERT INTO model_profiles(owner_id,name,revision,payload,metadata) VALUES($1,$2,1,$3,$4)
         ON CONFLICT(owner_id,name) DO NOTHING`,[owner,pinnedName,source.payload,JSON.stringify(metadata)]);
       return {name:pinnedName,revision:1,...metadata};
+    };
+    return this.db.transaction(write);
+  }
+  /** Managed form publications are immutable, including supplied credentials. */
+  async publish(owner:string,models:Record<string,ModelConfig>){
+    return this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+      const selected:Record<string,Awaited<ReturnType<ModelProfiles['pin']>>>={};
+      for(const [purpose,model] of Object.entries(models)){
+        if(!model.model||!(model.accountProvider?model.credentialVersion:model.apiKey))throw new BadRequestException('请先保存可用的账号模型配置');
+        const effectiveDigest=contentDigest({owner,model:storedModel(model)}),name='xdt-panel-'+effectiveDigest.slice(0,40);
+        const metadata={model:model.model,provider:model.accountProvider||'zelos',protocol:model.provider,thinkingLevel:model.options?.thinkingLevel,subtaskModel:null,pinned:true,effectiveDigest};
+        await tx.query(`INSERT INTO model_profiles(owner_id,name,revision,payload,metadata) VALUES($1,$2,1,$3,$4)
+          ON CONFLICT(owner_id,name) DO NOTHING`,[owner,name,this.config.encrypt(JSON.stringify({model:storedModel(model),subtaskModel:null})),JSON.stringify(metadata)]);
+        selected[purpose]={name,revision:1,...metadata};
+      }
+      return selected;
     });
   }
   async setDefault(owner:string,name:string|null) {

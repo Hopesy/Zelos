@@ -17,10 +17,10 @@ export const sharedModelSchema = z.object({
   }), subtaskModel: subtaskModelSchema.nullable(),
 });
 
-export function loadSharedEnvironment() {
+export function loadSharedEnvironment({initialize=true}={}) {
   // Explicit process settings support automated tests and intentional overrides.
   const modelOverride = ['AGENT_PROVIDER', 'AGENT_MODEL', 'AGENT_BASE_URL', 'AGENT_API_KEY'].some(key => process.env[key] !== undefined);
-  const runtime = runtimeHome.loadEnvironment();
+  const runtime = runtimeHome.loadEnvironment({initialize});
   return { ...runtime, modelOverride };
 }
 

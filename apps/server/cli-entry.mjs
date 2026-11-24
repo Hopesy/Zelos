@@ -13,7 +13,7 @@ const service = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 // Storage commands resolve their explicit home themselves. In particular, inspection must
 // leave even an absent home untouched and must not initialize unrelated model credentials.
-if (!['storage','--version'].includes(process.argv[2])) {
+if (!['storage','--version','configuration'].includes(process.argv[2])) {
   const home = require('./runtime-home.cjs').initializeHome();
   require('./model-configuration.cjs').initialize(home.home);
 }
@@ -29,6 +29,9 @@ if (process.argv.length === 3 && process.argv[2] === '--version') {
   if (!existsSync(entry)) {
     process.stderr.write('Zelos CLI 运行文件缺失，请重新安装；源码环境请运行 npm --prefix apps/server run build\n');
     process.exitCode = 2;
+  } else if (process.argv[2] === 'configuration') {
+    try{const {configurationQuery}=await import('./dist/cli/configuration-query.js');process.stdout.write(JSON.stringify(await configurationQuery(process.argv.slice(3)))+'\n');}
+    catch(error){process.stderr.write(error.message+'\n');process.exitCode=2;}
   } else if (process.argv[2] === 'storage') {
     try { const { storageCommand } = await import('./dist/cli/storage.js'); process.exitCode = await storageCommand(process.argv.slice(3)); }
     catch (error) { process.stderr.write(error.message+'\n'); process.exitCode=2; }

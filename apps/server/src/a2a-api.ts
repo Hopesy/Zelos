@@ -24,8 +24,9 @@ export class A2AController {
     const who=await this.auth.authenticate(req.headers.authorization),parsed=managedConfigurationRequest.safeParse(body);
     if(!parsed.success)throw new BadRequestException('模型配置字段无效');
     const manager=new ManagedModelConfigurations(this.models,this.config),value=parsed.data;
+    if(action==='identity')return {accountId:who.owner_id};
     if(action==='inspect')return manager.inspect(who.owner_id,value.profile);
-    if(action==='capabilities')return manager.capabilities(who.owner_id,value.model);
+    if(action==='capabilities')return manager.capabilities(who.owner_id,value.model,value.profile?await manager.base(who.owner_id,value.profile):undefined,value.protocol,value.connectionMode);
     if(action==='publish')return manager.publish(who.owner_id,value);
     if(action==='default')return manager.actualDefault(who.owner_id);
     if(action==='test')return manager.test(who.owner_id,value);

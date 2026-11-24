@@ -10,6 +10,7 @@ export const help = `Zelos CLI — 在本机项目中运行 Agent
       zelos init
       zelos configure --provider <协议> --base-url <地址> --model <模型> --api-key-stdin
       zelos configure --sync
+      zelos configuration --model <模型> [--provider <协议>]
       zelos configure --server <服务地址> | --show
       zelos login --email <邮箱> --password-stdin
       zelos storage inspect | status | prepare | migrate | backup | gc [--home <目录>] [--dry-run]

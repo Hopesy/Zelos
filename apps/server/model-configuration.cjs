@@ -38,8 +38,10 @@ function key(home, create = false) {
   if (value.length !== 32) throw Error('本机模型凭证密钥无效，请恢复 models.json 与 runtime/models.key 的同一份备份');
   return value;
 }
-function read(home, { secret } = {}) {
-  const record = runtimeHome.json(initialize(home), null);
+function read(home, { secret, create = true } = {}) {
+  const file=join(home,'models.json');
+  if(!create&&!fs.existsSync(file))return undefined;
+  const record = runtimeHome.json(create?initialize(home):file, null);
   if (record?.version === 2) {
     if (!Array.isArray(record.providers)) throw Error('models.json providers 格式无效');
     const provider = record.providers.find(item => item.id === record.defaultProvider);

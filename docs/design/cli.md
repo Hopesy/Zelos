@@ -185,7 +185,7 @@ child.stdin.end(taskPrompt, 'utf8');
 
 XDTerminal / XDTrace 已接入 Zelos CLI，并沿用各自业务 Skill、任务目录、识别与成果核验流程。接入和部署状态见 2026-10-23 接入记录（原引用 `cli-integrations-2026-10-23.md`，接入时来源缺失）。真实图纸的识别准确率和 Recad 完整交付按实际图纸运行记录验收。
 
-模型 profile 可用 `apiKeyFile` 代替 `apiKeyEnv`，二者选一。凭证文件采用 UTF-8，内容为密钥本身；相对路径从配置文件所在目录解析，适合后台服务启动。配置文件和凭证保存在仓库外，并限制为运行账户可读。`zelos --version` 可用于客户端安装探测。
+模型profile的认证来源在`apiKeyEnv`、`apiKeyFile`和`credentials: "native"`中选择一项。native沿已有加密模型仓储读取认证，执行前核对原连接协议和地址，保留profile模型参数与会话绑定；同连接凭据轮换继续沿原引用读取。凭证文件采用UTF-8，内容为密钥本身；相对路径从配置文件所在目录解析，适合后台服务启动。配置文件和凭证保存在仓库外，并限制为运行账户可读。`zelos --version`用于安装探测。
 ## 统一存储与历史迁移
 
 本机数据库由一个共享存储进程管理，SQLite 各会话使用独立表前缀保留原有调度与权限语义。需要同时隔离模型、用户资源和会话时设置 `ZELOS_HOME`。

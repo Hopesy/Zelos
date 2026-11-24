@@ -1,5 +1,21 @@
 # 桌面、Pi 与插件演进记录
 
+<a id="agent-panel-fixes-20261124"></a>
+## 2026-11-24 调用方配置七项修复验收
+
+云端表单发布先完整校验，再以单次事务写入默认及所有用途的固定profile；内容身份包含凭据，旧任务版本保持。新增稳定账号identity和各用途basePurposeProfiles，模型能力与执行复用ModelsService/Pi规则。本机CLI提供只读configuration能力/原生摘要查询，复用共享models及.env解析。调用方同时修复自动保存、账号作用域、旧文件依赖和原生认证来源。
+
+13项配置/能力/profile/CLI专项及最终管理发布复测通过；调用方真实三CLI、Web/Ego、旧任务恢复及包验证通过。镜像`zelos-app:agent-panel-fixes-20261124`，ID `3ff1d3e035d7fed385635c2d7ac29db897ee08c68ce926cf92459c6b63cffab2`，9个运行模块一致，健康healthy。实际deepseek-flash high/low为2.117/1.068秒，回执档位一致，账号默认low与全部profile内容保持。备份目录`backups/20261124-agent-panel-fixes`，数据库/应用卷归档成功且可读。完整证据见`.Zelos-temp/agent-panel-fixes-20261124/`和[XDTerminal验收报告](../../../XDTerminal/.xdterminal-temp/agent-panel-fixes-20261124/验收报告.md)。
+
+<a id="agent-panel-20261124"></a>
+## 2026-11-24 调用方通用模型配置管理
+
+为XDTerminal通用编辑与原生/自定义开关增加账号范围配置接口，复用ModelsService、Pi原生能力和profile加密存储。调用方提交默认及用途差异，服务直接转换并固定profile；相同内容复用引用，账号默认选择保持。关闭时捕获账号实际模型，测试返回模型、档位和耗时。CLI增加`credentials: native`，在同协议/地址下复用已有加密凭据，并保留配置快照和凭据轮换。
+
+最终镜像`zelos-app:agent-panel-final-20261124`，镜像ID`052b9725778084252eec2b313b6e3e2e4780ecd9c450fd8ea9b9c5c81df0e040`。数据库及应用卷备份位于本机服务目录`backups/20261124-agent-panel-final`，四份部署模块与当前构建一致，健康状态healthy。13项管理/能力/profile/CLI专项通过，调用方真实CLI固定协议验证原生凭据轮换；最终实际high/low请求4.589/3.017秒，账号默认low保持。Pi边界/版本核验随构建通过。本轮复用Pi运行器，图纸内容算法沿调用方原任务维护。
+
+调用方已迁移四入口，原配置与远端绑定保持，界面开关、用途、密钥、冲突和窄屏实际操作通过。证据在`.Zelos-temp/agent-panel-20261124/`及[XDTerminal验收报告](../../../XDTerminal/.xdterminal-temp/agent-panel-20261124/验收报告.md)。
+
 <a id="native-thinking-20261124"></a>
 ## 2026-11-24 思考档位选择与生效一致性
 
