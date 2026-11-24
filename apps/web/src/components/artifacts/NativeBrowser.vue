@@ -50,10 +50,12 @@ onBeforeUnmount(()=>{alive=false;clearTimeout(timer);observer?.disconnect();unsu
   </section>
 </template>
 <style scoped>
-.native-browser{height:100%;display:flex;flex-direction:column;min-height:0;background:var(--background,#fff)}
-.browser-address,.browser-control{display:flex;align-items:center;gap:6px;padding:8px;border-bottom:1px solid var(--border,#ddd)}
-.browser-address input{min-width:0;flex:1;border:1px solid var(--border,#ddd);border-radius:5px;padding:5px;background:transparent}
-button{padding:4px 7px;border-radius:4px}button:hover{background:#8882}button:disabled{opacity:.4}
-.browser-control{font-size:12px;justify-content:space-between}.browser-viewport{flex:1;min-height:100px;overflow:hidden}.browser-viewport p{padding:18px;color:#777}
-.browser-error{padding:8px;font-size:12px;color:#b45309}details{padding:6px 10px;font-size:12px;max-height:120px;overflow:auto}
+.native-browser{height:100%;display:flex;flex-direction:column;min-height:0;background:var(--wb-canvas);color:var(--wb-text)}
+.browser-address,.browser-control{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--wb-line)}
+.browser-address{background:var(--wb-sidebar)}
+.browser-address input{min-width:0;flex:1;height:28px;border:1px solid var(--wb-line);border-radius:7px;padding:0 10px;background:var(--wb-surface);color:var(--wb-text);font:12px var(--z-mono);outline:none}
+.browser-address input:focus-visible{border-color:var(--z-focus-line);box-shadow:0 0 0 2px var(--z-focus-ring)}
+button{height:28px;padding:0 9px;border-radius:6px;font-size:12px;color:var(--wb-secondary);transition:background-color 120ms ease,color 120ms ease}button:hover:not(:disabled){background:var(--wb-hover);color:var(--wb-text)}button:disabled{opacity:.4}
+.browser-control{font-size:12px;justify-content:space-between;color:var(--wb-secondary)}.browser-control button{border:1px solid var(--z-border-strong);background:var(--wb-surface);color:var(--wb-text);font-weight:500}.browser-viewport{flex:1;min-height:100px;overflow:hidden}.browser-viewport p{padding:24px 18px;font-size:12.5px;color:var(--wb-tertiary);text-align:center}
+.browser-error{padding:8px 12px;font-size:12px;color:var(--z-caution);background:var(--z-caution-soft);border-bottom:1px solid var(--wb-line)}details{padding:6px 12px;font-size:12px;max-height:120px;overflow:auto;border-bottom:1px solid var(--wb-line)}
 </style>

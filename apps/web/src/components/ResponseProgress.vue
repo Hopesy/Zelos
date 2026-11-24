@@ -28,7 +28,7 @@ const totalLabel = computed(() => !props.timing ? '执行过程' : ticking.value
 .response-progress { display: inline-flex; align-items: center; gap: 8px; color: var(--wb-tertiary); font-size: 12px; line-height: 24px; }
 .progress-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .total-time { color:var(--wb-secondary); gap:6px; }
-.progress-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--wb-brand); animation: progress-breathe 1.8s ease-in-out infinite; }
+.progress-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--wb-primary); animation: progress-breathe 1.8s ease-in-out infinite; }
 
 @keyframes progress-breathe { 50% { opacity: .35; transform: scale(.75); } }
 

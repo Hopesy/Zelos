@@ -43,7 +43,7 @@ button.reasoning-heading:focus-visible { outline:2px solid var(--wb-tertiary); o
 .reasoning-chevron { opacity:0; transition:opacity 160ms ease,transform 180ms ease; }
 .reasoning-heading:hover .reasoning-chevron,.reasoning-heading:focus-visible .reasoning-chevron { opacity:.65; }
 .reasoning-chevron.rotated { transform:rotate(90deg); }
-.reasoning-content { margin-top:5px; padding:0 0 2px; }
+.reasoning-content { margin:6px 0 10px 6px; padding:2px 0 2px 13px; border-left:1.5px solid var(--z-border-strong); color:var(--wb-secondary); }
 .reasoning-content :deep(.markdown-body) { font-size:12px; }
 .reasoning-content :deep(.markdown-body > :first-child) { margin-top:0; }
 .reasoning-content :deep(.markdown-body > :last-child) { margin-bottom:0; }

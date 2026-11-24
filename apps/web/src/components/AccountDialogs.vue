@@ -204,3 +204,37 @@ function settings(section: string) {
     </template>
   </Modal>
 </template>
+<style>
+.wb-modal.account-login-dialog .account-login-content > * {
+  animation-duration: 210ms;
+}
+.wb-modal.account-login-dialog .account-login-fields {
+  animation-delay: 25ms;
+}
+.wb-modal.account-login-dialog .account-login-actions {
+  animation-delay: 50ms;
+}
+.wb-modal.account-login-dialog .account-login-note {
+  animation-delay: 75ms;
+}
+.wb-modal.account-login-dialog .account-login-logo-tile {
+  background: var(--wb-surface);
+  border-color: var(--z-border-strong);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.dark .wb-modal.account-login-dialog .account-login-logo-tile {
+  background: var(--wb-panel);
+  border-color: var(--z-border-strong);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.wb-modal.account-login-dialog .account-login-fields input {
+  background: var(--wb-surface);
+  border-color: var(--z-border-strong);
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.wb-modal.account-login-dialog .account-login-fields input:focus-visible {
+  background: var(--wb-canvas);
+  border-color: var(--z-focus-line);
+  box-shadow: 0 0 0 3px var(--z-focus-ring);
+}
+</style>

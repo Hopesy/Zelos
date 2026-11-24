@@ -62,17 +62,17 @@ const label = (option: string) => kind(option) === 'deny' ? '拒绝' : kind(opti
   </div>
 </template>
 <style scoped>
-.permission-card{overflow:hidden;border:1px solid var(--wb-line);border-radius:12px;background:var(--wb-canvas);color:var(--wb-text);box-shadow:0 2px 7px #00000004;font-size:13px}
-header{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid var(--wb-line)}
-.permission-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:var(--wb-hover);color:var(--wb-secondary)}
+.permission-card{overflow:hidden;border:1px solid var(--z-border-strong);border-radius:13px;background:var(--wb-surface);color:var(--wb-text);box-shadow:0 4px 16px -4px rgba(15,17,21,0.06);font-size:13px}
+header{display:flex;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid var(--wb-line)}
+.permission-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;background:var(--z-caution-soft);color:var(--z-caution)}
 .permission-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}.permission-heading strong{font-size:13px;font-weight:600}.permission-heading>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px/1.5 var(--z-mono);color:var(--wb-tertiary)}
-.permission-status{flex:none;font-size:11px;color:var(--wb-secondary);padding:3px 7px;border-radius:5px;background:var(--wb-hover)}
+.permission-status{flex:none;font-size:11px;font-weight:500;color:var(--z-caution);padding:2px 7px;border-radius:5px;background:var(--z-caution-soft)}
 .permission-body{padding:12px 15px}.permission-title{margin:0;line-height:1.65;overflow-wrap:anywhere}.permission-context{margin:6px 0 0;color:var(--wb-secondary);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 pre{font:12px/1.65 var(--z-mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;margin:9px 0 0;padding:10px 12px;border:1px solid var(--wb-line);border-radius:7px;background:var(--wb-panel)}
 .permission-details{margin-top:9px}.permission-details summary{cursor:pointer;color:var(--wb-secondary);font-size:12px;width:fit-content}.permission-details summary:focus-visible{outline:2px solid var(--wb-brand);outline-offset:3px}
 footer{padding:11px 15px 13px;border-top:1px solid var(--wb-line);background:var(--wb-panel)}.permission-scope,.permission-expiry{margin:0;color:var(--wb-tertiary);font-size:11px;line-height:1.6}.permission-expiry{margin-top:4px}
-.permission-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.permission-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 12px;border:1px solid var(--wb-line);border-radius:7px;background:var(--wb-canvas);font-size:12px;font-weight:500;transition:background .15s}
-.permission-actions .once{background:var(--wb-text);border-color:var(--wb-text);color:var(--wb-canvas)}.permission-actions .deny{margin-left:auto;color:var(--wb-secondary);background:transparent}.permission-actions button:hover:not(:disabled){filter:brightness(.94)}.permission-actions button:focus-visible{outline:2px solid var(--wb-brand);outline-offset:3px}.permission-actions button:disabled{opacity:.55;cursor:default}
+.permission-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.permission-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:31px;padding:5px 12px;border:1px solid var(--z-border-strong);border-radius:7px;background:var(--wb-surface);font-size:12px;font-weight:500;transition:background .15s,opacity .15s}
+.permission-actions .once{background:var(--wb-primary);border-color:var(--wb-primary);color:var(--wb-on-primary)}.permission-actions .deny{margin-left:auto;border-color:transparent;color:var(--wb-secondary);background:transparent}.permission-actions button:hover:not(:disabled){opacity:.9}.permission-actions .deny:hover:not(:disabled){background:var(--wb-hover);color:var(--wb-text);opacity:1}.permission-actions button:focus-visible{outline:2px solid var(--z-focus-line);outline-offset:2px}.permission-actions button:disabled{opacity:.55;cursor:default}
 .permission-error{margin:9px 0 0;color:var(--z-danger);font-size:12px;overflow-wrap:anywhere}.spinning{animation:permission-spin 1s linear infinite}@keyframes permission-spin{to{transform:rotate(360deg)}}
 @media(max-width:420px){header,.permission-body,footer{padding-left:12px;padding-right:12px}.permission-actions button{flex:1;padding:6px 8px}.permission-actions .deny{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.spinning{animation:none}.permission-actions button{transition:none}}
