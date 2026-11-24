@@ -215,10 +215,10 @@ watch(
         aria-label="刷新"
         @click="zelos.refresh()"
         ><Icon name="RefreshCw" /></Button
-      ><Button variant="outline" @click="batch = !batch">{{
+      ><template v-if="schedules.length || query || tab === 'history'"><Button variant="outline" @click="batch = !batch">{{
         batch ? "完成管理" : "批量管理"
       }}</Button
-      ><Button @click="open()"><Icon name="Plus" />添加定时任务</Button>
+      ><Button @click="open()"><Icon name="Plus" />添加定时任务</Button></template>
     </header>
     <div v-if="tab === 'history'" class="schedule-history">
       <button

@@ -1,40 +1,46 @@
 {
   "meta": {
     "product": "Zelos",
-    "version": "2",
-    "date": "2026-09-27",
-    "reference": "User-supplied sinos geometry and PingFangSC fonts"
+    "version": "3",
+    "date": "2026-11-24",
+    "reference": "Monochrome high-contrast Linear craft with warm-amber permission accent"
   },
   "font": {
-    "family": "Zelos PingFang",
+    "family": "Inter, PingFang SC, Microsoft YaHei UI",
     "weights": [400, 500, 600],
-    "chatSize": "15px",
-    "chatLineHeight": 1.9,
+    "chatSize": "14px",
+    "chatLineHeight": 1.75,
     "toolSize": "12px"
   },
   "light": {
-    "text": "#242424",
-    "secondary": "#656565",
-    "tertiary": "#858585",
+    "text": "#141517",
+    "secondary": "#585c65",
+    "tertiary": "#848994",
     "canvas": "#ffffff",
-    "panel": "#f7f7f6",
-    "line": "#e9e9e7",
-    "primary": "#202020",
-    "success": "#587461",
-    "danger": "#a45b5b"
+    "surface": "#ffffff",
+    "panel": "#f3f4f6",
+    "sidebar": "#f6f7f8",
+    "line": "rgba(15, 17, 21, 0.08)",
+    "primary": "#141517",
+    "caution": "#d95f2b",
+    "success": "#2a7a53",
+    "danger": "#c94a4f"
   },
   "dark": {
-    "text": "#e5e5e2",
-    "secondary": "#b0b0ad",
-    "tertiary": "#83837f",
-    "canvas": "#191919",
-    "panel": "#222221",
-    "line": "#30302e",
-    "primary": "#ededeb",
-    "success": "#9aaf9f",
-    "danger": "#ce9696"
+    "text": "#f0f1f4",
+    "secondary": "#a0a5b1",
+    "tertiary": "#707582",
+    "canvas": "#16171a",
+    "surface": "#1d1f24",
+    "panel": "#22242a",
+    "sidebar": "#121316",
+    "line": "rgba(255, 255, 255, 0.08)",
+    "primary": "#f2f3f5",
+    "caution": "#f07a47",
+    "success": "#5eba8a",
+    "danger": "#e0767a"
   },
-  "radius": { "activity": "14px", "composer": "18px", "toolIcon": "7px" },
+  "radius": { "composerTray": "21px", "composer": "18px", "settings": "16px", "card": "13px", "control": "7px" },
   "layout": {
     "conversationMaxWidth": "760px",
     "desktopGutter": "36px",

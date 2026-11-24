@@ -12,9 +12,9 @@ const progress = computed(() => Math.min(100, Math.max(0, props.percent ?? 0)));
 <style scoped>
 .usage-ring { display: block; flex: none; color: var(--wb-secondary); }
 circle { fill: none; stroke-width: 3.5; }
-.ring-track { stroke: var(--wb-line); }
+.ring-track { stroke: var(--z-border-strong); }
 .ring-value { stroke: currentColor; stroke-linecap: round; transition: stroke-dasharray 260ms ease, stroke 260ms ease; }
-.warning { color: #ad7c25; }.full { color: var(--destructive); }
+.warning { color: var(--z-caution); }.full { color: var(--z-danger); }
 .busy { animation: ring-spin 1.6s linear infinite; }
 @keyframes ring-spin { to { transform: rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .busy { animation: none; }.ring-value { transition: none; } }

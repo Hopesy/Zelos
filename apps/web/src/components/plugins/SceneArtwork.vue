@@ -183,12 +183,17 @@ defineProps<{ scene: string }>();
 .scene-artwork {
   display: block;
   --art-ink: color-mix(in srgb, var(--scene-accent) 82%, var(--wb-text));
-  --art-rule: color-mix(in srgb, var(--scene-accent) 20%, var(--wb-line));
+  --art-rule: color-mix(in srgb, var(--scene-accent) 18%, var(--wb-line));
   height: 128px;
   width: 100%;
   overflow: hidden;
-  background: color-mix(in srgb, var(--scene-accent) 7%, var(--wb-panel));
+  background: var(--wb-panel);
   border-bottom: 1px solid var(--wb-line);
+}
+:global(.dark) .scene-artwork {
+  --scene-accent: #b4bac7;
+  --art-ink: #d4d8e2;
+  --art-rule: rgba(255, 255, 255, 0.12);
 }
 .scene-artwork-svg {
   display: block;

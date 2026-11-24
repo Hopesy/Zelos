@@ -31,5 +31,5 @@ input { display:block; appearance:none; width:calc(100% - 12px); height:4px; mar
 input::-webkit-slider-thumb { appearance:none; width:13px; height:13px; border:2px solid var(--wb-text); border-radius:50%; background:var(--wb-surface); box-shadow:0 1px 3px #0002; }
 input::-moz-range-thumb { width:9px; height:9px; border:2px solid var(--wb-text); border-radius:50%; background:var(--wb-surface); }
 input:focus-visible { outline:2px solid var(--wb-text); outline-offset:7px; }input:disabled { cursor:wait; }.disabled { opacity:.6; }
-.thinking-ticks { display:flex; justify-content:space-between; gap:2px; color:var(--wb-tertiary); font-size:9px; line-height:16px; }.thinking-ticks .selected { color:var(--wb-text); font-weight:600; }
+.thinking-ticks { display:flex; justify-content:space-between; gap:2px; color:var(--wb-tertiary); font-size:11px; line-height:18px; font-variant-numeric:tabular-nums; }.thinking-ticks button { padding:1px 3px; border-radius:4px; transition:color .12s ease,background-color .12s ease; }.thinking-ticks button:hover:not(:disabled) { color:var(--wb-secondary); }.thinking-ticks .selected { color:var(--wb-text); font-weight:600; }
 </style>

@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .schedule-weekdays input {
-  accent-color: var(--wb-accent, #00b798);
+  accent-color: var(--wb-primary);
 }
 .schedule-preview {
   margin: 12px 0;

@@ -23,8 +23,8 @@
 .tool-detail { padding:6px 0 10px; color:var(--tool-code-text); }
 .tool-command { display:flex; align-items:flex-start; gap:8px; margin:0 0 12px; padding:10px 12px; border:1px solid var(--tool-border); border-radius:6px; background:var(--tool-code-bg); color:var(--tool-code-text); }
 .tool-command code { flex:1; white-space:pre-wrap; overflow-wrap:anywhere; min-width:0; font:12px/1.7 var(--z-mono); }.tool-command button { padding:3px; flex-shrink:0; color:var(--tool-muted); }
-.tool-result-panel { min-width:0; overflow:hidden; background:var(--tool-code-bg); border-radius:4px; }
-.tool-view-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; padding:7px 12px 2px; font-size:10px; color:var(--tool-muted); }
+.tool-result-panel { min-width:0; overflow:hidden; background:var(--tool-code-bg); border:1px solid var(--tool-border); border-radius:8px; }
+.tool-view-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; padding:7px 12px 4px; font-size:10.5px; color:var(--tool-muted); border-bottom:1px solid var(--tool-border); }
 .tool-view-actions button { display:inline-flex; align-items:center; gap:4px; padding:2px 0; border:0; border-radius:2px; color:var(--tool-muted); font-size:10px; line-height:18px; white-space:nowrap; }
 .tool-view-actions button[aria-pressed=true] { color:var(--tool-code-text); }
 .tool-view-actions button:hover { color:var(--tool-code-text); }.tool-view-actions button:focus-visible { outline:2px solid var(--tool-summary); outline-offset:2px; }

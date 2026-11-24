@@ -105,9 +105,7 @@ onBeforeUnmount(() => { if (measureFrame !== undefined) cancelAnimationFrame(mea
       ><span>选择任务模板，或直接描述你的需求</span>
       <SceneFavoriteButton :scene="selected" :disabled="disabled" class="selected-favorite" />
     </div>
-    <div v-else class="scene-favorites-filter">
-      <button type="button" :aria-pressed="onlyFavorites" :disabled="disabled" @click="onlyFavorites = !onlyFavorites"><Icon name="Star" :size="13" />我的收藏</button>
-    </div>
+    <div class="scene-suggestions-bar">
     <div
       class="scene-scroll"
       :class="{
@@ -178,6 +176,10 @@ onBeforeUnmount(() => { if (measureFrame !== undefined) cancelAnimationFrame(mea
         <Icon name="ChevronRight" :size="16" />
       </button>
     </div>
+    <div v-if="!selected" class="scene-favorites-filter">
+      <button type="button" :aria-pressed="onlyFavorites" :disabled="disabled" @click="onlyFavorites = !onlyFavorites"><Icon name="Star" :size="13" />我的收藏</button>
+    </div>
+    </div>
   </div>
 </template>
 <style scoped>
@@ -185,9 +187,15 @@ onBeforeUnmount(() => { if (measureFrame !== undefined) cancelAnimationFrame(mea
   min-width: 0;
   margin-bottom: 12px;
 }
+.scene-suggestions-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 .scene-suggestions-heading .selected-favorite { margin-left: auto; }
-.scene-favorites-filter { display: flex; justify-content: flex-end; margin-bottom: 5px; }
-.scene-favorites-filter button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 6px; color: var(--wb-tertiary); font-size: 11px; }
+.scene-favorites-filter { flex-shrink: 0; margin-left: auto; }
+.scene-favorites-filter button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 999px; color: var(--wb-tertiary); font-size: 11.5px; }
 .scene-favorites-filter button[aria-pressed="true"], .scene-favorites-filter button:hover { color: var(--wb-text); background: var(--wb-panel); }
 .favorite-indicator { fill: currentColor; color: var(--wb-primary); }
 .scene-favorites-empty { font-size: 12px; color: var(--wb-tertiary); padding: 8px 2px; }
@@ -208,6 +216,7 @@ onBeforeUnmount(() => { if (measureFrame !== undefined) cancelAnimationFrame(mea
 }
 .scene-scroll {
   position: relative;
+  flex: 1;
   min-width: 0;
 }
 .scene-scroll-track {

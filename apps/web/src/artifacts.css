@@ -1,9 +1,9 @@
 /* Artifact surfaces share the application theme and action colors. */
 :root {
   --artifact-motion: 200ms;
-  --artifact-ease: cubic-bezier(0, 0, 0.2, 1);
-  --artifact-tab-height: 32px;
-  --artifact-card-radius: 16px;
+  --artifact-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --artifact-tab-height: 30px;
+  --artifact-card-radius: 12px;
 }
 .conversation-workbench {
   display: flex;
@@ -122,7 +122,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  background: var(--background, #fff);
+  background: var(--wb-canvas);
   color: var(--wb-text);
   overflow: hidden;
   border-left: 0 solid var(--wb-line);
@@ -153,7 +153,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 56px;
+  height: 48px;
   min-width: 0;
   padding: 0 12px;
   border-bottom: 1px solid var(--wb-line);
@@ -205,7 +205,9 @@
 }
 .artifact-tab.selected {
   color: var(--wb-text);
-  background: var(--wb-hover, #f4f4f4);
+  font-weight: 500;
+  border-color: var(--wb-line);
+  background: var(--wb-panel);
 }
 .artifact-tab > button:first-child {
   display: flex;

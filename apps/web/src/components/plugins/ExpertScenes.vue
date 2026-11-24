@@ -19,7 +19,7 @@ const scenes = computed<WorkScene[]>(() => browseTaskScenes(catalog.value, zelos
   onlyFavorites: onlyFavorites.value,
 }).map(s => ({
   id: s.id, name: s.name, icon: s.icon,
-  color: ({office:'#4a8a78',code:'#497cab',design:'#9a70a4'})[s.mode],
+  color: ({office:'#3b3f47',code:'#1f2126',design:'#525762'})[s.mode],
   description: s.guidance,
   deliverables: s.templates.slice(0,3).map(t => t.title),
   artwork: ({drawings:'drawings',data:'analysis',finance:'analysis',research:'research',slides:'presentation'} as Record<string,string>)[s.id]
@@ -98,9 +98,10 @@ function open(scene: WorkScene) {
 </template>
 
 <style scoped>
-.scene-list-filter { display: flex; gap: 6px; margin: 0 0 18px; }
-.scene-list-filter button { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 7px 11px; font-size: 12px; color: var(--wb-secondary); }
-.scene-list-filter button[aria-pressed="true"] { background: var(--wb-panel); color: var(--wb-text); }
+.scene-list-filter { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--wb-panel); border: 1px solid var(--wb-line); margin: 0 0 18px; }
+.scene-list-filter button { display: inline-flex; align-items: center; gap: 6px; height: 28px; border-radius: 6.5px; padding: 0 11px; font-size: 12.5px; color: var(--wb-secondary); transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease; }
+.scene-list-filter button[aria-pressed="true"] { background: var(--wb-surface); color: var(--wb-text); font-weight: 500; box-shadow: 0 1px 2.5px rgba(15, 17, 21, 0.06), 0 0 0 0.5px var(--wb-line); }
+:global(.dark) .scene-list-filter button[aria-pressed="true"] { background: #282b32; }
 .scene-list-filter button:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: 2px; }
 .scene-list-filter span { font-variant-numeric: tabular-nums; color: var(--wb-tertiary); }
 .scene-card-container { position: relative; min-width: 0; }

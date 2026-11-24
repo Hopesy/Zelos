@@ -67,7 +67,8 @@ async function copyId() {
             title="个人主页"
             @click="settings('profile')"
           >
-            {{ zelos.settings.nickname }}
+            <b>{{ zelos.settings.nickname }}</b>
+            <small v-if="zelos.user?.email">{{ zelos.user.email }}</small>
           </button>
           <button
             class="account-copy"

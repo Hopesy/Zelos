@@ -736,7 +736,7 @@ async function changePage(delta: number) {
 }
 .usage-cache-rate b {
   font-weight: 600;
-  color: #249982;
+  color: var(--wb-text);
 }
 .usage-rate-track {
   flex: 1;
@@ -749,7 +749,7 @@ async function changePage(delta: number) {
 .usage-rate-track i {
   display: block;
   height: 100%;
-  background: #24a28a;
+  background: var(--wb-primary);
   border-radius: 3px;
 }
 .usage-cache-rate small,
@@ -1175,7 +1175,7 @@ async function changePage(delta: number) {
   border: 1px solid var(--wb-line);
   border-radius: 9px;
   margin-bottom: 14px;
-  color: var(--wb-danger, #c33);
+  color: var(--z-danger);
   font-size: 12px;
 }
 .usage-error button {

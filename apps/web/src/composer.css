@@ -1,27 +1,37 @@
 /* Composer controls measured against the WorkBuddy window; Zelos colors and icons. */
 .composer .composer-footer {
-  height: 36px;
+  height: 34px;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 12px;
-  color: var(--wb-tertiary);
+  padding: 2px 10px;
+  color: var(--wb-secondary);
 }
 .composer .composer-footer .composer-footer-control {
   display: inline-flex;
   align-items: center;
-  height: 32px;
+  height: 28px;
   min-width: 0;
   max-width: 224px;
-  gap: 4px;
+  gap: 5px;
   padding: 0 8px;
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: 7px;
+  font-size: 12.5px;
   line-height: 20px;
-  font-weight: 400;
+  font-weight: 450;
+  color: var(--wb-secondary);
   transition:
     color 140ms ease,
     background-color 140ms ease;
+}
+.composer .composer-footer .composer-footer-control.is-full-access {
+  color: var(--z-caution);
+  font-weight: 500;
+}
+.composer .composer-footer .composer-footer-control.is-full-access:hover,
+.composer .composer-footer .composer-footer-control.is-full-access[data-state="open"] {
+  background: var(--z-caution-soft);
+  color: var(--z-caution);
 }
 .composer-footer-control > span {
   overflow: hidden;
@@ -55,16 +65,14 @@
 .composer-popover {
   z-index: 70;
   gap: 0;
-  padding: 8px;
-  border: 1px solid var(--wb-line);
-  border-radius: 16px;
+  padding: 6px;
+  border: 1px solid var(--z-border-strong);
+  border-radius: 12px;
   background: var(--wb-surface);
   color: var(--wb-text);
   font-family: var(--wb-font);
   font-size: 13px;
-  box-shadow:
-    0 6px 20px #0000000b,
-    0 2px 6px #00000008;
+  box-shadow: var(--wb-shadow), var(--z-surface-highlight);
   --tw-ring-shadow: 0 0 transparent;
   transform-origin: var(--reka-popover-content-transform-origin);
 }

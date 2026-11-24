@@ -36,14 +36,15 @@
 }
 .account-trigger {
   width: 100%;
-  height: 44px;
+  height: 40px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   text-align: left;
+  transition: background-color 130ms ease;
 }
 .account-trigger:hover,
 .account-trigger[data-state="open"] {
-  background: var(--wb-selected);
+  background: var(--wb-hover);
 }
 .account-trigger > span:last-child {
   overflow: hidden;
@@ -69,19 +70,36 @@
   padding: 8px;
 }
 .account-menu .account-menu-identity {
-  height: 40px;
+  min-height: 44px;
+  height: auto;
   display: flex;
-  gap: 0;
+  gap: 6px;
   align-items: center;
-  padding: 0 8px;
+  justify-content: space-between;
+  padding: 2px 8px;
 }
 .account-menu .account-name {
   min-width: 0;
-  width: auto;
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  text-align: left;
   padding: 4px 0;
+  overflow: hidden;
+}
+.account-menu .account-name b {
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-menu .account-name small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--wb-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .account-menu .account-copy {
   min-height: 28px;
@@ -93,13 +111,15 @@
 .account-menu-separator {
   height: 1px;
   background: var(--wb-line);
-  margin: 8px 0;
+  margin: 5px 0;
 }
 .account-menu .account-menu-item {
-  min-height: 40px;
-  height: 40px;
-  padding: 0 8px;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 7px;
   gap: 8px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .account-menu-hint {
@@ -123,19 +143,19 @@
   background: rgba(6, 9, 12, .58) !important;
 }
 .wb-modal.account-login-dialog {
-  --login-glow-sage: #b9dfd2;
-  --login-glow-warm: #f3ddbb;
-  --login-orbit: #45645c;
+  --login-glow-sage: #d5d8e0;
+  --login-glow-warm: #e4e6ec;
+  --login-orbit: #585c65;
   width: 440px;
   max-width: calc(100vw - 32px);
   top: calc((100% + var(--login-caption-space, 0px)) / 2);
   max-height: calc(100dvh - var(--login-caption-space, 0px) - 32px);
   padding: 36px;
   gap: 0;
-  border-radius: 22px;
+  border-radius: 20px;
   background: var(--wb-canvas);
-  border-color: color-mix(in srgb, var(--wb-canvas) 65%, var(--wb-line));
-  box-shadow: 0 32px 100px #17282124, 0 8px 28px #00000012, inset 0 1px 0 #ffffffc0;
+  border-color: var(--z-border-strong);
+  box-shadow: var(--wb-shadow), var(--z-surface-highlight);
   isolation: isolate;
   overflow-x: hidden;
   overflow-y: auto;
@@ -143,11 +163,11 @@
   scroll-padding-block: 24px;
 }
 .dark .account-login-dialog {
-  --login-glow-sage: #31584e;
-  --login-glow-warm: #695438;
-  --login-orbit: #a0c2b6;
-  border-color: var(--wb-line);
-  box-shadow: 0 32px 100px #00000066, 0 8px 28px #00000033, inset 0 1px 0 #ffffff0a;
+  --login-glow-sage: #2b2e36;
+  --login-glow-warm: #343842;
+  --login-orbit: #9ea4b2;
+  border-color: var(--z-border-strong);
+  box-shadow: var(--wb-shadow), var(--z-surface-highlight);
 }
 .account-login-atmosphere {
   position: absolute;

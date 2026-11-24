@@ -1,6 +1,6 @@
 /* Functional states share the existing Zelos surface, spacing and type tokens. */
 .form-error {
-  color: #c74343;
+  color: var(--z-danger);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -34,10 +34,10 @@
   left: 16px;
   right: 16px;
   padding: 10px 14px;
-  border: 1px solid #f1cda1;
+  border: 1px solid color-mix(in srgb, var(--z-caution) 28%, var(--wb-line));
   border-radius: 9px;
-  background: #fff7e8;
-  color: #8d581c;
+  background: var(--z-caution-soft);
+  color: var(--z-caution);
   font-size: 13px;
 }
 .connection-banner button {
@@ -89,29 +89,30 @@
   color: var(--wb-tertiary);
 }
 .task-status[data-status="completed"] {
-  background: #e8f5ef;
-  color: #238a62;
+  background: var(--z-success-soft);
+  color: var(--z-success);
 }
 .task-status[data-status="running"],
 .task-status[data-status="queued"] {
-  background: #e8f2ff;
-  color: #3577be;
+  background: var(--z-accent-soft);
+  color: var(--wb-text);
 }
 .task-status[data-status="failed"],
 .task-status[data-status="interrupted"] {
-  background: #fff0ef;
-  color: #b84c40;
+  background: var(--z-danger-soft);
+  color: var(--z-danger);
 }
 .inline-error {
-  padding: 14px 16px;
+  padding: 12px 15px;
   margin: 16px 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  color: #a43d34;
-  background: #fff4f1;
+  color: var(--z-danger);
+  background: var(--z-danger-soft);
+  border: 1px solid color-mix(in srgb, var(--z-danger) 24%, var(--wb-line));
   border-radius: 10px;
   overflow-wrap: anywhere;
 }
@@ -540,14 +541,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dark .inline-error,
+.dark .inline-error {
+  background: var(--z-danger-soft);
+  color: var(--z-danger);
+}
 .dark .connection-banner {
-  background: #352725;
-  color: #efb3a0;
+  background: var(--z-caution-soft);
+  color: var(--z-caution);
 }
 .dark .task-status[data-status="completed"] {
-  background: #1e3c33;
-  color: #70ceb1;
+  background: var(--z-success-soft);
+  color: var(--z-success);
 }
 @media (max-width: 900px) {
   .schedule-row > span:nth-of-type(1) {

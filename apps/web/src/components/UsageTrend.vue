@@ -21,9 +21,9 @@ const bucketLabels: Record<string, string> = {
   year: "按年",
 };
 const series = [
-  { key: "input_tokens", label: "输入", color: "#4b83de" },
-  { key: "output_tokens", label: "输出", color: "#24a28a" },
-  { key: "cache_tokens", label: "缓存", color: "#a16bd2" },
+  { key: "input_tokens", label: "输入", color: "var(--wb-primary)" },
+  { key: "output_tokens", label: "输出", color: "var(--z-caution)" },
+  { key: "cache_tokens", label: "缓存", color: "var(--wb-tertiary)" },
 ] as const;
 const hidden = ref<string[]>([]);
 const visible = computed(() =>

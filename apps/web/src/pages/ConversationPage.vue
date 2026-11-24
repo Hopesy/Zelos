@@ -602,7 +602,7 @@ onBeforeUnmount(() => {
       <header class="page-topbar">
         <RouterLink v-if="task?.parent_task_id" :to="`/task/${task.parent_task_id}`" class="icon-button" aria-label="返回父任务" title="返回父任务"><Icon name="ArrowLeft" :size="18" /></RouterLink>
         <Icon v-else :name="assistant ? cloudWorkspace.icon : 'MessageCirclePlus'" /><b>{{ assistant ? cloudWorkspace.name : conversationTitle }}</b
-        ><span v-if="task" class="task-status" :data-status="assistantPaused ? 'cancelled' : task.status">{{
+        ><span v-if="task" class="task-status" :data-status="assistantPaused ? 'cancelled' : assistant && task.status === 'completed' ? 'idle' : task.status">{{
           assistantPaused ? '已暂停' : assistant && task.status === 'completed' ? '等待新消息' : task.status === 'waiting' && task.agent_state?.phase === 'coordinating' ? '等待子任务' : statusLabel(task.status)
         }}</span>
         <div class="flex-1" />

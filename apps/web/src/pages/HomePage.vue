@@ -328,79 +328,82 @@ onBeforeUnmount(() => {
 </template>
 <style scoped>
 .home-page {
-  --home-linen-ink: #576775;
+  --home-linen-ink: #646872;
   isolation: isolate;
 }
 :global(.dark) .home-page {
-  --home-linen-ink: #a8bac8;
+  --home-linen-ink: #9aa0ad;
 }
 .home-atmosphere {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 500px;
+  height: 460px;
   overflow: hidden;
   z-index: 0;
   pointer-events: none;
   user-select: none;
-  mask-image: linear-gradient(#000 25%, transparent 100%);
+  mask-image: linear-gradient(#000 20%, transparent 100%);
 }
 .home-linen-weave {
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--home-linen-ink) 7%, transparent) 3px 4px),
-    repeating-linear-gradient(90deg, transparent 0 4px, color-mix(in srgb, var(--home-linen-ink) 5%, transparent) 4px 5px);
-  mask-image: radial-gradient(ellipse at 50% -15%, #000, transparent 75%);
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--home-linen-ink) 5.5%, transparent) 3px 4px),
+    repeating-linear-gradient(90deg, transparent 0 4px, color-mix(in srgb, var(--home-linen-ink) 4%, transparent) 4px 5px);
+  mask-image: radial-gradient(ellipse at 50% -15%, #000, transparent 72%);
 }
 .home-page > .reward-pill {
   z-index: 2;
   right: 18px;
-  background: color-mix(in srgb, var(--wb-canvas) 82%, transparent);
-  border-color: color-mix(in srgb, var(--wb-line) 75%, transparent);
+  background: color-mix(in srgb, var(--wb-surface) 88%, transparent);
+  border-color: var(--wb-line);
   color: var(--wb-secondary);
-  box-shadow: 0 2px 8px #00000004;
-  transition: background 160ms ease, border-color 160ms ease;
+  box-shadow: 0 1px 4px rgba(15, 17, 21, 0.04);
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
-.home-page > .reward-pill:hover { background: var(--wb-canvas); border-color: var(--z-border-strong); }
+.home-page > .reward-pill :deep(svg) { color: currentColor; }
+.home-page > .reward-pill:hover { background: var(--wb-surface); border-color: var(--z-border-strong); color: var(--wb-text); }
 .home-heading {
   width: 100%;
   text-align: center;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
   animation: home-arrive 520ms cubic-bezier(.22, 1, .36, 1) both;
 }
 .home-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 20px;
-  font-size: 18px;
+  gap: 9px;
+  margin-bottom: 18px;
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: -.4px;
-  color: var(--wb-secondary);
+  letter-spacing: -0.025em;
+  color: var(--wb-text);
 }
 .home-brand-mark {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--wb-line);
-  border-radius: 13px;
-  background: var(--wb-canvas);
-  box-shadow: 0 4px 12px #203c2d08;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--z-border-strong);
+  border-radius: 11px;
+  background: var(--wb-surface);
+  box-shadow:
+    0 3px 10px -2px rgba(15, 17, 21, 0.06),
+    var(--z-surface-highlight);
 }
 .home-main .home-heading h1 {
-  margin: 0 0 10px;
-  font-size: clamp(28px, 3vw, 36px);
-  line-height: 1.4;
+  margin: 0 0 8px;
+  font-size: clamp(27px, 2.8vw, 34px);
+  line-height: 1.35;
   font-weight: 600;
-  letter-spacing: -1px;
+  letter-spacing: -0.03em;
   white-space: normal;
   text-wrap: balance;
 }
 .home-description { min-height: 24px; }
-.home-description p { margin: 0; font-size: 13px; line-height: 24px; color: var(--wb-tertiary); text-wrap: balance; }
+.home-description p { margin: 0; font-size: 13px; line-height: 24px; color: var(--wb-secondary); text-wrap: balance; }
 .home-description-enter-active { transition: opacity 200ms ease, transform 200ms ease; }
 .home-description-leave-active { transition: opacity 100ms ease, transform 100ms ease; }
 .home-description-enter-from { opacity: 0; transform: translateY(5px); }
@@ -411,14 +414,17 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0;
-  width: 348px;
+  width: 344px;
   max-width: 100%;
-  height: 44px;
+  height: 42px;
   padding: 4px;
-  background: color-mix(in srgb, var(--wb-panel) 85%, var(--wb-canvas));
-  box-shadow: inset 0 0 0 1px var(--wb-line), 0 4px 12px #00000004;
+  border-radius: 999px;
+  background: var(--wb-panel);
+  box-shadow:
+    inset 0 0 0 1px var(--wb-line),
+    0 2px 6px rgba(15, 17, 21, 0.03);
 }
-.home-main .scene-track { margin-bottom: 32px; animation: home-arrive 520ms 60ms cubic-bezier(.22, 1, .36, 1) both; }
+.home-main .scene-track { margin-bottom: 28px; animation: home-arrive 520ms 60ms cubic-bezier(.22, 1, .36, 1) both; }
 .scene-indicator {
   position: absolute;
   top: 4px;
@@ -426,10 +432,12 @@ onBeforeUnmount(() => {
   left: 4px;
   width: calc((100% - 8px) / 3);
   border-radius: 999px;
-  background: var(--wb-text);
-  box-shadow: 0 2px 6px #00000020;
+  background: var(--wb-primary);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 6px rgba(15, 17, 21, 0.18);
   transform: translateX(calc(var(--scene-index) * 100%));
-  transition: transform 320ms cubic-bezier(.22, 1, .36, 1), background 160ms ease;
+  transition: transform 300ms cubic-bezier(.22, 1, .36, 1), background 160ms ease;
   pointer-events: none;
 }
 .scene-track > button {
@@ -437,15 +445,17 @@ onBeforeUnmount(() => {
   z-index: 1;
   justify-content: center;
   min-width: 0;
-  height: 36px;
+  height: 34px;
   gap: 6px;
   padding: 0 10px;
+  font-size: 13px;
   font-weight: 500;
-  transition: background 160ms ease, color 180ms ease, transform 160ms ease;
+  color: var(--wb-secondary);
+  transition: background 160ms ease, color 180ms ease, transform 140ms ease;
 }
 .scene-track > button.active {
   background: transparent;
-  color: var(--wb-canvas);
+  color: var(--wb-on-primary);
   font-weight: 500;
 }
 .scene-track > button :deep(svg) {
@@ -453,37 +463,39 @@ onBeforeUnmount(() => {
 }
 @media (hover: hover) {
   .scene-track > button:not(.active):not(:disabled):hover {
-    background: var(--wb-selected);
+    background: var(--wb-hover);
     color: var(--wb-text);
   }
   .scene-track > button:not(:disabled):hover :deep(svg) {
-    transform: translateY(-1px) scale(1.08);
+    transform: translateY(-0.5px) scale(1.05);
   }
   .scene-track > button.active:not(:disabled):hover {
-    background: color-mix(in srgb, var(--wb-canvas) 12%, transparent);
+    background: transparent;
   }
 }
-.scene-track > button:not(:disabled):active { transform: scale(.96); }
+.scene-track > button:not(:disabled):active { transform: scale(.97); }
 .scene-track > button:focus-visible {
   outline: 2px solid var(--z-focus-line);
   outline-offset: 3px;
 }
 .scene-track > button:disabled { cursor: default; opacity: .6; }
-.home-input-area :deep(.scene-suggestions) { margin-bottom: 14px; }
+.home-input-area :deep(.scene-suggestions) { margin-bottom: 12px; }
 .home-input-area :deep(.suggestion-chip) {
-  background: var(--wb-canvas);
-  height: 34px;
+  background: var(--wb-surface);
+  border-color: var(--wb-line);
+  height: 32px;
   font-size: 12px;
   gap: 6px;
-  box-shadow: 0 2px 6px #00000003;
-  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  box-shadow: 0 1px 3px rgba(15, 17, 21, 0.03);
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 @media (hover: hover) {
   .home-input-area :deep(.suggestion-chip:not(:disabled):hover) {
-    transform: translateY(-2px);
+    transform: translateY(-1.5px);
     border-color: var(--z-border-strong);
-    background: var(--wb-panel);
-    box-shadow: 0 4px 10px #00000008;
+    background: var(--wb-surface);
+    color: var(--wb-text);
+    box-shadow: 0 4px 10px -2px rgba(15, 17, 21, 0.07);
   }
 }
 @keyframes home-arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
