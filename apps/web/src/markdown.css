@@ -1,6 +1,6 @@
 .markdown-body {
   font-size: inherit;
-  line-height: 1.9;
+  line-height: 1.8;
   overflow-wrap: anywhere;
   color: var(--wb-text);
 }
@@ -89,22 +89,22 @@
   color: var(--wb-secondary);
 }
 .markdown-body .code-block {
-  margin: 18px 0 22px;
+  margin: 16px 0 20px;
   border: 1px solid var(--wb-line);
-  border-radius: 11px;
+  border-radius: 10px;
   overflow: hidden;
-  background: var(--wb-panel);
+  background: var(--tool-code-bg);
 }
 .markdown-body .code-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 13px;
-  min-height: 36px;
+  padding: 6px 13px;
+  min-height: 34px;
   border-bottom: 1px solid var(--wb-line);
   font-size: 11px;
   color: var(--wb-tertiary);
-  background: var(--z-hover-soft);
+  background: var(--tool-header-bg);
 }
 .markdown-body .code-heading > span {
   font: 11px/1.6 var(--z-mono);
@@ -122,11 +122,11 @@
 }
 .markdown-body pre {
   margin: 0;
-  padding: 16px;
+  padding: 15px 16px;
   max-width: 100%;
   max-height: 520px;
   overflow: auto;
-  background: var(--wb-panel);
+  background: var(--tool-code-bg);
   border: 0;
   border-radius: 0;
   color: var(--wb-text);

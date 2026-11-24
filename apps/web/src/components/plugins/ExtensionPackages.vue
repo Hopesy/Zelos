@@ -184,7 +184,7 @@ button.danger { background:var(--z-danger-soft); color:var(--z-danger); }
 .package-editor-heading button { padding:4px; }
 .package-resource-editor textarea { resize:vertical; font:12px/1.6 ui-monospace,Consolas,monospace; }
 .package-editor-actions { display:flex; justify-content:flex-end; gap:6px; }
-.package-empty { display:grid; justify-items:center; gap:8px; padding:30px 16px; border:1px dashed var(--wb-line); border-radius:11px; text-align:center; color:var(--wb-secondary); }
+.package-empty { display:grid; justify-items:center; gap:8px; padding:36px 16px; border:1px solid var(--wb-line); border-radius:12px; background:var(--wb-surface); text-align:center; color:var(--wb-secondary); }
 .package-empty-icon { width:42px; height:42px; border-radius:11px; margin-bottom:4px; }
 .package-empty p { font-size:13px; margin:0; }
 .package-empty small { font-size:11px; color:var(--wb-tertiary); }

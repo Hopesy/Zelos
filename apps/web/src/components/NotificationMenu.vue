@@ -250,7 +250,7 @@ onBeforeUnmount(() => clearInterval(timer));
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--wb-brand);
+  background: var(--z-caution);
 }
 .notice-heading {
   display: flex;

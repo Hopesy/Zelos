@@ -114,16 +114,16 @@ async function copyEmail() {
 .profile-scroll::-webkit-scrollbar { width: var(--profile-scrollbar); }
 .profile-heading h3 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.4px; }
 .profile-heading p { margin: 7px 0 0; color: var(--wb-tertiary); font-size: 12px; }
-.profile-identity { overflow: hidden; border: 1px solid var(--wb-line); border-radius: 16px; background: var(--wb-canvas); }
-.profile-cover { position: relative; height: 68px; overflow: hidden; background: linear-gradient(115deg, var(--wb-panel), var(--wb-hover)); }
-.profile-wordmark { position: absolute; top: 22px; left: 24px; font-size: 11px; font-weight: 750; letter-spacing: 2.5px; color: var(--wb-secondary); }
-.profile-wordmark > span { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--wb-line); font-size: 10px; font-weight: 400; letter-spacing: .5px; color: var(--wb-tertiary); }
-.profile-orbit { position: absolute; width: 220px; height: 220px; right: -14px; top: -100px; border: 1px solid color-mix(in srgb, var(--wb-text) 9%, transparent); border-radius: 50%; }
+.profile-identity { overflow: hidden; border: 1px solid var(--wb-line); border-radius: 14px; background: var(--wb-surface); }
+.profile-cover { position: relative; height: 64px; overflow: hidden; border-bottom: 1px solid var(--wb-line); background: linear-gradient(115deg, var(--wb-panel), var(--wb-sidebar)); }
+.profile-wordmark { position: absolute; top: 21px; left: 24px; font-size: 11px; font-weight: 700; letter-spacing: 2.2px; color: var(--wb-secondary); }
+.profile-wordmark > span { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--wb-line); font-size: 10.5px; font-weight: 400; letter-spacing: .3px; color: var(--wb-tertiary); }
+.profile-orbit { position: absolute; width: 220px; height: 220px; right: -14px; top: -100px; border: 1px solid color-mix(in srgb, var(--wb-text) 8%, transparent); border-radius: 50%; }
 .orbit-two { right: 32px; top: -77px; }.orbit-three { right: 78px; top: -54px; }
 .profile-identity-body { position: relative; padding: 0 24px 14px; }
-.profile-avatar-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: -24px; }
-.profile-avatar { display: grid; place-items: center; flex-shrink: 0; width: 60px; height: 60px; border: 4px solid var(--wb-canvas); border-radius: 18px; background: var(--wb-text); color: var(--wb-canvas); font-size: 25px; font-weight: 550; line-height: 1; }
-.profile-edit { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 11px; border: 1px solid var(--wb-line); border-radius: 8px; color: var(--wb-secondary); background: var(--wb-canvas); font-size: 12px; }
+.profile-avatar-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: -22px; }
+.profile-avatar { display: grid; place-items: center; flex-shrink: 0; width: 56px; height: 56px; border: 3px solid var(--wb-surface); border-radius: 15px; background: var(--wb-primary); color: var(--wb-on-primary); font-size: 22px; font-weight: 600; line-height: 1; box-shadow: 0 4px 12px rgba(15, 17, 21, 0.12); }
+.profile-edit { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid var(--z-border-strong); border-radius: 7px; color: var(--wb-text); background: var(--wb-surface); font-size: 12px; font-weight: 500; transition: background-color 130ms ease; }
 .profile-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .profile-name-row h2 { min-width: 0; margin: 0; font-size: 23px; font-weight: 650; line-height: 1.35; letter-spacing: -.5px; overflow-wrap: anywhere; }
 .profile-signed-in { display: inline-flex; align-items: center; gap: 4px; border-radius: 20px; padding: 3px 7px; background: var(--wb-panel); color: var(--wb-secondary); font-size: 10px; white-space: nowrap; }
@@ -138,7 +138,7 @@ async function copyEmail() {
 .profile-copy { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 7px; color: var(--wb-tertiary); }
 .profile-section { margin-top: 18px; }
 .profile-section h4 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--wb-secondary); }
-.profile-menu { overflow: hidden; border: 1px solid var(--wb-line); border-radius: 13px; background: var(--wb-canvas); }
+.profile-menu { overflow: hidden; border: 1px solid var(--wb-line); border-radius: 12px; background: var(--wb-surface); }
 .profile-menu-row { position: relative; display: flex; align-items: center; width: 100%; gap: 12px; padding: 12px 18px; text-align: left; }
 .profile-menu-row + .profile-menu-row::before { content: ''; position: absolute; top: 0; left: 64px; right: 18px; height: 1px; background: var(--wb-line); }
 .profile-menu-icon { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; color: var(--wb-secondary); background: var(--wb-panel); }

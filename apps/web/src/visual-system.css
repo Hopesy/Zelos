@@ -143,6 +143,48 @@ h1, h2, h3, strong, b {
   transform: scale(0.98);
 }
 
+/* Base search box, modals, popovers & switches */
+.search-box {
+  height: 33px;
+  border: 1px solid var(--wb-line);
+  border-radius: 8px;
+  background: var(--wb-surface);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.search-box:focus-within {
+  border-color: var(--z-focus-line);
+  box-shadow: 0 0 0 2px var(--z-focus-ring);
+}
+.wb-modal {
+  border: 1px solid var(--z-border-strong);
+  border-radius: 16px;
+  background: var(--wb-surface);
+  box-shadow: var(--wb-shadow), var(--z-surface-highlight);
+}
+.wb-popover {
+  border: 1px solid var(--z-border-strong);
+  border-radius: 11px;
+  background: var(--wb-surface);
+  box-shadow: var(--wb-shadow), var(--z-surface-highlight);
+}
+[data-slot="dialog-overlay"] {
+  background: rgba(15, 17, 21, 0.28);
+  backdrop-filter: blur(3px);
+}
+.dark [data-slot="dialog-overlay"] {
+  background: rgba(0, 0, 0, 0.54);
+}
+[data-slot="switch"][data-state="unchecked"] {
+  background: rgba(15, 17, 21, 0.14);
+}
+.dark [data-slot="switch"][data-state="unchecked"] {
+  background: rgba(255, 255, 255, 0.16);
+}
+[data-slot="switch"][data-state="unchecked"] [data-slot="switch-thumb"] {
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
 /* Sidebar: soft fog-grey surface + elevated white-card active item */
 .sidebar {
   width: 256px;
@@ -846,6 +888,127 @@ select:focus-visible {
 .plugin-page .expert-scene-card {
   background: var(--wb-surface);
   border-radius: 14px;
+}
+
+/* Inspiration gallery & Linear Command Palette (Ctrl+K) */
+.inspiration-page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 36px 32px 44px;
+}
+.inspiration-heading {
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.inspiration-heading > div:first-child {
+  margin-right: auto;
+}
+.inspiration-heading .search-box {
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-line);
+}
+.inspiration-grid {
+  gap: 16px;
+}
+.inspiration-card {
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-line);
+  border-radius: 13px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.inspiration-card:hover {
+  border-color: var(--z-border-strong);
+  box-shadow: 0 8px 22px -6px rgba(15, 17, 21, 0.08);
+  transform: translateY(-1.5px);
+}
+.inspiration-thumb {
+  background: var(--wb-panel) !important;
+  border-bottom: 1px solid var(--wb-line);
+  padding: 14px;
+}
+.inspiration-card-content {
+  padding: 13px 14px;
+}
+.inspiration-author img {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+}
+.global-search-modal:not(.search-standalone) {
+  max-width: min(680px, calc(100vw - 32px)) !important;
+  height: min(520px, calc(100dvh - 48px));
+  padding: 0 !important;
+  border-radius: 14px;
+  border: 1px solid var(--z-border-strong);
+  background: var(--wb-surface);
+  box-shadow: var(--wb-shadow), var(--z-surface-highlight);
+  overflow: hidden;
+}
+.global-search-modal:not(.search-standalone) > .modal-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.global-search-modal:not(.search-standalone) > [data-slot="dialog-close"] {
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+}
+.global-search-modal:not(.search-standalone) > .search-box {
+  width: 100%;
+  height: 52px;
+  padding: 0 48px 0 16px;
+  gap: 10px;
+  border: 0;
+  border-bottom: 1px solid var(--wb-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none !important;
+}
+.global-search-modal:not(.search-standalone) > .search-box input {
+  font-size: 14.5px;
+}
+.global-search-modal:not(.search-standalone) > .line-tabs {
+  margin-top: 0;
+  padding: 0 16px;
+  gap: 22px;
+  background: var(--wb-sidebar);
+  border-bottom: 1px solid var(--wb-line);
+}
+.global-search-modal:not(.search-standalone) > .search-results {
+  padding: 8px;
+}
+.global-search-modal:not(.search-standalone) > .search-results > button {
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.global-search-modal:not(.search-standalone) > .search-keyboard {
+  padding: 9px 16px;
+  background: var(--wb-sidebar);
+  border-top: 1px solid var(--wb-line);
+}
+.search-keyboard kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--z-border-strong);
+  background: var(--wb-surface);
+  box-shadow: 0 1px 0 var(--wb-line);
+  font: 500 10.5px/1 var(--z-mono);
+  color: var(--wb-secondary);
 }
 
 @media (max-width: 720px) {

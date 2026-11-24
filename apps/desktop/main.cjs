@@ -327,8 +327,8 @@ function createWindow() {
     width: Math.max(860, Math.min(Number(saved.width) || 1280, 2400)),
     height: Math.max(600, Math.min(Number(saved.height) || 840, 1600)),
     minWidth: 860, minHeight: 600, show: false, title: 'Zelos',
-    backgroundColor: '#fafafa', icon: windowIcon,
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#f3f3f3', symbolColor: '#555555', height: 30 },
+    backgroundColor: '#ffffff', icon: windowIcon,
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#f6f7f8', symbolColor: '#585c65', height: 30 },
     webPreferences: {
       preload: join(__dirname, 'renderer', 'preload.cjs'), contextIsolation: true, sandbox: true,
       nodeIntegration: false, webSecurity: true, spellcheck: false,

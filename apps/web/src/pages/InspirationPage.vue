@@ -175,7 +175,7 @@ async function useIdea() {
           </button>
           <p>{{ card.desc }}</p>
           <div class="inspiration-author">
-            <img :src="asset('creator-avatar-official-')" alt="" /><small
+            <img :src="asset('zelos-logo')" alt="" /><small
               >Zelos 官方</small
             ><button
               :aria-label="'收藏' + card.title"

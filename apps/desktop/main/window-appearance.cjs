@@ -7,8 +7,8 @@ function createWindowAppearance(getWindow, nativeTheme) {
     if (!win || win.isDestroyed()) return;
     const dark = theme === 'dark';
     win.setTitleBarOverlay({
-      color: blocked ? (dark ? '#0c0c0c' : '#616161') : (dark ? '#1f1f1f' : '#f3f3f3'),
-      symbolColor: blocked ? (dark ? '#5f5f5f' : '#222222') : (dark ? '#eeeeee' : '#555555'),
+      color: blocked ? (dark ? '#0c0c0c' : '#616161') : (dark ? '#121316' : '#f6f7f8'),
+      symbolColor: blocked ? (dark ? '#5f5f5f' : '#222222') : (dark ? '#a0a5b1' : '#585c65'),
       height: 30,
     });
   }
@@ -19,7 +19,7 @@ function createWindowAppearance(getWindow, nativeTheme) {
       nativeTheme.themeSource = theme;
       const win = getWindow();
       if (!win || win.isDestroyed()) return;
-      win.setBackgroundColor(theme === 'dark' ? '#141414' : '#ffffff');
+      win.setBackgroundColor(theme === 'dark' ? '#16171a' : '#ffffff');
       paint();
     },
     setModalOpen(open, scope = 'window') {

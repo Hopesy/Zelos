@@ -208,12 +208,14 @@ async function upload(event: Event) {
         <h1>手动工具调试</h1>
         <p>从资料到成果，每一步都有记录</p>
       </div>
-      <RouterLink to="/settings/mcp"><Button variant="outline"><Icon name="Network" />MCP 工具</Button></RouterLink>
-      <RouterLink to="/settings/services"
-        ><Button variant="outline"
-          ><Icon name="Shapes" />配置服务</Button
-        ></RouterLink
-      >
+      <div class="tools-header-actions">
+        <RouterLink to="/settings/mcp"><Button variant="outline"><Icon name="Network" />MCP 工具</Button></RouterLink>
+        <RouterLink to="/settings/services"
+          ><Button variant="outline"
+            ><Icon name="Shapes" />配置服务</Button
+          ></RouterLink
+        >
+      </div>
     </header>
     <div class="tools-layout">
       <nav class="tools-nav">
