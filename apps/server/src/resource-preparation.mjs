@@ -7,10 +7,10 @@ import lockfile from 'proper-lockfile';
 const jobs = new Map();
 // Windows scanners may briefly hold freshly written files. Retain the verified
 // stage while retrying its atomic publication; the caller owns locks and cleanup.
-export async function publishPrepared(source,target,signal){
+export async function publishPrepared(source,target,signal,move=rename){
   for(let attempt=0;;attempt++){
     signal?.throwIfAborted();
-    try{await rename(source,target);return;}
+    try{await move(source,target);return;}
     catch(error){
       if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt>=20)throw error;
       await delay(25+attempt*10,undefined,{signal});

@@ -3,18 +3,38 @@ import {openStorageLedger} from './storage-ledger.mjs';
 import {StorageResources} from './storage-resources.mjs';
 import {resolveStorageRetention} from './storage-retention.mjs';
 import {resolveStorageBudget} from './storage-budget.mjs';
+import {publicStoragePressure} from './storage-pressure.mjs';
+import {createHash} from 'node:crypto';
 
 /** Authenticated service account projection; host paths and other scopes stay in
  * the operator CLI. Reads use the latest persisted measurement without a scan. */
-export async function accountStorageStatus(home,ownerId){
+export async function accountStorageStatus(home,ownerId,{includeRecovery=true}={}){
  const location=await storageLocation(home,{create:false}),policy=resolveStorageBudget(location.settings,{ownerId}),budget={bytes:policy.limits.accountMiB===null?null:policy.limits.accountMiB*1024*1024,files:policy.limits.accountFiles};let ledger;
  try{
-  ledger=await openStorageLedger(location.directory,{readOnly:true});const root=ledger.db.prepare('SELECT * FROM roots WHERE instance=? ORDER BY id LIMIT 1').get(location.instanceId);
-  if(!root)return {status:'uninitialized',budget,usage:null};
-  const recovery=accountRecovery(ledger,location,ownerId);
-  const usage=ledger.usage(root,{ownerId}).account,age=Date.now()-Date.parse(usage?.measuredAt);
-  if(!usage||usage.status!=='complete')return {status:'unmeasured',budget,usage:null,recovery};
-  return {status:Number.isFinite(age)&&age>=0&&age<=policy.maxMeasurementAgeMs?'ready':'stale',budget,recovery,usage:{bytes:usage.bytes,files:usage.files,reservedBytes:usage.reservedBytes,reservedFiles:usage.reservedFiles,measuredAt:usage.measuredAt}};
+  ledger=await openStorageLedger(location.directory,{readOnly:true});
+  const roots=ledger.db.prepare('SELECT * FROM roots WHERE instance=? ORDER BY id').all(location.instanceId);
+  if(!roots.length)return {status:'uninitialized',budget,usage:null};
+  const accountKey=JSON.stringify(['account',ownerId]);
+  const owned=new Set(ledger.db.prepare('SELECT root FROM scope_paths WHERE scope=? UNION SELECT root FROM usage WHERE scope=? UNION SELECT root FROM operations WHERE json_extract(scope,\'$.ownerId\')=?').all(accountKey,accountKey,ownerId).map(row=>row.root));
+  const selected=roots.filter(root=>owned.has(root.id)||root.path===location.root);
+  const samples=[];
+  for(const root of selected){
+   try{ledger.root(root.id);samples.push({root,volume:await ledger.volume(root)});}
+   catch{samples.push({root,volume:null});}
+  }
+  // Filesystem samples precede a coherent read-only ledger snapshot. No scans,
+  // reservations, recovery-state transitions or task retries occur on GET.
+  ledger.db.exec('BEGIN');
+  try{
+   const root=roots.find(root=>owned.has(root.id))||roots[0];
+   const recovery=includeRecovery?accountRecovery(ledger,location,ownerId):undefined,scopes=ledger.usage(root,{ownerId});
+   const volumes=new Map();for(const sample of samples){const prior=volumes.get(sample.root.device);if(!prior||!sample.volume)volumes.set(sample.root.device,sample);}
+   const pressure=[...volumes.values()].map(({root,volume})=>({id:createHash('sha256').update(location.instanceId+'\0'+root.device).digest('hex').slice(0,16),
+    ...publicStoragePressure(ledger.assess(root,{ownerId},0,0,policy,volume,{usage:scopes}))}));
+   const usage=scopes.account,age=Date.now()-Date.parse(usage?.measuredAt);
+   if(!usage||usage.status!=='complete')return {status:'unmeasured',budget,usage:null,recovery,pressure};
+   return {status:Number.isFinite(age)&&age>=0&&age<=policy.maxMeasurementAgeMs?'ready':'stale',budget,recovery,pressure,usage:{bytes:usage.bytes,files:usage.files,reservedBytes:usage.reservedBytes,reservedFiles:usage.reservedFiles,measuredAt:usage.measuredAt}};
+  }finally{ledger.db.exec('COMMIT');}
  }catch(error){return {status:error.code==='ENOENT'?'uninitialized':'unavailable',budget,usage:null};}
  finally{ledger?.close();}
 }

@@ -1,10 +1,58 @@
-# 既有服务部署操作
+# 独立服务部署操作
 
-适用于后续单独安排的服务部署。当前主线为桌面源码、本机进程和独立插件。
+当前主线为独立服务部署和调用方 A2A 接入。2026-11-19 用户确认先在本机 Docker Desktop 部署最新版，完成 XDTerminal/XDTrace 双账号及新增 XDTag 账号验收，再接续三个项目的业务接入。具体进度见[本轮部署与接入](../exec-plans/active/platform-roadmap.md#本轮本机部署与三项目接入)，账号及资源合同见[独立服务方案](xdterminal-service-deployment.md)。
 
 ## 既有服务部署方式
 
-以下保留既有容器服务的部署操作，供单独部署任务使用。当前开发与交付以基础程序和按需插件为主，完整镜像与完整离线合集已退出当前工作计划。
+### 当前本机部署
+
+2026-11-19 已部署 Compose 项目 `zelos-a2a`，服务地址 `http://127.0.0.1:3110`。配置文件为 `C:/Users/zhouh/.zelos-services/local-a2a/service.env`，三个专用账号的首次登录和 A2A 凭据分别保存在同目录 `credentials/`；目录 ACL 限定当前用户与 SYSTEM。模型及资源通过各自账号管理，真实供应商与业务接入状态见[本轮计划](../exec-plans/active/platform-roadmap.md#本轮本机部署与三项目接入)。
+
+从仓库根目录管理已部署实例：
+
+2026-11-24 已切换服务镜像 `zelos-app:native-config-20261124`（sha256:75751516e1949a5d546e7c9d3039129e1b90bf980b82292de50432dca5df4f09），支持原生 profile 的固定版本发布、提交核对和凭据引用更新。`ZELOS_EXECUTION_IMAGE` 继续为 `zelos-app:service-20261119-24bd6371`。健康、三账号登录/A2A探测、跨账号隔离及 XDTerminal 固定版本真实观察通过；完整图纸沿调用方路线验收。切换前的实际服务镜像为 `zelos-app:complex-agents-fix-v3-20261123`。
+
+本轮数据库与应用卷备份保存在私有目录 `backups/20261124-native-config/`。旧环境文件中的镜像名仍为更早的 observation 版本；回退须选择上面的实际旧镜像并核对数据备份。部署与回读记录位于 `.Zelos-temp/agent-config-unification-20261124/deployment.json` 和 `deployed-verification.json`。
+
+```powershell
+docker compose --project-directory . --env-file 'C:\Users\zhouh\.zelos-services\local-a2a\service.env' -p zelos-a2a -f deploy/compose.yaml -f deploy/compose.local.yml ps
+docker compose --project-directory . --env-file 'C:\Users\zhouh\.zelos-services\local-a2a\service.env' -p zelos-a2a -f deploy/compose.yaml -f deploy/compose.local.yml up -d
+pnpm run service:check --url http://127.0.0.1:3110 --json
+```
+
+源码更新后先构建、独立验收并记录新镜像标识，再更新该环境文件；运行镜像变化时按资源合同发布新的账号资源版本。数据库、应用卷和加密密钥沿用当前部署。
+
+`ZELOS_APP_IMAGE` 固定服务端版本，`ZELOS_EXECUTION_IMAGE` 可独立固定工具执行镜像，省略时沿用服务端镜像。仅更新 API、持久化或服务适配时，可以保留已验收的工具镜像及其他调用方的资源版本；工具实现变化则升级执行镜像，并同步发布受影响账号资源及调用方引用。切换前等待在途任务结束，保留原镜像与数据备份。
+
+Linux 数据卷重挂载可能改变 `st_dev`。存储账本保存文件系统 ID 和目录 inode；两者一致且写入、租约、迁移及回收均空闲时，刷新设备编号与资源物理信息，保留操作及引用历史，令用量重新测量。旧账本首次遇到已变化设备号时，先离线备份并核对实际命名卷，再登记文件系统身份；现有记录和文件继续保留。
+
+### 三项目服务连接
+
+2026-11-20用户确认[服务提供与MCP加载](xdterminal-service-deployment.md#服务提供与-mcp-加载)：独立后端的业务服务与资源由各项目提供，当前三套账号资源沿用空MCP清单；在Zelos客户端执行时才加载对应服务的MCP。部署与接入继续按这一分工验收。
+
+2026-11-20本机服务保持 `http://127.0.0.1:3110`，各调用方服务端保存专用Token，用户登录用于管理本系统设置。XDTerminal的SDMS登录用于保存连接和业务页面验收；A2A调用使用独立 `xdterminal-service` Token。
+
+| 调用方 | 服务账号 | 模型配置 | 固定资源 | 当前入口 |
+| --- | --- | --- | --- | --- |
+| XDTerminal | xdterminal-service | default@3 / deepseek-flash，输出预算32K | base@5；历史terminal-recognition@2保留 | 识别连接设置revision3，观察模式及更新后的服务端配置已回读 |
+| XDTrace | xdtrace-service | default | trace-cad@1 | 启动环境设置 `XDTRACE_ZELOS_SERVICE_CONFIG`，设置页选择Zelos A2A |
+| XDTag | xdtag-service | default | tag-vision@1 | 设置→Agent执行选择Zelos A2A；连接已保存revision17，当前Claude/shadow保持 |
+
+三个私有连接文件在 `C:/Users/zhouh/.zelos-services/local-a2a/`；Token、账号密码和模型密钥留在受限目录。每个Token只访问所属账号任务/文件，命名模型和资源版本分别归属该账号。重发凭证后更新相应调用方；在途任务保留原Origin、taskId/contextId及资源版本。
+
+XDTrace启动示例（在XDTrace仓库根目录）：
+
+```powershell
+$env:XDTRACE_ZELOS_SERVICE_CONFIG = 'C:\Users\zhouh\.zelos-services\local-a2a\xdtrace-connection.json'
+node --import tsx scripts/check-zelos.ts
+# 在正式实例停机安排后，用同一环境运行 npm run start:local。
+```
+
+`XDTRACE_ZELOS_CONFIG` 继续用于旧CLI模型配置。调用方CAD/Python镜像固定为 `zelos-skill-xdtrace-cad:122ad696455b52c5`，XDTerminal运行镜像为 `zelos-skill-terminal-strip:943f3b0ff63af753`。迁移主机时一并导入这些镜像和账号Skill包，再验证各资源绑定；XDTag沿自身像素/CAD/OCR准备和业务提示提供分轮材料。
+
+接入实现和实际验收分别见 [XDTrace合同](../../../XDTrace/docs/design/后端架构.md#zelos-独立服务接入)、[XDTag合同](../../../XDTag/docs/design/model-integration-plan.md#zelos-独立服务账号与资源配置2026-11-19)。XDTerminal真实图纸链路、问题/取消/恢复和成果下载已通过，内容与效率待办见[2026-11-22记录](../histories/desktop-pi-evolution.md#xdterminal-full-20261122)；其他调用方按各自业务计划验收。
+
+以下复用现有 core 容器服务的部署入口；基础程序与按需插件分别交付。本机部署使用 `deploy/compose.yaml` 叠加 `deploy/compose.local.yml`，独立 Compose 项目和持久卷承载服务数据；离线包按需要准备。
 
 统一的 `zelos-app` 镜像包含网页、API/A2A、调度器、Pi 和隔离工具执行程序。PostgreSQL 是数据依赖；可以使用托管数据库，或通过 Compose 一并启动。
 

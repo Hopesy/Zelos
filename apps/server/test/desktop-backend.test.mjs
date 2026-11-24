@@ -37,6 +37,17 @@ test('source backend uses a free port, survives restart and releases data on shu
   const origin = await first.ready;
   assert.notEqual(Number(new URL(origin).port), blocker.address().port);
   const health = await (await fetch(origin + '/api/health')).json(); assert.equal(health.ok, true);
+  assert.equal((await fetch(origin + '/api/desktop/activity')).status, 401);
+  assert.deepEqual(await first.exitActivity(), { active: 0, scheduled: 0 });
+  const create = (path, body, cookie) => fetch(origin + '/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+  const account = await create('auth/register', { name: '退出验证', email: 'exit@fixture.test', password: 'desktop-exit-fixture' });
+  assert.equal(account.status, 201);
+  const cookie = account.headers.get('set-cookie').split(';')[0];
+  const saved = await create('schedules', { name:'退出验证', prompt:'fixture', frequency:'单次', date:'2099-12-31', time:'12:00' }, cookie);
+  assert.equal(saved.status, 201);
+  assert.equal((await create('auth/logout', {}, cookie)).ok, true);
+  assert.equal((await fetch(origin + '/api/desktop/activity', { headers: { cookie } })).status, 401);
+  assert.deepEqual(await first.exitActivity(), { active: 0, scheduled: 1 });
   await Promise.all([first.stop(), first.stop()]);
   assert.equal(first.child.exitCode, 0);
   await assert.rejects(fetch(origin + '/api/health'));

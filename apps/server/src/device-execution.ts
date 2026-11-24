@@ -11,17 +11,24 @@ import { executionDeadlineTimer, validExecutionDeadline } from './execution-timi
 import {sendWireAsync,WireReceiver} from './plugin-wire.mjs';
 import {executionIdentity,type RuntimeShell} from './execution-identity.js';
 import { isolatedSubtask } from './subtask-workspace.js';
-import {executionContext} from './workspace-execution-settings.js';
+import {executionContext,hasExecutionSettings,nativeSandboxTool} from './workspace-execution-settings.js';
 import {executionTiming} from './execution-scheduler.js';
 import {ExecutionReleaseQueue,enqueueWorkspaceExecutionReleases,reserveExecutionRelease,sealExecutionRun,type ExecutionRelease} from './execution-release.js';
 import type {RunAuthority,RunScope} from './executor/run-authority.js';
+import {storageFailure} from './storage-errors.mjs';
+import {normalizeDeviceStorageStatus} from './storage-device-status.mjs';
+import { executionContract, confirmedExecutionEvidence, type ExecutionContract, type ExecutionAuthority, type ExecutionEvidence } from './execution-contract.js';
+import { normalizeExecutionCapabilities } from './execution-capabilities.js';
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; projectId?: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;settingsVersion?:string;accountScope?:string;subtaskInputs?:string[];subtaskRetryOf?:string;subtaskSource?:import('./project-sources.js').ProjectSource;subtaskLayout?:number };
+export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; projectId?: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;settingsVersion?:string;shellSandbox?:'windows-mxc';accountScope?:string;subtaskInputs?:string[];subtaskRetryOf?:string;subtaskSource?:import('./project-sources.js').ProjectSource;subtaskLayout?:number;executionContract?:ExecutionContract };
 type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number; accepting?: boolean };
 export interface EmbeddedExecutor {
-  execute(call: DeviceCall, update: (result: any) => void): Promise<{ result?: any; error?: { message: string; code: string } }>;
+  readonly storageStatusVersion?: 1;
+  readonly executionContractVersion?: 1;
+  setExecutionAuthority?(authority: ExecutionAuthority): void;
+  execute(call: DeviceCall, update: (result: any) => void): Promise<{ result?: any; execution?: ExecutionEvidence; error?: { message: string; code: string; storage?: ReturnType<typeof storageFailure> } }>;
   cancel(id: string): void;
   revokeGrant(id: string): void;
   close(): Promise<void>;
@@ -29,7 +36,7 @@ export interface EmbeddedExecutor {
   setRunAuthority?(authority:RunAuthority):void;
 }
 export class DeviceExecutionError extends HttpException {
-  constructor(message: string, readonly code = "DEVICE_UNAVAILABLE") { super({ message, code }, code === "TOOL_ERROR" ? 400 : 503); }
+  constructor(message: string, readonly code = "DEVICE_UNAVAILABLE", readonly storage?: ReturnType<typeof storageFailure>) { super({ message, code, ...(storage ? { storage } : {}) }, code === "TOOL_ERROR" ? 400 : 503); }
 }
 
 @Injectable()
@@ -41,6 +48,8 @@ export class DeviceExecution implements OnModuleDestroy {
   private externalRuntimeExecutors=new WeakSet<WebSocket>();
   private settingsExecutors=new WeakSet<WebSocket>();
   private lifecycleExecutors=new WeakSet<WebSocket>();
+  private storageStatusExecutors=new WeakSet<WebSocket>();
+  private contractExecutors=new WeakSet<WebSocket>();
   private releases=new Map<string,{device:string;finish:(error?:Error)=>void}>();
   private releaseQueue:ExecutionReleaseQueue;
   private pending = new Map<string, Pending>();
@@ -123,6 +132,7 @@ export class DeviceExecution implements OnModuleDestroy {
     const device = await this.db.one('SELECT id FROM execution_devices WHERE id=$1 AND owner_id=$2 AND revoked IS NULL', [id, owner]);
     if (!device) throw new NotFoundException('设备不存在或授权已撤销');
     if (this.online(id) || this.closing) throw new ConflictException('执行器已连接或正在关闭');
+    executor.setExecutionAuthority?.({ownerId:owner,deviceId:id});
     this.embedded.set(id, executor);
     executor.setRunAuthority?.({authorize:(call,signal)=>{signal.throwIfAborted();return this.authorizeExecutionRun(id,call.id);},retire:scope=>this.retireExecutionRun(id,scope)});
     await this.db.query('UPDATE execution_devices SET last_seen=now() WHERE id=$1', [id]);
@@ -134,6 +144,24 @@ export class DeviceExecution implements OnModuleDestroy {
       this.db.rows("SELECT w.id,w.name,w.device_id,(SELECT count(*) FROM tasks t WHERE t.owner_id=$1 AND t.workspace_id=w.id AND t.status IN ('running','queued')) AS active_tasks FROM workspace_catalog w WHERE w.owner_id=$1 AND w.execution_target='desktop' AND w.device_id IS NOT NULL ORDER BY w.created", [owner]),
     ]);
     return rows.map(row => ({ ...row, online: !row.revoked && this.online(row.id), workspaces: spaces.filter(space => space.device_id === row.id).map(({ device_id, ...space }) => ({ ...space, active_tasks: Number(space.active_tasks) })) }));
+  }
+  async storageStatus(owner: string, deviceId: string, workspaceId: string) {
+    return this.deviceStatus(owner,deviceId,workspaceId,'storage_status');
+  }
+  async executionStatus(owner:string,deviceId:string,workspaceId:string){
+    return this.deviceStatus(owner,deviceId,workspaceId,'execution_status');
+  }
+  private async deviceStatus(owner:string,deviceId:string,workspaceId:string,tool:'storage_status'|'execution_status'){
+    const target = await this.target(owner, workspaceId);
+    if(target.device_id !== deviceId)throw new NotFoundException('工作空间归属已变化');
+    if(!this.online(deviceId))return {status:'offline',deviceId,workspaceId};
+    const supported=tool==='storage_status'?(this.embedded.get(deviceId)?.storageStatusVersion===1||this.storageStatusExecutors.has(this.sockets.get(deviceId)!))
+      :(this.embedded.get(deviceId)?.executionContractVersion===1||this.contractExecutors.has(this.sockets.get(deviceId)!));
+    if(!supported)return {status:'unsupported',deviceId,workspaceId};
+    const result=await this.call(owner,{id:randomUUID(),taskId:randomUUID(),runId:tool,workspaceId,tool,args:{},deadline:Date.now()+25000});
+    const latest=await this.target(owner,workspaceId);
+    if(latest.device_id!==deviceId)throw new NotFoundException('工作空间归属已变化');
+    return {status:'ready',deviceId,workspaceId,...(tool==='storage_status'?normalizeDeviceStorageStatus(result):normalizeExecutionCapabilities(result))};
   }
   async rename(owner: string, id: string, name: string) {
     const row = await this.db.one("UPDATE execution_devices SET name=$3 WHERE id=$1 AND owner_id=$2 AND revoked IS NULL RETURNING id,name", [id, owner, name]);
@@ -224,9 +252,9 @@ export class DeviceExecution implements OnModuleDestroy {
       socket.on("error", () => {});
       const timer = setTimeout(() => socket.destroy(), 10000);
       void (async () => {
-        const row = token && await this.db.one("SELECT id FROM execution_devices WHERE token_hash=$1 AND revoked IS NULL", [digest(token)]);
+        const row = token && await this.db.one("SELECT id,owner_id FROM execution_devices WHERE token_hash=$1 AND revoked IS NULL", [digest(token)]);
         if (!row || req.headers.origin || socket.destroyed) { socket.destroy(); return; }
-        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws, req.headers['x-zelos-execution-protocol'] === '2',req.headers['x-zelos-execution-framing']==='1',req.headers['x-zelos-workspace-layout']==='3',req.headers['x-zelos-execution-settings']==='1',req.headers['x-zelos-execution-lifecycle']==='1'));
+        this.wss!.handleUpgrade(req, socket, head, ws => this.connected(row.id, ws, req.headers['x-zelos-execution-protocol'] === '2',req.headers['x-zelos-execution-framing']==='1',req.headers['x-zelos-workspace-layout']==='3',req.headers['x-zelos-execution-settings']==='1',req.headers['x-zelos-execution-lifecycle']==='1',req.headers['x-zelos-storage-status']==='1',req.headers['x-zelos-execution-contract']==='1'?row.owner_id:undefined));
       })().catch(() => socket.destroy()).finally(() => clearTimeout(timer));
     });
     const alive = new WeakSet<WebSocket>();
@@ -239,7 +267,9 @@ export class DeviceExecution implements OnModuleDestroy {
     this.heartbeat.unref();
     this.wss.on("connection", ws => { alive.add(ws); ws.on("pong", () => alive.add(ws)); });
   }
-  private connected(id: string, ws: WebSocket, unbounded = false,framed=false,externalRuntime=false,executionSettings=false,lifecycle=false) {
+  private connected(id: string, ws: WebSocket, unbounded = false,framed=false,externalRuntime=false,executionSettings=false,lifecycle=false,storageStatus=false,contractOwner?:string) {
+    if(contractOwner)this.contractExecutors.add(ws);
+    if(storageStatus)this.storageStatusExecutors.add(ws);
     if(lifecycle)this.lifecycleExecutors.add(ws);
     if(executionSettings)this.settingsExecutors.add(ws);
     const receiver=new WireReceiver();if(framed)this.framedExecutors.add(ws);
@@ -294,9 +324,9 @@ export class DeviceExecution implements OnModuleDestroy {
       // the local durable receipt is authoritative about execution, not the socket.
       this.acceptResult(pending, data);
     });
-    ws.send(JSON.stringify({ type: "ready", version: unbounded ? 2 : 1, deviceId: id,runAuthority:1,...(framed?{framing:1}:{}) }));
+    ws.send(JSON.stringify({ type: "ready", version: unbounded ? 2 : 1, deviceId: id,runAuthority:1,...(framed?{framing:1}:{}),...(contractOwner?{executionContract:1,ownerId:contractOwner}:{}) }));
     for (const item of [...this.pending.values()]) if (item.device === id) {
-      if (item.call.version === 2 && !unbounded || item.call.subtaskLayout===3&&!externalRuntime || item.call.settingsVersion&&!executionSettings) item.reject(new DeviceExecutionError('重连的本机执行器版本较旧，执行结果尚未确认；请更新桌面并核对回执', 'EXECUTION_UNCERTAIN'));
+      if (item.call.version === 2 && !unbounded || item.call.subtaskLayout===3&&!externalRuntime || item.call.settingsVersion&&!executionSettings || item.call.executionContract&&!contractOwner) item.reject(new DeviceExecutionError('重连的本机执行器版本较旧，执行结果尚未确认；请更新桌面并核对回执', 'EXECUTION_UNCERTAIN'));
       else this.send(id,{ type: "call", call: item.call });
     }
     this.notifyOnline(id);
@@ -320,17 +350,27 @@ export class DeviceExecution implements OnModuleDestroy {
     if (!validExecutionDeadline(deadline)) throw new DeviceExecutionError('本机调用截止时间无效', 'TOOL_ERROR');
     const socket = this.sockets.get(target.device_id)!;
     const embedded = this.embedded.has(target.device_id);
+    if(input.tool==='storage_status' && !(this.embedded.get(target.device_id)?.storageStatusVersion===1 || this.storageStatusExecutors.has(socket)))
+      throw new DeviceExecutionError('执行器需要更新存储状态协议','EXECUTOR_UPDATE_REQUIRED');
+    if(input.tool==='execution_status' && !(this.embedded.get(target.device_id)?.executionContractVersion===1 || this.contractExecutors.has(socket)))
+      throw new DeviceExecutionError('执行器需要更新执行合同协议','EXECUTOR_UPDATE_REQUIRED');
     const unbounded = embedded || this.unboundedExecutors.has(socket);
     if (!unbounded && (deadline === null || deadline - Date.now() > 10 * 60_000))
       throw new DeviceExecutionError('本机执行器版本较旧，尚不支持无默认时限的执行，请更新并重启桌面后继续', 'EXECUTOR_UPDATE_REQUIRED');
     const call: DeviceCall = { ...input, version: unbounded ? 2 : 1, deadline };
+    delete call.executionContract;
+    delete call.shellSandbox;
     const execution=executionContext.getStore();
     if(execution){
-      if(Object.keys(execution.settings.env).length||execution.settings.hooks.length||Object.keys(execution.settings.permissions).some(key=>(execution.settings.permissions as any)[key]?.length)){
+      if(hasExecutionSettings(execution.settings)){
         if(!embedded&&!this.settingsExecutors.has(socket))throw new DeviceExecutionError('本机执行器尚不支持 hooks、env 和权限配置，请重启更新后的桌面端','EXECUTOR_UPDATE_REQUIRED');
         call.settingsVersion=execution.version;
       }
       if(execution.authorized&&['bash','powershell','workspace_hook','run_skill','browser'].includes(call.tool))call.authorized=true;
+      if(execution.settings.shellSandbox&&nativeSandboxTool(call.tool,call.args)){
+        if(!(this.embedded.get(target.device_id)?.executionContractVersion===1||this.contractExecutors.has(socket)))throw new DeviceExecutionError('原生沙箱需要更新后的执行合同协议','EXECUTOR_UPDATE_REQUIRED');
+        call.shellSandbox=execution.settings.shellSandbox;
+      }
     }
     // The server derives execution scope from persisted tasks, never model tool arguments.
     delete call.subtaskInputs;
@@ -356,12 +396,13 @@ export class DeviceExecution implements OnModuleDestroy {
       call.authorized = true;
     }
     if (ephemeral && [...this.pending.values()].filter(item => item.device === target.device_id && previewReads.has(item.call.tool)).length >= 24) throw new DeviceExecutionError("预览请求过多，请稍后重试", "TOOL_ERROR");
+    if(this.embedded.get(target.device_id)?.executionContractVersion===1 || this.contractExecutors.has(socket))call.executionContract=executionContract(call,{ownerId:owner,deviceId:target.device_id});
     const signature = executionIdentity(call);
     const previous = !ephemeral && await this.db.one("SELECT * FROM execution_calls WHERE id=$1", [call.id]);
     if (previous) {
       if (previous.owner_id !== owner || previous.digest !== signature || previous.device_id !== target.device_id) throw Error("工具调用标识冲突");
       if (previous.result) {
-        if (previous.result.error) throw Object.assign(new DeviceExecutionError(previous.result.error.message, previous.result.error.code), { authChallenge: previous.result.error.authChallenge });
+        if (previous.result.error) throw Object.assign(new DeviceExecutionError(previous.result.error.message, previous.result.error.code, storageFailure(previous.result.error)), { authChallenge: previous.result.error.authChallenge });
         return previous.result.result;
       }
     }
@@ -415,10 +456,12 @@ export class DeviceExecution implements OnModuleDestroy {
   }
   private acceptResult(pending: Pending, data: any) {
     if (this.pending.get(pending.call.id) !== pending || pending.accepting) return;
-    data={...data,scheduling:executionTiming(data.scheduling)};
+    try { data={...data,execution:confirmedExecutionEvidence(pending.call,data.execution,!!data.error)}; }
+    catch { pending.reject(new DeviceExecutionError('执行合同回执未确认，请核对原调用结果','EXECUTION_UNCERTAIN'));return; }
+    data={...data,scheduling:executionTiming(data.scheduling),...(data.error?{error:{...data.error,storage:storageFailure(data.error)}}:{})};
     pending.accepting = true;
     void (previewReads.has(pending.call.tool) || ['mcp_close', 'mcp_auth', 'mcp_catalog', 'command_log', 'workspace_context','workspace_resources','plugin_rpc','plugin_reply','plugin_close'].includes(pending.call.tool) ? Promise.resolve() : this.db.query("UPDATE execution_calls SET status=$2,result=$3,updated=now() WHERE id=$1", [pending.call.id, data.error ? "failed" : "completed", JSON.stringify(data)]))
-      .then(() => data.error ? pending.reject(Object.assign(new DeviceExecutionError(String(data.error.message).slice(0, 200000), data.error.code || "TOOL_ERROR"), { authChallenge: data.error.authChallenge })) : pending.resolve(data.result))
+      .then(() => data.error ? pending.reject(Object.assign(new DeviceExecutionError(String(data.error.message).slice(0, 200000), data.error.code || "TOOL_ERROR", data.error.storage), { authChallenge: data.error.authChallenge })) : pending.resolve(data.result))
       .catch(() => pending.reject(new DeviceExecutionError("本机结果保存失败，执行状态未知，请先核对文件", "EXECUTION_UNCERTAIN")));
   }
   private send(device: string, data: any) {
@@ -460,6 +503,14 @@ export class DeviceExecution implements OnModuleDestroy {
 export class DevicesController {
   constructor(@Inject(DeviceExecution) private devices: DeviceExecution) {}
   @Get() list(@Req() req: Request) { return this.devices.list(req.user.id); }
+  @Get(':id/workspaces/:workspace/storage') storageStatus(@Req() req: Request, @Param('id') id: string, @Param('workspace') workspace: string) {
+    if(!z.uuid().safeParse(id).success || !z.uuid().safeParse(workspace).success)throw new BadRequestException('设备或工作空间标识无效');
+    return this.devices.storageStatus(req.user.id,id,workspace);
+  }
+  @Get(':id/workspaces/:workspace/execution') executionStatus(@Req() req: Request, @Param('id') id: string, @Param('workspace') workspace: string) {
+    if(!z.uuid().safeParse(id).success || !z.uuid().safeParse(workspace).success)throw new BadRequestException('设备或工作空间标识无效');
+    return this.devices.executionStatus(req.user.id,id,workspace);
+  }
   @Patch(":id") rename(@Req() req: Request, @Param("id") id: string, @Body() body: unknown) {
     const value = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(body);
     if (!z.uuid().safeParse(id).success || !value.success) throw new BadRequestException("设备名称需要 1–80 个字符");

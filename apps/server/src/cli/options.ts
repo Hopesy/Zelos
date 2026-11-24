@@ -13,6 +13,7 @@ export const help = `Zelos CLI — 在本机项目中运行 Agent
       zelos configure --server <服务地址> | --show
       zelos login --email <邮箱> --password-stdin
       zelos storage inspect | status | prepare | migrate | backup | gc [--home <目录>] [--dry-run]
+      zelos storage status --account <账号ID> [--home <目录>]
       zelos storage gc --online [--home <目录>] [--dry-run] [--max-entries 256]
         inspect: [--kind home|development] [--max-entries 200000] [--max-depth 64] [--timeout-ms 15000]
       zelos storage prepare --from <能力清单.capability.json> [--home <目录>]
@@ -21,6 +22,7 @@ export const help = `Zelos CLI — 在本机项目中运行 Agent
   --skill <目录或 SKILL.md>        加载现有技能，可重复
   -i, --image <文件>               附加图片，可重复
   --config <JSON> --profile <名称>  供应商配置文件及配置名称
+  --observation-schema <JSON>      直接观察附图并返回结构化结果，复用 A2A 观察模式
   --model <ID> --child-model <ID>  主、子 Agent 模型
   --thinking <low|medium|high|xhigh|max>
   --max-output-tokens <256–65536>  当前会话的单次模型输出容量
@@ -45,6 +47,7 @@ export function parseOptions(argv: string[]) {
     cwd: { type: 'string', short: 'C' }, skill: { type: 'string', multiple: true }, image: { type: 'string', multiple: true, short: 'i' },
     config: { type: 'string' }, profile: { type: 'string' }, model: { type: 'string' }, 'child-model': { type: 'string' }, thinking: { type: 'string' },
     'max-output-tokens': { type: 'string' },
+    'observation-schema': {type:'string'},
     'permission-mode': { type: 'string' }, json: { type: 'boolean' }, 'output-format': { type: 'string' },
     'output-last-message': { type: 'string', short: 'o' }, answer: { type: 'string' }, timeout: { type: 'string' },
     'resolve-receipt': { type: 'string' }, outcome: { type: 'string' }, note: { type: 'string' },
@@ -80,15 +83,22 @@ export const profileSchema = z.object({
   provider: z.enum(['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai']),
   baseUrl: z.url(), model: z.string().min(1), modelIds: z.array(z.string().min(1)).optional(),
   apiKeyEnv: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/).optional(), apiKeyFile: z.string().min(1).optional(), childModel: z.string().min(1).optional(),
+  credentials: z.literal('native').optional(),
   vision: z.boolean().optional(),
   options: modelOptionsSchema.optional(),
   headers: z.record(z.string(), z.string()).optional(),
-}).strict().refine(value => Boolean(value.apiKeyEnv) !== Boolean(value.apiKeyFile), '请指定 apiKeyEnv 或 apiKeyFile 其中一项');
+}).strict().refine(value => [value.apiKeyEnv,value.apiKeyFile,value.credentials].filter(Boolean).length===1, '请选择 apiKeyEnv、apiKeyFile 或 credentials: native 其中一项');
 export const configSchema = z.object({ defaultProfile: z.string().optional(), profiles: z.record(z.string(), profileSchema) }).strict();
+export const nativeConfigurationSchema=z.object({
+  version:z.literal(1),source:z.string(),profile:z.string(),digest:z.string().regex(/^[a-f0-9]{64}$/),
+  value:profileSchema,
+}).strict();
+export type NativeConfiguration=z.infer<typeof nativeConfigurationSchema>;
 export const sessionSchema = z.object({
   version: z.literal(1), id: z.uuid(), ownerId: z.uuid(), deviceId: z.uuid(), workspaceId: z.uuid(), taskId: z.uuid().optional(),
   cwd: z.string(), skills: z.array(z.string()), userResources: z.boolean(), config: z.string().optional(), profile: z.string().optional(),
   modelOverride: z.string().optional(), childModelOverride: z.string().optional(),
+  nativeConfiguration: nativeConfigurationSchema.optional(),
   maxOutputTokensOverride: z.number().int().min(256).max(65536).optional(),
   cursor: z.number().int().nonnegative().default(0), created: z.string(),
 }).strict();

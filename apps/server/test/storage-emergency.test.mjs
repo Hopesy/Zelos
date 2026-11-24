@@ -17,6 +17,7 @@ import { localDatabase } from '../dist/local-database.mjs';
 import { LocalExecutor } from '../dist/executor/local.js';
 import { Database } from '../dist/database.js';
 import { resolveStorageBudget } from '../dist/storage-budget.mjs';
+import { fixtureLink } from './helpers/fixture-link.mjs';
 
 const full = () => Object.assign(Error('private path / SQL must stay local'), { code: 'ENOSPC' });
 async function directory(t) {
@@ -74,7 +75,7 @@ test('an occupied control lock and unsafe paths preserve the original failure an
   const outside=join(base,'outside'),alias=join(base,'alias');await mkdir(outside);await writeFile(join(outside,'sentinel'),'keep');
   await link(join(outside,'sentinel'),join(base,'hardlink'));
   assert.throws(()=>new StorageEmergencyReserve(join(base,'hardlink')).initialize(),{code:'STORAGE_UNSAFE_PATH'});
-  await symlink(outside,alias,process.platform==='win32'?'junction':'dir');
+  await fixtureLink(outside,alias);
   const unsafe=new StorageEmergencyReserve(join(alias,'sentinel'));assert.throws(()=>unsafe.status(),{code:'STORAGE_UNSAFE_PATH'});
   assert.equal(unsafe.handle(full()).code,'STORAGE_DISK_FULL');assert.equal(await readFile(join(outside,'sentinel'),'utf8'),'keep');
 });

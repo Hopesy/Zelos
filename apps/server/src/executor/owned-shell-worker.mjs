@@ -12,6 +12,7 @@ const active=new Set();
 // backpressure even though Pi's onData callback is synchronous; cancellation
 // remains responsive in the separate host and job-owner processes.
 const send=value=>{const bytes=Buffer.from(JSON.stringify(value)+'\n');let offset=0;while(offset<bytes.length){const count=writeSync(1,bytes,offset,bytes.length-offset);if(!count)throw Error('Shell output pipe closed');offset+=count;}};
+send({type:'ready'});
 input.on('line',async line=>{
  let id;
  try{

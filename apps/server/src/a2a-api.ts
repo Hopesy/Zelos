@@ -8,13 +8,36 @@ import { Public, type Request } from './auth.js';
 import { A2AAuth } from './a2a-auth.js';
 import { A2AService } from './a2a-service.js';
 import { A2AActivity } from './a2a-activity.js';
+import { ModelsService } from './models.js';
+import {Config} from './config.js';
+import {ManagedModelConfigurations,managedConfigurationRequest} from './managed-model-configurations.js';
 import { createReadStream } from './guarded-fs.mjs';
 import { once } from 'node:events';
 const projectError=(error:unknown):never=>{if(error instanceof TaskNotFoundError)throw new NotFoundException('项目不存在');throw error;};
 
 @Controller()
 export class A2AController {
-  constructor(@Inject(A2AService) private service:A2AService,@Inject(A2AAuth) private auth:A2AAuth,@Inject(A2AActivity) private activity:A2AActivity){}
+  constructor(@Inject(A2AService) private service:A2AService,@Inject(A2AAuth) private auth:A2AAuth,@Inject(A2AActivity) private activity:A2AActivity,
+    @Inject(ModelsService) private models:ModelsService,@Inject(Config) private config:Config){}
+  @Post('api/a2a/model-configurations/:action') @Public()
+  async configuration(@Req() req:Request,@Param('action') action:string,@Body() body:unknown){
+    const who=await this.auth.authenticate(req.headers.authorization),parsed=managedConfigurationRequest.safeParse(body);
+    if(!parsed.success)throw new BadRequestException('模型配置字段无效');
+    const manager=new ManagedModelConfigurations(this.models,this.config),value=parsed.data;
+    if(action==='inspect')return manager.inspect(who.owner_id,value.profile);
+    if(action==='capabilities')return manager.capabilities(who.owner_id,value.model);
+    if(action==='publish')return manager.publish(who.owner_id,value);
+    if(action==='default')return manager.actualDefault(who.owner_id);
+    if(action==='test')return manager.test(who.owner_id,value);
+    throw new NotFoundException('模型配置操作不存在');
+  }
+  @Post('api/a2a/model-configurations/pin') @Public()
+  async pinConfiguration(@Req() req:Request,@Body() body:unknown){
+    const who=await this.auth.authenticate(req.headers.authorization);
+    const value=z.object({profile:z.string().min(1).max(64).optional()}).strict().safeParse(body);
+    if(!value.success)throw new BadRequestException('模型配置引用无效');
+    return this.models.profiles.pin(who.owner_id,value.data.profile);
+  }
   @Get('api/a2a/tasks/:id/activity') @Public()
   async activities(@Req() req:Request,@Res({passthrough:true}) reply:FastifyReply,@Param('id') id:string,@Query('after') after?:string,@Query('limit') limit?:string){
     const who=await this.auth.authenticate(req.headers.authorization);

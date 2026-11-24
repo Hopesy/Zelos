@@ -12,6 +12,29 @@ import { tmpdir } from 'node:os';
 import { modelSpecifications } from '../dist/model-specifications.js';
 import { applyModelOutputPolicy } from '../dist/model-output.js';
 
+test('literal gateway model reuses capacity without importing another wire protocol',async()=>{
+  const config={provider:'anthropic-messages',model:'deepseek-flash',baseUrl:'https://gateway.example/anthropic',apiKey:'fixture',options:{outputLimit:'auto'}};
+  const value=await resolveModelCapabilities(config);
+  assert.equal(value.provider,'anthropic-messages');assert.equal(await nativeModel(config),undefined);
+  assert.equal(value.modelSpecifications['deepseek-flash'].maxTokens,384000);
+  const declared=await resolveModelCapabilities({...config,modelSpecifications:{'deepseek-flash':{maxTokens:200000}}});
+  assert.equal(declared.modelSpecifications['deepseek-flash'].maxTokens,200000);
+});
+
+test('DeepSeek Anthropic gateway transmits effort through adaptive protocol and native capacity',async()=>{
+  const root=await mkdtemp(join(tmpdir(),'zelos-deepseek-wire-'));const controller=new AbortController();let payload;
+  try{
+    const runtime=await createModelRuntime({provider:'anthropic-messages',model:'deepseek-flash',baseUrl:'https://fixture.invalid',apiKey:'fixture',
+      options:{outputLimit:'auto',reasoning:true,thinkingLevel:'low'}},root,32768);
+    const model=runtime.getModel('zelos','deepseek-flash');
+    await runtime.streamSimple(model,{messages:[{role:'user',content:'Return JSON',timestamp:Date.now()}]},
+      {reasoning:'low',signal:controller.signal,onPayload:value=>{payload=value;controller.abort();return value;}}).result();
+    assert.equal(payload.max_tokens,384000);
+    assert.equal(payload.thinking.type,'adaptive');assert.equal(payload.output_config.effort,'low');
+    assert.equal(payload.thinking.budget_tokens,undefined);
+  }finally{await rm(root,{recursive:true,force:true});}
+});
+
 test('thinking defaults to Max across model and session fallbacks while preserving explicit levels', () => {
   assert.equal(defaultModelOptions.thinkingLevel, 'max');
   assert.equal(modelOptionsSchema.parse({}).thinkingLevel, 'max');

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, cp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { randomUUID, createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import JSZip from 'jszip';
@@ -16,11 +17,14 @@ import { electronRenderer } from './preview-electron.mjs';
 import { dialogueMessages } from './model-context.mjs';
 import { storage } from '../dist/storage.js';
 import {nativeSkillFixture} from './helpers/skill-runtime-fixture.mjs';
+import {executionContract} from '../dist/execution-contract.js';
 
 const directoryEntries = path => readdir(path).catch(error => { if (error.code === 'ENOENT') return []; throw error; });
 
 test('cloud Pi loop routes complete tools over authenticated WebSocket to a separate desktop process', { timeout: 150000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'zelos-device-e2e-')), root = join(dir, 'desktop-files'); await mkdir(root);
+  // The host project's module mode must not change a submitted code job.
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
   let modelCalls = 0, toolNames = [], skillRequests = [], renderRequests = [], resourceRequests = [], imageRequests = [], skillGate, releaseSkill;
   const model = createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
@@ -80,10 +84,11 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
   });
   await new Promise(r => model.listen(0, '127.0.0.1', r));
   Object.assign(process.env, { DATA_DIR: join(dir, 'cloud-data'), DATABASE_URL: '', NODE_ENV: 'test', ALLOW_REGISTRATION: 'true', AGENT_MODEL: 'fixture', AGENT_API_KEY: 'fixture-secret-never-sent-to-worker', AGENT_BASE_URL: `http://127.0.0.1:${model.address().port}/v1`, PUBLIC_APP_URL: 'https://zelos.example.test', PI_OFFLINE: '1' });
+  await import('./helpers/no-container-bootstrap.mjs');
   const { createApp } = await import('../dist/app.js'), { Database } = await import('../dist/database.js'), { DeviceExecution } = await import('../dist/device-execution.js'), { FilesService } = await import('../dist/files.js');
   const app = await createApp(true); await app.listen(0, '127.0.0.1');
   const server = app.getHttpAdapter().getInstance(), db = app.get(Database), devices = app.get(DeviceExecution), origin = `http://127.0.0.1:${server.server.address().port}`;
-  let cookie = '', worker, previewRenderer;
+  let cookie = '', worker, workerExit, previewRenderer;
   const renders = new Map();
   const api = async (method, path, payload, auth = cookie) => { const response = await server.inject({ method, url: '/api' + path, payload, headers: auth ? { cookie: auth } : {} }); return { status: response.statusCode, data: (() => { try { return response.json(); } catch { return response.body; } })(), headers: response.headers }; };
   const wait = async predicate => { for (let n = 0; n < 1600; n++) { const result = await predicate(); if (result) return result; await delay(25); } throw Error('Timed out'); };
@@ -93,8 +98,9 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     const workspaceId = randomUUID();
     assert.equal((await api('POST', `/devices/${device.id}/workspaces`, { id: workspaceId, name: 'local' })).status, 201);
     const workerEnv = { ...process.env, AGENT_API_KEY: '', AGENT_BASE_URL: '', AGENT_MODEL: '', PI_OFFLINE: '1' };
-    worker = spawn(process.execPath, [resolve('dist/executor/worker.js')], { cwd: resolve('.'), env: workerEnv, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
-    let workerErrors = ''; worker.stderr.on('data', b => { workerErrors += b; });
+    worker = spawn(process.execPath, [fileURLToPath(new URL('../dist/executor/worker.js',import.meta.url))], { cwd: fileURLToPath(new URL('../',import.meta.url)), env: workerEnv, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+    workerExit = new Promise(resolve => worker.once('exit', resolve));
+    let workerErrors = ''; worker.stderr.on('data', b => { workerErrors = (workerErrors+b).slice(-12000); });
     worker.on('message', async message => {
       assert.notEqual(message.type, 'approval', 'worker must never open a separate desktop permission dialog');
       if (message.type === 'preview-cancel') renders.get(message.id)?.abort();
@@ -106,7 +112,7 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
       }
     });
     worker.send({ type: 'start', settings: { origin, token: device.token, stateDir: join(dir, 'desktop-state'), grants: [{ id: workspaceId, name: 'local', root }], officeRoot: process.env.ZELOS_TEST_OFFICE_ROOT } });
-    await wait(() => devices.online(device.id));
+    await wait(() => { if(worker.exitCode!==null||worker.signalCode!==null)throw Error('Desktop worker exited before connecting: '+workerErrors);return devices.online(device.id); });
     await t.test('default vision sends uploaded and explicitly attached local images in the first model request', async () => {
       const canvas=createCanvas(64,64), context=canvas.getContext('2d'); context.fillStyle='#ef4444';context.fillRect(0,0,64,64);
       const png=canvas.toBuffer('image/png'), files=app.get(FilesService);
@@ -425,7 +431,9 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
         socket.on('message', listener);
       });
       // Simulate a previously queued read arriving after cloud-side revocation.
-      socket.send(JSON.stringify({ type: 'call', call: { ...freshPreview, id: probeId, version: 1, deadline: Date.now() + 3000, tool: 'preview_status', args: {} } }));
+      const lateCall={...freshPreview,id:probeId,version:2,deadline:Date.now()+3000,tool:'preview_status',args:{}};
+      lateCall.executionContract=executionContract(lateCall,{ownerId:user.data.id,deviceId:device.id});
+      socket.send(JSON.stringify({ type: 'call', call: lateCall }));
       assert.match((await rejectedLocally).error.message, /授权已撤销/);
       await assert.rejects(devices.call(user.data.id, { id: randomUUID(), taskId: task.id, runId: 'revoked', workspaceId, tool: 'read', args: { path: 'proof.txt' } }), /撤销/);
       assert.equal(await readFile(join(root, 'proof.txt'), 'utf8'), 'desktop-final\n');
@@ -434,7 +442,11 @@ test('cloud Pi loop routes complete tools over authenticated WebSocket to a sepa
     releaseSkill?.();
     for (const controller of renders.values()) controller.abort();
     await previewRenderer?.stop();
-    if (worker) { const exit = new Promise(r => worker.once('exit', r)); if (worker.connected) worker.send({ type: 'shutdown' }); else worker.kill(); await exit; }
+    if (worker) {
+      const timer=setTimeout(()=>worker.kill(),13000);
+      try { if(worker.exitCode===null&&worker.signalCode===null){if(worker.connected)worker.send({type:'shutdown'});else worker.kill();}await workerExit; }
+      finally { clearTimeout(timer); }
+    }
     await app.close(); await new Promise(r => model.close(r)); await rm(dir, { recursive: true, force: true });
   }
 });

@@ -9,6 +9,9 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { loadSharedEnvironment, readDesktopConfiguration } from './configuration.js';
 import { cliUsage } from './usage.js';
 import { storage, atomicFile } from '../storage.js';
+import { nativeConfiguration } from './native-configuration.js';
+import { createObservationContract,bindObservationContract } from '../agent-observation-node.js';
+import {contentDigest} from '../content-digest.js';
 
 // Reserve stdout for the CLI protocol, including diagnostics from dependencies.
 globalThis.console = new Console({ stdout: process.stderr, stderr: process.stderr });
@@ -45,6 +48,7 @@ async function saveSession(path: string, session: CliSession) {
 }
 async function run(options: Options): Promise<number> {
   const prompt = options.command === 'status' ? '' : await input(options);
+  const observation=options['observation-schema']?createObservationContract(JSON.parse(await readFile(resolve(options['observation-schema']),'utf8'))):undefined;
   if (stopRequested) throw Error('CLI 已中断');
   if (options.command === 'exec' && !prompt.trim()) throw Error('提示词为空');
   const sharedRuntime = loadSharedEnvironment();
@@ -86,16 +90,21 @@ async function run(options: Options): Promise<number> {
     let profile: ReturnType<typeof configSchema.parse>['profiles'][string] | undefined;
     if (options.profile && !configPath) throw Error('--profile 请同时指定 --config；默认沿用 Zelos 桌面共享配置');
     if (configPath && options.command!=='status') {
-      const config = configSchema.parse(JSON.parse((await readFile(configPath, 'utf8')).replace(/^\uFEFF/, '')));
-      const name = options.profile || session.profile || config.defaultProfile || 'default';
-      profile = config.profiles[name]; if (!profile) throw Error(`模型配置不存在：${name}`);
-      session.config = configPath; session.profile = name;
+      const binding=await nativeConfiguration(options.config || (session.nativeConfiguration?undefined:configPath),
+        options.profile || (session.nativeConfiguration?undefined:session.profile),session.nativeConfiguration);
+      if(binding){
+        session.nativeConfiguration=binding;profile=binding.value;
+        session.config=binding.source;session.profile=binding.profile;
+      }
     }
     let profileKey: string | undefined;
+    const nativeCredentials=profile?.credentials==='native'&&options.command!=='status'?await readDesktopConfiguration(sharedRuntime):undefined;
     if (profile && options.command !== 'status') {
-      profileKey = profile.apiKeyFile
+      if(profile.credentials==='native'&&(!nativeCredentials||nativeCredentials.model.provider!==profile.provider||nativeCredentials.model.baseUrl.replace(/\/$/,'')!==profile.baseUrl.replace(/\/$/,'')))
+        throw Error('原生模型连接已变化，请重新应用配置或填写当前服务的凭据');
+      profileKey = nativeCredentials?.model.apiKey || (profile.apiKeyFile
         ? (await readFile(resolve(dirname(configPath!), profile.apiKeyFile), 'utf8')).trim()
-        : process.env[profile.apiKeyEnv!];
+        : process.env[profile.apiKeyEnv!]);
       if (!profileKey) throw Error(profile.apiKeyEnv ? `请设置环境变量 ${profile.apiKeyEnv}` : '模型凭证文件为空');
     }
     const shared = options.command !== 'status' && !profile && !sharedRuntime.modelOverride ? await readDesktopConfiguration(sharedRuntime) : undefined;
@@ -139,6 +148,22 @@ async function run(options: Options): Promise<number> {
       return 0;
     }
     await db.query('INSERT INTO users(id,email,name,password_hash) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING', [session.ownerId, id + '@cli.local', 'Local CLI', '!local-cli']);
+    // Validate the effective native selection before registering workspace resources.
+    const previous = await models.resolve(session.ownerId), changedProfile = !!options.config || !!options.profile;
+    const settings = await db.one('SELECT settings FROM users WHERE id=$1', [session.ownerId]);
+    const childModel = options['child-model'] || session.childModelOverride || (shared ? shared.subtaskModel?.model : (options.session && !changedProfile ? settings?.settings?.subtaskModel?.model : undefined) || profile?.childModel);
+    if (!options.session || shared || profile || options.model || childModel || session.maxOutputTokensOverride !== undefined) {
+      const model = options.model || session.modelOverride || (shared ? shared.model.model : (options.session && !changedProfile ? previous.model : undefined) || profile?.model || previous.model);
+      const config = { ...previous, ...shared?.model, ...nativeCredentials?.model, model, ...(profile ? { provider: profile.provider, baseUrl: profile.baseUrl, apiKey: profileKey!, headers: profile.headers || nativeCredentials?.model.headers || {}, options: { ...defaultModelOptions, ...previous.options, ...profile.options, vision: profile.vision ?? profile.options?.vision ?? previous.options?.vision ?? true } } : {}),
+        modelIds: [...new Set([...(shared?.model.modelIds || profile?.modelIds || previous.modelIds || []), model, ...(childModel ? [childModel] : [])])],
+      };
+      if (session.maxOutputTokensOverride !== undefined)
+        config.options = { ...defaultModelOptions, ...config.options, outputLimit: 'custom', maxOutputTokens: session.maxOutputTokensOverride };
+      if (!config.model || !config.apiKey) throw Error('请使用 zelos configure 配置模型与凭证，或填写共享 .env');
+      await models.save(session.ownerId, config,{restoringNativeSession:!!session.taskId&&!!session.nativeConfiguration&&!options.model&&!options.thinking,thinkingLevel:options.thinking});
+    }
+    if (childModel) await db.query("UPDATE users SET settings=settings||$2::jsonb WHERE id=$1", [session.ownerId, JSON.stringify({ subtaskModel: { provider: 'zelos', model: childModel } })]);
+    else if (shared) await db.query("UPDATE users SET settings=settings-'subtaskModel' WHERE id=$1", [session.ownerId]);
     if (!await db.one('SELECT id FROM execution_devices WHERE id=$1', [session.deviceId])) {
       const registered = await devices.register(session.ownerId, { name: 'Zelos CLI', platform: process.platform }); session.deviceId = registered.id;
       await saveSession(metadata, session);
@@ -160,6 +185,7 @@ async function run(options: Options): Promise<number> {
       // CLI schemas have per-session synthetic users, while one local home is
       // the storage principal for their shared executor and resource directories.
       storage:{home,ownerId:'cli-'+createHash('sha256').update(process.platform==='win32'?home.toLowerCase():home).digest('hex')},
+      executionOwnerId:session.ownerId,
       explicitSkills: session.skills,
     });
     await devices.attachEmbedded(session.ownerId, session.deviceId, executor);
@@ -175,21 +201,6 @@ async function run(options: Options): Promise<number> {
           throw Error(`指定 Skill 加载失败：${root}。${snapshot.result.diagnostics.map((item: any) => item.message).join('；')}`);
       }
     }
-    const previous = await models.resolve(session.ownerId), changedProfile = !!options.config || !!options.profile;
-    const settings = await db.one('SELECT settings FROM users WHERE id=$1', [session.ownerId]);
-    const childModel = options['child-model'] || session.childModelOverride || (shared ? shared.subtaskModel?.model : (options.session && !changedProfile ? settings?.settings?.subtaskModel?.model : undefined) || profile?.childModel);
-    if (!options.session || shared || profile || options.model || childModel || session.maxOutputTokensOverride !== undefined) {
-      const model = options.model || session.modelOverride || (shared ? shared.model.model : (options.session && !changedProfile ? previous.model : undefined) || profile?.model || previous.model);
-      const config = { ...previous, ...shared?.model, model, ...(profile ? { provider: profile.provider, baseUrl: profile.baseUrl, apiKey: profileKey!, headers: profile.headers || {}, options: { ...defaultModelOptions, ...previous.options, ...profile.options, vision: profile.vision ?? profile.options?.vision ?? previous.options?.vision ?? true } } : {}),
-        modelIds: [...new Set([...(shared?.model.modelIds || profile?.modelIds || previous.modelIds || []), model, ...(childModel ? [childModel] : [])])],
-      };
-      if (session.maxOutputTokensOverride !== undefined)
-        config.options = { ...defaultModelOptions, ...config.options, outputLimit: 'custom', maxOutputTokens: session.maxOutputTokensOverride };
-      if (!config.model || !config.apiKey) throw Error('请使用 zelos configure 配置模型与凭证，或填写共享 .env');
-      await models.save(session.ownerId, config);
-    }
-    if (childModel) await db.query("UPDATE users SET settings=settings||$2::jsonb WHERE id=$1", [session.ownerId, JSON.stringify({ subtaskModel: { provider: 'zelos', model: childModel } })]);
-    else if (shared) await db.query("UPDATE users SET settings=settings-'subtaskModel' WHERE id=$1", [session.ownerId]);
     const fileIds: string[] = [];
     for (const path of options.image || []) {
       const absolute = resolve(path), info = await stat(absolute);
@@ -199,6 +210,7 @@ async function run(options: Options): Promise<number> {
       fileIds.push((await app.get(FilesService).put(session.ownerId, basename(path), bytes)).id);
     }
     if (session.taskId) {
+      if(observation)await bindObservationContract(db,await tasks.get(session.ownerId,session.taskId),observation);
       if (shared) {
         // The session lock is held and the headless queue has not started yet.
         // Refresh the root selection before answers/cancelled runs are resumed,
@@ -220,10 +232,19 @@ async function run(options: Options): Promise<number> {
         await tasks.resume(session.ownerId, task.id, randomUUID(), options.permission);
     } else {
       const task = await tasks.create(session.ownerId, { prompt, workspaceId: session.workspaceId, permissionMode: options.permission || 'default', model: options.model, thinkingLevel: options.thinking, fileIds },false,false,undefined,unified?id:undefined);
+      if(observation)await bindObservationContract(db,task,observation);
       session.taskId = task.id;
     }
     await saveSession(metadata, session);
     const taskId = session.taskId!;
+    if(session.nativeConfiguration){
+      const binding=session.nativeConfiguration,task=await tasks.get(session.ownerId,taskId);
+      const effective={model:task.model,thinkingLevel:task.thinking_level,
+        childModel:session.childModelOverride||binding.value.childModel,
+        maxOutputTokensOverride:session.maxOutputTokensOverride};
+      emit('configuration',{configuration:{version:binding.version,profile:binding.profile,nativeDigest:binding.digest,
+        digest:contentDigest({nativeDigest:binding.digest,...effective}),...effective}});
+    }
     emit('session.started', { session_id: id, task_id: taskId, cwd: session.cwd, resumed: !!options.session });
     if (!json) console.error(`Zelos 会话：${id}`);
     cancel = async () => { await tasks.cancel(session.ownerId, taskId); };
@@ -251,7 +272,8 @@ async function run(options: Options): Promise<number> {
           const output = await lastOutput(task);
           if (options['output-last-message']) await writeFile(resolve(options['output-last-message']), output, 'utf8');
           emit('result', { session_id: id, task_id: taskId, status: question ? 'waiting' : task.status, exit_code: code, output, error: task.error || null,
-            ...(task.agent_state?.responseIncomplete ? { error_code: 'model_output_truncated' } : {}), pending_receipts: await pendingReceipts(), usage: await cliUsage(db, session.ownerId, taskId) });
+            ...(task.agent_state?.observationOptions?{request_options:task.agent_state.observationOptions}:{}),
+            ...(task.agent_state?.responseIncomplete ? { error_code: 'model_output_truncated' } : task.agent_state?.observationFailure ? {error_code:task.agent_state.observationFailure.code}:{}), pending_receipts: await pendingReceipts(), usage: await cliUsage(db, session.ownerId, taskId) });
           if (!json && !brokenPipe) { if (output) process.stdout.write(output + '\n'); if (question) console.error(`等待输入：${question.title || JSON.stringify(question)}\n使用 zelos resume ${id} --answer "答复" 继续。`); if (task.error) console.error(task.error); }
           return code;
         }

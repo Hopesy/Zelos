@@ -175,8 +175,13 @@ for(const layoutScope of ['accounts','local'])test(`actual ${layoutScope} upload
   const output=await files.put(account,'result.txt',Buffer.from('result'),{taskId,kind:'artifact'});
   assert.equal(Number((await db.one('SELECT COUNT(*) AS n FROM task_file_references WHERE task_id=$1 AND file_id=$2',[taskId,output.id])).n),1);
   assert.equal((await fetch(origin+'/api/storage/status')).status,401);
+  const wait={status:'waiting',source:'service-storage',retryAt:Date.now()+60000,reasons:['account-bytes-budget'],recovery:{conditions:[]}};
+  await db.query("UPDATE tasks SET status='queued',agent_state=agent_state||$2::jsonb WHERE id=$1",[taskId,JSON.stringify({storageWait:wait})]);
   const accountStatus=await (await fetch(origin+'/api/storage/status',{headers:{cookie:a}})).json(),otherStatus=await (await fetch(origin+'/api/storage/status?ownerId='+account,{headers:{cookie:b}})).json();
   assert.equal(accountStatus.budget.bytes,1024*1024);assert.equal(accountStatus.taskReferences.links,2);assert.equal(otherStatus.taskReferences.links,0);assert.ok(!JSON.stringify(accountStatus).includes(f.root));assert.ok(!JSON.stringify(otherStatus).includes(account));
+  assert.equal(accountStatus.pressure.length,1);assert.equal(accountStatus.pressure[0].mode,'snapshot-not-reservation');
+  assert.equal(accountStatus.waitingTasks.total,1);assert.equal(accountStatus.waitingTasks.items[0].id,taskId);assert.equal(otherStatus.waitingTasks.total,0);
+  await db.query("UPDATE tasks SET status='completed',agent_state=agent_state-'storageWait' WHERE id=$1",[taskId]);
   const tools = app.get(ToolResults), imageResult = data => ({ content: [{ type: 'image', mimeType: 'image/png', data: data.toString('base64') }] });
   await tools.save(taskId, 'run', 'small', 'fixture', imageResult(Buffer.from('small-image')), []);
   const unavailable = await tools.save(taskId, 'run', 'over-budget', 'fixture', { content: [

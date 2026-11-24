@@ -108,6 +108,10 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     const parsed=taskOptions.safeParse(optionParts[0]?.content?.value||{type:contractType});
     if(!parsed.success)throw new RequestMalformedError('zelos.task.v1 参数无效：'+parsed.error.issues.map(i=>`${i.path.join('.')}: ${i.message}`).join('; ').slice(0,600));
     const options=parsed.data;
+    if(options.maxOutputTokens!==undefined&&options.executionMode!=='observation')
+      throw new RequestMalformedError('maxOutputTokens 用于 observation 节点，其他模式沿模型配置');
+    if(options.executionMode==='observation'&&(!options.resultSchema||options.scene||options.inputBundles?.length||options.projectDelivery||options.rerunProject))
+      throw new RequestMalformedError('observation 模式需要 resultSchema，输入使用 fileIds 和 input');
     if(options.resultSchema)validateSchema(options.resultSchema);
     if(options.projectDelivery){
       if(options.executionMode!=='project'||options.scene)throw new RequestMalformedError('调用方项目交付使用 project 模式，通过 resources 提供业务能力');
@@ -205,12 +209,15 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     if(options.input!==undefined)prompt+='\n\n业务输入：\n'+JSON.stringify(options.input);
     if(options.executionMode==='project')prompt+='\n\n项目执行：你是项目主 Agent。先全量预检和保存来源/覆盖索引，再用 spawn_agents 按原始文件在独立目录派发，每份原图全部页/视图留在同一子任务。处理子任务问题并逐图核验交付，最后生成项目覆盖清单、成果引用和跨图关系。服务自动运行子任务并在消息到达后继续协调。';
     if(options.projectDelivery)prompt+=callerDeliveryPrompt(options.projectDelivery);
-    if(options.resultSchema)prompt+=`\n\n交付约定：除证据文件外，将最终结构化 JSON 写入 ${options.resultFile} 并注册为成果；交付前按以下 JSON Schema 校验。不能确认的内容如实标记，不得虚构。\n${JSON.stringify(options.resultSchema)}`;
+    if(options.resultSchema)prompt+=options.executionMode==='observation'
+      ? `\n\n观察结果合同：直接回复符合以下 Schema 的完整 JSON；服务端负责校验并保存为 ${options.resultFile}。不确定项按合同表达。\n${JSON.stringify(options.resultSchema)}`
+      : `\n\n交付约定：除证据文件外，将最终结构化 JSON 写入 ${options.resultFile} 并注册为成果；交付前按以下 JSON Schema 校验。不能确认的内容如实标记，不得虚构。\n${JSON.stringify(options.resultSchema)}`;
     if(prompt.length>256000)throw new RequestMalformedError('合并后的输入超过 256000 字符，请使用文件传递资料');
     contextId||=randomUUID();
     const resourceBinding=options.resources?await this.resources.select(who.owner_id,options.resources):undefined;
     const environment=resourceBinding?.metadata.execution;
-    const task=await this.tasks.create(who.owner_id,{prompt,model:options.model,modelProfile:options.modelProfile,thinkingLevel:options.thinkingLevel,
+    if(options.executionMode==='observation'&&environment?.kind==='workspace')throw new RequestMalformedError('observation 模式使用独立任务输入，请选择 isolated 资源');
+    const task=await this.tasks.create(who.owner_id,{prompt,model:options.model,modelProfile:options.modelProfile,modelConfiguration:options.modelConfiguration,thinkingLevel:options.thinkingLevel,
       workspaceId:environment?.kind==='workspace'?environment.workspaceId:undefined,
       fileIds:options.fileIds,scene:options.scene,executionTarget:'cloud',permissionMode:who.permission_mode,
       idempotencyKey:'a2a:'+requestHash([who.owner_id,incoming.messageId]),
@@ -296,6 +303,10 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
         ...(row.project_run?{projectRun:{previousTaskId:row.project_run.previousTaskId,rootTaskId:row.project_run.rootTaskId,selectedSourceIds:row.project_run.selectedSourceIds}}:{}),
         ...(children.length?{children:children.map(child=>({taskId:child.id,title:child.title,status:child.status,model:child.model,provider:child.model_provider,thinkingLevel:child.thinking_level,phase:child.agent_state?.phase,error:child.error,retryOf:child.retry_of||undefined,supersededBy:child.superseded_by||undefined,checks:child.agent_state?.checks||[]}))}:{}),
         ...(progress?{progress:{eventId:String(progress.id),type:progress.type,tool:progress.tool,label:progress.label,at:new Date(progress.created).toISOString()}}:{}),
+        ...(row.agent_state?.observationOptions?{observationOptions:row.agent_state.observationOptions}:{}),
+        ...(options.executionMode==='observation'&&row.agent_state?.responseIncomplete
+          ?{failure:{code:'model_output_truncated',requestOptions:{maxOutputTokens:options.maxOutputTokens??'configured'}}}
+          :row.agent_state?.observationFailure?{failure:row.agent_state.observationFailure}:{}),
         ...(validation?{validation}:{}),...(row.status==='interrupted'?{interrupted:true,retry:'new-task'}:{})},
     };
     if(terminal.has(state)){

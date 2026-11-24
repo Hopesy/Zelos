@@ -108,6 +108,18 @@ const thinkingDepth = computed({
   get: () => form.options.thinkingLevel,
   set: (level: string) => { form.options.thinkingLevel=level;form.options.reasoning=true; },
 });
+const thinkingLevels=ref<string[]>([]),thinkingLoading=ref(false),thinkingError=ref('');
+let thinkingRequest=0;
+watch(()=>[form.provider,form.model,nativeConnection.value,zelos.user?.id],async()=>{
+  const request=++thinkingRequest;thinkingError.value='';thinkingLevels.value=[];
+  if(!form.model||!zelos.user){thinkingLoading.value=false;return;}
+  thinkingLoading.value=true;
+  try{
+    const result=await post<{levels:string[]}>('/models/thinking-levels',{provider:form.provider,model:form.model,...(nativeConnection.value?{accountProvider:zelos.modelConfig.accountProvider}:{})});
+    if(request===thinkingRequest)thinkingLevels.value=result.levels;
+  }catch(error){if(request===thinkingRequest)thinkingError.value=(error as Error).message;}
+  finally{if(request===thinkingRequest)thinkingLoading.value=false;}
+},{immediate:true});
 const capacityLabel = computed(() => {
   const size = form.options.contextWindow;
   if (!Number.isFinite(size) || size <= 0) return "—";
@@ -216,6 +228,7 @@ watch(form, clearFeedback, { flush: "sync" });
 watch(headers, clearFeedback, { deep: true, flush: "sync" });
 onBeforeUnmount(() => {
   generation++;
+  thinkingRequest++;
   hideKey();
   discoveryController?.abort();
 });
@@ -724,7 +737,8 @@ async function testConnection() {
         <div id="model-panel-generation" v-show="activeTab==='generation'" class="model-panel" role="tabpanel" aria-labelledby="model-tab-generation" data-model-tab="generation">
         <p class="model-panel-description">设置默认回复行为，也可以在对话中调整思考程度。</p>
         <section class="model-section model-thinking-section">
-          <ThinkingSlider v-model="thinkingDepth" :disabled="busy || testing || discovering" />
+          <ThinkingSlider v-model="thinkingDepth" :levels="thinkingLevels" :disabled="busy || testing || discovering || thinkingLoading" />
+          <p v-if="thinkingError" role="alert">{{thinkingError}}</p>
         </section>
 
 

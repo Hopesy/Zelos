@@ -192,7 +192,11 @@ async function runCommand(name: string, args = '') {
           busy.value = true;
           const task = await patch<Task>(`/tasks/${props.taskId}/thinking`, { thinkingLevel: level });
           zelos.upsertTask(task); setThinking(task.thinking_level!);
-        } else setThinking(level);
+        } else {
+          const levels=(zelos.modelConfig as any).thinkingLevelsByModel?.[selectedModel.value] as string[]|undefined;
+          if(levels&&!levels.includes(level))throw Error(`当前模型的思考强度支持 ${levels.join('、')}`);
+          setThinking(level);
+        }
       }
     } else if (name === 'reload') await resourcePanel.value?.reload();
     else if (name === 'compact' || name === 'tree') {
@@ -614,21 +618,17 @@ defineExpose({
           type="button"
           :disabled="primaryAction.disabled"
           class="send-button"
+          :class="{ 'send-button-stop': primaryAction.kind === 'stop' }"
           :aria-label="primaryAction.label"
           :aria-busy="stopping || submitPending"
           :title="primaryAction.kind === 'send' && workspaceError ? workspaceError : primaryAction.label"
           @click="activatePrimary"
         >
           <Icon v-if="submitPending || stopping" name="LoaderCircle" :size="18" class="send-spinner" />
-          <svg v-else-if="primaryAction.kind === 'stop'" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+          <svg v-else-if="primaryAction.kind === 'stop'" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" />
           </svg>
-          <svg v-else width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M10.55 4.05a1.6 1.6 0 0 1 2.9 0l7.15 14.3a1.15 1.15 0 0 1-1.53 1.55L12 16.5 4.93 19.9a1.15 1.15 0 0 1-1.53-1.55z"
-              fill="currentColor"
-            />
-          </svg>
+          <Icon v-else name="ArrowRight" :size="20" :stroke="1.5" />
         </button>
       </div>
     </div>

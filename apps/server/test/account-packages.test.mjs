@@ -91,7 +91,7 @@ test('account packages install without a space, share cloud/local configuration,
 test('backup preserves account sources, restores older schemas and resets environment caches',{timeout:60000},async()=>{
  const root=await mkdtemp(join(tmpdir(),'zelos-package-backup-')),data=join(root,'data'),restored=join(root,'restored');
  Object.assign(process.env,{DATA_DIR:data,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true'});
- const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{createBackup,inspectBackup,restoreBackup}=await import('../dist/backup.js');
+ const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js'),{createBackup,inspectBackup,restoreBackup}=await import('../dist/backup.js'),{PluginPackages}=await import('../dist/plugin-packages.js');
  let app=await createApp(true);try{
   const registered=await app.getHttpAdapter().getInstance().inject({method:'POST',url:'/api/auth/register',payload:{name:'Backup',email:'backup@fixture.test',password:randomUUID()}}),owner=registered.json().id,db=app.get(Database),id=randomUUID(),revision=randomUUID(),bundle={entry:'sample.ts',files:[{path:'sample.ts',data:Buffer.from('export default pi=>{};').toString('base64')}]};
   await db.query("INSERT INTO pi_packages(id,owner_id,source,revision,scope,execution_target,bundle) VALUES($1,$2,'local:sample.ts',$3,'account','account',$4)",[id,owner,revision,JSON.stringify(bundle)]);
@@ -101,12 +101,14 @@ test('backup preserves account sources, restores older schemas and resets enviro
   await db.query("INSERT INTO execution_devices(id,owner_id,name,platform,token_hash) VALUES($1,$2,'Offline','test',$3)",[device,owner,randomUUID()]);
   await db.query('INSERT INTO pi_package_cleanup(owner_id,device_id,package_id) VALUES($1,$2,$3)',[owner,device,randomUUID()]);
   await db.query('INSERT INTO execution_releases(id,owner_id,device_id,workspace_id,task_id,run_id) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),owner,device,randomUUID(),randomUUID(),randomUUID()]);
+  assert.equal((await app.get(PluginPackages).list(owner)).packages.find(item=>item.id===id).enabled,true);
   await app.close();app=null;
   const archive=await createBackup(data,'','Package-backup-2026'),decoded=await inspectBackup(archive,'Package-backup-2026');
   assert.deepEqual(decoded.rows.pi_packages[0].bundle,bundle);assert.deepEqual(decoded.rows.pi_package_deployments,[]);assert.deepEqual(decoded.rows.pi_package_state[0].operation,{});
   assert.deepEqual(decoded.rows.pi_package_cleanup,[]);
   assert.deepEqual(decoded.rows.execution_releases,[]);
   process.env.DATA_DIR=restored;await restoreBackup(archive,'Package-backup-2026',restored,'');app=await createApp(true);
+  assert.equal((await app.get(PluginPackages).list(owner)).packages.find(item=>item.id===id).enabled,false);
   const row=await app.get(Database).one('SELECT * FROM pi_packages WHERE id=$1',[id]);assert.equal(row.scope,'account');assert.equal(row.enabled,false);assert.equal(row.metadata.restoreRequired,true);assert.deepEqual(row.bundle,bundle);
   await app.close();app=null;
   // Re-encode an archive with the previous release's schema, exercising the

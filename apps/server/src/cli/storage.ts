@@ -4,10 +4,16 @@ import { createRequire } from 'node:module';
 import { inspectStorage } from '../storage-inventory.mjs';
 const runtime=createRequire(import.meta.url)('../../runtime-home.cjs');
 export async function storageCommand(args:string[]){
-  const {values,positionals}=parseArgs({args,allowPositionals:true,options:{home:{type:'string'},from:{type:'string'},destination:{type:'string'},'root-id':{type:'string'},copy:{type:'boolean'},'dry-run':{type:'boolean'},online:{type:'boolean'},json:{type:'boolean'},cloud:{type:'boolean'},'max-entries':{type:'string'},'max-depth':{type:'string'},'timeout-ms':{type:'string'},kind:{type:'string'}}});
+  const {values,positionals}=parseArgs({args,allowPositionals:true,options:{account:{type:'string'},home:{type:'string'},from:{type:'string'},destination:{type:'string'},'root-id':{type:'string'},copy:{type:'boolean'},'dry-run':{type:'boolean'},online:{type:'boolean'},json:{type:'boolean'},cloud:{type:'boolean'},'max-entries':{type:'string'},'max-depth':{type:'string'},'timeout-ms':{type:'string'},kind:{type:'string'}}});
   const command=positionals[0]||'inspect',root=resolve(values.home||(values.cloud?process.env.DATA_DIR:undefined)||process.env.ZELOS_HOME||process.env.ZELOS_USER_DATA||runtime.defaultHome());
   if(positionals.length>1||!['inspect','status','prepare','migrate','backup','gc','relocate','relocate-home','relocate-control','consolidate','forget'].includes(command))throw Error('用法：zelos storage inspect | status | prepare | migrate | backup | gc | relocate | relocate-home | relocate-control | consolidate | forget [--home <目录>] [--from <源目录或能力清单>] [--dry-run] [--online] [--destination <新目录>]');
   if(values.copy&&!['relocate','relocate-home','relocate-control'].includes(command)||values['root-id']&&command!=='forget')throw Error('--copy 用于 relocate / relocate-home / relocate-control；--root-id 用于 forget');
+  if(values.account!==undefined){
+    if(command!=='status'||!values.account||values.from||values.destination||values.online||values.kind||values['max-entries']||values['max-depth']||values['timeout-ms']||values['dry-run'])throw Error('--account <账号ID> 用于 storage status，复用服务账号状态投影');
+    if(values.cloud&&!values.home&&!process.env.DATA_DIR)throw Error('--cloud 请提供 --home 或 DATA_DIR');
+    const {accountStorageStatus}=await import('../storage-account-status.mjs');
+    process.stdout.write(JSON.stringify(await accountStorageStatus(root,values.account),null,2)+'\n');return 0;
+  }
   if(values.online && command!=='gc')throw Error('--online 请与 storage gc 一起使用');
   const options={copy:values.copy,dryRun:values['dry-run'],onProgress:(value:any)=>process.stderr.write(JSON.stringify(value)+'\n')};
   if(command==='relocate-control'){
@@ -47,6 +53,12 @@ export async function storageCommand(args:string[]){
       ...(values['timeout-ms']!==undefined?{timeoutMs:Number(values['timeout-ms'])}:{}),
       ...(values.kind!==undefined?{kind:values.kind}:{}),
     });
+    if(!['error','missing'].includes(report.status)){
+      const {inspectStorageControl}=await import('../storage-control.mjs');
+      const control=await inspectStorageControl(root);
+      Object.assign(report,{governance:{status:control.status,measurement:'persisted-ledger-and-current-volume',
+        roots:control.roots.map((item:any)=>({id:item.id,status:item.status||'ready',pressure:item.pressure,metrics:item.metrics,activeOperations:item.activeOperations,reservedBytes:item.reservedBytes,activeLeases:item.activeLeases,persistentReferences:item.persistentReferences,eligibleLogicalBytes:item.eligibleLogicalBytes})),errors:control.errors}});
+    }
     process.stdout.write(JSON.stringify(report,null,2)+'\n');return ['error','missing'].includes(report.status)?2:0;
   }
   if(values.kind!==undefined||values['max-entries']!==undefined||values['max-depth']!==undefined||values['timeout-ms']!==undefined)throw Error('扫描参数请与 storage inspect 一起使用');

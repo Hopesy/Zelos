@@ -9,10 +9,12 @@ import {capabilityCache} from './capability-artifacts.mjs';
 import {preparationUpdate} from './resource-preparation.mjs';
 import {ProcessStorage} from './storage-process.mjs';
 import {createOwnedMcpProcess} from './mcp-owned-process.js';
+import {nativeSandboxFilesystem,nativeExecutable,sandboxEnvironment,verifySandboxFiles} from './native-sandbox-policy.js';
 import {
   mcpConnection,
   mcpOperation,
   redactMcp,
+  resolveMcpConnection,
   type McpConnection,
   type McpOperation,
 } from "./mcp-schema.js";
@@ -29,12 +31,13 @@ type RuntimeInput = {
   container?:{image:string;mounts:string[];cwd:string;namespace:string};
   scope?:{taskId?:string;workspaceId?:string;runId?:string};
   documentDirectory?:string;
+  nativeSandbox?:{settingsVersion:string};
 };
 type McpSession = {
   key: string;
   signature: string;
   child: {
-    pid?:number;connected:boolean;exitCode:number|null;signalCode:NodeJS.Signals|null;stderr:ChildProcess['stderr'];
+    pid?:number;connected:boolean;closed?:boolean;exitCode:number|null;signalCode:NodeJS.Signals|null;stderr:ChildProcess['stderr'];
     on(event:string,listener:(...args:any[])=>void):unknown;once(event:string,listener:(...args:any[])=>void):unknown;off(event:string,listener:(...args:any[])=>void):unknown;
     send(message:any,callback?:(error:Error|null)=>void):boolean;kill(signal?:NodeJS.Signals):boolean;
   };
@@ -48,6 +51,8 @@ type McpSession = {
   containerName?:string;
   stderr: string;
   scope?:RuntimeInput['scope'];
+  nativeSandbox?:RuntimeInput['nativeSandbox'];
+  documentRuntime?:string|null;
 };
 
 /** Each conversation/server owns a process and a private runtime directory.
@@ -103,7 +108,15 @@ export class McpRuntime {
     this.closingSessions.add(session);
     if(!session.budget)this.stop(session.child as ChildProcess);
     return (session.closing = (async () => {
-      if(session.budget)await session.budget.finish();
+      if(session.budget){
+        // Let Pi close stdio first so durable services release their own locks.
+        // The Job remains the final bounded stop proof and lease owner.
+        if(session.child.connected){
+          session.child.send({type:'close'},()=>{});
+          await new Promise<void>(resolve=>{const timer=setTimeout(resolve,2500);session.exited.then(()=>{clearTimeout(timer);resolve();});});
+        }
+        await session.budget.finish();
+      }
       await session.exited;
       if(session.containerName)await executionDocker(['rm','-f',session.containerName],{windowsHide:true,timeout:10000}).catch(error=>{if(managedExecution())throw error;});
       const rel = relative(session.root, session.directory);
@@ -140,9 +153,9 @@ export class McpRuntime {
     if(!processes){processes=new ProcessStorage(input.stateDir);this.localProcesses.set(resolve(input.stateDir),processes);}
     const budget=process.platform==='win32'&&!input.cloud?await processes.prepare({...input.scope,project:input.cwd,
       paths:input.documentDirectory?[input.documentDirectory]:[],category:'mcp'}):undefined;
-    const directory = budget?.privateRoot||await mkdtemp(join(root, "session-"));
+    const directory = budget?(input.nativeSandbox?join(budget.privateRoot,'work'):budget.privateRoot):await mkdtemp(join(root, "session-"));
     // Do not inherit provider keys, backend secrets or device credentials.
-    const env: NodeJS.ProcessEnv = {};
+    let env: NodeJS.ProcessEnv = {};
     for (const key of [
       "PATH",
       "Path",
@@ -166,7 +179,22 @@ export class McpRuntime {
       env.ZELOS_TEST_ALLOW_LOOPBACK = process.env.ZELOS_TEST_ALLOW_LOOPBACK;
     }
     let child:McpSession['child'];
-    try { child = budget?await createOwnedMcpProcess(budget,env):spawn(
+    let documentRuntime:string|null|undefined;
+    try {
+      const kind=input.connection.transport==='stdio'&&input.connection.command==='zelos-document-mcp'?input.connection.args?.[0]:undefined;
+      if(input.nativeSandbox){
+        if(!budget||!input.cwd)throw Object.assign(Error('当前 MCP 执行平台尚未配置所请求的原生沙箱'),{code:'EXECUTION_SANDBOX_PLATFORM'});
+        await mkdir(directory);await verifySandboxFiles(input.cwd);
+        if(['cad','pdf'].includes(kind||''))documentRuntime=await prepareBuiltinCapability(kind==='cad'?'cad':'pdf-connector',{cache:capabilityCache(input.stateDir),use:budget.resources,signal:budget.signal});
+        if(input.documentDirectory)await mkdir(input.documentDirectory,{recursive:true});
+        env=sandboxEnvironment(process.env,env,budget.temporary);
+      }
+      const configured=input.nativeSandbox?resolveMcpConnection(input.connection):input.connection;
+      const executable=input.nativeSandbox&&configured.transport==='stdio'&&configured.command!=='zelos-document-mcp'
+        ?await nativeExecutable(configured.command,input.cwd!,{...env,...configured.env}):undefined;
+      const filesystem=input.nativeSandbox?await nativeSandboxFilesystem({root:input.cwd!,state:input.stateDir,temporary:budget!.temporary,
+        readonly:[...documentRuntime?[documentRuntime]:[],...executable?[executable]:[]],writable:[directory,...input.documentDirectory?[input.documentDirectory]:[]]}):undefined;
+      child = budget?await createOwnedMcpProcess(budget,env,filesystem,directory):spawn(
       process.execPath,
       nodeWorkerArgs(new URL("./mcp-runner.mjs", import.meta.url)),
       {
@@ -178,9 +206,7 @@ export class McpRuntime {
       },
     ); }catch(error){if(budget)await budget.finish();else await rm(directory,{recursive:true,force:true});throw error;}
     child.on("error", () => {});
-    const exited = new Promise<void>((done) =>
-      child.once("close", () => done()),
-    );
+    const exited = child.closed?Promise.resolve():new Promise<void>(done=>child.once('close',()=>done()));
     const session: McpSession = {
       key,
       signature,
@@ -193,6 +219,7 @@ export class McpRuntime {
       stderr: '',
       budget,
       scope:input.scope,
+      nativeSandbox:input.nativeSandbox,documentRuntime,
     };
     child.stderr?.setEncoding('utf8');
     child.stderr?.on('data', chunk => { session.stderr = (session.stderr + chunk).slice(-4000); });
@@ -209,6 +236,7 @@ export class McpRuntime {
   ) {
     const connection = mcpConnection.parse(input.connection),
       operation = mcpOperation.parse(input.operation);
+    if(input.nativeSandbox&&(input.cloud||connection.transport!=='stdio'||process.platform!=='win32'))throw Object.assign(Error('当前 MCP 入口尚未配置所请求的原生沙箱'),{code:'EXECUTION_SANDBOX_PLATFORM'});
     if (input.cloud && connection.transport === "stdio"&&!input.container)
       throw Error("云端 MCP 命令必须在所属工作空间容器内执行");
     if (this.closing) throw Error("MCP 正在关闭");
@@ -220,19 +248,18 @@ export class McpRuntime {
     let session: McpSession | undefined,
       success = false;
     try {
-      const signature = createHash("sha256")
-        .update(
-          JSON.stringify([
+      const identity=[
             connection,
             input.cwd,
             input.cloud,
             input.timeoutMs,
             input.container,
             resolve(input.stateDir),
-          ]),
-        )
-        .digest("hex");
+          ];
+      const dataSignature=createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+      const signature=input.nativeSandbox?createHash('sha256').update(JSON.stringify([...identity,input.nativeSandbox])).digest('hex'):dataSignature;
       session = this.sessions.get(key);
+      if(session&&JSON.stringify(session.nativeSandbox)!==JSON.stringify(input.nativeSandbox)){await this.dispose(session);session=undefined;}
       // Conversations retain their MCP state across turns. Remember the latest
       // run for release fencing while preserving the existing client process.
       if(session)session.scope=input.scope;
@@ -242,15 +269,15 @@ export class McpRuntime {
       const documentKind=connection.transport==='stdio'&&connection.command==='zelos-document-mcp'?connection.args?.[0]:undefined;
       const preparing=!session;
       const persistentDocumentDirectory=input.sessionKey&&!input.container&&['cad','pdf'].includes(documentKind||'')
-        ?join(resolve(input.stateDir),'mcp','document-services',createHash('sha256').update(JSON.stringify([key,signature])).digest('hex')):undefined;
+        ?join(resolve(input.stateDir),'mcp','document-services',createHash('sha256').update(JSON.stringify([key,dataSignature])).digest('hex')):undefined;
       session ||= await this.create(key, signature, {...input,documentDirectory:persistentDocumentDirectory});
-      const documentRuntime = preparing && !input.container && ['cad','pdf'].includes(documentKind || '')
-        ? await prepareBuiltinCapability(documentKind==='cad'?'cad':'pdf-connector',{signal:session.budget?AbortSignal.any([session.budget.signal,...signal?[signal]:[]]):signal,cache:capabilityCache(input.stateDir),use:session.budget?.resources,progress:(value:any)=>update?.(preparationUpdate(value))}) : undefined;
+      const documentRuntime = session.documentRuntime ?? (preparing && !input.container && ['cad','pdf'].includes(documentKind || '')
+        ? await prepareBuiltinCapability(documentKind==='cad'?'cad':'pdf-connector',{signal:session.budget?AbortSignal.any([session.budget.signal,...signal?[signal]:[]]):signal,cache:capabilityCache(input.stateDir),use:session.budget?.resources,progress:(value:any)=>update?.(preparationUpdate(value))}) : undefined);
       signal?.throwIfAborted();
       // The engine owns durable documents/jobs. Its data survives transport
       // eviction and host restart, while probes remain disposable. Scope by the
       // authenticated task/connection identity and its filesystem authority.
-      const documentScope = createHash('sha256').update(JSON.stringify([key,signature])).digest('hex');
+      const documentScope = createHash('sha256').update(JSON.stringify([key,dataSignature])).digest('hex');
       const documentStateDirectory = input.sessionKey
         ? input.container
           ? posix.join(input.container.cwd,'.zelos','document-services',documentScope)

@@ -1,0 +1,505 @@
+{
+  "schema": 1,
+  "date": "2026-11-19",
+  "goal": "沿原计划完成 SBX-03 Windows 原生 Shell 文件与网络策略的可运行切片",
+  "scope": "源码 Windows x64 PowerShell；其余 SBX 条目保留原计划",
+  "workspace": {
+    "root": "C:\\Users\\zhouh\\Desktop\\Zelos",
+    "head": "dad5e5f6a4000315f6b3cba327ba9cd4dfc106c2",
+    "priorUncommittedChanges": "preserved",
+    "sources": [
+      {
+        "path": "apps/server/src/windows-sandbox.mjs",
+        "bytes": 4957,
+        "sha256": "8f694f92651097a873f0b4dab45fcc1aaf4e43cd63b4e23901d47eb180bb30e8"
+      },
+      {
+        "path": "apps/server/src/execution-capabilities.ts",
+        "bytes": 2537,
+        "sha256": "ffc6e8e32231df3a8ac358720999a637ba0745fa70c6d54f5acb604fd0387995"
+      },
+      {
+        "path": "apps/server/src/execution-contract.ts",
+        "bytes": 4141,
+        "sha256": "cc012a8ebb7f181cf0e461006a37bd66c5d1dee707b6a90af5b26edb23e51973"
+      },
+      {
+        "path": "apps/server/src/execution-identity.ts",
+        "bytes": 1499,
+        "sha256": "575e828212f1d15a3268c56cd56f285b8a7964c1cd7c4e7d546ac92c6191a85f"
+      },
+      {
+        "path": "apps/server/src/workspace-execution-settings.ts",
+        "bytes": 9678,
+        "sha256": "08f3d848dd10e8c4022cb330c38f9288d8cb9aff00d3cf579c493b01b93d14f6"
+      },
+      {
+        "path": "apps/server/src/workspace-resource-settings.ts",
+        "bytes": 11853,
+        "sha256": "d5d3e99e78524e2ed862048740cdb679df8d84a2af9db9e19b5b466b1c1d1054"
+      },
+      {
+        "path": "apps/server/src/device-execution.ts",
+        "bytes": 44770,
+        "sha256": "317566c8af63a15e6f5fc2b4bfcbd6624f92ba6e008e9f11c2e7234a2412aab8"
+      },
+      {
+        "path": "apps/server/src/command-logs.ts",
+        "bytes": 14067,
+        "sha256": "bb12d37c66bdd5fc4e64a3aa3ed23ddefc39a12d6ccfb5d6be109249565db43e"
+      },
+      {
+        "path": "apps/server/src/executor/local.ts",
+        "bytes": 74939,
+        "sha256": "2bb345528f0d08cbf3ccc1fb3e599caf4e2212adf7847db53355af0cc0795066"
+      },
+      {
+        "path": "apps/server/src/executor/command-logs.ts",
+        "bytes": 17089,
+        "sha256": "491db858df6d44594f138af9d8468c00f6cd70a19f450c424252fb1d907c5a1d"
+      },
+      {
+        "path": "apps/server/src/executor/owned-shell.ts",
+        "bytes": 4117,
+        "sha256": "2152899443db5ba9c305c174e4f4ccfb0649718ea7f041c6bc2527e40cae32fc"
+      },
+      {
+        "path": "apps/server/src/executor/owned-shell-worker.mjs",
+        "bytes": 1809,
+        "sha256": "16e43478f4354758f8e4e9dbbfaea2133d1d3242765d76aafa7cb3c284b6a3ea"
+      },
+      {
+        "path": "apps/server/src/executor/shell-sandbox.ts",
+        "bytes": 4352,
+        "sha256": "4918235238958ee025c385c09dd170927cb8a863f6198491a31f3ca0af384790"
+      },
+      {
+        "path": "apps/server/test/native-shell.test.mjs",
+        "bytes": 15614,
+        "sha256": "45a231641bb728f2c4c0c31c3cb8afaca58fb777148c80555009ae2dc6bbcc7d"
+      },
+      {
+        "path": "apps/server/test/storage-device.test.mjs",
+        "bytes": 20804,
+        "sha256": "ed83efb9f506db9ed4e23099ac34425cd1f673937ce3ccbfb921958332acb20c"
+      },
+      {
+        "path": "scripts/test-storage-governance.mjs",
+        "bytes": 6488,
+        "sha256": "beac40be985ed8ca0d379040c625ee0db2c15588f8877f3d1cb922a534bc9f09"
+      }
+    ]
+  },
+  "environment": {
+    "windows": "Windows 11 家庭版 中文版 10.0.26200.9974 x64",
+    "node": "v24.19.0",
+    "nativeProbe": {
+      "tier": "base-container",
+      "needsDaclAugmentation": false,
+      "warnings": [],
+      "probes": {
+        "baseContainerApiPresent": true,
+        "nativeCaptureAvailable": true,
+        "guardedCaptureAvailable": false,
+        "bfscfgPresent": false,
+        "bfsCompiledIn": false,
+        "baseContainerSupportsDenyPaths": true,
+        "baseContainerSupportsEnumeratePaths": true,
+        "baseContainerSupportsIngressHostLoopbackAllow": true,
+        "baseContainerSupportsIdentitylessLoopbackProxy": true,
+        "isolationSessionAvailable": true,
+        "hyperlightAvailable": true,
+        "uiCapabilities": {
+          "canBlockClipboardRead": true,
+          "canBlockClipboardWrite": true,
+          "canBlockInputInjection": true,
+          "canBlockInputMethodChanges": true,
+          "canBlockExternalUiObjects": true,
+          "canBlockGlobalUiNamespace": true,
+          "canBlockDesktopSwitching": true,
+          "canBlockLogoffOrShutdown": true,
+          "canBlockSystemParameterChanges": true,
+          "canBlockDisplaySettingsChanges": true
+        }
+      }
+    }
+  },
+  "runtime": {
+    "source": "https://registry.npmjs.org/@microsoft/mxc-sdk/-/mxc-sdk-1.1.0.tgz",
+    "package": "@microsoft/mxc-sdk@1.1.0",
+    "license": "MIT",
+    "archiveBytes": 40567504,
+    "verifiedNpmIntegrity": "sha512-tSOPZ14ddCiXHc4hVNQp5Yi22HSQEfXh58Z4O/tLzERi+23rfRmMrJoxVK5jZYhlll68u4eF/UlQSaXWyUMj4w==",
+    "helper": {
+      "path": ".Zelos-temp/sbx-native-20261119/package/bin/x64/wxc-exec.exe",
+      "bytes": 12700520,
+      "sha256": "6d466c6b0109bab4bcace6738e11f886d801ea977346db49707488fcbd3afc8a"
+    },
+    "distribution": "host ZELOS_MXC_EXECUTABLE; optional resource package remains planned"
+  },
+  "validation": {
+    "uniquePassedCases": 25,
+    "combinations": {
+      "nativeAndDevices": 17,
+      "ordinaryShell": 7,
+      "sourceWorker": 1
+    },
+    "latestAffectedCases": 3,
+    "helperLocationGuard": 1,
+    "finalPolicyCases": 2,
+    "build": {
+      "status": "passed",
+      "path": ".Zelos-temp/sbx-native-20261119/build-final.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verifyPi": {
+      "status": "passed",
+      "path": ".Zelos-temp/sbx-native-20261119/verify-pi.log",
+      "bytes": 3203,
+      "sha256": "a85faa11e66fe71671dcfcea44a2cab13bed7fbfe11bade02a21af7abce33fbc"
+    },
+    "nativeAccessResults": "ℹ native access results: {\"own\":\"ok\",\"input\":\"source\",\"inputWrite\":\"denied\",\"legacyInputWrite\":\"denied\",\"outside\":\"denied\",\"junction\":\"denied\",\"settings\":\"denied\",\"newLink\":\"denied\",\"child\":\"denied\",\"hostSecret\":null,\"explicit\":\"explicit\",\"profile\":\"task-private\",\"control\":\"denied\",\"loopback\":\"denied\",\"direct\":\"denied\"}",
+    "phases": [
+      {
+        "name": "native-first",
+        "path": ".Zelos-temp/sbx-native-20261119/native-first.log",
+        "bytes": 1467,
+        "sha256": "bd9a1c2d206ffa469c5f72aed0f0f4092d4acdae1e8264286bcea8eede8d82d9",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 0,
+            "failed": 2,
+            "durationMs": 12363.9637
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 2804090,
+          "ownedRunRemoved": true
+        },
+        "status": "failed"
+      },
+      {
+        "name": "native-second",
+        "path": ".Zelos-temp/sbx-native-20261119/native-second.log",
+        "bytes": 2746,
+        "sha256": "b94a1a7edf0ab4c61a021354f4a6c7e8599c0285715e787438cb60f984a2c909",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 0,
+            "failed": 2,
+            "durationMs": 17074.7646
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 2787610,
+          "ownedRunRemoved": true
+        },
+        "status": "failed"
+      },
+      {
+        "name": "native-third",
+        "path": ".Zelos-temp/sbx-native-20261119/native-third.log",
+        "bytes": 5341,
+        "sha256": "0ee43701331e9bc6ad347498c7979e26d01494a1f462565ca95da35ca2985638",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 0,
+            "failed": 2,
+            "durationMs": 26332.7567
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 3095245,
+          "ownedRunRemoved": true
+        },
+        "status": "failed"
+      },
+      {
+        "name": "native-fourth",
+        "path": ".Zelos-temp/sbx-native-20261119/native-fourth.log",
+        "bytes": 1623,
+        "sha256": "67b02a8f752148f9f369fb0f8937f104b470c6b467fd461f924bbdedd5bacc51",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 1,
+            "failed": 1,
+            "durationMs": 28523.2055
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 2991954,
+          "ownedRunRemoved": true
+        },
+        "status": "failed"
+      },
+      {
+        "name": "native-final",
+        "path": ".Zelos-temp/sbx-native-20261119/native-final.log",
+        "bytes": 673,
+        "sha256": "400369a26ba4f7922d3bfc471882139e82fdb529aa62ad1601aba026d602188f",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 2,
+            "failed": 0,
+            "durationMs": 25415.8291
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 2057.7248
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 3009606,
+          "ownedRunRemoved": true
+        },
+        "status": "passed"
+      },
+      {
+        "name": "native-network-contract",
+        "path": ".Zelos-temp/sbx-native-20261119/native-network-contract.log",
+        "bytes": 2496,
+        "sha256": "58af6d86f7e4c05407c4547f16dcfb7a7087f94e14c6db7c2a5e7d7d45fc86ba",
+        "blocks": [
+          {
+            "tests": 14,
+            "passed": 13,
+            "failed": 1,
+            "durationMs": 50577.107
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 4890327,
+          "ownedRunRemoved": true
+        },
+        "status": "failed"
+      },
+      {
+        "name": "native-lifecycle",
+        "path": ".Zelos-temp/sbx-native-20261119/native-lifecycle.log",
+        "bytes": 2342,
+        "sha256": "c406352f6d559734bd28d716889597571cd3e8afd454b78e24a88e566431811e",
+        "blocks": [
+          {
+            "tests": 17,
+            "passed": 17,
+            "failed": 0,
+            "durationMs": 92965.1425
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1918.8578
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 4836490,
+          "ownedRunRemoved": true
+        },
+        "status": "passed"
+      },
+      {
+        "name": "legacy-shell",
+        "path": ".Zelos-temp/sbx-native-20261119/legacy-shell.log",
+        "bytes": 1170,
+        "sha256": "b0d9750d71a398dc4d6057a606faba4b64c0247344f4dab268fe7595313445ea",
+        "blocks": [
+          {
+            "tests": 7,
+            "passed": 7,
+            "failed": 0,
+            "durationMs": 62226.0581
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1818.8964
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 4519849,
+          "ownedRunRemoved": true
+        },
+        "status": "passed"
+      },
+      {
+        "name": "source-shell",
+        "path": ".Zelos-temp/sbx-native-20261119/source-shell.log",
+        "bytes": 548,
+        "sha256": "79b37c8b16cb28fc843b34fdc3375cccb03ea433ee9620304edffae9626d8e1f",
+        "blocks": [
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 15021.9479
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1741.172
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 4087481,
+          "ownedRunRemoved": true
+        },
+        "status": "passed"
+      },
+      {
+        "name": "native-last",
+        "path": ".Zelos-temp/sbx-native-20261119/native-last.log",
+        "bytes": 1084,
+        "sha256": "2a312513c7995ddd0bd9391765a3e79e56c2b543208e2c64da4ae91b8f49a0c0",
+        "blocks": [
+          {
+            "tests": 3,
+            "passed": 3,
+            "failed": 0,
+            "durationMs": 30922.2974
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1967.3992
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 4099566,
+          "ownedRunRemoved": true
+        },
+        "status": "passed"
+      },
+      {
+        "name": "helper-guard",
+        "path": ".Zelos-temp/sbx-native-20261119/helper-guard.log",
+        "bytes": 567,
+        "sha256": "5f0051338638e623bb369c6c4f6b139b1319b378e0cebc7c34bb5d4d0f04de22",
+        "blocks": [
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 4349.5918
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1817.0918
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 1508387,
+          "ownedRunRemoved": true
+        },
+        "status": "passed"
+      },
+      {
+        "name": "policy-last",
+        "path": ".Zelos-temp/sbx-native-20261119/policy-last.log",
+        "bytes": 693,
+        "sha256": "22ad2b142eb19f6cf4253114c0b4801c8b36244643898bdae8fd10a3051f3f9c",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 2,
+            "failed": 0,
+            "durationMs": 5103.9888
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1641.6566
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 4651412,
+          "ownedRunRemoved": true
+        },
+        "status": "passed"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "topic": "PSEC object paths",
+      "initial": "Missing policy objects caused CreateProcessSecurityEnvironment HRESULT 0x80070003",
+      "resolution": "Use existing protected objects; await worker readiness before user command admission"
+    },
+    {
+      "topic": "Ancestor enumeration",
+      "initial": "An enumerate-only rule at the workspace root overrode its writable grant",
+      "resolution": "Omit ancestors already covered by read/write or read-only grants; real workspace access passed"
+    },
+    {
+      "topic": "Hard links",
+      "initial": "A pre-existing granted hard-link name read the outside sentinel",
+      "resolution": "Inspect workspace hard links before each command; OS rejects new links to ungranted sources"
+    },
+    {
+      "topic": "Git Bash",
+      "initial": "NtCreateDirectoryObject BaseNamedObjects msys failed with 0xC0000022",
+      "resolution": "Current native adapter exposes PowerShell; Bash fails before user-command admission",
+      "remaining": true,
+      "source": "https://github.com/microsoft/mxc/issues/1061"
+    },
+    {
+      "topic": "Test fixture",
+      "initial": "TCP baseline reset and expected service exception handled as return value",
+      "resolution": "Consume baseline socket shutdown and assert authenticated rejection explicitly"
+    }
+  ],
+  "evidenceReuse": "The final helper-location and legacy-input protections were rechecked with real native filesystem/network and source worker cases. Previously passed cancellation/crash/replay paths and ordinary Shell behavior remain unchanged.",
+  "cleanup": {
+    "allAbsent": true,
+    "recycled": [
+      "mxc-sdk-1.1.0.tgz",
+      "package/bin/x64/mxc_ffi.dll",
+      "request.json",
+      "fixture"
+    ],
+    "controlledRunsRemoved": true,
+    "observedFixturePeakBytes": 4890327,
+    "retained": "Fixed helper, MIT license, compact logs and reference source snippets",
+    "preExistingRunPreserved": ".Zelos-temp/st-awEAKM",
+    "activeMxcProcesses": 0
+  },
+  "remaining": [
+    "Bash/MSYS compatibility",
+    "search, Skill, plugins and local stdio MCP native policy",
+    "ConPTY",
+    "optional helper capability packaging and resource leases",
+    "SBX-04 authorization scope, expiry, protected-object changes and network approval recovery",
+    "Linux/macOS and production deployment verification"
+  ],
+  "links": {
+    "design": "docs/design/sandbox.md#windows-原生-shell-文件与网络策略",
+    "plan": "docs/exec-plans/active/platform-roadmap.md#sbx-03-桌面原生沙箱",
+    "history": "docs/histories/desktop-pi-evolution.md#2026-11-19-windows-psec-powershell-原生策略"
+  }
+}

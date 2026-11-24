@@ -2,6 +2,15 @@
 
 更新：2026-10-31。当前固定 Pi 1.4.0，pi-code 1.5.2。继续采用“完整复用 AgentSession、优先公开 API、集中管理必要内部适配、按行为回归验收”的路线。最新源码对照、升级修复与技术判断见 [Pi 1.4 架构复审](../histories/desktop-pi-evolution.md#pi)。
 
+<a id="native-thinking-levels"></a>
+## 思考档位与原生能力
+
+2026-11-24：模型设置、对话选择、CLI 与新配置发布复用 Pi 公开 `getSupportedThinkingLevels` 和原生 `thinkingLevelMap`。Zelos 从现有五档语法中提供模型支持且同名生效的选项；`model-capabilities.ts` 集中解析，`model-runtime.ts` 复用同一元数据构造请求。切换供应商模型时，支持的原选择继续保留，其余默认选用目标模型的最高可用档并在界面展示。显式无效档位在执行前返回支持列表。
+
+DeepSeek flash 的原生选项为 `low / high / max`。其 Anthropic 协议通过 Pi 的 `forceAdaptiveThinking` 发送 `output_config.effort`，三个选项均按同名发送。DeepSeek 官方将 `medium` 与 `xhigh` 列作 `high` 的兼容别名；新配置使用原生名称，避免用户选择与实际生效值出现歧义。依据：[官方思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)。
+
+历史任务和已发布的固定 profile 保留原始载荷、摘要及恢复语义。界面显示旧值并提示选择当前模型支持的档位；新配置及新的显式选择执行校验。CLI 原生配置、供应商凭据及调用方用途引用继续使用各自原有格式。
+
 ## 1. 职责与依赖方向
 
 2026-11-01 基础包精简核对：已检查 Pi 1.4.0 的 `DefaultPackageManager`、`DefaultResourceLoader`、`loadSkills` 和 MCP 公开入口。业务运行二进制的固定哈希归档、离线导入、平台匹配和宿主文档 worker 的 Node 依赖解析继续由既有能力资源适配提供。此次扩展 `documents`、`pdf-connector`、`legacy-storage`，复用原有准备、共享、取消、校验及缓存流程；Pi 的包管理、技能加载、会话和工具生命周期沿用现有 SDK 接口。

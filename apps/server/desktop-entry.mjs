@@ -14,7 +14,18 @@ function close(code = 0) {
   })();
   return shutdown;
 }
-process.on('message', message => { if (message?.type === 'shutdown') void close(); });
+process.on('message', async message => {
+  if (message?.type === 'shutdown') return void close();
+  if (message?.type !== 'exit-activity') return;
+  let state;
+  try {
+    await starting;
+    const { Database } = await import('./dist/database.js');
+    const { desktopActivity } = await import('./dist/desktop-activity.js');
+    state = await desktopActivity(app.get(Database));
+  } catch { state = { unknown: true }; }
+  if (process.connected) process.send({ type: 'exit-activity', id: message.id, state }, () => {});
+});
 process.on('disconnect', () => void close());
 process.on('SIGINT', () => void close());
 process.on('SIGTERM', () => void close());

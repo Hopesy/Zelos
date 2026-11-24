@@ -1,0 +1,547 @@
+{
+  "date": "2026-11-19",
+  "timezone": "Asia/Shanghai",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "request": "磁盘治理验收收尾，沿用现有功能；逐项核实沙箱演进的实现与证据。",
+  "baseline": "dad5e5f6a4000315f6b3cba327ba9cd4dfc106c2",
+  "workspace": "Existing uncommitted storage and desktop changes preserved. Current fix is local-jobs.ts CommonJS staging plus the existing device fixture ESM parent.",
+  "implementation": {
+    "file": "apps/server/src/local-jobs.ts",
+    "behavior": "Workbench JavaScript is staged as script.cjs so parent package type does not change CommonJS execution. The existing actual device test verifies one effect after result-registration retry.",
+    "piChanges": false
+  },
+  "initialFailure": {
+    "historical": "2026-11-13: 10 child cases passed, test-file exit failed; final whole-file success was missing.",
+    "reproducedThisRun": "Initial run reached all cases: workbench require failed because script.js inherited the repository type:module. The historical early process exit did not recur.",
+    "afterFix": "17/17 device cases and the cleanup check passed, existing 150s timeout and effect assertions preserved."
+  },
+  "runs": [
+    {
+      "name": "device-before",
+      "command": "node scripts/test-storage-governance.mjs --only=device-execution",
+      "exitCode": 1,
+      "tests": [
+        17
+      ],
+      "pass": [
+        15
+      ],
+      "fail": [
+        2
+      ],
+      "skipped": [
+        0
+      ],
+      "durationMs": [
+        114448.9177
+      ],
+      "budget": {
+        "storageTestBudget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 26621278,
+          "ownedRunRemoved": true
+        }
+      },
+      "log": {
+        "path": ".Zelos-temp/disk-sbx-audit-20261119/device-before.log",
+        "bytes": 4314,
+        "sha256": "2d2ebe3eea7b3dbc104dc10dfb2203ac5836960037183cf87807b7295ebc2af5"
+      }
+    },
+    {
+      "name": "device-after",
+      "command": "node scripts/test-storage-governance.mjs --only=device-execution",
+      "exitCode": 0,
+      "tests": [
+        17,
+        1
+      ],
+      "pass": [
+        17,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        138385.5077,
+        2039.5813
+      ],
+      "budget": {
+        "storageTestBudget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 26736333,
+          "ownedRunRemoved": true
+        }
+      },
+      "log": {
+        "path": ".Zelos-temp/disk-sbx-audit-20261119/device-after.log",
+        "bytes": 2417,
+        "sha256": "6704e91e94df4d27c98c999c67664ffb3b517bbc137940863d9382add03bc520"
+      }
+    },
+    {
+      "name": "storage-final",
+      "command": "node scripts/test-storage-governance.mjs --only=storage-metrics,storage-device,storage-pressure,task-storage-admission,fixture-link",
+      "exitCode": 0,
+      "tests": [
+        24,
+        1
+      ],
+      "pass": [
+        24,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        15971.9116,
+        1746.0174
+      ],
+      "budget": {
+        "storageTestBudget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 5242114,
+          "ownedRunRemoved": true
+        }
+      },
+      "log": {
+        "path": ".Zelos-temp/disk-sbx-audit-20261119/storage-final.log",
+        "bytes": 3069,
+        "sha256": "fde30e92d3febc68210a4c4a650667dec06ff7ee5238e51b471a72cf44e329df"
+      }
+    },
+    {
+      "name": "lifecycle-final",
+      "command": "node scripts/test-storage-governance.mjs --only=execution-release,execution-run-authority,storage-writes,storage-resource-lifecycle",
+      "exitCode": 0,
+      "tests": [
+        35,
+        1
+      ],
+      "pass": [
+        35,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        56240.9012,
+        1778.7194
+      ],
+      "budget": {
+        "storageTestBudget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 9750884,
+          "ownedRunRemoved": true
+        }
+      },
+      "log": {
+        "path": ".Zelos-temp/disk-sbx-audit-20261119/lifecycle-final.log",
+        "bytes": 4301,
+        "sha256": "31b0a71d06311bda6a4aa3de956a9b3061c3a5838d2bedf77def7c3bf1676d78"
+      }
+    },
+    {
+      "name": "sandbox-final",
+      "command": "node .Zelos-temp/disk-sbx-audit-20261119/sandbox-local.mjs",
+      "exitCode": 0,
+      "tests": [
+        29
+      ],
+      "pass": [
+        29
+      ],
+      "fail": [
+        0
+      ],
+      "skipped": [
+        0
+      ],
+      "durationMs": [
+        70179.4646
+      ],
+      "budget": {
+        "tests": [
+          "sandbox-broker",
+          "sandbox-broker-health",
+          "execution-layout",
+          "browser-network",
+          "installer-network",
+          "workspace-execution-settings",
+          "agent-permissions"
+        ],
+        "exitCode": 0,
+        "observedPeakBytes": 13724138,
+        "limitBytes": 134217728,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/disk-sbx-audit-20261119/sandbox-final.log",
+        "bytes": 3451,
+        "sha256": "67f06d88251e3aa2a41746611c7e82e3671b2cdbfa0be7e45cf01e51d2614688"
+      }
+    },
+    {
+      "name": "ui-final",
+      "command": "ZELOS_UI_EVIDENCE=.Zelos-temp/disk-sbx-audit-20261119/ui node scripts/test-storage-governance.mjs --only=storage-pressure-ui",
+      "exitCode": 0,
+      "tests": [
+        1,
+        1
+      ],
+      "pass": [
+        1,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        21562.15,
+        1851.0132
+      ],
+      "budget": {
+        "storageTestBudget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 65341801,
+          "ownedRunRemoved": true
+        }
+      },
+      "log": {
+        "path": ".Zelos-temp/disk-sbx-audit-20261119/ui-final.log",
+        "bytes": 744,
+        "sha256": "bdbef09d4c96a2146a982d6085e5c1674a1475b9fde0bb4fa0c9fe2e668e77f0"
+      }
+    }
+  ],
+  "checks": {
+    "typescript": {
+      "command": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json",
+      "exitCode": 0,
+      "log": {
+        "path": ".Zelos-temp\\disk-sbx-audit-20261119\\build.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "piBoundary": {
+      "command": "pnpm run verify:pi",
+      "exitCode": 0,
+      "log": {
+        "path": ".Zelos-temp\\disk-sbx-audit-20261119\\verify-pi.log",
+        "bytes": 3203,
+        "sha256": "215c2cfceda78502aca27336e92bf4848381f4c707a1ed08964a818fad539137"
+      }
+    }
+  },
+  "ui": {
+    "operations": [
+      "Login in source Electron",
+      "Read actual service capacity warning and queued task",
+      "Query an authorized execution device",
+      "Check 520px layout",
+      "Cancel fixture task and restore budget",
+      "Refresh and verify normal capacity"
+    ],
+    "result": {
+      "path": ".Zelos-temp\\disk-sbx-audit-20261119\\ui\\result.json",
+      "bytes": 2203,
+      "sha256": "8869d742653e7d8d4a2b7040eb73eee65363750ea40aab69f38a3b1e19cff54e"
+    },
+    "visuallyInspected": [
+      "device-storage-narrow.png",
+      "desktop-recovered.png"
+    ],
+    "screenshots": [
+      {
+        "path": ".Zelos-temp\\disk-sbx-audit-20261119\\ui\\desktop-blocked.png",
+        "bytes": 146906,
+        "sha256": "fb8eda351cf1a7eb6102c4caf55ff48c139476f6adbbe6bc71fcce3bea154b5c"
+      },
+      {
+        "path": ".Zelos-temp\\disk-sbx-audit-20261119\\ui\\desktop-narrow.png",
+        "bytes": 69545,
+        "sha256": "b2c641e5c22a2d1f6c400b4dc7c18d40203a7a0169548db4837654335041cc67"
+      },
+      {
+        "path": ".Zelos-temp\\disk-sbx-audit-20261119\\ui\\device-storage.png",
+        "bytes": 116122,
+        "sha256": "015471eae5a5947164ddd39ce34a3494328c4a56c0da158f36a55af63a0c445b"
+      },
+      {
+        "path": ".Zelos-temp\\disk-sbx-audit-20261119\\ui\\device-storage-narrow.png",
+        "bytes": 57410,
+        "sha256": "c316369818464341605f64b45fc42a4276c33581c98a5f9dd6949e2b610de96b"
+      },
+      {
+        "path": ".Zelos-temp\\disk-sbx-audit-20261119\\ui\\desktop-recovered.png",
+        "bytes": 61090,
+        "sha256": "879b7bcd2be94f892e024136a8243fabe27508065341adb4af3bd2dbcc422d5f"
+      }
+    ]
+  },
+  "verificationScope": {
+    "real": [
+      "Windows worker processes",
+      "HTTP/WebSocket",
+      "SQLite",
+      "Four concurrent upload processes",
+      "Capability resources and worker teardown",
+      "Source Electron UI",
+      "Pi with local protocol model fixture"
+    ],
+    "injected": [
+      "ENOSPC/atomic publication failure",
+      "Small capacity thresholds",
+      "Result-registration interruption"
+    ],
+    "broker": "Authenticated local protocol fixture; deployed Docker/gVisor paths were inspected, not started."
+  },
+  "completed": [
+    "DISK-07 Windows status/metrics/device receipts",
+    "DISK-08 current-host staged integration and cleanup",
+    "SBX-01..05 implementation/evidence audit"
+  ],
+  "remaining": [
+    "SBX-01 common versioned path/network/environment/lease policy and actual backend capabilities",
+    "SBX-03 Windows restricted-token/MXC file/network enforcement and probing",
+    "SBX-04 authorization scopes, expiry/revocation and connection restoration",
+    "Target Linux rootless/gVisor, byte/inode quotas and parser isolation",
+    "Real dual-volume, second-host and special deployment migrations",
+    "Pi initial spill writer awaits public injection capability"
+  ],
+  "inheritedEvidence": [
+    "docs/histories/evidence/2026-11-08-storage-inventory-budget.json",
+    "docs/histories/evidence/2026-11-08-storage-reservations.json",
+    "docs/histories/evidence/2026-11-08-storage-resources-gc.json",
+    "docs/histories/evidence/2026-11-08-storage-automatic-maintenance.json",
+    "docs/histories/evidence/2026-11-09-storage-checkpoint-output.json",
+    "docs/histories/evidence/2026-11-10-external-process-budgets.json",
+    "docs/histories/evidence/2026-11-10-browser-profile-recovery.json",
+    "docs/histories/evidence/2026-11-11-update-resource-lifetimes.json",
+    "docs/histories/evidence/2026-11-11-home-copy-coordinator-recovery.json"
+  ],
+  "sourceFingerprints": [
+    {
+      "path": "apps/server/src/local-jobs.ts",
+      "bytes": 6476,
+      "sha256": "290fb2c80a733dae8d5ea8a70a27b21e7c02555873c38a02d5060dd586310a3e"
+    },
+    {
+      "path": "apps/server/src/storage-metrics.mjs",
+      "bytes": 2600,
+      "sha256": "8df148a1b1a9450397fcda67c87793204a62102ef6123dec56098718140ed543"
+    },
+    {
+      "path": "apps/server/src/storage-device-status.mjs",
+      "bytes": 4098,
+      "sha256": "3d48795176785a69caf9d7d26e00803c9327ca2556bd19aa842d9ae347d1cf84"
+    },
+    {
+      "path": "apps/server/src/storage-pressure.mjs",
+      "bytes": 3634,
+      "sha256": "6b5741fe246886e6e75356e60f4a5a5f19d9c00160fdb61a7227f403210abde1"
+    },
+    {
+      "path": "apps/server/src/storage-errors.mjs",
+      "bytes": 3682,
+      "sha256": "9bcd8b6b8755b3a964fa22fc2d9900965f810ee698a83cf22b188fb01f4165d5"
+    },
+    {
+      "path": "apps/server/src/storage-ledger.mjs",
+      "bytes": 61506,
+      "sha256": "9a579ce7295c257b81d9ca22ff41cf2f1979e57174bf23a0ba924af688793c58"
+    },
+    {
+      "path": "apps/server/src/storage-gc.mjs",
+      "bytes": 14033,
+      "sha256": "a0352f80d8d62f0f1040f610ab8c00fc20fca95b98b16da69a4ab83cfa54a1f3"
+    },
+    {
+      "path": "apps/server/src/storage-control.mjs",
+      "bytes": 7008,
+      "sha256": "6a6f3479227b0e08996fb9987402b46ddaf14e143b6217d0a4d23295bf144fe0"
+    },
+    {
+      "path": "apps/server/src/storage-account-status.mjs",
+      "bytes": 5489,
+      "sha256": "6ba2a56cc8c33673c067ab1b6867cc2745976d2063d63383639db9983c7ad8c1"
+    },
+    {
+      "path": "apps/server/src/cli/storage.ts",
+      "bytes": 8794,
+      "sha256": "a5162dfc2eead2d0b65959a420e42eb48fe48ca382ab901d3c75fa2809a87f31"
+    },
+    {
+      "path": "apps/server/src/device-execution.ts",
+      "bytes": 41972,
+      "sha256": "587fe7f6f96248529a32faaa4f1ebcf6da268bdfa2f4d2e1abc599400270d8bb"
+    },
+    {
+      "path": "apps/server/src/executor/local.ts",
+      "bytes": 73126,
+      "sha256": "0e5bfea0f176d24b08da9eccf01c5f99a4e3f18f14a2ec7d9caf891df8a03cce"
+    },
+    {
+      "path": "apps/server/src/executor/worker.ts",
+      "bytes": 11504,
+      "sha256": "26a5a944fd04db9656279de1ff3d4047968bbfe2ed030b000c274a6f38ad6231"
+    },
+    {
+      "path": "apps/server/src/task-storage-admission.ts",
+      "bytes": 2873,
+      "sha256": "7645312c3fa1083693e40c942a5743a70e4247ad7cd3dc2ea1600d1b1ae00eee"
+    },
+    {
+      "path": "apps/server/src/tasks.ts",
+      "bytes": 103447,
+      "sha256": "1ba8ec7b9caf2915f1d7e5af4d32806cb1b683b7968e2f26395658c1e909fac8"
+    },
+    {
+      "path": "apps/server/src/native-process-owner.mjs",
+      "bytes": 8056,
+      "sha256": "44da42ffc667edb30a00ee2c3b471cdae155814bc64c2812cd020005fca28f98"
+    },
+    {
+      "path": "apps/server/src/execution-release.ts",
+      "bytes": 6752,
+      "sha256": "1808187d20e208ac5a20dc3a123767b399c6dd21f80122ee08c3dc1dfa01ddb7"
+    },
+    {
+      "path": "apps/server/src/executor/run-authority.ts",
+      "bytes": 2777,
+      "sha256": "72d085add182f769773f5674fb724c9c95f42e597e21c4908ea5177b7bb943aa"
+    },
+    {
+      "path": "apps/server/src/sandbox-policy.mjs",
+      "bytes": 3078,
+      "sha256": "c4e7187d4253004e5b48ad0e03e1e7e29fe0437b49b63a1c63eb8721608ad300"
+    },
+    {
+      "path": "apps/server/src/sandbox-broker.mjs",
+      "bytes": 15333,
+      "sha256": "6c59f068f903df1da29a27b4f8688845e820c5a1c8fb966227e94b7b058d5410"
+    },
+    {
+      "path": "apps/server/src/managed-execution.mjs",
+      "bytes": 5921,
+      "sha256": "6f7fff44cbb17f4c38ec394dd84a9cf0528db836f5357600fa0c34eb1893537b"
+    },
+    {
+      "path": "apps/server/src/execution-layout.mjs",
+      "bytes": 7307,
+      "sha256": "3b691385dcae17e4ad1083675959ee47dadde800e8a608c39375c449c0f5203e"
+    },
+    {
+      "path": "apps/server/src/workspace-execution-settings.ts",
+      "bytes": 9486,
+      "sha256": "d69e8b04136f7f08ecefbd88869d00063e06b61825f4724ba87b46229dcebe21"
+    },
+    {
+      "path": "apps/server/src/agent-permissions.ts",
+      "bytes": 1392,
+      "sha256": "9f66896ed68bba3760a406eb60c6fad90e32f6ed0a0c248acff0ddb23c44cee7"
+    },
+    {
+      "path": "apps/web/src/components/DeviceStorageSettings.vue",
+      "bytes": 7076,
+      "sha256": "31a287f57da64f24a9742312645bbfc5d785cf8f8d220bd899a5792079bad380"
+    },
+    {
+      "path": "apps/web/src/components/StorageSettings.vue",
+      "bytes": 15071,
+      "sha256": "e25be4a01373d9ec4244ac12a9d160f11ab19fc89e8798758af5ddb49bb69ab7"
+    },
+    {
+      "path": "apps/web/src/lib/storage-status.ts",
+      "bytes": 2051,
+      "sha256": "87ae877941866c7912738a905cf1e39365b6ec878c272776ef74ee169be726ad"
+    },
+    {
+      "path": "apps/server/test/device-execution.test.mjs",
+      "bytes": 46222,
+      "sha256": "a600529e318cef99e5c49dac5876239db52c2d5790c94dfe46823feb64dfcc00"
+    },
+    {
+      "path": "apps/server/test/storage-metrics.test.mjs",
+      "bytes": 6554,
+      "sha256": "43db9423ddd1a38e32248fd2efb153e40eb32e84857c27cba4e1a67b20db43b1"
+    },
+    {
+      "path": "apps/server/test/storage-device.test.mjs",
+      "bytes": 11546,
+      "sha256": "f72c2d4aa22299211d9c55fe6d68186c18d691bd3c1f4f4f9451089fc033b3c3"
+    },
+    {
+      "path": "apps/server/test/storage-pressure.test.mjs",
+      "bytes": 12388,
+      "sha256": "a33bcc3f6cf40dcee91513ee4023af66ed12de915212ac9956ab6e9a58790539"
+    },
+    {
+      "path": "apps/server/test/task-storage-admission.test.mjs",
+      "bytes": 6472,
+      "sha256": "b4910b9ed6bd9262862a310f546faf190ef9c829115a6253ed05f4817a27ff26"
+    },
+    {
+      "path": "apps/server/test/execution-release.test.mjs",
+      "bytes": 17104,
+      "sha256": "286cf14023cacbcf25202fdf494ece3382d2179fa5fa3e045609772c2a5e5cad"
+    },
+    {
+      "path": "apps/server/test/execution-run-authority.test.mjs",
+      "bytes": 7988,
+      "sha256": "fb91e8784bff523d82cad7511959d2a89f3913bbc47fb3b9be546340fb2180fa"
+    },
+    {
+      "path": "apps/server/test/storage-resource-lifecycle.test.mjs",
+      "bytes": 9850,
+      "sha256": "e85e18c182d4d242e04b23d626ceb4424919e5df16e1d9266ca1de70df7975ec"
+    },
+    {
+      "path": "apps/server/test/storage-writes.test.mjs",
+      "bytes": 21324,
+      "sha256": "7ce59362b0361875d7a25339229ec1126f4a1f6749f42be91ad2cc8960170047"
+    },
+    {
+      "path": "apps/server/test/storage-pressure-ui.test.mjs",
+      "bytes": 8863,
+      "sha256": "d0ea9014f007200229029b9b96c6bb545e1c56c043ada481e36d5c6680fa555f"
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 6208,
+      "sha256": "47d8f538cfbe1d4d5f5de92e9040fbb3114be0beeb00b108131f4e03d3daf268"
+    }
+  ],
+  "cleanup": {
+    "controlledRunsRemoved": true,
+    "maximumSampledRunBytes": 65341801,
+    "testLimitBytes": 134217728,
+    "processFiles": ".Zelos-temp/disk-sbx-audit-20261119",
+    "existingNovember13Run": ".Zelos-temp/st-awEAKM was preserved"
+  }
+}

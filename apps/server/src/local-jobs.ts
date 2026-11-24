@@ -61,7 +61,9 @@ export async function runLocalJob(devices: DeviceExecution, files: FilesService,
     result = await invoke("ocr-output", "write", { path: `${outputDir}/识别结果.txt`, content: text });
   } else if (job.kind === "code") {
     const windows = target.platform === "win32";
-    const suffix = request.language === "python" ? "py" : request.language === "javascript" ? "js" : windows ? "ps1" : "sh";
+    // Workbench JavaScript keeps its CommonJS contract even when the executor
+    // state directory is inside a project whose package.json declares ESM.
+    const suffix = request.language === "python" ? "py" : request.language === "javascript" ? "cjs" : windows ? "ps1" : "sh";
     const script = `.zelos/runtime/inputs/jobs/${job.id}/script.${suffix}`;
     const bytes = Buffer.from((windows && suffix === "ps1" ? "\uFEFF$ErrorActionPreference = 'Stop'\n" : "") + request.prompt, "utf8");
     const staged=await invoke("code-input", "import_file", { path: script, hash: hash(bytes), base64: bytes.toString("base64") });

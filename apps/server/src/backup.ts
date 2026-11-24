@@ -22,6 +22,7 @@ import { Config } from "./config.js";
 import { Database } from "./database.js";
 import { storage,atomicFile } from './storage.js';
 import {backfillTaskFiles} from './task-file-references.js';
+import {writePluginIndex} from './resource-files.js';
 const derive = promisify(scrypt),
   zip = promisify(gzip),
   unzip = promisify(gunzip);
@@ -476,6 +477,13 @@ export async function restoreBackup(
           `SELECT setval(pg_get_serial_sequence('${table}','id'),GREATEST(COALESCE((SELECT max(id) FROM "${table}"),0),1),EXISTS(SELECT 1 FROM "${table}"))`,
         );
     });
+    // Account package files are editable configuration; align their projection
+    // with the disabled restore state before normal resource loading resumes.
+    if(storage.unified(root)){
+      const plugins=await db.rows("SELECT * FROM pi_packages WHERE scope='account' ORDER BY created");
+      for(const owner of new Set<string>(plugins.map(plugin=>plugin.owner_id)))
+        await writePluginIndex(storage.account(root,owner),plugins.filter(plugin=>plugin.owner_id===owner));
+    }
     return {
       files: bundle.files.length,
       accounts: bundle.rows.users.length,

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-11-13",
+  "baselineCommit": "dad5e5f6a4000315f6b3cba327ba9cd4dfc106c2",
+  "version": "baseline plus uncommitted workspace changes",
+  "goal": "DISK-07容量告警、恢复条件与服务排队，DISK-08小体积闭环首切片",
+  "implemented": [
+    "只读状态与实际事务预留共用卷/范围判断，包含剩余预留、复制占用、滞回及恢复差额",
+    "账号API和CLI容量投影隔离，其他账号用量及宿主路径保持管理端可见",
+    "服务端queued任务零增长预检、持久等待、10秒复查、32候选批次与同原因事件去重",
+    "取消/失败任务保持原状态，恢复后沿原任务claim；运行中副作用保留既有核对机制",
+    "桌面/Web展示告警、恢复条件及最多20条本账号等待任务",
+    "在线GC返回回收后statfs，实际unlink逻辑量、共享卷变化与VHDX回收分开记录",
+    "执行镜像静态依赖清单补齐storage-pressure.mjs"
+  ],
+  "checks": [
+    { "selection": "storage-budget,storage-account-recovery,storage-roots", "pass": 16, "fail": 0, "durationMs": 3130.6471, "cleanupPass": 1, "peakBytes": 3908002, "scope": "baseline" },
+    { "selection": "storage-pressure,storage-budget,storage-account-recovery", "pass": 18, "fail": 1, "durationMs": 1908.0352, "scope": "first new pressure checks", "failure": "实例隐私测试夹具继承默认GiB卷阈值，100MiB样本同时触发卷拒绝；补入独立小阈值后复验" },
+    { "selection": "storage-pressure,storage-ledger,storage-roots,storage-account-recovery", "pass": 26, "fail": 0, "durationMs": 7585.9264, "cleanupPass": 1, "peakBytes": 3858572 },
+    { "selection": "task-storage-admission,storage-pressure", "pass": 9, "fail": 0, "durationMs": 7343.5731, "cleanupPass": 1, "peakBytes": 3688919, "scope": "initial queue checks before bounded-batch addition" },
+    { "selection": "storage-pressure-ui", "pass": 1, "fail": 0, "durationMs": 28138.6341, "cleanupPass": 1, "peakBytes": 66257876, "scope": "source Electron, real login/API, blocked queue, refresh recovery, 520px layout" },
+    { "selection": "storage-writes,task-storage-admission,storage-pressure", "pass": 18, "fail": 0, "durationMs": 33509.0998, "cleanupPass": 1, "peakBytes": 9443620, "scope": "accounts/local real HTTP, account isolation, four upload processes and closed loop" },
+    { "selection": "task-management,agent-coordination,project-recovery,storage-emergency", "pass": 21, "fail": 1, "durationMs": 69681.0414, "peakBytes": 21655129, "scope": "real Pi coordination consumer and prior recovery behavior", "failure": "既有storage-emergency junction夹具创建时EBUSY；首次失败保留，最终定向组合通过" },
+    { "selection": "task-storage-admission,storage-pressure,storage-emergency", "pass": 24, "fail": 0, "durationMs": 31814.9492, "cleanupPass": 1, "cleanupDurationMs": 2385.0531, "peakBytes": 23078197, "scope": "final code, including 42-task backlog, cancellation race, restart and SQLite FULL safeguards" }
+  ],
+  "commands": {
+    "compile": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json",
+    "focused": "node scripts/test-storage-governance.mjs --only=<selection from checks>",
+    "web": "pnpm --filter @zelos/web run typecheck",
+    "piBoundary": "pnpm run verify:pi",
+    "format": "git diff --check"
+  },
+  "validation": {
+    "serverCompile": "passed",
+    "webTypecheck": "passed",
+    "cliHelp": "node scripts/zelos.mjs --help passed with storage status --account documented",
+    "verifyPi": "passed after adding the shared module to the execution-runtime COPY manifest",
+    "diffCheck": "passed",
+    "fullPiSuite": "not rerun; fixed Pi APIs unchanged, affected real-Pi coordination consumer and boundary/runtime closure verified",
+    "installerAndContainers": "not built",
+    "priorGitHubRun": { "id": 43007338679, "status": "not rechecked", "reason": "gh CLI is not authenticated" }
+  },
+  "desktop": {
+    "entry": "apps/desktop/main.cjs",
+    "fixture": "apps/server/test/storage-pressure-ui.test.mjs",
+    "nativeBridge": true,
+    "widthCssPixels": 520,
+    "visualInspection": "三张截图已查看：告警与恢复条件、等待任务入口和窄屏正常换行；刷新后容量正常且等待列表移除",
+    "scope": "headless local service fixture excludes native container startup and device execution channel; this run verifies storage UI and HTTP",
+    "initialFailures": [
+      "首次v-model输入与提交同轮，登录等待超时；分开输入和提交后通过",
+      "第二次夹具假设title直接生效，实际任务标题取prompt；按真实创建规则修正",
+      "初期本机模型同步404由未保存测试模型引起；通过真实模型API准备后通过"
+    ],
+    "directory": ".Zelos-temp/disk07-ui-20261113",
+    "screenshots": {
+      "desktop-blocked.png": { "bytes": 150671, "sha256": "0c82defa50412a22449a099e74ed265401aad178976c6da144644c00f14b3e8b" },
+      "desktop-narrow.png": { "bytes": 54158, "sha256": "b0373a1080553fc283dfdc236564e25512636a80a68463f73c9bb4461172a754" },
+      "desktop-recovered.png": { "bytes": 53465, "sha256": "f7e10422da620bb170dcca873131ca2b1d442bc714878ec4dcb5e29b1e606c22" }
+    }
+  },
+  "resourceBudget": { "limitBytesPerRun": 134217728, "maxEntries": 25000, "highestObservedBytes": 66257876, "ownedRunsRemoved": true, "screenshotsRetainedOutsideRunBytes": 258294 },
+  "pending": [
+    "DISK-07累计有界指标及独立inspect汇总",
+    "执行设备容量状态、结构化错误回执和设备侧等待贯通",
+    "DISK-08完整跨入口压力/离线重连组合",
+    "真实双卷、Linux硬配额、外部数据库和部署专项",
+    "上轮全量GitHub CI最终状态"
+  ],
+  "fingerprintScope": "Final raw workspace bytes. The bounded queue batch was added after UI verification and covered by the final queue tests; unchanged UI/HTTP evidence is reused.",
+  "sourceSha256": {
+    "apps/server/src/api.ts": "5643cd8ff0345ea3c2ab18b0a1b602afb1b1d4093f851a0ce4545caca968fa67",
+    "apps/server/src/cli/options.ts": "f463998dea876d53635928a049f43d11d9231f99e625ec87d0731e63200d1aaa",
+    "apps/server/src/cli/storage.ts": "d74750ae8fc9b945f8a8db03ae5401c32d8073a8f9837e90aa31ff7b397d622f",
+    "apps/server/src/storage-account-status.mjs": "a7f8fad3238f838349be5e9bdf88bf855c9c5848006fbb95d300940a11fd3ba1",
+    "apps/server/src/storage-control.mjs": "94147b91e89d758513829ab40d3d5ebe2a90ec3d42db40b0e9d00c37fa085ef0",
+    "apps/server/src/storage-ledger.mjs": "a26b58bd4f628417c5af379532e1bae5e40db286b0df6ea65f441a948f17aa72",
+    "apps/server/src/storage-pressure.mjs": "6b5741fe246886e6e75356e60f4a5a5f19d9c00160fdb61a7227f403210abde1",
+    "apps/server/src/task-storage-admission.ts": "7645312c3fa1083693e40c942a5743a70e4247ad7cd3dc2ea1600d1b1ae00eee",
+    "apps/server/src/tasks.ts": "1ba8ec7b9caf2915f1d7e5af4d32806cb1b683b7968e2f26395658c1e909fac8",
+    "apps/server/test/helpers/storage-pressure-electron.cjs": "dec5797179e8c9a10442c9bff7804d1051ee39823c15a9c214fa66725eb739db",
+    "apps/server/test/storage-pressure-ui.test.mjs": "18c3b02ae50a817daa2e15f0d2062a7dc152acd019452afe4fd78430434cd74d",
+    "apps/server/test/storage-pressure.test.mjs": "c48889acb5bc1f263e8c2829356c0b51add9657aaa897778662aedaafb069ea8",
+    "apps/server/test/storage-writes.test.mjs": "7ce59362b0361875d7a25339229ec1126f4a1f6749f42be91ad2cc8960170047",
+    "apps/server/test/task-storage-admission.test.mjs": "b4910b9ed6bd9262862a310f546faf190ef9c829115a6253ed05f4817a27ff26",
+    "apps/web/src/components/StorageSettings.vue": "cb512abf894ff370aced1c018424c5ca0df40ea24b70e4fde78b9588715dd2d1",
+    "packages/execution-runtime/Dockerfile": "835216a507da62af99460d8e6d4eb97aca48c35c1688970af2c09c43ae0caa14",
+    "scripts/test-storage-governance.mjs": "c028673a0307640ddb402d5bce67b00aad59e8379cdfacee03a11abb0231a7e4"
+  }
+}

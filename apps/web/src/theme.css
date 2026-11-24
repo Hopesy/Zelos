@@ -543,14 +543,21 @@ select:focus-visible {
 }
 /* Window shell and navigation */
 .app-shell {
+  --shell-titlebar-height: 0px;
   height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
+.app-shell.desktop {
+  --shell-titlebar-height: var(--titlebar-height);
+}
+:root {
+  --titlebar-height: 30px;
+}
 .titlebar {
-  height: 30px;
-  min-height: 30px;
+  height: var(--titlebar-height);
+  min-height: var(--titlebar-height);
   display: flex;
   align-items: center;
   background: var(--wb-sidebar);
@@ -569,11 +576,10 @@ select:focus-visible {
 .titlebar > button:hover {
   background: var(--wb-selected);
 }
-.titlebar-divider {
-  height: 18px;
-  width: 1px;
-  background: var(--wb-line);
-  margin: 0 3px;
+.login-window-title {
+  flex: 1;
+  padding-left: 8px;
+  color: var(--wb-secondary);
 }
 .window-buttons {
   height: 30px;
@@ -602,6 +608,11 @@ select:focus-visible {
   display: flex;
   min-height: 0;
   flex: 1;
+}
+.sidebar-rail {
+  flex: 0 0 48px;
+  padding: 19px 8px 0;
+  background: var(--wb-canvas);
 }
 .sidebar {
   position: relative;
@@ -937,24 +948,34 @@ select:focus-visible {
   font-style: italic;
 }
 .send-button {
-  height: 32px;
-  width: 32px;
+  height: 34px;
+  width: 34px;
+  flex-shrink: 0;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--wb-text);
-  color: var(--wb-canvas);
+  background: #2f71e3;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%);
   margin-left: 2px;
 }
-.send-button:disabled {
+.send-button-stop {
+  background: #26262b;
+  color: #de5555;
+  box-shadow: none;
+}
+.send-button:disabled:not(.send-button-stop) {
   opacity: 1;
   background: #ccc;
   color: white;
 }
-.dark .send-button:disabled {
+.dark .send-button:disabled:not(.send-button-stop) {
   background: #4a4a4a;
   color: #777;
+}
+.send-button-stop:disabled {
+  opacity: .65;
 }
 .composer-footer {
   height: 36px;
@@ -2637,8 +2658,7 @@ kbd {
   .sidebar {
     display: none;
   }
-  .titlebar > .titlebar-menu,
-  .titlebar-divider {
+  .titlebar > .titlebar-menu {
     display: none;
   }
   .home-main h1 {
@@ -2741,7 +2761,7 @@ kbd {
   .app-shell.mobile-nav-open .sidebar {
     display: flex;
     position: absolute;
-    top: 30px;
+    top: var(--shell-titlebar-height);
     bottom: 0;
     left: 0;
     z-index: 45;
@@ -2752,7 +2772,7 @@ kbd {
   .app-shell.mobile-nav-open .mobile-nav-scrim {
     display: block;
     position: absolute;
-    inset: 30px 0 0 0;
+    inset: var(--shell-titlebar-height) 0 0 0;
     background: #0005;
     z-index: 44;
   }

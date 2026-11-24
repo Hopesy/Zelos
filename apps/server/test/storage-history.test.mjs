@@ -118,7 +118,7 @@ test('schema six upgrades add terminal timestamps while preserving references an
   const oldRows=f.ledger.db.prepare('SELECT * FROM resources').all().map(row=>({...row}));
   const upgraded=await openStorageLedger(join(f.base,'control'));
   try{
-    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,13);
+    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,14);
     assert.deepEqual(upgraded.db.prepare('SELECT * FROM resources').all().map(({closed_at,...row})=>row),oldRows);
     assert.equal(new StorageResources(upgraded).references(row.id),1);
     assert.equal(new StorageResources(upgraded).leases(row.id),1);

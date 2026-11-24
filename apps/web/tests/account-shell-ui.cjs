@@ -9,7 +9,7 @@ app.whenReady().then(async()=>{
  const win=new BrowserWindow({width:1220,height:900,show:false,titleBarStyle:'hidden',titleBarOverlay:{color:'#f3f3f3',symbolColor:'#555555',height:30},webPreferences:{offscreen:true,preload:join(__dirname,'../../desktop/renderer/preload.cjs'),sandbox:true,contextIsolation:true,backgroundThrottling:false}});
  const setOverlay=win.setTitleBarOverlay.bind(win);win.setTitleBarOverlay=value=>{overlays.push(value);setOverlay(value);};
  const appearance=createWindowAppearance(()=>win,nativeTheme);
- for(const [channel,action]of [['appearance:theme','setTheme'],['appearance:modal','setModalOpen']])ipcMain.handle(channel,(event,value)=>{assert.equal(event.sender,win.webContents);assert.equal(event.senderFrame,win.webContents.mainFrame);appearance[action](value);});
+ for(const [channel,action]of [['appearance:theme','setTheme'],['appearance:modal','setModalOpen']])ipcMain.handle(channel,(event,...args)=>{assert.equal(event.sender,win.webContents);assert.equal(event.senderFrame,win.webContents.mainFrame);appearance[action](...args);});
  for(const name of ['status','connect','reconnect','disconnect'])ipcMain.handle('execution:'+name,()=>({online:true,phase:'connected',workspaceIds:[]}));
  ipcMain.handle('notifications:reset',()=>{});ipcMain.handle('notifications:show',()=>({shown:false}));
  const evaluate=source=>win.webContents.executeJavaScript(source);
@@ -19,6 +19,9 @@ app.whenReady().then(async()=>{
  const click=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).click();void 0`);
  const item=text=>evaluate(`{const e=[...document.querySelectorAll('.account-menu-item')].find(e=>e.textContent.trim()===${JSON.stringify(text)});e.click();}void 0`);
  const snapshot=async name=>{await new Promise(done=>setTimeout(done,200));writeFileSync(join(output,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+ await win.webContents.session.clearStorageData({storages:['cookies']});
+ await win.loadURL(runtime.origin);await require('./helpers/guest-login.cjs')(win);
+ checks.push('Guest login preserves the draft and native captions, isolates the workspace and restores shortcuts on dismissal.');
  await win.loadURL(runtime.fixtureUrl);await wait("document.querySelector('#model-api-key')?.placeholder==='********'");
  await evaluate("location.hash='#/';void 0");await wait("document.querySelector('[aria-label=\"个人中心\"]')");
  await click('[aria-label="个人中心"]');await wait("document.querySelector('.account-menu')");

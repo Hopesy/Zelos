@@ -21,6 +21,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AuthService, Public, type Request } from "./auth.js";
 import { Database } from "./database.js";
+import { desktopActivity } from './desktop-activity.js';
 import { ModelsService, modelProviders } from "./models.js";
 import { subtaskModelSchema } from './subtask-model.js';
 import { MemoriesService } from "./memories.js";
@@ -136,8 +137,13 @@ const prefs = z.object({
 @Controller("api")
 export class ApiController {
   @Get('storage/status') async storageStatus(@Req() req:Request){
-    const [storage,references]=await Promise.all([accountStorageStatus(this.db.config.dataDir,req.user.id),this.db.one(`SELECT COUNT(*) AS links,COUNT(DISTINCT r.file_id) AS files,COUNT(DISTINCT r.task_id) AS tasks FROM task_file_references r JOIN tasks t ON t.id=r.task_id WHERE t.owner_id=$1`,[req.user.id])]);
-    return {...storage,taskReferences:Object.fromEntries(Object.entries(references||{}).map(([key,value])=>[key,Number(value)]))};
+    const [storage,references,waiting]=await Promise.all([
+      accountStorageStatus(this.db.config.dataDir,req.user.id),
+      this.db.one(`SELECT COUNT(*) AS links,COUNT(DISTINCT r.file_id) AS files,COUNT(DISTINCT r.task_id) AS tasks FROM task_file_references r JOIN tasks t ON t.id=r.task_id WHERE t.owner_id=$1`,[req.user.id]),
+      this.db.rows(`SELECT id,title,agent_state->'storageWait' AS wait,COUNT(*) OVER() AS total FROM tasks WHERE owner_id=$1 AND status='queued' AND stop_requested_at IS NULL AND agent_state->'storageWait'->>'status'='waiting' ORDER BY created,id LIMIT 20`,[req.user.id]),
+    ]);
+    return {...storage,taskReferences:Object.fromEntries(Object.entries(references||{}).map(([key,value])=>[key,Number(value)])),
+      waitingTasks:{total:Number(waiting[0]?.total||0),items:waiting.map(({total,...task})=>task)}};
   }
   constructor(
     @Inject(AuthService) private auth: AuthService,
@@ -158,13 +164,7 @@ export class ApiController {
   }
   @Get('desktop/activity') async desktopActivity(@Req() req: Request, @Query('deviceId') deviceId?: string) {
     if (deviceId !== undefined && !/^[0-9a-f-]{36}$/i.test(deviceId)) throw new BadRequestException('设备标识无效');
-    const parameters = deviceId ? [req.user.id, deviceId] : [req.user.id];
-    const scope = deviceId ? ' AND workspace_id IN (SELECT id FROM workspace_catalog WHERE owner_id=$1 AND device_id=$2)' : '';
-    const [tasks, schedules] = await Promise.all([
-      this.db.one(`SELECT COUNT(*) AS count FROM tasks WHERE owner_id=$1 AND status IN ('running','queued','waiting')${scope}`, parameters),
-      this.db.one(`SELECT COUNT(*) AS count FROM schedules WHERE owner_id=$1 AND enabled=true${scope}`, parameters),
-    ]);
-    return { active: Number(tasks.count), scheduled: Number(schedules.count) };
+    return desktopActivity(this.db, { owner: req.user.id, deviceId });
   }
   @Public() @Get("auth/status") status() {
     return this.auth.status();
@@ -255,6 +255,9 @@ export class ApiController {
   }
   @Get("models") model(@Req() req: Request) {
     return this.models.public(req.user.id);
+  }
+  @Post('models/thinking-levels') thinkingLevels(@Req() req:Request,@Body() body:unknown){
+    return this.models.thinkingLevels(req.user.id,parse(z.object({provider:z.enum(modelProviders),model:z.string().min(1).max(200),accountProvider:z.string().min(1).max(200).optional()}).strict(),body));
   }
   @Get('model-profiles') modelProfiles(@Req() req:Request) { return this.models.profiles.list(req.user.id); }
   @Post('model-profiles') captureModelProfile(@Req() req:Request,@Body() body:unknown) {

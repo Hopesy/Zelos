@@ -44,7 +44,7 @@ function newTask() {
 }
 </script>
 <template>
-  <aside class="sidebar">
+  <aside id="workspace-sidebar" class="sidebar" aria-label="主导航">
     <div class="sidebar-brand">
       <div class="zelos-sidebar-brand">
         <strong><img :src="asset('zelos-logo')" alt="" />{{ brand.name }}</strong>
@@ -57,6 +57,7 @@ function newTask() {
           title="搜索历史聊天记录"
           @click="zelos.openSearch('任务')"
         ><Icon name="Search" /></button>
+        <slot name="navigation-toggle" />
       </div>
     </div>
     <nav>

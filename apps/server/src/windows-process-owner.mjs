@@ -55,6 +55,17 @@ public static class ZelosProcessOwner {
     thread.IsBackground=true;thread.Start();return thread;
   }
   public static int Session(){Emit("{\"type\":\"session\",\"sessionId\":"+System.Diagnostics.Process.GetCurrentProcess().SessionId+"}");return 0;}
+  public static int Probe(){
+    IntPtr job=IntPtr.Zero;
+    try{
+      job=CreateJobObject(IntPtr.Zero,null);Check(job!=IntPtr.Zero);
+      var limits=new ExtendedLimits();limits.Basic.Flags=0x2000;
+      Check(SetInformationJobObject(job,9,ref limits,(uint)Marshal.SizeOf(typeof(ExtendedLimits))));
+      Accounting sample;Check(QueryInformationJobObject(job,1,out sample,(uint)Marshal.SizeOf(typeof(Accounting)),IntPtr.Zero));
+      Emit("{\"type\":\"capabilities\",\"killOnClose\":true,\"active\":"+sample.Active+"}");return 0;
+    }catch(Exception error){Console.Error.WriteLine(error.ToString());return 1;}
+    finally{if(job!=IntPtr.Zero)CloseHandle(job);}
+  }
   // Recovery uses the immutable random job name, never an unqualified PID.
   // Local named objects are session-scoped, so a different logon session must
   // retain the unknown outcome rather than infer absence in its own namespace.
@@ -138,6 +149,7 @@ if($request.operation -eq 'session'){
   exit 0
 }
 Add-Type -TypeDefinition $source
+if($request.operation -eq 'probe'){exit [ZelosProcessOwner]::Probe()}
 if($request.operation -eq 'stop'){exit [ZelosProcessOwner]::Stop([string]$request.name,[int]$request.sessionId)}
 exit [ZelosProcessOwner]::Run([string]$request.program,[string[]]$request.args,[string]$request.cwd,[string]$request.name)
 `;

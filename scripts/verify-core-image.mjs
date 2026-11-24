@@ -14,6 +14,7 @@ const postgres = process.env.VERIFY_POSTGRES_IMAGE || 'postgres:17-bookworm';
 const prefix = 'zelos-core-verify-' + randomBytes(5).toString('hex');
 const network = prefix, db = prefix + '-db', app = prefix + '-app';
 const volume=prefix+'-data';
+const serviceNames=['xdterminal-service','xdtrace-service','xdtag-service'];
 const report = { image, startedAt: new Date().toISOString(), ok: false, cleanup: {} };
 const created = [];
 let networkCreated = false;
@@ -82,7 +83,11 @@ try {
     // The operator CLI provisions before the service starts, as its maintenance
     // contract requires. Repeated starts preserve the existing service accounts.
     // Ephemeral TLS keeps the production HTTPS model contract in this fixture.
-    'sh','-c','openssl req -x509 -newkey rsa:2048 -sha256 -nodes -keyout /tmp/zelos-verification-key.pem -out /tmp/zelos-verification-ca.pem -days 1 -subj /CN=zelos-verification -addext subjectAltName=IP:127.0.0.1 >/dev/null 2>&1 && node dist/service-accounts-cli.js ensure xdterminal-service --permission full --out /tmp/xdterminal-service-verification.json && node dist/service-accounts-cli.js ensure xdtrace-service --permission full --out /tmp/xdtrace-service-verification.json && exec node dist/main.js'], {
+    'sh','-c',[
+      'openssl req -x509 -newkey rsa:2048 -sha256 -nodes -keyout /tmp/zelos-verification-key.pem -out /tmp/zelos-verification-ca.pem -days 1 -subj /CN=zelos-verification -addext subjectAltName=IP:127.0.0.1 >/dev/null 2>&1',
+      ...serviceNames.map(name=>`node dist/service-accounts-cli.js ensure ${name} --permission full --out /tmp/${name}-verification.json`),
+      'exec node dist/main.js',
+    ].join(' && ')], {
     env: { DATABASE_URL: `postgresql://zelos:${password}@${db}:5432/zelos`, ENCRYPTION_KEY: randomBytes(32).toString('base64') },
   });
   created.push(app);
@@ -101,7 +106,7 @@ try {
     "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"));
   assert.ok(report.databaseTableCount > 0);
   const accountProbe=await readFile(new URL('./core-service-account-probe.mjs',import.meta.url),'utf8');
-  const accounts=async phase=>JSON.parse(await command('docker',['exec','-i',app,'node','--input-type=module','-',phase],{input:accountProbe}));
+  const accounts=async phase=>JSON.parse(await command('docker',['exec','-i',app,'node','--input-type=module','-',phase,...serviceNames],{input:accountProbe}));
   report.accounts=await accounts('before');assert.equal(report.accounts.ok,true);
   report.persistedEvents=Number(await docker('exec',db,'psql','-U','zelos','-d','zelos','-Atc',"SELECT count(*) FROM events WHERE type='tool_receipt'"));
   assert.ok(report.persistedEvents>0);

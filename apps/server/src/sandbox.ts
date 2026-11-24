@@ -12,7 +12,7 @@ import { consumeRunnerOutput } from './runner-output.js';
 import type { CommandOutputSink } from './command-logs.js';
 import { executionTimeoutMs } from './execution-timing.js';
 import { createRequire } from 'node:module';
-import { transientIsolation } from './sandbox-policy.mjs';
+import { transientIsolation, sandboxPolicyIdentity } from './sandbox-policy.mjs';
 import { SandboxBrokerClient } from './sandbox-broker-client.mjs';
 import { managedExecution } from './managed-execution.mjs';
 import type { Readable, Writable } from 'node:stream';
@@ -101,6 +101,16 @@ export class SandboxService {
         setupHint: "在运行 Zelos 后端的机器上执行 npm run sandbox:build；如设置了 SANDBOX_IMAGE，请构建对应镜像。",
       };
     }
+  }
+  async executionCapabilities(scope:'transient'|'workspace'='workspace') {
+    const status=await this.status(scope),broker=!!this.broker&&(scope==='transient'||managedExecution());
+    return {version:1,source:'execution-service-status',measuredAt:new Date().toISOString(),
+      backend:broker?(managedExecution()?'managed-broker':'transient-broker'):'docker',available:status.available,
+      ...(status.reason?{reason:status.reason}:{}),
+      verification:'service-health-and-image',policy:{source:'configured-launch-policy',version:sandboxPolicyIdentity(),
+        runtime:process.env.ZELOS_SANDBOX_RUNTIME||'default',filesystem:'scoped-mounts-and-readonly-inputs',network:'authorized-host-services',
+        limits:'role-cpu-memory-pids',storage:'registered-scope-admission'},
+      runtimeIsolationVerified:false};
   }
   async run(
     config: {

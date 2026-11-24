@@ -4,8 +4,10 @@ import type { Config } from './config.js';
 import type { Database, Sql } from './database.js';
 import type { ModelConfig } from './models.js';
 import type { SubtaskModelDefault } from './subtask-model.js';
+import { contentDigest } from './content-digest.js';
+import {requireConfiguredThinking} from './model-capabilities.js';
 
-export type ModelBindingMetadata={version:string;profileName:string|null;profileRevision:number|null};
+export type ModelBindingMetadata={version:string;profileName:string|null;profileRevision:number|null;effectiveDigest?:string;pinned?:boolean;credentialProfile?:string};
 export type ModelSnapshot={model:ModelConfig;subtaskModel:SubtaskModelDefault|null;metadata:ModelBindingMetadata};
 export const modelProfileName=(name:string)=>{
   if(!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name)||name.length>64)throw new BadRequestException('模型配置名使用小写字母、数字和单连字符，长度 1–64');
@@ -30,13 +32,31 @@ export class ModelProfiles {
     if(!model.model||!(model.accountProvider?model.credentialVersion:model.apiKey))throw new BadRequestException('请先保存可用的账号模型配置');
     return this.db.transaction(async tx=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
-      const previous=(await tx.query('SELECT revision FROM model_profiles WHERE owner_id=$1 AND name=$2',[owner,name])).rows[0];
+      const previous=(await tx.query('SELECT revision,metadata FROM model_profiles WHERE owner_id=$1 AND name=$2',[owner,name])).rows[0];
+      if(previous?.metadata?.pinned)throw new ConflictException('已发布的任务配置版本保持固定，请发布新的配置版本');
       if((previous?.revision||0)!==expectedRevision)throw new ConflictException('模型配置版本已变化，请刷新后保存');
       const revision=expectedRevision+1,metadata={model:model.model,provider:model.accountProvider||'zelos',protocol:model.provider,thinkingLevel:model.options?.thinkingLevel,subtaskModel};
       await tx.query(`INSERT INTO model_profiles(owner_id,name,revision,payload,metadata) VALUES($1,$2,$3,$4,$5)
         ON CONFLICT(owner_id,name) DO UPDATE SET revision=$3,payload=$4,metadata=$5,updated=now()`,
         [owner,name,revision,this.config.encrypt(JSON.stringify({model:storedModel(model),subtaskModel})),JSON.stringify(metadata)]);
       return {name,revision,metadata};
+    });
+  }
+  async pin(owner:string,name?:string){
+    if(name)modelProfileName(name);
+    return this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+      const source=(await tx.query(name?'SELECT * FROM model_profiles WHERE owner_id=$1 AND name=$2'
+        :'SELECT * FROM model_profiles WHERE owner_id=$1 AND is_default=true',name?[owner,name]:[owner])).rows[0];
+      if(!source)throw new NotFoundException('请先保存或选择命名模型配置');
+      if(source.metadata?.pinned)return {name:source.name,revision:source.revision,...source.metadata};
+      await requireConfiguredThinking(JSON.parse(this.config.decrypt(source.payload)).model);
+      const effectiveDigest=contentDigest({owner,name:source.name,revision:source.revision});
+      const pinnedName='snapshot-'+effectiveDigest.slice(0,48);
+      const metadata={...source.metadata,pinned:true,effectiveDigest,sourceProfile:source.name,sourceRevision:source.revision};
+      await tx.query(`INSERT INTO model_profiles(owner_id,name,revision,payload,metadata) VALUES($1,$2,1,$3,$4)
+        ON CONFLICT(owner_id,name) DO NOTHING`,[owner,pinnedName,source.payload,JSON.stringify(metadata)]);
+      return {name:pinnedName,revision:1,...metadata};
     });
   }
   async setDefault(owner:string,name:string|null) {
@@ -51,10 +71,23 @@ export class ModelProfiles {
   }
   async select(owner:string,name?:string):Promise<ModelSnapshot|undefined> {
     if(name)modelProfileName(name);
-    const row=name?await this.db.one('SELECT name,revision,payload FROM model_profiles WHERE owner_id=$1 AND name=$2',[owner,name])
-      :await this.db.one('SELECT name,revision,payload FROM model_profiles WHERE owner_id=$1 AND is_default=true',[owner]);
+    const row=name?await this.db.one('SELECT name,revision,payload,metadata FROM model_profiles WHERE owner_id=$1 AND name=$2',[owner,name])
+      :await this.db.one('SELECT name,revision,payload,metadata FROM model_profiles WHERE owner_id=$1 AND is_default=true',[owner]);
     if(!row){if(name)throw new NotFoundException('模型配置不存在');return;}
-    return {...JSON.parse(this.config.decrypt(row.payload)),metadata:{version:randomUUID(),profileName:row.name,profileRevision:row.revision}};
+    return {...JSON.parse(this.config.decrypt(row.payload)),metadata:{version:randomUUID(),profileName:row.name,profileRevision:row.revision,
+      ...(row.metadata?.pinned?{pinned:true,effectiveDigest:row.metadata.effectiveDigest,credentialProfile:row.metadata.sourceProfile}:{})}};
+  }
+  async credentials(owner:string,snapshot:ModelSnapshot):Promise<Partial<ModelConfig>> {
+    if(!snapshot.metadata.pinned||!snapshot.metadata.credentialProfile||snapshot.model.accountProvider)return {};
+    const row=await this.db.one('SELECT payload FROM model_profiles WHERE owner_id=$1 AND name=$2',[owner,snapshot.metadata.credentialProfile]);
+    if(!row)return {};
+    const current:ModelConfig=JSON.parse(this.config.decrypt(row.payload)).model,saved=snapshot.model;
+    // A same-endpoint credential rotation remains live. A different native
+    // provider keeps the original encrypted credentials with the old task.
+    if(current.accountProvider||current.provider!==saved.provider||current.baseUrl!==saved.baseUrl)return {};
+    const authentication=(name:string)=>/^(authorization|x-api-key|api-key)$/i.test(name);
+    return {apiKey:current.apiKey,headers:{...Object.fromEntries(Object.entries(saved.headers||{}).filter(([name])=>!authentication(name))),
+      ...Object.fromEntries(Object.entries(current.headers||{}).filter(([name])=>authentication(name)))}};
   }
   async task(owner:string,id:string):Promise<ModelSnapshot|undefined> {
     const row=await this.db.one('SELECT payload,metadata FROM task_model_bindings WHERE task_id=$1 AND owner_id=$2',[id,owner]);

@@ -46,7 +46,7 @@ function shutdown(){
   const deadline=setTimeout(()=>process.exit(),12000);
   void executor?.close().catch(()=>{}).finally(()=>{clearTimeout(deadline);process.exit();});
 }
-let framing=false;
+let framing=false, negotiatedContract=false;
 const send = (value: any) => {
   if (socket?.readyState !== WebSocket.OPEN) return;
   if(framing){const current=socket;void sendWireAsync(value,(line:string)=>new Promise<void>((resolve,reject)=>{if(current.readyState!==WebSocket.OPEN){reject(Error('设备连接已关闭'));return;}current.send(line,error=>error?reject(error):resolve());})).catch(()=>current.terminate());return;}
@@ -78,7 +78,7 @@ async function connect() {
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   framing=false;const receiver=new WireReceiver();
   let authority:RunAuthorityClient|undefined;
-  const current = socket = new WebSocket(url, { agent, headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1','X-Zelos-Workspace-Layout':'3','X-Zelos-Execution-Settings':'1','X-Zelos-Execution-Lifecycle':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
+  const current = socket = new WebSocket(url, { agent, headers: { Authorization: "Bearer " + settings.token, 'X-Zelos-Execution-Protocol': '2','X-Zelos-Execution-Framing':'1','X-Zelos-Workspace-Layout':'3','X-Zelos-Execution-Settings':'1','X-Zelos-Execution-Lifecycle':'1','X-Zelos-Storage-Status':'1','X-Zelos-Execution-Contract':'1' }, maxPayload: 32 * 1024 * 1024, perMessageDeflate: false, handshakeTimeout: 10000 });
   let ready = false;
   let connectionError = '';
   current.on("error", (error: Error & {code?: string}) => {
@@ -107,6 +107,12 @@ async function connect() {
     let message: any; try { const frame=JSON.parse(data.toString());message=framing?receiver.receive(frame):frame;if(!message)return; } catch { current.close(1007); return; }
     if (message.type === "ready") {
       if(message.runAuthority!==1){process.send?.({type:'status',online:false,phase:'error',error:'执行服务需要更新运行轮次核验协议'});shutdown();return;}
+      if(negotiatedContract&&message.executionContract!==1){process.send?.({type:'status',online:false,phase:'error',error:'重连服务需要保持已协商的执行合同版本'});shutdown();return;}
+      if(message.executionContract===1){
+        try{executor?.setExecutionAuthority({ownerId:message.ownerId,deviceId:message.deviceId});}
+        catch{process.send?.({type:'status',online:false,phase:'error',error:'执行服务与本机账号归属不一致'});shutdown();return;}
+        negotiatedContract=true;
+      }
       ready=true;framing=message.framing===1;
       authority=new RunAuthorityClient(value=>{if(current!==socket||current.readyState!==WebSocket.OPEN)throw Error('执行设备通道已变化');send(value);});
       executor?.setRunAuthority(authority);
@@ -125,8 +131,9 @@ async function connect() {
     let seq = 0;
     activeCalls++; process.send?.({ type: "activity", activeCalls });
     try {
+      if(negotiatedContract&&!call.executionContract)throw Error('已协商的执行合同缺失');
       const receipt = await executor.execute(call, result => send({ type: "update", id: call.id, seq: Date.now() * 1000 + seq++, result }));
-      send({ type: "result", id: call.id, result: receipt.result, error: receipt.error, scheduling:receipt.scheduling });
+      send({ type: "result", id: call.id, result: receipt.result, error: receipt.error, scheduling:receipt.scheduling, execution:receipt.execution });
     } catch (error: any) { send({ type: "result", id: call?.id, error: { code: "EXECUTION_UNCERTAIN", message: error.message } }); }
     finally { activeCalls--; process.send?.({ type: "activity", activeCalls }); }
   });

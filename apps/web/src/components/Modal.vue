@@ -11,12 +11,12 @@ defineProps<{
   description?: string;
   class?: string;
 }>();
-defineEmits<{ "update:open": [value: boolean] }>();
+defineEmits<{ "update:open": [value: boolean]; openAutoFocus: [event: Event] }>();
 </script>
 <template>
   <Dialog :open="open" @update:open="$emit('update:open', $event)"
-    ><DialogContent :class="['wb-modal', $props.class]"
-      ><DialogTitle class="modal-title">{{ title }}</DialogTitle
+    ><DialogContent :class="['wb-modal', $props.class]" @open-auto-focus="$emit('openAutoFocus', $event)"
+      ><DialogTitle class="modal-title"><slot name="heading">{{ title }}</slot></DialogTitle
       ><DialogDescription
         :class="description ? 'modal-description' : 'sr-only'"
         >{{ description || title }}</DialogDescription

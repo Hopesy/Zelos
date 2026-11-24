@@ -23,6 +23,8 @@ files:
   - apps/desktop/main/connection.cjs
   - apps/desktop/main/backend.cjs
   - apps/desktop/main/lifecycle.cjs
+  - apps/desktop/main/exit-prompt.cjs
+  - apps/desktop/renderer/exit-prompt.cjs
   - apps/desktop/main/logging.cjs
   - apps/desktop/main/diagnostics.cjs
   - apps/desktop/main/updates.cjs

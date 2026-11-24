@@ -54,6 +54,10 @@ export async function resourceSettings(options: { guard: Guard; authorize: Guard
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
       const document=JSON.parse(text), value = schema.parse(document);
       const execution=emptyExecutionSettings();
+      if(document.shellSandbox!==undefined){
+        if(document.shellSandbox==='windows-mxc')execution.shellSandbox='windows-mxc';
+        else{execution.invalid=true;report(path,'shellSandbox 配置需为 windows-mxc');}
+      }
       try{const policy=hookPolicySchema.parse(Object.fromEntries(['disableAllHooks','allowedHttpHookUrls'].filter(key=>document[key]!==undefined).map(key=>[key,document[key]])));if(Object.keys(policy).length)execution.hookPolicy=policy;}
       catch{execution.invalid=true;report(path,'Hook 策略配置无效，请检查 disableAllHooks 和 allowedHttpHookUrls');}
       for(const key of ['env','permissions','hooks'] as const)if(document[key]!==undefined){

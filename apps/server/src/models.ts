@@ -15,7 +15,7 @@ const homeConfiguration = createRequire(import.meta.url)('../runtime-home.cjs');
 import { modelConnectionKey, modelSpecifications, type ModelSpecifications } from './model-specifications.js';
 import {selectedModelConfig} from './session-model.js';
 import { createModelRuntime } from "./model-runtime.js";
-import { nativeModelCatalog, resolveModelCapabilities } from './model-capabilities.js';
+import { nativeModelCatalog, resolveModelCapabilities, configuredThinkingLevels, requireConfiguredThinking, selectableThinkingLevels } from './model-capabilities.js';
 import type { ModelPricing } from './model-pricing.js';
 import { Config } from "./config.js";
 import { Database } from "./database.js";
@@ -71,6 +71,11 @@ export class ModelsService {
   ) { this.profiles=new ModelProfiles(db,config);this.unwatchAccounts=accounts.onChanged(owner => { for (const listener of this.changes) listener(owner); }); }
   onModuleDestroy() { this.unwatchAccounts(); }
   private async capabilities(user:string,value:ModelConfig){return resolveModelCapabilities(value,value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined);}
+  private async validateThinking(user:string,value:ModelConfig){return requireConfiguredThinking(value,value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined);}
+  async thinkingLevels(user:string,value:Pick<ModelConfig,'provider'|'model'|'accountProvider'>){
+    const native=value.accountProvider?(await this.accounts.runtime(user)).getModel(value.accountProvider,value.model):undefined;
+    return {model:value.model,levels:await configuredThinkingLevels({...value,baseUrl:'',apiKey:''},native)};
+  }
   private fileHome(user: string): string | undefined {
     return storage.unified(this.config.dataDir) && process.env.NODE_ENV !== 'cli' ? storage.account(this.config.dataDir,user) : undefined;
   }
@@ -139,6 +144,7 @@ export class ModelsService {
     const { apiKey, headers, credentials, runtimeSecrets, modelCatalogPath, modelSpecifications, subtaskDefault, ...model } = await this.resolve(user);
     return {
       ...model,
+      thinkingLevelsByModel:Object.fromEntries(await Promise.all((model.modelIds||[model.model]).filter(Boolean).map(async id=>[id,(await this.thinkingLevels(user,{...model,model:id})).levels]))),
       configured: Boolean((model.accountProvider ? model.credentialVersion : apiKey) && model.model),
       hasApiKey: Boolean(apiKey),
       headerNames: Object.keys(headers || {}),
@@ -173,20 +179,21 @@ export class ModelsService {
   async captureProfile(user:string,name:string,expectedRevision:number) {
     const settings=await this.db.one('SELECT settings FROM users WHERE id=$1',[user]),child=subtaskModelSchema.safeParse(settings?.settings?.subtaskModel);
     const model=await this.resolve(user);
+    await this.validateThinking(user,model);
     return this.profiles.capture(user,name,expectedRevision,model,model.subtaskDefault!==undefined?model.subtaskDefault:child.success?child.data:null);
   }
   private async fromSnapshot(user:string,snapshot:ModelSnapshot):Promise<ModelConfig> {
     const runtimeSecrets:string[]=[],credentials=this.accounts.credentials(user,runtimeSecrets),saved=snapshot.model;
     const credential=saved.accountProvider?await credentials!.read(saved.accountProvider):undefined;
     const credentialVersion=credential?(await this.db.one('SELECT revision FROM model_credentials WHERE owner_id=$1 AND provider=$2',[user,saved.accountProvider]))?.revision:0;
-    return this.capabilities(user,{...saved,binding:snapshot,credentials,runtimeSecrets,credentialVersion,
+    return this.capabilities(user,{...saved,...await this.profiles.credentials(user,snapshot),binding:snapshot,credentials,runtimeSecrets,credentialVersion,
       modelCatalogPath:storage.userPath(this.config.dataDir,user,'model-accounts','catalog.json')});
   }
   async resolveTask(user:string,taskId:string):Promise<ModelConfig> {
     const snapshot=await this.profiles.task(user,taskId);
     return snapshot?this.fromSnapshot(user,snapshot):this.resolve(user);
   }
-  async require(user: string, selectedModel?: string | null, thinkingLevel?: ModelOptions['thinkingLevel'] | null,provider?:string|null,taskId?:string,profileName?:string|null) {
+  async require(user: string, selectedModel?: string | null, thinkingLevel?: ModelOptions['thinkingLevel'] | null,provider?:string|null,taskId?:string,profileName?:string|null,preserveBoundThinking=false) {
     const snapshot=taskId?await this.profiles.task(user,taskId):profileName===undefined?undefined:await this.profiles.select(user,profileName||undefined);
     const config = snapshot?await this.fromSnapshot(user,snapshot):await this.resolve(user);
     if(provider&&provider!==(config.accountProvider||'zelos')){
@@ -202,13 +209,18 @@ export class ModelsService {
     if (selectedModel && !config.modelIds?.includes(selectedModel))
       throw new BadRequestException("所选模型已停用，请在模型配置中启用，或选择其他模型");
     const selected=selectedModel||config.model,preferred=config.options?.harness?.modelThinkingLevels?.[(config.accountProvider||'zelos')+'/'+selected]||config.options?.harness?.modelThinkingLevels?.[selected];
-    return this.capabilities(user,{ ...config, model:selected,
+    const resolved=await this.capabilities(user,{ ...config, model:selected,
       ...(thinkingLevel||preferred ? { options: { ...defaultModelOptions, ...config.options, thinkingLevel:thinkingLevel||preferred!, reasoning: true } } : {}),
     });
+    // Saved tasks and already-published profiles keep their historical binding.
+    const restoring=preserveBoundThinking&&!!taskId||!!snapshot&&(!!taskId||snapshot.metadata.pinned)&&!thinkingLevel&&!preferred&&selected===config.model;
+    if(!restoring)await this.validateThinking(user,resolved);
+    return resolved;
   }
   async setThinking(user: string, thinkingLevel: ModelOptions['thinkingLevel']) {
-    const config = await this.require(user);
+    const config = await this.resolve(user);
     const selection = { thinkingLevel, reasoning: true };
+    await this.validateThinking(user,{...config,options:{...defaultModelOptions,...config.options,...selection}});
     // This endpoint updates the account default. Conversation controls use
     // their own task setting and must never change these provider preferences.
     const row = await this.db.one(
@@ -263,12 +275,14 @@ export class ModelsService {
     );
     return { previous, key, headers };
   }
-  async save(user: string, value: ModelConfig) {
+  async save(user: string, value: ModelConfig, selection:{restoringNativeSession?:boolean;thinkingLevel?:ModelOptions['thinkingLevel']}={}) {
     const { previous, key, headers } = await this.connection(user, value);
     const modelIds = [...new Set((value.modelIds ?? (value.model ? [value.model] : [])).map(id => id.trim()))];
     if (modelIds.some(id => !id || id.length > 200 || /[\r\n]/.test(id)))
       throw new BadRequestException("模型 ID 不能为空、换行或超过 200 个字符");
     const model = modelIds.includes(value.model) ? value.model : modelIds[0] || "";
+    const options=resolveModelOptions(value.options||previous.options);
+    if(model&&!selection.restoringNativeSession)await this.validateThinking(user,{...value,model,options:{...options,...(selection.thinkingLevel?{thinkingLevel:selection.thinkingLevel}:{})}});
     await this.db.query(
       `INSERT INTO models(user_id,provider,model,base_url,api_key,options,request_headers,model_ids) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
       ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key=$5,options=$6,request_headers=$7,model_ids=$8,account_provider=NULL,updated=now()`,
@@ -279,7 +293,7 @@ export class ModelsService {
         value.baseUrl.replace(/\/$/, ""),
         this.config.encrypt(key),
         JSON.stringify(
-          resolveModelOptions(value.options || previous.options),
+          options,
         ),
         Object.keys(headers).length
           ? this.config.encrypt(JSON.stringify(headers))
@@ -354,14 +368,19 @@ export class ModelsService {
     if(!await this.accounts.credentials(user).read(provider))throw new BadRequestException('请先连接该供应商账号');
     const runtime=await this.accounts.runtime(user),ids=[...new Set(modelIds)],models=ids.map(id=>runtime.getModel(provider,id));
     if(!ids.length||models.some(model=>!model))throw new BadRequestException('请选择供应商提供的模型');
-    const first=models[0]!;
+    const first=models[0]!,options=resolveModelOptions((await this.resolve(user)).options);
+    const levels=selectableThinkingLevels(first);
+    if(levels.length&&!levels.includes(options.thinkingLevel))options.thinkingLevel=levels.at(-1)! as typeof options.thinkingLevel;
     await this.db.query(`INSERT INTO models(user_id,provider,model,base_url,api_key,options,model_ids,account_provider)
-      VALUES($1,$2,$3,$4,'',$5,$6,$7) ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key='',request_headers='',model_ids=$6,account_provider=$7,updated=now()`,
-      [user,first.api,first.id,first.baseUrl,JSON.stringify(defaultModelOptions),JSON.stringify(ids),provider]);
+      VALUES($1,$2,$3,$4,'',$5,$6,$7) ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key='',request_headers='',options=$5,model_ids=$6,account_provider=$7,updated=now()`,
+      [user,first.api,first.id,first.baseUrl,JSON.stringify(options),JSON.stringify(ids),provider]);
     await this.publishConfiguration(user);
     for(const listener of this.changes)listener(user);return this.public(user);
   }
   async accountOptions(user:string,provider:string,options:ModelOptions){
+    const before=await this.resolve(user);
+    if(before.accountProvider!==provider)throw new BadRequestException('当前模型连接已变化，请刷新后重试');
+    await this.validateThinking(user,{...before,options:resolveModelOptions(options)});
     const row=await this.db.one('UPDATE models SET options=$3,updated=now() WHERE user_id=$1 AND account_provider=$2 RETURNING user_id',[user,provider,JSON.stringify(resolveModelOptions(options))]);
     if(!row)throw new BadRequestException('当前模型连接已变化，请刷新后重试');
     await this.publishConfiguration(user);

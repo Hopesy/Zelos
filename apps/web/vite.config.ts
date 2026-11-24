@@ -12,6 +12,13 @@ try { build = JSON.parse(readFileSync(new URL('./build-info.json', import.meta.u
 // https://vite.dev/config/
 export default defineConfig({
   define: { __ZELOS_BUILD__: JSON.stringify(build) },
+  build: { rolldownOptions: { input: {
+    app: fileURLToPath(new URL('./index.html', import.meta.url)),
+    desktopExit: fileURLToPath(new URL('./exit-prompt.html', import.meta.url)),
+  } } },
+  experimental: { renderBuiltUrl(filename, { hostId, hostType }) {
+    if (hostType === 'html' && hostId === 'exit-prompt.html') return './' + filename;
+  } },
   plugins: [vue(), tailwindcss(), releaseResources(assetManifest), { name: 'zelos-build-info', generateBundle() { this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify(build, null, 2) }); } }, viteStaticCopy({targets:[{src:'node_modules/pdfjs-dist/cmaps',dest:'pdfjs'},{src:'node_modules/pdfjs-dist/standard_fonts',dest:'pdfjs'},{src:'node_modules/pdfjs-dist/wasm',dest:'pdfjs'}]})],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {

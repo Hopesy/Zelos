@@ -10,6 +10,7 @@ import {createOwnedShellSession} from './owned-shell.js';
 import {ShellStorage} from './shell-storage.js';
 import type {RunAuthority} from './run-authority.js';
 import {LegacyReleaseMarkers} from './release-markers.js';
+import {sandboxEnvironment,shellSandboxFilesystem,verifySandboxFiles} from '../native-sandbox-policy.js';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const identity = executionIdentity;
@@ -90,14 +91,15 @@ export class LocalCommandLogs {
     for(const prior of [...this.groups.values()])if(prior.taskId===call.taskId&&prior.workspaceId===call.workspaceId&&prior.runId!==call.runId)
       await this.release(prior.taskId,prior.runId,prior.workspaceId);
     if(this.released.has(releasedKey))throw Object.assign(Error('此轮执行环境已释放，请开启新的运行轮次'),{code:'EXECUTION_RUN_RELEASED'});
-    const key=JSON.stringify([call.taskId,call.runId,call.workspaceId,normalized(root)]);
+    const key=JSON.stringify([call.taskId,call.runId,call.workspaceId,normalized(root),call.settingsVersion,call.shellSandbox,call.runtimeShell]);
     let group=this.groups.get(key);
     if(!group){
       const controller=new AbortController();
       const session=Promise.resolve().then(async()=>{
         const storage=await this.storage.prepare(call,root,env);current.storage=storage;
         try{
-          const value=await createOwnedShellSession(root,env,AbortSignal.any([controller.signal,storage.signal]),storage.name);
+          const filesystem=call.shellSandbox?await shellSandboxFilesystem(root,this.stateDir,env.TEMP!,call.runtimeShell?.shellPath):undefined;
+          const value=await createOwnedShellSession(root,env,AbortSignal.any([controller.signal,storage.signal]),storage.name,filesystem,{cache:storage.cache,resources:storage.resources});
           storage.start(async()=>{await this.stop(current);});return value;
         }catch(error){await storage.stop(storage.recover);throw error;}
       });
@@ -106,7 +108,7 @@ export class LocalCommandLogs {
       void session.then(value=>{
         // Keep idle transport briefly for the next tool call. Background
         // descendants retain their generation until explicit task cleanup.
-        current.idle=setInterval(()=>{if(!current.calls.size&&Date.now()-current.lastUsed>=30000&&value.owner.activeProcesses===1)void this.stop(current).catch(()=>{});},5000);current.idle.unref();
+        current.idle=setInterval(()=>{if(!current.calls.size&&Date.now()-current.lastUsed>=30000&&value.owner.activeProcesses===value.idleProcesses)void this.stop(current).catch(()=>{});},5000);current.idle.unref();
         void value.owner.exited.then(()=>this.stop(current),()=>this.stop(current)).catch(()=>{});
       },()=>{if(this.groups.get(key)===current)this.groups.delete(key);});
     }
@@ -146,6 +148,7 @@ export class LocalCommandLogs {
         await this.authority.authorize(call,options.signal||new AbortController().signal);
         options.signal?.throwIfAborted();
       }
+      if(call.shellSandbox&&call.tool!=='powershell')throw Object.assign(Error('当前 MXC 版本的 Bash 适配待完成，请使用 PowerShell 工具'),{code:'EXECUTION_SANDBOX_SHELL_UNAVAILABLE'});
       const paths = await this.paths(call.taskId, call.id);
       const file = await open(paths.output, 'wx', 0o600), controller = new AbortController();
       const manifest: Manifest = { taskId: call.taskId, runId: call.runId, workspaceId: call.workspaceId, root: normalized(root), digest: identity(call), status: 'running', bytes: 0 };
@@ -155,7 +158,9 @@ export class LocalCommandLogs {
         await this.save(paths.manifest, manifest);
         const temporary=join(this.stateDir,'logs',call.taskId);await mkdir(temporary,{recursive:true});
         options.signal?.throwIfAborted();
-        const environment=processEnvironment(options.env||process.env,{...env,TMPDIR:temporary,TEMP:temporary,TMP:temporary});
+        if(call.shellSandbox)await verifySandboxFiles(root,options.signal);
+        const environment=call.shellSandbox?sandboxEnvironment(options.env||process.env,env,temporary):processEnvironment(options.env||process.env,{...env,TMPDIR:temporary,TEMP:temporary,TMP:temporary});
+        if(call.shellSandbox&&process.platform!=='win32')throw Object.assign(Error('当前平台尚未配置所请求的原生沙箱'),{code:'EXECUTION_SANDBOX_PLATFORM'});
         if(process.platform==='win32'&&(call.tool==='bash'||call.tool==='powershell'))owned=await this.shell(call,root,environment);
         options.signal?.throwIfAborted();
         markEffect();

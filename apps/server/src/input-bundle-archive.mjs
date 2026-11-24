@@ -6,6 +6,7 @@ import yauzl from 'yauzl';
 import {createReadStream,lstat,mkdir,open,readFile,readdir,rename,rm,writeFile} from './guarded-fs.mjs';
 import {workspacePath} from './workspace.js';
 import {bundleLimits,bundleManifestName,bundlePath,inputBundleManifest} from './input-bundle-contract.js';
+import {publishPrepared} from './resource-preparation.mjs';
 
 async function hashFile(path,signal){
   const hash=createHash('sha256');for await(const bytes of createReadStream(path,{signal})){signal?.throwIfAborted();hash.update(bytes);}return hash.digest('hex');
@@ -105,6 +106,6 @@ export async function expandInputBundle(archive,reference,root,signal,inspected)
       if(expected.size)throw Error('输入包展开文件缺失');
     }finally{zip.close();}
     signal?.throwIfAborted();await writeFile(join(stage,bundleManifestName),checked.manifestBytes,{flag:'wx',mode:0o600});
-    await rename(stage,target);return {path,files:checked.manifest.files.length,bytes:checked.bytes};
+    await publishPrepared(stage,target,signal,rename);return {path,files:checked.manifest.files.length,bytes:checked.bytes};
   }finally{await removeStage();}
 }

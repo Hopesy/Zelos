@@ -111,7 +111,11 @@
 .account-menu-item > svg:last-child:not(:first-child) {
   color: var(--wb-tertiary);
 }
+:root:has(.app-shell.desktop) {
+  --login-caption-space: var(--titlebar-height);
+}
 .account-login-overlay[data-slot="dialog-overlay"] {
+  top: var(--login-caption-space, 0px);
   background: rgba(25, 32, 36, .32) !important;
   backdrop-filter: blur(7px) !important;
 }
@@ -124,7 +128,8 @@
   --login-orbit: #45645c;
   width: 440px;
   max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 32px);
+  top: calc((100% + var(--login-caption-space, 0px)) / 2);
+  max-height: calc(100dvh - var(--login-caption-space, 0px) - 32px);
   padding: 36px;
   gap: 0;
   border-radius: 22px;

@@ -18,6 +18,7 @@ import { Database, type ExecutionFence, type Sql } from "./database.js";
 import { TaskAttempts } from './task-attempts.js';
 import { Config } from "./config.js";
 import { requestStorageMaintenance } from './storage-maintenance-events.mjs';
+import { taskStorageAdmission, deferTaskForStorage } from './task-storage-admission.js';
 import {reserveWorkspaceWrite} from './storage-workspace.mjs';
 import { AgentService } from "./agent.js";
 import { ModelsService } from "./models.js";
@@ -314,6 +315,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       model?: string;
       thinkingLevel?: ModelOptions['thinkingLevel'];
       modelProfile?:string;
+      modelConfiguration?:{revision:number;digest:string};
       projectId?: string;
       fileIds?: string[];
       idempotencyKey?: string;
@@ -335,6 +337,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     const selected = allowUnconfigured
       ? await this.models.resolve(owner)
       : await this.models.require(owner, value.model, value.thinkingLevel,undefined,undefined,value.modelProfile??null);
+    if(value.modelConfiguration&&(selected.binding?.metadata.profileRevision!==value.modelConfiguration.revision
+      ||selected.binding.metadata.effectiveDigest!==value.modelConfiguration.digest))
+      throw new ConflictException('任务模型配置版本与提交绑定不一致，请重新读取配置');
     const model = selected.model, thinkingLevel = value.thinkingLevel || selected.options?.thinkingLevel || defaultModelOptions.thinkingLevel;
     const selectedWorkspace = value.workspaceId ? await this.catalog.get(owner, value.workspaceId) : null;
     if (value.executionTarget === 'cloud' && selectedWorkspace?.execution_target === 'desktop')
@@ -453,7 +458,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     const invocation=/^\/([^\s/]+)/.exec(prompt)?.[1];
     const cached=invocation?await this.db.one("SELECT data FROM events WHERE task_id=$1 AND type='extension_commands' ORDER BY id DESC LIMIT 1",[id]):undefined;
     const pureCommand=!!extensionCommand||this.extensionHost.catalog(id).commands.some(command=>command.name===invocation)||cached?.data?.commands?.some((command:any)=>command.name===invocation);
-    const selected = await this.models.require(owner, model || previous.model, thinkingLevel || previous.thinking_level,!model||model===previous.model?previous.model_provider:undefined,id)
+    const selected = await this.models.require(owner, model || previous.model, thinkingLevel || previous.thinking_level,!model||model===previous.model?previous.model_provider:undefined,id,undefined,!thinkingLevel&&(!model||model===previous.model))
       .catch(async error=>{if(!pureCommand)throw error;return {...await this.models.resolveTask(owner,id),model:previous.model||'unconfigured',selectedProvider:previous.model_provider};});
     if (previous.project_id)
       await this.projects.get(owner, previous.project_id, "write");
@@ -1107,7 +1112,11 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   private async poll() {
     if(Date.now()>=this.recoveryAt){await this.attempts.recover(new Set(this.active.keys()));await new AgentCoordination(this.db).reconcile();this.recoveryAt=Date.now()+1000;}
-    while (!this.closing) {
+    const storageRefusals = new Map<string, NonNullable<Awaited<ReturnType<typeof taskStorageAdmission>>>>();
+    let examined = 0;
+    // A full-volume backlog must yield to cancellation, recovery and the next
+    // poll even when its first retry deadlines expire while checking the tail.
+    while (!this.closing && examined++ < 32) {
       // Reserve a coordinator slot so a long background task cannot prevent
       // the user from talking to the assistant, including concurrency=1.
       const running = await this.db.rows("SELECT id,kind,coordination_id,parent_task_id,agent_state->'question' AS question FROM tasks WHERE status='running'");
@@ -1117,6 +1126,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       const coordinatorAvailable = !busy.some(isCoordinator);
       if (!available && !coordinatorAvailable) break;
       const runnable = `q.status='queued' AND q.stop_requested_at IS NULL AND NOT (${contextBusySql})
+        AND (q.agent_state->'storageWait'->>'status' IS DISTINCT FROM 'waiting' OR (q.agent_state->'storageWait'->>'retryAt')::numeric <= extract(epoch from clock_timestamp())*1000)
         AND (q.agent_state->'projectRecovery'->>'status' IS DISTINCT FROM 'waiting' OR (q.agent_state->'projectRecovery'->>'retryAt')::numeric <= extract(epoch from clock_timestamp())*1000)
         AND (q.assistant_id IS NULL OR EXISTS(SELECT 1 FROM assistants a WHERE a.id=q.assistant_id AND a.owner_id=q.owner_id AND a.state='active' AND a.authorization_version=q.assistant_version))
         AND (CASE WHEN q.kind='assistant_main' OR q.coordination_id IS NOT NULL AND q.parent_task_id IS NULL THEN ${coordinatorAvailable} ELSE ${available} END)
@@ -1141,11 +1151,20 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         q.created,q.id LIMIT 1`);
       if (!candidate) break;
       if (this.active.has(candidate.id)) break;
+      const storageRefusal = storageRefusals.get(candidate.owner_id) || await taskStorageAdmission(this.config.dataDir, candidate.owner_id);
+      if (storageRefusal) {
+        storageRefusals.set(candidate.owner_id, storageRefusal);
+        await this.db.transaction(async tx => {
+          await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [candidate.owner_id]);
+          await deferTaskForStorage(tx, candidate, storageRefusal);
+        });
+        continue;
+      }
       const claimed = await this.db.transaction(async tx => {
         // Resource maintenance uses the same owner lock, including another
         // conversation in the same workspace. Recheck eligibility under it.
         await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [candidate.owner_id]);
-        const task=(await tx.query(`UPDATE tasks q SET status='running',updated=now() WHERE q.id=$1 AND ${runnable} RETURNING q.*`, [candidate.id])).rows[0];
+        const task=(await tx.query(`UPDATE tasks q SET status='running',error=NULL,agent_state=agent_state-'storageWait',updated=now() WHERE q.id=$1 AND ${runnable} RETURNING q.*`, [candidate.id])).rows[0];
         return task?{task,fence:await this.attempts.claim(tx,task)}:undefined;
       });
       if (!claimed) continue;

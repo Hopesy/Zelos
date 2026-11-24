@@ -5,10 +5,13 @@ import { resolve, join, relative, parse, isAbsolute, dirname as directoryOf } fr
 import { createHash, randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { inspectStorage } from './storage-inventory.mjs';
-import { evaluateStorageBudget, evaluateStorageScopes, assertStorageRequirements } from './storage-budget.mjs';
+import { assertStorageRequirements } from './storage-budget.mjs';
+import { assessStoragePressure, publicStoragePressure } from './storage-pressure.mjs';
+import { recordStorageMetrics, storageMetrics } from './storage-metrics.mjs';
 import { pruneStorageHistory, storageHistoryLimits } from './storage-history.mjs';
 import { storageScopeKeys as scopeKeys, storageUnmeasuredGrowth, storageDirectoryObservation } from './storage-scope.mjs';
 import { StorageEmergencyReserve } from './storage-emergency.mjs';
+import {storageFilesystemId,recoverStorageMount} from './storage-mount.mjs';
 
 const processIdentity = randomUUID(), host = hostname();
 const same = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
@@ -56,6 +59,7 @@ export async function openStorageLedger(directory, { readOnly = false, migration
 
 class StorageLedger {
   constructor(file, { readOnly, migrationId }) {
+    this.readOnly=readOnly;
     this.migrationId=migrationId;
     this.emergency = new StorageEmergencyReserve(file + '.emergency-reserve');
     try {
@@ -64,13 +68,13 @@ class StorageLedger {
     this.actor = Object.freeze({ pid: process.pid, host, process: processIdentity });
       this.db.exec('PRAGMA busy_timeout=5000');
       if (readOnly) {
-        if (this.db.prepare('PRAGMA application_id').get().application_id !== 0x5a535447 || this.db.prepare('PRAGMA user_version').get().user_version !== 13) throw fail('STORAGE_LEDGER_VERSION', '只读查询需要当前存储账本版本');
+        if (this.db.prepare('PRAGMA application_id').get().application_id !== 0x5a535447 || this.db.prepare('PRAGMA user_version').get().user_version !== 14) throw fail('STORAGE_LEDGER_VERSION', '只读查询需要当前存储账本版本');
         return;
       }
       this.transaction(() => {
         const application = this.db.prepare('PRAGMA application_id').get().application_id;
         const version = this.db.prepare('PRAGMA user_version').get().user_version;
-        if (application !== 0 && application !== 0x5a535447 || version > 13 || application === 0 && this.db.prepare("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").get()) throw fail('STORAGE_LEDGER_VERSION', '存储协调账本格式或版本不兼容');
+        if (application !== 0 && application !== 0x5a535447 || version > 14 || application === 0 && this.db.prepare("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").get()) throw fail('STORAGE_LEDGER_VERSION', '存储协调账本格式或版本不兼容');
         this.db.exec(`
         CREATE TABLE IF NOT EXISTS roots(id TEXT PRIMARY KEY,path TEXT NOT NULL UNIQUE,device TEXT NOT NULL,identity TEXT NOT NULL,instance TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,policy TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS volumes(device TEXT PRIMARY KEY,state TEXT NOT NULL);
@@ -98,8 +102,12 @@ class StorageLedger {
         CREATE TABLE IF NOT EXISTS resource_mutations(root TEXT NOT NULL REFERENCES roots(id),path TEXT NOT NULL,token TEXT NOT NULL UNIQUE,actor TEXT NOT NULL,started_at INTEGER NOT NULL,PRIMARY KEY(root,path));
         CREATE TABLE IF NOT EXISTS storage_maintenance_locks(root TEXT PRIMARY KEY REFERENCES roots(id),token TEXT NOT NULL,actor TEXT NOT NULL,kind TEXT NOT NULL,started_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS storage_maintenance_schedule(root TEXT PRIMARY KEY REFERENCES roots(id),last_started INTEGER NOT NULL,last_completed INTEGER,next_at INTEGER NOT NULL,failures INTEGER NOT NULL DEFAULT 0,last_error TEXT,reason TEXT NOT NULL);
-        PRAGMA application_id=0x5a535447; PRAGMA user_version=13;`);
+        CREATE TABLE IF NOT EXISTS storage_metrics(root TEXT PRIMARY KEY REFERENCES roots(id) ON DELETE CASCADE,started_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,counters TEXT NOT NULL CHECK(length(counters)<=2048));
+        PRAGMA application_id=0x5a535447; PRAGMA user_version=14;`);
         if(!this.db.prepare('PRAGMA table_info(storage_root_moves)').all().some(item=>item.name==='context'))this.db.exec('ALTER TABLE storage_root_moves ADD COLUMN context TEXT');
+        if(!this.db.prepare('PRAGMA table_info(roots)').all().some(item=>item.name==='filesystem_id'))this.db.exec('ALTER TABLE roots ADD COLUMN filesystem_id TEXT');
+        this.db.exec(`CREATE TRIGGER IF NOT EXISTS storage_root_mount_moved AFTER UPDATE OF path ON roots
+          WHEN OLD.path<>NEW.path BEGIN UPDATE roots SET filesystem_id=NULL WHERE id=NEW.id; END;`);
         // Old scope snapshots have no durable path catalog. Preserve their charge
         // until the host supplies a complete migration/rebinding inventory.
         if (!this.db.prepare('PRAGMA table_info(usage)').all().some(item => item.name === 'paths_complete')) this.db.exec('ALTER TABLE usage ADD COLUMN paths_complete INTEGER NOT NULL DEFAULT 0');
@@ -118,6 +126,8 @@ class StorageLedger {
     } catch (error) { try { this.db?.close(); } catch {} throw this.emergency.handle(error); }
   }
   close() { this.db.close(); }
+  metrics(rootId) { return storageMetrics(this, rootId); }
+  recordMetrics(rootId, increments, peaks) { recordStorageMetrics(this, rootId, increments, peaks); }
   transaction(run) {
     try { assertStorageMigrationAvailable(directoryOf(this.file),this.migrationId); this.db.exec('BEGIN IMMEDIATE'); assertStorageMigrationAvailable(directoryOf(this.file),this.migrationId); const result = run(); this.db.exec('COMMIT'); return result; }
     catch (error) { try { if (this.db.isTransaction) this.db.exec('ROLLBACK'); } catch {} throw this.emergency.handle(error); }
@@ -132,7 +142,10 @@ class StorageLedger {
   async registerRoot(path, { instanceId, policy }) {
     if (!id(instanceId)) throw fail('STORAGE_INVALID_SCOPE', '存储实例标识无效');
     path = await safeStorageDirectory(path);
+    const previous=this.db.prepare('SELECT * FROM roots').all().find(root=>same(root.path,path));
+    if(previous)await this.volume(previous);
     const info = await lstat(path, { bigint: true }), device = String(info.dev), identity = `${info.dev}:${info.ino}`;
+    const filesystemId=await storageFilesystemId(path);
     const key = process.platform === 'win32' ? path.toLowerCase() : path;
     let rootId;
     this.transaction(() => {
@@ -152,13 +165,19 @@ class StorageLedger {
         if (inside(a) || inside(b)) throw fail('STORAGE_OVERLAPPING_ROOT', '存储根重叠，请复用已登记根与范围');
       }
       this.db.prepare('INSERT INTO roots(id,path,device,identity,instance,policy) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET policy=excluded.policy').run(rootId, path, device, identity, instanceId, JSON.stringify(policy.volume));
+      this.db.prepare('UPDATE roots SET filesystem_id=? WHERE id=?').run(filesystemId,rootId);
     });
     return rootId;
   }
   async volume(root) {
     await safeStorageDirectory(root.path);
     const info = await lstat(root.path, { bigint: true });
-    if (`${info.dev}:${info.ino}` !== root.identity) throw fail('STORAGE_ROOT_CHANGED', '存储根身份已变化');
+    if (`${info.dev}:${info.ino}` !== root.identity) Object.assign(root,await recoverStorageMount(this,root,info));
+    else if(!root.filesystem_id&&!this.readOnly&&process.platform==='linux'){
+      const filesystemId=await storageFilesystemId(root.path);
+      this.db.prepare('UPDATE roots SET filesystem_id=? WHERE id=? AND identity=?').run(filesystemId,root.id,root.identity);
+      root.filesystem_id=filesystemId;
+    }
     const value = await statfs(root.path, { bigint: true });
     const availableBytes = Number(value.bavail * value.bsize);
     if (!amount(availableBytes)) throw fail('STORAGE_MEASUREMENT_INVALID', '卷剩余容量超出测量范围');
@@ -250,6 +269,7 @@ class StorageLedger {
   }
   /** Refresh only at a quiet revision, so a concurrent reservation cannot disappear into the baseline. */
   async measure(rootId, measurements = [{ scope: {}, relativePath: '' }], { allowActive = false, directoryToken } = {}) {
+    const measurementStarted = performance.now();
     await this.registerScopePaths(rootId,measurements);
     const root = this.root(rootId);
     const directorySamples=[];let directoryInventory,directoryVolume;
@@ -307,7 +327,12 @@ class StorageLedger {
     }
     return this.transaction(() => {
       if (this.root(rootId).revision !== root.revision || !allowActive && this.db.prepare("SELECT 1 FROM operations WHERE root=? AND status='held' LIMIT 1").get(rootId)) throw fail('STORAGE_MEASUREMENT_CHANGED', '扫描期间账目已变化，请重新测量');
-      for(const sample of directorySamples)this.db.prepare('UPDATE operations SET observed_bytes=?,observed_files=? WHERE seq=?').run(sample.bytes,sample.files,sample.seq);
+      let overrunSamples = 0;
+      for(const sample of directorySamples){
+        const previous=this.db.prepare('SELECT bytes,files FROM operations WHERE seq=?').get(sample.seq);
+        if(sample.bytes>previous.bytes||sample.files>previous.files)overrunSamples++;
+        this.db.prepare('UPDATE operations SET observed_bytes=?,observed_files=? WHERE seq=?').run(sample.bytes,sample.files,sample.seq);
+      }
       const firstHeld = this.db.prepare("SELECT MIN(seq) AS seq FROM operations WHERE root=? AND status='held'").get(rootId).seq;
       // The scan covers the observations present at its starting revision. Record those
       // per operation/scope, then count only later observed or committed growth.
@@ -342,6 +367,9 @@ class StorageLedger {
         this.db.prepare('UPDATE operations SET bytes=?,files=? WHERE seq=?').run(Math.min(sum([row.bytes,extra.bytes]),sample.bytes+bytes),Math.min(sum([row.files,extra.files]),sample.files+files),row.seq);
       }
       if(directoryToken)this.db.prepare('UPDATE roots SET revision=revision+1 WHERE id=?').run(rootId);
+      const elapsed = Math.max(0, Math.round(performance.now() - measurementStarted));
+      this.recordMetrics(rootId, { measurements: 1, measurementMs: elapsed, overrunSamples }, { measurementMaxMs: elapsed,
+        measuredBytesPeak: reports.reduce((peak, report) => Math.max(peak, report.bytes), 0) });
       return reports;
     });
   }
@@ -471,20 +499,26 @@ class StorageLedger {
       this.db.prepare('UPDATE roots SET revision=revision+1 WHERE id=?').run(row.root);
     });
   }
-  admit(root, scope, bytes, files, policy, volume, { record = true } = {}) {
+  assess(root, scope, bytes, files, policy, volume, { usage = this.usage(root, scope) } = {}) {
     const roots = this.db.prepare('SELECT * FROM roots WHERE device=?').all(root.device);
     const thresholds = { ...policy.volume };
     for (const row of roots) for (const [key, value] of Object.entries(JSON.parse(row.policy))) thresholds[key] = Math.max(thresholds[key], value);
     const held = this.db.prepare("SELECT MAX(0,operations.bytes-operations.observed_bytes) AS bytes FROM operations JOIN roots ON roots.id=operations.root WHERE roots.device=? AND operations.status='held'").all(root.device);
     held.push(...this.copyReservations().filter(move=>move.device===root.device).map(move=>({bytes:Math.max(0,move.bytes-move.copiedBytes)})));
-    const volumePolicy = { ...policy, volume: thresholds, limits: { ...policy.limits, instanceMiB: null } };
-    const decision = evaluateStorageBudget(volumePolicy, { volume, scanStatus: 'complete', bytes: 0,
-      reservedBytes: sum(held.map(row => row.bytes)), requestBytes: bytes, previousState: this.db.prepare('SELECT state FROM volumes WHERE device=?').get(root.device)?.state || 'normal' });
-    // Store only observed pressure. An oversized proposal alone must not pin the whole volume in recovery.
-    const observed = evaluateStorageBudget(volumePolicy, { volume, scanStatus: 'complete', bytes: 0, reservedBytes: sum(held.map(row => row.bytes)), previousState: this.db.prepare('SELECT state FROM volumes WHERE device=?').get(root.device)?.state || 'normal' });
-    if(record)this.db.prepare('INSERT INTO volumes(device,state) VALUES(?,?) ON CONFLICT(device) DO UPDATE SET state=excluded.state').run(root.device, observed.state);
-    const scopes = evaluateStorageScopes(policy, this.usage(root, scope), { requestBytes: bytes, requestFiles: files });
-    return decision.admission === 'refuse' || scopes.admission === 'refuse' ? { code: 'STORAGE_BUDGET_EXCEEDED', reasons: [...decision.reasons, ...scopes.reasons], volume: decision.state } : null;
+    return assessStoragePressure({ ...policy, volume: thresholds }, { volume, reservedBytes: sum(held.map(row => row.bytes)),
+      previousState: this.db.prepare('SELECT state FROM volumes WHERE device=?').get(root.device)?.state || 'normal',
+      scopes: usage, requestBytes: bytes, requestFiles: files });
+  }
+  admit(root, scope, bytes, files, policy, volume, { record = true } = {}) {
+    const assessment = this.assess(root, scope, bytes, files, policy, volume);
+    // Store observed pressure only; an oversized proposal must not pin the volume in recovery.
+    if(record) {
+      this.db.prepare('INSERT INTO volumes(device,state) VALUES(?,?) ON CONFLICT(device) DO UPDATE SET state=excluded.state').run(root.device, assessment.observedVolumeState);
+      this.recordMetrics(root.id, { admissionChecks: 1, budgetRefusals: Number(assessment.admission === 'refuse') },
+        { reservedBytesPeak: assessment.volume.reservedBytes + (assessment.admission === 'eligible' ? bytes : 0) });
+    }
+    return assessment.admission === 'refuse' ? { code: 'STORAGE_BUDGET_EXCEEDED', reasons: assessment.reasons,
+      volume: assessment.volume.state, pressure: publicStoragePressure(assessment) } : null;
   }
   receipt(row, reused) { return { id: row.id, token: row.status === 'held' ? row.token : null, status: row.status, bytes: row.bytes, files: row.files, actualBytes: row.actual_bytes, actualFiles: row.actual_files, reused }; }
   owned(token) {
@@ -517,6 +551,7 @@ class StorageLedger {
       if(storageDirectoryObservation(row))throw fail('STORAGE_OPERATION_CONFLICT','目录观察通过完整扫描发布');
       this.db.prepare('UPDATE operations SET observed_bytes=?,observed_files=?,heartbeat=? WHERE token=?').run(actualBytes,actualFiles,Date.now(),token);
       this.db.prepare('UPDATE roots SET revision=revision+1 WHERE id=?').run(row.root);
+      if(actualBytes > row.bytes || actualFiles > row.files)this.recordMetrics(row.root, { overrunSamples: 1 });
       return { observedBytes: actualBytes, observedFiles: actualFiles, remainingBytes: Math.max(0,row.bytes-actualBytes), remainingFiles: Math.max(0,row.files-actualFiles),
         exceeded: actualBytes > row.bytes || actualFiles > row.files };
     });
@@ -594,6 +629,7 @@ class StorageLedger {
       this.db.prepare('INSERT INTO usage(root,scope,bytes,files,measured_at,baseline,paths_complete) VALUES(?,?,?,?,?,?,1)').run(rootId, JSON.stringify(['instance']), report.uniqueFileBytes, report.files, report.completedAt, baseline);
       for(const snapshot of legacy)this.db.prepare('INSERT INTO usage(root,scope,bytes,files,measured_at,baseline,paths_complete) VALUES(?,?,?,?,?,?,0)').run(rootId,snapshot.scope,snapshot.bytes,snapshot.files,report.completedAt,baseline);
       this.db.prepare('UPDATE roots SET revision=revision+1 WHERE id=?').run(rootId);
+      this.recordMetrics(rootId, { recoveredReservations: rows.length }, { measuredBytesPeak: report.uniqueFileBytes });
       return { status: 'reconciled', recovered: rows.length, bytes: report.uniqueFileBytes, files: report.files };
     });
   }

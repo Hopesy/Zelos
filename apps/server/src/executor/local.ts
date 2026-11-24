@@ -10,13 +10,17 @@ import { createHash, randomUUID } from "node:crypto";
 import { Check } from "typebox/value";
 import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createPowerShellToolDefinition, createLocalPowerShellOperations, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { DeviceCall } from "../device-execution.js";
+import { executionAuthority, validateExecutionContract, executionEvidence, type ExecutionAuthority, type ExecutionEvidence } from '../execution-contract.js';
+import { localExecutionCapabilities } from '../execution-capabilities.js';
+import {capabilityCache} from '../storage-paths.mjs';
 import { windowsGlob } from "./find.js";
 import { readResultMetadata } from '../tool-summary.js';
 import { LocalDocuments } from "./documents.js";
 import {preparationUpdate,sharePreparation} from '../resource-preparation.mjs';
 import {bindDesktopStorage,reserveDesktopWorkspaceWrite} from '../storage-desktop.mjs';
 import {reserveOwnedDirectoriesWrite} from '../storage-owned-write.mjs';
-import {StorageWriteError,storageWriteError} from '../storage-errors.mjs';
+import {StorageWriteError,storageWriteError,storageFailure} from '../storage-errors.mjs';
+import {executorStorageStatus} from '../storage-device-status.mjs';
 import {StorageEmergencyReserve} from '../storage-emergency.mjs';
 import {ProcessStorage} from '../storage-process.mjs';
 import {writeImmutableStorageFile,replaceStorageFile} from '../storage-writes.mjs';
@@ -51,7 +55,8 @@ import { verifyLocalDigitization } from '../digitization-verifier.js';
 import {verifyCallerDelivery} from '../caller-delivery.js';
 import {sourceInventory} from '../source-inventory.js';
 import { resolveRuntimePath, privateRuntimePath, runtimeRelative, runtimeRoot } from './runtime-storage.mjs';
-import {emptyExecutionSettings,executionSettingsVersion,hookMatches,type ExecutionSettings} from '../workspace-execution-settings.js';
+import {emptyExecutionSettings,executionSettingsVersion,hookMatches,nativeSandboxTool,type ExecutionSettings} from '../workspace-execution-settings.js';
+import {nativeSearch} from './native-search.js';
 import {localHook,httpHookAllowed} from '../workspace-hooks.js';
 import {writeProjectOutput} from '../project-output.js';
 import {outputSchema} from '../project-contracts.js';
@@ -63,13 +68,27 @@ import {imageViewTool} from '../image-view-tool.js';
 // path semantics must be resolved on the execution OS, never on the cloud server.
 const { resolveToCwd } = await loadPiInternal('toolPaths');
 const sha = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
+const receiptStorage = (error: unknown, effectsPossible = false) => {
+  const storage = storageFailure(error, { effectsPossible });
+  return storage ? { storage } : {};
+};
 const text = (value: unknown) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }], details: {} });
 export type LocalGrant = { id: string; root: string; name: string; parentRoot?: string };
 type Approval = (call: DeviceCall, grant: LocalGrant, signal: AbortSignal) => Promise<boolean>;
-type Receipt = { digest: string; status: string; result?: any; scheduling?: {source:string;category:string;queueMs:number;executionMs:number;cancellationCleanupMs:number}; error?: { message: string; code: string } };
+type Receipt = { digest: string; status: string; result?: any; execution?:ExecutionEvidence; scheduling?: {source:string;category:string;queueMs:number;executionMs:number;cancellationCleanupMs:number}; error?: { message: string; code: string; storage?: ReturnType<typeof storageFailure> } };
 
 /** Dedicated desktop process: no model, account session or provider credentials. */
 export class LocalExecutor {
+  readonly storageStatusVersion = 1 as const;
+  readonly executionContractVersion = 1 as const;
+  private authority?: ExecutionAuthority;
+  setExecutionAuthority(value: ExecutionAuthority) {
+    const next=executionAuthority(value);
+    const owner=this.options.executionOwnerId ?? this.options.storage?.ownerId;
+    if (this.authority && (this.authority.ownerId!==next.ownerId || this.authority.deviceId!==next.deviceId) || owner && owner!==next.ownerId)
+      throw Object.assign(Error('执行器账号或设备归属已变化，请重新创建执行器'),{code:'EXECUTION_CONTRACT_INVALID'});
+    this.authority=next;
+  }
   private maintenance: StorageMaintenance;
   private skillRuntime:SkillRuntime;
   private settingsCache=new Map<string,ExecutionSettings>();
@@ -140,7 +159,7 @@ export class LocalExecutor {
   private previews: LocalPreviews;
   private previewReadCount = 0;
   private commandLogs: LocalCommandLogs;
-  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; browser?:BrowserExecute; userHome?: string; userAgentsHome?: string; storage?:{home:string;ownerId:string}; explicitSkills?: string[]; executionLimits?: { concurrency?: number; maxQueued?: number } } = {}) {
+  constructor(readonly stateDir: string, grants: LocalGrant[], private approve: Approval, private options: { officeRoot?: string; render?: PreviewRender; browser?:BrowserExecute; userHome?: string; userAgentsHome?: string; storage?:{home:string;ownerId:string}; executionOwnerId?:string; explicitSkills?: string[]; executionLimits?: { concurrency?: number; maxQueued?: number } } = {}) {
     this.scheduler = new ExecutionScheduler(options.executionLimits);
     this.processes=new ProcessStorage(stateDir,{home:options.storage?.home||stateDir,ownerId:this.storageIdentity().ownerId});
     this.mcp=new McpRuntime(16,this.processes);
@@ -197,6 +216,11 @@ export class LocalExecutor {
     });
   }
   async execute(call: DeviceCall, update: (result: any) => void = () => {}): Promise<Receipt> {
+    validateExecutionContract(call,this.authority);
+    const receipt=await this.executeCall(call,update);
+    return call.executionContract?{...receipt,execution:receipt.execution||executionEvidence(call,receipt.status)}:receipt;
+  }
+  private async executeCall(call: DeviceCall, update: (result: any) => void): Promise<Receipt> {
     if (this.closing) throw Object.assign(Error('本机执行器正在关闭'), { code: 'EXECUTOR_CLOSED' });
     if (![1, 2].includes(call.version) || !/^[a-f0-9-]{16,80}$/i.test(call.id) || !/^[a-f0-9-]{16,80}$/i.test(call.taskId) || !validExecutionDeadline(call.deadline) || call.version === 1 && call.deadline === null) throw Error("Invalid execution envelope");
     if(call.runtimeShell){if(call.tool!=='bash')throw Error('Shell 配置仅适用于 Bash 工具');call.runtimeShell=runtimeShellSchema.parse(call.runtimeShell);}
@@ -214,6 +238,19 @@ export class LocalExecutor {
         throw Error('账号连接器请求无效');
       const root=join(this.stateDir,plugin?'plugin-maintenance':'connectors',sha(call.accountScope));
       accountGrant={id:call.workspaceId,root,name:plugin?'插件清理':'连接器'};
+    }
+    if (call.tool === 'storage_status' || call.tool === 'execution_status') {
+      if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error('存储状态请求过多'); }
+      try {
+        const grant = this.grants.get(call.workspaceId);
+        if (!grant || call.accountScope || call.subtaskInputs || call.deadline === null || Date.now() >= call.deadline) throw Error('存储查询授权或截止时间已变化');
+        await this.path(grant, '.');
+        const result = call.tool==='storage_status'?await executorStorageStatus(this.options.storage?.home || this.stateDir, this.storageIdentity().ownerId, grant.root):await localExecutionCapabilities(capabilityCache(this.stateDir));
+        if (!this.validGrant(grant) || this.closing || Date.now() >= call.deadline) throw Error('存储查询授权或截止时间已变化');
+        await this.path(grant, '.');
+        return { digest: signature, status: 'completed', result };
+      } catch { return { digest: signature, status: 'failed', error: { code: call.tool==='storage_status'?'STORAGE_STATUS_UNAVAILABLE':'EXECUTION_STATUS_UNAVAILABLE', message: '设备状态暂时不可用，请核对授权与设备连接后刷新' } }; }
+      finally { this.previewReadCount--; }
     }
     if (call.tool === 'command_log') {
       if (++this.previewReadCount > 24) { this.previewReadCount--; throw Error('命令日志读取请求过多'); }
@@ -293,21 +330,21 @@ export class LocalExecutor {
       // Keep binding inside the tracked operation so shutdown/cancellation owns
       // its wait, and verify ownership before receipt replay or any state write.
       try { await this.bindStorage(); }
-      catch (error:any) { return {digest:signature,status:'failed',error:{code:error.code||'TOOL_ERROR',message:error.message||String(error)}}; }
+      catch (error:any) { return {digest:signature,status:'failed',error:{code:error.code||'TOOL_ERROR',message:error.message||String(error),...receiptStorage(error)}}; }
       const directory = join(this.stateDir, "receipts");
       try { if (!ephemeral) await mkdir(directory, { recursive: true }); }
-      catch (error:any) { const failure=this.emergency?.handle(error)||storageWriteError(error);return {digest:signature,status:'failed',error:{code:failure.code||'TOOL_ERROR',message:failure.message}}; }
+      catch (error:any) { const failure=this.emergency?.handle(error)||storageWriteError(error);return {digest:signature,status:'failed',error:{code:failure.code||'TOOL_ERROR',message:failure.message,...receiptStorage(failure)}}; }
       const file = join(directory, call.id + ".json");
       const stored = ephemeral ? undefined : await readFile(file, "utf8").then(JSON.parse).catch((error: any) => { if (error.code !== "ENOENT") throw error; });
       const previous: Receipt | undefined = stored === undefined ? undefined : await loadReceipt(this.stateDir,stored);
       if (previous) {
         if (previous.digest !== signature) throw Error("调用标识与持久化参数冲突");
-        if (previous.status !== "started") return previous;
+        if (previous.status !== "started") return call.executionContract&&!previous.execution?{...previous,execution:executionEvidence(call,previous.status,true)}:previous;
         return { digest: signature, status: "failed", error: { code: "EXECUTION_UNCERTAIN", message: "上次本机执行已开始但没有完成回执，禁止自动重放；请先核对文件和命令结果" } };
       }
       const persist = async (value: Receipt,compact=false) => {
         if (ephemeral) return;
-        await this.persistReceipt(file,value,compact);
+        await this.persistReceipt(file,call.executionContract?{...value,execution:executionEvidence(call,value.status)}:value,compact);
       };
       let effectStarted = false,invoked=false,resultObtained=false;
       try {
@@ -329,15 +366,16 @@ export class LocalExecutor {
         return completed;
       } catch (error: any) {
         error=this.emergency?.handle(error)||storageWriteError(error);
-        const admissionFailure=error instanceof StorageWriteError||['EXECUTION_RUN_RELEASED','DEVICE_UNAVAILABLE','EXECUTION_CONTROL_CAPACITY','EXECUTOR_UPDATE_REQUIRED'].includes(error.code);
+        const admissionFailure=error instanceof StorageWriteError||/^EXECUTION_SANDBOX_[A-Z_]+$/.test(error.code)||['EXECUTION_CONTRACT_INVALID','EXECUTION_RUN_RELEASED','DEVICE_UNAVAILABLE','EXECUTION_CONTROL_CAPACITY','EXECUTOR_UPDATE_REQUIRED'].includes(error.code);
         const failed: Receipt = { digest: signature, status: "failed", error: { code: ['MCP_AUTH_REQUIRED', 'MCP_CATALOG_CHANGED'].includes(error.code) || admissionFailure && !effectStarted && !controller.signal.aborted ? error.code : !ephemeral && (effectStarted || controller.signal.aborted || error.code === "EXECUTION_UNCERTAIN") ? "EXECUTION_UNCERTAIN" : "TOOL_ERROR", message: error.message || String(error), ...(error.code === 'MCP_AUTH_REQUIRED' ? { authChallenge: error.authChallenge } : {}) } };
+        if(failed.error)Object.assign(failed.error,receiptStorage(error,failed.error.code==='EXECUTION_UNCERTAIN'));
         failed.scheduling=scheduling();
         if(failed.error)failed.error.message=failed.error.message.slice(0,512);
-        if(error instanceof StorageWriteError&&(effectStarted||resultObtained)&&!ephemeral){failed.error={code:'EXECUTION_UNCERTAIN',message:'本机调用已进入执行，结果因存储空间不足待核对；请释放空间并核对成果后继续'};}
+        if(error instanceof StorageWriteError&&(effectStarted||resultObtained)&&!ephemeral){failed.error={code:'EXECUTION_UNCERTAIN',message:'本机调用已进入执行，结果因存储空间不足待核对；请释放空间并核对成果后继续',...receiptStorage(error,true)};}
         try { await persist(failed,true); }
         catch (persistenceError:any) {
           const failure=this.emergency?.handle(persistenceError)||storageWriteError(persistenceError);
-          failed.error={code:invoked&&!ephemeral?'EXECUTION_UNCERTAIN':failure.code||'TOOL_ERROR',message:invoked&&!ephemeral?'本机调用已进入执行，完成回执保存失败；请核对成果后继续':String(failure.message).slice(0,512)};
+          failed.error={code:invoked&&!ephemeral?'EXECUTION_UNCERTAIN':failure.code||'TOOL_ERROR',message:invoked&&!ephemeral?'本机调用已进入执行，完成回执保存失败；请核对成果后继续':String(failure.message).slice(0,512),...receiptStorage(failure,invoked&&!ephemeral)};
         }
         return failed;
       }
@@ -417,6 +455,8 @@ export class LocalExecutor {
       const cached=this.settingsCache.get(key);if(!cached)throw Error('工作空间执行配置已变化，请刷新资源后继续');
       if(cached.invalid)throw Error('工作空间执行配置无效');settings=cached;
     }
+    if(nativeSandboxTool(call.tool,args)&&!call.accountScope&&call.shellSandbox!==settings.shellSandbox)
+      throw Object.assign(Error('原生沙箱请求与固定配置不一致，请刷新工作空间资源'),{code:'EXECUTION_CONTRACT_INVALID'});
     if(call.tool==='workspace_hook'){
       const hook=settings.hooks[args.index];
       if(call.authorized!==true||!call.settingsVersion||settings.hookPolicy?.disableAllHooks||!hook||!hookMatches(hook,args.event,args.input||{}))throw Error('Hook 请求未授权或不匹配固定配置');
@@ -442,7 +482,8 @@ export class LocalExecutor {
     }
     if (['mcp_request', 'mcp_auth', 'mcp_catalog'].includes(call.tool)) {
       const connection = mcpConnection.parse(args.connection), operation = mcpOperation.parse(args.operation);
-      if(call.subtaskInputs && connection.transport==='stdio' && connection.cwd) await this.path(grant,connection.cwd);
+      const nativeSandbox=call.shellSandbox?{settingsVersion:call.settingsVersion!}:undefined;
+      if((call.subtaskInputs||nativeSandbox) && connection.transport==='stdio' && connection.cwd) await this.path(grant,connection.cwd);
       if (typeof args.serverId !== "string" || !/^(?:[a-f0-9-]{36}|[a-f0-9]{64})$/.test(args.serverId) || !Number.isInteger(args.version) || args.version < 1) throw Error("MCP 服务标识无效");
       if (!Number.isInteger(args.timeoutMs) || args.timeoutMs < 1000 || args.timeoutMs > 2147468647) throw Error("MCP 超时配置无效");
       if (call.tool === 'mcp_auth') {
@@ -455,7 +496,7 @@ export class LocalExecutor {
       await this.path(grant, ".");
       if (call.tool === 'mcp_catalog') {
         if (operation.action !== 'catalog' || call.authorized !== true) throw Error('无效的 MCP 工具目录请求');
-        return this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, scope:{taskId:call.taskId,workspaceId:grant.id,runId:call.runId},timeoutMs: args.timeoutMs,
+        return this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false,nativeSandbox, scope:{taskId:call.taskId,workspaceId:grant.id,runId:call.runId},timeoutMs: args.timeoutMs,
           accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined,
           sessionKey: `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` }, signal);
       }
@@ -469,7 +510,7 @@ export class LocalExecutor {
       if (!call.accountScope && !this.validGrant(grant)) throw Error("本机目录授权已撤销");
       if (operation.action === "call") markEffect();
       try {
-        const result = await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false, scope:{taskId:call.taskId,workspaceId:grant.id,runId:call.runId},timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || ''])));
+        const result = await this.mcp.request({ connection, operation, cwd: root, stateDir: this.stateDir, cloud: false,nativeSandbox, scope:{taskId:call.taskId,workspaceId:grant.id,runId:call.runId},timeoutMs: args.timeoutMs, accessToken: typeof args.accessToken === 'string' ? args.accessToken : undefined, sessionKey: operation.action !== "scan" ? `${grant.id}:${args.serverId}:${args.version}:${call.taskId}` : undefined }, signal, value => update(redactMcp(value, connection, [args.accessToken || ''])));
         return connection.transport === 'stdio' && connection.command === documentMcpCommand && operation.action === 'call'
           ? await saveDocumentImages(result,call.id,relative=>this.path(grant,relative,true),{absolutePaths:true,signal,
             publish:(target,buffer)=>writeImmutableStorageFile(fileRoot(target),target,buffer,{signal,admit:()=>admitFile(target,buffer),
@@ -483,7 +524,7 @@ export class LocalExecutor {
       if(call.authorized!==true)throw Error('技能执行尚未授权');
       const binding=await this.skills.runtime(call,args.skill,guard,signal);
       const {call:request}=await validateSkillCall(root,args,guard,call.subtaskSource,binding);
-      markEffect();return this.skillRuntime.execute(root,{...call,args:request,binding},signal,value=>update({runtimePreparation:value}));
+      markEffect();return this.skillRuntime.execute(root,{...call,args:request,binding,environment:settings.env},signal,value=>update({runtimePreparation:value}));
     }
     if(call.tool==='project_source_inventory')return sourceInventory(guard,args.directory,signal);
     if(call.tool==='project_output'){
@@ -517,7 +558,7 @@ export class LocalExecutor {
         (path,limit)=>readWorkspaceContext(async value=>{
           signal.throwIfAborted();if(!this.validGrant(grant))throw Error('本机目录授权已撤销');return guard(value);
         },path,signal,limit));
-      return verifyLocalDigitization(root,request,signal,{runtime:this.skillRuntime,scope:{id:call.id,taskId:call.taskId,workspaceId:call.workspaceId}});
+      return verifyLocalDigitization(root,request,signal,{runtime:this.skillRuntime,scope:{...call,environment:settings.env}});
     }
     if (call.tool === 'workspace_context') {
       const input = contextRequest.parse(args);
@@ -860,7 +901,9 @@ export class LocalExecutor {
     }
     // Commands receive a per-process temp environment in LocalCommandLogs.
     // Never mutate this worker's process.env while independent tasks overlap.
-    let result: any = await tool.execute(call.id, prepared, signal, update as any, { cwd: root } as any);
+    let result: any = call.shellSandbox&&['grep','find'].includes(call.tool)
+      ?await nativeSearch(this.processes,this.stateDir,root,call,prepared,signal)
+      :await tool.execute(call.id, prepared, signal, update as any, { cwd: root } as any);
     if (["bash", "powershell"].includes(call.tool) && result.details?.fullOutputPath) {
       const source=result.details.fullOutputPath;
       await mkdir(logRoot,{recursive:true});

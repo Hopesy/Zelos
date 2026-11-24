@@ -97,8 +97,8 @@ function initializeHome({ env = process.env, legacyServer, legacyDesktop } = {})
   }
   return paths;
 }
-function loadEnvironment({ env = process.env, legacyServer, legacyDesktop } = {}) {
-  const initial = initializeHome({ env, legacyServer, legacyDesktop });
+function loadEnvironment({ env = process.env, legacyServer, legacyDesktop, initialize = true } = {}) {
+  const initial = initialize ? initializeHome({ env, legacyServer, legacyDesktop }) : layout(env);
   const origins = env.ZELOS_CONFIG_SOURCES ? JSON.parse(env.ZELOS_CONFIG_SOURCES) : {};
   const settings = readSettings(initial.home);
   const fromFile = fs.existsSync(initial.envFile) ? parseEnv(fs.readFileSync(initial.envFile, 'utf8')) : {};

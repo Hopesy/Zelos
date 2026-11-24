@@ -20,7 +20,7 @@ zelos configure --show
 
 发布前可以安装已验收的本地文件：`npm install -g ./release/zelos-cli-0.1.0.tgz`。npm 自动生成 `zelos` 命令并安装通用执行依赖。新终端可执行 `zelos --version`；安装支持 `--ignore-scripts`。
 
-首次执行任何 CLI 命令都会初始化 `%USERPROFILE%/.zelos`，已有目录与配置保留；`ZELOS_HOME` 可统一指定位置。`zelos init` 可显式执行这一幂等操作。
+首次执行业务 CLI 命令会初始化 `%USERPROFILE%/.zelos`，已有目录与配置保留；`ZELOS_HOME` 可统一指定位置。`zelos init` 可显式执行这一幂等操作；`zelos --version` 直接返回版本，供宿主探测安装状态。
 
 XDTerminal / XDTrace 支持发现 PATH 中 `@zelos/cli` 的 npm 命令，并直接使用 Node 启动其 manifest 声明的入口；npm 命令优先于桌面登记的 CLI。`XDTERMINAL_ZELOS_EXECUTABLE` / `XDTRACE_ZELOS_PATH` 显式路径仍优先。两个项目的任务提示、Skill 和业务流程继续沿用。
 
@@ -117,9 +117,11 @@ $credential = Read-Host "模型 API Key" -AsSecureString
 }
 ```
 
-模型 ID、视觉能力以实际供应商配置为准；真实图纸测试选择已验证的视觉模型。JSON 中通过环境变量名引用密钥。`--model` / `--child-model` 可覆盖选中配置中的主、子模型；这两个参数使用该配置的同一供应商连接。`--thinking` 支持 low、medium、high、xhigh、max。
+模型 ID、视觉能力以实际供应商配置为准；真实图纸测试选择已验证的视觉模型。JSON 中通过环境变量名引用密钥。`--model` / `--child-model` 可覆盖选中配置中的主、子模型；这两个参数使用该配置的同一供应商连接。`--thinking` 的语法包含 low、medium、high、xhigh、max，实际可选项由模型能力目录决定；配置与显式覆盖在提交前校验，错误会列出支持的档位。
 
-每个 CLI 会话保存执行所需的加密参数。显式配置文件路径和 profile 名记录在会话元数据中，恢复时重新加载；命令行上选择的主、子模型保留到该会话。默认调用持续读取共享 models.json 的当前配置。
+每个 CLI 会话保存执行所需的加密参数。显式 config/profile 在首次调用时捕获原生内容、来源和摘要，恢复沿会话快照；显式传入不同配置时提示创建新会话。apiKeyEnv/apiKeyFile 继续在调用时解析，凭据轮换可沿原引用生效。命令行上选择的主、子模型和输出覆盖保留到该会话；configuration 事件分别记录 nativeDigest 与包含实际任务参数的 digest。默认共享 models.json 的调用仍持续读取其当前配置。
+
+调用方已管理流程时，可传 `--observation-schema <JSON文件>`。CLI 复用 A2A 的观察模式，模型读取附图并返回 JSON，运行器完成 Schema 校验和成果保存。合同在任务事件中持久化，恢复沿同一合同；变更 Schema 使用新会话。此模式提供空工具集合，结果回执的 request_options 记录实际档位和输出容量。DeepSeek flash 新配置使用 low/high/max，保存和显式选择 medium/xhigh 会返回校验错误。原生配置快照保存来源值，configuration 回执保存显式覆盖后的有效选择；已固定的历史配置及已有任务接续保留原绑定。选择与发包共用 Pi 能力元数据，见 [思考档位合同](pi-integration.md#native-thinking-levels)。
 
 ## 会话与恢复
 
@@ -191,6 +193,10 @@ XDTerminal / XDTrace 已接入 Zelos CLI，并沿用各自业务 Skill、任务�
 旧目录先执行 `zelos storage migrate --dry-run` 查看，再执行 `zelos storage migrate`。`zelos storage inspect` 查看容量；关闭运行进程后可用 `zelos storage backup --destination <新目录>` 做完整校验备份。详见 [统一存储布局 v3](storage-layout.md)。
 
 `zelos storage gc --dry-run` 查看过期缓存与日志，`zelos storage gc` 在本机服务退出后执行清理。自动规则和设置见[自动清理](storage-layout.md#自动清理)。
+
+`zelos storage status --home <AgentHome>`返回受管根的卷采样、预算压力与恢复条件；`zelos storage status --home <AgentHome> --account <账号ID>`使用与认证API相同的账号容量投影，仅查询既有登记。实际写入仍由事务预留准入。`zelos storage gc --online --home <AgentHome>`回收后另返回卷可用量变化，文件逻辑删除量、共享卷变化和宿主VHDX回收分别记录。字段与作用范围见[容量状态与排队准入](storage-layout.md#容量状态恢复条件与排队准入)。
+
+`storage inspect` 的 `governance` 汇总补充已登记根的容量压力、预留、活动引用/租约、可回收量及固定字段累计指标；管理员 `storage status` 和在线GC返回同源详细回执。指标按登记根持久累计，账号调用沿原权限投影。[指标与设备容量合同](storage-layout.md#累计指标与执行设备容量)。
 
 已登记受管根可执行`zelos storage relocate --home <AgentHome> --from <源目录> --destination <新目录> --dry-run`预演，再移除`--dry-run`执行；目标父目录预先创建，相关消费者停止后移动，并同步部署配置路径。当前沿同实例、同协调账本执行，同卷默认rename，跨卷采用校验复制；`--copy`可显式选择复制协议。AgentHome和协调账本保留在移动目录之外，中断后重跑相同命令，按持久意图和目录身份恢复。迁移后的独立根消费者通过`ZELOS_STORAGE_CONTROL_DIR`继续使用原账本。
 

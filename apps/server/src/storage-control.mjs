@@ -4,6 +4,7 @@ import { StorageResources } from './storage-resources.mjs';
 import { resolveStorageRetention } from './storage-retention.mjs';
 import { collectStorageResources } from './storage-gc.mjs';
 import { storageHistoryLimits } from './storage-history.mjs';
+import { resolveStorageBudget } from './storage-budget.mjs';
 import { discoverStorageRoots, insideStoragePath, storagePathKey } from './storage-roots.mjs';
 
 /** Host-administrator entry. API callers must apply authenticated scope filtering before returning a report. */
@@ -31,7 +32,8 @@ export async function inspectStorageControl(path, { collect = false, dryRun = tr
       const references = ledger.db.prepare('SELECT COUNT(*) AS count FROM resource_refs JOIN resources ON resources.id=resource_refs.resource WHERE resources.root=?').get(root.id).count;
       const recent = ledger.db.prepare('SELECT report FROM storage_gc_runs WHERE root=? ORDER BY completed_at DESC LIMIT 5').all(root.id).map(row => JSON.parse(row.report));
       const volume = await ledger.volume(root).catch(error => ({ error: error.code || 'VOLUME_ERROR' }));
-      const result = { id: root.id, ...ledger.status(root.id), volume, states, activeLeases: leases, persistentReferences: references,
+      const pressure = ledger.assess(root, {}, 0, 0, resolveStorageBudget(own.settings), volume);
+      const result = { id: root.id, ...ledger.status(root.id), volume, pressure, metrics: ledger.metrics(root.id), states, activeLeases: leases, persistentReferences: references,
         ownership:{projectBindings:ledger.db.prepare('SELECT COUNT(*) AS n FROM storage_owner_projects WHERE root=?').get(root.id).n,sources:ledger.db.prepare('SELECT source,COUNT(*) AS paths FROM scope_path_sources WHERE root=? GROUP BY source').all(),legacyScopes:ledger.db.prepare('SELECT COUNT(*) AS n FROM usage WHERE root=? AND paths_complete=0').get(root.id).n},
         history: { limits: storageHistoryLimits,
           operationRows: ledger.db.prepare('SELECT COUNT(*) AS n FROM operations WHERE root=?').get(root.id).n,
@@ -45,7 +47,13 @@ export async function inspectStorageControl(path, { collect = false, dryRun = tr
         activePreparations: ledger.db.prepare('SELECT COUNT(*) AS count FROM resource_mutations WHERE root=?').get(root.id).count,
         eligibleResources: candidates.filter(item => item.eligible).length, eligibleLogicalBytes: candidates.filter(item => item.eligible).reduce((sum, item) => sum + item.bytes, 0),
         skips: Object.fromEntries([...new Set(candidates.filter(item => !item.eligible).map(item => item.reason))].map(reason => [reason, candidates.filter(item => item.reason === reason).length])), recent };
-      if (collect) result.collection = await collectStorageResources(resources, root.id, { policy, dryRun, signal, ...limits });
+      if (collect) {
+        result.collection = await collectStorageResources(resources, root.id, { policy, dryRun, signal, ...limits });
+        const after = await ledger.volume(root).catch(error => ({ error: error.code || 'VOLUME_ERROR' }));
+        result.postCollection = { volume: after, metrics: ledger.metrics(root.id), pressure: ledger.assess(root, {}, 0, 0, resolveStorageBudget(own.settings), after),
+          availableBytesChange: Number.isSafeInteger(volume.availableBytes) && Number.isSafeInteger(after.availableBytes) ? after.availableBytes - volume.availableBytes : null,
+          source: 'filesystem-statfs-bavail', attribution: 'shared-volume-observation', hostVhdxReclaimedBytes: null };
+      }
       roots.push(result);
     }
   } catch(error){if(signal?.aborted)throw error;errors.push({path:location.directory,code:error.code||'STORAGE_CONTROL_ERROR'});}

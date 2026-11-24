@@ -1,0 +1,503 @@
+{
+  "schema": 1,
+  "date": "2026-11-19",
+  "request": "继续按计划接入搜索、Skill 和本地 stdio MCP，补齐 helper 资源登记与租约。",
+  "status": "verified-for-requested-windows-scope",
+  "workspace": {
+    "root": "C:\\Users\\zhouh\\Desktop\\Zelos",
+    "head": "dad5e5f6a4000315f6b3cba327ba9cd4dfc106c2",
+    "priorChanges": "preserved",
+    "sources": [
+      {
+        "path": "apps/server/src/windows-sandbox.mjs",
+        "bytes": 4280,
+        "sha256": "5d17d8ec8720ae646dee47c71d33a02e5b418df0a1af0744f9caf453737136d7"
+      },
+      {
+        "path": "apps/server/src/windows-sandbox-runtime.mjs",
+        "bytes": 4233,
+        "sha256": "2bca313b9bc6d4aa881012ba87f86cef890827ce2f6eb15c5f6050ff473a7752"
+      },
+      {
+        "path": "apps/server/src/native-sandbox-policy.ts",
+        "bytes": 5472,
+        "sha256": "0be7ee9ed4f76e5cab2768b54940762db0c7e79b7dcdd14a8b3d1264a8fffb81"
+      },
+      {
+        "path": "apps/server/src/storage-process.mjs",
+        "bytes": 9531,
+        "sha256": "a6b0292f1dac7628e14cfe13cbe398adf15fcaf222998fe41f13dd12d281bb60"
+      },
+      {
+        "path": "apps/server/src/storage-process-resources.mjs",
+        "bytes": 3279,
+        "sha256": "7070587715db7c72a9cff6dc66b6a3a927301b28e7c2f338bb16d4be7081f1fb"
+      },
+      {
+        "path": "apps/server/src/storage-resource-lifecycle.mjs",
+        "bytes": 7311,
+        "sha256": "9c5225efc0d3ef889fdb6652c06b9760037ed6e502fce9bda3a0a5363cab51f2"
+      },
+      {
+        "path": "apps/server/src/storage-paths.mjs",
+        "bytes": 525,
+        "sha256": "19901321bb3c15c2b9192d98cce8985691f5d8d42e60f3d412154e1fd3689d97"
+      },
+      {
+        "path": "apps/server/src/mcp-runtime.ts",
+        "bytes": 19846,
+        "sha256": "19ec7fc8c4bc4cc12194f2b9307146284e305c351ab7c466dcd2d3f382dd7a07"
+      },
+      {
+        "path": "apps/server/src/mcp-owned-process.ts",
+        "bytes": 2325,
+        "sha256": "345b3b97d6edf922c22c93891622a9559807c3d30d9e631bee26b8437038266a"
+      },
+      {
+        "path": "apps/server/src/mcp-runner.mjs",
+        "bytes": 14584,
+        "sha256": "b6c0fe36219911954fae2b2d39a1cb5924d44f0321ce3d6a7f3b9fe8aae06f40"
+      },
+      {
+        "path": "apps/server/src/skill-runtime.ts",
+        "bytes": 18538,
+        "sha256": "5399984cdaa981517f4c873d47f31be0f19d07d15822386dcdd028cd3ce55c7b"
+      },
+      {
+        "path": "apps/server/src/digitization-verifier.ts",
+        "bytes": 1322,
+        "sha256": "182a3969501d667bebbe70b96e1ab078f33058f3ab02bb6c05f3d38dfa3cf0ad"
+      },
+      {
+        "path": "apps/server/src/device-execution.ts",
+        "bytes": 44785,
+        "sha256": "b7762a5c93772a9300a84f2187d163b850f9fe2a529b970368325f12609ad199"
+      },
+      {
+        "path": "apps/server/src/execution-contract.ts",
+        "bytes": 4344,
+        "sha256": "e5b703e45d8f60764ed76a94a5ec747854047b36cb58b357ddd91ff22b49eca1"
+      },
+      {
+        "path": "apps/server/src/execution-capabilities.ts",
+        "bytes": 2658,
+        "sha256": "e47ceb18b2d0e378d71d2a370c79ec2c2dbcd94a0ddf6ed3f88e644e8e7f83ae"
+      },
+      {
+        "path": "apps/server/src/workspace-execution-settings.ts",
+        "bytes": 9939,
+        "sha256": "7eddb053b4896287b06ef5721e75e0911bcc969070db7892845aefd8fc90cda6"
+      },
+      {
+        "path": "apps/server/src/executor/local.ts",
+        "bytes": 75390,
+        "sha256": "883c105a5b987e646182d2e3542bd887126d025dd82e7390db1080e05e29bf91"
+      },
+      {
+        "path": "apps/server/src/executor/command-logs.ts",
+        "bytes": 17148,
+        "sha256": "79eb79b5efef4ee78f6cc67e9c1b50672953b239c22a5a6c86218f0ea339e98f"
+      },
+      {
+        "path": "apps/server/src/executor/owned-shell.ts",
+        "bytes": 4182,
+        "sha256": "3298e345869c98519d8bc8000baed45948d8ae7e37a86a643e45314131a2f8e3"
+      },
+      {
+        "path": "apps/server/src/executor/shell-storage.ts",
+        "bytes": 7656,
+        "sha256": "5865c6e1c165372c65392d69b1781cdd434ccbbef25acf156756368fb7dc95a9"
+      },
+      {
+        "path": "apps/server/src/executor/native-search.ts",
+        "bytes": 2097,
+        "sha256": "44519be35e84def5bf49ec268f63c1c9678b6b52149cff213f9ca83d1fb5d1c3"
+      },
+      {
+        "path": "apps/server/src/executor/native-search-worker.mjs",
+        "bytes": 1250,
+        "sha256": "f972484a2e7af1e90b769ff563a5803287d455b3ecd473efb5c851864fd1e4f3"
+      },
+      {
+        "path": "apps/server/src/executor/tool-runtime.ts",
+        "bytes": 1117,
+        "sha256": "ed0625812e165e94eb60d3fbca76d387ba311c49af57f2c6f1f48f8588e7a363"
+      },
+      {
+        "path": "apps/server/src/executor/find.ts",
+        "bytes": 3364,
+        "sha256": "b49121650e88901b44d83d98c0d7185104214747474d9e8d5c18bd004e7f844b"
+      },
+      {
+        "path": "apps/server/test/native-tools.test.mjs",
+        "bytes": 18523,
+        "sha256": "a2f3799a9e43d9e9ad28891a3a4d33c49e911a81c594caf7f4bfa65ccc094cca"
+      },
+      {
+        "path": "apps/server/test/native-shell.test.mjs",
+        "bytes": 15613,
+        "sha256": "fd83d5c69c942460965c1681a02527c5dd79fc7c216a998f1c25c166ed87dc37"
+      },
+      {
+        "path": "apps/server/test/mcp-native.test.mjs",
+        "bytes": 8230,
+        "sha256": "8041ffd1c2d755eff2ce8e5c8e0443c424d66aa784709d4f2ca035593b92338b"
+      },
+      {
+        "path": "apps/server/test/storage-device.test.mjs",
+        "bytes": 20804,
+        "sha256": "ed83efb9f506db9ed4e23099ac34425cd1f673937ce3ccbfb921958332acb20c"
+      },
+      {
+        "path": "scripts/test-storage-governance.mjs",
+        "bytes": 6529,
+        "sha256": "11bab6b2aa04124be09d938d432d0a79fc259d56afadd065f02d075123321808"
+      }
+    ]
+  },
+  "implementation": {
+    "activation": "Existing shellSandbox=windows-mxc pinned setting; nativeSandboxTool centralizes dispatch",
+    "contracts": "nativeProcess distinguishes search/Skill/stdio MCP from older Shell-only executors",
+    "searches": "Public Pi grep/find and existing Windows glob in a PSEC worker; workspace read-only; bundled rg/fd",
+    "skill": "Pinned manifests/dependency checks preserved; read-only code and dependency roots; private result directory separated from resource journal",
+    "mcp": "Pi client and stdio child inherit PSEC; connection reuse is policy-pinned; policy change replaces the generation while durable document identity is preserved",
+    "helper": "Fixed verified executable plus MIT license imported into the existing capability cache; atomic budgeted writes, generation leases, recovery, discovery and GC"
+  },
+  "runtime": {
+    "package": "@microsoft/mxc-sdk@1.1.0",
+    "helperSha256": "6d466c6b0109bab4bcace6738e11f886d801ea977346db49707488fcbd3afc8a",
+    "helperBytes": 12700520,
+    "sourceHelper": ".Zelos-temp/sbx-native-20261119/package/bin/x64/wxc-exec.exe",
+    "platform": "win32-x64",
+    "os": "Windows 11 10.0.26200.9974",
+    "node": "v24.19.0"
+  },
+  "validation": {
+    "uniqueNodeCasesExcludingRepeatedCleanup": 43,
+    "finalCombination": 17,
+    "sourceThreeEntryCase": 1,
+    "build": {
+      "status": "passed",
+      "path": ".Zelos-temp/sbx-native-tools-20261119/build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verifyPi": {
+      "status": "passed",
+      "path": ".Zelos-temp/sbx-native-tools-20261119/verify-pi.log",
+      "bytes": 3203,
+      "sha256": "1ae0886f07f43e038baa80366aaf4181d9bea69d8f3d295e467a1b934c533df0"
+    },
+    "phases": [
+      {
+        "name": "shell-first",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/shell-first.log",
+        "bytes": 989,
+        "sha256": "0357239c75633b38f3213194cfbd27b342b296be984517f133f5c3ada3ac60ac",
+        "status": "passed",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 2,
+            "failed": 0,
+            "durationMs": 38031.468
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1834.1595
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 17018689,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "tools-first",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/tools-first.log",
+        "bytes": 3501,
+        "sha256": "1fb5814955ef0ee2a701b295021b7cc9a183998fafc1c5af266d0c5b8d1632f7",
+        "status": "failed",
+        "blocks": [
+          {
+            "tests": 4,
+            "passed": 0,
+            "failed": 4,
+            "durationMs": 50936.4671
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 18163840,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "tools-second",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/tools-second.log",
+        "bytes": 2096,
+        "sha256": "be9de52f6449ed8fc359afe2921427c2d2cb1003a78d0d4f3f56e9b99ea99424",
+        "status": "failed",
+        "blocks": [
+          {
+            "tests": 4,
+            "passed": 2,
+            "failed": 2,
+            "durationMs": 57777.9351
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 18269337,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "mcp-leases",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/mcp-leases.log",
+        "bytes": 712,
+        "sha256": "cfdd2b40b2fecd9bd053161979d7b332103cc6f0839de758181f226a31e2832b",
+        "status": "passed",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 2,
+            "failed": 0,
+            "durationMs": 35833.2091
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 2375.932
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 17091752,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "tools-real",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/tools-real.log",
+        "bytes": 2459,
+        "sha256": "c3eddad9da3c6204e722367b54c1caf3775a609df1f39f98b01dcd5fe3584777",
+        "status": "failed",
+        "blocks": [
+          {
+            "tests": 5,
+            "passed": 4,
+            "failed": 1,
+            "durationMs": 79791.3317
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 17075683,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "tools-documents",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/tools-documents.log",
+        "bytes": 1810,
+        "sha256": "47b630c8bb418fc47bd7825a4fdbe0ba846a5be83c679c01a65b4aa5903d86d3",
+        "status": "failed",
+        "blocks": [
+          {
+            "tests": 3,
+            "passed": 2,
+            "failed": 1,
+            "durationMs": 57743.6587
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 17084470,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "documents-final",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/documents-final.log",
+        "bytes": 700,
+        "sha256": "aac73be0a619e75dfc8d5c3637bbce701ba36ce0b838caac04688d6dae2735bf",
+        "status": "passed",
+        "blocks": [
+          {
+            "tests": 2,
+            "passed": 2,
+            "failed": 0,
+            "durationMs": 37963.4401
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1744.7696
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 17087959,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "consumers",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/consumers.log",
+        "bytes": 1208,
+        "sha256": "f9f4a94d863b36057f89237262407d79d94e677fa51c8f4b8db37ace28ab157f",
+        "status": "not-run",
+        "blocks": []
+      },
+      {
+        "name": "consumers-final",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/consumers-final.log",
+        "bytes": 5023,
+        "sha256": "3b5aab3310bfeb42d77cbc4eebdd4019b9b2bf14c284fc977ab2eb45517a6ee1",
+        "status": "failed",
+        "blocks": [
+          {
+            "tests": 33,
+            "passed": 31,
+            "failed": 2,
+            "durationMs": 165434.1136
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 18279868,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "final",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/final.log",
+        "bytes": 2406,
+        "sha256": "fb9b3fc50d42a675799fd267ab893c8143397d59b22ad552822e5ba3732f3297",
+        "status": "passed",
+        "blocks": [
+          {
+            "tests": 17,
+            "passed": 17,
+            "failed": 0,
+            "durationMs": 91351.5442
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1941.7157
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 18374091,
+          "ownedRunRemoved": true
+        }
+      },
+      {
+        "name": "source-final",
+        "path": ".Zelos-temp/sbx-native-tools-20261119/source-final.log",
+        "bytes": 562,
+        "sha256": "df17dc8d894ece4f047eb1a9756b135cd2cc354ce52d7279d74e56b48aaef07b",
+        "status": "passed",
+        "blocks": [
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 27536.6947
+          },
+          {
+            "tests": 1,
+            "passed": 1,
+            "failed": 0,
+            "durationMs": 1957.3211
+          }
+        ],
+        "budget": {
+          "limitBytes": 134217728,
+          "observedPeakBytes": 19178868,
+          "ownedRunRemoved": true
+        }
+      }
+    ],
+    "reuse": "Initial consumers passed 31/33. The failed initialization-cancel case and its parent passed in the final complete MCP suite. The other 25 consumer cases were unchanged; native tools, storage discovery and source execution supply the remaining coverage.",
+    "realBehaviors": [
+      "grep/find output and hard-link refusal",
+      "Skill isolated execution, child inheritance, private result publication and protected journal",
+      "stdio MCP filesystem/network/environment restrictions and stable connection reuse",
+      "policy replacement kills old MCP generation and preserves document namespace",
+      "RePDF opens a real PDF then renders its original document ID after policy replacement",
+      "helper cache reuse without source environment",
+      "two helper consumers and failed-stop lease retention",
+      "last confirmed generation release allows real GC",
+      "ordinary storage discovery includes the helper coordinator",
+      "source LocalExecutor runs all three new entry types and releases resources"
+    ]
+  },
+  "failures": [
+    {
+      "phase": "tools-first",
+      "kind": "fixture",
+      "detail": "Lease SQL used resource_id instead of the established resource column; a serialized response property matched an explicitly configured secret and was redacted."
+    },
+    {
+      "phase": "tools-second",
+      "kind": "fixture",
+      "detail": "Lease inspection opened the parent cache coordinator rather than the actual windows-sandbox resource coordinator."
+    },
+    {
+      "phase": "tools-real",
+      "kind": "implementation",
+      "detail": "Immediate Job termination left RePDF proper-lockfile state. Dispose now requests normal Pi stdio close, waits at most 2500ms, then proves Job exit and settles leases."
+    },
+    {
+      "phase": "tools-documents",
+      "kind": "fixture",
+      "detail": "Render dpi=50 was rejected by the published >=72 schema; fixture now uses 72."
+    },
+    {
+      "phase": "consumers",
+      "kind": "runner",
+      "detail": "The initial command omitted --consumers for skill-runtime-resources and the mcp-native suite was not registered in this runner. No tests were executed by that command."
+    },
+    {
+      "phase": "consumers-final",
+      "kind": "fixture",
+      "detail": "The old 2s polling window cancelled before Windows admission reached initialize. Now waits for the actual protocol event with a bounded deadline; original 30s parent deadline preserved."
+    }
+  ],
+  "cleanup": {
+    "retainedSourceHelper": ".Zelos-temp/sbx-native-20261119/package/bin/x64/wxc-exec.exe",
+    "remainingRuns": [
+      "st-awEAKM"
+    ],
+    "recycledStaleBuilds": [
+      "apps/server/dist/executor/shell-sandbox.js",
+      "apps/server/dist/executor/shell-sandbox.js.map"
+    ],
+    "activeProjectMxcProcesses": 0,
+    "controlledRunsRemoved": true,
+    "peakFixtureBytes": 19178868
+  },
+  "scopeRemaining": [
+    "Bash/MSYS upstream compatibility",
+    "remaining plugin native entry points",
+    "ConPTY and persistent preview integration",
+    "complete protected object set, authorization scope/expiry and network approval recovery (SBX-04)",
+    "network distribution manifest and publication for the helper",
+    "Linux/macOS and deployment acceptance"
+  ],
+  "links": {
+    "design": "docs/design/sandbox.md#搜索skillstdio-mcp-与-helper-租约",
+    "plan": "docs/exec-plans/active/platform-roadmap.md#接续摘要",
+    "history": "docs/histories/desktop-pi-evolution.md#2026-11-19-原生工具接入与-helper-资源租约"
+  }
+}

@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,rm,lstat,writeFile,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openStorageLedger} from '../src/storage-ledger.mjs';
+import {resolveStorageBudget} from '../src/storage-budget.mjs';
+import {StorageResources} from '../src/storage-resources.mjs';
+
+test('Linux remount retains evidence, resource identity and accounting; altered roots remain rejected',{skip:process.platform!=='linux'},async t=>{
+  const base=await mkdtemp(join(tmpdir(),'zelos-mount-')),root=join(base,'data');await mkdir(root);await mkdir(join(root,'files'));
+  const ledger=await openStorageLedger(join(base,'control'));t.after(async()=>{ledger.close();await rm(base,{recursive:true,force:true});});
+  const policy=resolveStorageBudget(),id=await ledger.registerRoot(root,{instanceId:'test-volume',policy});
+  await writeFile(join(root,'files/evidence.txt'),'original evidence');
+  const resources=new StorageResources(ledger),area=await resources.registerArea(id,'files',['original']);
+  const resource=await resources.register(area,'evidence.txt',{category:'original',family:'original',version:'1',scope:{ownerId:'account'}});
+  const receipt=await ledger.reserve(id,{operationId:'retained',bytes:17,files:1,policy});ledger.settle(receipt.token,{actualBytes:17,actualFiles:1});
+  const original=ledger.root(id),info=await lstat(root,{bigint:true});
+  ledger.db.prepare('UPDATE roots SET device=?,identity=? WHERE id=?').run('999999',`999999:${info.ino}`,id);
+  ledger.db.prepare('UPDATE resources SET identity=? WHERE id=?').run('999999:'+resource.identity.split(':')[1],resource.id);
+  const stale=ledger.root(id);assert.ok(stale.filesystem_id);
+  await ledger.volume(stale);
+  assert.equal(stale.identity,original.identity);assert.equal(stale.device,original.device);
+  assert.equal(resources.resource(resource.id).identity,resource.identity);
+  assert.equal(await readFile(join(root,'files/evidence.txt'),'utf8'),'original evidence');
+  assert.equal(ledger.db.prepare('SELECT count(*) n FROM operations').get().n,1);
+  ledger.db.prepare('UPDATE roots SET device=?,identity=?,filesystem_id=? WHERE id=?').run('999999',`999999:${info.ino}`,'different-filesystem',id);
+  await assert.rejects(ledger.volume(ledger.root(id)),{code:'STORAGE_ROOT_CHANGED'});
+  ledger.db.prepare('UPDATE roots SET filesystem_id=? WHERE id=?').run(original.filesystem_id,id);
+  ledger.db.prepare('UPDATE roots SET identity=? WHERE id=?').run('999999:0',id);
+  await assert.rejects(ledger.volume(ledger.root(id)),{code:'STORAGE_ROOT_CHANGED'});
+  ledger.db.prepare('UPDATE roots SET identity=?,device=? WHERE id=?').run(original.identity,original.device,id);
+  await ledger.reserve(id,{operationId:'active',bytes:1,policy});
+  ledger.db.prepare('UPDATE roots SET device=?,identity=? WHERE id=?').run('999999',`999999:${info.ino}`,id);
+  await assert.rejects(ledger.volume(ledger.root(id)),{code:'STORAGE_ROOT_BUSY'});
+});

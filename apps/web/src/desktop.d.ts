@@ -10,6 +10,7 @@ export interface BrowserPage {pageId:string;taskId:string;workspaceId:string;pro
 export interface DesktopBrowser {list:(input:{taskId:string})=>Promise<BrowserPage[]>;open:(input:{taskId:string;profile?:string})=>Promise<BrowserPage>;display:(input:{taskId:string;pageId:string;token:string;bounds:{x:number;y:number;width:number;height:number}})=>Promise<BrowserPage|undefined>;hide:(input:{taskId:string;pageId:string;token:string})=>Promise<void>;takeover:(input:{taskId:string;pageId:string;version:number})=>Promise<BrowserPage>;release:(input:{taskId:string;pageId:string;lease:string})=>Promise<BrowserPage>;navigate:(input:{taskId:string;pageId:string;lease:string;action:'navigate'|'back'|'forward'|'reload';url?:string})=>Promise<BrowserPage>;close:(input:{taskId:string;pageId:string;version:number})=>Promise<{closed:boolean}>;onChanged:(callback:(value:{ownerId:string;page:BrowserPage;reveal?:boolean;closed?:boolean})=>void)=>()=>void}
 declare global {
   interface Window {
+    zelosExit?: { choose: (choice: 'quit' | 'background' | 'cancel') => void };
     zelosDesktop?: Readonly<{ platform: string; local: boolean; fileAction: (id: string, action: "open" | "reveal" | "save") => Promise<{ ok: boolean; cancelled?: boolean }>;
       browser?:Readonly<DesktopBrowser>;
       capabilities?:Readonly<{status:()=>Promise<{active:boolean;progress?:{phase:string;bytes?:number;total?:number};items:{name:string;sha256:string;platform:string;arch:string;bytes:number;ready:boolean}[]}>;import:()=>Promise<{ready?:boolean;cancelled?:boolean;name?:string}>;cancel:()=>Promise<{cancelled:boolean}>;onChanged:(callback:(value:{phase:string;bytes?:number;total?:number}|undefined)=>void)=>()=>void}>;
@@ -20,7 +21,7 @@ declare global {
       general?: Readonly<{ status: () => Promise<GeneralPreferences>; save: (value: Partial<GeneralPreferences>) => Promise<GeneralPreferences> }>;
       openLink?: (url: string, mode: string) => Promise<void>;
       setTheme?: (theme: string) => Promise<void>;
-      setModalOpen?: (open: boolean) => Promise<void>;
+      setModalOpen?: (open: boolean, scope?: 'window' | 'content') => Promise<void>;
       storage?: Readonly<{ status:() => Promise<{appBytes:number;approximate:boolean;diskTotal:number|null;diskAvailable:number|null;configurationDirectory:string;workspaceDirectory:string}>; open:() => Promise<void>; chooseDirectory:() => Promise<{cancelled:boolean;workspaceDirectory?:string}> }>;
       notifications?: Readonly<{ show:(input:{ownerId:string;notice:import('./lib/notification-delivery').Notice;ids?:string[]}) => Promise<{shown:boolean;reason?:string}>; reset:() => Promise<void>; sync:(input:{ownerId:string;ids:string[]}) => Promise<void>; onOpen:(callback:(value:{ownerId:string;notice:import('./lib/notification-delivery').Notice;count?:number}) => void) => () => void }>;
       resources?: Readonly<{ list: () => Promise<{ items: any[]; errors: { path: string; message: string }[]; skillsDir: string; pluginsDir: string }>; prepare: (id: string) => Promise<any>; installSkill: (id: string) => Promise<{ name: string; id: string; warning?: string }> }>;

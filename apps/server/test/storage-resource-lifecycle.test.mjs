@@ -122,7 +122,7 @@ test('schema four upgrades preserve resource references and consumers', async t 
   ledger.db.exec('DROP TABLE resource_mutations; PRAGMA user_version=4'); ledger.close();
   ledger = await openStorageLedger(prepared.resource.coordinator);
   try {
-    assert.equal(ledger.db.prepare('PRAGMA user_version').get().user_version, 13);
+    assert.equal(ledger.db.prepare('PRAGMA user_version').get().user_version, 14);
     assert.deepEqual(ledger.db.prepare('SELECT * FROM resources ORDER BY id').all(), rows);
     assert.equal(new StorageResources(ledger).leases(prepared.resource.resourceId), 1);
   } finally { ledger.close(); }

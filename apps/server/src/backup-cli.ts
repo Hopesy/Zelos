@@ -1,14 +1,17 @@
 import { readFile, writeFile, mkdir, lstat } from "./guarded-fs.mjs";
 import { resolve, dirname } from "node:path";
+import { createRequire } from 'node:module';
 import { createBackup, inspectBackup, restoreBackup } from "./backup.js";
-import { runtimeConfiguration } from './bootstrap.js';
-const [command, archive] = process.argv.slice(2),
-  passphrase = process.env.ZELOS_BACKUP_PASSPHRASE || "";
+const runtime = createRequire(import.meta.url)('../runtime-home.cjs');
+const [command, archive] = process.argv.slice(2);
 try {
   if (!["create", "verify", "restore"].includes(command || "") || !archive)
     throw Error(
       "用法：backup create|verify|restore <备份文件>，设置 DATA_DIR、DATABASE_URL 和 ZELOS_BACKUP_PASSPHRASE",
     );
+  // Resolve operator configuration without populating a restore destination.
+  const runtimeConfiguration = runtime.loadEnvironment({ initialize: false });
+  const passphrase = process.env.ZELOS_BACKUP_PASSPHRASE || "";
   const path = resolve(archive),
     dataDir = runtimeConfiguration.dataDir,
     databaseUrl = process.env.DATABASE_URL || "";

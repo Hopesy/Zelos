@@ -10,7 +10,7 @@ import { compileWorkspaceResources } from './workspace-resources.js';
 
 export const activityVersion = 'zelos.task-activity.v1';
 const types = ['tool_prepare','tool_start','tool_end','tool_receipt','receipt_resolution','execution','state',
-  'question','question_answer','service_resources','resources_ready','model_request','agent_compaction','extension_notice'];
+  'question','question_answer','service_resources','resources_ready','model_request','agent_retry','agent_compaction','extension_notice'];
 const typeSql = types.map(type=>`'${type}'`).join(',');
 const membership = `(t.id=p.id OR (t.parent_task_id=p.id AND t.coordination_id=p.coordination_id)) AND t.owner_id=$2`;
 const credentialKey = /(?:api.?key|password|authorization|secret|token|cookie|credential|headers|private.?key)/i;
@@ -71,6 +71,8 @@ export function activityProjection(row:any,secrets:string[]){
     item.request.timing=scalars(d.timing,['source','durationMs','firstEventMs','firstContentMs','firstTextMs','nativeFirstEventMs']);
     item.request.usage=scalars(d.usage,['source','input','output','cacheRead','cacheWrite','cacheHitRatio']);
     item.request.cost=scalars(d.cost,['source','total']);
+  }else if(row.type==='agent_retry'){
+    item.retry=scalars(d,['attempt','maxAttempts','delayMs','messageId']);
   }else if(row.type==='agent_compaction'){
     item.compaction=scalars(d,['reason','success','aborted','fromExtension','entryId','tokensBefore','estimatedTokensAfter','requestCount','timingSource','tokenSource']);
     item.compaction.usage=scalars(d.usage,['input','output','cacheRead','cacheWrite']);

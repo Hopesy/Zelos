@@ -6,6 +6,7 @@ import { createAgentSession, SessionManager, type AgentSession, type CreateAgent
 type UsageEntry = Extract<SessionEntry, {type:'usage'}>;
 import type { NativeExtensionOptions, NativeToolMetadata } from './agent-native-extensions.js';
 import { recordSessionModelSelection } from './model-runtime.js';
+import {requireThinkingLevel} from './model-capabilities.js';
 import type { ExtensionInput } from './extension-inputs.js';
 import { sessionFileHash,readSessionJsonl } from './session-jsonl.js';
 import {HarnessEventBus,sessionEventBus} from './plugin-events.js';
@@ -291,6 +292,7 @@ export class AgentSessions {
     if(entry.leased||entry.maintenance||!entry.session.isIdle)throw Error('会话仍在执行，请等待结束后调整模型');
     const session=entry.session,model=session.modelRuntime.getModel(provider,modelId);
     if(!model){await this.drop(key);return;}
+    requireThinkingLevel(model,thinking);
     session.setCacheWarmingMode('off');
     if(session.model?.id!==modelId||session.model.provider!==provider)await session.setModel(model);
     session.setThinkingLevel(thinking);

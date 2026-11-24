@@ -28,6 +28,16 @@ async function ownerRequest(request,env=process.env){
   child.stdin.end(Buffer.from(windowsProcessOwnerSource).toString('base64')+'\n'+Buffer.from(JSON.stringify(request)).toString('base64')+'\n');
   return result;
 }
+/** Probe the configured Job API without starting user code or creating a named owner. */
+export async function probeProcessOwner(env=process.env){
+  if(process.platform!=='win32')return {backend:'pi-native',status:'unsupported',probe:'no-native-owner-backend'};
+  try{
+    const value=await ownerRequest({operation:'probe'},env);
+    if(value.type!=='capabilities'||value.active!==0||value.killOnClose!==true)throw fail('EXECUTION_OWNER_PROTOCOL','进程归属探测回执无效');
+    return {backend:'windows-job-object',status:'available',probe:'create-configure-query-close'};
+  }catch(error){return {backend:'windows-job-object',status:'unavailable',probe:'create-configure-query-close',code:error.code||'EXECUTION_OWNER_UNAVAILABLE'};}
+}
+
 /** Host-only recovery context, recorded before admitting any command. */
 export async function processOwnerContext(env=process.env){
   const value=await ownerRequest({operation:'session'},env);

@@ -246,17 +246,6 @@ select:focus-visible {
 .conversation-page .composer-footer > button {
   font-size: 11px;
 }
-.conversation-page .send-button {
-  width: 30px;
-  height: 30px;
-  background: var(--wb-text);
-  color: var(--wb-canvas);
-}
-.conversation-page .send-button:disabled {
-  background: var(--wb-hover);
-  color: var(--wb-disabled);
-  opacity: 1;
-}
 .conversation-page .model-trigger {
   font-size: 11px;
   gap: 6px;

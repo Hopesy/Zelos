@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, type OnApplicationBootstrap } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import {executionIdentity,type RuntimeShell} from './execution-identity.js';
-import {activeSettingsVersion} from './workspace-execution-settings.js';
+import {activeSettingsVersion,executionContext} from './workspace-execution-settings.js';
 import { Database } from './database.js';
 import { logRedactor } from './log-redactor.js';
 import { Config } from './config.js';
@@ -72,7 +72,7 @@ export class CommandLogs implements OnApplicationBootstrap {
   async attachLocal(task: SubtaskScope & { id: string; owner_id: string; workspace_id: string }, runId: string, callId: string, tool: string, args: unknown, secrets: string[],runtimeShell?:RuntimeShell) {
     const target = await this.devices.target(task.owner_id, task.workspace_id), id = key(task.id, runId, callId);
     const context = { owner: task.owner_id, workspace: task.workspace_id, device: target.device_id,
-      digest: executionIdentity({taskId:task.id,runId,workspaceId:task.workspace_id,tool,args,runtimeShell,settingsVersion:activeSettingsVersion(),...(isolatedSubtask(task)?{subtaskInputs:task.subtask_spec?.inputFiles||[],subtaskRetryOf:task.subtask_spec?.retryOf,subtaskSource:task.subtask_spec?.source,subtaskLayout:task.subtask_spec?.workspaceLayout}:{})}), secrets };
+      digest: executionIdentity({taskId:task.id,runId,workspaceId:task.workspace_id,tool,args,runtimeShell,settingsVersion:activeSettingsVersion(),...(['bash','powershell'].includes(tool)?{shellSandbox:executionContext.getStore()?.settings.shellSandbox}:{}),...(isolatedSubtask(task)?{subtaskInputs:task.subtask_spec?.inputFiles||[],subtaskRetryOf:task.subtask_spec?.retryOf,subtaskSource:task.subtask_spec?.source,subtaskLayout:task.subtask_spec?.workspaceLayout}:{})}), secrets };
     await this.db.query("INSERT INTO command_logs(id,task_id,run_id,call_id,status,source,local_context) VALUES($1,$2,$3,$4,'local','desktop',$5) ON CONFLICT(id) DO NOTHING",
       [id, task.id, runId, callId, this.config.encrypt(JSON.stringify(context))]);
   }

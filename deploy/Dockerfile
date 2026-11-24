@@ -12,7 +12,9 @@ COPY apps/desktop/package.json apps/desktop/package.json
 COPY apps/cli/package.json apps/cli/package.json
 COPY packages/execution-runtime/package.json packages/execution-runtime/package.json
 COPY packages/scene-library/package.json packages/scene-library/package.json
-RUN --mount=type=cache,id=zelos-pnpm,target=/pnpm/store pnpm install --store-dir /pnpm/store --frozen-lockfile --filter zelos --filter @zelos/web --filter @zelos/server --filter @zelos/execution-runtime
+# Large capability tarballs can exceed the default fetch timeout on a cold build.
+ARG PNPM_FETCH_TIMEOUT=300000
+RUN --mount=type=cache,id=zelos-pnpm,target=/pnpm/store pnpm install --fetch-timeout=${PNPM_FETCH_TIMEOUT} --store-dir /pnpm/store --frozen-lockfile --filter zelos --filter @zelos/web --filter @zelos/server --filter @zelos/execution-runtime
 COPY apps/web/ apps/web/
 COPY apps/server/ apps/server/
 COPY scripts/ scripts/

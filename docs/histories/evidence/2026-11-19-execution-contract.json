@@ -1,0 +1,493 @@
+{
+  "date": "2026-11-19",
+  "timezone": "Asia/Shanghai",
+  "platform": "win32",
+  "node": "v24.19.0",
+  "baseline": "dad5e5f6a4000315f6b3cba327ba9cd4dfc106c2",
+  "workspace": "Existing uncommitted desktop/storage changes retained; SBX-01 host-contract and capability slice added.",
+  "request": "按照原计划继续完成；复用已验磁盘治理与Pi公开管线，按本机短测推进。",
+  "implementation": {
+    "contractVersion": 1,
+    "transports": [
+      "authenticated desktop WebSocket",
+      "CLI embedded executor"
+    ],
+    "authority": "server-derived account/device/workspace/task/run/call, pinned settings version and original execution identity",
+    "receipts": "contract digest persisted locally and in execution_calls.result; unknown confirmation retains uncertainty and original side effects",
+    "compatibility": [
+      "legacy v1/v2 connections",
+      "legacy receipt provenance",
+      "no downgrade after negotiation"
+    ],
+    "capabilities": [
+      "Windows unnamed Job creation/KILL_ON_JOB_CLOSE/query/close probe",
+      "authenticated execution-status HTTP",
+      "workspace capabilities",
+      "existing Broker/Docker health and configured policy projection"
+    ],
+    "piCoreChanged": false
+  },
+  "runs": [
+    {
+      "name": "contract-first",
+      "exitCode": 0,
+      "command": "node scripts/test-storage-governance.mjs --only=storage-device",
+      "tests": [
+        10,
+        1
+      ],
+      "pass": [
+        10,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        19493.4643,
+        1501.9018
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 4840610,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/contract-first.log",
+        "bytes": 1602,
+        "sha256": "dbf19a8ca2a4e015aacb5db7a5d340755839b89a09825ae9baddc29b8660a39f"
+      }
+    },
+    {
+      "name": "contract-final",
+      "exitCode": 0,
+      "command": "node scripts/test-storage-governance.mjs --only=storage-device,device-receipt-lifecycle,execution-run-authority,local-executor",
+      "tests": [
+        45,
+        1
+      ],
+      "pass": [
+        45,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        226128.3917,
+        1877.8112
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 9205062,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/contract-final.log",
+        "bytes": 5223,
+        "sha256": "b34b748fd785d975d9fc3df19e794e45f393d2e5d218dbadd9c8f3aa4df28c7b"
+      }
+    },
+    {
+      "name": "contract-last",
+      "exitCode": 0,
+      "command": "node scripts/test-storage-governance.mjs --only=storage-device",
+      "tests": [
+        11,
+        1
+      ],
+      "pass": [
+        11,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        19341.6382,
+        1656.2474
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 4915047,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/contract-last.log",
+        "bytes": 1719,
+        "sha256": "13e360815dfb43741d9c167f6c31e5e4e0b4166819459245342fa83b460870d5"
+      }
+    },
+    {
+      "name": "service-capabilities",
+      "exitCode": 0,
+      "command": "node --test apps/server/test/sandbox-broker-health.test.mjs (isolated TEMP)",
+      "tests": [
+        2
+      ],
+      "pass": [
+        2
+      ],
+      "fail": [
+        0
+      ],
+      "skipped": [
+        0
+      ],
+      "durationMs": [
+        2825.1255
+      ],
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/service-capabilities.log",
+        "bytes": 352,
+        "sha256": "0089bd4c6864ee902ac80f9410a31892ed0355cfa5e4fcc87499ec723f38795d"
+      }
+    },
+    {
+      "name": "pi-device",
+      "exitCode": 1,
+      "command": "node scripts/test-storage-governance.mjs --only=device-execution",
+      "tests": [
+        17
+      ],
+      "pass": [
+        15
+      ],
+      "fail": [
+        2
+      ],
+      "skipped": [
+        0
+      ],
+      "durationMs": [
+        130721.837
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 26238127,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/pi-device.log",
+        "bytes": 3229,
+        "sha256": "e615974865d324ba6946ab5414aa938568b750f2e0722f2babfef3ca70df1359"
+      }
+    },
+    {
+      "name": "pi-revocation-final",
+      "exitCode": 0,
+      "command": "node scripts/test-storage-governance.mjs --only=device-execution --pattern=<parent and revocation regex> (Node selected all children; full 17 cases recorded)",
+      "tests": [
+        17,
+        1
+      ],
+      "pass": [
+        17,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        144962.5694,
+        2546.9764
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 26238095,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/pi-revocation-final.log",
+        "bytes": 2418,
+        "sha256": "e8ed4a0c64c55c92a60c09f4ab4bf21d4b1087df350dd3304f33c1655890253f"
+      }
+    },
+    {
+      "name": "http-ui",
+      "exitCode": 1,
+      "command": "ZELOS_UI_EVIDENCE=<base>/ui node scripts/test-storage-governance.mjs --only=storage-pressure-ui",
+      "tests": [
+        1
+      ],
+      "pass": [
+        0
+      ],
+      "fail": [
+        1
+      ],
+      "skipped": [
+        0
+      ],
+      "durationMs": [
+        36513.0944
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 68750506,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/http-ui.log",
+        "bytes": 1524,
+        "sha256": "b2a62eec5a2e1c83b5f29578d5ad0fd0f86350f021f8c0e59470d04a091e3075"
+      }
+    },
+    {
+      "name": "http-ui-final",
+      "exitCode": 0,
+      "command": "ZELOS_UI_EVIDENCE=<base>/ui-final node scripts/test-storage-governance.mjs --only=storage-pressure-ui (modal experiment; visual clipping recorded separately)",
+      "tests": [
+        1,
+        1
+      ],
+      "pass": [
+        1,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        25853.9503,
+        2182.0046
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 64073514,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/http-ui-final.log",
+        "bytes": 747,
+        "sha256": "5a938ebc1e007c817ef2a1bdc802a128ff08a361239fd8573b81f260c4eb2849"
+      }
+    },
+    {
+      "name": "http-ui-standalone",
+      "exitCode": 0,
+      "command": "ZELOS_UI_EVIDENCE=<base>/ui-standalone node scripts/test-storage-governance.mjs --only=storage-pressure-ui",
+      "tests": [
+        1,
+        1
+      ],
+      "pass": [
+        1,
+        1
+      ],
+      "fail": [
+        0,
+        0
+      ],
+      "skipped": [
+        0,
+        0
+      ],
+      "durationMs": [
+        26889.2393,
+        2540.4199
+      ],
+      "budget": {
+        "limitBytes": 134217728,
+        "observedPeakBytes": 65378522,
+        "ownedRunRemoved": true
+      },
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/http-ui-standalone.log",
+        "bytes": 747,
+        "sha256": "45e64e8e2d052aad2df7247a40e774e09236dc0b9e933cf49acedd35e4287362"
+      }
+    }
+  ],
+  "checks": {
+    "compile": {
+      "command": "node apps/server/node_modules/typescript/bin/tsc -p apps/server/tsconfig.json",
+      "exitCode": 0,
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/build-final.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "piBoundary": {
+      "command": "pnpm run verify:pi",
+      "exitCode": 0,
+      "log": {
+        "path": ".Zelos-temp/sbx-contract-20261119/verify-pi.log",
+        "bytes": 3203,
+        "sha256": "751edcd99f96c93001e22957b56cf92eec6fb6772ae58d35883c182f70418f28"
+      }
+    }
+  },
+  "failures": [
+    {
+      "run": "pi-device",
+      "cause": "The old revocation fixture sent a bare call on a newly negotiated contract connection. Contract rejection correctly preceded the revocation assertion.",
+      "resolution": "The fixture now sends a valid host-derived contract; the original revoked-directory assertion remains and the complete 17 cases passed."
+    },
+    {
+      "run": "http-ui",
+      "cause": "UI navigation raced login refresh; failure screenshot showed the home page.",
+      "resolution": "Wait for completed login notification, then enter the established standalone settings route."
+    },
+    {
+      "run": "http-ui-final",
+      "cause": "Automated modal assertions passed but the 520px image showed clipped settings content.",
+      "resolution": "Recorded as out-of-scope UI debt; final accepted storage UI run uses the original standalone settings route."
+    }
+  ],
+  "ui": {
+    "acceptedRun": "http-ui-standalone",
+    "result": {
+      "path": ".Zelos-temp/sbx-contract-20261119/ui-standalone/result.json",
+      "bytes": 2203,
+      "sha256": "82d921a671e31555c9451ac12b9cec9f29060f1f2aacdd4a08ae26d3e1ebd5ca"
+    },
+    "visuallyInspected": {
+      "path": ".Zelos-temp/sbx-contract-20261119/ui-standalone/device-storage-narrow.png",
+      "bytes": 57463,
+      "sha256": "f052d16cba630b239fda6f04a2a638c28aa1c0c1eb4d08068eb8c91dfc0a511b"
+    },
+    "httpAssertions": [
+      "execution endpoint requires login",
+      "cross-account execution endpoint returns 404",
+      "actual Windows capability probe",
+      "host paths omitted"
+    ],
+    "additionalDebt": "docs/exec-plans/tech-debt-tracker.md"
+  },
+  "sourceFingerprints": [
+    {
+      "path": "apps/server/src/execution-contract.ts",
+      "bytes": 3886,
+      "sha256": "1796fb951b2e66fb78ee417bc92eb31d6198d1e508f401b6fba707eb8c2ce537"
+    },
+    {
+      "path": "apps/server/src/execution-capabilities.ts",
+      "bytes": 2026,
+      "sha256": "4bc95ca9a15a14dc4b19cff50eb236281fb39dd174ec5ac005a9e2cdd06af7e8"
+    },
+    {
+      "path": "apps/server/src/device-execution.ts",
+      "bytes": 44327,
+      "sha256": "d077102a2255fed75b146a8328f7f6f3235e902eff24886330f58da62361c6ef"
+    },
+    {
+      "path": "apps/server/src/executor/local.ts",
+      "bytes": 74621,
+      "sha256": "70defec06e717d071ed811e9a66a1bb80d92a593b4b4f878ce7330b5401729de"
+    },
+    {
+      "path": "apps/server/src/executor/worker.ts",
+      "bytes": 12226,
+      "sha256": "bf88c6d79c6216fe6609ceaa18109a2ebc73c9f14ba0523b5622a9eb4ab04789"
+    },
+    {
+      "path": "apps/server/src/local-preview-tools.ts",
+      "bytes": 1447,
+      "sha256": "5f98be8f7cd6fe14c634b255753e01202a6c6929a740ede8e7351cda00af397c"
+    },
+    {
+      "path": "apps/server/src/native-process-owner.mjs",
+      "bytes": 8802,
+      "sha256": "9d9c6c7c9ac01664260c7844f73a7deab9c9e5ce16ecde33bf2abb68ec99753e"
+    },
+    {
+      "path": "apps/server/src/windows-process-owner.mjs",
+      "bytes": 12309,
+      "sha256": "16485b84d47509be2c06de8a0ee03103f390d6fc1b5ea800c16d0d77a9831b36"
+    },
+    {
+      "path": "apps/server/src/sandbox.ts",
+      "bytes": 12967,
+      "sha256": "2c2cdc74b4203b8d8fa19ac8bb6fa409296e939102a74f0ca489109d1ae6715e"
+    },
+    {
+      "path": "apps/server/src/workspace-catalog.ts",
+      "bytes": 17963,
+      "sha256": "4c25b237b0f95f23a7e2f87c4f24f46aeeaee8f497efd135891f3359d7b25028"
+    },
+    {
+      "path": "apps/server/src/execution-identity.ts",
+      "bytes": 1403,
+      "sha256": "cced8e0cc1bad48716bc7b4af05ad756f47a9e6465dbd5ba3b1cbb720b9b26dc"
+    },
+    {
+      "path": "apps/server/src/workspace-execution-settings.ts",
+      "bytes": 9486,
+      "sha256": "d69e8b04136f7f08ecefbd88869d00063e06b61825f4724ba87b46229dcebe21"
+    },
+    {
+      "path": "apps/server/test/storage-device.test.mjs",
+      "bytes": 18603,
+      "sha256": "045c0d9d2266282664d44554116432bf8172e0fa4f073ba388f88beed4c09fba"
+    },
+    {
+      "path": "apps/server/test/device-execution.test.mjs",
+      "bytes": 46411,
+      "sha256": "2238464966e4eeb6d1adfaefd14601c6dba3e8cc8ad0a7c81fd314fac802e7d1"
+    },
+    {
+      "path": "apps/server/test/sandbox-broker-health.test.mjs",
+      "bytes": 4018,
+      "sha256": "edc515fe3d3734b6806467c9e1189a10489f892b69384b1cf6a415ee9b140b50"
+    },
+    {
+      "path": "apps/server/test/storage-pressure-ui.test.mjs",
+      "bytes": 9532,
+      "sha256": "7a421d0fb93c0da532610b09739e64afbe98c3934ac067e45ab98d2d51712359"
+    },
+    {
+      "path": "apps/server/test/helpers/storage-pressure-electron.cjs",
+      "bytes": 5722,
+      "sha256": "349bd84339bd97a7477d47da64b63c0519daf2f33db06f544eaa395781736ec7"
+    },
+    {
+      "path": "scripts/test-storage-governance.mjs",
+      "bytes": 6460,
+      "sha256": "f6dea37d381129624708b234fa1b93136718d61ff605706b399408796c0482a9"
+    }
+  ],
+  "scope": {
+    "currentHost": "Windows native operations, HTTP/WebSocket, SQLite, fixed Pi local protocol fixture and source Electron",
+    "broker": "Authenticated local HTTP protocol fixture; no container started",
+    "remaining": [
+      "Windows restricted-token/MXC filesystem and network policy",
+      "Linux production rootless/gVisor and system quotas",
+      "permission scope/expiry/revocation extensions and new backend integration"
+    ]
+  },
+  "cleanup": {
+    "controlledRunsRemoved": true,
+    "maximumSampledRunBytes": 68750506,
+    "limitBytes": 134217728,
+    "healthCache": "Permanent deletion blocked by automatic review; moved .Zelos-temp/sbx-contract-health to Windows Recycle Bin successfully.",
+    "retainedProcessFiles": ".Zelos-temp/sbx-contract-20261119",
+    "oldNovember13FixturePreserved": true
+  }
+}

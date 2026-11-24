@@ -24,7 +24,7 @@ function openTools() { zelos.settingsOpen = false; void router.push('/tools'); }
         <span class="about-version">版本 {{ frontendBuild.version }} · {{ frontendBuild.channel === 'internal' ? '内部测试' : frontendBuild.channel === 'development' ? '开发版本' : '正式版本' }}</span>
       </div>
       <div class="about-info">
-        <DesktopRuntime v-if="desktop" />
+        <DesktopRuntime v-if="desktop" :authenticated="zelos.authenticated" />
         <div class="about-row"><span><Icon name="Server" :size="16" />服务状态</span><span class="about-status" :class="{ error: zelos.connectionError }"><i />{{ zelos.connectionError ? '连接异常' : '已连接' }}</span></div>
         <details class="about-disclosure">
           <summary><span><Icon name="Code2" :size="16" />开源致谢</span><Icon name="ChevronRight" :size="14" /></summary>

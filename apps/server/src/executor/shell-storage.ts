@@ -1,10 +1,13 @@
 import {createHash} from 'node:crypto';
 import {join,resolve} from 'node:path';
+import {lstat} from 'node:fs/promises';
 import type {DeviceCall} from '../device-execution.js';
 import {createExecutionStorage,listExecutionStorage} from '../storage-execution.mjs';
 import {reserveOwnedDirectoriesWrite} from '../storage-owned-write.mjs';
 import {safeStorageDirectory} from '../storage-ledger.mjs';
 import {newProcessOwnerName,processOwnerContext,recoverOwnedProcess} from '../native-process-owner.mjs';
+import {processResourceUse,releaseProcessResources} from '../storage-process-resources.mjs';
+import {capabilityCache} from '../storage-paths.mjs';
 
 type Guard=Awaited<ReturnType<typeof createExecutionStorage>>;
 type Identity={home:string;ownerId:string};
@@ -16,6 +19,7 @@ export class ShellStorage {
  private recovery?:Promise<void>;
  private recovering=new Map<string,Guard>();
  private active=new Set<string>();
+ private resources=new Map<string,ReturnType<typeof processResourceUse>>();
  private initialized=false;
  constructor(private stateDir:string,private identity:Identity){}
  private reserve(scope:{ownerId:string;workspaceId:string;taskId:string},paths:{project:string;logs:string;temporary:string}){
@@ -47,7 +51,13 @@ export class ShellStorage {
     this.recovering.set(operationId,guard);
    }
    const key=JSON.stringify([external.name,context.sessionId]);
-   const remove=()=>{let proof=stopped.get(key);if(!proof){proof=recoverOwnedProcess({name:external.name,sessionId:context.sessionId});stopped.set(key,proof);}return proof;};
+   const remove=()=>{let proof=stopped.get(key);if(!proof){proof=(async()=>{
+    await recoverOwnedProcess({name:external.name,sessionId:context.sessionId});
+    if(context.privateRoot){
+     if(normalized(context.privateRoot)!==normalized(join(context.paths.logs,'.resources-'+createHash('sha256').update(external.name).digest('hex').slice(0,24))))throw Object.assign(Error('Shell 资源恢复目录无效'),{code:'STORAGE_INVALID_SCOPE'});
+     await this.resources.get(external.name)?.close({reclaimed:false});await releaseProcessResources(external.name,context);this.resources.delete(external.name);
+    }
+   })();stopped.set(key,proof);}return proof;};
    await guard.stop(remove,'failed');this.recovering.delete(operationId);
   }
  }
@@ -57,7 +67,9 @@ export class ShellStorage {
   const paths={project:resolve(project),logs:join(this.stateDir,'command-logs',call.taskId),temporary:join(this.stateDir,'logs',call.taskId)};
   for(const path of Object.values(paths))await safeStorageDirectory(path,{create:true});
   const name=newProcessOwnerName(),owner=await processOwnerContext(env);
-  const context={...owner,executorState:resolve(this.stateDir),taskId:call.taskId,runId:call.runId,workspaceId:call.workspaceId,paths};
+  let resourceContext: {privateRoot:string;privateIdentity:string}|undefined;
+  if(call.shellSandbox){const privateRoot=join(paths.logs,'.resources-'+createHash('sha256').update(name).digest('hex').slice(0,24));await safeStorageDirectory(privateRoot,{create:true});const info=await lstat(privateRoot,{bigint:true});resourceContext={privateRoot,privateIdentity:`${info.dev}:${info.ino}`};}
+  const context={...owner,...resourceContext,executorState:resolve(this.stateDir),taskId:call.taskId,runId:call.runId,workspaceId:call.workspaceId,paths};
   const guards:Guard[]=[];
   try{
    for(const [area,root] of Object.entries(paths)){
@@ -75,11 +87,13 @@ export class ShellStorage {
   }
   for(const guard of guards)this.active.add(guard.operationId);
   const active=this.active,recovering=this.recovering;
-  return {name,guards,signal:AbortSignal.any(guards.map(guard=>guard.signal)),
+  const resources=resourceContext?processResourceUse(name,context):undefined;if(resources)this.resources.set(name,resources);
+  const releaseResources=async()=>{if(resources){await resources.close({reclaimed:false});await releaseProcessResources(name,context);this.resources.delete(name);}};
+  return {name,guards,resources,cache:capabilityCache(this.stateDir),signal:AbortSignal.any([...guards.map(guard=>guard.signal),...resources?[resources.signal]:[]]),
    start(onViolation:(error:unknown)=>Promise<void>){for(const guard of guards)guard.start(onViolation);},
    async stop(remove:()=>Promise<unknown>){
     const settled=new Set<string>();
-    try{await remove();for(const guard of guards){await guard.stop(async()=>{});active.delete(guard.operationId);recovering.delete(guard.operationId);settled.add(guard.operationId);}}
+    try{await remove();await releaseResources();for(const guard of guards){await guard.stop(async()=>{});active.delete(guard.operationId);recovering.delete(guard.operationId);settled.add(guard.operationId);}}
     catch(error){for(const guard of guards)if(!settled.has(guard.operationId)){active.delete(guard.operationId);recovering.set(guard.operationId,guard);}throw error;}
    },
    recover:()=>recoverOwnedProcess({name,...owner},env),

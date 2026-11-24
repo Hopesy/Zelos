@@ -1,6 +1,8 @@
 import {isDrawingScene,isDigitizationScene} from './scene-workflow.js';
 import {taskCallerDelivery} from './caller-delivery.js';
 import { storage } from './storage.js';
+import { observationContract, observationInstructions, observationModelConfig, publishObservation } from './agent-observation-node.js';
+import { compileWorkspaceResources } from './workspace-resources.js';
 import { progressUpdateInstruction, replyStyleInstruction } from './reply-style.js';
 import { ModelRequestFailure } from './project-recovery.js';
 import { subtaskTool, coordinationTools } from './agent-subtasks.js';
@@ -127,7 +129,7 @@ import {summaryPreparation} from './summary-preparation.js';
 import {reportedContextWindow,applyReportedCapacity,restoreReportedCapacities} from './provider-capacity.js';
 import {modelConnectionKey} from './model-specifications.js';
 import {contextContributions} from './conversation-presentation.js';
-import {SkillRuntime,validateSkillCall} from './skill-runtime.js';
+import {SkillRuntime,validateSkillCall,skillRuntimeBinding} from './skill-runtime.js';
 import {skillRuntimeTool} from './skill-runtime-tool.js';
 import { executionOnly, cliInstructions } from './execution-profile.js';
 import { coreImage, coreServiceInstructions, fullImageTools } from './image-profile.js';
@@ -255,8 +257,9 @@ export class AgentService implements OnModuleDestroy {
     host?: { delegate: import('./agent-subtasks.js').Delegate; coordination?:import('./agent-coordination.js').CoordinationHost; entry?:SessionEntryHost; replace?:ReplacementHost; assistantControl?:(id:string,action:'steer'|'stop')=>Promise<unknown> },
   ) {
     const bootstrap=!!task.plugin_bootstrap&&['queued','running'].includes(task.plugin_bootstrap.status);
+    const observation=await observationContract(this.db,task);
     if(task.assistant_id)await this.assistants.assertActive(this.db,task);
-    const directCommand = host?.entry||bootstrap||isAssistantMain(task)?undefined:userCommand(task.prompt);
+    const directCommand = observation||host?.entry||bootstrap||isAssistantMain(task)?undefined:userCommand(task.prompt);
     if (directCommand && task.agent_state?.resume) throw Error('直接命令不会自动重放，请核对上次结果后重新发送命令');
     if (directCommand && task.permission_mode === 'plan') throw Error('计划模式不能执行命令，请先退出计划模式');
     const selectedWorkspace = await requireActiveWorkspace(this.db, task.owner_id, task.workspace_id);
@@ -275,10 +278,11 @@ export class AgentService implements OnModuleDestroy {
     const deviceContext = desktop ? await this.devices.call(task.owner_id, { id: randomUUID(), taskId: task.id, workspaceId: task.workspace_id, runId: "workspace-context", tool: "workspace_info", args: {} }, signal) : null;
     if (desktop && (typeof deviceContext?.cwd !== "string" || !deviceContext.cwd)) throw Error("本机执行器未提供工作目录，请更新桌面版");
     const commandOnly=bootstrap||!!directCommand||!!task.agent_state?.extensionCommand;
-    const modelConfig = await this.models.require(task.owner_id, task.model, task.thinking_level,task.model_provider,task.id).catch(error=>{
+    let modelConfig = await this.models.require(task.owner_id, task.model, task.thinking_level,task.model_provider,task.id).catch(error=>{
       if(!commandOnly)throw error;
       return this.models.resolveTask(task.owner_id,task.id);
     });
+    if(observation)modelConfig=observationModelConfig(modelConfig,observation);
     if(commandOnly&&!modelConfig.model)modelConfig.model='unconfigured';
     const secrets = modelSecrets(modelConfig);
     const serviceBinding=await this.serviceResources.task(task.owner_id,task.id);
@@ -295,7 +299,7 @@ export class AgentService implements OnModuleDestroy {
     const configuredHarness=mergeHarnessSettings(modelConfig.options?.harness);
     let harnessSettings=mergeHarnessSettings(configuredHarness);
     let liveSettings:ReturnType<typeof liveHarnessSettings>|undefined;
-    const prepareAttachments = attachmentPreparer(this.files, this.devices, task, root, !!desktop, ()=>(modelConfig.runtimeBase||modelConfig).options?.vision!==false, signal,()=>harnessSettings.images);
+    const prepareAttachments = attachmentPreparer(this.files, this.devices, task, root, !!desktop, ()=>(modelConfig.runtimeBase||modelConfig).options?.vision!==false, signal,()=>harnessSettings.images,!!observation);
     // Validate evidence again on resume before any native session/tool work.
     const preparedBundles=await prepareTaskInputBundles(this.db,this.files,task,root,!!desktop,signal);
     const priorArtifacts = await this.db.rows(
@@ -347,7 +351,7 @@ export class AgentService implements OnModuleDestroy {
     let userExtensions:import('@earendil-works/pi-coding-agent').Extension[]=[];
     let refreshUserExtensions=()=>{};
     if(serviceBinding)await emit('service_resources',{phase:'preparing',runId:execution.state.runId,...serviceBinding.metadata});
-    const resourceSnapshot=await this.resources.snapshot(task,execution.state.runId,signal);
+    const resourceSnapshot=observation?compileWorkspaceResources({version:5,agents:[],templates:[],diagnostics:[]},'cloud'):await this.resources.snapshot(task,execution.state.runId,signal);
     const applyExecutionSettings=async(value:typeof resourceSnapshot)=>{
       if(value.executionSettings.invalid)throw Error('工作空间 hooks、env 或权限配置无效，请在资源诊断中查看来源并修正');
       await hookController?.drain();
@@ -367,7 +371,7 @@ export class AgentService implements OnModuleDestroy {
     hookController=attachWorkspaceHooks({execution,task,desktop:!!desktop,devices:this.devices,workspaces:this.workspaces,emit});
     const startContext:string[]=[];
     harnessSettings=mergeHarnessSettings(modelConfig.options?.harness,resourceSnapshot.runtimeSettings);
-    const enabledPlugins=task.workspace_id||task.assistant_id||task.source==='a2a'?await this.pluginPackages.enabled(task):[];
+    const enabledPlugins=observation?[]:task.workspace_id||task.assistant_id||task.source==='a2a'?await this.pluginPackages.enabled(task):[];
     if(enabledPlugins.length&&task.permission_mode!=='plan'&&!isAssistantMain(task)){
       if(!bootstrap&&task.agent_state?.resume&&!task.agent_state?.backgroundInput)throw Error('安装的插件可能已经产生副作用，请核对后重新发送消息；中断的插件不会自动重放');
       const id=randomUUID(),args={workspace:task.workspace_id,packages:enabledPlugins.map(({source,revision})=>({source,revision}))};
@@ -385,6 +389,7 @@ export class AgentService implements OnModuleDestroy {
     let preparedResources = await this.resources.prepare(task, execution.state.runId, signal,false,pluginConnection?.catalog,resourceSnapshot);
     let { resources, localSkills, nativeSkills, skills } = preparedResources;
     const syncFileMcp = async () => {
+      if(observation)return;
       if (isAssistantMain(task)) return;
       const entries = resources.mcp.map(({name,path,config}) => ({name,config,extensionPath:`<workspace-mcp:${path}>`}));
       const sceneServers = serviceBinding ? [] : await this.mcp.sceneServers(task);
@@ -744,8 +749,11 @@ export class AgentService implements OnModuleDestroy {
       }
     }
     if(!desktop)customTools.push(skillRuntimeTool(async(id,raw,toolSignal)=>{
-      const {call:args}=await validateSkillCall(root,raw,undefined,projectSource);
-      return this.skillRuntime.execute(root,{id:createHash('sha256').update(JSON.stringify([task.id,execution.state.runId,id])).digest('hex'),taskId:task.id,ownerId:task.owner_id,args},AbortSignal.any([signal,...(toolSignal?[toolSignal]:[])]));
+      const skill=nativeSkills.skills.find(skill=>skill.name===raw.skill);
+      if(!skill)throw Error('技能未在本次运行加载：'+raw.skill);
+      const binding=await skillRuntimeBinding(skill.baseDir);
+      const {call:args}=await validateSkillCall(root,raw,undefined,projectSource,binding);
+      return this.skillRuntime.execute(root,{id:createHash('sha256').update(JSON.stringify([task.id,execution.state.runId,id])).digest('hex'),taskId:task.id,ownerId:task.owner_id,args,binding},AbortSignal.any([signal,...(toolSignal?[toolSignal]:[])]));
     },emit));
     if (host && (task.workspace_id || task.project_run || isDrawingScene(task.scene_context) || task.source==='a2a'&&task.coordination_id) && !task.parent_task_id) {
       const delegate:typeof host.delegate=(id,request,abort)=>host.delegate(id,{...request,tasks:request.tasks.map(spec=>{
@@ -821,7 +829,7 @@ export class AgentService implements OnModuleDestroy {
       await emit('extension_notice',{key:`mcp-catalog:${serverId}`,runId,...(message?{message,level:'warning'}:{resolved:true})});
       catalogWarnings.set(serverId,{runId,message});
     };
-    const nativeExtensions = isAssistantMain(task) ? undefined : nativeExtensionOptions(root, runtimeDir, mcpServers, {
+    const nativeExtensions = observation||isAssistantMain(task) ? undefined : nativeExtensionOptions(root, runtimeDir, mcpServers, {
       refreshMcp: async refreshSignal => {
         // Catalog refresh shares the running tool session and its pinned env.
         // Dropping settings here changes the stdio signature and discards CAD handles.
@@ -984,8 +992,9 @@ export class AgentService implements OnModuleDestroy {
       thinkingLevel: modelConfig.options?.reasoning
         ? modelConfig.options.thinkingLevel
         : "off",
-      noTools: "builtin",
-      customTools: customTools.map((tool) => {
+      noTools: observation?'all':"builtin",
+      ...(observation?{tools:[]}:{}),
+      customTools: (observation?[]:customTools).map((tool) => {
           const independent = !!desktop || [
             'start_background_task','list_background_tasks','get_background_task','schedule_wakeup','steer_background_task','stop_background_task',
             'list_assistant_work','save_responsibility','schedule_followup','save_work_note','cancel_followup',
@@ -1018,7 +1027,12 @@ export class AgentService implements OnModuleDestroy {
             undefined,true,true,
           );
       }),
-      resourceLoader: loader,
+      resourceLoader: observation?{...loader,
+        getExtensions:()=>({extensions:[promptExtension],errors:[],runtime:createExtensionRuntime()}),
+        getSkills:()=>({skills:[],diagnostics:[]}),getPrompts:()=>({prompts:[],diagnostics:[]}),
+        getAgentsFiles:()=>({agentsFiles:[]}),getSystemPrompt:()=>observationInstructions,
+        getSystemPromptSource:()=>undefined,getAppendSystemPrompt:()=>[],getAppendSystemPromptSources:()=>[],
+      }:loader,
       sessionManager: restoredManager,
       settingsManager: (liveSettings=liveHarnessSettings({
         ...nativeHarnessSettings(harnessSettings),
@@ -1031,6 +1045,10 @@ export class AgentService implements OnModuleDestroy {
     (entry, session) => usageLedger.record(entry, session.sessionManager),
     input => this.db.withoutExecution(()=>enqueueExtensionInput(this.db, task.owner_id, task.id, input)));
     const { session, sessionManager } = lease;
+    if(observation&&session.model){
+      execution.state.observationOptions={maxOutputTokens:session.model.maxTokens,thinkingLevel:session.thinkingLevel};
+      await execution.save();
+    }
     workspaceViews=bindWorkspaceViews(session,workspaceViews);
     if(!pluginConnection?.catalog.extensions?.length)await workspaceViews.start(randomUUID());
     bindCapabilityContext(session,()=>({target:preparedResources.metadata.target,permission:task.permission_mode,
@@ -1604,14 +1622,14 @@ export class AgentService implements OnModuleDestroy {
       const backgroundInput = task.agent_state?.backgroundInput ? await inputs.next() : undefined;
       if (!backgroundInput) await inputs.offer(true);
       const invocation = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/.exec(resumeContext);
-      const nativeCommand = invocation && session.extensionRunner.getRegisteredCommands().some(command => command.invocationName === invocation[1]);
+      const nativeCommand = !observation && invocation && session.extensionRunner.getRegisteredCommands().some(command => command.invocationName === invocation[1]);
       extensionInvocation=!!nativeCommand;
       if (nativeCommand && task.permission_mode === 'plan' && invocation[1] !== 'mcp') throw Error('计划模式下不能执行插件指令，请先退出计划模式');
       if (backgroundInput) { const delivered=await inputs.deliver(backgroundInput, !localSkills);hasAnswer ||= delivered.handled||!delivered.expectsReply; }
       else await session
         .prompt(
           nativeCommand ? `/${invocation[1]}${invocation[2] ? ' ' + invocation[2] : ''}` : resumeContext.replace(/^(\/skill:[a-z0-9-]+)(?=\s|$)/, "$1 ") + attached.text,
-          { images: attached.images, expandPromptTemplates: !!nativeCommand || !localSkills },
+          { images: attached.images, expandPromptTemplates: !observation&&(!!nativeCommand || !localSkills) },
         )
         .catch((error) => {
           if (execution.state.outcome !== "waiting" || signal.aborted)
@@ -1656,6 +1674,10 @@ export class AgentService implements OnModuleDestroy {
           await settled();
           if((execution.state as {outcome?:string}).outcome==='waiting')break;
         }
+      }
+      if(observation&&execution.state.outcome!=='waiting'&&!execution.state.responseIncomplete&&!execution.state.contextRecoveryFailed){
+        const answer=session.messages.findLast(message=>message.role==='assistant');
+        await publishObservation(this.db,this.files,task,observation,answer?.role==='assistant'?answer.content.filter(part=>part.type==='text').map(part=>part.text).join('\n'):'',execution,signal,emit);
       }
       const finished=await execution.finish(hasAnswer);
       if(!task.parent_task_id&&finished.outcome==='completed')

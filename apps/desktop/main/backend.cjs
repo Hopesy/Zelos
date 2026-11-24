@@ -1,4 +1,5 @@
 const { spawn } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
 const { existsSync } = require('node:fs');
 const { join } = require('node:path');
 const runtimeHome = require('../../server/runtime-home.cjs');
@@ -69,6 +70,22 @@ function createBackend({ runtime, service, home, webRoot, environment, log = () 
       accept(`http://127.0.0.1:${message.port}`);
     } else if (message?.type === 'startup-error') fail(Error(message.message));
   });
-  return { child, ready, stop };
+  function exitActivity() {
+    if (!child.connected || stopping) return Promise.resolve({ unknown: true });
+    return new Promise(resolve => {
+      const id = randomUUID();
+      const finish = state => {
+        clearTimeout(deadline);
+        child.off('message', receive); child.off('disconnect', unavailable);
+        resolve(state);
+      };
+      const unavailable = () => finish({ unknown: true });
+      const receive = message => { if (message?.type === 'exit-activity' && message.id === id) finish(message.state); };
+      const deadline = setTimeout(unavailable, 5000);
+      child.on('message', receive); child.once('disconnect', unavailable);
+      child.send({ type: 'exit-activity', id }, error => { if (error) unavailable(); });
+    });
+  }
+  return { child, ready, stop, exitActivity };
 }
 module.exports = { backendEnvironment, createBackend };

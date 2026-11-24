@@ -165,6 +165,9 @@ async function collectBatch(resources, rootId, options) {
     if (context.entries) db.prepare('UPDATE roots SET revision=revision+1 WHERE id=?').run(rootId);
     db.prepare('INSERT INTO storage_gc_runs(id,root,completed_at,report) VALUES(?,?,?,?)').run(report.id, rootId, Date.now(), JSON.stringify(report));
     db.prepare('DELETE FROM storage_gc_runs WHERE id NOT IN (SELECT id FROM storage_gc_runs ORDER BY completed_at DESC,id DESC LIMIT 50)').run();
+    ledger.recordMetrics(rootId, { gcRuns: 1, gcDeletedResources: report.deletedResources, gcUnlinkedBytes: report.unlinkedBytes,
+      gcFailures: report.items.filter(item => ['retry','failed','changed'].includes(item.status)).length,
+      gcSkippedCandidates: Object.values(report.skips).reduce((sum, value) => sum + value, 0) + report.items.filter(item => item.status === 'skipped').length });
   });
   return report;
 }

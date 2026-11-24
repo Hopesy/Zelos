@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,writeFile,readFile,rm,stat,utimes,symlink} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,readFile,rm,stat,utimes} from 'node:fs/promises';
+import {fixtureLink} from './helpers/fixture-link.mjs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomUUID} from 'node:crypto';
@@ -101,7 +102,7 @@ test('manual and automatic cleanup remove only stale cache/logs, preserve all du
   await json(join(root,'settings.json'),{storage:{cleanup:{cacheDays:7,logDays:30}},desktop:{serverUrl:'preserved'}});
   for(const file of ['cache/previews/stale.png','logs/stale.log','cache/previews/recent.png']){await json(join(root,file),{value:1});if(!file.includes('recent'))await utimes(join(root,file),old,old);}
   const outside=join(root,'..','outside');await json(join(outside,'protected.txt'),{});
-  await symlink(outside,join(root,'cache/previews/linked'),process.platform==='win32'?'junction':'dir');
+  await fixtureLink(outside,join(root,'cache/previews/linked'));
   const plan=await cleanupStorage(root,{dryRun:true});assert.equal(plan.status,'planned');assert.equal(plan.candidates.length,2);assert.ok(plan.skipped.some(p=>p.reason==='link'));
   assert.ok(await stat(join(root,'cache/previews/stale.png')));
   const result=await cleanupStorage(root);assert.equal(result.files,2);

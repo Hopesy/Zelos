@@ -15,6 +15,7 @@ import {capabilityReference,prepareCapability,prepareEmbeddedCapability,capabili
 import {externalProcessResources} from './storage-resource-lifecycle.mjs';
 import {ProcessStorage} from './storage-process.mjs';
 import {recoverOwnedProcess} from './native-process-owner.mjs';
+import {nativeSandboxFilesystem,sandboxEnvironment,verifySandboxFiles} from './native-sandbox-policy.js';
 
 const hash=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex');
 const name=z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64);
@@ -77,13 +78,14 @@ export class SkillRuntime {
   }
   async flush(){if(!this.cloud)await this.processes.recover();for(const record of await this.records())if(['running','cleanup-pending'].includes(record.status)&&!this.running.has(record.id)){await this.stop(record);record.status=record.cleanupOutcome||'interrupted';delete record.cleanupOutcome;await this.save(record);}}
   async close(){this.closing=true;for(const run of this.running.values())run.controller.abort();await Promise.all([...this.running.values()].map(run=>run.done));await this.flush();}
-  async execute(root:string,input:{id:string;taskId:string;workspaceId?:string;ownerId?:string;args:unknown;binding?:SkillRuntimeBinding},signal:AbortSignal,progress?:(value:any)=>void):Promise<SkillExecution>{
+  async execute(root:string,input:{id:string;taskId:string;workspaceId?:string;ownerId?:string;args:unknown;binding?:SkillRuntimeBinding;shellSandbox?:'windows-mxc';settingsVersion?:string;environment?:{[key:string]:string}},signal:AbortSignal,progress?:(value:any)=>void):Promise<SkillExecution>{
     if(!/^[a-f0-9-]{16,64}$/.test(input.id))throw Error('技能调用标识无效');
     if(this.cloud&&!z.uuid().safeParse(input.ownerId).success)throw Error('技能执行账户无效');
     await this.flush();signal.throwIfAborted();if(this.closing)throw Error('技能执行器正在停止');
     if(this.running.has(input.id))throw Error('技能调用正在执行');
     const {call,manifest,command}=await validateSkillCall(root,input.args,undefined,undefined,input.binding);
-    const signature=hash(JSON.stringify({root,call,manifest}));
+    if(input.shellSandbox){if(this.cloud||process.platform!=='win32')throw Object.assign(Error('当前技能执行平台尚未配置所请求的原生沙箱'),{code:'EXECUTION_SANDBOX_PLATFORM'});await verifySandboxFiles(root,signal);}
+    const signature=hash(JSON.stringify({root,call,manifest,...input.shellSandbox?{sandbox:input.shellSandbox,settingsVersion:input.settingsVersion}:{}}));
     const records=await this.records();
     const prior=command.idempotent?records.find(r=>r.taskId===input.taskId&&r.signature===signature&&r.status==='completed'):undefined;
     if(prior?.result?.receipt){
@@ -101,7 +103,8 @@ export class SkillRuntime {
       if(!this.cloud&&process.platform==='win32'){
         budget=await this.processes.prepare({taskId:input.taskId,workspaceId:input.workspaceId,project:root,category:'skill',
           paths:manifest.resources?.length?[join(this.stateDir,'cache','skill-environments',manifest.checksum)]:[]});
-        privateDir=budget.privateRoot;signal=AbortSignal.any([signal,budget.signal]);
+        privateDir=input.shellSandbox?join(budget.privateRoot,'work'):budget.privateRoot;if(input.shellSandbox)await mkdir(privateDir);
+        signal=AbortSignal.any([signal,budget.signal]);
         record.processOwner={name:budget.name,sessionId:budget.context.sessionId};
       }else await mkdir(privateDir,{recursive:true});
       const lease=join(privateDir,'lease');await writeFile(lease,String(Date.now()));
@@ -149,7 +152,10 @@ export class SkillRuntime {
         signal.throwIfAborted();
         if(budget){
           await budget.check();let tail='';const capture=(bytes:Buffer)=>{tail=(tail+bytes.toString()).slice(-14000);};
-          const owner=await budget.launch({program:process.execPath,args:[join(runtime,manifest.entry),parameters],cwd:root,signal,onData:capture,onErrorData:capture});
+          const filesystem=input.shellSandbox?await nativeSandboxFilesystem({root,state:this.stateDir,temporary:budget.temporary,
+            readonly:[runtime,...Object.values(request.resources||{})],writable:[privateDir,...request.environmentDirectory?[request.environmentDirectory]:[]]}):undefined;
+          const env=input.shellSandbox?sandboxEnvironment(process.env,input.environment||{},budget.temporary):undefined;
+          const owner=await budget.launch({...(filesystem?{filesystem,env}:{}),program:process.execPath,args:[join(runtime,manifest.entry),parameters],cwd:root,signal,onData:capture,onErrorData:capture});
           record.pid=owner.pid;await this.save(record);
           const code=await owner.primaryExited;await budget.stop();signal.throwIfAborted();await budget.check();
           if(code!==0)throw Error(`技能执行失败（退出码 ${code}）：`+tail);

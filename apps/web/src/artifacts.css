@@ -143,7 +143,7 @@
 }
 .artifact-panel.is-fullscreen {
   position: fixed;
-  inset: 30px 0 0;
+  inset: var(--shell-titlebar-height) 0 0;
   width: auto;
   z-index: 35;
   border: 0;
@@ -987,7 +987,7 @@
 @media (max-width: 900px) {
   .artifact-panel.is-open {
     position: fixed;
-    inset: 30px 0 0;
+    inset: var(--shell-titlebar-height) 0 0;
     width: auto;
     z-index: 35;
   }

@@ -4,6 +4,94 @@
 
 现行专题维护沙箱的分配、权限、资源生命周期和部署合同。2026-11-08 新增 Codex/Grok 设计吸收决定；现有部署操作见 [operations.md](operations.md) 与 [deploy/README.md](../../deploy/README.md)。实现进度统一在[平台计划](../exec-plans/active/platform-roadmap.md#磁盘治理与沙箱演进实施顺序)维护。
 
+## 2026-11-19 能力核对与接续
+
+本次按用户要求核对现有实现、关闭磁盘相关设备回归，再逐项核实 SBX。当前 Windows 源码基线为 `dad5e5f` 加保留工作区；[验收证据](../histories/evidence/2026-11-19-disk-sandbox-audit.json)记录源码指纹、初次失败、复验和平台条件。
+
+| 计划 | 已有实现及本轮验证 | 剩余工作 |
+| --- | --- | --- |
+| SBX-01 执行权限合同 | 已由下方[统一执行合同与能力报告](#统一执行合同与能力报告)承接：桌面/CLI合同v1、认证派发、策略快照与回执核对已验；服务端复用Broker v2角色/挂载适配及健康报告 | 新增系统文件/网络策略沿SBX-03使用本合同，跨平台后端按目标环境补验 |
+| SBX-02 服务端执行路径 | Broker 认证、健康检查、清理确认和容器角色/挂载校验已实现；本机协议、账号隔离、只读输入和安装器范围测试通过 | 现有角色逐项在目标 Linux rootless/gVisor 主机验收；宿主文档解析器进一步隔离 |
+| SBX-03 桌面原生沙箱 | Windows Job 管理进程树；MXC/PSEC 已接入 PowerShell、搜索、Skill 和本地 stdio MCP，固定配置、资源租约及实际验证见下方合同 | Bash/MSYS 兼容、插件其余入口、ConPTY、能力包发布及 Linux/macOS 后端继续逐项接入 |
+| SBX-04 分级授权与网络恢复 | 工作区 deny/ask/allow、策略摘要、会话授权、真实 Pi 原调用继续、拒绝/取消及迟到答复已验；浏览器隧道撤权与安装代理目标校验通过 | 增补统一授权作用域、有效期、到期/撤销记录，并贯通系统网络限制和原连接恢复 |
+| SBX-05 集成验收 | 本机设备完整链路17项、协议/权限29项、释放与并发资源35项通过，真实桌面容量界面通过 | 在上述新增合同与系统后端落地后补齐跨端策略、离线/重连、撤权和部分成果组合；生产平台验收单独留证 |
+
+### 执行位置与回收责任
+
+| 工具路径 | 桌面执行 | 服务端执行 | 权限与回收入口 |
+| --- | --- | --- | --- |
+| Shell / 代码作业 | Pi operations → `executor/command-logs.ts` → Windows Job | `workspaces.ts` / `sandbox.ts` → `managed-execution.mjs` → 执行运行时 | `run-authority`、`execution-release`、`shell-storage`；当前工作台 JavaScript 固定 `.cjs`，沿 CommonJS 约定执行，父项目模块模式保持独立 |
+| 文件与 Pi 搜索 | `executor/local.ts` 的目录授权、版本校验与原生工具适配 | `cloud-file-tools.ts` / `isolated-file-tools.mjs` / `guarded-fs.mjs`；搜索使用 files 角色只读挂载 | 宿主校验账号/工作区，写入沿存储预留；输出由文件服务登记 |
+| stdio MCP / Skill / 插件 | `mcp-runtime.ts`、`plugin-process.ts`、SkillRuntime 的私有进程和目录 | managed MCP / plugin / skill 角色与固定输入、版本目录 | `ProcessStorage`、能力依赖租约及确认退出后的释放 |
+| 文档转换 / 解析 | `executor/documents.ts` / `office.ts` 的文档 Worker 和外部进程 | 文档 Worker、可选独立服务和转换执行环境 | 私有输入快照、TEMP 预算、转换回执及原件摘要；解析器系统隔离另列 SBX-02 |
+| 浏览器 / 网络 | Electron BrowserHost 与已授权的网络通道 | browser 角色、`browser-network.ts` 和持久 profile | profile/下载预算、连接撤权及页面/Worker 关闭 |
+| HTTP MCP | 已配置服务入口与账号授权 | 已配置远端服务入口与账号授权 | Zelos 管理凭据作用域、请求取消和回执；服务内部文件与进程按相应服务合同管理 |
+
+本轮使用实际本机进程、HTTP/WebSocket、SQLite 和源码 Electron；Broker 测试使用本地协议夹具。目标部署的 rootless/gVisor、硬配额、第二主机及安装器按原平台专项接续。
+
+## 统一执行合同与能力报告
+
+2026-11-19：`execution-contract.ts`集中维护桌面/CLI执行合同v1，服务端继续复用既有Broker v2角色/挂载合同作为服务执行适配。Pi工具定义、operations、主循环与重试保持原实现。宿主拥有账号/设备归属、任务/run和配置快照，实际路径与环境变量值留在执行端。
+
+| 字段 | 权威来源与生效方式 |
+| --- | --- |
+| `authority` / `invocation` | 认证账号、已登记设备与工作区、task/run/call及原执行identity；调用方传入的合同被宿主重建。原task-attempt数据库fence继续控制宿主事务，run标识传输执行代次 |
+| `policy` | 账号连接器/工作区/独立子任务范围、文件工具路径守卫、独立输入只读、授权状态和`settingsVersion`；环境引用相同固定快照，网络沿具体工具策略 |
+| `resources` | 通过authority与invocation关联现有账号/工作区/任务预算和消费者租约，实际预留/释放继续由原存储入口完成 |
+| `lifecycle` | 原截止时间、调用/整run取消、持久幂等回执；合同摘要保留作用身份与策略，取回已完成回执时允许更新传输截止时间 |
+
+WebSocket通过`X-Zelos-Execution-Contract: 1`协商，ready返回已认证的账号和设备身份；CLI的`attachEmbedded`注入同一身份。执行端在恢复、回执读取和工作区写入前核对合同全部字段，账号/设备重绑定要求新建执行器；已协商连接中的缺失合同与重连降级会拒绝执行。原v1/v2连接保留显式兼容，旧完成回执继续只读重放并标注`legacy-receipt`。
+
+本机持久回执及服务`execution_calls.result`保存固定`execution`元数据：合同版本、摘要、执行后端和状态。服务端先核实元数据再确认完成；缺失或不匹配时保留待核对状态，后续沿同一调用读取已有回执，副作用保持一次。配置摘要复用`hasExecutionSettings`权威判断，只有hookPolicy的快照也随合同固定；未知配置版本在写入前失败。
+
+认证`GET /api/devices/:id/workspaces/:workspace/execution`返回只读能力报告，复用设备/工作区归属核对及旧执行器`unsupported`状态；查询前后执行回执数量保持。Windows实际创建匿名Job、设置KILL_ON_JOB_CLOSE、查询零成员并关闭句柄，返回探测来源与时间；文件工具守卫、原生Shell的host-user/host-network模式、预算采样与租约各自列明。设备报告经过固定字段投影，主机路径与凭据留在对应宿主。
+
+工作区capabilities接口追加`execution`。服务端报告复用`SandboxService.status`的认证Broker健康/镜像检查，返回实际选择的Docker/临时Broker/完整Broker入口及配置策略版本；`runtimeIsolationVerified:false`记录本次查询的验证层，实际rootless/gVisor隔离由部署验收提供。Windows文件/网络系统策略沿下方合同与SBX-03，授权有效期与撤销记录沿SBX-04。[合同阶段验收](../histories/evidence/2026-11-19-execution-contract.json)。
+
+## Windows 原生 Shell 文件与网络策略
+
+状态：2026-11-19 本机 PowerShell 切片已实现并实测，沿 SBX-03 接续。Windows 11 家庭版 `26200.9974` 的实际 MXC 探针返回 `base-container`、原生拒绝路径/目录枚举支持和 `needsDaclAugmentation:false`。选择微软 MXC/PSEC 执行器，复用 Zelos 的外层 Job 和 Pi operations；受限令牌的 ACL 与网络配套留作其他系统条件下的独立评估。[微软系统要求](https://github.com/microsoft/mxc/blob/main/docs/backends/process-container/os-version-support.md)、[原生执行器与 SDK](https://github.com/microsoft/mxc#how-do-i-use-mxc)。
+
+### 配置与来源
+
+源码宿主通过 `ZELOS_MXC_EXECUTABLE` 指定固定 helper 的导入源绝对路径。当前固定官方 npm 包 `@microsoft/mxc-sdk@1.1.0` 中的 `package/bin/x64/wxc-exec.exe`：12700520 字节（12.11 MiB），SHA256 `6d466c6b0109bab4bcace6738e11f886d801ea977346db49707488fcbd3afc8a`，MIT 许可证随 helper 保留。官方包下载地址为 `https://registry.npmjs.org/@microsoft/mxc-sdk/-/mxc-sdk-1.1.0.tgz`，40567504 字节，npm 完整性为 `sha512-tSOPZ14ddCiXHc4hVNQp5Yi22HSQEfXh58Z4O/tLzERi+23rfRmMrJoxVK5jZYhlll68u4eF/UlQSaXWyUMj4w==`。本机实测独立 helper 即可运行；Node SDK 多平台展开约112.70 MiB，SDK 的 Windows stdio 还要求较新的 Node 版本，因此使用独立执行器接口。首次执行导入受管缓存，后续按实际进程代次持有租约；网络分发描述符与发布继续沿对应交付任务。
+
+用户或项目现有 `settings.json` 增加 `"shellSandbox":"windows-mxc"`，随后刷新工作区资源。此字段与 env/hooks 一同进入 `settingsVersion`，按配置层合并时保留已启用策略；无效配置也随快照固定并拒绝执行。宿主仅从固定配置生成 `DeviceCall.shellSandbox`，Shell合同使用 `policy.nativeShell`，新增原生入口使用 `policy.nativeProcess`，调用身份包含该策略。执行端核对本地快照与请求；旧执行器、缺失合同、策略篡改或缺少 helper 在命令派发前返回明确错误。helper导入源由宿主启动环境决定，实际执行的受管缓存要求位于任务可写目录之外；工作区env覆盖仅作用于沙箱内的命令。
+
+能力报告在原 Job/普通 Shell 能力旁增加 `shellSandbox`：实际探测状态、helper 版本、文件/网络策略及 `supportedShells:["powershell"]`。字段经过现有固定投影；每次启用新运行组前校验 helper 的大小和摘要，并运行带完整请求的 `--probe`。原生启动失败也保留明确代码；已进入用户命令后的失败继续遵循原副作用/不确定回执合同。
+
+### 文件、环境与网络
+
+- 写入范围为已授权工作目录和原 `ShellStorage` 管理的任务 TEMP；执行器控制目录与工作目录分别存放。源码/编译模块、依赖、Node、PowerShell 与已发现 Git 运行时按实际路径只读。项目 sidecar 运行副本只读。
+- 已存在的 `.git/.zelos/.zelos-input/.claude/.pi/.codex/.agents/AGENTS.md` 设为只读；已存在的项目 settings 文件及 `.env` 拒绝读取。缺失对象沿 MXC 的现有对象要求处理；新增保护对象、其他原生入口和动态撤权继续归 SBX-04 的完整保护策略。
+- 路径以本机真实目录生成；仅给获准路径的必要祖先添加枚举权限，排除已有读写/只读授权覆盖的祖先，避免较弱的枚举规则覆盖同一路径。junction 的外部目标由 PSEC 校验。每次命令前检查工作树中的已有硬链接；发现多链接普通文件即拒绝准入，系统同时拒绝沙箱内新建指向未授权来源的硬链接。250000 条目上限与取消信号限制扫描成本；同一用户在宿主并发改动获准文件仍沿受信宿主条件管理。
+- 继承环境使用系统运行必需项白名单，再合并固定配置显式 env；HOME/USERPROFILE/APPDATA/TEMP 指向任务临时目录，保留所需 SystemDrive/LOCALAPPDATA。真实测试核对宿主测试密钥缺席、显式变量存在。
+- 网络固定为 egress/ingress/hostLoopback 全部拒绝。实测本机回环 TCP、非回环本机地址、宿主命名管道均被拒绝；命令子进程继承文件和网络策略。联网审批/代理恢复继续沿 SBX-04 接入。
+
+### 生命周期与适配条件
+
+`windows-sandbox.mjs` 管理真实探测和请求转换，`windows-sandbox-runtime.mjs` 管理固定 helper 导入与登记；`native-sandbox-policy.ts` 统一文件/环境规则，承接原 Shell 专用模块。外层原 Job 在恢复账本登记后启动 MXC，MXC 持有 PSEC 和内部 Job，内部执行长驻 Pi worker。worker 发送就绪帧后宿主才提交用户命令；工作组按任务、run、配置版本和策略区分。单条命令完成后，后台后代随 worker 保持；取消、run 释放、桌面退出或宿主强杀后，仍以原 Job 零成员证明和存储结算完成回收。源码 TS loader 和编译入口分别验收。
+
+### 搜索、Skill、stdio MCP 与 helper 租约
+
+2026-11-19 用户确认继续接入搜索、Skill、本地 stdio MCP 并补齐 helper 资源登记/租约。沿用 `shellSandbox` 配置字段，由 `nativeSandboxTool` 集中选择适用入口：PowerShell/Bash、grep/find、run_skill、内部数字化核验及 stdio MCP。新入口的合同带 `policy.nativeProcess`，与旧版仅支持 Shell 的执行合同区别；旧执行器在合同核对处拒绝接收相应请求。HTTP MCP 沿原服务/鉴权规则；文件工具的宿主路径守卫继续生效。
+
+| 入口 | 执行与目录策略 | 生命周期 |
+| --- | --- | --- |
+| grep / find | 在一次性 PSEC worker 内调用原 Pi 工具和既有 Windows glob 适配；rg/fd 使用已准备的 `executor-tools`。整个工作树只读，私有 TEMP 可写，参数/输出/截断沿 Pi | `ProcessStorage` 拥有真实 worker、rg/fd 和 helper；完成/取消后确认 Job 退出再结算 |
+| run_skill / 内部核验 | 固定 Skill manifest、索引与依赖校验保持；准备好的运行包/依赖只读，工作目录与本代次 `work`/TEMP 可写，声明的环境准备目录按原预算管理 | 原 Skill 回执、取消、恢复与预算保持；`resource-uses` 日志位于 payload 可写目录之外 |
+| 本地 stdio MCP | 整个 Pi MCP runner 和后代进入同一 PSEC；连接显式 env、模板凭据及程序路径沿原配置解析，工作区外参数文件由策略限制。专业文档资源在原生启动前准备并设为只读 | 相同策略复用连接；策略版本变化先关闭旧会话，再创建新代次。Pi 正常关闭 stdio 后，以 Job 作为最终退出证明；文档数据命名空间与执行策略版本分别维护 |
+
+helper 发布到 `capabilityCache(stateDir)/windows-sandbox/<sha256>/`，包含固定 exe 和 MIT 许可证。复用 `lockManagedResource`、预算化原子文件发布与 `StorageResourceUse`，按 `capability/windows-sandbox` 登记；`storagePathHints` 将该区域纳入发现、统计、维护和迁移。复制前及发布前校验内容，已验证缓存可脱离导入源复用。活动消费者保护共享版本，停止失败保持租约，最后一个代次确认退出后按现有 GC 回收。
+
+Skill/搜索/MCP 复用 `ProcessStorage` 原代次恢复日志。Shell 的资源协调记录位于原受管命令日志目录，使用同一随机 Job 身份和 `processResourceUse/releaseProcessResources`；重启先证明旧 Job 已停止，再跨协调目录释放该代次租约。协调记录随任务日志保持，受原日志预算/保留策略管理。
+
+真实 RePDF 验证发现立即结束 Job 会留下服务目录锁，关闭路径现先走 Pi stdio 关闭并有界等待，随后确认 Job 退出；原文档 ID 在策略重建后继续渲染。具体版本、失败过程及验收见[本轮证据](../histories/evidence/2026-11-19-native-tools-leases.json)。
+
+本机 Git Bash 实测在 `NtCreateDirectoryObject(\\BaseNamedObjects\\msys-...)` 返回 `0xC0000022`，对应微软 [MXC #1061](https://github.com/microsoft/mxc/issues/1061)。当前版本将原生 Bash 请求在用户代码运行前标记 `EXECUTION_SANDBOX_SHELL_UNAVAILABLE`，提示使用 PowerShell；其余普通 Bash 路径保持原显式配置。PowerShell 内启动 MSYS 程序仍由 PSEC 执行相同限制。ConPTY、插件其余入口、完整专业工具链及其他平台继续逐项验收。
+
+[源码指纹、分阶段失败与验收证据](../histories/evidence/2026-11-19-windows-native-shell.json)，进度统一沿[平台 SBX-03](../exec-plans/active/platform-roadmap.md#sbx-03-桌面原生沙箱)。
+
 ## 磁盘优先与参考设计吸收
 
 状态：accepted（2026-11-08 用户确认“可以吸收 grok 和 codex 的优点”，随后补充“先处理磁盘预算与自动回收放在 todo 前面”）。本次确认设计方向与实施顺序；下述新增机制按计划逐项实施和验收。

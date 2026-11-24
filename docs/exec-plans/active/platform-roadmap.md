@@ -2,6 +2,45 @@
 
 ## 接续摘要
 
+- **2026-11-24 思考档位选择与生效一致性（已完成）**：新配置、UI及显式调用按Pi模型原生能力校验；DeepSeek使用low/high/max，旧快照保持绑定。服务`native-thinking-20261124`已部署，XDTerminal原生默认配置改high、远端revision5引用xdterminal-high，low用途保持。Pi231项、最终CLI5项、API/旧任务回归及真实浏览器通过；真实CLI high、A2A high/low的绑定与实际回执一致，8个服务模块和Web入口摘要核对通过。详见[交付记录](../../histories/desktop-pi-evolution.md#native-thinking-20261124)、[现行合同](../../design/pi-integration.md#native-thinking-levels)及[验收报告](../../../.Zelos-temp/thinking-level-20261124/验收报告.md)。同目录多CLI会话归属问题另入技术债。
+
+- **2026-11-24 XDTerminal原生配置统一管理（已完成）**：CLI原生config/profile冻结、凭据引用、实际参数回执和观察入口，A2A账号内固定版本、提交/回执校验及同地址凭据轮换均已实施。native-config-20261124服务部署、三账号验证、6模块源码摘要核对、真实12行CLI/A2A与调用方三端244行验收完成。Zelos107个模型请求均完成、工具0；宿主中断后70个原taskId/messageId保持。Pi整套230通过，1项目录长度断言在项目短临时根复验通过。模型内容质量继续归XDTerminal TD-15/17，配置交付见[记录](../../histories/desktop-pi-evolution.md#native-configuration-20261124)和[完成计划](../../../../XDTerminal/docs/exec-plans/completed/agent-configuration-unification-20261124.md)。
+
+- **2026-11-23 XDTerminal复杂图纸节点修复（实施中）**：沿用户重新分析、实施、审核后补修要求，处理观察模式的原生输出额度与结构化失败。A2A增加可选`maxOutputTokens`（`model`沿模型能力或显式数值），复用Pi公开模型配置；任务级覆盖保持配置Profile原快照。服务返回截断/Schema失败类型，调用方推进恢复。业务线号、复核与图纸规则继续归属XDTerminal共用Skill。当前代码修改与隔离协议测试进行中，容器更新及真实节点/整图验收待执行。XDTerminal主计划及过程`.xdterminal-temp/complex-agents-fix-20261123/`承载本轮整体进度；本项目过程`.Zelos-temp/complex-agents-fix-*`。
+
+  接续：首次原生额度测试暴露DeepSeek经Anthropic协议时容量目录未匹配而回退16K；补齐精确ID的跨协议容量复用，保持协议独立。v2真实4C1D16行235.695秒、4Q1D首片39行312.264秒完整交付。审核进一步确认SDK的预算式thinking被DeepSeek忽略；复用公开forceAdaptiveThinking与目录档位映射后，真实SDK发包为output_config.effort=low、max_tokens=384000，7项能力测试通过。v3服务`zelos-app:complex-agents-fix-v3-20261123`已部署，补修镜像在已构建v1上追加经过编译测试的模块，模块摘要保存在`.Zelos-temp/complex-agents-fix-v2-image/`及`v3-image/`；真实复测和整图进行中。Docker/编译器曾因宿主内存不足失败，已恢复同一Docker数据盘；首次编译内存失败、第二次为释放测试资源中止均保留原记录；最终Pi回归由上方2026-11-24切片完成。
+
+- **2026-11-23 XDTerminal整图耗时实测（完成）**：同一原件、全新隔离任务、关闭结果缓存，使用观察模式`deepseek-flash/default@3`、32K预算及4并发，总耗时1215.612秒（20分15.6秒）；上轮2并发诊断4195.98秒，本轮减少约71%。8排82行26边、行字段及排用途一致，硬校验与HTTP回读通过；JD短接端点侧别仍有差异。41个任务39成功/2次Schema失败后重试，48次模型请求、7次模型请求错误、工具0；宿主4次目录初始化重试也已计时。后续质量/Schema反馈与目录时序分别沿XDTerminal TD-17/18。见[记录](../../histories/desktop-pi-evolution.md#xdterminal-full-20261123)，证据在XDTerminal `.xdterminal-temp/zelos-full-20261123/`。
+
+- **2026-11-23 观察节点执行约束（已部署，定点验收通过）**：用户授权直接修复Zelos。新增通用A2A `executionMode=observation`，复用Pi公开空工具配置、原生会话/重试/日志，由宿主校验与保存JSON。历史1QD medium节点421.820秒/26次请求→165.433秒/1次，13行字段一致；JD low节点290.426秒/22次→84.632秒/1次，工具均0。默认`deepseek-flash/default@3`显式输出预算32K，最终真实接续/取消及5项部署检查通过。服务镜像`zelos-app:observation-20261123`，工具镜像及三项目资源沿用。4项新模式、20项A2A、8项应用节点和独立交付通过；Pi大回归首次228/231，三项失败均已定点复验通过，通用会话摘要计量冲突沿技术债继续观察。见[交付](../../histories/desktop-pi-evolution.md#observation-node-20261123)；过程`.Zelos-temp/observation-node-20261123/`与XDTerminal同日目录。整图实测已由上方切片完成，剩余内容及节点反馈沿XDTerminal TD-17。
+
+- **2026-11-22 XDTerminal 真实全流程验收（链路完成）**：用户授权替代此前后置。部署`zelos-app:service-20261122-verified`，工具镜像独立固定为原已验证版本以保留三项目资源；XDTerminal设置`deepseek-flash / default@2 / base@5`已保存并重启回读。真实全图82行26边、硬校验与HTTP成果回读通过，1小时等待上限后同批次接续，合计4195.98秒；54个远端任务、728次内部模型请求，5个连接失败任务保留。内容仍有71YD用途及JD短接侧别差异，沿XDTerminal TD-17处理；慢节点、工具范围与推理档位映射待定点优化。卷恢复、Windows解包、重试日志、工具打包修复及最终部署/三账号/恢复/取消均已验。见[交付记录](../../histories/desktop-pi-evolution.md#xdterminal-full-20261122)，过程`.Zelos-temp/xdterminal-full-20261122/`。
+
+- 2026-11-20最新用户确认：独立后端由各项目提供业务服务与资源，在Zelos客户端执行时才加载对应服务的MCP。当前三个服务资源的 `mcp: []` 沿用；此前助手将服务端ReCAD/RePDF MCP绑定列为接入缺项的判断已被此决定替代。现行规则见[服务提供与MCP加载](../../design/xdterminal-service-deployment.md#服务提供与-mcp-加载)，继续沿CALL-01–03处理现有真实业务和页面待验事项。
+
+- 2026-11-20 接续完成 CALL-02/03 的生产适配：XDTrace 已接入远端执行、持久恢复/取消/问题答复、Linux Python及CAD接收，`trace-cad@1`已发布；14项最终回归、实际CAD回读、HTTP/Pi/问题答复及同任务恢复通过。XDTag 已接入原生产分轮/检查点及远端收尾恢复，224项回归和真实HTTP/Pi生产检查点通过；`tag-vision@1`及正式连接设置revision17已保存。现行[运行入口](../../design/service-deployment-runbook.md#三项目服务连接)与[本轮证据](../../histories/desktop-pi-evolution.md#2026-11-20-xdtrace与xdtag生产接入)已同步。
+- 当前约束与下一动作：XDTerminal真实全流程及观察节点已沿上方11月22—23日切片验收；XDTrace真实模型/完整图纸验收继续接续，正式服务保持人工暂停与原进程，后续启动加载私有连接。XDTag新增字段完整页面验收待续：生产构建通过，隔离Web启动被自动审批拒绝（blocked by policy），现有页面的地址/Token回读及正式Claude/shadow保持已验。2026-11-23跨项目状态核对确认：旧XDTrace Codex恢复API夹具已在MK01-K4补公司发布前提并复验通过，见[XDTrace最终记录](../../../../XDTrace/docs/histories/2026-11-22-mk01-architecture.md)及其`k4-recovery-api-recheck.log`。原图验收继续按各调用方实际剩余项接续。
+
+- 最新切片（2026-11-19，用户明确“继续按计划接入搜索、Skill 和本地 stdio MCP，补齐 helper 资源登记与租约”）：三类入口已复用 PSEC/Job 和现有存储生命周期；helper固定版本导入受管缓存，按真实进程代次共享、恢复并回收。最终组合17项、源码三入口1项通过，旧消费者有效证据按版本复用；RePDF在策略重建后继续渲染原文档，正常关闭stdio后再确认Job退出修复目录锁遗留。首次MCP初始化取消夹具早于真实协议事件，已保持原总时限修正等待并通过完整MCP回归。[合同](../../design/sandbox.md#搜索skillstdio-mcp-与-helper-租约)、[证据](../../histories/evidence/2026-11-19-native-tools-leases.json)。
+
+- 当前任务（2026-11-19 用户明确继续并追加 XDTag）：先在本机 Docker Desktop 部署最新工作区版本，完成 XDTerminal/XDTrace 双服务账号及新增 XDTag 账号验收，再按 XDTerminal → XDTrace → XDTag 接续 A2A 业务对接。使用独立 Compose 项目、端口及持久卷，过程文件统一在 `.Zelos-temp/service-deployment-20261119/`；现有 SDMS 与本机业务数据保持。目标与来源见[核心目标与优先级](../../design/xdterminal-service-deployment.md#核心目标与优先级)。
+- 部署切片已验收：常驻 Compose 项目 `zelos-a2a`，地址 `http://127.0.0.1:3110`，接入修复后固定镜像 `zelos-app:service-20261119-24bd6371` / `sha256:adf3710c…bc177a`。三账号隔离、Token轮换与重启、完整加密备份/恢复沿前一部署版本通过；更新实例健康、隔离Shell和调用方Skill执行已补验。[本轮记录](../../histories/desktop-pi-evolution.md#2026-11-19-独立服务部署与三账号验收)。
+- CALL-01 配置与运行环境完成：XDTerminal 固定Skill 64文件/683724字节，Linux镜像 `943f3b0ff63af753`；修复云端加载调用方运行包，HTTP→Pi→Docker实际组装/校验通过。实际连接已保存 `default` / `terminal-recognition@2` 并回读，三账号基础资源现为 `base@3`。用户已授权后续自行SDMS登录，凭据仍在受限用户目录。继续CALL-02远端执行器及CALL-03既有传输接入。
+- 本轮基线：账号/模型/资源/A2A 27项、XDTerminal客户端与成果34项、最终Linux协议/业务2项通过。用户确认当前模型余额尚未处理，并要求继续其余接入工作；真实供应商最后返回 HTTP403 `INSUFFICIENT_BALANCE`，模型调用和真实图纸验收保留待办。日志位于各项目临时目录。
+
+- 核心目标（2026-11-19 用户确认）：独立部署服务端，通过 A2A 为 XDTerminal、XDTrace 等项目提供执行服务。后续切片按服务接入、稳定执行和成果交付的价值排序；现行定位、桌面支撑关系及验收链路见[核心目标与优先级](../../design/xdterminal-service-deployment.md#核心目标与优先级)。下方各切片的已验证证据与待验事项继续沿原记录接续。
+
+- 最新切片（2026-11-19，用户“下一步”）：SBX-03 已落地 Windows MXC/PSEC PowerShell 的文件/网络策略与实际探测，继续复用外层 Job、Pi operations、固定配置、合同回执和存储恢复。原生/设备组合17项、普通Shell兼容7项及对应清理通过；源码入口补验见[正式证据](../../histories/evidence/2026-11-19-windows-native-shell.json)。本机26200.9974实测目录外/junction/只读输入、宿主环境、网络/控制管道、子进程、取消及强杀恢复。Git Bash 命中上游MSYS命名对象问题，原生请求明确返回待适配状态。[现行合同](../../design/sandbox.md#windows-原生-shell-文件与网络策略)。
+
+- 最新切片（2026-11-19继续）：SBX-01桌面/CLI合同v1已接入认证派发、执行前校验、持久回执、配置版本与重连核对；能力报告实际探测Windows Job API，服务端复用Broker v2角色/挂载适配及健康/配置投影。消费者45项、最终合同11项、服务协议2项、完整Pi设备17项和真实HTTP/独立设置页1项通过。首次设备末项夹具缺少新合同、首次界面登录导航时序均已修正复验；旧失败完整保留。[合同](../../design/sandbox.md#统一执行合同与能力报告)、[源码与证据](../../histories/evidence/2026-11-19-execution-contract.json)。
+
+- 2026-11-19 用户指定从“磁盘治理验收收尾、现有功能沿用；沙箱演进逐项核实”接续。本轮关闭设备综合回归、完成 DISK-07 本机验收与 DISK-08 本机组合，逐项核实 SBX 现有基础及剩余工作；继续使用本机小型夹具、复用有效证据并保留工作区。
+- 最新验证：累计指标、设备容量/结构化回执与只读CLI沿用11月13日实现，磁盘24项、设备完整17项、生命周期/并发35项、沙箱协议/权限29项、真实源码Electron1项均通过，四轮旧清理检查均通过。发现工作台JavaScript受父项目ESM配置影响，固定为CommonJS `.cjs`后同一副作用/回执恢复链通过。编译及`verify:pi`通过；峰值62.32MiB，受控run均回收。[分阶段证据](../../histories/evidence/2026-11-19-disk-sandbox-audit.json)、[存储合同](../../design/storage-layout.md#累计指标与执行设备容量)、[沙箱核对矩阵](../../design/sandbox.md#2026-11-19-能力核对与接续)。基线`dad5e5f`加保留工作区，安装器/容器和全量Pi沿对应变更安排。
+- 下一动作：沿SBX-03处理插件其余原生入口、ConPTY/常驻预览，沿SBX-04补完整保护对象、授权作用域/有效期及网络恢复。helper网络分发描述符随交付任务，Git Bash跟随MXC/MSYS兼容条件复测。SBX-02生产隔离在目标Linux环境验收；真实双卷、硬配额、第二主机与Pi首次溢出writer接口沿专项条件。普通设置弹窗520px裁切单列技术债。
+
+- 最新切片（2026-11-13，用户确认继续）：完成同源容量判断、卷告警/恢复差额、账号API/CLI与桌面展示，以及服务端queued任务的持久容量等待、10秒复查和32候选批次上限。真实HTTP双账号、CLI、源码Electron刷新/恢复/520px布局及小型写入→拒绝→回收→再准入闭环通过；最后24项专项及清理1项通过（31.81秒），桌面1项及清理通过（28.14秒）。原任务协调/真实Pi及管理恢复用例通过；首次既有junction夹具EBUSY已定向复验，初次失败保留。`verify:pi`发现并补齐执行镜像依赖清单，现已通过；未构建安装器/容器。基线`dad5e5f`加本轮工作区，原`.codex/`保留。[合同](../../design/storage-layout.md#容量状态恢复条件与排队准入)、[分阶段证据](../../histories/evidence/2026-11-13-storage-pressure-queue.json)。
+- 11月13日当轮待办已由顶部11月19日验收承接；服务端排队、设备准入与运行中副作用各沿对应合同。真实双卷、Linux硬配额及部署专项沿原待验清单。
+
 - 图形捕获修复已验收（2026-11-11，用户要求短测后提交push）：实现4d113e0及显示启动补充a807e3e已推送；捕获就绪重试、取消/关闭/截止、原生窗口身份与显示诊断已验证。旧实现2项失败；本机21项通过（70.92秒），真实Electron原生UnknownVizError恢复成功；[Linux图形短测12项](https://github.com/Hopesy/Zelos/actions/runs/43007340598)全过（32.15秒），[双平台打包2/2](https://github.com/Hopesy/Zelos/actions/runs/43007338704)通过。按用户短测范围完成验收；推送自动触发的[全量业务CI](https://github.com/Hopesy/Zelos/actions/runs/43007338679)在收尾时继续运行，后续接续先核对其最终状态。[正式证据](../../histories/evidence/2026-11-11-graphics-capture-recovery.json)及同一history保留首次Linux启动失败和修复过程。
 
 - CI修复已验收（2026-11-11）：实现6e745dd的[业务CI](https://github.com/Hopesy/Zelos/actions/runs/42997385101)6/6成功：桌面101、Web203、服务端1386通过/67条件跳过，Python50项通过。第3分片首次两项图形捕获失败，同一提交仅重跑该分片后334项通过；首次失败和attempt2均留证。3445516的[双平台打包](https://github.com/Hopesy/Zelos/actions/runs/42990409921)2/2成功，后续浏览器回收、夹具与文档变更沿用未受影响的打包证据。已关闭本轮CI修复项，后续开发按下方原TODO继续；原生目录回收、13份执行器夹具及固定资源字节合同均已验证。[正式证据](../../histories/evidence/2026-11-11-github-ci-repair.json)、[完整记录](../../histories/desktop-pi-evolution.md#2026-11-11-github-ci-修复)。
@@ -17,7 +56,7 @@
 - 最新验证（2026-11-11）：完整Pi首轮231项中227通过、3失败、1项打包fd/rg依赖跳过，耗时891.73秒；三处失败分别由后续Pi端到端、虚拟模型维护及参数准备定向复验关闭。实际企业IAM/Vertex/代理/取消、缓存WebSocket隔离、40MiB双向附件、空闲增长及强杀恢复均有分阶段证据；最终工作区补验17项、结算轮27项均通过。每轮128MiB/25000条目，最高采样43567864字节，受控run均回收。后续沿受影响用例验证，复用完整回归已通过部分。
 - 最新验证（2026-11-10）：最终浏览器专项10项及清理1项通过（专项21.30秒）；桌面浏览器11项通过，真实HTTP→Pi→桌面worker→Electron/Vue链路1项及清理1项通过。跨阶段累计覆盖65个不同用例；初次组合发现的扫描重命名、并发关闭控制页竞争和两项夹具问题已修正并针对复验。各run均回收，最高采样73821611字节。[分阶段范围与源码指纹](../../histories/evidence/2026-11-10-browser-profile-recovery.json)。完整Pi230通过、1依赖跳过沿[原版本证据](../../histories/evidence/2026-11-10-external-process-budgets.json)保留；本轮Pi核心保持。
 - 约束：源码、本机进程、独立小型夹具；测试过程文件/脚本统一`.Zelos-temp/`，当前受控入口使用短路径`st-*`以保留Windows原生路径回归；每轮预算128MiB/25000条目，结束及时回收。原图识别、安装器、容器与发布按对应任务安排。长期合同见[存储设计](../../design/storage-layout.md)和[参考吸收](../../design/sandbox.md#磁盘优先与参考设计吸收)。
-- 下一步：DISK-07设备/卷告警、排队与恢复条件、容量受限指标；再推进DISK-08与SBX。真实双卷、特殊NTFS组合、外部PostgreSQL/独立DATA_DIR及外部根协同移动继续按迁移TODO；Pi首次文本/图片公开接口、安装/回退GUI与Linux硬配额保持原项。
+- 接续状态由顶部2026-11-19核对承接。真实双卷、特殊NTFS组合、外部PostgreSQL/独立DATA_DIR及外部根协同移动继续按迁移TODO；Pi首次文本/图片公开接口、安装/回退GUI与Linux硬配额保持原项。
 - 既有证据：[库存与预算](../../histories/evidence/2026-11-08-storage-inventory-budget.json)、[预留](../../histories/evidence/2026-11-08-storage-reservations.json)、[资源/GC](../../histories/evidence/2026-11-08-storage-resources-gc.json)、[能力消费者](../../histories/evidence/2026-11-08-storage-capability-lifecycle.json)、[自动维护](../../histories/evidence/2026-11-08-storage-automatic-maintenance.json)。历史回归数字分别保留对应版本范围，交付归并[同一history](../../histories/desktop-pi-evolution.md)。
 - 本轮复制/回收切片清理例外：自动审批以`blocked by policy`拒绝删除`.Zelos-temp/transfer-ui/`下`jiti`、`tsx-zhouh`、`vite-cache`三处缓存；保留原目录并停止删除尝试，独立测试home及匹配进程已回收，大小沿本轮证据。
 - 整根/桌面切片清理例外：自动审批以`blocked by policy`拒绝删除`.Zelos-temp/home-ui/vite-cache`。该缓存原样保留，停止删除尝试；测试home和匹配进程已回收，清单沿本轮证据保存。
@@ -61,13 +100,13 @@
 
 | 顺序 | ID | 状态 | 交付与完成门槛 |
 | --- | --- | --- | --- |
-| 1 / P0 | DISK-01–02 | 进行中：本机库存及预算评估已验收 | 明确全部受管目录、数据类别、现有清理能力；形成可验证的预算/保留配置和迁移规则 |
-| 2 / P0 | DISK-03–06 | [ ] | 落地并发空间预留、运行中监测、资源租约、在线回收和共享缓存生命周期 |
-| 3 / P0 | DISK-07–08 | [ ] | 提供可查询的状态与紧凑回收报告，完成小体积真实进程、取消/重启及回收后的空间核验 |
-| 4 / P1 | SBX-01 | [ ] | 统一权限合同，直接复用第一阶段的预算、租约和回执 |
-| 5 / P1 | SBX-02 | [ ] | 核对服务端每类工具的执行路径、输入/输出范围、进程回收和生产隔离验收 |
-| 6 / P1 | SBX-03 | [ ] | 桌面原生进程沙箱，Windows 优先；能力探测、文件/网络与进程树真实验收 |
-| 7 / P2 | SBX-04–05 | [ ] | 分级授权、撤销/到期、网络暂停恢复，以及桌面/CLI/服务端集成验收 |
+| 1 / P0 | DISK-01–02 | 本机库存、分层预算及恢复阈值已验；平台/额外根专项保留 | 明确全部受管目录、数据类别、现有清理能力；形成可验证的预算/保留配置和迁移规则 |
+| 2 / P0 | DISK-03–06 | 主要Windows生产链路已验；公开接口及平台项见各节 | 落地并发空间预留、运行中监测、资源租约、在线回收和共享缓存生命周期 |
+| 3 / P0 | DISK-07–08 | 2026-11-19本机验收收尾完成；平台专项单列 | 提供可查询的状态与紧凑回收报告，完成小体积真实进程、取消/重启及回收后的空间核验 |
+| 4 / P1 | SBX-01 | 本机合同v1及服务能力报告已实现并验收；系统后端沿SBX-03 | 统一权限合同，直接复用第一阶段的预算、租约和回执 |
+| 5 / P1 | SBX-02 | 路径矩阵及本机Broker协议已核实；生产隔离待验 | 核对服务端每类工具的执行路径、输入/输出范围、进程回收和生产隔离验收 |
+| 6 / P1 | SBX-03 | Windows Job进程归属已验，文件/网络系统策略待实现 | 桌面原生进程沙箱，Windows 优先；能力探测、文件/网络与进程树真实验收 |
+| 7 / P2 | SBX-04–05 | 既有会话授权/网络通道及本机集成已验；作用域/有效期与新增后端集成待补 | 分级授权、撤销/到期、网络暂停恢复，以及桌面/CLI/服务端集成验收 |
 
 先完成当前主机可执行的 DISK 阶段再进入 SBX。Linux 文件系统硬配额、rootless/gVisor 与跨主机验证在对应部署环境执行，保留独立待验标记和准入条件；本机预算与回收结论注明所测保障层。文档完成仅关闭规划项，实现和真实验收分别记录。
 
@@ -198,36 +237,41 @@
 - [x] 账号状态与迁移回执子项：认证`GET /api/storage/status`返回本账号额度、持久计量/预留、任务文件引用数；文件列表引用数按账号过滤，真实HTTP双账号及未认证请求已验。CLI增加复制阶段/进度与缺失根移除回执。
 - [x] 桌面账号状态展示：通用设置显示用量、预留、额度、任务引用及快照时效，账号切换取消旧请求；真实源码Electron登录/刷新、本机存储并列、520px布局及迁移后重开通过。设备/卷告警继续下项。
 - [x] 账号回收细目：可回收/保留/待恢复统计、逐项原因和最近实际unlink回执；服务端按账号过滤资源与持久回执，桌面展开记录/刷新/窄屏已实测。
-- [ ] 扩展已有 inspect/gc/dry-run 输出：设备/卷剩余、各类占用、任务预留、活动引用、可回收量、最近回收结果及失败原因；列表按账号权限过滤。
-- [ ] 桌面与服务 API 复用同一状态，展示预警、排队原因、实际回收量及恢复条件；独立服务账号调用收到结构化状态。
-- [ ] 度量预算拒绝、回收成功/失败、候选跳过、预留泄漏修复、扫描时延、在途超限和磁盘使用峰值；指标与日志有容量上限，凭据和业务内容按既有脱敏规则处理。
-- [ ] 文件删除字节、卷可用空间和 Docker/WSL 宿主占用分别显示；空间回收结论标明测量来源、时间和误差。
+- [x] 本机容量状态切片：事务准入与只读status共用判断，API/CLI/桌面显示卷阈值、共享剩余预留、账号缺口及刷新条件；真实双账号HTTP、CLI和源码Electron已验。服务queued任务持久等待、10秒复查、32候选上限、重启/取消及原任务恢复通过；[证据](../../histories/evidence/2026-11-13-storage-pressure-queue.json)。
+- [x] inspect/gc/dry-run及设备汇总：inspect增加governance，管理员status/在线gc含压力、预留、引用、租约、累计指标和回收回执；账号API按归属过滤，设备查询为授权工作区只读查询。2026-11-19真实CLI、双账号HTTP与设备重连通过。
+- [x] 桌面与服务API复用状态，显示预警、排队原因、回收量、恢复条件与设备测量时效；预算与不确定副作用的结构化回执贯通。真实Electron刷新恢复、设备查询及520px布局通过。
+- [x] 固定14字段累计指标随原事务更新，记录预算拒绝、回收成功/失败、跳过、预留恢复、扫描时延、在途超限和采样峰值；每根一行，安全整数饱和，明细沿既有限额轮转。schema13升级、重启、回滚和只读保持已验。
+- [x] 逻辑unlink字节、statfs共享卷变化和宿主VHDX回收分别输出；前两者注明来源与时间，宿主回收量保留null并转独立维护实测。[完整证据](../../histories/evidence/2026-11-19-disk-sandbox-audit.json)。
 
 验收：CLI 与 API 对同一小型数据集给出一致统计；两个服务账号可见范围正确；回收后实际复测卷剩余，部分失败保持可见。涉及桌面状态显示时执行真实界面操作验收。
 
 ### DISK-08 小体积端到端验收与阶段交付
 
-- [ ] 固定基线版本、预算配置、原始/预期清单和测试路径；一次验收新增测试数据预算以 128 MiB 为上限，超限/文件数场景使用小阈值和故障注入。
-- [ ] 本机真实进程覆盖：创建任务 → 预留 → 写入/转换小夹具 → 发布 → 终态清理 → 空间回读；四路并发、长连接、共享缓存、取消、超时及强制重启分别核验。
-- [ ] 验证预算不足、ENOSPC/EDQUOT模拟、未知长度下载、解包超额、链接/目录替换、Windows占用、重复清理与离线设备重连；单列模拟故障与真实系统行为证据。
-- [ ] 对照原件/成果/活动会话/检查点哈希、引用、账目、临时目录和进程清单；本轮测试产物在 finally 回收，异常时保存紧凑待回收列表并接续处理。
-- [ ] 按影响选择已有 storage、plugin-cleanup、runtime-storage、capability 和 Broker 本机协议夹具；先核对测试入口是否启动容器。Pi 改造才运行 `verify:pi`/`test:pi`，安装器与容器构建沿独立任务安排。
+2026-11-19本机阶段已验收：设备完整17项、磁盘24项、释放/并发/资源35项及真实Electron1项通过，受控运行峰值62.32MiB且全部回收；原件、成果与回执重放保持。当前源码还修复了工作台JavaScript继承父项目ESM模式导致失败的问题，固定`.cjs`后实际重试只产生一次副作用。源码指纹、故障注入与真实系统行为分别保存在[本轮证据](../../histories/evidence/2026-11-19-disk-sandbox-audit.json)。后续平台项按本节最后一项独立验收。
+
+2026-11-13首个闭环切片：真实文件写入/保留原件→配额拒绝→在线GC→空间回读→再准入→成果与零预留检查通过；另复用本轮四真实上传进程、真实Pi主子协调及双布局HTTP验收。队列压力由小阈值模拟，原SQLite FULL和执行回执不确定性专项复验通过；所有受控run回收，最高采样66257876字节。真实桌面使用独立服务与源码窗口，首次夹具输入时序/任务标题假设已修正。完整跨入口组合、设备离线/重连和平台专项按下列门槛继续。[分阶段证据](../../histories/evidence/2026-11-13-storage-pressure-queue.json)。
+
+- [x] 固定`dad5e5f`加本轮源码指纹、128MiB/25000条目预算及隔离路径；小阈值与故障注入覆盖超限，记录实际峰值。
+- [x] 本机真实进程覆盖任务/预留/写入与文档转换/发布/终态回收；四进程预算竞争、共享能力、Worker退出、取消、重启、设备离线队列/重连及迟到执行均通过。此前强杀/超时专项沿对应版本有效证据。
+- [x] 本轮复验预算拒绝、磁盘写入故障注入、junction/硬链接、不可变发布和设备重连；未知长度下载、解包、Windows占用与重复清理复用既有分阶段证据，故障类型分别记录。
+- [x] 原件、不可变成果、重复回执及租约/预留断言通过；活动会话/检查点沿未受影响的原证据。各run在finally回收，本轮过程文件保留在`.Zelos-temp/disk-sbx-audit-20261119/`。
+- [x] 复用现有存储/设备/能力生命周期/权限与Broker本机夹具；通过编译及`verify:pi`。本轮Pi公开管线保持，生产隔离与安装器/容器沿对应交付任务。
 - [ ] 真实 Linux 字节/inode 硬配额、rootless/gVisor、多服务实例/第二主机恢复和 VHDX 宿主空间回收登记后续环境验收条件与证据；当前主机验收结论保留准确范围。
 
 阶段完成条件：当前主机库存与预算可查询、并发预留准确、在线清理生效、活动数据受保护、取消/重启可恢复、临时产物已回收；剩余平台专项逐项标明。验收报告、待验条件和下一动作回填本节及 history。
 
 ### SBX-01 统一执行权限合同
 
-- [ ] 复核固定 Pi 公开工具 operations、扩展/hooks、取消与回执能力，记录复用入口；宿主权限与执行后端适配保持集中。
-- [ ] 统一 owner/workspace/task/attempt/call、执行设备、只读/可写/保护路径、环境变量、网络、DISK 预算/租约引用、超时、取消与回收字段。
-- [ ] 服务端派生并校验归属，桌面核对本机授权；返回策略版本、实际后端、能力探测、执行状态与回收确认。旧请求通过显式版本适配接入。
-- [ ] 覆盖路径大小写、Unicode、链接、Windows重解析点、策略更新与运行中撤权；应用校验、准入计量和系统隔离分别声明生效能力。
+- [x] 固定Pi公开`create*ToolDefinition`和operations、工作区hooks、取消/回执复用入口已核对；本机真实Pi权限继续、拒绝、取消与策略版本通过。[能力矩阵](../../design/sandbox.md#2026-11-19-能力核对与接续)。
+- [x] 合同v1统一认证owner/device、workspace/task/run/call、原identity、授权与settingsVersion、路径/只读输入/环境/网络策略引用，以及预算/消费者租约和截止/取消/回执；task-attempt继续复用数据库fence，服务执行复用既有Broker v2角色/挂载适配。
+- [x] 服务端重建合同、执行端在状态与文件操作前校验，回执持久保存合同摘要；Windows Job实际探测、服务健康/配置报告经认证API返回。旧连接、旧回执和已协商连接的降级分别处理；回执缺失时保留待核对且同ID安全恢复。
+- [x] 最终合同11项覆盖字段篡改、hookPolicy-only配置固定与未知版本拒绝、旧回执来源和缺失确认恢复；消费者45项及真实Pi设备17项覆盖Unicode、路径/junction、配置与授权撤销、重连和原轮次拒绝。能力报告分别列出应用守卫、采样预算、原生Shell当前权限与系统后端状态。[完整证据](../../histories/evidence/2026-11-19-execution-contract.json)。
 
 依赖 DISK 阶段；入口：`execution-protocol.mjs`、`agent-permissions.ts`、`tool-permissions.ts`、`device-execution.ts`、`executor/local.ts`、`managed-execution.mjs`。验收：本机/服务执行请求合同一致，跨账号/工作区错误请求在执行前返回明确错误，兼容与取消回执通过。
 
 ### SBX-02 服务端执行路径与隔离核验
 
-- [ ] 建立 Shell、文件工具、Pi 搜索、stdio MCP、插件、文档转换、浏览器与 HTTP MCP 的执行位置矩阵，逐项标记输入、输出、网络、凭据及回收所有者。
+- [x] Shell、文件/Pi搜索、MCP/Skill/插件、文档、浏览器及HTTP MCP的执行位置与权限/回收责任已逐项核对，见[执行位置矩阵](../../design/sandbox.md#执行位置与回收责任)；本机协议测试与目标平台实际隔离分别留证。
 - [ ] 普通工作区复用与隔离子任务分别验收；共享输入只读、子任务写入范围独立、成果由宿主按现有合同发布，共享写入由租约/协调控制。
 - [ ] Broker 校验策略与资源身份，覆盖取消/断线/超时/服务重启和回收失败；模型密钥、数据库和执行控制入口保持在授权宿主侧。
 - [ ] 用本机协议夹具核对所有调用链；真实 rootless Docker/gVisor、文件系统配额和解析器隔离在部署任务中验证。HTTP MCP 服务端的数据权限由相应服务合同验证。
@@ -236,12 +280,18 @@
 
 ### SBX-03 桌面原生沙箱
 
-Windows Shell 的进程所有权与停止证明已作为 DISK-03 前置切片落地，Pi执行逻辑保持复用；完整文件/网络策略、受限令牌及各类执行入口仍按下列完成门槛推进。[现行合同](../../design/sandbox.md#windows-shell-进程归属)。
+Windows Shell、搜索、Skill、本地stdio MCP及helper资源生命周期已接入并实测；其余执行入口按下列门槛继续推进。[现行合同](../../design/sandbox.md#windows-原生-shell-文件与网络策略)。
 
-- [ ] Windows 优先评估受限令牌与 MXC 的系统条件、原生 helper 分发体积、许可证和维护成本；启动时实际探测所需文件/网络/进程能力。
-- [ ] 沿 Pi 工具 operations 接入受限启动器，统一覆盖 Bash/PowerShell、搜索、插件和本地 stdio MCP；文件工具与宿主必需操作明确执行位置。
-- [ ] 统一环境变量过滤、保护配置/授权/凭据路径，处理目录别名、链接与硬链接，核对非工作区读写、网络直连和控制通道访问。
-- [ ] 长命令、ConPTY、进程树取消、常驻预览/MCP及桌面退出使用明确所有者；MXC 前台退出清理子进程的行为单独设计和验收。
+- [x] 核对受限令牌与 MXC 的系统条件、分发体积、许可证和维护成本；选择固定MXC独立helper，真实探测PSEC/Job，启用时校验完整请求和worker就绪。
+- [x] PowerShell沿Pi operations接入原生策略，固定配置/回执与只读能力报告闭环；文件、环境、子进程、网络/控制管道、取消、后台进程及强杀恢复已验。
+- [x] helper固定版本导入受管缓存，复用预算/锁/资源登记、实际Job租约、跨协调目录恢复及现有GC；纳入发现/统计/维护路径，已验离线缓存复用、双消费者、停止失败保留与末代次回收。
+- [x] 搜索在PSEC worker复用Pi工具与Windows glob；Skill运行包/依赖只读、私有结果目录与控制日志分离；stdio MCP按策略版本复用/更换代次。真实源码三入口和RePDF原文档接续通过。
+- [ ] helper网络获取/能力包分发描述符及发布，随对应交付任务执行；当前通过宿主导入源按需缓存。
+- [ ] Bash/MSYS：本机已复现MXC #1061；保持明确状态，待上游运行条件满足后补真实命令与后代进程验收。
+- [ ] 将插件其余原生入口接入同一受限启动器，核对其自带运行包和文件工具执行位置。
+- [x] 已接入入口共用环境过滤、已有项目配置保护、只读输入、链接检查与PSEC路径/网络策略；完整宿主配置/授权/凭据保护集合沿SBX-04。
+- [x] 已接入入口保持明确Job所有者，后台Shell/MCP会话、取消、关闭与强杀恢复分别实测；正常stdio关闭先于最终Job退出证明。
+- [ ] ConPTY、常驻预览和剩余插件生命周期集成与真实桌面验收。
 - [ ] 后续接 Linux bubblewrap/seccomp 与 macOS Seatbelt，复用策略合同和能力报告；严格隔离请求在后端不可用时返回明确状态。
 
 验收：支持平台实机验证正常读写、越界拒绝、子进程继承、网络和取消/重启；状态显示与实际后端一致，暂存/进程按 DISK 合同回收。当前平台外项目保留待验条件。
@@ -265,7 +315,16 @@ Windows Shell 的进程所有权与停止证明已作为 DISK-03 前置切片落
 
 ## 独立服务接入实施顺序
 
-目标：一个独立 Zelos 服务供 XDTerminal、XDTrace 分别调用，账号、模型和资源归属清晰，过程可查询、状态可恢复，继续复用 Pi 原生能力。设计正文见 [服务接入方案](../../design/xdterminal-service-deployment.md)；本表统一管理实现与验收状态。
+### 本轮本机部署与三项目接入
+
+- [x] DEP-01：最新工作区 core 镜像构建、独立容器运行、服务健康与执行工具验收；接入修复后镜像 `adf3710c…bc177a`，生产源码指纹 `24bd6371…a2f3c2`，833818759 字节。
+- [x] DEP-02：三个专用账号已初始化，双账号原合同及第三账号隔离、模型/资源绑定、Token 轮换/撤销、真实 Pi 协议夹具文件交付、重启保留通过；实际供应商连接仍返回余额不足，真实业务验收接续 CALL-01。
+- [x] DEP-03：本机独立服务已常驻 `127.0.0.1:3110`；配置/凭据保存在用户目录 `.zelos-services/local-a2a/`，原生容器执行、PostgreSQL 及完整加密备份/恢复通过。
+- [ ] CALL-01：实际账号连接已保存；`default` / `terminal-recognition@2`，Linux Skill `943f3b0f…0410424`。源码 HTTP→Pi→云端 Skill 及部署实例调度通过，模型余额未处理（用户2026-11-19确认），真实图纸、问题/恢复和成果接收继续沿 ACC-02。
+- [ ] CALL-02：生产远端执行/恢复/取消/问题答复与CAD资源已接入，正式资源固定 `default/trace-cad@1`、初始Linux镜像 `122ad696455b52c5`；14项初始回归、实际CAD回读、真实HTTP/Pi/答复/同任务恢复/本机候选核验及隔离设置页保存刷新通过。2026-11-23核对：XDTrace MK01/MK02/MK02-R已完成最新分发与隔离HTTP/Pi/Linux验收，旧Codex恢复API夹具发布前提修复及复验通过，详见[三日核对](../../../../XDTrace/docs/histories/2026-11-23-task-range-audit.md)。正式启动加载私有配置与真实供应商模型完整图纸验收继续开放，正式人工暂停保持。
+- [ ] CALL-03：XDTag生产分轮/检查点和持久收尾恢复已实现，224项回归、真实HTTP/Pi检查点、类型及Web生产构建通过。`default/tag-vision@1`已保存正式设置revision17；账号鉴权及现有页面地址/Token回读通过，Claude/shadow保持。补新增配置字段页面验收（隔离启动自动审批拒绝），余额恢复后验证真实图像模型与业务采纳。
+
+目标：一个独立 Zelos 服务供 XDTerminal、XDTrace、XDTag 分别调用，账号、模型和资源归属清晰，过程可查询、状态可恢复，继续复用 Pi 原生能力。设计正文见 [服务接入方案](../../design/xdterminal-service-deployment.md)；本表统一管理实现与验收状态。
 
 优先级及依赖：SVC-01 → SVC-02 → SVC-03 → SVC-04 → SVC-05；随后 INT-01/INT-02 接通完整原件项目，再完成 ACC-02。OPS-01/02 在部署任务中接续。文件分析、HTTP 上传/下载、fileIds 与哈希校验为已确认基线。
 
@@ -305,6 +364,28 @@ ACC-02 收尾切片已沿Pi公开agent_before_settle落地；正常完成、初�
 | DOC-06 | [~] Zelos新连接器及动态发现已验，场景/交付迁移进行中 | 实际McpRuntime→pi-mcp完成双引擎×双传输渲染/图片；新默认连接采用协议发现，场景→Pi模型请求→HTTP调用及19项MCP专项通过。接续D0业务资源/任务合同/交付与XDTerminal优先替换 |
 | DOC-07 | [x] 候选包验收 | Windows/Linux实际tarball、各八组合44操作、12项直接引擎/CLI/HTTP、严格类型消费者、随包源码重建及Zelos/Pi客户端通过 |
 | DOC-08 | [x] npm发布与registry验收 | zelos-recad/zelos-repdf 0.1.0公开可安装；latest/next均为0.1.0，registry integrity与已测包一致，全新安装/运行/源码重建通过 |
+| DOC-09 | 方案二轮审核完成，实施待开始 | Recad单独推进；补回执/默认策略兼容，收拢数据与验收范围，完成后再考虑RePDF npm接入；详见下节 |
+
+<a id="recad-three-project-switch-20261124"></a>
+### DOC-09：三项目Recad npm接入（2026-11-24）
+
+**接续摘要：** 用户要求再次深入分析XDTag、XDTerminal、XDTrace并制定详细切换方案；随后强调项目接入改动范围与Recad自身代码变化分别判断。无需独立DWG导出的约束保持。方案已按A项目适配/B已有功能归并/C公开入口与制品/D运行层分开列项，集中维护于[独立Recad详细方案](../../../../recad/docs/design/three-project-npm-migration.md)。本节为唯一实施勾选入口，各项目原识别目标仍在各自计划推进。
+
+**第二轮审核及最新约束：** 用户明确Recad完成后才考虑RePDF npm接入。已核实Terminal owner式与Trace status式消费回执存在格式差异，纯函数探针复现400并验证归一化方向；拟在Recad入口兼容，共用客户端/RePDF保持。Trace存储默认5 GiB/2 GiB水位、600 MiB预算与2天TTL需显式配置。方案已改为原目录兼容升级、按各项目旧运行制品回退，区分缓存和jobId幂等；构建及验收沿实际入口，latest在三端正常验收后推进。见[五项审核及证据](../../../../recad/docs/design/three-project-npm-migration.md#review-20261124)。
+
+**后续存储澄清：** 用户指出其余项目也需要水位和保留能力。现行方案统一三个项目的Recad存储保护，建议5 GiB安全余量/2天临时任务保留作为可配置默认；替代前述按旧默认保持的处理。XDTag直接worker需接入公共受管执行，并与已有整项目预算衔接；业务原件/人工结果/正式成果沿原规则。此项已合入R7及S1/S3验收。
+
+**已核对：** npm0.1.0能力30；三份副本能力23/30/33，实际合同探针确认auto、singleScene、字形/字体与source-records有差异；发布runtime已有runWorker导出。启动、字体、Python、缓存、共享存储/消费回执与独立Skill闭包已核对。独立工程HEAD1920435；三个项目HEAD及当前未提交内容作为来源基线，详见方案。共享document-service-tooling目录当前缺失；本轮完整tgz下载遇传输问题，固定发布文件与合同已验，融合制品安装/出图待实施验证。原11月5日发布验收保持其版本语境。
+
+- [x] **S0 冻结与构建恢复：** 四套源码/接入已按SHA冻结；原发布tgz完整性通过，恢复共享源码及构建入口。typecheck/build/pack、包外HTTP scene/render/鉴权/哈希、DWG CLI、严格类型与source重建通过，运行文件重建差异0。94项原套件在修复临时路径后由全量92通过＋原失败文件3项补验覆盖；初始失败保留。[实施回执](../../../../XDTag/.XDTag-temp/recad-npm-implementation-20261124/report.md)。
+- [~] **S1 独立包归并：** 正按R1～R8处理已有能力、公开入口、两种消费回执及统一存储保护；保留旧字段/幂等/关闭语义并完成相关回归。当前先归并CAD能力，正式依赖与服务保持。
+- [ ] **S2 制品验收：** 包外安装、公开类型、Recad受影响CLI/REST/MCP、资产、Python及源码重建；Windows必验，远端Linux按已有实际入口验证。
+- [ ] **S3 三项目隔离适配：** Terminal→Tag→Trace，各一套完整CAD柜及实际应用/独立入口；旧记录与新写入后旧运行制品的回退演练，镜像/Agent按受影响范围。
+- [ ] **S4 发布复验：** 同一已验tarball以next发布，核对registry integrity和实际安装/出图；latest沿原指向。
+- [ ] **S5 正式逐项目切换：** 排空任务、保留恢复材料，Terminal→Tag→Trace逐项切换并经正常入口验收。
+- [ ] **S6 收拢与交付：** 三端正常验收后推进latest，收拢源码副本、workspace/脚本及资源路径，固定制品身份与恢复材料，完成后再安排RePDF npm接入。
+
+本轮为方案复核与修订，依赖、服务、业务数据和发布标签保持。下一实施动作S0；本次三项目RePDF npm接入在Recad完成后另行考虑。Recad新包保留已有公开入口兼容验收，Zelos其他业务目标沿原计划。
 
 ### 当前实现与验证
 

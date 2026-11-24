@@ -8,4 +8,4 @@ export const localPreviewTools = [
 
 // Internal reads never create durable execution receipts. Office rendering is
 // cancellable and uses the device queue; static asset reads remain concurrent.
-export const previewReads = new Set(["preview_status", "preview_fetch", "preview_snapshot", "preview_resource", "office_preview"]);
+export const previewReads = new Set(["preview_status", "preview_fetch", "preview_snapshot", "preview_resource", "office_preview", "storage_status", "execution_status"]);

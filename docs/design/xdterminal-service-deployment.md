@@ -1,8 +1,35 @@
-# Zelos 独立服务与 XDTerminal / XDTrace 接入方案
+# Zelos 独立服务与 XDTerminal / XDTrace / XDTag 接入方案
 
-更新日期：2026-11-05。本文集中维护独立服务的账号、认证、模型配置、会话记录、工具执行和业务文件接入合同；实施状态与 TODO 统一见 [平台路线](../exec-plans/active/platform-roadmap.md#独立服务接入实施顺序)。保留现有文件路径，供跨仓库引用继续使用。
+更新日期：2026-11-20（XDTrace/XDTag生产适配）。本文集中维护独立服务的账号、认证、模型配置、会话记录、工具执行和业务文件接入合同；实施状态与 TODO 统一见 [平台路线](../exec-plans/active/platform-roadmap.md#独立服务接入实施顺序)。保留现有文件路径，供跨仓库引用继续使用。
 
-源码核对范围：Zelos `cb97e58`、XDTerminal `e1fe3b5` 及各自已有工作区修改。当前文件链路针对 XDTerminal 的 `drawingExecutor=zelos` 新任务；XDTrace 的业务接入与真实任务另行核对。本文区分当前实现、用户确认的方案和后续设计，接口示例中的占位身份需替换为实际值。
+源码核对范围：四项目当前工作区，Zelos部署基线 `dad5e5f` 加工作区，镜像与文件指纹见[部署记录](../histories/desktop-pi-evolution.md#2026-11-19-独立服务部署与三账号验收)。XDTerminal已保存实际连接并通过固定Linux Skill调用；XDTrace生产执行/恢复/问题答复及CAD接收、XDTag生产分轮/检查点及远端收尾已接入，真实HTTP/Pi协议夹具通过，原图业务验收待模型余额恢复。[运行入口](service-deployment-runbook.md#三项目服务连接)维护三项目配置与当前实际状态。接口示例中的占位身份需替换为实际值。
+
+## 核心目标与优先级
+
+status: accepted
+
+来源：2026-11-19 用户明确确认：“独立服务端部署后通过 A2A 为 XDTerminal、XDTrace 等项目提供执行服务。这是我们的核心目标”。本节确立项目的核心目标及各项工作的优先级，替代此前将独立服务交付仅列为后续事项的定位。
+
+Zelos 的核心目标是独立部署服务端，通过 A2A 为 XDTerminal、XDTrace、XDTag 等项目提供通用 Agent 执行服务。后续开发围绕服务接入、稳定执行和成果交付推进；账号与权限、模型与资源绑定、主子任务调度、状态持久化、恢复、存储和沙箱治理共同支撑这条主线。
+
+2026-11-19 用户进一步指定实施顺序并追加 XDTag，随后确认部署目标为本机 Docker Desktop：先完成最新版本独立部署和 XDTerminal/XDTrace 双服务账号验收，再完成 XDTerminal A2A 对接，随后接续 XDTrace、XDTag。本轮同时初始化 `xdtag-service` 并补第三账号隔离检查。桌面端承担交互、调试与同源业务验证；下方桌面一致性要求继续用于业务配置和质量核对，当前部署顺序以本段为准。日常开发使用源码、本机进程和独立测试数据，本轮按用户授权执行容器部署验收。
+
+核心验收链路为：调用项目通过 A2A 提交真实任务和资源 → 独立服务完成执行与协调 → 状态、问题答复、取消及恢复贯通 → 调用项目接收、校验并使用成果。各调用项目分别保存真实接入与业务验收证据。
+
+## 服务提供与 MCP 加载
+
+status: accepted
+
+来源：2026-11-20用户确认：“作为独立后端的时候服务由各自项目提供，在我们的客户端执行的时候才加载对应服务的mcp”。
+
+| 执行方式 | 服务与资源提供 | Zelos加载与执行 |
+| --- | --- | --- |
+| 独立后端，通过A2A调用 | XDTerminal、XDTrace、XDTag各自提供业务服务、输入准备、Skill/Python运行包或业务提示，以及成果接收 | 按账号绑定项目提供的资源，完成通用Agent执行、状态、恢复和交付；当前三个服务资源沿用 `mcp: []` |
+| Zelos客户端执行 | 按客户端任务需要选择对应专业服务 | 加载对应服务的MCP，包括所需的ReCAD/RePDF，沿现有Pi工具发现与调用链执行 |
+
+业务规则、Skill来源和成果合同继续同源，服务加载方式随执行方式选择。独立后端验收以调用方提供能力的实际执行和成果接收为依据；客户端验收包含对应MCP加载及真实调用。
+
+本决定替代助手此前将“独立服务中的ReCAD/RePDF MCP绑定与调用验收”列为当前接入缺项的判断。当前 `terminal-recognition@2`、`trace-cad@1`、`tag-vision@1` 按已验收配置接续；模型余额、真实图纸质量及既有页面待验事项继续沿平台计划。
 
 ## 1. 已确认的方向
 
@@ -14,15 +41,16 @@ status: accepted
 
 | 调用系统 | Zelos 专用账号 | 服务凭证 | 默认模型与资源 |
 | --- | --- | --- | --- |
-| XDTerminal | `xdterminal-service` | Token A | 单独配置 |
-| XDTrace | `xdtrace-service` | Token B | 单独配置 |
+| XDTerminal | `xdterminal-service` | Token A | `default` / `terminal-recognition@2` |
+| XDTrace | `xdtrace-service` | Token B | `default` / `trace-cad@1` |
+| XDTag | `xdtag-service` | Token C | `default` / `tag-vision@1` |
 
-账号名称为部署目标，Token A/B 为逻辑标识；实际账号、凭证及模型配置在初始化阶段创建。
+三个账号已在本机独立部署初始化，Token A/B/C 为逻辑标识，秘密保存在受限用户目录。各账号基础资源为 `base@3`；上表为当前调用方专用资源。用户确认模型余额尚未处理，真实模型任务待验。XDTag生产分轮复用现有 `zelos-a2a.ts` 传输；XDTrace复用原Python/CAD业务资源，三个项目分别管理成果接收和业务质量。
 
 - 单个 Zelos 服务实例承载多个调用系统，各账号分别管理模型、资源、任务与文件。
 - XDTerminal 与 Zelos 通过 HTTP(S) 传递文件内容、任务和成果，分别维护业务存储与 Agent 数据；支持同机独立容器及跨服务器部署。
 - 当前 PDF 分析、图像/文字准备、上传、`fileIds` 引用和成果下载沿用已核对流程。大型文件按需读取、签名 URL、上传缓存恢复与两侧清理联动按实际需求另行评估。
-- A2A 的 Skill、MCP、执行环境及入口由调用方 Agent 提供；Zelos 负责绑定、权限、调度、执行状态、会话与交付记录。
+- A2A 的业务服务、Skill、执行环境及入口由调用方提供；Zelos负责绑定、权限、调度、执行状态、会话与交付记录，服务加载遵循上方[服务分工](#服务提供与-mcp-加载)。
 - 优先复用固定版本 Pi 的公开 API、原生配置、扩展、hooks 与资源加载。Zelos 补充账号归属、外部合同和宿主执行适配，内部兼容集中在 `apps/server/src/pi/`。
 - 开发与回归使用源码、本机进程、独立测试数据和本地协议夹具；容器构建、部署及外部发布在对应部署任务中安排。交付保持精简基础程序与独立插件。
 - 当前按 SVC-01 起顺序实施独立服务能力；桌面业务待办保留在 [桌面计划](../exec-plans/active/desktop-continuity.md)。
@@ -33,7 +61,7 @@ status: accepted
 
 来源：2026-11-05 用户要求优先在桌面验证，以 XDTerminal 最新源码中的 Skill、提示词、MCP 和业务合同为权威来源，随后优先替换 XDTerminal；本节替代发布后立即迁移两个业务项目的实施顺序。XDTrace 接续后续迁移。
 
-用户随后明确统一新基线：场景的 Skill、MCP、提示词、任务组织和交付合同一起对齐 XDTerminal；文档处理统一接入 `zelos-recad`、`zelos-repdf` 的新 MCP，按迁移清单移除旧 CAD/PDF MCP 注册、配置、工具指引及失去调用的重复适配和依赖。XDTerminal 业务资源中的工具说明同步更新，再由桌面消费同一固定版本。既有 prepared-assets、mcp=[] 记录保留为历史对照；新基线增加真实 ReCAD/RePDF MCP 调用验收。
+用户随后明确统一客户端新基线：场景的Skill、提示词、任务组织和交付合同对齐XDTerminal业务来源；客户端文档处理接入 `zelos-recad`、`zelos-repdf` MCP，按迁移清单移除旧CAD/PDF MCP注册、配置、工具指引及失去调用的重复适配和依赖。XDTerminal业务资源中的工具说明同步更新，再由客户端消费同一固定版本。2026-11-20进一步确认[服务分工](#服务提供与-mcp-加载)：独立后端沿调用方提供服务和准备资产的方式执行，当前 `mcp: []` 为已确认配置；客户端新基线包含真实ReCAD/RePDF MCP调用验收。
 
 职责按现有分层收拢：独立文档服务承担解析、转换、渲染和文档证据；业务 Skill 保留识别规则、裁图坐标映射、结果合并、拓扑校验和 Excel 交付。HTTP/stdio 使用同一工具合同，连接地址、凭据与文件授权按各自宿主配置。新旧入口切换及清理完成后，保存包版本、Skill 校验值、提示词、工具 schema、模型参数、原件摘要、任务/交付合同和运行环境指纹，作为后续遗留修复的统一测试基线。
 
@@ -89,6 +117,7 @@ pnpm --filter @zelos/server run build
 $env:DATA_DIR = 'D:\ZelosService\data'
 pnpm service:accounts ensure xdterminal-service --out 'D:\ZelosSecrets\xdterminal-initial.json'
 pnpm service:accounts ensure xdtrace-service --out 'D:\ZelosSecrets\xdtrace-initial.json'
+pnpm service:accounts ensure xdtag-service --out 'D:\ZelosSecrets\xdtag-initial.json'
 pnpm service:accounts list
 pnpm service:accounts list xdterminal-service
 ```
@@ -150,8 +179,11 @@ SVC-02 当前实现为 A2A 任务保存加密的连接参数、模型选项及�
 | `GET /api/model-profiles` | 查看账号内配置名、当前版本、模型、协议、思考配置、子任务默认和默认标记；凭据保持加密存储 |
 | `PATCH /api/model-profiles/default`，`{name:"fast"}` | 后续新任务默认使用指定命名配置 |
 | 同接口 `{name:null}` | 后续新任务回到账号文件/API 的实时默认配置 |
+| `POST /api/a2a/model-configurations/pin`，`{profile:"fast"}` | A2A Token 认证后，在当前账号内发布固定版本；返回不可变名称、revision、effectiveDigest 和安全模型摘要；省略 profile 选择已有命名默认配置 |
 
 业务请求在 `zelos.task.v1` 中传 `modelProfile:"fast"`。`model/thinkingLevel` 可覆盖所选配置的默认模型及思考档位；显式无效配置、停用模型均返回错误。任务结果的 `metadata.modelConfiguration` 返回配置名称/版本、快照身份及实际 model/provider/thinkingLevel。相同 messageId 的幂等回执继续关联原任务。
+
+需要整批冻结配置的调用方先 pin，再提交返回的 modelProfile 和 `modelConfiguration:{revision,digest}`。服务在执行前核对版本，回执保留相同身份；固定 profile 的内容保持不可变，新配置发布新版本。XDTerminal 的用途映射引用这些原生 profile，模型、输出和推理参数继续由 Zelos 原生配置管理。账号供应商认证使用原凭据仓储；自定义原生 profile 在协议、地址保持时更新密钥/认证请求头，固定任务读取新凭据并保持原模型参数。切换到其他地址的 profile 保留原任务已有的加密凭据。
 
 每次保存命名配置递增版本；编辑工作配置文件或 `/api/models` 后，再次保存指定命名配置以发布新版本。该显式步骤让文件导入与 API 编辑共用同一解析和校验入口。新任务选最新已保存版本，旧任务/子任务保留绑定的加密快照；备份同时保存配置与绑定。子模型优先级沿用派发参数 → Agent 定义 → 已绑定子任务默认 → 父任务，`inherit` 继承父任务选择。会话历史、导出与分享使用对应任务凭据进行脱敏。
 
@@ -236,6 +268,12 @@ XDTerminal 的 `zelos-client.mjs` 使用同 Origin 认证查询；worker 将活�
 | 主子任务协调、状态与交付核验 | Zelos 宿主服务及其已配置核验执行链 |
 
 Skill 提供操作指令、约束和脚本资源；Agent 通过已注册工具执行动作。模型会话、原生历史、压缩、重试及工具管线继续复用 Pi。
+
+### 调用方观察节点
+
+A2A `zelos.task.v1`支持`executionMode: observation`，用于宿主已准备好输入证据、需要结构化模型观察的节点。调用方提供提示词、显式图片`fileIds`、文字`input`、`resultSchema`及`resultFile`；资源引用选择独立环境。模型会话、原生历史、重试、取消和过程事件继续复用Pi及已有Zelos宿主适配。
+
+此模式使用Pi公开`noTools: all`和空`tools`配置，独立观察提示取代通用编码任务提示，直接发送图片；会话按空工具、空插件/Skill/MCP/工作空间规则运行。模型直接返回JSON，宿主复用既有Schema校验和FilesService保存、核验并登记成果；按任务、文件名和内容摘要复用已保存版本。无效响应保留原生会话证据并返回失败，由调用方决定修订或重试。需要进一步取证时，模型通过调用方Schema声明的字段返回请求，调用方执行算法并提交后续节点。`single/project`继续使用各自通用任务与项目交付合同。
 
 ### XDTerminal / XDTrace 的 PDF、DWG 能力归属
 

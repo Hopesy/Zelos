@@ -34,7 +34,7 @@ test('model profiles bind service tasks and children to versions, reuse Pi trans
     for(const name of ['terminal','trace']){
       const response=await api('POST','/auth/register',{email:name+'@profiles.test',name,password:'Test-profile-password-2026'});
       const cookie=response.cookies.map(c=>c.name+'='+c.value).join('; '),owner=response.json().id,token=await app.get(A2AAuth).create(owner,name);
-      users.push({cookie,owner,context:{tenant:'',state:new Map([['principal',{id:token.id,owner_id:owner,permission_mode:'full'}]])}});
+      users.push({cookie,owner,token:token.token,context:{tenant:'',state:new Map([['principal',{id:token.id,owner_id:owner,permission_mode:'full'}]])}});
     }
     const [a,b]=users;
     const save=async(user,path,model,key,children=false)=>{
@@ -75,6 +75,26 @@ test('model profiles bind service tasks and children to versions, reuse Pi trans
     assert.equal((await selected(a,first.id)).model,'fast-model','queued task retains submitted configuration');
     assert.equal((await selected(a,first.id)).apiKey,'terminal-fast-secret');
     const latest=await submit(a);assert.equal((await selected(a,latest.id)).model,'updated-model');
+    const pinned=await models.profiles.pin(a.owner,'fast');
+    const published=await http.inject({method:'POST',url:'/api/a2a/model-configurations/pin',payload:{profile:'fast'},headers:{authorization:'Bearer '+a.token}});
+    assert.equal(published.statusCode,201,published.body);assert.deepEqual(published.json(),pinned);
+    const unauthorized=await http.inject({method:'POST',url:'/api/a2a/model-configurations/pin',payload:{profile:'fast'}});
+    assert.equal(unauthorized.statusCode,401);
+    assert.equal(pinned.sourceRevision,2);assert.equal(pinned.pinned,true);
+    assert.deepEqual(await models.profiles.pin(a.owner,'fast'),pinned);
+    await assert.rejects(capture(a,pinned.name,1),/固定/);
+    const bound=await submit(a,{modelProfile:pinned.name,modelConfiguration:{revision:1,digest:pinned.effectiveDigest}});
+    assert.equal((await selected(a,bound.id)).model,'updated-model');
+    await save(a,'updated','updated-model','rotated-native-secret');await capture(a,'fast',2);
+    const rotated=await selected(a,bound.id);
+    assert.equal(rotated.model,'updated-model');assert.equal(rotated.apiKey,'rotated-native-secret');
+    assert.equal(rotated.binding.metadata.effectiveDigest,pinned.effectiveDigest);
+    assert.equal((await selected(a,first.id)).apiKey,'terminal-fast-secret');
+    const rotatedRuntime=await createModelRuntime(rotated,join(root,'rotated-profile'),512);
+    await rotatedRuntime.complete(rotatedRuntime.getModel('zelos',rotated.model),{messages:[{role:'user',content:'rotated credential fixture',timestamp:Date.now()}]});
+    assert.deepEqual(requests.at(-1),{path:'/updated/v1/chat/completions',key:'Bearer rotated-native-secret',model:'updated-model'});
+    await assert.rejects(submit(a,{modelProfile:pinned.name,modelConfiguration:{revision:2,digest:pinned.effectiveDigest}}),/版本/);
+    await assert.rejects(models.profiles.pin(b.owner,'quality'));
     const meta=(await a2a.getTask(GetTaskRequest.fromJSON({id:first.id,historyLength:0}),a.context)).metadata.modelConfiguration;
     assert.equal(meta.profileName,'fast');assert.equal(meta.profileRevision,1);assert.equal(meta.model,'fast-model');
     assert.doesNotMatch(JSON.stringify(meta),/secret|apiKey/);
@@ -107,13 +127,14 @@ test('model profiles bind service tasks and children to versions, reuse Pi trans
     await assert.rejects(submit(a,{modelProfile:'from-file',model:'disabled'}),/所选模型已停用/);
     await app.close();app=null;await start();
     assert.equal((await selected(a,first.id)).apiKey,'terminal-fast-secret');
-    assert.equal((await models.profiles.list(a.owner)).find(p=>p.name==='fast').revision,2);
+    assert.equal((await models.profiles.list(a.owner)).find(p=>p.name==='fast').revision,3);
     await app.close();app=null;
     const {createBackup,restoreBackup}=await import('../dist/backup.js');
     const archive=await createBackup(data,'','Profile-backup-passphrase-2026'),restored=join(root,'restored');process.env.DATA_DIR=restored;
     await restoreBackup(archive,'Profile-backup-passphrase-2026',restored,'');await start();
     assert.equal((await selected(a,first.id)).apiKey,'terminal-fast-secret');
-    assert.equal((await models.profiles.list(a.owner)).length,3);
+    assert.equal((await models.profiles.list(a.owner)).filter(row=>!row.metadata.pinned).length,3);
+    assert.equal((await selected(a,bound.id)).binding.metadata.effectiveDigest,pinned.effectiveDigest);
     assert.equal((await selected(a,children.find(child=>child.title==='Default').id)).model,'child');
   }finally{
     await app?.close();await new Promise(ok=>remote.close(ok));

@@ -19,7 +19,7 @@ export function checkAttachmentTarget(file: any, workspaceId: string | null | un
 /** Initial and queued messages use the same routing and bounded image decoder.
  * Only explicitly selected images are sent; other workspace files remain paths. */
 export function attachmentPreparer(files: FilesService, devices: DeviceExecution, task: any,
-  root: string, desktop: boolean, vision: boolean|(()=>boolean), signal: AbortSignal, settings?:()=>{autoResize?:boolean;blockImages?:boolean}|undefined) {
+  root: string, desktop: boolean, vision: boolean|(()=>boolean), signal: AbortSignal, settings?:()=>{autoResize?:boolean;blockImages?:boolean}|undefined, observation=false) {
   return async (ids: string[], visualIds = ids, materialize = true): Promise<PreparedInput> => {
     const paths: string[] = [], names: string[] = [], images: PreparedInput['images'] = [];
     for (const id of new Set(ids)) {
@@ -54,7 +54,9 @@ export function attachmentPreparer(files: FilesService, devices: DeviceExecution
       }
     }
     signal.throwIfAborted();
-    return { images, text: (paths.length ? (executionOnly()
+    return { images, text: (paths.length ? (observation
+      ? '\n\n观察附件索引：直接查看本次附带图片；补充取证通过结果合同声明的字段提出。\n'
+      : executionOnly()
       ? '\n\n调用方附件：已附带的视觉图片可直接查看；需要局部放大、重新读取或读取其他文本时使用 read。专业格式按项目 Skill 使用已有脚本或 MCP。path 是文件工具引用，命令使用 absolutePath（如有）；fileId 是完整附件标识：\n'
       : desktop
       ? '\n\n本机附加文件：文本/图片用 read，PDF/Office 用 read_file，扫描件用 ocr_file。path 是文件工具引用，命令和外部程序使用 absolutePath（如有）；fileId 是完整附件标识：\n'

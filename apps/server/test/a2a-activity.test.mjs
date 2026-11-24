@@ -17,6 +17,9 @@ test('activity projection bounds summaries, removes credentials and media, and r
   const compact=event('agent_compaction',{tokensBefore:8000,estimatedTokensAfter:1200,summary:'private-context',success:true,durationMs:20});
   assert.equal(compact.compaction.tokensBefore,8000);assert.equal(compact.compaction.estimatedTokensAfter,1200);assert.doesNotMatch(JSON.stringify(compact),/private-context/);
   assert.equal(event('state',{status:'completed',error:null}).error,undefined,'successful state retains its success styling');
+  const retry=event('agent_retry',{attempt:2,maxAttempts:2,delayMs:2000,error:'Connection error. api_key=model-private',messageId:'retry-message'});
+  assert.deepEqual(retry.retry,{attempt:2,maxAttempts:2,delayMs:2000,messageId:'retry-message'});
+  assert.match(retry.error.text,/Connection error/);assert.doesNotMatch(JSON.stringify(retry),/model-private/);
 });
 
 test('authenticated persistent A2A activity feed',async t=>{
@@ -66,6 +69,12 @@ test('authenticated persistent A2A activity feed',async t=>{
       assert.equal(third.data.items[0].request.usage.cacheRead,7);assert.equal(third.data.items[1].compaction.estimatedTokensAfter,900);assert.equal(third.data.hasMore,false);
       assert.deepEqual([...first.data.items,...second.data.items,...third.data.items].map(x=>x.eventId),eventIds);
       assert.doesNotMatch(JSON.stringify([first,second,third]),/private-value|model-private|private-token|private-result|private-reasoning/);next=third.data.nextCursor;
+    });
+    await t.test('model retry reason and delay enter the authenticated feed',async()=>{
+      const row=await tasks.event(id,'agent_retry',{attempt:1,maxAttempts:2,delayMs:1000,error:'terminated model-private'});
+      const page=await feed(a,'?after='+next);assert.deepEqual(page.data.items.map(item=>item.eventId),[String(row.id)]);
+      assert.equal(page.data.items[0].retry.delayMs,1000);assert.match(page.data.items[0].error.text,/terminated/);
+      assert.doesNotMatch(JSON.stringify(page),/model-private/);next=page.data.nextCursor;
     });
     await t.test('late lower event IDs and concurrent observers have stable persisted positions',async()=>{
       // Reserve a lower event ID, expose a newer committed event, then materialise

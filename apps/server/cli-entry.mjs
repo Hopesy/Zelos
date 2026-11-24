@@ -13,7 +13,7 @@ const service = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 // Storage commands resolve their explicit home themselves. In particular, inspection must
 // leave even an absent home untouched and must not initialize unrelated model credentials.
-if (process.argv[2] !== 'storage') {
+if (!['storage','--version'].includes(process.argv[2])) {
   const home = require('./runtime-home.cjs').initializeHome();
   require('./model-configuration.cjs').initialize(home.home);
 }

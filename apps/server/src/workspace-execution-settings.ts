@@ -29,6 +29,7 @@ export const executionSettingsSchema = z.object({
   env:envSchema.default({}),permissions:permissionsSchema.default({}),
   hooks:z.array(z.discriminatedUnion('type',[commandSchema.extend(location),httpSchema.extend(location),promptSchema.extend(location),agentSchema.extend(location)])).max(256).default([]),
   hookPolicy:hookPolicySchema.optional(),
+  shellSandbox:z.literal('windows-mxc').optional(),
   invalid:z.boolean().default(false),
 });
 export type ExecutionSettings = z.infer<typeof executionSettingsSchema>;
@@ -44,7 +45,8 @@ export function processEnvironment(base:NodeJS.ProcessEnv,overlay:Record<string,
 export const emptyExecutionSettings = ():ExecutionSettings=>({env:{},permissions:{},hooks:[],invalid:false});
 export const executionSettingsVersion = (value:ExecutionSettings)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const executionContext = new AsyncLocalStorage<{settings:ExecutionSettings;version:string;authorized?:boolean}>();
-export const hasExecutionSettings=(settings:ExecutionSettings)=>!!(Object.keys(settings.env).length||settings.hooks.length||settings.hookPolicy||Object.values(settings.permissions).some(item=>item?.length));
+export const hasExecutionSettings=(settings:ExecutionSettings)=>!!(settings.invalid||Object.keys(settings.env).length||settings.hooks.length||settings.hookPolicy||settings.shellSandbox||Object.values(settings.permissions).some(item=>item?.length));
+export const nativeSandboxTool=(tool:string,args:any)=>['bash','powershell','grep','find','run_skill'].includes(tool)||tool==='verify_project_delivery'&&!args?.callerContract||['mcp_request','mcp_catalog'].includes(tool)&&args?.connection?.transport==='stdio';
 export function activeSettingsVersion(){
   const value=executionContext.getStore();
   return value&&hasExecutionSettings(value.settings)?value.version:undefined;
@@ -62,7 +64,7 @@ export function mergeExecutionSettings(base:ExecutionSettings, next:ExecutionSet
     if(process.platform==='win32')for(const previous of Object.keys(env))if(previous.toLowerCase()===key.toLowerCase())delete env[previous];
     env[key]=value;
   }
-  return executionSettingsSchema.parse({env,permissions,hooks,...(base.hookPolicy||next.hookPolicy?{hookPolicy:{...base.hookPolicy,...next.hookPolicy}}:{}),invalid:base.invalid||next.invalid});
+  return executionSettingsSchema.parse({env,permissions,hooks,...(base.hookPolicy||next.hookPolicy?{hookPolicy:{...base.hookPolicy,...next.hookPolicy}}:{}),...((base.shellSandbox||next.shellSandbox)?{shellSandbox:base.shellSandbox||next.shellSandbox}:{}),invalid:base.invalid||next.invalid});
 }
 
 const aliases:Record<string,string>={bash:'Bash',workspace_exec:'Bash',powershell:'PowerShell',read:'Read',read_file:'Read',write:'Write',write_file:'Write',edit:'Edit',grep:'Grep',find:'Glob',ls:'LS',fetch_content:'WebFetch',web_search:'WebSearch',spawn_agents:'Agent',delegate_tasks:'Agent'};

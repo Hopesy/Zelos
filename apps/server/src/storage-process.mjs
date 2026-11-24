@@ -6,6 +6,8 @@ import { createExecutionStorage, listExecutionStorage } from './storage-executio
 import { reserveOwnedDirectoriesWrite } from './storage-owned-write.mjs';
 import { newProcessOwnerName, processOwnerContext, recoverOwnedProcess, startOwnedProcess } from './native-process-owner.mjs';
 import {processResourceUse,releaseProcessResources} from './storage-process-resources.mjs';
+import {startSandboxedProcess} from './windows-sandbox.mjs';
+import {capabilityCache} from './storage-paths.mjs';
 
 const normalized=path=>process.platform==='win32'?resolve(path).toLowerCase():resolve(path);
 const inside=(root,path)=>{const part=relative(root,path);return !isAbsolute(part)&&part!=='..'&&!part.startsWith('..\\')&&!part.startsWith('../');};
@@ -100,7 +102,8 @@ export class ProcessStorage {
         if(launchAttempted)throw Error('外部进程代次已经启动');launchAttempted=true;
         const combined=options.signal?AbortSignal.any([options.signal,signal]):signal;
         for(const guard of guards)guard.start(()=>stop());
-        owner=await startOwnedProcess({...options,name,env:{...(options.env||env),TEMP:temporary,TMP:temporary,TMPDIR:temporary},signal:combined});
+        const {filesystem,...launch}=options;
+        owner=await (filesystem?startSandboxedProcess:startOwnedProcess)({...launch,...(filesystem?{filesystem,cache:capabilityCache(this.stateDir),resources}:{}),name,env:{...(options.env||env),TEMP:temporary,TMP:temporary,TMPDIR:temporary},signal:combined});
         return owner;
       },
       finish:(remove=stop,outcome='completed')=>{

@@ -65,6 +65,8 @@ export type ExecutionState = {
   request?: string;
   responseStopReason?: string;
   responseIncomplete?: boolean;
+  observationFailure?: {code:'invalid_observation';message:string};
+  observationOptions?: {maxOutputTokens:number;thinkingLevel:string};
   contextRecoveryFailed?: boolean;
   termination?: { kind: 'tool'; name: string; callId: string };
   inputHandled?: boolean;

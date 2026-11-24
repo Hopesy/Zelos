@@ -90,7 +90,7 @@ test('schema seven upgrades preserve active reservations and initialize observat
   const before=ledger.db.prepare('SELECT * FROM operations').all().map(row=>({...row}));
   const upgraded=await openStorageLedger(directory);
   try{
-    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,13);
+    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,14);
     assert.deepEqual(upgraded.db.prepare('SELECT * FROM operations').all().map(({observed_bytes,observed_files,...row})=>row),before);
     assert.equal(upgraded.owned(item.token).observed_bytes,0);assert.equal(upgraded.status(rootId).reservedBytes,400);
   }finally{upgraded.close();}
@@ -135,7 +135,7 @@ test('schema nine upgrades preserve unknown historical paths and live reservatio
   ledger.db.exec('DROP TABLE scope_paths; ALTER TABLE usage DROP COLUMN paths_complete; PRAGMA user_version=9');
   const upgraded=await openStorageLedger(directory);
   try{
-    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,13);
+    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,14);
     assert.equal(upgraded.owned(item.token).status,'held');
     await upgraded.measure(rootId,[{scope,relativePath:'device-a',exclusive:true}],{allowActive:true});
     const usage=upgraded.usage(upgraded.root(rootId),scope).account;
@@ -190,7 +190,7 @@ test('schema eight upgrades preserve observations and add generation ownership w
   await writeFile(join(root,'data'),Buffer.alloc(100));ledger.observe(item.token,{actualBytes:100,actualFiles:1});await ledger.measure(rootId,undefined,{allowActive:true});
   ledger.db.exec('ALTER TABLE operations DROP COLUMN external_context; PRAGMA user_version=8');
   const upgraded=await openStorageLedger(directory);
-  try{assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,13);assert.equal(upgraded.owned(item.token).external_context,null);assert.equal(upgraded.status(rootId).observedBytes,100);assert.equal(upgraded.usage(upgraded.root(rootId),{}).instance.bytes,100);assert.equal(upgraded.status(rootId).reservedBytes,500);}finally{upgraded.close();}
+  try{assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version,14);assert.equal(upgraded.owned(item.token).external_context,null);assert.equal(upgraded.status(rootId).observedBytes,100);assert.equal(upgraded.usage(upgraded.root(rootId),{}).instance.bytes,100);assert.equal(upgraded.status(rootId).reservedBytes,500);}finally{upgraded.close();}
 });
 
 test('reservations are idempotent, extended atomically and settled once with actual usage retained', async t => {

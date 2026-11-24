@@ -22,8 +22,9 @@ function createWindowAppearance(getWindow, nativeTheme) {
       win.setBackgroundColor(theme === 'dark' ? '#141414' : '#ffffff');
       paint();
     },
-    setModalOpen(value) {
-      if (typeof value !== 'boolean') throw Error('无效的弹窗状态');
+    setModalOpen(open, scope = 'window') {
+      if (typeof open !== 'boolean' || !['window', 'content'].includes(scope)) throw Error('无效的弹窗状态');
+      const value = open && scope === 'window';
       const win = getWindow();
       if (!win || win.isDestroyed() || blocked === value) return;
       if (value) capabilities = { closable: win.isClosable(), minimizable: win.isMinimizable(), maximizable: win.isMaximizable() };

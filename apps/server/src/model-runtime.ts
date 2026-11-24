@@ -4,7 +4,7 @@ import { mkdir } from "./guarded-fs.mjs";
 import { resolve } from "node:path";
 import type { ModelConfig } from "./models.js";
 import { literalModelHeaders } from "./model-headers.js";
-import { nativeModel, resolveModelCapabilities } from './model-capabilities.js';
+import { nativeModel, nativeReasoningMetadata, resolveModelCapabilities } from './model-capabilities.js';
 import { isolateModelAuth } from './model-accounts.js';
 import { accountProviderBoundary } from './model-provider-boundary.js';
 import { modelCatalogStore, memoryModelCatalogStore } from './model-catalog-store.js';
@@ -77,13 +77,14 @@ export async function createModelRuntime(
     headers: literalModelHeaders(config.headers),
     models: await Promise.all([...new Set([config.model,...(config.modelIds||[])])].map(async id=>{
       const selected=await resolveModelCapabilities({...config,model:id}),native=await nativeModel(selected);
+      // DeepSeek's Anthropic endpoint ignores budget_tokens and reads effort
+      // from output_config. Pi exposes this through its adaptive compatibility
+      // option; keep request construction inside the SDK.
       return {
         id,
         name: id,
         reasoning: selected.options?.reasoning || false,
-        ...(native ? (native.thinkingLevelMap ? { thinkingLevelMap: native.thinkingLevelMap } : {})
-          : { thinkingLevelMap: { xhigh: 'xhigh', max: 'max' } }),
-        ...(native?.compat ? { compat: native.compat } : {}),
+        ...await nativeReasoningMetadata(selected,native),
         ...(native?.inputLimits ? {inputLimits:native.inputLimits} : {}),
         samplingParams: { ...native?.samplingParams, ...config.options?.samplingParams },
         samplingParamsByThinkingLevel: mergeSamplingLevels(native?.samplingParamsByThinkingLevel, config.options?.samplingParamsByThinkingLevel),

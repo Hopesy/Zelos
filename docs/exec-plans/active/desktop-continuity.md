@@ -2,6 +2,26 @@
 
 ## 接续摘要
 
+- 2026-11-20 导航切片已完成：按用户追加要求，将原标题栏侧栏按钮统一移到搜索右侧；浏览器隐藏桌面菜单，桌面保留其余菜单与窗口操作。最终构建、浏览器宽窄屏/快捷键/登录隔离和真实 Electron 回归通过；[导航合同](../../design/interface.md#浏览器与桌面导航)、[验收记录](../../histories/desktop-pi-evolution.md#2026-11-20-侧栏按钮统一迁移与浏览器菜单)。本机浏览器预览已刷新，后续沿用户指定任务接续。
+
+- 2026-11-20用户确认[服务分工](../../design/xdterminal-service-deployment.md#服务提供与-mcp-加载)：独立后端由各项目提供业务服务与资源，Zelos客户端执行时才加载对应服务的MCP。本计划沿客户端场景验收专业MCP，跨项目独立服务接入沿平台CALL-01–03及当前资源配置。
+
+- 2026-11-20 输入框按钮已按用户两张参考图完成：暂停为深灰圆底红色方块，发送为蓝底白色右箭头，共用 34px 按钮并移除会话页重复覆盖。前端构建、3项状态回归及隔离浏览器浅深色/发送/暂停操作通过；合同见[输入框与设置](../../design/interface.md#4-输入框与设置)，版本与证据见[验收记录](../../histories/desktop-pi-evolution.md#2026-11-20-输入框暂停与发送按钮)。本切片已完成，后续沿用户指定任务接续。
+
+- 2026-11-19继续：搜索、Skill、本地stdio MCP及helper资源登记/租约已接入原生策略，最终组合17项与源码三入口1项通过，RePDF策略刷新后保持文档接续。后续统一沿[平台摘要](platform-roadmap.md#接续摘要)、[证据](../../histories/evidence/2026-11-19-native-tools-leases.json)处理其余插件、ConPTY和SBX-04。
+
+- 当前用户安排（2026-11-19）：先完成本机 Docker Desktop 最新独立部署和服务账号验收，随后按 XDTerminal → XDTrace → XDTag 推进 A2A 对接。部署及跨项目唯一 TODO 沿[平台本轮计划](platform-roadmap.md#本轮本机部署与三项目接入)，本计划继续承接同源桌面验证和原图质量依据。
+
+- 核心目标（2026-11-19 用户确认）：独立部署服务端，通过 A2A 为 XDTerminal、XDTrace 等项目提供执行服务。本计划承接桌面交互、调试和同源业务验证，支撑[平台服务主线](platform-roadmap.md#接续摘要)；定位与验收依据见[核心目标与优先级](../../design/xdterminal-service-deployment.md#核心目标与优先级)。
+
+- 2026-11-19 沙箱接续：Windows MXC/PSEC PowerShell 的文件/网络策略、实际探测和Job恢复已在源码落地；原生/设备17项及普通Shell7项通过，Bash/MSYS兼容、其他原生入口与helper资源交付沿[平台摘要](platform-roadmap.md#接续摘要)和[证据](../../histories/evidence/2026-11-19-windows-native-shell.json)。
+
+- 2026-11-19 本机磁盘验收与沙箱能力核对已完成本轮收尾：修复工作台JavaScript模块模式，设备17项、磁盘24项、生命周期35项、沙箱协议/权限29项和真实Electron容量/设备界面通过；后续统一沿[平台计划](platform-roadmap.md#接续摘要)与[验收证据](../../histories/evidence/2026-11-19-disk-sandbox-audit.json)。本轮沿用现有功能及工作区，原图识别和桌面登录后执行器自动上线验证继续按各自任务接续。
+
+- 2026-11-18 退出确认已按[界面合同](../../design/interface.md#桌面退出确认)复用项目弹窗与按钮；真实桌面空闲退出、任务保护、托盘、浅色和深色已验，见[验收记录](../../histories/desktop-pi-evolution.md#2026-11-18-桌面退出确认)。
+
+- 2026-11-18 登录弹窗已按[界面合同](../../design/interface.md#桌面登录弹窗)完成，原生窗口操作与草稿恢复见[验收记录](../../histories/desktop-pi-evolution.md#2026-11-18-登录弹窗与窗口操作)。
+
 - 最新图形捕获基线（2026-11-11）：a807e3e已推送，本机21项、Linux独立图形短测12项与双平台打包2/2通过；取消、截止、原生整窗及子视图均已验。推送后的完整业务CI在收尾时继续执行；先前6e745dd完整业务6/6通过范围保留。接续见[平台摘要](platform-roadmap.md#接续摘要)及[本轮证据](../../histories/evidence/2026-11-11-graphics-capture-recovery.json)。
 
 - 最新切片（2026-11-11复制/回收）：整根与外部协调账本校验复制、共享账本下整根迁移、Windows ACL/备用流及账号回收细目已验；真实源码Electron展开回收记录、刷新和520px布局通过。最终迁移10项及清理1项（26.91秒），协调/回收/CLI补验4项及清理1项（8.10秒），消费者33项及清理1项（47.36秒）；单C盘显式`--copy`，真实双卷沿待验。[证据](../../histories/evidence/2026-11-11-home-copy-coordinator-recovery.json)、[合同](../../design/storage-layout.md#整个-agenthome-迁移与桌面状态)，接续[平台TODO](platform-roadmap.md#接续摘要)。

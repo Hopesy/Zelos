@@ -2,7 +2,7 @@
 
 默认构建统一的 `zelos-app`（core），包含 Web、API/A2A、完整 Agent 引擎和通用文件、命令、MCP 执行程序。服务容器和工具容器共用同一镜像，各自使用独立入口、权限和挂载。CAD、PDF、Python、Office、OCR 和浏览器由独立插件或调用方配置的服务提供，按需准备各自资源。详见 [容器镜像与工具环境](../docs/design/container-profiles.md)。
 
-XDTerminal 使用同一 Zelos 服务的 A2A 接口。本机叠加 `compose.local.yml`，默认监听回环端口 3110。
+XDTerminal、XDTrace、XDTag 分别使用专用账号和 Token 访问同一 Zelos 服务的 A2A 接口，模型和资源按账号配置。本机叠加 `compose.local.yml`，默认监听回环端口 3110。2026-11-19 用户确认的部署与接入进度见[本轮计划](../docs/exec-plans/active/platform-roadmap.md#本轮本机部署与三项目接入)。
 
 ## 独立文档 MCP
 

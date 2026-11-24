@@ -142,9 +142,10 @@ try {
   assert.match(await fetch(base).then((r) => r.text()), /Zelos/);
   const workspaceEvidence=await docker(['exec',application,'node','--input-type=module','-e',`
     import {WorkspacesService} from './dist/workspaces.js'; import {Config} from './dist/config.js'; import {SandboxService} from './dist/sandbox.js';
+    import {taskWorkspaceRoot} from './dist/workspace-catalog.js';
     import {randomUUID} from 'node:crypto'; import {readFile} from 'node:fs/promises';
     const config=new Config(), task={id:randomUUID(),owner_id:randomUUID()}, workspaces=new WorkspacesService(config,new SandboxService());
-    try {const first=await workspaces.run(task,{kind:'code',language:'shell',code:'echo named-volume-evidence > marker.txt'});if(first.result.exitCode!==0)throw Error('workspace command failed');await workspaces.stopTask(task);const second=await workspaces.run(task,{kind:'code',language:'shell',code:'cat marker.txt'});if(!second.result.stdout.includes('named-volume-evidence'))throw Error('workspace did not persist');const file=await readFile(config.dataDir+'/workspaces/'+task.owner_id+'/'+task.id+'/marker.txt','utf8');if(!file.includes('named-volume-evidence'))throw Error('incorrect scoped volume mount');console.log('scoped-volume-workspace-passed');}finally{await workspaces.onApplicationShutdown();}
+    try {const first=await workspaces.run(task,{kind:'code',language:'shell',code:'echo named-volume-evidence > marker.txt'});if(first.result.exitCode!==0)throw Error('workspace command failed');await workspaces.stopTask(task);const second=await workspaces.run(task,{kind:'code',language:'shell',code:'cat marker.txt'});if(!second.result.stdout.includes('named-volume-evidence'))throw Error('workspace did not persist');const file=await readFile(taskWorkspaceRoot(config.dataDir,task)+'/marker.txt','utf8');if(!file.includes('named-volume-evidence'))throw Error('incorrect scoped volume mount');console.log('scoped-volume-workspace-passed');}finally{await workspaces.onApplicationShutdown();}
   `]);
   assert.match(workspaceEvidence,/scoped-volume-workspace-passed/);
   console.log('Persistent execution workspace passed using the real production data volume.');

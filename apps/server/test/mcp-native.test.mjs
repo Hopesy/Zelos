@@ -85,10 +85,13 @@ test('official MCP transports preserve discovery, results, isolation and uncerta
       const pending = runtime.request({ ...input, connection: { ...input.connection, args: [...input.connection.args, '--hang-init'] }, operation: { action: 'scan' } }, controller.signal);
       const rejected = assert.rejects(pending, error => error.code === 'MCP_ERROR');
       let started;
-      for (let i = 0; i < 200; i++) {
+      // Wait for the protocol event: Windows admission now creates and records
+      // its Job before the server can receive initialize.
+      const initializeDeadline=Date.now()+10000;
+      while(Date.now()<initializeDeadline) {
         started = (await recorded()).slice(count).find(r => r.method === 'initialize');
         if (started) break;
-        await delay(10);
+        await delay(20);
       }
       controller.abort(); await rejected;
       assert.ok(started, 'fixture reached initialize');

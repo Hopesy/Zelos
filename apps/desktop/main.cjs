@@ -2,6 +2,7 @@ const { app, BrowserWindow, WebContentsView, Menu, Tray, dialog, shell, nativeTh
 const { BrowserHost } = require('./main/browser-host.cjs');
 const { createBrowserBridge } = require('./main/browser-bridge.cjs');
 const { createLifecycle } = require('./main/lifecycle.cjs');
+const { chooseExit } = require('./main/exit-prompt.cjs');
 const { createLogger } = require('./main/logging.cjs');
 const { diagnosticReport } = require('./main/diagnostics.cjs');
 const { stageUpdate, windowsSignature, launchUpdate, cancelUpdate, recoverUpdates } = require('./main/updates.cjs');
@@ -89,9 +90,9 @@ ipcMain.handle('appearance:theme', (event, theme) => {
   requireMainFrame(event);
   windowAppearance.setTheme(theme);
 });
-ipcMain.handle('appearance:modal', (event, open) => {
+ipcMain.handle('appearance:modal', (event, open, scope) => {
   requireMainFrame(event);
-  windowAppearance.setModalOpen(open);
+  windowAppearance.setModalOpen(open, scope);
   browserHost.setBlocked(open);
 });
 ipcMain.handle('links:open', async (event, url, mode) => {
@@ -304,7 +305,12 @@ async function runtimeActivity() {
   const value = await response.json();
   return { active: Math.max(Number(value.active) || 0, execution.status().activeCalls), scheduled: Number(value.scheduled) || 0 };
 }
-const lifecycle = createLifecycle({ activity: runtimeActivity, show: showWindow, quit: () => app.quit(), onError: error => log(error.message),
+async function exitActivity() {
+  if (!localMode || !backendSession) return runtimeActivity();
+  const state = await backendSession.exitActivity();
+  return state.unknown ? state : { ...state, active: Math.max(state.active, execution.status().activeCalls) };
+}
+const lifecycle = createLifecycle({ activity: exitActivity, show: showWindow, quit: () => app.quit(), onError: error => log(error.message),
   background: () => {
     if (!tray) {
       tray = new Tray(windowIcon); tray.setToolTip('Zelos · 后台运行');
@@ -313,13 +319,7 @@ const lifecycle = createLifecycle({ activity: runtimeActivity, show: showWindow,
     }
     win.hide();
   },
-  choose: async state => {
-    const choices = state.background ? ['后台继续运行', '停止本机任务并退出', '返回工作空间'] : ['返回工作空间', '停止本机任务并退出'];
-    const value = await dialog.showMessageBox(win, { type: 'question', title: '退出 Zelos', message: state.unknown ? '任务状态暂不可用，请选择退出方式' : `当前有 ${state.active} 项活动任务、${state.scheduled} 项定时任务`,
-      detail: localMode ? '后台运行会保留内置服务与本机执行器。退出会中断本机运行任务，已保存的文件与历史保留。' : '后台运行会保留本机执行器。退出会中断依赖这台电脑的操作，远端独立任务继续执行。',
-      buttons: choices, defaultId: 0, cancelId: state.background ? 2 : 0, noLink: true });
-    return value.response === 1 ? 'quit' : state.background && value.response === 0 ? 'background' : 'cancel';
-  },
+  choose: state => chooseExit(win, state, localMode, webRoot),
 });
 function createWindow() {
   const saved = settings.window || {};

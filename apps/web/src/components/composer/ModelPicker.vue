@@ -17,6 +17,7 @@ const filtered = computed(() => models.value.filter(model => (showAll.value||mod
 const isSelected=(model:any)=>model.id===props.modelValue&&model.provider===selectedProvider.value;
 const options = computed(() => zelos.modelConfig.options);
 const depth = computed(() => props.thinkingLevel || options.value.thinkingLevel || DEFAULT_THINKING_LEVEL);
+const thinkingLevels=computed<string[]|undefined>(()=>catalog.value.find(model=>isSelected(model))?.thinkingLevels||(zelos.modelConfig as any).thinkingLevelsByModel?.[props.modelValue]);
 const depthLabel = computed(() => (THINKING_OPTIONS.find(option => option.value === depth.value)
   || THINKING_OPTIONS.find(option => option.value === DEFAULT_THINKING_LEVEL))!.label);
 const savingDepth = ref(false), depthError = ref('');
@@ -28,7 +29,20 @@ async function loadCatalog(refresh=false){if(!props.taskId||refreshing.value)ret
 watch(open,value=>{if(value){search.value='';void loadCatalog();}});
 watch(() => [zelos.user?.id, props.taskId], () => { generation++;catalog.value=[];refreshing.value=false;open.value=false;search.value='';savingDepth.value=false;depthError.value='';emit('busyChange',false); });
 watch(() => props.disabled, value => { if (value) open.value=false; });
-async function select(model:any) {if(savingDepth.value)return;const current=generation;try{if(props.taskId){savingDepth.value=true;emit('busyChange',true);const task=await post<Task>(`/tasks/${props.taskId}/model-selection`,{model:model.id,provider:model.provider});if(current!==generation)return;zelos.upsertTask(task);emit('update:thinkingLevel',task.thinking_level||DEFAULT_THINKING_LEVEL);}emit('update:modelValue', model.id);if(model.provider===baseProvider.value)zelos.settings.model=model.id;open.value=false;}catch(e){if(current===generation)depthError.value=(e as Error).message;}finally{if(current===generation){savingDepth.value=false;emit('busyChange',false);}} }
+async function select(model:any) {
+  if(savingDepth.value)return;
+  const current=generation,levels:string[]|undefined=model.thinkingLevels||(zelos.modelConfig as any).thinkingLevelsByModel?.[model.id];
+  const thinkingLevel=levels?.includes(depth.value)?depth.value:levels?.at(-1);
+  try{
+    if(props.taskId){
+      savingDepth.value=true;emit('busyChange',true);
+      const task=await post<Task>(`/tasks/${props.taskId}/model-selection`,{model:model.id,provider:model.provider,...(thinkingLevel?{thinkingLevel}:{})});
+      if(current!==generation)return;zelos.upsertTask(task);emit('update:thinkingLevel',task.thinking_level||DEFAULT_THINKING_LEVEL);
+    }else if(thinkingLevel)emit('update:thinkingLevel',thinkingLevel);
+    emit('update:modelValue',model.id);if(model.provider===baseProvider.value)zelos.settings.model=model.id;open.value=false;
+  }catch(e){if(current===generation)depthError.value=(e as Error).message;}
+  finally{if(current===generation){savingDepth.value=false;emit('busyChange',false);}}
+}
 function configure() { open.value=false;zelos.openSettings('models'); }
 async function saveDepth(thinkingLevel: string) {
   if (savingDepth.value || props.disabled || !models.value.length || thinkingLevel === depth.value) return;
@@ -89,7 +103,8 @@ function navigate(event: KeyboardEvent) {
       <button v-if="models.some(model=>model.preferred===false)" class="compact-model-row" @click="showAll=!showAll">{{showAll?'仅显示常用模型':'显示全部已连接模型'}}</button>
       <div class="compact-model-footer">
         <div v-if="models.length" ref="depthRow" class="model-depth-row" title="思考程度仅用于当前对话">
-          <ThinkingSlider :model-value="depth" :disabled="savingDepth || disabled" :saving="savingDepth" @update:model-value="saveDepth" />
+          <ThinkingSlider v-if="thinkingLevels" :model-value="depth" :levels="thinkingLevels" :disabled="savingDepth || disabled || refreshing" :saving="savingDepth" @update:model-value="saveDepth" />
+          <span v-else>正在读取模型档位…</span>
         </div>
         <p v-if="depthError" class="model-depth-error" role="alert">{{ depthError }}</p>
         <div class="compact-model-actions" :class="{ 'has-refresh': taskId }">

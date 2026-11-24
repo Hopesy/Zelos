@@ -23,6 +23,7 @@ import type { Request } from "./auth.js";
 import { workspacePath } from "./workspace.js";
 import { isolatedSubtask, subtaskDirectory, type SubtaskScope } from './subtask-workspace.js';
 import { DeviceExecution } from "./device-execution.js";
+import { SandboxService } from './sandbox.js';
 import { ensureDefaultWorkspace, requireActiveWorkspace } from "./workspace-lifecycle.js";
 import { storage } from './storage.js';
 import { reserveWorkspaceWrite } from './storage-workspace.mjs';
@@ -50,6 +51,7 @@ export class WorkspaceCatalog {
     @Inject(Database) private db: Database,
     @Inject(Config) private config: Config,
     @Inject(DeviceExecution) private devices: DeviceExecution,
+    @Inject(SandboxService) private sandbox: SandboxService,
   ) {}
   async list(owner: string) {
     await this.db.transaction(async tx => {
@@ -79,11 +81,12 @@ export class WorkspaceCatalog {
   async capabilities(owner: string, id: string) {
     await requireActiveWorkspace(this.db, owner, id);
     const workspace = await this.get(owner, id);
-    if (workspace.execution_target !== "desktop") return { executionTarget: "cloud", online: true };
+    if (workspace.execution_target !== "desktop") return { executionTarget: "cloud", online: true, execution: await this.sandbox.executionCapabilities('workspace') };
     const target = await this.devices.target(owner, id);
     if (!this.devices.online(target.device_id)) return { executionTarget: "desktop", online: false };
     const info = await this.devices.call(owner, { id: randomUUID(), taskId: randomUUID(), runId: "workbench-capabilities", workspaceId: id, tool: "workspace_info", args: {}, deadline: Date.now() + 15000 });
-    return { executionTarget: "desktop", online: true, platform: info.platform, office: info.office, pdfRendering: info.pdfRendering };
+    const execution=await this.devices.executionStatus(owner,target.device_id,id);
+    return { executionTarget: "desktop", online: true, platform: info.platform, office: info.office, pdfRendering: info.pdfRendering, execution };
   }
   async instructions(owner:string,id:string,value:{version:number;instructions:string}){
     await requireActiveWorkspace(this.db,owner,id);

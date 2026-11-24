@@ -1,8 +1,9 @@
 ﻿<script setup lang="ts">
-import { computed, watch, watchEffect, onMounted, onUnmounted } from "vue";
+import { computed, watch, watchEffect, onMounted, onUnmounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useZelos } from "@/stores/zelos";
 import Sidebar from "@/components/Sidebar.vue";
+import SidebarToggle from "@/components/SidebarToggle.vue";
 import SettingsPanel from "@/components/SettingsPanel.vue";
 import GlobalSearch from "@/components/GlobalSearch.vue";
 import AccountDialogs from "@/components/AccountDialogs.vue";
@@ -11,8 +12,8 @@ import DesktopTransfer from "@/components/DesktopTransfer.vue";
 import { useArtifacts } from "@/stores/artifacts";
 import { useMediaQuery } from "@vueuse/core";
 const artifactStore = useArtifacts(), narrowArtifactLayout = useMediaQuery("(max-width: 900px)");
+const mobileNavigation = useMediaQuery("(max-width: 540px)");
 const desktop = Boolean(window.zelosDesktop);
-const windowDesktopLocal = window.zelosDesktop?.local === true;
 const zelos = useZelos(),
   route = useRoute(),
   router = useRouter(),
@@ -23,8 +24,12 @@ const artifactOverlay = computed(() => {
   const state = artifactStore.sessions[String(route.params.id)];
   return route.path.startsWith("/task/") && state?.open && (state.fullscreen || narrowArtifactLayout.value);
 });
+const sidebarVisible = computed(() => !standalone.value && !artifactOverlay.value &&
+  (mobileNavigation.value ? zelos.mobileNavOpen : zelos.sidebar));
+const navigationAvailable = computed(() => !standalone.value && !artifactOverlay.value);
 const settingsModalOpen = computed(() => zelos.settingsOpen && !standalone.value);
-watch(settingsModalOpen, open => { void window.zelosDesktop?.setModalOpen?.(open).catch(() => {}); }, { immediate: true });
+const modalScope = computed(() => settingsModalOpen.value ? 'window' : zelos.loginOpen ? 'content' : undefined);
+watch(modalScope, scope => { void window.zelosDesktop?.setModalOpen?.(!!scope, scope).catch(() => {}); }, { immediate: true });
 watchEffect(() => {
   document.documentElement.classList.toggle(
     "dark",
@@ -55,12 +60,13 @@ watch(
   },
 );
 function toggleSidebar() {
-  if (window.innerWidth <= 540) zelos.mobileNavOpen = !zelos.mobileNavOpen;
+  if (mobileNavigation.value) zelos.mobileNavOpen = !zelos.mobileNavOpen;
   else zelos.sidebar = !zelos.sidebar;
+  void nextTick(() => document.querySelector<HTMLButtonElement>('.sidebar-toggle')?.focus());
 }
 function keys(event: KeyboardEvent) {
-  if (settingsModalOpen.value) {
-    if ((event.ctrlKey || event.metaKey) && ['b','n','k'].includes(event.key.toLowerCase())) event.preventDefault();
+  if (modalScope.value) {
+    if ((event.ctrlKey || event.metaKey) && ['b','n','k',','].includes(event.key.toLowerCase())) event.preventDefault();
     if (event.key === 'Escape') zelos.toast = '';
     return;
   }
@@ -121,25 +127,30 @@ onUnmounted(() => {
       'settings-modal-open': settingsModalOpen,
     }"
   >
-    <header v-if="!standalone || desktop" class="titlebar" :inert="settingsModalOpen">
-      <button aria-label="切换侧边栏" @click="toggleSidebar">
-        <Icon name="PanelLeft" :size="15" />
-      </button>
-      <div class="titlebar-divider" />
+    <header v-if="desktop" class="titlebar" :inert="settingsModalOpen">
+      <span v-if="desktop && zelos.loginOpen" class="login-window-title">Zelos · 账号登录</span>
+      <template v-else>
       <button class="titlebar-menu" @click="zelos.openSettings('general')">编辑(E)</button
-      ><button class="titlebar-menu" @click="zelos.sidebar = !zelos.sidebar">窗口(W)</button
+      ><button class="titlebar-menu" @click="toggleSidebar">窗口(W)</button
       ><button class="titlebar-menu" @click="zelos.openSettings('about')">帮助(H)</button
       ><button class="titlebar-menu" @click="zelos.openSettings('about')">关于(A)</button>
       <div class="flex-1" />
-      <button v-if="desktop" class="titlebar-menu" aria-label="查看运行状态" @click="zelos.openSettings('about')">{{ windowDesktopLocal ? '本机服务' : '远端服务' }} · {{ zelos.executionStatus?.online ? '本机在线' : '本机待连接' }}</button>
+      </template>
       <div class="window-buttons" :class="{ 'native-window-buttons': desktop }" aria-hidden="true">
         <span><Icon name="Minus" :size="12" /></span
         ><span><Icon name="Square" :size="9" /></span
         ><span><Icon name="X" :size="11" /></span>
       </div>
     </header>
-    <div class="app-body" :inert="settingsModalOpen">
-      <Sidebar v-if="(zelos.sidebar || zelos.mobileNavOpen) && !standalone && !artifactOverlay" />
+    <div class="app-body" :inert="!!modalScope">
+      <Sidebar v-if="sidebarVisible">
+        <template #navigation-toggle>
+          <SidebarToggle :expanded="true" @toggle="toggleSidebar" />
+        </template>
+      </Sidebar>
+      <div v-if="navigationAvailable && (!sidebarVisible || mobileNavigation)" class="sidebar-rail">
+        <SidebarToggle v-if="!sidebarVisible" :expanded="false" @toggle="toggleSidebar" />
+      </div>
       <button
         v-if="zelos.mobileNavOpen"
         class="mobile-nav-scrim"
