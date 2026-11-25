@@ -42,6 +42,6 @@ p { margin:0; font-size:11px; color:var(--wb-tertiary); line-height:1.65; }
 .pricing-selects { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
 .pricing-rates { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .pricing-rates label { min-width:0; display:grid; gap:5px; font-size:11px; color:var(--wb-secondary); }
-.pricing-warming { display:grid; grid-template-columns:auto minmax(0,180px); align-items:center; justify-content:space-between; gap:8px 12px; font-size:12px; }.pricing-warming > span { white-space:nowrap; }
+.pricing-warming { display:grid; grid-template-columns:auto minmax(0,180px); align-items:center; justify-content:space-between; gap:8px 12px; padding-top:10px; border-top:1px solid var(--wb-line); font-size:12px; color:var(--wb-text); }.pricing-warming > span { white-space:nowrap; font-weight:500; }
 @media(max-width:520px) { .pricing-rates { grid-template-columns:repeat(2,minmax(0,1fr)); }.pricing-selects,.pricing-warming { grid-template-columns:minmax(0,1fr); } }
 </style>

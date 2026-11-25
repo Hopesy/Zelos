@@ -28,7 +28,7 @@ function reset(event:MouseEvent){(event.currentTarget as HTMLElement).closest('s
 .runtime-body{padding:0 14px 14px;display:grid;gap:12px}
 label{min-width:0;display:grid;gap:7px;font-size:11px;color:var(--wb-secondary)}
 p{margin:0;font-size:11px;line-height:1.7;color:var(--wb-tertiary)}
-textarea{width:100%;resize:vertical;border:1px solid var(--wb-line);border-radius:8px;background:var(--wb-surface);padding:10px;font:12px/1.6 monospace;color:var(--wb-text)}
+textarea{width:100%;resize:vertical;border:1px solid var(--z-border-strong);border-radius:8px;background:var(--wb-surface);padding:10px 12px;font:12px/1.65 var(--font-mono);color:var(--wb-text);outline:none;transition:border-color 120ms ease,box-shadow 120ms ease}textarea:focus-visible{border-color:var(--z-focus-line);box-shadow:0 0 0 3px var(--z-focus-ring)}
 .runtime-body summary{padding:0;font-size:11px;color:var(--wb-secondary);cursor:pointer}
 .runtime-body details p{margin-top:6px;overflow-wrap:anywhere}
 </style>

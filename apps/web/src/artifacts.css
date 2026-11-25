@@ -47,7 +47,7 @@
   padding: 8px 12px;
   border: 1px solid var(--wb-line);
   border-radius: var(--artifact-card-radius);
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
   transition:
     background 150ms ease,
     border-color 150ms ease;
@@ -72,6 +72,7 @@
   flex: none;
   width: 36px;
   height: 40px;
+  border: 1px solid var(--wb-line);
   border-radius: 9px;
   background: var(--wb-panel);
   color: var(--wb-secondary);
@@ -171,7 +172,7 @@
 }
 .artifact-panel .icon-button:hover {
   color: var(--wb-text);
-  background: var(--wb-hover, #f5f5f5);
+  background: var(--wb-hover);
 }
 .artifact-panel .icon-button:disabled {
   opacity: 0.4;
@@ -203,11 +204,16 @@
     color 100ms ease,
     border-color 100ms ease;
 }
+.artifact-tab:hover:not(.selected) {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
 .artifact-tab.selected {
   color: var(--wb-text);
   font-weight: 500;
-  border-color: var(--wb-line);
-  background: var(--wb-panel);
+  border-color: var(--z-border-strong);
+  background: var(--wb-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 .artifact-tab > button:first-child {
   display: flex;
@@ -293,12 +299,26 @@
   text-overflow: ellipsis;
 }
 .artifact-version {
-  font-size: 10px;
-  color: var(--wb-tertiary);
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--wb-secondary);
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
+  gap: 3px;
+  padding: 2px 7px;
+  border: 1px solid var(--wb-line);
+  border-radius: 5px;
+  background: var(--wb-panel);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+.artifact-version:hover {
+  background: var(--wb-hover);
+  border-color: var(--z-border-strong);
+  color: var(--wb-text);
 }
 .artifact-resize {
   position: absolute;
@@ -312,7 +332,7 @@
 }
 .artifact-resize:hover,
 .artifact-resize:focus-visible {
-  background: color-mix(in srgb, var(--wb-brand) 35%, transparent);
+  background: color-mix(in srgb, var(--wb-primary) 24%, transparent);
 }
 .artifact-overview-popover {
   width: 320px !important;
@@ -408,6 +428,15 @@
   background: var(--wb-panel);
   border-radius: 7px;
   color: var(--wb-tertiary);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    background-color 120ms ease;
+}
+.artifact-overview-search:focus-within {
+  border-color: var(--z-focus-line);
+  box-shadow: 0 0 0 2px var(--z-focus-ring);
+  background: var(--wb-canvas);
 }
 .artifact-overview-search input {
   min-width: 0;
@@ -441,7 +470,7 @@
 }
 .artifact-overview-row.selected,
 .artifact-overview-row:hover {
-  background: var(--wb-hover, #f4f4f4);
+  background: var(--wb-hover);
 }
 .artifact-overview-row > .icon-button {
   opacity: 0;
@@ -513,7 +542,7 @@
 }
 .artifact-tree-row:hover,
 .artifact-change-row:hover {
-  background: var(--wb-hover, #f5f5f5);
+  background: var(--wb-hover);
 }
 .artifact-tree-row > span:last-child,
 .artifact-change-row > span {
@@ -560,7 +589,7 @@
   height: 9px;
   width: 85%;
   border-radius: 4px;
-  background: var(--wb-hover, #f4f4f4);
+  background: var(--wb-hover);
   animation: artifact-pulse 1.6s ease-in-out infinite;
 }
 .artifact-loading > span:nth-child(2) {
@@ -605,8 +634,9 @@
   place-items: center;
   width: 64px;
   height: 64px;
+  border: 1px solid var(--wb-line);
   border-radius: 20px;
-  background: var(--wb-hover, #f5f5f5);
+  background: var(--wb-panel);
   margin-bottom: 4px;
 }
 .artifact-code {
@@ -629,12 +659,13 @@
 }
 .artifact-line-numbers {
   color: var(--wb-tertiary);
+  font-variant-numeric: tabular-nums;
   text-align: right;
   user-select: none;
   padding: 0 14px 0 16px;
   position: sticky;
   left: 0;
-  background: var(--background);
+  background: var(--wb-canvas);
   border-right: 1px solid var(--wb-line);
 }
 .artifact-code-text {
@@ -659,6 +690,26 @@
 }
 .artifact-code .hljs-comment {
   color: #8d949b;
+}
+.dark .artifact-code .hljs-keyword,
+.dark .artifact-code .hljs-selector-tag,
+.dark .artifact-code .hljs-tag {
+  color: #c792ea;
+}
+.dark .artifact-code .hljs-string,
+.dark .artifact-code .hljs-attr {
+  color: #8fd49c;
+}
+.dark .artifact-code .hljs-number,
+.dark .artifact-code .hljs-literal {
+  color: #f0a472;
+}
+.dark .artifact-code .hljs-title,
+.dark .artifact-code .hljs-built_in {
+  color: #82aaff;
+}
+.dark .artifact-code .hljs-comment {
+  color: #7c8491;
 }
 .artifact-preview-status {
   display: flex;
@@ -711,7 +762,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 14px;
+  padding: 7px 14px;
+  background: var(--wb-sidebar);
   border-bottom: 1px solid var(--wb-line);
   flex: none;
 }
@@ -719,11 +771,23 @@
   padding: 4px 10px;
   font-size: 11px;
   color: var(--wb-tertiary);
+  border: 1px solid transparent;
   border-radius: 6px;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+.artifact-view-switch button:hover:not(.active) {
+  color: var(--wb-text);
+  background: var(--wb-hover);
 }
 .artifact-view-switch button.active {
-  background: var(--wb-hover, #f5f5f5);
+  background: var(--wb-surface);
+  border-color: var(--z-border-strong);
   color: var(--wb-text);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 .artifact-view-switch small {
   margin-left: auto;
@@ -732,7 +796,8 @@
 }
 .artifact-notice {
   padding: 10px 14px;
-  background: var(--wb-hover, #f6f6f6);
+  background: var(--wb-panel);
+  border-bottom: 1px solid var(--wb-line);
   color: var(--wb-secondary);
   font-size: 11px;
   line-height: 1.8;
@@ -749,11 +814,26 @@
   gap: 10px;
   padding: 8px 16px;
   font-size: 12px;
+  background: var(--wb-sidebar);
   border-bottom: 1px solid var(--wb-line);
 }
 .artifact-diff-heading button {
   margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid var(--wb-line);
+  border-radius: 6px;
+  background: var(--wb-surface);
+  color: var(--wb-secondary);
   font-size: 11px;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+.artifact-diff-heading button:hover {
+  background: var(--wb-hover);
+  border-color: var(--z-border-strong);
+  color: var(--wb-text);
 }
 .diff-added {
   color: var(--z-success) !important;
@@ -804,10 +884,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-width: 600px;
-  font:
-    12px/24px ui-monospace,
-    Consolas,
-    monospace;
+  font: 12px/24px var(--z-mono);
 }
 .artifact-diff-pair > div {
   display: flex;
@@ -820,6 +897,8 @@
   text-align: right;
   padding-right: 10px;
   color: var(--wb-tertiary);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
 }
 .artifact-diff-pair code {
   white-space: pre-wrap;
@@ -830,9 +909,10 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  background: var(--wb-hover);
-  padding: 14px;
-  border-radius: 12px;
+  background: var(--wb-panel);
+  border: 1px solid var(--wb-line);
+  padding: 12px 14px;
+  border-radius: 10px;
   margin: 14px 0 20px;
 }
 .artifact-share-file > div {
@@ -842,6 +922,7 @@
 .artifact-share-file b {
   display: block;
   font-size: 13px;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .artifact-share-file small {
@@ -858,14 +939,15 @@
   color: var(--wb-secondary);
 }
 .artifact-share-settings b {
-  font-weight: 400;
+  font-weight: 500;
   color: var(--wb-text);
 }
 .artifact-share-settings select {
   padding: 6px 12px;
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--z-border-strong);
   border-radius: 7px;
-  background: var(--background);
+  background: var(--wb-surface);
+  color: var(--wb-text);
 }
 .artifact-shares {
   max-height: 260px;
@@ -893,9 +975,12 @@
 }
 .artifact-share-entry input {
   width: 100%;
-  padding: 8px;
+  padding: 7px 9px;
   border: 1px solid var(--wb-line);
   border-radius: 6px;
+  background: var(--wb-panel);
+  color: var(--wb-secondary);
+  font-family: var(--font-mono);
   margin: 8px 0;
   font-size: 11px;
 }

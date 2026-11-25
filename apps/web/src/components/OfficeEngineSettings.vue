@@ -34,9 +34,10 @@ onBeforeUnmount(() => clearInterval(timer));
   </template>
 </template>
 <style scoped>
-.engine-state { border-top: 1px solid var(--wb-line); padding: 12px 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--wb-secondary); font-size: 12px; }
+.engine-state { border-top: 1px solid var(--wb-line); background: var(--wb-panel); padding: 11px 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--wb-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 small { color: var(--wb-tertiary); font-size: 11px; }
 progress { width: 110px; height: 5px; accent-color: var(--wb-primary); }
-button { margin-left: auto; color: var(--wb-secondary); text-decoration: underline; text-underline-offset: 3px; }
+button { margin-left: auto; color: var(--wb-secondary); text-decoration: underline; text-underline-offset: 3px; transition: color 120ms ease; }
+button:hover { color: var(--wb-text); }
 p { flex-basis: 100%; line-height: 1.6; }
 </style>

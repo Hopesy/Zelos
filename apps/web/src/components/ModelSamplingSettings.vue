@@ -26,5 +26,5 @@ function reset(event:MouseEvent){(event.currentTarget as HTMLElement).closest('s
 .sampling-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 label{min-width:0;display:grid;gap:6px;font-size:11px;color:var(--wb-secondary)}
 p{margin:0;font-size:11px;line-height:1.7;color:var(--wb-tertiary)}
-.sampling-body button{font-size:11px;text-decoration:underline;color:var(--wb-secondary)}
+.sampling-body button{font-size:11px;text-decoration:underline;text-underline-offset:3px;color:var(--wb-secondary);transition:color 120ms ease}.sampling-body button:hover{color:var(--wb-text)}
 </style>
