@@ -28,12 +28,12 @@ defineEmits<{ open: [id: string] }>();
 .review-heading { display: flex; gap: 7px; align-items: center; color: var(--wb-secondary); }
 .review-heading > svg { flex-shrink: 0; color: var(--wb-tertiary); }
 b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
-.review-heading span { flex-shrink: 0; }
+.review-heading span { flex-shrink: 0; padding: 1px 6px; border: 1px solid var(--wb-line); border-radius: 4px; background: var(--wb-panel); font-variant-numeric: tabular-nums; }
 span, p { font-size: 11px; color: var(--wb-tertiary); }
 p { margin-top: 4px; line-height: 1.6; }
 .review-error, .review-heading > .review-error { color: var(--destructive); overflow-wrap: anywhere; }
 .review-pages { display: flex; gap: 4px 12px; flex-wrap: wrap; margin: 4px 0 0 20px; }
-button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 0; font-size: 11px; color: var(--wb-secondary); border-radius: 3px; }
-button:hover { color: var(--wb-text); text-decoration: underline; text-underline-offset: 3px; }
+button { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 11px; color: var(--wb-secondary); border: 1px solid var(--wb-line); border-radius: 5px; background: var(--wb-surface); transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
+button:hover { color: var(--wb-text); background: var(--wb-hover); border-color: var(--z-border-strong); }
 button:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: 2px; }
 </style>

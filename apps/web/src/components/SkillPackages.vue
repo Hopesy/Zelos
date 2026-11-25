@@ -494,7 +494,7 @@ const existing = computed(() =>
   display: grid;
   gap: 6px;
   padding: 12px;
-  background: var(--wb-panel);
+  border: 1px solid var(--wb-line); background: var(--wb-panel);
   border-radius: 8px;
   font-size: 11px;
   overflow-wrap: anywhere;
@@ -503,13 +503,13 @@ const existing = computed(() =>
   font:
     12px/1.7 ui-monospace,
     Consolas,
-    monospace;
+    monospace; font-family: var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 320px;
   overflow: auto;
   padding: 12px;
-  background: var(--wb-panel);
+  border: 1px solid var(--wb-line); background: var(--wb-panel);
   border-radius: 8px;
 }
 </style>

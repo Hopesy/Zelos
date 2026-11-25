@@ -79,12 +79,12 @@ const label = (item: Receipt) => ({ write: "写入文件", write_file: "生成�
 </template>
 
 <style scoped>
-.receipt-review { margin: 20px 0; border: 1px solid var(--wb-line); border-radius: 14px; background: var(--wb-panel); padding: 17px 18px; }
+.receipt-review { margin: 20px 0; border: 1px solid var(--z-border-strong); border-radius: 14px; background: var(--wb-surface); padding: 17px 18px; }
 .receipt-review header { display: flex; align-items: flex-start; gap: 11px; }
-.receipt-icon { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px; background: var(--wb-surface); color: var(--wb-brand); }
+.receipt-icon { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--z-caution) 28%, transparent); background: var(--z-caution-soft); color: var(--z-caution); }
 .receipt-review header b { font-size: 13px; font-weight: 550; }
 .receipt-review header p { margin-top: 4px; font-size: 12px; color: var(--wb-tertiary); line-height: 1.6; }
-.receipt-count { margin-left: auto; white-space: nowrap; color: var(--wb-secondary); font-size: 11px; padding: 5px 0; }
+.receipt-count { margin-left: auto; white-space: nowrap; border: 1px solid color-mix(in srgb, var(--z-caution) 28%, transparent); border-radius: 5px; background: var(--z-caution-soft); color: var(--z-caution); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; padding: 2px 8px; }
 .receipt-list { margin-top: 13px; }
 .receipt-list > summary, .receipt-input summary { cursor: pointer; color: var(--wb-secondary); font-size: 12px; }
 .receipt-item { border-top: 1px solid var(--wb-line); margin-top: 12px; padding-top: 13px; }
@@ -93,7 +93,7 @@ const label = (item: Receipt) => ({ write: "写入文件", write_file: "生成�
 .receipt-title > span { color: var(--wb-tertiary); font-size: 10px; border: 1px solid var(--wb-line); border-radius: 4px; padding: 1px 5px; }
 .receipt-title small { margin-left: auto; color: var(--wb-tertiary); font-size: 11px; }
 .receipt-input { margin-top: 10px; }
-.receipt-input pre { margin-top: 8px; padding: 11px; font-size: 11px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 190px; overflow: auto; border-radius: 8px; background: var(--wb-surface); }
+.receipt-input pre { margin-top: 8px; padding: 11px; font: 11px/1.7 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 190px; overflow: auto; border: 1px solid var(--wb-line); border-radius: 8px; background: var(--wb-panel); }
 .receipt-input small, .receipt-hint { color: var(--wb-tertiary); font-size: 11px; line-height: 1.7; }
 .receipt-action { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 10px; }
 .receipt-action > span, .receipt-note { font-size: 12px; color: var(--wb-secondary); line-height: 1.7; }
@@ -104,10 +104,10 @@ const label = (item: Receipt) => ({ write: "写入文件", write_file: "生成�
 .receipt-form legend, .receipt-evidence { font-size: 12px; font-weight: 500; }
 .receipt-form legend { margin-bottom: 9px; }
 .receipt-form fieldset label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.receipt-form input { accent-color: var(--wb-brand); }
+.receipt-form input { accent-color: var(--wb-primary); }
 .receipt-evidence { display: grid; gap: 8px; }
-.receipt-evidence textarea { background: var(--wb-surface); color: var(--wb-text); border: 1px solid var(--wb-line); border-radius: 9px; resize: vertical; padding: 11px; font-size: 12px; line-height: 1.7; font-weight: 400; }
-.receipt-form textarea:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
+.receipt-evidence textarea { background: var(--wb-surface); color: var(--wb-text); border: 1px solid var(--z-border-strong); border-radius: 9px; resize: vertical; padding: 11px; font-size: 12px; line-height: 1.7; font-weight: 400; outline: none; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.receipt-form textarea:focus-visible { border-color: var(--z-focus-line); box-shadow: 0 0 0 3px var(--z-focus-ring); outline: none; }
 .retry { text-decoration: underline; font-size: 12px; }
 @media (max-width: 540px) { .receipt-review { padding: 14px; } .receipt-count { display: none; } .receipt-action { flex-wrap: wrap; } .receipt-title small { width: 100%; margin-left: 0; } }
 </style>

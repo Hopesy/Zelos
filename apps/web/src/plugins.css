@@ -80,19 +80,32 @@
   display: flex;
   gap: 4px;
   padding: 3px;
-  background: var(--wb-panel);
+  border: 1px solid var(--wb-line);
+  background: var(--wb-sidebar);
   border-radius: 9px;
 }
 .plugin-views button {
-  padding: 7px 12px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
   color: var(--wb-tertiary);
   border-radius: 7px;
+  font-size: 12.5px;
   white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+.plugin-views button:hover:not(.active) {
+  color: var(--wb-text);
+  background: var(--wb-hover);
 }
 .plugin-views button.active {
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
+  border-color: var(--z-border-strong);
   color: var(--wb-text);
-  box-shadow: 0 1px 4px #0000000a;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 .plugin-card-grid {
   display: grid;
@@ -105,22 +118,23 @@
   align-items: flex-start;
   min-width: 0;
   padding: 22px;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
   border: 1px solid var(--wb-line);
-  border-radius: 16px;
+  border-radius: 14px;
   text-align: left;
   transition:
-    background 0.15s,
-    border-color 0.15s;
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 button.plugin-card:hover {
-  background: var(--wb-panel);
-  border-color: var(--wb-disabled);
+  background: var(--z-hover-soft);
+  border-color: var(--z-border-strong);
 }
 .plugin-icon {
   width: 48px;
   height: 48px;
-  border-radius: 13px;
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
   background: var(--wb-panel);
   display: grid;
   place-items: center;
@@ -164,13 +178,17 @@ button.plugin-card:hover {
 }
 .plugin-card-status {
   font-size: 11px;
-  color: var(--wb-tertiary);
-  padding: 3px 7px;
+  color: var(--wb-secondary);
+  padding: 2px 7px;
+  border: 1px solid var(--wb-line);
   border-radius: 5px;
   background: var(--wb-panel);
 }
 .plugin-card-status.enabled {
-  color: var(--wb-brand);
+  color: var(--wb-text);
+  font-weight: 500;
+  border-color: var(--z-border-strong);
+  background: var(--wb-selected);
 }
 .plugin-detail-description a {
   text-decoration: underline;
@@ -203,11 +221,19 @@ button.plugin-card:hover {
   justify-content: space-between;
   gap: 12px;
   text-align: left;
-  padding: 12px;
-  background: var(--wb-panel);
+  padding: 11px 13px;
+  border: 1px solid var(--wb-line);
+  background: var(--wb-surface);
   border-radius: 8px;
   font-size: 12px;
   line-height: 1.6;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.scene-examples button:hover {
+  background: var(--wb-hover);
+  border-color: var(--z-border-strong);
 }
 .scene-examples svg {
   flex-shrink: 0;
@@ -226,19 +252,30 @@ button.plugin-card:hover {
 }
 .plugin-category-tabs {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
   margin: 0 0 14px;
 }
 .plugin-category-tabs button {
-  color: var(--wb-tertiary);
+  color: var(--wb-secondary);
   padding: 5px 11px;
+  border: 1px solid transparent;
   border-radius: 7px;
   font-size: 12px;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+.plugin-category-tabs button:hover:not(.active) {
+  color: var(--wb-text);
+  background: var(--wb-hover);
 }
 .plugin-category-tabs button.active {
   color: var(--wb-text);
-  background: var(--wb-panel);
+  font-weight: 500;
+  border-color: var(--z-border-strong);
+  background: var(--wb-surface);
 }
 @media (max-width: 1100px) {
   .plugin-card-grid {

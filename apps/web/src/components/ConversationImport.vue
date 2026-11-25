@@ -54,10 +54,10 @@ defineExpose({ show });
 :global(.conversation-import-dialog) { max-width: min(440px, calc(100% - 24px)) !important; }
 .conversation-import-form { display: grid; gap: 14px; }
 .conversation-import-form>label { display: grid; gap: 7px; font-size: 12px; color: var(--wb-secondary); }
-.conversation-import-form input:not([type=file]) { width: 100%; padding: 9px 11px; border: 1px solid var(--wb-line); border-radius: 8px; background: var(--wb-panel); color: var(--wb-text); }
-.archive-file { position: relative; place-items: center; padding: 22px 14px; border: 1px dashed var(--wb-line); border-radius: 10px; background: var(--wb-panel); overflow-wrap: anywhere; text-align: center; }
+.conversation-import-form input:not([type=file]) { width: 100%; padding: 8px 11px; border: 1px solid var(--z-border-strong); border-radius: 8px; background: var(--wb-surface); color: var(--wb-text); outline: none; transition: border-color 120ms ease, box-shadow 120ms ease; } .conversation-import-form input:not([type=file]):focus-visible { border-color: var(--z-focus-line); box-shadow: 0 0 0 3px var(--z-focus-ring); }
+.archive-file { position: relative; place-items: center; padding: 22px 14px; border: 1px dashed var(--z-border-strong); border-radius: 10px; background: var(--wb-panel); overflow-wrap: anywhere; text-align: center; transition: border-color 120ms ease, background-color 120ms ease; } .archive-file:hover { background: var(--wb-hover); }
 .archive-file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
-.archive-file:focus-within { outline: 2px solid var(--wb-brand); }
+.archive-file:focus-within { border-color: var(--z-focus-line); box-shadow: 0 0 0 3px var(--z-focus-ring); outline: none; }
 .archive-file small,.archive-note { color: var(--wb-tertiary); font-size: 11px; line-height: 1.7; }
 .archive-actions { display: flex; justify-content: flex-end; gap: 8px; }
 </style>

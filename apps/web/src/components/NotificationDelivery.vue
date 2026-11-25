@@ -266,11 +266,11 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 12px;
   width: min(340px, calc(100vw - 32px));
-  padding: 16px;
-  border: 1px solid var(--wb-line);
-  border-radius: 12px;
-  background: var(--wb-canvas);
-  box-shadow: var(--wb-shadow);
+  padding: 15px 16px;
+  border: 1px solid var(--z-border-strong);
+  border-radius: 13px;
+  background: var(--wb-surface);
+  box-shadow: var(--wb-shadow), var(--z-surface-highlight);
   color: var(--wb-text);
 }
 .client-notice-icon {
@@ -278,8 +278,10 @@ onBeforeUnmount(() => {
   place-items: center;
   width: 32px;
   height: 32px;
+  border: 1px solid color-mix(in srgb, var(--z-caution) 28%, transparent);
   border-radius: 9px;
-  background: var(--wb-panel);
+  background: var(--z-caution-soft);
+  color: var(--z-caution);
   flex-shrink: 0;
 }
 .client-notice-copy {

@@ -71,9 +71,9 @@ async function cancel() {
 .navigation-controls { display: grid; gap: 8px; }
 .navigation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .navigation-actions label { display: flex; align-items: center; gap: 6px; color: var(--wb-secondary); font-size: 11px; }
-.navigation-actions input { accent-color: var(--wb-brand); }
-.navigation-controls textarea { width: 100%; border: 1px solid var(--wb-line); border-radius: 7px; padding: 8px; background: var(--wb-surface); font-size: 12px; resize: vertical; max-height: 110px; }
+.navigation-actions input { accent-color: var(--wb-primary); }
+.navigation-controls textarea { width: 100%; border: 1px solid var(--z-border-strong); border-radius: 7px; padding: 8px 10px; background: var(--wb-surface); font-size: 12px; resize: vertical; max-height: 110px; outline: none; transition: border-color 120ms ease, box-shadow 120ms ease; } .navigation-controls textarea:focus-visible { border-color: var(--z-focus-line); box-shadow: 0 0 0 3px var(--z-focus-ring); }
 .navigation-controls p { color: var(--wb-tertiary); font-size: 11px; line-height: 1.6; margin: 0; }
 .navigation-state { display: flex; align-items: center; gap: 7px; font-size: 12px; }
-.navigation-state button { margin-left: auto; color: var(--wb-brand); }
+.navigation-state button { margin-left: auto; padding: 2px 8px; border: 1px solid var(--z-border-strong); border-radius: 6px; background: var(--wb-surface); color: var(--wb-secondary); font-size: 11.5px; transition: background-color 120ms ease, color 120ms ease; } .navigation-state button:hover:not(:disabled) { background: var(--wb-hover); color: var(--wb-text); }
 </style>

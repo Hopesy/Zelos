@@ -26,4 +26,4 @@ async function verify(){
     <p v-if="error" class="form-error" role="alert">{{error}}</p>
   </section>
 </template>
-<style scoped>.security-heading>div{flex:1}.security-heading p{overflow-wrap:anywhere}.email-verified{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--wb-secondary);white-space:nowrap}.email-verification-actions{display:flex;justify-content:flex-end;gap:8px}</style>
+<style scoped>.security-heading>div{flex:1}.security-heading p{overflow-wrap:anywhere}.email-verified{display:flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid var(--wb-line);border-radius:6px;background:var(--wb-panel);font-size:11px;font-weight:500;color:var(--wb-secondary);white-space:nowrap}.email-verification-actions{display:flex;justify-content:flex-end;gap:8px}</style>
