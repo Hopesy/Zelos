@@ -1048,14 +1048,15 @@ async function testConnection() {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--z-border-strong);
   border-radius: 9px;
   background: var(--wb-canvas);
   padding: 6px;
 }
 .model-id-field:focus-within {
   border-color: var(--z-border-strong);
-  outline: 2px solid var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--z-focus-ring);
   outline-offset: 1px;
 }
 .model-id-tags {
@@ -1203,7 +1204,7 @@ async function testConnection() {
   margin: 0 10px 6px;
   gap: 7px;
   color: var(--wb-tertiary);
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--z-border-strong);
   border-radius: 6px;
   background: var(--wb-canvas);
 }
@@ -1295,7 +1296,8 @@ async function testConnection() {
   background: var(--wb-panel);
 }
 :is(.model-catalog-popover, .model-id-field) button:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--z-focus-ring);
   outline-offset: 1px;
 }
 .model-catalog-empty {
@@ -1369,7 +1371,7 @@ async function testConnection() {
   align-items: center;
   gap: 5px;
   padding: 4px 8px;
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--z-border-strong);
   border-radius: 7px;
   background: var(--wb-canvas);
   color: var(--wb-secondary);
@@ -1401,7 +1403,7 @@ async function testConnection() {
   border: 0;
 }
 .model-section {
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--z-border-strong);
   border-radius: 12px;
   background: var(--wb-canvas);
   padding: 14px;
@@ -1475,7 +1477,7 @@ async function testConnection() {
   padding: 0 10px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--z-border-strong);
   border-radius: 8px;
   color: var(--wb-text);
   background: var(--wb-canvas);
@@ -1486,7 +1488,8 @@ async function testConnection() {
 }
 .model-settings :deep(input:focus-visible) {
   border-color: var(--z-border-strong);
-  outline: 2px solid var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--z-focus-ring);
   outline-offset: 1px;
 }
 .model-settings :deep(.settings-select) {
@@ -1742,7 +1745,7 @@ async function testConnection() {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--wb-secondary);
+  background: var(--z-caution);
 }
 .reset-model {
   margin-left: 3px;
@@ -1770,7 +1773,7 @@ async function testConnection() {
   justify-items: center;
   gap: 14px;
   padding: 42px 20px;
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--z-border-strong);
   border-radius: 12px;
   background: var(--wb-canvas);
   color: var(--wb-secondary);

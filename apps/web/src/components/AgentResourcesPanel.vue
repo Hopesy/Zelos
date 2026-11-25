@@ -112,21 +112,21 @@ onBeforeUnmount(() => { ++scope; ++read; clearInterval(timer); });
   </Dialog>
 </template>
 <style scoped>
-.resource-path { display:block; overflow-wrap:anywhere; opacity:.7; margin-top:3px; }
+.resource-path { display:block; overflow-wrap:anywhere; opacity:.75; margin-top:3px; font-family:var(--font-mono); font-size:10.5px; }
 .resources-trigger { position:relative; display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; flex:none; border-radius:7px; color:var(--wb-secondary); transition:background .15s,color .15s; }
 .resources-trigger:hover,.resources-trigger[data-state="open"] { background:var(--wb-panel); color:var(--wb-text); }
-.resources-dot { position:absolute; right:3px; top:3px; width:5px; height:5px; border-radius:50%; background:#d97706; }
-:global(.resources-popover[data-slot="dialog-content"]) { width:300px; max-width:calc(100vw - 24px); max-height:min(540px,var(--reka-popover-content-available-height,75vh)); overflow:auto; padding:14px; gap:0; border:1px solid var(--wb-line); border-radius:12px; background:var(--wb-surface); color:var(--wb-text); box-shadow:0 12px 40px #00000018; }
+.resources-dot { position:absolute; right:3px; top:3px; width:5px; height:5px; border-radius:50%; background:var(--z-caution); }
+:global(.resources-popover[data-slot="dialog-content"]) { width:320px; max-width:calc(100vw - 24px); max-height:min(540px,var(--reka-popover-content-available-height,75vh)); overflow:auto; padding:15px 16px; gap:0; border:1px solid var(--z-border-strong); border-radius:13px; background:var(--wb-surface); color:var(--wb-text); box-shadow:var(--wb-shadow),var(--z-surface-highlight); }
 header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; }
 h3 { font-size:14px; font-weight:600; margin:0; } header p,footer p { font-size:11px; line-height:1.6; color:var(--wb-tertiary); margin:3px 0 0; }
 header button { display:grid; place-items:center; width:24px; height:24px; border-radius:6px; color:var(--wb-tertiary); } header button:hover { background:var(--wb-panel); color:var(--wb-text); }
 .resources-list { display:grid; gap:12px; }.resources-list section { min-width:0; }
 h4 { display:flex; align-items:center; gap:7px; margin:0 0 5px; font-size:12px; font-weight:500; color:var(--wb-secondary); } h4 span { margin-left:auto; font-size:11px; color:var(--wb-tertiary); }
 .resource-item { margin-left:21px; font-size:12px; line-height:1.8; overflow-wrap:anywhere; }.resources-empty { margin:4px 0; color:var(--wb-tertiary); font-size:11px; line-height:1.7; }.resources-list .resources-empty { margin-left:21px; }
-.resource-source { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }.resource-source span { min-width:0; }.resource-source small { flex:none; color:var(--wb-tertiary); font-size:10px; }
+.resource-source { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }.resource-source span { min-width:0; }.resource-source > small { flex:none; padding:1px 6px; border-radius:4px; border:1px solid var(--wb-line); background:var(--wb-panel); color:var(--wb-secondary); font-size:10px; }
 .resources-diagnostic { font-size:11px; line-height:1.7; margin:6px 0 0; overflow-wrap:anywhere; }.resources-warning { color:var(--wb-secondary); }
 .resources-state { display:flex; align-items:flex-start; gap:7px; padding-top:12px; font-size:11px; color:var(--wb-secondary); line-height:1.7; }.resources-state svg { margin-top:2px; flex:none; }
-.resources-error { color:var(--wb-danger,#c2413c); font-size:11px; line-height:1.7; margin:6px 0 0; overflow-wrap:anywhere; }.resources-error button { text-decoration:underline; }
+.resources-error { color:var(--z-danger); font-size:11px; line-height:1.7; margin:6px 0 0; overflow-wrap:anywhere; }.resources-error button { text-decoration:underline; }
 footer { display:grid; gap:10px; margin-top:12px; padding-top:10px; border-top:1px solid var(--wb-line); }.resources-action { display:flex; align-items:center; justify-content:center; gap:6px; padding:7px 10px; border:1px solid var(--wb-line); border-radius:7px; font-size:12px; font-weight:500; }.resources-action:hover { background:var(--wb-panel); }.resources-action:disabled { opacity:.5; cursor:default; }
 .resources-spin { animation:resources-spin 1s linear infinite; } @keyframes resources-spin { to { transform:rotate(360deg); } } @media(prefers-reduced-motion:reduce) { .resources-spin { animation:none; } }
 </style>

@@ -262,7 +262,7 @@ async function save() {
 .workspace-default-badge { flex-shrink: 0; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--z-hover-soft); color: var(--wb-tertiary); }
 .workspace-path { margin: 0 10px 10px; font-size: 11px; color: var(--wb-tertiary); overflow-wrap: anywhere; }
 .workspace-location { margin-left: auto; white-space: nowrap; font-size: 10px; color: var(--muted-foreground); }
-.workspace-location.offline { color: #b17b38; }
+.workspace-location.offline { color: var(--z-caution); }
 .workspace-runtime-note { display: flex; align-items: flex-start; gap: 7px; margin: 6px; padding: 10px; border-radius: 7px; background: var(--wb-panel); color: var(--wb-secondary); }
 .workspace-runtime-note > :first-child { flex-shrink: 0; margin-top: 2px; }
 .workspace-runtime-note b { font-size: 11px; font-weight: 500; }

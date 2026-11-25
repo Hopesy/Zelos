@@ -152,7 +152,7 @@ defineExpose({ handleKey, isExtension,shortcut:(event:KeyboardEvent)=>pluginShor
 </template>
 <style scoped>
 .resource-commands { position:absolute; left:8px; right:8px; bottom:calc(100% + 6px); z-index:20; }
-.slash-commands { width:min(480px,100%); padding:6px; border:1px solid var(--wb-line); background:var(--wb-surface); box-shadow:0 8px 30px #00000016; border-radius:12px; color:var(--wb-text); }
+.slash-commands { width:min(480px,100%); padding:6px; border:1px solid var(--z-border-strong); background:var(--wb-surface); box-shadow:var(--wb-shadow),var(--z-surface-highlight); border-radius:12px; color:var(--wb-text); }
 header { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:7px 9px; font-size:11px; color:var(--wb-secondary); } header small { color:var(--wb-tertiary); font-size:10px; }
 .completion-list { max-height:min(260px,35vh); overflow:auto; }
 .completion-list > button { display:flex; align-items:center; gap:12px; text-align:left; width:100%; padding:9px; border-radius:7px; }

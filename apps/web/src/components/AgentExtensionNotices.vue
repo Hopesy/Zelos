@@ -26,7 +26,7 @@ const notices = computed(() => extensionNotices(props.events, props.runId, props
 .extension-notice { display: flex; align-items: flex-start; gap: 9px; color: var(--wb-secondary); font-size: 12px; line-height: 1.7; padding: 8px 2px; }
 .extension-notice > svg { flex-shrink: 0; margin-top: 3px; }
 .extension-notice p { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.extension-notice.error, .extension-notice.warning { color: var(--wb-danger, #a34330); }
+.extension-notice.error, .extension-notice.warning { color: var(--z-danger); }
 .extension-notice button { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; border: 1px solid var(--wb-line); border-radius: 7px; padding: 3px 8px; color: var(--wb-text); background: var(--wb-surface); }
 .extension-notice button:hover { background: var(--wb-hover); }
 .extension-notice button:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }

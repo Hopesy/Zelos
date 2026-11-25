@@ -346,10 +346,13 @@
   background: var(--wb-panel);
 }
 .document-meta .document-partial {
-  color: #a96b13;
+  color: var(--z-caution);
+  background: var(--z-caution-soft);
+  border: 1px solid color-mix(in srgb, var(--z-caution) 24%, transparent);
 }
 .document-notice {
-  border-left: 3px solid var(--wb-brand);
+  border-left: 2px solid var(--z-caution);
+  border-radius: 0 8px 8px 0;
   padding: 8px 12px;
   background: var(--wb-panel);
   font-size: 12px;
@@ -387,7 +390,7 @@
 }
 .extracted-section h4 {
   font-size: 12px;
-  color: var(--wb-brand);
+  color: var(--wb-text);
   margin-bottom: 10px;
   font-weight: 600;
 }
@@ -400,9 +403,10 @@
   tab-size: 4;
 }
 .extracted-section mark {
-  background: #f6d986;
-  color: #332408;
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--z-caution) 28%, transparent);
+  color: var(--wb-text);
+  padding: 0 2px;
+  border-radius: 3px;
 }
 .attachment-format {
   display: inline-flex;
@@ -412,11 +416,12 @@
   min-width: 34px;
   max-width: 54px;
   overflow: hidden;
-  padding: 3px 5px;
+  padding: 2px 6px;
   border-radius: 5px;
+  border: 1px solid var(--wb-line);
   background: var(--wb-panel);
-  color: var(--wb-brand);
-  font: 600 10px/1.4 sans-serif;
+  color: var(--wb-secondary);
+  font: 600 10px/1.4 var(--font-mono);
 }
 .composer-attachments {
   display: flex;
