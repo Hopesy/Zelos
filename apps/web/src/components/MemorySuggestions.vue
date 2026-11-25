@@ -130,14 +130,18 @@ onUnmounted(() => {
   font-weight: 600;
 }
 .suggestion-card {
-  border: 1px solid var(--wb-line);
-  border-radius: 12px;
+  border: 1px solid var(--z-border-strong);
+  background: var(--wb-surface);
+  border-radius: 13px;
   padding: 18px;
   margin-top: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 .suggestion-card blockquote {
-  border-left: 3px solid var(--wb-accent);
-  padding-left: 12px;
+  border-left: 2px solid var(--z-caution);
+  background: var(--wb-panel);
+  border-radius: 0 7px 7px 0;
+  padding: 8px 12px;
   color: var(--wb-secondary);
   font-size: 12px;
   margin: 12px 0;

@@ -437,14 +437,32 @@ watch(
   >
 </template>
 <style scoped>
-.schedule-hint { color: var(--text-secondary); font-size: 12px; line-height: 1.7; margin: 6px 0 12px; }
+.schedule-hint { color: var(--wb-secondary); font-size: 12px; line-height: 1.7; margin: 6px 0 12px; }
+.batch-actions {
+  padding: 9px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--wb-secondary);
+}
 .schedule-failure {
   display: block;
   max-width: 320px;
   margin-top: 5px;
   font-size: 11px;
   font-weight: 400;
-  color: #b44242;
+  color: var(--z-danger);
   white-space: normal;
   text-align: left;
 }

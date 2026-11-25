@@ -64,12 +64,12 @@ onBeforeUnmount(() => clearInterval(timer));
 summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:30px;width:fit-content;max-width:100%;list-style:none;cursor:pointer;border-radius:6px}
 summary::-webkit-details-marker{display:none}summary:focus-visible{outline:2px solid var(--wb-brand);outline-offset:3px}
 summary>[role=status]{min-width:0;max-width:100%}
-.compaction-icon{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--wb-line);border-radius:6px;flex-shrink:0;background:var(--wb-hover)}
-.is-active{color:var(--wb-secondary)}.is-active .compaction-icon{color:var(--wb-brand);animation:context-compress 1.8s ease-in-out infinite}
-.is-failed summary,.compaction-error{color:var(--destructive)}
+.compaction-icon{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--wb-line);border-radius:6px;flex-shrink:0;background:var(--wb-panel);color:var(--wb-secondary)}
+.is-active{color:var(--wb-secondary)}.is-active .compaction-icon{color:var(--z-caution);border-color:color-mix(in srgb,var(--z-caution) 28%,var(--wb-line));background:var(--z-caution-soft);animation:context-compress 1.8s ease-in-out infinite}
+.is-failed summary,.compaction-error{color:var(--z-danger)}
 .compaction-tokens,.compaction-duration{font-size:11px;font-variant-numeric:tabular-nums;color:var(--wb-tertiary)}
 .compaction-chevron{flex-shrink:0;transition:transform .15s}.context-compaction[open] .compaction-chevron{transform:rotate(90deg)}
-.compaction-details{margin:7px 0 0 12px;padding:2px 0 2px 20px;border-left:1px solid var(--wb-line);overflow-wrap:anywhere}
+.compaction-details{margin:7px 0 0 11px;padding:2px 0 2px 18px;border-left:1.5px solid var(--z-border-strong);overflow-wrap:anywhere}
 .compaction-details p{margin:4px 0}.compaction-details h4{font-size:12px;font-weight:500;color:var(--wb-secondary);margin:10px 0 4px}
 .compaction-details pre{max-height:280px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--wb-secondary);font-family:inherit;font-size:12px;line-height:1.7}
 @keyframes context-compress{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.82);opacity:.55}}

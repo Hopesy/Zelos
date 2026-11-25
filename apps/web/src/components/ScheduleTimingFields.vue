@@ -134,6 +134,9 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.schedule-form-row label {
+  white-space: nowrap;
+}
 .schedule-weekdays {
   border: 0;
   margin: 12px 0;
@@ -150,32 +153,54 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  border: 1px solid var(--wb-line);
-  padding: 6px 8px;
-  border-radius: 6px;
+  border: 1px solid var(--z-border-strong);
+  background: var(--wb-surface);
+  color: var(--wb-secondary);
+  padding: 5px 10px;
+  border-radius: 7px;
   font-size: 12px;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.schedule-weekdays label:hover {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+.schedule-weekdays label:has(input:checked) {
+  background: var(--wb-primary);
+  border-color: var(--wb-primary);
+  color: var(--wb-canvas);
+  font-weight: 500;
 }
 .schedule-weekdays input {
   accent-color: var(--wb-primary);
 }
 .schedule-preview {
   margin: 12px 0;
-  padding: 12px;
-  border-radius: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--wb-line);
   background: var(--wb-panel);
   font-size: 12px;
 }
 .schedule-preview b {
-  font-weight: 500;
+  font-weight: 550;
 }
 .schedule-preview ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 8px 0 0;
+  gap: 6px 8px;
+  margin: 9px 0 0;
   padding: 0;
   list-style: none;
-  color: var(--wb-tertiary);
+  color: var(--wb-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.schedule-preview li {
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--wb-line);
+  background: var(--wb-surface);
+  font-size: 11.5px;
 }
 </style>

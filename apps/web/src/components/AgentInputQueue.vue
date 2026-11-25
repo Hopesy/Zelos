@@ -94,16 +94,16 @@ async function save(item: QueuedInput, action: 'edit' | 'cancel' | 'switch' = 'e
 </template>
 
 <style scoped>
-.input-queue{margin:0 4px 7px;padding:3px 7px;border:1px solid var(--wb-line);border-radius:12px;background:var(--wb-panel);min-width:0}
+.input-queue{margin:0 4px 8px;padding:4px 9px;border:1px solid var(--z-border-strong);border-radius:12px;background:var(--wb-surface);box-shadow:0 1px 2px rgba(0,0,0,.03);min-width:0}
 .queue-list.expanded{max-height:152px;overflow-y:auto;overscroll-behavior:contain}.queue-history .queue-list{max-height:55vh}
-.queue-item{display:flex;align-items:center;gap:7px;min-height:32px;color:var(--wb-secondary);font-size:12px;min-width:0}
+.queue-item{display:flex;align-items:center;gap:8px;min-height:33px;color:var(--wb-secondary);font-size:12px;min-width:0}
 .queue-item+.queue-item{border-top:1px solid var(--wb-line)}.queue-item>svg{flex:none;color:var(--wb-tertiary)}
-.queue-status{flex:none;font-size:11px;color:var(--wb-tertiary)}.has-error .queue-status{color:var(--wb-text)}
-.queue-preview{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;line-height:28px}.queue-preview:hover{color:var(--wb-text)}
-.queue-files{display:flex;align-items:center;gap:2px;color:var(--wb-tertiary);font-size:10px;flex:none}
-.queue-actions{display:flex;gap:1px;flex:none}.queue-actions button{display:grid;place-items:center;width:25px;height:25px;border-radius:6px;color:var(--wb-secondary)}
+.queue-status{flex:none;padding:1px 6px;border-radius:5px;border:1px solid var(--wb-line);background:var(--wb-panel);font-size:10.5px;color:var(--wb-secondary)}.has-error .queue-status{color:var(--z-caution);border-color:color-mix(in srgb,var(--z-caution) 30%,transparent);background:var(--z-caution-soft)}
+.queue-preview{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;line-height:28px;color:var(--wb-text)}.queue-preview:hover{text-decoration:underline}
+.queue-files{display:flex;align-items:center;gap:2px;color:var(--wb-tertiary);font-size:10px;flex:none;font-variant-numeric:tabular-nums}
+.queue-actions{display:flex;gap:2px;flex:none}.queue-actions button{display:grid;place-items:center;width:25px;height:25px;border-radius:6px;color:var(--wb-secondary);transition:background-color 120ms ease,color 120ms ease}
 .queue-actions button:hover:not(:disabled){background:var(--wb-hover);color:var(--wb-text)}.queue-more{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--wb-tertiary);padding:3px 0 5px}
-.cancelled{opacity:.65}.queue-form{display:grid;gap:12px}.queue-form label{display:grid;gap:8px;font-size:12px}.queue-form textarea{background:var(--wb-surface);color:var(--wb-text);border:1px solid var(--wb-line);border-radius:8px;padding:10px;line-height:1.7;max-height:min(200px,30dvh);overflow:auto;resize:none}
-.queue-modes{display:flex;gap:6px}.queue-modes button{font-size:12px;padding:6px 10px;border-radius:7px;border:1px solid var(--wb-line)}.queue-modes button[aria-pressed=true]{background:var(--wb-hover);border-color:var(--wb-tertiary)}
-.queue-hint{font-size:11px;color:var(--wb-tertiary)}.form-error{font-size:11px;line-height:1.6;padding:4px 0;overflow-wrap:anywhere}.form-error button{text-decoration:underline}button:disabled{opacity:.5}button:focus-visible,textarea:focus-visible{outline:2px solid var(--wb-brand);outline-offset:2px}.spinning{animation:queue-spin 1s linear infinite}@keyframes queue-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinning{animation:none}}
+.cancelled{opacity:.65}.queue-form{display:grid;gap:12px}.queue-form label{display:grid;gap:8px;font-size:12px}.queue-form textarea{background:var(--wb-surface);color:var(--wb-text);border:1px solid var(--z-border-strong);border-radius:8px;padding:10px;line-height:1.7;max-height:min(200px,30dvh);overflow:auto;resize:none}
+.queue-modes{display:flex;gap:6px}.queue-modes button{font-size:12px;padding:6px 11px;border-radius:7px;border:1px solid var(--wb-line);color:var(--wb-secondary);transition:all 120ms ease}.queue-modes button[aria-pressed=true]{background:var(--wb-primary);color:var(--wb-canvas);border-color:var(--wb-primary);font-weight:500}
+.queue-hint{font-size:11px;color:var(--wb-tertiary)}.form-error{font-size:11px;line-height:1.6;padding:4px 0;overflow-wrap:anywhere}.form-error button{text-decoration:underline}button:disabled{opacity:.5}button:focus-visible,textarea:focus-visible{outline:2px solid var(--z-focus-line);outline-offset:2px}.spinning{animation:queue-spin 1s linear infinite}@keyframes queue-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinning{animation:none}}
 </style>

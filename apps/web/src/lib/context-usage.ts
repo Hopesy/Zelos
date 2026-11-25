@@ -4,11 +4,11 @@ export type ContextUsage = {
   breakdown?: { version: 1; estimated: boolean; categories: Record<ContextCategory, number> };
 };
 export const contextCategories = [
-  { key: 'system', name: '系统提示词', color: '#6366f1', description: '系统指令、项目规范和记忆等背景内容' },
-  { key: 'tools', name: '工具调用', color: '#10b981', description: '内置工具定义、调用参数和返回结果' },
-  { key: 'conversation', name: '对话消息', color: '#f59e0b', description: '当前携带的消息、思考内容、图片和对话摘要' },
-  { key: 'mcp', name: 'MCP', color: '#8b5cf6', description: 'MCP 工具定义、调用参数和返回结果' },
-  { key: 'skills', name: '技能', color: '#ec4899', description: '技能目录和已读取的 SKILL.md 内容；内嵌指令计入系统提示词' },
+  { key: 'system', name: '系统提示词', color: 'var(--wb-secondary)', description: '系统指令、项目规范和记忆等背景内容' },
+  { key: 'tools', name: '工具调用', color: 'var(--z-caution)', description: '内置工具定义、调用参数和返回结果' },
+  { key: 'conversation', name: '对话消息', color: 'var(--wb-primary)', description: '当前携带的消息、思考内容、图片和对话摘要' },
+  { key: 'mcp', name: 'MCP', color: '#7d8594', description: 'MCP 工具定义、调用参数和返回结果' },
+  { key: 'skills', name: '技能', color: 'color-mix(in srgb, var(--wb-tertiary) 72%, var(--wb-canvas))', description: '技能目录和已读取的 SKILL.md 内容；内嵌指令计入系统提示词' },
 ] as const;
 export function usageRows(context?: ContextUsage | null) {
   const data = context?.breakdown;

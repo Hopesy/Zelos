@@ -25,7 +25,7 @@ function focusSafeAction(event: Event) {
 <template>
   <Modal open class="desktop-exit-dialog" :title="title" :description="description" @open-auto-focus="focusSafeAction" @update:open="open => !open && emit('choose', 'cancel')">
     <template #heading>
-      <span class="exit-symbol" aria-hidden="true"><component :is="unknown ? Unplug : active ? ListTodo : CalendarClock" :size="18" :stroke-width="1.75" /></span>
+      <span class="exit-symbol" :class="{ caution: active > 0 || unknown }" aria-hidden="true"><component :is="unknown ? Unplug : active ? ListTodo : CalendarClock" :size="18" :stroke-width="1.75" /></span>
       {{ title }}
     </template>
     <div ref="actions" class="modal-actions">
@@ -42,7 +42,8 @@ html.desktop-exit-host, .desktop-exit-host body, .desktop-exit-host #app { backg
 .desktop-exit-dialog { width: 408px; }
 .desktop-exit-dialog .modal-title { display: flex; align-items: center; gap: 12px; padding-right: 20px; font-size: 18px; line-height: 26px; }
 .desktop-exit-host[data-exit-surface="tray"] .modal-title { app-region: drag; }
-.exit-symbol { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--z-accent-soft); color: var(--z-link); }
+.exit-symbol { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--wb-line); background: var(--wb-panel); color: var(--wb-text); }
+.exit-symbol.caution { border-color: color-mix(in srgb, var(--z-caution) 28%, transparent); background: var(--z-caution-soft); color: var(--z-caution); }
 .desktop-exit-dialog .modal-description { margin-top: -2px; color: var(--wb-secondary); line-height: 1.65; }
 .desktop-exit-dialog .modal-actions { margin-top: 5px; }
 .desktop-exit-dialog .modal-actions button { min-width: 82px; }

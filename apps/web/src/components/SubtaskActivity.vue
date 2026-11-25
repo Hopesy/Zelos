@@ -79,16 +79,16 @@ onBeforeUnmount(() => { revision++; controller?.abort(); clearInterval(clock); }
 .subtask-activity { margin:8px 0 0 24px; min-width:0; }
 .subtask-current { display:flex; align-items:center; gap:7px; min-width:0; color:var(--wb-secondary); line-height:1.7; }
 .subtask-current > svg,.subtask-process li > svg { flex:none; color:var(--wb-tertiary); }
-.subtask-current-args { min-width:0; max-width:48%; overflow-x:auto; color:var(--wb-tertiary); font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:nowrap; scrollbar-width:thin; }
+.subtask-current-args { min-width:0; max-width:48%; padding:1px 6px; border-radius:4px; border:1px solid var(--wb-line); background:var(--wb-panel); overflow-x:auto; color:var(--wb-secondary); font:10.5px/1.45 var(--font-mono); white-space:nowrap; scrollbar-width:thin; }
 .subtask-process-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:7px 0 0 -15px; }
 .subtask-process-toggle { display:flex; align-items:center; gap:3px; color:var(--wb-tertiary); font-size:11px; }
 .subtask-duration { color:color-mix(in srgb,var(--wb-tertiary) 78%,transparent); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .subtask-process-toggle > svg { opacity:0; }.subtask-activity:hover .subtask-process-toggle > svg,.subtask-process-toggle:focus-visible > svg { opacity:1; }
 .subtask-process-toggle:hover,.subtask-process a:hover { color:var(--wb-text); }
-.subtask-process ol { list-style:none; margin:8px 0; padding:0; max-height:260px; overflow:auto; scrollbar-width:thin; }
+.subtask-process ol { list-style:none; margin:8px 0 8px 4px; padding:2px 0 2px 12px; border-left:1.5px solid var(--z-border-strong); max-height:260px; overflow:auto; scrollbar-width:thin; }
 .subtask-process li { display:grid; gap:2px; padding:4px 0; color:var(--wb-tertiary); line-height:1.6; overflow-wrap:anywhere; }
 .subtask-process-line { display:flex; align-items:flex-start; gap:7px; min-width:0; }.subtask-process-line > svg { flex:none; margin-top:3px; }
-.subtask-process li.failed { color:var(--wb-danger,#bd5353); }
+.subtask-process li.failed { color:var(--z-danger); }
 .subtask-process-args { display:block; max-width:100%; margin-left:21px; overflow-x:auto; color:color-mix(in srgb,var(--wb-tertiary) 88%,transparent); font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre; scrollbar-width:thin; }
 .subtask-process p { color:var(--wb-tertiary); margin:8px 0; font-size:11px; }.subtask-process p button { margin-left:8px; text-decoration:underline; }
 .subtask-process a { display:inline-flex; align-items:center; gap:3px; color:var(--wb-secondary); font-size:11px; text-decoration:none; }
