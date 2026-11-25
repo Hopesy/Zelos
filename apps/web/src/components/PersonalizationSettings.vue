@@ -45,10 +45,10 @@ const selected = computed(() => styles.find(style => style.id === zelos.settings
 .personalization-heading { margin-bottom: 14px; }
 .personalization-heading h3 { margin: 0; font-size: 17px; font-weight: 600; }
 .personalization-heading p { margin: 4px 0 0; font-size: 12px; color: var(--wb-tertiary); }
-.reply-style-panel,.process-display-panel { border: 1px solid var(--wb-line); border-radius: 11px; background: var(--wb-canvas); overflow: hidden; }
+.reply-style-panel,.process-display-panel { border: 1px solid var(--wb-line); border-radius: 12px; background: var(--wb-surface); overflow: hidden; }
 .process-display-panel { margin-top: 10px; }
 .reply-style-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
-.reply-style-icon { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; color: var(--wb-secondary); background: var(--wb-panel); }
+.reply-style-icon { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; border: 1px solid var(--wb-line); color: var(--wb-secondary); background: var(--wb-panel); }
 .reply-style-copy { min-width: 0; flex: 1; }
 .reply-style-copy label { font-size: 13px; font-weight: 550; color: var(--wb-text); }
 .reply-style-copy p { margin: 3px 0 0; font-size: 11px; line-height: 1.5; color: var(--wb-tertiary); }
@@ -60,7 +60,7 @@ const selected = computed(() => styles.find(style => style.id === zelos.settings
 .style-example summary:hover { background: var(--wb-hover); }
 .style-example summary:focus-visible { outline: 2px solid var(--wb-primary); outline-offset: -3px; }
 .style-example[open] summary > svg { transform: rotate(90deg); }
-.style-example > div { padding: 0 14px 12px 32px; }
+.style-example > div { margin: 0 14px 12px 32px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--wb-line); background: var(--wb-panel); }
 .style-example > div > span { font-size: 11px; color: var(--wb-tertiary); }
 .style-example p { margin: 5px 0 0; font-size: 12px; line-height: 1.7; color: var(--wb-secondary); }
 .personalization-section { margin-top: 18px; }
@@ -68,10 +68,10 @@ const selected = computed(() => styles.find(style => style.id === zelos.settings
 .personalization-section-title h4 { margin: 0; font-size: 13px; font-weight: 550; color: var(--wb-text); }
 .personalization-section-title small { font-size: 10px; color: var(--wb-tertiary); font-variant-numeric: tabular-nums; }
 .personalization-hint { margin: 5px 0 10px; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }
-.personalization-page :deep(.personalization-instructions) { width: 100%; height: 104px; min-height: 88px; padding: 10px 12px; resize: vertical; font-size: 12px; line-height: 1.7; background: var(--wb-canvas); }
-.personalization-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 13px 14px; border: 1px solid var(--wb-line); border-radius: 11px; background: var(--wb-canvas); }
+.personalization-page :deep(.personalization-instructions) { width: 100%; height: 104px; min-height: 88px; padding: 10px 12px; resize: vertical; font-size: 12px; line-height: 1.7; border-color: var(--z-border-strong); background: var(--wb-surface); }
+.personalization-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 13px 14px; border: 1px solid var(--wb-line); border-radius: 12px; background: var(--wb-surface); }
 .personalization-fields > label { display: grid; gap: 7px; min-width: 0; font-size: 12px; color: var(--wb-secondary); }
-.personalization-fields :deep(input) { width: 100%; height: 34px; min-width: 0; font-size: 12px; }
+.personalization-fields :deep(input) { width: 100%; height: 34px; min-width: 0; font-size: 12px; border-color: var(--z-border-strong); background: var(--wb-canvas); }
 .personalization-login { margin-top: 16px; }
 @container(max-width: 380px) { .reply-style-row { flex-wrap: wrap; }.personalization-page :deep(.reply-style-select) { width: 100%; }.personalization-fields { grid-template-columns: 1fr; gap: 12px; } }
 </style>

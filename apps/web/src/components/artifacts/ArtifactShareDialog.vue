@@ -160,3 +160,91 @@ async function copy(url: string) {
     </template>
   </Modal>
 </template>
+<style scoped>
+.artifact-share-file {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  border: 1px solid var(--wb-line);
+  border-radius: 10px;
+  background: var(--wb-panel);
+}
+.artifact-share-file > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.artifact-share-file b {
+  font-size: 13px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.artifact-share-file small {
+  font-size: 11px;
+  color: var(--wb-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.artifact-share-file > svg {
+  flex-shrink: 0;
+  color: var(--wb-secondary);
+}
+.artifact-share-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--wb-secondary);
+  white-space: nowrap;
+}
+.artifact-share-settings :deep([role="combobox"]) {
+  width: 136px;
+  flex: none;
+}
+.artifact-share-settings b {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--wb-text);
+}
+.artifact-shares {
+  border-top: 1px solid var(--wb-line);
+  padding-top: 14px;
+  display: grid;
+  gap: 12px;
+}
+.artifact-shares h4 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wb-secondary);
+  margin: 0;
+}
+.artifact-share-entry {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--wb-line);
+  border-radius: 9px;
+  background: var(--wb-panel);
+}
+.artifact-share-entry > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.artifact-share-entry input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--z-border-strong);
+  border-radius: 7px;
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  outline: none;
+}
+</style>

@@ -38,12 +38,24 @@
   line-height: 1.8;
 }
 .extension-empty {
-  padding: 40px 12px;
+  padding: 36px 18px;
+  margin: 12px 0;
+  border: 1px solid var(--wb-line);
+  border-radius: 12px;
+  background: var(--wb-surface);
   text-align: center;
+  color: var(--wb-secondary);
+  font-size: 13px;
+}
+.extension-empty small {
+  display: block;
+  margin-top: 6px;
   color: var(--wb-tertiary);
+  font-size: 11.5px;
 }
 .extension-empty > svg {
-  margin: auto auto 12px;
+  margin: auto auto 10px;
+  color: var(--wb-tertiary);
 }
 .extension-form {
   display: grid;

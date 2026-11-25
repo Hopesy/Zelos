@@ -591,7 +591,7 @@ async function changePage(delta: number) {
   </section>
 </template>
 <style scoped>
-.usage-cost { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--wb-secondary); margin:0 0 14px; }.usage-cost b { margin-left:6px; color:var(--wb-text); font-variant-numeric:tabular-nums; }.usage-cost small { color:var(--wb-tertiary); font-size:11px; }
+.usage-cost { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; font-size:12px; color:var(--wb-secondary); margin:0 0 14px; }.usage-cost b { display:inline-flex; padding:2px 7px; margin-left:6px; border-radius:5px; border:1px solid var(--wb-line); background:var(--wb-panel); color:var(--wb-text); font-variant-numeric:tabular-nums; }.usage-cost small { color:var(--wb-tertiary); font-size:11px; }
 .usage-page {
   display: flex;
   flex-direction: column;
@@ -628,7 +628,7 @@ async function changePage(delta: number) {
   height: 34px;
   border: 1px solid var(--wb-line);
   border-radius: 10px;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
 }
 .usage-title h3 {
   font-size: 17px;
@@ -664,7 +664,7 @@ async function changePage(delta: number) {
 .usage-overview {
   border: 1px solid var(--wb-line);
   border-radius: 12px;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
   padding: 12px 14px;
 }
 .usage-total-row {
@@ -782,7 +782,7 @@ async function changePage(delta: number) {
 }
 .usage-view-switch button[aria-pressed="true"] {
   color: var(--wb-text);
-  border-bottom-color: var(--wb-text);
+  border-bottom-color: var(--wb-primary);
   font-weight: 600;
 }
 .usage-model-provider,
@@ -833,7 +833,7 @@ async function changePage(delta: number) {
   min-width: 0;
   padding-left: 31px;
   font-size: 11px;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
 }
 .usage-filter :deep([data-slot="select-value"]) {
   overflow: hidden;
@@ -888,7 +888,7 @@ async function changePage(delta: number) {
   padding: 0 12px;
   border: 0;
   border-radius: 0;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
   min-width: 0;
 }
 .usage-stats article > div {
@@ -947,7 +947,7 @@ async function changePage(delta: number) {
   padding: 12px;
   border: 1px solid var(--wb-line);
   border-radius: 12px;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
   margin-bottom: 12px;
 }
 .usage-model-row {
@@ -1025,7 +1025,7 @@ async function changePage(delta: number) {
   overscroll-behavior-x: contain;
   border: 1px solid var(--wb-line);
   border-radius: 11px;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
 }
 .usage-table {
   width: 100%;
@@ -1135,7 +1135,7 @@ async function changePage(delta: number) {
   height: 28px;
   border: 1px solid var(--wb-line);
   border-radius: 7px;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
 }
 .usage-pagination button:disabled {
   opacity: 0.35;
