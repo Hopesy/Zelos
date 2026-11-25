@@ -11,7 +11,6 @@ import {hashFile} from '../apps/server/src/native-runtime.mjs';
 import {manifestSchema} from '../apps/server/src/capability-artifacts.mjs';
 import {builtinCapabilityLabels} from '../apps/server/src/builtin-capabilities.mjs';
 import {documentServicePackages} from '../apps/server/src/document-service-packages.mjs';
-import {prepareRecadPython} from './prepare-recad-python.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 export const documentCapabilityPackages={
@@ -42,7 +41,6 @@ export async function prepareDocumentCapabilities(service,output,baseUrl=process
       await writeFile(join(runtime,'package.json'),JSON.stringify({name:'@zelos/capability-'+name,private:true,type:'module'}));
       await copyInstalledDependencies(service,runtime,documentCapabilityPackages[name]);
       await pruneContainer(runtime);
-      if(name==='cad')await prepareRecadPython(runtime,join(scratch,'python-cache'));
       const files=[],epoch=new Date('2000-01-01T00:00:00Z');
       async function visit(dir){
         for(const entry of (await readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name,'en'))){

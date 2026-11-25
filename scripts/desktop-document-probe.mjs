@@ -41,7 +41,7 @@ let runtime = new McpRuntime();
 try {
   for(const [kind,source] of [['pdf',path],['cad',drawing]]){
     const preparationEvents=[];
-    const input={connection:{transport:'stdio',command:'zelos-document-mcp',args:[kind],env:kind==='cad'&&process.env.RECAD_PYTHON?{RECAD_PYTHON:process.env.RECAD_PYTHON}:{}},
+    const input={connection:{transport:'stdio',command:'zelos-document-mcp',args:[kind],env:{}},
       cwd:root,stateDir:join(root,'state'),cloud:false,timeoutMs:90000,sessionKey:'package-'+kind};
     const data=result=>{assert.equal(!!result.isError,false,JSON.stringify(result));assert.equal(result.structuredContent.ok,true);return result.structuredContent.data;};
     const call=(name,args)=>runtime.request({...input,operation:{action:'call',tool:kind+'_'+name,args}});

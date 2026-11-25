@@ -32,14 +32,9 @@ export function resolveDocumentMcp(connection, cwd, runtime, stateDirectory) {
   const kind = connection.args?.[0], spec = documentServicePackages[kind];
   if (connection.args?.length !== 1 || !spec) throw Error('无效的文档连接器参数');
   const root = resolve(cwd), state = resolve(stateDirectory || join(root, '.zelos', 'document-services'));
-  // Windows capability archives carry the complete interpreter closure. The
-  // public CLI checks it; explicit per-connection Python remains authoritative.
-  const python = kind === 'cad' && runtime && process.platform === 'win32'
-    ? connection.env?.RECAD_PYTHON || join(runtime, 'python', 'python.exe') : undefined;
   return { ...connection, command: process.execPath, cwd: root,
     args: [documentServiceCommand(kind, runtime), 'mcp', '--transport', 'stdio', '--backend', 'local',
-      '--input-root', root, '--output-root', join(root, 'output', spec.name), '--data-dir', join(state, spec.name),
-      ...(python ? ['--python', python] : [])],
+      '--input-root', root, '--output-root', join(root, 'output', spec.name), '--data-dir', join(state, spec.name)],
     env: { ...connection.env },
   };
 }

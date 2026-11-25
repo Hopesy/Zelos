@@ -23,6 +23,7 @@ await withBuildScratch(scratch,'verify-',async directory=>{
       const [built]=await prepareDocumentCapabilities(join(root,'apps/server'),temporary,undefined,{names:[name],scratchRoot:join(temporary,'build')});
       const manifestPath=join(temporary,'capabilities',built.manifest),manifest=JSON.parse(await readFile(manifestPath,'utf8'));
       assert.ok(manifest.files.every(file=>!/@dmytro-prototypes|@sylphx|anymd/.test(file.path)));
+      assert.equal(manifest.files.some(file=>file.path.startsWith('python/')),false);
       const cache=join(temporary,'cache'),{name:_importedName,...ref}=await importCapability(manifestPath,cache);
       const prepared=await prepareCapability(ref,cache),workspace=join(temporary,'中文 图纸');await mkdir(workspace);
       const originalFetch=globalThis.fetch;
@@ -30,10 +31,10 @@ await withBuildScratch(scratch,'verify-',async directory=>{
       try{
         const concurrent=await Promise.all(Array.from({length:4},()=>prepareCapability(ref,cache)));
         assert.ok(concurrent.every(value=>value.runtime===prepared.runtime));
-        if(kind==='cad'&&process.platform==='win32'){
-          const python=join(prepared.runtime,'python/python.exe'),bytes=await readFile(python);
-          await writeFile(python,Buffer.alloc(bytes.length));
-          await prepareCapability(ref,cache);assert.deepEqual(await readFile(python),bytes);
+        if(kind==='cad'){
+          const target=join(prepared.runtime,'node_modules/zelos-recad/package.json'),bytes=await readFile(target);
+          await writeFile(target,Buffer.alloc(bytes.length));
+          await prepareCapability(ref,cache);assert.deepEqual(await readFile(target),bytes);
         }
       }finally{globalThis.fetch=originalFetch;}
       const source=join(workspace,kind==='pdf'?'端子排.pdf':'端子排.dxf');
@@ -47,7 +48,7 @@ await withBuildScratch(scratch,'verify-',async directory=>{
       const env={PATH:join(temporary,'empty-path'),Path:join(temporary,'empty-path'),LOCALAPPDATA:profile,APPDATA:profile,USERPROFILE:profile,HOME:profile,RECAD_PYTHON:'',PYTHONHOME:'',PYTHONPATH:''};
       const connection=resolveDocumentMcp({transport:'stdio',command:'zelos-document-mcp',args:[kind],env},workspace,prepared.runtime,join(temporary,'document-state'));
       assert.ok(connection.args[0].startsWith(prepared.runtime));
-      if(kind==='cad'&&process.platform==='win32')assert.equal(connection.args.at(-1),join(prepared.runtime,'python','python.exe'));
+      assert.equal(connection.args.includes('--python'),false);
       let runtime=new McpRuntime();
       try{
         const input={connection,cwd:workspace,stateDir:join(temporary,'state'),cloud:false,timeoutMs:90000,sessionKey:'packaged-'+kind};
@@ -62,9 +63,9 @@ await withBuildScratch(scratch,'verify-',async directory=>{
         const exported=data(await call('read_artifact',{jobId,name:png.name,mode:'export'}));assert.equal((await stat(exported.path)).size,png.bytes);
         await runtime.close();runtime=new McpRuntime();
         const recovered=data(await call('job_status',{jobId}));assert.deepEqual(recovered.result,job.result);
-        return {name,kind,package:kind==='pdf'?'zelos-repdf@0.1.0':'zelos-recad@0.1.0',archiveBytes:built.bytes,unpackedBytes:manifest.files.reduce((n,f)=>n+f.bytes,0),files:manifest.files.length,
+        return {name,kind,package:kind==='pdf'?'zelos-repdf@0.2.0':'zelos-recad@0.3.0',archiveBytes:built.bytes,unpackedBytes:manifest.files.reduce((n,f)=>n+f.bytes,0),files:manifest.files.length,
           manifestSha256:ref.manifest.sha256,tools:scan.tools.map(tool=>tool.name),rendered:true,imageRead:true,exported:true,recovered:true,
-          systemPythonHidden:true,emptyUserData:true,offlineConcurrentReuse:true,pythonCorruptionRepaired:kind==='cad'&&process.platform==='win32'};
+          systemPythonHidden:true,emptyUserData:true,offlineConcurrentReuse:true,corruptionRepaired:kind==='cad'};
       } finally {await runtime.close();}
     });
     report.entries.push(entry);

@@ -22,7 +22,7 @@ for (const kind of ['pdf', 'cad']) test(`${kind}: published MCP schemas, Unicode
     pdf.fontSize(14).text('Terminal X1: 01 02 03',30,30);pdf.rect(25,25,230,100).stroke();
     pdf.addPage().text('Terminal X2: 11 12 13',30,30);pdf.end();await writeFile(source,await data);
   }else await copyFile(new URL('../../../tests/tooling/fixtures/cad-mcp-unicode.dxf',import.meta.url),source);
-  const env=kind==='cad'&&process.env.RECAD_PYTHON?{RECAD_PYTHON:process.env.RECAD_PYTHON}:{};
+  const env={};
   const input={connection:{transport:'stdio',command:'zelos-document-mcp',args:[kind],env},cwd:root,stateDir:join(directory,'state'),cloud:false,timeoutMs:45000,sessionKey:kind};
   const call=(name,args,options={})=>runtime.request({...input,...options,operation:{action:'call',tool:`${kind}_${name}`,args}});
   const data=result=>{assert.equal(!!result.isError,false,JSON.stringify(result));assert.equal(result.structuredContent.ok,true);return result.structuredContent.data;};

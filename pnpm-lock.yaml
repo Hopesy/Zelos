@@ -210,11 +210,11 @@ importers:
         specifier: 3.4.0
         version: 3.4.0
       zelos-recad:
-        specifier: 0.1.0
-        version: 0.1.0(supports-color@7.2.0)
+        specifier: 0.3.0
+        version: 0.3.0(supports-color@7.2.0)
       zelos-repdf:
-        specifier: 0.1.0
-        version: 0.1.0(supports-color@7.2.0)
+        specifier: 0.2.0
+        version: 0.2.0(supports-color@7.2.0)
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -359,11 +359,11 @@ importers:
         specifier: 3.4.0
         version: 3.4.0
       zelos-recad:
-        specifier: 0.1.0
-        version: 0.1.0(supports-color@7.2.0)
+        specifier: 0.3.0
+        version: 0.3.0(supports-color@7.2.0)
       zelos-repdf:
-        specifier: 0.1.0
-        version: 0.1.0(supports-color@7.2.0)
+        specifier: 0.2.0
+        version: 0.2.0(supports-color@7.2.0)
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -1466,7 +1466,9 @@ packages:
   '@smithy/core@3.36.2':
     resolution: {integrity: sha512-oRw0rB9QSUiCZfEs23G5F4Af+b2rQt1lItIICWu5IejFNd+uPM8SWqiKLMpQ6bX1Q7slsLbjuoE2niErFtkVPQ==}
     engines: {node: '>=18.0.0'}
-    deprecated: Deprecated due to a bug in custom logger data redaction. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
+    deprecated: |-
+      Deprecated due to a bug in custom logger data redaction. Upgrade to the latest version. If you used a custom logger with this
+        version, review your logs and rotate any credentials or other secrets. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   '@smithy/credential-provider-imds@4.5.2':
     resolution: {integrity: sha512-A9uSdn72ozbRUSit0eib0TW7nXuNPlaeM0zcGkJ+nE6tFcSDbnmtwoxbTCFBukVQcszDAyvsd7+rTduPTXpygg==}
@@ -5729,13 +5731,13 @@ packages:
     resolution: {integrity: sha512-xYqdZFUK/VYazNl/oCDYN+3WloWQwMfZxBoiNt6qNyk+xfOdi598muWE42rNZFp1kNOiqW936q5RhUdnpqElSg==}
     engines: {node: '>=18'}
 
-  zelos-recad@0.1.0:
-    resolution: {integrity: sha512-L0p2vTV1nGTZ2KYyUwGOUft6tLhWzBGrXkFUz8Z8gLjx3nVQOcOfbRxzOubrPM/1tRxeDJgNbMEZHu2iX28iiw==}
+  zelos-recad@0.3.0:
+    resolution: {integrity: sha512-FlxmP5HujgCRmE8pbp97NY8aiK0nv5v/rsfEyLjW6nvzfhUnCqFBnOvAVd+Ft4Uau7SAvncehxqX9PPJn43o5g==}
     engines: {node: '>=24.13.0'}
     hasBin: true
 
-  zelos-repdf@0.1.0:
-    resolution: {integrity: sha512-giCTKiC3Iznw4magB+gTJ95wgyM5qvkUEv/6BNhNFUeJYsOgpcUVC6+YVOEPOLNcdMhKWQ5OMXT3bt0Wx+Pj5A==}
+  zelos-repdf@0.2.0:
+    resolution: {integrity: sha512-sTqUJPr8tdOJWgOqoZ6urgQL1VMSmkIFLLF7O1G6jxge78kY7wJTvx292RHVtcPl1/Tpx3E22GBn2YADZrEmDA==}
     engines: {node: '>=24.13.0'}
     hasBin: true
 
@@ -7611,8 +7613,8 @@ snapshots:
       undici: 6.28.1
       ws: 8.22.0
       yauzl: 3.4.0
-      zelos-recad: 0.1.0(supports-color@7.2.0)
-      zelos-repdf: 0.1.0(supports-color@7.2.0)
+      zelos-recad: 0.3.0(supports-color@7.2.0)
+      zelos-repdf: 0.2.0(supports-color@7.2.0)
       zod: 4.6.5
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
@@ -11797,7 +11799,7 @@ snapshots:
 
   yoctocolors@2.2.0: {}
 
-  zelos-recad@0.1.0(supports-color@7.2.0):
+  zelos-recad@0.3.0(supports-color@7.2.0):
     dependencies:
       '@mlightcad/data-model': 1.15.2
       '@mlightcad/libredwg-converter': 3.15.2(@mlightcad/data-model@1.15.2)
@@ -11809,6 +11811,7 @@ snapshots:
       env-paths: 3.0.0
       fastify: 5.12.5
       iconv-lite: 0.7.0
+      mupdf: 1.28.1
       pdf-lib: 1.17.1
       proper-lockfile: 4.1.2
       zod: 4.6.7
@@ -11816,7 +11819,7 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
 
-  zelos-repdf@0.1.0(supports-color@7.2.0):
+  zelos-repdf@0.2.0(supports-color@7.2.0):
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
       env-paths: 3.0.0

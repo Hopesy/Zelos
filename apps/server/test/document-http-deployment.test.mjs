@@ -17,7 +17,6 @@ for(const [kind,engine] of [['pdf','repdf'],['cad','recad']])test(`${engine} HTT
   const runtime=new McpRuntime(),prefix=engine.toUpperCase(),env={...process.env};
   for(const key of Object.keys(env))if(/^(RECAD_|REPDF_)/.test(key))delete env[key];
   Object.assign(env,{[prefix+'_TOKEN']:token,TEMP:root,TMP:root,TMPDIR:root});
-  if(process.env.RECAD_PYTHON)env.RECAD_PYTHON=process.env.RECAD_PYTHON;
   const probe=createServer();await new Promise(done=>probe.listen(0,'127.0.0.1',done));
   const port=probe.address().port;await new Promise(done=>probe.close(done));
   const entry=fileURLToPath(new URL('../src/command.js',import.meta.resolve(`zelos-${engine}/mcp`)));

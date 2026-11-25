@@ -2,7 +2,7 @@
 # compose.cloud.yml. Each Compose project owns separate service data and tokens.
 services:
   recad-mcp:
-    image: ${RECAD_MCP_IMAGE:-zelos-recad:0.1.0}
+    image: ${RECAD_MCP_IMAGE:-zelos-recad:0.3.0}
     restart: unless-stopped
     command:
       - node
@@ -40,7 +40,7 @@ services:
       retries: 3
       start_period: 30s
   repdf-mcp:
-    image: ${REPDF_MCP_IMAGE:-zelos-repdf:0.1.0}
+    image: ${REPDF_MCP_IMAGE:-zelos-repdf:0.2.0}
     restart: unless-stopped
     command:
       - node

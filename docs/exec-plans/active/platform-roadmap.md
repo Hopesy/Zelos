@@ -2,6 +2,8 @@
 
 ## 接续摘要
 
+- **2026-11-25 `zelos-recad@0.3.0` 纯 Node/WASM 升级与 32 MiB Python 锁包清理（已发布并验收）**：配合 `zelos-recad@0.3.0`（提交 `e5a0a47`，`sha512-FlxmP5Hu…`，构建指纹 `468f7f51…`，官方 npm `latest`/`next` 均为 `0.3.0`）彻底移除全部外围 Python 脚本，`@zelos/server`、`@zelos/execution-runtime`、`skills/digitize-drawing/runtime` 及文档容器部署模板同步升至 `"0.3.0"`，删除 `scripts/recad-python.lock.json`（32.15 MiB 嵌入式 Python 3.12 + wheel 载荷）与 `scripts/prepare-recad-python.mjs`，移除 MCP `--python` 注入。`@zelos/server` 全套构建与 `digitize-drawing` 打包通过；独立离线能力包验证（`verify-document-capabilities.mjs`）确认 `cad` 包无任何 `python/` 文件并缩减至 `4,038` 文件 / `53.63 MiB`，在空 `PATH` 下通过 MCP 渲染、导出、重启恢复与损坏自愈；`12/12` 项 MCP/HTTP/数字化/本地文档回归单测全绿。同期 `XDTerminal`、`XDTrace`、`XDTag` 亦已完成 `0.3.0` 纯 Node 切换验收，详见 [XDTag 实施总报告](../../../../XDTag/.xdtag-temp/recad-030-implementation-20261125/report.md)。
+
 - **2026-11-24 XDTerminal 架构治理容量配套（已发布并验收）**：技能导入/执行器/工作区快照集中为512文件、4 MiB，公开只读容量接口及8 MiB请求体生效，桌面目录选择复用合同。25项专项、服务构建及6个镜像模块核对通过；正式接收端`architecture-capacity-20261124`已备份发布，1.04MB完整包和2.72MB增长样本逐字节回读，测试包随后停用。账号profile保持，实际high/low为1.274/1.466秒。详见[交付记录](../../histories/desktop-pi-evolution.md#architecture-capacity-20261124)；调用方主程序/USB验收沿[XDTerminal AR2/AR8](../../../../XDTerminal/docs/exec-plans/active/project-roadmap.md#architecture-audit-20261124)，原桌面改动保留。
 
 - **2026-11-24 通用配置七项修复（已修复、复核并验收）**：云端全量校验/事务固定发布、稳定账号身份、用途原生基底和CLI只读能力/来源查询已交付；调用方七项全部闭合，TD-22关闭。13项专项及最终发布复测通过，`agent-panel-fixes-20261124`镜像9模块一致、健康healthy，真实high/low为2.117/1.068秒，账号默认与全部profile保持。见[交付记录](../../histories/desktop-pi-evolution.md#agent-panel-fixes-20261124)和[XDTerminal验收报告](../../../../XDTerminal/.xdterminal-temp/agent-panel-fixes-20261124/验收报告.md)。
@@ -371,6 +373,15 @@ ACC-02 收尾切片已沿Pi公开agent_before_settle落地；正常完成、初�
 | DOC-07 | [x] 候选包验收 | Windows/Linux实际tarball、各八组合44操作、12项直接引擎/CLI/HTTP、严格类型消费者、随包源码重建及Zelos/Pi客户端通过 |
 | DOC-08 | [x] npm发布与registry验收 | zelos-recad/zelos-repdf 0.1.0公开可安装；latest/next均为0.1.0，registry integrity与已测包一致，全新安装/运行/源码重建通过 |
 | DOC-09 | [x] S0～S6完成（2026-11-25） | Recad0.2.0已发布next/latest；三端正式统一精确包及SHA512，完整CAD柜、旧新数据回退、正常启动/重启和受影响独立入口通过；RePDF npm后续单独推进 |
+| DOC-10 | [x] S0～S6及Zelos内部0.2.0升级全部完成（2026-11-25） | RePDF0.2.0已通过OIDC发布next并晋升latest（`sha512-sTqUJPr8…`）；Terminal/Trace/Tag/Zelos四端统一精确锁定 `zelos-recad@0.2.0` 与 `zelos-repdf@0.2.0` 及同一构建指纹，真实整柜PDF、SkillRuntime全PDF与连续重启全部通过 |
+
+<a id="repdf-three-project-switch-20261125"></a>
+### DOC-10：四端ReCAD/RePDF 0.2.0统一接入（2026-11-25）
+
+- **交付结论：** 独立仓 `Hopesy/repdf` 提交 `ee5db89` 已通过 GitHub OIDC（Actions `45548725007`）自动发布 `zelos-repdf@0.2.0` 并经 `latest-v0.2.0` 晋升 `latest`，官方 registry `dist-tags` 为 `{"latest":"0.2.0","next":"0.2.0"}`（tarball `131,015` 字节，运行文件 `77`，构建指纹 `d39ef9e8bbe11b4971b164368de1f9f2eac2dc32857eb4000b34b933bafbc980`）。
+- **三业务端正式验收：** `XDTerminal`（`:18771/:18772` 正式启动、`19/19` 启动清理单测、`15/15` Python 集成回归）、`XDTrace`（合并保留同期 `xdtrace-symbol-conversion` 改动、`15/15` 架构门禁、`56/56` RePDF/存储回归、`:18473` 真实 PDF 渲染与同目录连续重启）、`XDTag`（`bridge.mjs`＋`repdf_runtime.py` 常驻有界会话、静态 AST 守卫 PDF 零 `fitz` 导入、`8/8` 类型、`0` lint 错误、`200` 项引擎单测与 `22/22` 整柜不变量）均已验收通过。
+- **Zelos 内部同步升级至 `0.2.0`：** 按用户补充要求，已将 `apps/server`、`packages/execution-runtime`、`skills/digitize-drawing/runtime`、`document-service-packages.mjs`、`recad-python.lock.json` 及 `deploy/compose.documents.yml` 中的 `zelos-recad` 与 `zelos-repdf` 全部从 `0.1.0` 升级至精确 `0.2.0`（构建指纹分别与三端一致：`f8c6fe72…` / `d39ef9e8…`），刷新 `digitize-drawing/runtime.json` 校验和并通过 `@zelos/server` 构建、`verify-pi-runtime`、MCP 动态发现、本地文档能力及原生 `digitization-documents.verify.mjs` 全量 `19/19` 项验收，回执见 [zelos-020-acceptance.json](../../../../XDTag/.xdtag-temp/repdf-npm-implementation-20261125/zelos/zelos-020-acceptance.json)。
+- **证据与方案：** 详见[三项目RePDF切换方案](../../../../XDTag/docs/design/three-project-repdf-npm-migration.md)与[实施总报告](../../../../XDTag/.xdtag-temp/repdf-npm-implementation-20261125/report.md)。
 
 <a id="recad-three-project-switch-20261124"></a>
 ### DOC-09：三项目Recad npm接入（2026-11-24）

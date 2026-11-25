@@ -33,5 +33,5 @@ overrides:
 saveExact: true
 
 minimumReleaseAgeExclude:
-  - zelos-recad@0.1.0
-  - zelos-repdf@0.1.0
+  - zelos-recad@0.3.0
+  - zelos-repdf@0.2.0

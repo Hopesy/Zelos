@@ -1441,5 +1441,5 @@
     "assets/symbol-library/标准符号/ZLQK/H.svg": "8dbd38de55f637f561e1e2058e7a2230290cc410ced23212d0333201f9aa3ab3",
     "assets/symbol-library/标准符号/ZLQK/manifest.json": "dc5bb6868230281aef5c6f403616d1232429d31b17e92557e49e5c2bf9efc6ed"
   },
-  "documentEngines": {"packages": {"zelos-recad": "0.1.0", "zelos-repdf": "0.1.0"}, "lock": "package-lock.json", "adaptations": "engine/source.json"}
+  "documentEngines": {"packages": {"zelos-recad": "0.3.0", "zelos-repdf": "0.2.0"}, "lock": "package-lock.json", "adaptations": "engine/source.json"}
 }

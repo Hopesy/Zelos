@@ -23,7 +23,7 @@ export async function documentEnvironment(){
   return {packages,fonts};
 }
 
-export async function runDocumentEngine(kind,input,output,python,controls={}){
+export async function runDocumentEngine(kind,input,output,_python,controls={}){
   await documentEnvironment();
   await mkdir(output,{recursive:true});
   let result;
@@ -40,7 +40,7 @@ export async function runDocumentEngine(kind,input,output,python,controls={}){
         resources=join(directory,'resources.json');await writeFile(resources,JSON.stringify(bundle.resources.manifest),{flag:'wx'});
       }
       const native=join(stage,'native');await mkdir(native);
-      result=await runWorker({source,output:native,request:bundle.request,resources,python,serverFonts:{bundled:true},recovery:'strict'},controls);
+      result=await runWorker({source,output:native,request:bundle.request,resources,serverFonts:{bundled:true},recovery:'strict'},controls);
       for(const artifact of result.artifacts)await copyFile(join(native,artifactName(artifact.name)),join(output,artifact.name));
     }finally{await rm(stage,{recursive:true,force:true});}
   }else if(kind==='pdf'){
@@ -65,7 +65,7 @@ async function main(){
     const {prepareRecadRuntime}=await import('zelos-recad/setup');
     const {capabilities}=await import('zelos-recad/contracts');
     const {checkEngine}=await import('zelos-repdf/runtime');
-    const cad=await prepareRecadRuntime({python:file}),pdf=await checkEngine();
+    const cad=await prepareRecadRuntime(),pdf=await checkEngine();
     return console.log(JSON.stringify({environment:await documentEnvironment(),recad:{ready:cad.pdfPngProbe===true,version:capabilities.version,health:'ready'},repdf:pdf}));
   }
   const controller=new AbortController();

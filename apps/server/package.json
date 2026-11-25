@@ -68,8 +68,8 @@
     "undici": "6.28.1",
     "ws": "8.22.0",
     "yauzl": "3.4.0",
-    "zelos-recad": "0.1.0",
-    "zelos-repdf": "0.1.0",
+    "zelos-recad": "0.3.0",
+    "zelos-repdf": "0.2.0",
     "zod": "4.6.5"
   },
   "devDependencies": {
