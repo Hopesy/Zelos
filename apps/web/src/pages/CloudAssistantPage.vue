@@ -394,7 +394,7 @@ onBeforeUnmount(() => {
   background: var(--wb-selected);
 }
 .assistant-activity-trigger.attention {
-  color: var(--wb-brand);
+  color: var(--z-caution); border-color: color-mix(in srgb, var(--z-caution) 30%, transparent); background: var(--z-caution-soft);
 }
 .assistant-activity-popover {
   width: min(370px, calc(100vw - 32px));
@@ -554,7 +554,7 @@ onBeforeUnmount(() => {
   text-decoration: underline;
 }
 button:focus-visible {
-  outline: 2px solid var(--wb-brand);
+  outline: 2px solid var(--z-focus-line);
   outline-offset: 2px;
 }
 button:disabled {

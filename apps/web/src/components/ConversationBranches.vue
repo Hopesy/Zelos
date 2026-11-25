@@ -193,10 +193,10 @@ function icon(node: Node) {
 .branch-heading .current-leaf { padding: 1px 6px; border-radius: 4px; background: var(--wb-primary); color: var(--wb-canvas); font-weight: 500; }
 .branch-heading .branch-error { padding: 1px 6px; border-radius: 4px; background: var(--z-danger-soft); color: var(--z-danger); }
 .branch-preview { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.55; color: var(--wb-secondary); font-size: 11px; }
-.branch-label { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--wb-brand); overflow-wrap: anywhere; }
+.branch-label { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--wb-secondary); overflow-wrap: anywhere; }
 .branch-chevron { margin-top: 3px; visibility: hidden; color: var(--wb-tertiary); }
 .branch-node:hover .branch-chevron, .branch-node:focus-visible .branch-chevron, .branch-node.selected .branch-chevron { visibility: visible; }
-.branch-more { display: block; width: 100%; padding: 10px; font-size: 11px; color: var(--wb-brand); }
+.branch-more { display: block; width: 100%; padding: 10px; font-size: 11px; color: var(--wb-secondary); text-decoration: underline; text-underline-offset: 3px; }
 .branch-empty { padding: 20px 10px; text-align: center; color: var(--wb-tertiary); font-size: 12px; }
 .branch-detail { display: grid; flex: 0 1 auto; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; gap: 10px; border-top: 1px solid var(--wb-line); padding-top: 10px; }
 .branch-detail > header { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -210,9 +210,9 @@ function icon(node: Node) {
 .branch-editor textarea { width: 100%; padding: 10px; border: 1px solid var(--wb-line); border-radius: 8px; background: var(--wb-surface); line-height: 1.6; resize: vertical; }
 .branch-editor > div { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .branch-hint { color: var(--wb-tertiary); font-size: 11px; line-height: 1.6; margin: 0; }
-.branch-notice { display: flex; gap: 5px; align-items: center; font-size: 12px; color: var(--wb-brand); margin: 0; }
+.branch-notice { display: flex; gap: 5px; align-items: center; font-size: 12px; color: var(--wb-secondary); margin: 0; }
 .related-branches { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: var(--wb-tertiary); }
-.related-branches a { display: inline-flex; align-items: center; gap: 5px; color: var(--wb-brand); overflow-wrap: anywhere; }
+.related-branches a { display: inline-flex; align-items: center; gap: 5px; color: var(--wb-text); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 480px) { .branch-node { padding-left: calc(7px + var(--branch-depth) * 5px); gap: 5px; } .branch-filters button { padding-inline: 7px; } .branch-detail > header { flex-wrap: wrap; } }
 @media (max-width: 480px) { :global(.branch-dialog.has-selection .branch-history) { max-height: 18dvh; } }

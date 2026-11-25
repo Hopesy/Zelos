@@ -29,6 +29,6 @@ const notices = computed(() => extensionNotices(props.events, props.runId, props
 .extension-notice.error, .extension-notice.warning { color: var(--z-danger); }
 .extension-notice button { display: inline-flex; gap: 5px; align-items: center; flex-shrink: 0; border: 1px solid var(--wb-line); border-radius: 7px; padding: 3px 8px; color: var(--wb-text); background: var(--wb-surface); }
 .extension-notice button:hover { background: var(--wb-hover); }
-.extension-notice button:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
+.extension-notice button:focus-visible { outline: 2px solid var(--z-focus-line); outline-offset: 2px; }
 @media (max-width: 600px) { .extension-notice { flex-wrap: wrap; } .extension-notice button { margin-left: 23px; } }
 </style>

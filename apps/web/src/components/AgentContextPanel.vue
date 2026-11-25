@@ -179,6 +179,6 @@ defineExpose({ compact: async (instructions = '') => {
 .context-auto-row { display:flex; align-items:center; gap:8px; min-width:0; font-size:11px; white-space:nowrap; color:var(--wb-secondary); }
 .context-compact-button { display:flex; align-items:center; justify-content:center; gap:5px; height:28px; padding:0 8px; border:1px solid var(--wb-line); border-radius:8px; background:var(--wb-panel); font-size:11px; font-weight:500; }
 .context-compact-button:hover:not(:disabled) { background:var(--wb-hover); }
-button:disabled { opacity:.5; cursor:not-allowed; }button:focus-visible,.context-category:focus-visible { outline:2px solid var(--wb-brand); outline-offset:2px; }
+button:disabled { opacity:.5; cursor:not-allowed; }button:focus-visible,.context-category:focus-visible { outline:2px solid var(--z-focus-line); outline-offset:2px; }
 .spin { animation:context-spin 1.4s linear infinite; }@keyframes context-spin { to { transform:rotate(360deg); } }@media(prefers-reduced-motion:reduce) { .spin { animation:none; }.context-bar-fill { transition:none; } }
 </style>

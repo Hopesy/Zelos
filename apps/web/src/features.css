@@ -19,7 +19,7 @@
   background: var(--wb-canvas);
 }
 .text-link {
-  color: var(--wb-brand);
+  color: var(--wb-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -177,7 +177,7 @@
   text-align: left;
 }
 .generated-file-preview:hover b {
-  color: var(--wb-brand);
+  color: var(--wb-text);
 }
 .memory-toolbar {
   display: flex;
@@ -197,10 +197,10 @@
   gap: 10px;
 }
 .memory-card {
-  border: 1px solid var(--border);
+  border: 1px solid var(--wb-line);
   border-radius: 12px;
   padding: 14px 16px;
-  background: var(--wb-canvas);
+  background: var(--wb-surface);
 }
 .memory-meta {
   display: flex;
@@ -231,7 +231,7 @@
   font-size: 13px;
 }
 .memory-toggle input {
-  accent-color: var(--wb-brand);
+  accent-color: var(--wb-primary);
 }
 .memory-form {
   display: grid;
@@ -247,6 +247,7 @@
 }
 .markdown-body pre {
   padding: 14px 18px;
+  border: 1px solid var(--wb-line);
   border-radius: 9px;
   background: var(--wb-panel);
   overflow-x: auto;
@@ -255,12 +256,14 @@
   font-size: 13px;
 }
 .markdown-body code {
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .markdown-body :not(pre) > code {
+  border: 1px solid var(--wb-line);
   background: var(--wb-panel);
-  padding: 2px 5px;
+  padding: 1px 5px;
   border-radius: 4px;
+  font-size: 0.92em;
 }
 .markdown-body h1,
 .markdown-body h2,
@@ -287,7 +290,7 @@
   list-style: revert;
 }
 .markdown-body a {
-  color: var(--wb-brand);
+  color: var(--wb-text);
   text-decoration: underline;
 }
 .markdown-body table {
@@ -476,7 +479,7 @@
   background: var(--wb-panel);
 }
 .attachment-option input {
-  accent-color: var(--wb-brand);
+  accent-color: var(--wb-primary);
 }
 .attachment-option-name {
   display: grid;

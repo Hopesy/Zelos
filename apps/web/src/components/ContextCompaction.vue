@@ -62,7 +62,7 @@ onBeforeUnmount(() => clearInterval(timer));
 <style scoped>
 .context-compaction{margin:12px 0;color:var(--wb-tertiary);font-size:12px;line-height:1.7}
 summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:30px;width:fit-content;max-width:100%;list-style:none;cursor:pointer;border-radius:6px}
-summary::-webkit-details-marker{display:none}summary:focus-visible{outline:2px solid var(--wb-brand);outline-offset:3px}
+summary::-webkit-details-marker{display:none}summary:focus-visible{outline:2px solid var(--z-focus-line);outline-offset:3px}
 summary>[role=status]{min-width:0;max-width:100%}
 .compaction-icon{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--wb-line);border-radius:6px;flex-shrink:0;background:var(--wb-panel);color:var(--wb-secondary)}
 .is-active{color:var(--wb-secondary)}.is-active .compaction-icon{color:var(--z-caution);border-color:color-mix(in srgb,var(--z-caution) 28%,var(--wb-line));background:var(--z-caution-soft);animation:context-compress 1.8s ease-in-out infinite}

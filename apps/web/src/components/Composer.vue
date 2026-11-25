@@ -666,7 +666,7 @@ defineExpose({
 .composer-plan-button:hover:not(:disabled) { background:var(--wb-hover); color:var(--wb-text); }
 .composer-plan-button.active { background:var(--z-accent-soft); border-color:var(--z-accent-line); color:var(--wb-text); font-weight:550; }
 .composer-plan-button:disabled { opacity:.45; cursor:default; }
-.composer-plan-button:focus-visible { outline:2px solid var(--wb-brand); outline-offset:2px; }
+.composer-plan-button:focus-visible { outline:2px solid var(--z-focus-line); outline-offset:2px; }
 .template-composer .composer-card { height: auto; min-height: 142px; }
 .template-composer .composer-tools,.template-composer .composer-resource-chips { flex-shrink: 0; }
 .composer-workspace-notice { margin: 6px 14px 0; font-size: 11px; line-height: 1.6; color: var(--wb-tertiary); }

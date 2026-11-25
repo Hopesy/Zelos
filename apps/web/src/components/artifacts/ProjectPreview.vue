@@ -85,10 +85,10 @@ onBeforeUnmount(() => { bridge.close();disposed = true; generation++; controller
 </template>
 <style scoped>
 .project-preview { display: flex; flex: 1; flex-direction: column; min-height: 0; height: 100%; }
-.project-preview-draft{padding:10px 12px;border-bottom:1px solid var(--wb-line);font-size:12px;max-height:160px;overflow:auto}.project-preview-draft p{white-space:pre-wrap}.project-preview-draft button{margin-right:16px;text-decoration:underline}
+.project-preview-draft{padding:10px 12px;background:var(--wb-panel);border-bottom:1px solid var(--wb-line);font-size:12px;max-height:160px;overflow:auto}.project-preview-draft p{white-space:pre-wrap;margin-bottom:6px}.project-preview-draft button{margin-right:10px;padding:2px 8px;border:1px solid var(--z-border-strong);border-radius:5px;background:var(--wb-surface);font-size:11.5px;color:var(--wb-secondary)}
 .project-preview iframe { flex: 1; width: 100%; min-height: 280px; border: 0; background: white; }
-.project-preview-status { display: flex; align-items: center; gap: 12px; padding: 7px 12px; font-size: 11px; color: var(--wb-tertiary); border-bottom: 1px solid var(--wb-line); }
-.project-preview-status button { margin-left: auto; }
+.project-preview-status { display: flex; align-items: center; gap: 12px; padding: 6px 12px; font-size: 11px; color: var(--wb-secondary); background: var(--wb-sidebar); border-bottom: 1px solid var(--wb-line); }
+.project-preview-status button { margin-left: auto; padding: 2px 8px; border: 1px solid var(--wb-line); border-radius: 5px; background: var(--wb-surface); color: var(--wb-secondary); transition: background-color 120ms ease, color 120ms ease; } .project-preview-status button:hover:not(:disabled) { background: var(--wb-hover); color: var(--wb-text); }
 .project-preview-error { font-size: 12px; padding: 10px 12px; color: var(--destructive); background: var(--wb-panel); }
 .project-preview-error button { text-decoration: underline; }
 .project-preview-loading { padding: 40px 18px; text-align: center; color: var(--wb-tertiary); font-size: 12px; }

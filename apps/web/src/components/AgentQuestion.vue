@@ -181,7 +181,7 @@ function appendVoice(text: string) {
 .question-send { border: 1px solid transparent; background: var(--wb-primary); color: var(--wb-on-primary); font-weight: 500; }
 .question-send:hover:not(:disabled) { opacity: .85; }
 button:disabled { cursor: default; opacity: .5; }
-button:focus-visible { outline: 2px solid var(--wb-brand); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid var(--z-focus-line); outline-offset: 2px; }
 .question-status { display: flex; align-items: center; gap: 6px; margin: 10px; color: var(--wb-secondary); font-size: 12px; }
 .question-readonly { display: block; margin: 0 10px 8px; color: var(--wb-tertiary); font-size: 12px; }
 .form-error { margin: 8px 10px 2px; font-size: 12px; overflow-wrap: anywhere; }

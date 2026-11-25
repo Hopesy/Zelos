@@ -109,7 +109,7 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
 .directory-task { flex:1; padding:6px 4px 6px 31px; gap:6px; color:var(--wb-secondary); font-size:14px; min-width:0; background:transparent; }
 .directory-task-row.active .directory-task { color:var(--wb-text); }
 .directory-empty { padding:7px 12px 7px 40px; font-size:11px; color:var(--wb-tertiary); }
-.task-filter { display:grid; place-items:center; width:24px; height:24px; border-radius:5px; }.task-filter:hover,.task-filter[data-state="open"] { background:var(--wb-hover); color:var(--wb-text); }.task-list-empty { padding:5px 12px 12px; color:var(--wb-tertiary); font-size:11px; }.task-filter:focus-visible { outline:2px solid var(--wb-brand); outline-offset:1px; }
+.task-filter { display:grid; place-items:center; width:24px; height:24px; border-radius:5px; }.task-filter:hover,.task-filter[data-state="open"] { background:var(--wb-hover); color:var(--wb-text); }.task-list-empty { padding:5px 12px 12px; color:var(--wb-tertiary); font-size:11px; }.task-filter:focus-visible { outline:2px solid var(--z-focus-line); outline-offset:1px; }
 .directory-task .task-name { flex:1; min-width:0; line-height:20px; text-overflow:clip; }
 .task-meta { position:relative; display:flex; align-items:center; justify-content:flex-end; flex:none; min-width:25px; min-height:25px; margin-left:4px; }
 .task-date { color:var(--wb-tertiary); font-size:11px; line-height:16px; font-variant-numeric:tabular-nums; white-space:nowrap; }

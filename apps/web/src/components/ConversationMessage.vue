@@ -314,7 +314,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
   transform: scale(0.94);
 }
 .message-actions button:focus-visible {
-  outline: 2px solid var(--wb-brand);
+  outline: 2px solid var(--z-focus-line);
   outline-offset: 2px;
 }
 .message-actions button:disabled {
@@ -324,13 +324,13 @@ onBeforeUnmount(() => clearTimeout(copyTimer));
 .message-editor {
   margin-left: auto;
   width: min(100%, 640px);
-  border: 1px solid var(--wb-line);
+  border: 1px solid var(--z-border-strong);
   border-radius: 16px;
   padding: 14px;
-  background: var(--wb-panel);
+  background: var(--wb-surface); transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .message-editor:focus-within {
-  border-color: var(--wb-tertiary);
+  border-color: var(--z-focus-line); box-shadow: 0 0 0 3px var(--z-focus-ring);
 }
 .message-editor textarea {
   display: block;

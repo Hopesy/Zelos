@@ -197,3 +197,72 @@ function close() {
     </component></component
   >
 </template>
+<style scoped>
+@media (max-width: 720px) {
+  .settings-window.settings-standalone {
+    position: relative;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .settings-window.settings-standalone::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 46px;
+    border-bottom: 1px solid var(--wb-line);
+    pointer-events: none;
+  }
+  .settings-window.settings-standalone .settings-nav {
+    width: calc(100% - 44px);
+    min-width: 0;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 44px;
+    padding: 8px 8px 8px 10px;
+    border-right: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .settings-window.settings-standalone .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .settings-window.settings-standalone .settings-nav-group {
+    display: contents;
+  }
+  .settings-window.settings-standalone .settings-nav-group > p {
+    display: none;
+  }
+  .settings-window.settings-standalone .settings-nav-group > button {
+    width: auto;
+    flex: 0 0 auto;
+    height: 30px;
+    padding: 0 10px;
+    margin: 0;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .settings-window.settings-standalone .settings-window-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 46px;
+    padding: 0 8px;
+    z-index: 3;
+  }
+  .settings-window.settings-standalone :deep(.settings-content) {
+    padding: 16px 16px 28px;
+  }
+  .settings-window.settings-standalone :deep(.account-values) {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+</style>
