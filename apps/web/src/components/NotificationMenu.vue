@@ -16,9 +16,24 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+const props = withDefaults(
+  defineProps<{
+    side?: "bottom" | "right" | "top" | "left";
+    align?: "start" | "center" | "end";
+    compact?: boolean;
+  }>(),
+  { side: "bottom", align: "start", compact: false },
+);
 const zelos = useZelos(),
   notices = useNotifications(),
   router = useRouter();
+const noticeLabelText = computed(() =>
+  notices.pending.length
+    ? `${notices.pending.length} 项待处理`
+    : notices.unread
+      ? `${notices.unread} 条未读通知`
+      : "通知",
+);
 const filter = ref<"all" | "pending" | "unread">("all"),
   busy = ref(false),
   actionError = ref(""),
@@ -97,16 +112,12 @@ onBeforeUnmount(() => clearInterval(timer));
     <PopoverTrigger as-child>
       <button
         class="icon-button notice-trigger"
+        :class="{ 'rail-item': props.compact }"
         aria-label="通知"
-        :title="
-          notices.pending.length
-            ? `${notices.pending.length} 项待处理`
-            : notices.unread
-              ? `${notices.unread} 条未读通知`
-              : '通知'
-        "
+        :title="props.compact ? undefined : noticeLabelText"
+        :data-tooltip="props.compact ? noticeLabelText : undefined"
       >
-        <Icon name="Bell" />
+        <Icon name="Bell" :size="props.compact ? 18 : 16" />
         <span v-if="notices.unread" class="notice-badge">{{
           notices.unread > 99 ? "99+" : notices.unread
         }}</span>
@@ -118,9 +129,9 @@ onBeforeUnmount(() => clearInterval(timer));
       </button>
     </PopoverTrigger>
     <PopoverContent
-      side="bottom"
-      align="start"
-      :side-offset="8"
+      :side="props.side"
+      :align="props.align"
+      :side-offset="props.compact ? 10 : 8"
       :collision-padding="12"
       class="wb-popover notification-menu"
     >
@@ -251,6 +262,14 @@ onBeforeUnmount(() => clearInterval(timer));
   height: 6px;
   border-radius: 50%;
   background: var(--z-caution);
+}
+.notice-trigger.rail-item .notice-badge {
+  top: 1px;
+  right: 0;
+}
+.notice-trigger.rail-item .notice-pending-dot {
+  top: 6px;
+  right: 6px;
 }
 .notice-heading {
   display: flex;

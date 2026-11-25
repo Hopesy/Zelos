@@ -148,9 +148,12 @@ onUnmounted(() => {
           <SidebarToggle :expanded="true" @toggle="toggleSidebar" />
         </template>
       </Sidebar>
-      <div v-if="navigationAvailable && (!sidebarVisible || mobileNavigation)" class="sidebar-rail">
-        <SidebarToggle v-if="!sidebarVisible" :expanded="false" @toggle="toggleSidebar" />
-      </div>
+      <Sidebar v-else-if="navigationAvailable" collapsed>
+        <template #navigation-toggle>
+          <SidebarToggle :expanded="false" @toggle="toggleSidebar" />
+        </template>
+      </Sidebar>
+      <div v-if="navigationAvailable && sidebarVisible && mobileNavigation" class="sidebar-rail sidebar-rail-spacer" aria-hidden="true" />
       <button
         v-if="zelos.mobileNavOpen"
         class="mobile-nav-scrim"

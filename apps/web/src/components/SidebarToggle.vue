@@ -8,7 +8,8 @@ defineEmits<{ toggle: [] }>();
     type="button"
     class="icon-button sidebar-toggle"
     :aria-label="expanded ? '收起侧边栏' : '展开侧边栏'"
-    :title="expanded ? '收起侧边栏' : '展开侧边栏'"
+    :title="expanded ? '收起侧边栏' : undefined"
+    :data-tooltip="expanded ? undefined : '展开侧边栏'"
     :aria-expanded="expanded"
     aria-controls="workspace-sidebar"
     @click="$emit('toggle')"
@@ -16,7 +17,3 @@ defineEmits<{ toggle: [] }>();
     <Icon :name="expanded ? 'PanelLeftClose' : 'PanelLeft'" :size="18" />
   </button>
 </template>
-
-<style scoped>
-.sidebar-toggle { width: 32px; height: 32px; flex-shrink: 0; }
-</style>

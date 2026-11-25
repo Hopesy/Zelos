@@ -10,6 +10,9 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
+const props = withDefaults(defineProps<{ compact?: boolean }>(), {
+  compact: false,
+});
 const zelos = useZelos();
 const router = useRouter();
 const open = ref(false);
@@ -36,28 +39,36 @@ async function copyId() {
 </script>
 
 <template>
-  <div class="account-entry">
+  <div class="account-entry" :class="{ 'account-entry-compact': props.compact }">
     <button
       v-if="!zelos.authenticated"
       class="account-trigger account-trigger-guest"
+      :class="{ 'account-trigger-compact': props.compact }"
       aria-label="登录"
-      title="登录 Zelos"
+      :title="props.compact ? undefined : '登录 Zelos'"
+      :data-tooltip="props.compact ? '登录 Zelos' : undefined"
       @click="zelos.requestLogin()"
     >
-      <span class="guest-avatar"><Icon name="User" :size="20" /></span>
-      <span>登录</span>
+      <span class="guest-avatar"><Icon name="User" :size="props.compact ? 16 : 20" /></span>
+      <span v-if="!props.compact">登录</span>
     </button>
     <Popover v-else v-model:open="open">
       <PopoverTrigger as-child>
-        <button class="account-trigger" aria-label="个人中心" title="个人中心">
+        <button
+          class="account-trigger"
+          :class="{ 'account-trigger-compact': props.compact }"
+          aria-label="个人中心"
+          :title="props.compact ? undefined : '个人中心'"
+          :data-tooltip="props.compact ? zelos.settings.nickname || '个人中心' : undefined"
+        >
           <img :src="asset('zelos-logo')" alt="" />
-          <span>{{ zelos.settings.nickname }}</span>
+          <span v-if="!props.compact">{{ zelos.settings.nickname }}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent
-        side="top"
-        align="start"
-        :side-offset="8"
+        :side="props.compact ? 'right' : 'top'"
+        :align="props.compact ? 'end' : 'start'"
+        :side-offset="props.compact ? 10 : 8"
         :collision-padding="12"
         class="wb-popover account-menu"
       >
