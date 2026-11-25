@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { writeImmutableStorageFile } from './storage-writes.mjs';
 import { reserveStorageWrite, storageLocation } from './storage-governance.mjs';
 import { storageWriteError } from './storage-errors.mjs';
-import {accountStorageMeasurements} from './storage-account-index.mjs';
+import {accountStorageMeasurements,storageAccountOwner} from './storage-account-index.mjs';
 const paths = createRequire(import.meta.url)('../storage-layout.cjs');
 export { paths as storage };
 
@@ -22,11 +22,13 @@ export async function putStoredFile(root: string, owner: string, bytes: Uint8Arr
   const hash = createHash('sha256').update(bytes).digest('hex');
   const path = paths.unified(root) ? objectPath(root, owner, hash)
     : join(root, 'uploads', owner, paths.segment(options.legacyId || randomUUID()));
+  const container = join(root, paths.unified(root) ? 'objects' : 'uploads', owner);
   return writeImmutableStorageFile(root, path, bytes, { expectedHash: hash, signal: options.signal, admit: async () => {
-    const location = await storageLocation(root), scope = { ownerId: owner };
-    const account=await accountStorageMeasurements(root,owner);
+    const location = await storageLocation(root), budgetOwner = storageAccountOwner(root, owner), scope = { ownerId: budgetOwner };
+    const account=await accountStorageMeasurements(root,budgetOwner);
+    if (budgetOwner !== owner) await mkdir(container, { recursive: true, mode: 0o700 });
     return reserveStorageWrite(root, { bytes: bytes.length, files: 1, scope, signal: options.signal, location,
-      measurements: [{ scope: {}, relativePath: '' }, ...account] });
+      measurements: [{ scope: {}, relativePath: '' }, ...account, ...(budgetOwner !== owner ? [{ scope, relativePath: relative(location.root, container) }] : [])] });
   } }).catch(error => { throw storageWriteError(error); });
 }
 export function objectPath(root: string, owner: string, hash: string) {

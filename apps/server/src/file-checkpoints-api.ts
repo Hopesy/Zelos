@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';import {mkdir} from './guarded-fs.mjs';im
 import {Database} from './database.js';import {Config} from './config.js';import {TasksService} from './tasks.js';import {WorkspacesService} from './workspaces.js';import {DeviceExecution} from './device-execution.js';import {taskWorkspaceRoot} from './workspace-catalog.js';import {FileCheckpoints} from './file-checkpoints.js';import {requireActiveWorkspace} from './workspace-lifecycle.js';
 import {permissionDigest} from './tool-permissions.js';
 import {reserveOwnedDirectoriesWrite} from './storage-owned-write.mjs';
+import {storageAccountOwner} from './storage-account-index.mjs';
 import {isolatedSubtask} from './subtask-workspace.js';
 
 export const checkpointRequest=z.discriminatedUnion('action',[
@@ -23,7 +24,8 @@ export class FileCheckpointService implements OnApplicationBootstrap,OnModuleDes
   if(workspace?.execution_target==='desktop')return this.devices.call(task.owner_id,{id:args.idempotencyKey||randomUUID(),taskId:task.id,runId:args.idempotencyKey||'checkpoint-list',workspaceId:task.workspace_id,tool:'file_checkpoint',args,authorized:true,deadline:null},signal);
   const root=taskWorkspaceRoot(this.config.dataDir,task);await mkdir(root,{recursive:true});
   const historyId=task.workspace_id||task.id,workspaceId=task.workspace_id||(isolatedSubtask(task)?task.parent_task_id:task.id),historyPath=storage.userPath(this.config.dataDir,task.owner_id,'checkpoints',historyId);
-  const history=new FileCheckpoints(root,historyPath,task.owner_id+':'+historyId,(destination,request)=>reserveOwnedDirectoriesWrite(this.config.dataDir,{ownerId:task.owner_id,workspaceId,taskId:task.id},
+  const budgetOwner=storageAccountOwner(this.config.dataDir,task.owner_id);
+  const history=new FileCheckpoints(root,historyPath,task.owner_id+':'+historyId,(destination,request)=>reserveOwnedDirectoriesWrite(this.config.dataDir,{ownerId:budgetOwner,workspaceId,taskId:task.id},
    {...request,targetRoot:destination==='history'?historyPath:root,accountPaths:[storage.account(this.config.dataDir,task.owner_id)],workspacePaths:[storage.workspace(this.config.dataDir,task.owner_id,workspaceId),historyPath],taskPaths:[root,historyPath]}));
   if(args.action==='list')return history.list();
   return this.workspaces.withFrozenFiles(task,()=>args.action==='capture'?history.capture(args.label,args.idempotencyKey,signal):args.action==='preview'?history.preview(args.checkpointId,signal):history.restore(args.checkpointId,args.version,args.idempotencyKey,signal));

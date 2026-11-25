@@ -281,7 +281,7 @@ class StorageLedger {
       // acknowledges shrink for directory monitors, never for ordinary writers.
       await this.volume(root);
       directoryInventory=await inspectStorage(root.path,{kind:'development',countLinks:true,collectMetadata:true,maxEntries:200000,timeoutMs:30000});
-      if(directoryInventory.status!=='complete')throw fail(!directoryInventory.stopReason&&directoryInventory.errors.every(e=>e.code==='ENOENT')&&directoryInventory.skipped.every(e=>e.reason==='directory-changed-during-scan')?'STORAGE_MEASUREMENT_CHANGED':'STORAGE_MEASUREMENT_INCOMPLETE','执行目录扫描待恢复');
+      if(directoryInventory.status!=='complete')throw fail(!directoryInventory.stopReason&&directoryInventory.errors.every(e=>e.code==='ENOENT')&&directoryInventory.skipped.every(e=>['directory-changed-during-scan','directory-changed'].includes(e.reason))?'STORAGE_MEASUREMENT_CHANGED':'STORAGE_MEASUREMENT_INCOMPLETE','执行目录扫描待恢复');
       directoryVolume=await this.volume(root);
       if(this.root(rootId).revision!==root.revision)throw fail('STORAGE_MEASUREMENT_CHANGED','执行扫描期间账目已变化');
       for(const row of this.db.prepare("SELECT * FROM operations WHERE root=? AND status='held'").all(rootId).filter(storageDirectoryObservation)){
@@ -313,7 +313,7 @@ class StorageLedger {
         const report=await inspectStorage(path,{kind:'development',countLinks:true,collectMetadata:paths.length>1,maxEntries:200000-entries,timeoutMs:remaining});
         if(report.status!=='complete'){
           const changed=!report.stopReason&&(this.root(rootId).revision!==root.revision||
-            report.status==='partial'&&report.skipped.every(item=>item.reason==='directory-changed-during-scan')&&report.errors.every(item=>item.code==='ENOENT'));
+            report.status==='partial'&&report.skipped.every(item=>['directory-changed-during-scan','directory-changed'].includes(item.reason))&&report.errors.every(item=>item.code==='ENOENT'));
           throw fail(changed?'STORAGE_MEASUREMENT_CHANGED':'STORAGE_MEASUREMENT_INCOMPLETE','用量扫描尚未完整',{status:report.status});
         }
         files=sum([files,report.files]);entries+=report.entries;measuredAt=report.completedAt;

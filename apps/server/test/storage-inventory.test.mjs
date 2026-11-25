@@ -199,3 +199,19 @@ test('real migration dry-runs retain planned status alongside inventory status w
     await assert.rejects(access(unusedHome));
   }
 });
+
+test('POSIX Unix domain sockets mark operator inspection partial while keeping quota entry scans complete', { skip: process.platform === 'win32' }, async t => {
+  const { createServer } = await import('node:net');
+  const { home } = await fixture(t), sock = join(home, 'state/database.sock');
+  const server = createServer();
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(sock, resolve); });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const operator = await inspectStorage(home);
+  assert.equal(operator.status, 'partial');
+  assert.equal(operator.specialFiles, 1);
+  assert.ok(operator.skipped.some(item => item.reason === 'special-file'));
+  const quota = await inspectStorage(home, { kind: 'development', countLinks: true, collectMetadata: true });
+  assert.equal(quota.status, 'complete');
+  assert.equal(quota.specialFiles, 1);
+  assert.equal(quota.skipped.length, 0);
+});

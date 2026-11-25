@@ -37,7 +37,7 @@ test('offline archives extract directly into the install directory with required
       for (const [path, bytes] of Object.entries(fixtures)) assert.equal(await readFile(join(extracted, path), 'utf8'), bytes);
       if (process.platform === 'win32' && extension === 'zip') {
         const native = join(work, 'PowerShell 解压');
-        await promisify(execFile)('powershell.exe', ['-NoProfile', '-Command', 'Expand-Archive -LiteralPath $env:ZELOS_TEST_ARCHIVE -DestinationPath $env:ZELOS_TEST_EXTRACT'], {
+        await promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference='Stop'; $env:PSModulePath=$PSHOME+'\\Modules'; Expand-Archive -LiteralPath $env:ZELOS_TEST_ARCHIVE -DestinationPath $env:ZELOS_TEST_EXTRACT"], {
           windowsHide: true, env: { ...process.env, ZELOS_TEST_ARCHIVE: archive, ZELOS_TEST_EXTRACT: native },
         });
         for (const [path, bytes] of Object.entries(fixtures)) assert.equal(await readFile(join(native, path), 'utf8'), bytes);

@@ -1,4 +1,5 @@
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
 import {resolve,join,relative} from 'node:path';
 import {lstat,readdir} from 'node:fs/promises';
 import {safeStorageDirectory,openStorageLedger} from './storage-ledger.mjs';
@@ -8,17 +9,26 @@ import {rebindStorageScope} from './storage-scope-rebinding.mjs';
 const layout=createRequire(import.meta.url)('../storage-layout.cjs'),sources=new Map();
 const key=path=>process.platform==='win32'?resolve(path).toLowerCase():resolve(path);
 const fail=()=>Object.assign(Error('账号项目归属索引需要核对'),{code:'STORAGE_SCOPE_CONFLICT'});
+const isCliSessionSchema=()=>process.env.NODE_ENV==='cli'&&/^cli_[a-f0-9]{32}$/.test(process.env.ZELOS_LOCAL_SCHEMA||'');
+export function cliStorageOwnerId(home){
+ return 'cli-'+createHash('sha256').update(key(home)).digest('hex');
+}
+export function storageAccountOwner(home,owner){
+ return isCliSessionSchema()?cliStorageOwnerId(home):owner;
+}
 /** Application database supplies authoritative IDs; caller/tool paths are never accepted. */
 export function bindStorageAccountSource(home,query){const name=key(home);sources.set(name,query);return()=>{if(sources.get(name)===query)sources.delete(name);};}
 export async function accountStorageMeasurements(home,owner,{workspaceId}={}){
+ const cliMode=isCliSessionSchema();owner=storageAccountOwner(home,owner);
  layout.segment(owner);const location=await storageLocation(home),policy=resolveStorageBudget(location.settings,{ownerId:owner});
  const account=layout.account(home,owner);await safeStorageDirectory(account,{create:true});
  if(layout.readLayout(home)?.scope==='accounts')return [{scope:{ownerId:owner},relativePath:relative(location.root,account)}];
  const ledger=await openStorageLedger(location.directory);
  try{
   const root=await ledger.registerAccountingRoot(location.root,{instanceId:location.instanceId,policy});
-  const query=sources.get(key(home)),rows=query?await query():[];
-  if(!Array.isArray(rows)||rows.length>10000)throw fail();
+  const query=sources.get(key(home)),rawRows=query?await query():[];
+  if(!Array.isArray(rawRows)||rawRows.length>10000)throw fail();
+  const rows=cliMode?rawRows.map(row=>({...row,owner_id:owner})):[...rawRows];
   if(workspaceId)rows.push({id:workspaceId,owner_id:owner});
   for(const row of rows){layout.segment(row.id);layout.segment(row.owner_id);}
   ledger.transaction(()=>{

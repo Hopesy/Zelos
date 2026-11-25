@@ -9,6 +9,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { loadSharedEnvironment, readDesktopConfiguration } from './configuration.js';
 import { cliUsage } from './usage.js';
 import { storage, atomicFile } from '../storage.js';
+import { cliStorageOwnerId } from '../storage-account-index.mjs';
 import { nativeConfiguration } from './native-configuration.js';
 import { createObservationContract,bindObservationContract } from '../agent-observation-node.js';
 import {contentDigest} from '../content-digest.js';
@@ -184,7 +185,7 @@ async function run(options: Options): Promise<number> {
       userHome: session.userResources ? sharedRuntime.home : undefined,
       // CLI schemas have per-session synthetic users, while one local home is
       // the storage principal for their shared executor and resource directories.
-      storage:{home,ownerId:'cli-'+createHash('sha256').update(process.platform==='win32'?home.toLowerCase():home).digest('hex')},
+      storage:{home,ownerId:cliStorageOwnerId(home)},
       executionOwnerId:session.ownerId,
       explicitSkills: session.skills,
     });

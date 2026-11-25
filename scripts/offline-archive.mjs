@@ -8,7 +8,7 @@ import { create as createTar, extract as extractTar } from 'tar';
 const exec = promisify(execFile);
 async function windowsZip(operation,archive,directory){
   const command="$ErrorActionPreference='Stop'; $env:PSModulePath=$PSHOME+'\\Modules'; Add-Type -AssemblyName System.IO.Compression.FileSystem; "+
-    (operation==='pack'?"[IO.Compression.ZipFile]::CreateFromDirectory($env:ZELOS_ARCHIVE_DIRECTORY,$env:ZELOS_ARCHIVE_FILE,[IO.Compression.CompressionLevel]::Optimal,$false)":"[IO.Compression.ZipFile]::ExtractToDirectory($env:ZELOS_ARCHIVE_FILE,$env:ZELOS_ARCHIVE_DIRECTORY)");
+    (operation==='pack'?"[IO.Compression.ZipFile]::CreateFromDirectory($env:ZELOS_ARCHIVE_DIRECTORY,$env:ZELOS_ARCHIVE_FILE,[IO.Compression.CompressionLevel]::Optimal,$false,[Text.Encoding]::UTF8)":"[IO.Compression.ZipFile]::ExtractToDirectory($env:ZELOS_ARCHIVE_FILE,$env:ZELOS_ARCHIVE_DIRECTORY,[Text.Encoding]::UTF8)");
   await exec('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(command,'utf16le').toString('base64')],{windowsHide:true,env:{...process.env,ZELOS_ARCHIVE_FILE:archive,ZELOS_ARCHIVE_DIRECTORY:resolve(directory)}});
 }
 export function offlineArchiveFormat(path) {

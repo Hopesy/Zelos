@@ -65,6 +65,6 @@ test('local discovery imports skill assets and parses Codex/Claude MCP without r
   assert.deepEqual(exported.find(item => item.name === 'test').connection.env, { API_KEY: '' });
   assert.deepEqual(exported.find(item => item.name === 'remote').connection.headers, { Authorization: '' });
   await assert.rejects(service.prepare('../../auth.json'), /重新扫描|刷新/);
-  await writeFile(join(skill, 'scripts', 'huge'), Buffer.alloc(1024 * 1024));
-  await assert.rejects(service.prepare(listed.items.find(item => item.kind === 'skill').id), /1 MB/);
+  await writeFile(join(skill, 'scripts', 'huge'), Buffer.alloc(4 * 1024 * 1024));
+  await assert.rejects(service.prepare(listed.items.find(item => item.kind === 'skill').id), /4 MiB/);
 });

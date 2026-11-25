@@ -103,7 +103,7 @@ export class BrowserStorage {
       for(let attempt=0;attempt<3;attempt++){
         if(await identity(path)!==expected)throw changed();
         value=await inspectStorage(path,{kind:'development',countLinks:true,maxEntries:50000,timeoutMs:5000});
-        if(value.status==='complete'||value.stopReason||value.errors.some(error=>error.code!=='ENOENT')||value.skipped.some(item=>item.reason!=='directory-changed-during-scan'))break;
+        if(value.status==='complete'||value.stopReason||value.errors.some(error=>error.code!=='ENOENT')||value.skipped.some(item=>!['directory-changed-during-scan','directory-changed'].includes(item.reason)))break;
         if(attempt<2)await delay(50);
       }
       if(value.status!=='complete'||value.skipped.length)throw Object.assign(Error('浏览器资料用量测量待恢复'),{code:'STORAGE_MEASUREMENT_INCOMPLETE'});

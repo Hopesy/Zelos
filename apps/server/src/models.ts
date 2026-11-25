@@ -138,6 +138,11 @@ export class ModelsService {
           credentials, runtimeSecrets,
         }),modelCatalogPath:storage.userPath(this.config.dataDir,user,'model-accounts','catalog.json')};
     if (!config.accountProvider && row?.specifications?.connection === modelConnectionKey(config)) config.modelSpecifications = row.specifications.models;
+    if (!row && config.model) {
+      const levels = await configuredThinkingLevels(config);
+      if (levels.length && !levels.includes(config.options!.thinkingLevel))
+        config.options = { ...config.options!, thinkingLevel: levels.at(-1)! as ModelOptions['thinkingLevel'] };
+    }
     return this.capabilities(user,{...config,subtaskDefault});
   }
   async public(user: string) {
@@ -212,6 +217,11 @@ export class ModelsService {
     const resolved=await this.capabilities(user,{ ...config, model:selected,
       ...(thinkingLevel||preferred ? { options: { ...defaultModelOptions, ...config.options, thinkingLevel:thinkingLevel||preferred!, reasoning: true } } : {}),
     });
+    if (!thinkingLevel && !preferred && selected !== config.model) {
+      const levels = (await this.thinkingLevels(user, { ...resolved, model: selected })).levels;
+      if (levels.length && !levels.includes(resolved.options!.thinkingLevel))
+        resolved.options = { ...resolved.options!, thinkingLevel: levels.at(-1)! as ModelOptions['thinkingLevel'] };
+    }
     // Saved tasks and already-published profiles keep their historical binding.
     const restoring=preserveBoundThinking&&!!taskId||!!snapshot&&(!!taskId||snapshot.metadata.pinned)&&!thinkingLevel&&!preferred&&selected===config.model;
     if(!restoring)await this.validateThinking(user,resolved);
@@ -282,7 +292,13 @@ export class ModelsService {
       throw new BadRequestException("模型 ID 不能为空、换行或超过 200 个字符");
     const model = modelIds.includes(value.model) ? value.model : modelIds[0] || "";
     const options=resolveModelOptions(value.options||previous.options);
-    if(model&&!selection.restoringNativeSession)await this.validateThinking(user,{...value,model,options:{...options,...(selection.thinkingLevel?{thinkingLevel:selection.thinkingLevel}:{})}});
+    if(model&&!selection.restoringNativeSession){
+      if(!selection.thinkingLevel&&value.options?.thinkingLevel===undefined){
+        const levels=(await this.thinkingLevels(user,{provider:value.provider,model,accountProvider:value.accountProvider})).levels;
+        if(levels.length&&!levels.includes(options.thinkingLevel))options.thinkingLevel=levels.at(-1)! as ModelOptions['thinkingLevel'];
+      }
+      await this.validateThinking(user,{...value,model,options:{...options,...(selection.thinkingLevel?{thinkingLevel:selection.thinkingLevel}:{})}});
+    }
     await this.db.query(
       `INSERT INTO models(user_id,provider,model,base_url,api_key,options,request_headers,model_ids) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
       ON CONFLICT(user_id) DO UPDATE SET provider=$2,model=$3,base_url=$4,api_key=$5,options=$6,request_headers=$7,model_ids=$8,account_provider=NULL,updated=now()`,

@@ -214,8 +214,11 @@ export async function inspectStorage(root, options = {}) {
       } catch (error) { problem(rel, 'lstat', error.code || 'READ_ERROR'); continue; }
       const entryHash = createHash('sha256').update(JSON.stringify(metadata(info, rel))).digest();
       for (let i = 0; i < metadataSum.length; i++) metadataSum[i] ^= entryHash[i];
-      metadataEntries?.push({ path: rel, kind: info.isFile() || options.countLinks && info.isSymbolicLink() ? 'file' : info.isDirectory() ? 'directory' : 'other',
-        identity: identity(info), fingerprint: entryHash.toString('hex'), bytes: info.isFile() || options.countLinks && info.isSymbolicLink() ? Number(info.size) : 0 });
+      const ipcSpecial = !info.isFile() && !info.isDirectory() && !info.isSymbolicLink() && (info.isSocket() || info.isFIFO());
+      const countedEntry = info.isFile() || options.countLinks && (info.isSymbolicLink() || ipcSpecial);
+      const countedBytes = info.isFile() || options.countLinks && info.isSymbolicLink() ? Number(info.size) : 0;
+      metadataEntries?.push({ path: rel, kind: countedEntry ? 'file' : info.isDirectory() ? 'directory' : 'other',
+        identity: identity(info), fingerprint: entryHash.toString('hex'), bytes: countedBytes });
       const top = rel.split('/')[0];
       if (!groups.has(top)) groups.set(top, { name: top, ...empty() });
       const classification = classifyStoragePath(rel, layout, kind);
@@ -233,8 +236,12 @@ export async function inspectStorage(root, options = {}) {
         // Quota scans charge the link entry itself and never follow its target.
       }
       if (info.dev !== rootInfo.dev) { skip(rel, 'mount-boundary'); continue; }
-      if (info.isFile() || options.countLinks && info.isSymbolicLink()) {
-        const bytes = Number(info.size);
+      if (ipcSpecial) {
+        update('specialFiles');
+        if (!options.countLinks) { skip(rel, 'special-file'); continue; }
+      }
+      if (countedEntry) {
+        const bytes = countedBytes;
         if (!Number.isSafeInteger(bytes) || !Number.isSafeInteger(totals.bytes + bytes)) { problem(rel, 'size', 'UNSAFE_BYTE_COUNT'); continue; }
         update('bytes', bytes); update('files');
         if (info.nlink > 1n) update('hardlinkFiles');

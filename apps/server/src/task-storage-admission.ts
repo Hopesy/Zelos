@@ -1,6 +1,6 @@
 import type { Sql } from './database.js';
 import type { publicStoragePressure } from './storage-pressure.mjs';
-import { accountStorageMeasurements } from './storage-account-index.mjs';
+import { accountStorageMeasurements, storageAccountOwner } from './storage-account-index.mjs';
 import { reserveStorageWrite } from './storage-governance.mjs';
 import { storageWriteError, StorageWriteError } from './storage-errors.mjs';
 
@@ -10,8 +10,9 @@ export const storageQueueRecheckMs = 10000;
  * still performs its own admission; this never resumes a failed execution. */
 export async function taskStorageAdmission(home: string, owner: string) {
   try {
-    const account = await accountStorageMeasurements(home, owner);
-    const reservation = await reserveStorageWrite(home, { bytes: 0, files: 0, scope: { ownerId: owner },
+    const budgetOwner = storageAccountOwner(home, owner);
+    const account = await accountStorageMeasurements(home, budgetOwner);
+    const reservation = await reserveStorageWrite(home, { bytes: 0, files: 0, scope: { ownerId: budgetOwner },
       measurements: [{ scope: {}, relativePath: '' }, ...account] });
     await reservation.finish({ actualBytes: 0, actualFiles: 0 });
     return null;

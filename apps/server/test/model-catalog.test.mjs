@@ -63,7 +63,9 @@ test('model catalog discovery, persistence and actual per-turn model selection',
       const custom=await save({headers:{},options:{contextWindowMode:'custom',contextWindow:64000,outputLimit:'custom',maxOutputTokens:2048}});
       assert.equal(custom.options.contextWindow,64000);
       const changed=await save({apiKey:'different-fixture-key',headers:{},options:{contextWindowMode:'auto'}});
-      assert.equal((await app.get(ModelsService).require(user.id)).modelSpecifications,undefined,'credentials cannot share discovered capacities');
+      const changedResolved=await app.get(ModelsService).require(user.id);
+      assert.notEqual(changedResolved.options.contextWindow,1048576,'credentials cannot share discovered capacities');
+      assert.deepEqual(changedResolved.modelSpecifications,{[config.model]:{contextWindow:1000000,maxTokens:384000}},'falls back to native catalog specifications without sharing discovered capacities');
       assert.equal(changed.modelSpecifications,undefined,'internal discovery cache is not a user configuration field');
       await save({headers:{},options:{contextWindowMode:'auto'}});
     });
@@ -134,8 +136,9 @@ test('model catalog discovery, persistence and actual per-turn model selection',
       assert.equal((await api('PATCH','/models/thinking',{thinkingLevel:'invented'})).statusCode,400);
       assert.equal((await api('PATCH','/models/thinking',{thinkingLevel:'high',model:'other'})).statusCode,400);
       assert.equal((await server.inject({method:'PATCH',url:'/api/models/thinking',payload:{thinkingLevel:'high'}})).statusCode,401);
-      let id;
-      for (const level of ['low','medium','high','xhigh','max']) {
+      for (const unsupported of ['medium','xhigh'])
+        assert.equal((await api('PATCH','/models/thinking',{thinkingLevel:unsupported})).statusCode,400);
+      for (const level of ['low','high','max']) {
         const response=await api('PATCH','/models/thinking',{thinkingLevel:level});
         assert.equal(response.statusCode,200,response.body);
         const saved=response.json();
@@ -144,13 +147,19 @@ test('model catalog discovery, persistence and actual per-turn model selection',
         assert.equal(saved.baseUrl,before.baseUrl);assert.deepEqual(saved.modelIds,before.modelIds);
         assert.deepEqual(saved.headerNames,['x-thinking-fixture']);assert.equal(saved.hasApiKey,true);
         assert.equal((await api('GET','/models')).json().options.thinkingLevel,level);
+      }
+      for (const unsupported of ['xhigh','max'])
+        assert.equal((await api('POST','/tasks',{prompt:`Reject ${unsupported}`,model:'gpt-5',thinkingLevel:unsupported})).statusCode,400);
+      let id;
+      for (const level of ['low','medium','high']) {
         const start=await api('POST',id?`/tasks/${id}/messages`:'/tasks',{prompt:`Reply ${level}`,model:'gpt-5',thinkingLevel:level});
         assert.equal(start.statusCode,201,start.body);id ||= start.json().id;
         let task;
         for(let i=0;i<1000;i++){task=(await api('GET',`/tasks/${id}`)).json();if(!['queued','running'].includes(task.status))break;await delay(20);}
         assert.equal(task.status,'completed',task.error);
-        assert.equal(mock.requests.at(-1).input.reasoning_effort,['xhigh','max'].includes(level) ? 'high' : level,`GPT-5 maps ${level} to its highest supported SDK level`);
+        assert.equal(mock.requests.at(-1).input.reasoning_effort,level,`GPT-5 sends supported native level ${level}`);
         assert.equal(mock.requests.at(-1).headers['x-thinking-fixture'],'retained');
+        assert.equal((await api('GET','/models')).json().options.thinkingLevel,'max');
       }
     });
     await t.test('unchecking the last model disables execution while retaining connection credentials',async()=>{

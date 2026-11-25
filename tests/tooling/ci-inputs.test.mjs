@@ -24,7 +24,7 @@ test('CI initializes canonical isolated homes and temporary directories for chil
  await writeFile(join(work,'package.json'),JSON.stringify({type:'module'}));
  await run(process.execPath,[join(root,'scripts/prepare-ci-tests.mjs'),'fixture'],{cwd:work,env:{...process.env,RUNNER_TEMP:work,GITHUB_ENV:envFile},windowsHide:true});
  const env=Object.fromEntries((await readFile(envFile,'utf8')).trim().split('\n').map(line=>{const i=line.indexOf('=');return [line.slice(0,i),line.slice(i+1)];}));
- for(const name of ['TEMP','TMP','TMPDIR','ZELOS_TEST_TEMP','ZELOS_HOME','ZELOS_USER_DATA','ZELOS_TEST_USER_HOME']){assert.equal(env[name],await realpath(env[name]));assert.ok(relative(await realpath(work),env[name]).startsWith('.Zelos-temp'));}
+ for(const name of ['TEMP','TMP','TMPDIR','ZELOS_TEST_TEMP','ZELOS_HOME','ZELOS_USER_DATA','ZELOS_TEST_USER_HOME','XDG_CONFIG_HOME','XDG_CACHE_HOME']){assert.equal(env[name],await realpath(env[name]));assert.ok(relative(await realpath(work),env[name]).startsWith('.Zelos-temp'));}
  assert.equal(env.TEMP,env.TMP);assert.equal(env.TEMP,env.TMPDIR);assert.equal(env.ZELOS_HOME,env.ZELOS_USER_DATA);
  for(const [name,code] of [['common.js',"console.log(typeof require('node:fs').readFile)"],['module.js',"import {readFile} from 'node:fs';console.log(typeof readFile)"]]){
   const file=join(env.TEMP,name);await writeFile(file,code);assert.equal((await run(process.execPath,[file],{windowsHide:true})).stdout.trim(),'function');

@@ -31,17 +31,18 @@ app.setName('Zelos');
 const appId = 'com.zelos.desktop';
 const windowIcon = join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 app.setAppUserModelId(appId);
-const legacyDesktop = app.getPath('userData');
 // Select the home once, before reading settings or spawning any service.
 const explicitHome = !!(process.env.ZELOS_HOME || process.env.ZELOS_USER_DATA);
-process.env.ZELOS_HOME = runtimeHome.layout().home;
+let legacyDesktop;
+if (!explicitHome) {
+  try { legacyDesktop = app.getPath('userData'); } catch { legacyDesktop = undefined; }
+}
 const runtimePaths = runtimeHome.initializeHome({ legacyDesktop });
+process.env.ZELOS_HOME = runtimePaths.home;
 const dataRoot = runtimePaths.home;
 // Chromium and backend use the same selected home, including isolated tests.
-if (process.env.ZELOS_HOME || process.env.ZELOS_USER_DATA) {
-  const profile = process.env.ZELOS_USER_DATA ? dataRoot : join(dataRoot, 'cache', 'desktop');
-  mkdirSync(profile, { recursive: true }); app.setPath('userData', profile);
-}
+const profile = process.env.ZELOS_USER_DATA ? dataRoot : join(dataRoot, 'cache', 'desktop');
+mkdirSync(profile, { recursive: true }); app.setPath('userData', profile);
 mkdirSync(join(dataRoot, 'logs'), { recursive: true });
 const logPath = join(dataRoot, 'logs', 'desktop.log');
 const configPath = runtimePaths.settingsFile;

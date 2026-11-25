@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {randomUUID,createHash} from 'node:crypto';
 import {replaceStorageFile,writeImmutableStorageFile} from './storage-writes.mjs';
 import {reserveOwnedDirectoriesWrite} from './storage-owned-write.mjs';
+import {storageAccountOwner} from './storage-account-index.mjs';
 import {Config} from './config.js';
 import {FilesService} from './files.js';
 import {redactModelSecrets} from './model-headers.js';
@@ -18,7 +19,7 @@ export class CodemodeOutputs{
  private directory(task:any){return resolve(storage.session(this.config.dataDir, task),'codemode-output');}
  private path(task:any,id:string,suffix:string){if(!/^[a-f0-9-]{36}$/.test(id))throw new NotFoundException('输出记录不存在');return resolve(this.directory(task),id+suffix);}
  private public(value:Manifest){const {secrets,source,sourceIdentity,...publicValue}=value;return publicValue;}
- private admit(task:any,bytes:number){const directory=this.directory(task),scope={ownerId:task.owner_id,...task.workspace_id?{workspaceId:task.workspace_id}:{},taskId:task.id};return reserveOwnedDirectoriesWrite(this.config.dataDir,scope,{targetRoot:directory,accountPaths:[storage.account(this.config.dataDir,task.owner_id)],workspacePaths:task.workspace_id?[storage.workspace(this.config.dataDir,task.owner_id,task.workspace_id),directory]:[],taskPaths:[directory],bytes,files:1});}
+ private admit(task:any,bytes:number){const directory=this.directory(task),budgetOwner=storageAccountOwner(this.config.dataDir,task.owner_id),scope={ownerId:budgetOwner,...task.workspace_id?{workspaceId:task.workspace_id}:{},taskId:task.id};return reserveOwnedDirectoriesWrite(this.config.dataDir,scope,{targetRoot:directory,accountPaths:[storage.account(this.config.dataDir,task.owner_id)],workspacePaths:task.workspace_id?[storage.workspace(this.config.dataDir,task.owner_id,task.workspace_id),directory]:[],taskPaths:[directory],bytes,files:1});}
  private async save(task:any,value:Manifest){const path=this.path(task,value.id,'.json'),bytes=Buffer.from(JSON.stringify(value));if(bytes.length>1048576)throw Error('脚本输出恢复记录超过容量');await replaceStorageFile(this.directory(task),path,bytes,{admit:()=>this.admit(task,bytes.length)});}
  private async source(path:string,expected?:string){const before=await lstat(path,{bigint:true});if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1n||expected&&fingerprint(before)!==expected)throw Error('脚本输出文件身份已变化');const file=await open(path,'r');
   try{const stat=await file.stat({bigint:true});if(fingerprint(before)!==fingerprint(stat))throw Error('脚本输出文件身份已变化');const hash=createHash('sha256');for await(const bytes of file.createReadStream({autoClose:false}))hash.update(bytes);if(fingerprint(await file.stat({bigint:true}))!==fingerprint(stat))throw Error('脚本输出内容已变化');return {identity:fingerprint(stat),sha256:hash.digest('hex'),size:Number(stat.size)};}finally{await file.close();}

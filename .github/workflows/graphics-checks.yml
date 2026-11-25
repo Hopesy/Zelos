@@ -31,7 +31,7 @@ jobs:
       - run: pnpm run build
       - name: Verify native captures and original failing paths
         run: |
-          export HOME="$ZELOS_TEST_USER_HOME"
+          export HOME="$ZELOS_TEST_USER_HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" XDG_CACHE_HOME="$XDG_CACHE_HOME"
           export ZELOS_TEST_ARTIFACTS="$ZELOS_TEST_TEMP/proofs"
           bash scripts/run-ci-graphics.sh node --test --test-reporter=tap --test-timeout=90000 --test-concurrency=1 \
             apps/server/test/desktop-capture.test.mjs apps/server/test/browser-agent.test.mjs apps/server/test/local-preview.test.mjs

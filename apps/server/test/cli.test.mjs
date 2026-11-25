@@ -218,7 +218,8 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
     await writeFile(config, JSON.stringify({ defaultProfile: 'fixture', profiles: { fixture: { provider: env.AGENT_PROVIDER, baseUrl: env.AGENT_BASE_URL, apiKeyEnv: 'AGENT_API_KEY', model: 'profile-default' } } }));
     const result = await start(['exec', '--json', '--config', config, '--model', 'profile-override', '--max-output-tokens', '32768', 'CLI_PROFILE_CAPACITY']).done;
     assert.equal(result.code, 0, result.stderr);
-    const resumed = await start(['resume', events(result)[0].session_id, '--json', 'CLI_PROFILE_CAPACITY AGAIN']).done;
+    const id = events(result).find(row => row.type === 'session.started').session_id;
+    const resumed = await start(['resume', id, '--json', 'CLI_PROFILE_CAPACITY AGAIN']).done;
     assert.equal(resumed.code, 0, resumed.stderr + resumed.stdout.slice(-2000));
   });
   await t.test('desktop profile preserves model options and headers in the isolated CLI database', async () => {
@@ -226,7 +227,7 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
     await writeFile(config, JSON.stringify({ defaultProfile: 'desktop', profiles: { desktop: { provider: env.AGENT_PROVIDER, baseUrl: env.AGENT_BASE_URL, apiKeyEnv: 'AGENT_API_KEY', model: 'profile-override', childModel: 'cli-worker', headers: { 'X-Desktop-Profile': 'fixture' }, options: { contextWindow: 131072, contextWindowMode: 'custom', outputLimit: 'custom', maxOutputTokens: 8192, thinkingLevel: 'high', vision: false } } } }));
     const result = await start(['exec', '--json', '--config', config, 'CLI_PROFILE_DESKTOP']).done;
     assert.equal(result.code, 0, result.stderr + result.stdout.slice(-3000));
-    const id = events(result)[0].session_id;
+    const id = events(result).find(row => row.type === 'session.started').session_id;
     const { PGlite } = await import('@electric-sql/pglite');
     const saved = await localDatabase(home,'cli_'+id.replaceAll('-',''));
     try {

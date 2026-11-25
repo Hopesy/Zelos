@@ -22,12 +22,13 @@ test('the container probe hashes the same complete build as the host', async () 
     const server = join(root, 'apps/server');
     await mkdir(join(server, 'dist', 'builtin-skills'), { recursive: true });
     for (const file of ['package.json', 'runtime-home.cjs', 'local-resources.cjs', 'release-runtime.cjs',
+      'storage-layout.cjs', 'credential-store.cjs', 'model-configuration.cjs',
       'dist/main.js', 'dist/agent.js', 'dist/builtin-skills/terminal-strip.json']) await writeFile(join(server, file), file);
     const deployed = await backendManifest(server), calls = [];
     const check = () => verifyBackendBuild({ root, container: 'fixture', docker: async args => {
       calls.push(args); return JSON.stringify(deployed);
     } });
-    assert.deepEqual(await check(), { files: 7, differences: [] });
+    assert.deepEqual(await check(), { files: 10, differences: [] });
     await writeFile(join(server, 'dist/builtin-skills/terminal-strip.json'), 'updated skill');
     assert.deepEqual((await check()).differences, [{ path: 'dist/builtin-skills/terminal-strip.json', kind: 'changed' }]);
     assert.deepEqual(calls[0].slice(0, 4), ['exec', 'fixture', 'node', '-e']);
