@@ -25,9 +25,20 @@ test('native skill packages: validation, isolation, Pi expansion and immutable r
   try {
     owner=await api('POST','/auth/register',{email:'skills@test.example',password:'Skills-test-only-2026',name:'Skills'});cookie=owner.cookie;
     other=await api('POST','/auth/register',{email:'skills-other@test.example',password:'Skills-test-only-2026',name:'Other'},'');
+    await t.test('advertises bounded import capacity and accepts a package larger than the old HTTP body limit',async()=>{
+      const capability=await api('GET','/skill-packages/capabilities',undefined,'');
+      assert.equal(capability.status,200);assert.equal(capability.data.maxBytes,4*1024**2);assert.equal(capability.data.maxFiles,512);
+      const expanded=[file('SKILL.md','---\nname: large-skill\ndescription: Capacity fixture\n---\nRead references/blob.txt.\n'),file('references/blob.txt','x'.repeat(2400*1024))];
+      const result=await api('POST','/skill-packages',{name:'large-skill',files:expanded});
+      assert.equal(result.status,201,JSON.stringify(result.data));
+      assert.equal((await api('GET','/skill-packages/'+result.data.id,undefined,other.cookie)).status,404);
+      const read=await api('GET','/skill-packages/'+result.data.id);
+      assert.equal(read.data.package_files.find(f=>f.path==='references/blob.txt').data,expanded[1].data);
+      assert.equal((await api('DELETE','/skills/'+result.data.id)).status,200);
+    });
     await t.test('imports actual SKILL.md and resources with owner isolation',async()=>{installed=await api('POST','/skill-packages',{name:'report-review',files});assert.equal(installed.status,201,JSON.stringify(installed.data));assert.equal(installed.data.native,true);assert.equal((await api('GET','/skill-packages/'+installed.data.id)).data.package_files.length,3);assert.equal((await api('GET','/skill-packages/'+installed.data.id,undefined,other.cookie)).status,404);assert.equal((await api('GET','/skills')).data[0].native,true);});
     await t.test('rejects traversal, case collisions, invalid manifest and size abuse',async()=>{
-      for(const bad of [[...files,file('../escape','bad')],[...files,file('skill.md','duplicate')],[file('SKILL.md','no frontmatter')],[...files,file('huge.txt','x'.repeat(1024*1024))]])assert.equal((await api('POST','/skill-packages',{name:'report-review',files:bad})).status,400);
+      for(const bad of [[...files,file('../escape','bad')],[...files,file('skill.md','duplicate')],[file('SKILL.md','no frontmatter')],[...files,file('huge.txt','x'.repeat(4*1024*1024))]])assert.equal((await api('POST','/skill-packages',{name:'report-review',files:bad})).status,400);
     });
     await t.test('Pi expands slash skill command and reads the real bundled reference',async()=>{
       const task=(await api('POST','/tasks',{prompt:'/skill:report-review 请核对报告',idempotencyKey:randomUUID()})).data;let done;

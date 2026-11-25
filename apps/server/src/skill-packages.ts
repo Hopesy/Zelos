@@ -28,6 +28,9 @@ import { Config } from "./config.js";
 import { Database } from "./database.js";
 import type { Request } from "./auth.js";
 import { workspacePath } from "./workspace.js";
+import { Public } from './auth.js';
+import { RouteConfig } from '@nestjs/platform-fastify';
+import { skillPackageLimits, skillPackageBodyLimit } from './skill-package-limits.mjs';
 import { skillPackageSchema as packageSchema, validateSkillFiles, skillChecksum, type PackageFile } from "./skill-bundle.js";
 
 function validateFiles(files: PackageFile[]) {
@@ -202,7 +205,8 @@ export class SkillPackagesController {
   constructor(
     @Inject(SkillPackagesService) private skills: SkillPackagesService,
   ) {}
-  @Post() install(@Req() req: Request, @Body() body: unknown) {
+  @Public() @Get('capabilities') capabilities() { return skillPackageLimits; }
+  @Post() @RouteConfig({ bodyLimit: skillPackageBodyLimit }) install(@Req() req: Request, @Body() body: unknown) {
     return this.skills.install(req.user.id, body);
   }
   @Get(":id") detail(@Req() req: Request, @Param("id") id: string) {

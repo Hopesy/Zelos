@@ -4,9 +4,11 @@ import { randomUUID } from 'node:crypto';
 import lockfile from 'proper-lockfile';
 import { storage, atomicFile } from './storage.js';
 import { validateSkillFiles, skillChecksum, type PackageFile } from './skill-bundle.js';
+import { skillPackageLimits } from './skill-package-limits.mjs';
 
 export async function readSkill(home: string, name: string): Promise<PackageFile[]> {
   const root=join(home,'skills',storage.segment(name)), files:PackageFile[]=[];
+  let bytes=0;
   const walk=async(directory:string)=>{
     const info=await lstat(directory);if(info.isSymbolicLink())throw Error('技能资源目录包含链接，请导入源文件');
     for(const entry of await readdir(directory,{withFileTypes:true})){
@@ -14,7 +16,8 @@ export async function readSkill(home: string, name: string): Promise<PackageFile
       if(info.isSymbolicLink())throw Error('技能资源文件包含链接，请导入源文件');
       if(info.isDirectory())await walk(path);
       else if(info.isFile()){
-        if(info.size>1024*1024||files.length>=200)throw Error('技能包超出文件数量或容量限制');
+        bytes+=info.size;
+        if(info.size>skillPackageLimits.maxFileBytes||bytes>skillPackageLimits.maxBytes||files.length>=skillPackageLimits.maxFiles)throw Error('技能包超出文件数量或容量限制');
         files.push({path:relative(root,path).replaceAll('\\','/'),data:(await readFile(path)).toString('base64')});
       }
     }

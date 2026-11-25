@@ -200,6 +200,12 @@ export async function createApp(quiet = false, options: { headless?: boolean } =
   );
   const config = app.get(Config),
     server = adapter.getInstance();
+  // Nest RouteConfig is Fastify's config metadata. Promote the bounded parser
+  // limit before registration so imports use the route's declared capacity.
+  server.addHook('onRoute', route => {
+    const bodyLimit = (route.config as { bodyLimit?: number } | undefined)?.bodyLimit;
+    if (bodyLimit !== undefined) route.bodyLimit = bodyLimit;
+  });
   await server.register(cookie);
   await server.register(multipart);
   app.enableCors({ origin: config.origins, credentials: true });

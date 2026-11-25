@@ -1,5 +1,28 @@
 # 桌面、Pi 与插件演进记录
 
+<a id="monochrome-linear-ui-20261125"></a>
+## 2026-11-25 全站 Linear 单色高对比视觉体系与暖琥珀提示色收口
+
+围绕 Linear 单色高对比表面层级（浅色 `#141517` 墨黑 / `#ffffff` 画布 / `#f6f7f8` 侧栏；深色 `#f2f3f5` 瓷白 / `#16171a` 软石墨画布 / `#1c1d22` 浮起卡片 / `#121316` 侧栏）与克制的暖琥珀提示色（`--z-caution`：`#d95f2b` / `#f07a47`，专用于 `完全访问`、权限审批、人工核对、子任务待答复及容量/重启提示）完成十轮全站 UI 精修：覆盖输入区、命令面板（`Ctrl+K`）、执行流工具与差异卡片、上下文与子任务面板、右侧成果工作台与暗色语法高亮、扩展中心与 MCP 编辑器、云端助理、PDF/表格预览、全部设置分组与窄屏 `720px` 独立设置页响应式叠排，以及 Electron 原生标题栏配色同步。
+
+前端 `vue-tsc -b && vite build` 构建、`pnpm --filter @zelos/web test`（共 202 项单测）及 `ego-browser` 浅深双主题全链路与移动端窄屏实机截图核验全部通过，自有组件旧品牌与旧背景令牌清零；现行视觉规范见 [VISUAL-SYSTEM](../../apps/web/docs/VISUAL-SYSTEM.md) 与 [界面与交付展示](../design/interface.md)。
+
+<a id="architecture-capacity-20261124"></a>
+## 2026-11-24 XDTerminal Skill容量配套发布
+
+技能文件校验、目录选择、工作区快照和执行器共用512文件/4 MiB合同；单文件Base64有界，HTTP导入8 MiB，资源组合16 MiB上限保持。新增公开只读容量接口，原账号隔离、不可变资源绑定与摘要验证保留。25项导入/资源专项、服务构建通过。
+
+镜像`zelos-app:architecture-capacity-20261124`（`ce23100776266ef3f97d98de948a1906a2412d70900fef8d7e488741c448fe2e`）已上线，6个运行模块一致，healthy。空闲窗口备份数据库120,412,399字节、应用卷514,397,519字节，位于`~/.zelos-services/local-a2a/backups/20261124-architecture-capacity/`；旧镜像和配置保持可回退。全部账号模型profile未变，实际deepseek-flash high/low为1.274/1.466秒。
+
+调用方完整包以独立测试名称导入：1,041,461字节/72文件；增长样本2,721,468字节/73文件，全部内容按路径回读一致。两个测试包已停用，正式base@5及现有技能保持。调用方另完成真实CLI/A2A混合资源测量，以及固定模型回执驱动的真实Pi/A2A/云镜像执行。证据为`.Zelos-temp/architecture-fixes-20261124/`与[调用方验收](../../../XDTerminal/docs/histories/validation/2026-11-24-架构治理修复验收.md)。
+
+<a id="sidebar-icon-rail-20261124"></a>
+## 2026-11-24 侧边栏完整折叠单图标窄栏
+
+按用户确认，将收起后的左侧栏升级为 52px 全高完整折叠单图标窄栏（`Sidebar.vue` `collapsed` 模式）：纵向依次保留「展开侧边栏、新建任务、搜索历史聊天记录」、细分隔线、「云端助理、扩展中心、定时任务、更多」以及底部吸附的「通知」和紧凑「个人中心 / 登录」头像入口，统一为 `36×36` 圆角按钮与右侧悬停胶囊提示。`NotificationMenu`、`AccountMenu` 与「更多」在窄栏模式下统一向右侧（`side="right"`）弹出，窄屏展开抽屉时使用占位窄栏保持单实例导航与焦点一致；现行规则见[浏览器与桌面导航](../design/interface.md#浏览器与桌面导航)。
+
+前端 `vue-tsc -b && vite build` 构建、导航专项及新增 `apps/web/tests/sidebar-rail.test.mjs`（共 11 项用例）全部通过。真实浏览器实测核验收起后 `aside.sidebar-rail` 宽 `52px`、铺满整屏高度，9 个单图标按钮均为 `36×36`，浅深色主题、选中白卡、右侧悬停提示及右侧菜单浮层（`left = 53.6px`）均对齐无遮挡。
+
 <a id="agent-panel-fixes-20261124"></a>
 ## 2026-11-24 调用方配置七项修复验收
 

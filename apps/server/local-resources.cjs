@@ -15,6 +15,7 @@ function createLocalResources({ home, userHome = homedir() }) {
     return fs.readFile(path, 'utf8');
   }
   async function list() {
+    const { skillPackageLimits } = await import('./dist/skill-package-limits.mjs');
     const items = [], errors = [], next = new Map();
     const add = (item, privateData) => { const id = digest(item.path + ':' + item.name).slice(0, 24); items.push({ ...item, id }); next.set(id, privateData); };
     const sources = [{ name: 'Zelos', path: home }, { name: 'Codex', path: join(userHome, '.codex') }, { name: 'Claude', path: join(userHome, '.claude') }];
@@ -25,7 +26,7 @@ function createLocalResources({ home, userHome = homedir() }) {
       if (!stat?.isDirectory() || stat.isSymbolicLink()) return;
       const manifest = join(directory, 'SKILL.md');
       try {
-        const content = await text(manifest);
+        const content = await text(manifest, skillPackageLimits.maxFileBytes);
         const name = content.match(/^name:\s*["']?([a-z0-9]+(?:-[a-z0-9]+)*)["']?\s*$/m)?.[1];
         if (!name) throw Error('SKILL.md 缺少有效的 name');
         const description = (content.match(/^description:\s*(.+)$/m)?.[1] || '').replace(/^["']|["']$/g, '').slice(0, 240);
@@ -67,6 +68,7 @@ function createLocalResources({ home, userHome = homedir() }) {
     const item = known.get(id);
     if (!item) throw Error('本地资源列表已变化，请刷新后重试');
     if (item.kind === 'mcp') return structuredClone(item);
+    const { skillPackageLimits } = await import('./dist/skill-package-limits.mjs');
     let bytes = 0; const files = [];
     const walk = async directory => {
       const info = await fs.lstat(directory);
@@ -78,7 +80,8 @@ function createLocalResources({ home, userHome = homedir() }) {
         if (info.isDirectory()) await walk(path);
         else if (info.isFile()) {
           bytes += info.size;
-          if (bytes > 1024 * 1024 || files.length >= 80) throw Error('技能包最多 80 个文件、合计 1 MB');
+          if (bytes > skillPackageLimits.maxBytes || info.size > skillPackageLimits.maxFileBytes || files.length >= skillPackageLimits.maxFiles)
+            throw Error('技能包最多 512 个文件、合计 4 MiB');
           const data = await fs.readFile(path); if (data.length !== info.size) throw Error('技能文件发生变化，请重新导入');
           files.push({ path: relative(item.directory, path).split('\\').join('/'), data: data.toString('base64') });
         }

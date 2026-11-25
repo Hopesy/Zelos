@@ -2,6 +2,8 @@
 
 ## 接续摘要
 
+- **2026-11-24 XDTerminal 架构治理容量配套（已发布并验收）**：技能导入/执行器/工作区快照集中为512文件、4 MiB，公开只读容量接口及8 MiB请求体生效，桌面目录选择复用合同。25项专项、服务构建及6个镜像模块核对通过；正式接收端`architecture-capacity-20261124`已备份发布，1.04MB完整包和2.72MB增长样本逐字节回读，测试包随后停用。账号profile保持，实际high/low为1.274/1.466秒。详见[交付记录](../../histories/desktop-pi-evolution.md#architecture-capacity-20261124)；调用方主程序/USB验收沿[XDTerminal AR2/AR8](../../../../XDTerminal/docs/exec-plans/active/project-roadmap.md#architecture-audit-20261124)，原桌面改动保留。
+
 - **2026-11-24 通用配置七项修复（已修复、复核并验收）**：云端全量校验/事务固定发布、稳定账号身份、用途原生基底和CLI只读能力/来源查询已交付；调用方七项全部闭合，TD-22关闭。13项专项及最终发布复测通过，`agent-panel-fixes-20261124`镜像9模块一致、健康healthy，真实high/low为2.117/1.068秒，账号默认与全部profile保持。见[交付记录](../../histories/desktop-pi-evolution.md#agent-panel-fixes-20261124)和[XDTerminal验收报告](../../../../XDTerminal/.xdterminal-temp/agent-panel-fixes-20261124/验收报告.md)。
 
 - **2026-11-24 通用模型配置管理（已完成）**：配合XDTerminal通用表单和启动开关，服务Token增加账号范围inspect/capabilities/publish/default/test；实际账号默认与默认命名profile分别处理，发布保持账号默认。CLI新增`credentials: native`复用同连接加密凭据。13项管理/能力/profile/CLI专项和实际调用方连续认证轮换通过；最终服务`agent-panel-final-20261124`四模块摘要一致，真实high/low测试4.589/3.017秒、默认low保持。详细实施与交付见[XDTerminal完成计划](../../../../XDTerminal/docs/exec-plans/completed/agent-configuration-panel-20261124.md)及[里程碑](../../histories/desktop-pi-evolution.md#agent-panel-20261124)。
@@ -368,28 +370,28 @@ ACC-02 收尾切片已沿Pi公开agent_before_settle落地；正常完成、初�
 | DOC-06 | [~] Zelos新连接器及动态发现已验，场景/交付迁移进行中 | 实际McpRuntime→pi-mcp完成双引擎×双传输渲染/图片；新默认连接采用协议发现，场景→Pi模型请求→HTTP调用及19项MCP专项通过。接续D0业务资源/任务合同/交付与XDTerminal优先替换 |
 | DOC-07 | [x] 候选包验收 | Windows/Linux实际tarball、各八组合44操作、12项直接引擎/CLI/HTTP、严格类型消费者、随包源码重建及Zelos/Pi客户端通过 |
 | DOC-08 | [x] npm发布与registry验收 | zelos-recad/zelos-repdf 0.1.0公开可安装；latest/next均为0.1.0，registry integrity与已测包一致，全新安装/运行/源码重建通过 |
-| DOC-09 | 方案二轮审核完成，实施待开始 | Recad单独推进；补回执/默认策略兼容，收拢数据与验收范围，完成后再考虑RePDF npm接入；详见下节 |
+| DOC-09 | [x] S0～S6完成（2026-11-25） | Recad0.2.0已发布next/latest；三端正式统一精确包及SHA512，完整CAD柜、旧新数据回退、正常启动/重启和受影响独立入口通过；RePDF npm后续单独推进 |
 
 <a id="recad-three-project-switch-20261124"></a>
 ### DOC-09：三项目Recad npm接入（2026-11-24）
 
-**接续摘要：** 用户要求再次深入分析XDTag、XDTerminal、XDTrace并制定详细切换方案；随后强调项目接入改动范围与Recad自身代码变化分别判断。无需独立DWG导出的约束保持。方案已按A项目适配/B已有功能归并/C公开入口与制品/D运行层分开列项，集中维护于[独立Recad详细方案](../../../../recad/docs/design/three-project-npm-migration.md)。本节为唯一实施勾选入口，各项目原识别目标仍在各自计划推进。
+**接续摘要（2026-11-25已交付）：** 三项目已统一公开0.2.0，next/latest晋升及自动发布均成功。用户要求再次深入分析XDTag、XDTerminal、XDTrace并制定详细切换方案；随后强调项目接入改动范围与Recad自身代码变化分别判断。无需独立DWG导出的约束保持。方案已按A项目适配/B已有功能归并/C公开入口与制品/D运行层分开列项，集中维护于[独立Recad详细方案](../../../../recad/docs/design/three-project-npm-migration.md)。本节为唯一实施勾选入口，各项目原识别目标仍在各自计划推进。
 
 **第二轮审核及最新约束：** 用户明确Recad完成后才考虑RePDF npm接入。已核实Terminal owner式与Trace status式消费回执存在格式差异，纯函数探针复现400并验证归一化方向；拟在Recad入口兼容，共用客户端/RePDF保持。Trace存储默认5 GiB/2 GiB水位、600 MiB预算与2天TTL需显式配置。方案已改为原目录兼容升级、按各项目旧运行制品回退，区分缓存和jobId幂等；构建及验收沿实际入口，latest在三端正常验收后推进。见[五项审核及证据](../../../../recad/docs/design/three-project-npm-migration.md#review-20261124)。
 
 **后续存储澄清：** 用户指出其余项目也需要水位和保留能力。现行方案统一三个项目的Recad存储保护，建议5 GiB安全余量/2天临时任务保留作为可配置默认；替代前述按旧默认保持的处理。XDTag直接worker需接入公共受管执行，并与已有整项目预算衔接；业务原件/人工结果/正式成果沿原规则。此项已合入R7及S1/S3验收。
 
-**已核对：** npm0.1.0能力30；三份副本能力23/30/33，实际合同探针确认auto、singleScene、字形/字体与source-records有差异；发布runtime已有runWorker导出。启动、字体、Python、缓存、共享存储/消费回执与独立Skill闭包已核对。独立工程HEAD1920435；三个项目HEAD及当前未提交内容作为来源基线，详见方案。共享document-service-tooling目录当前缺失；本轮完整tgz下载遇传输问题，固定发布文件与合同已验，融合制品安装/出图待实施验证。原11月5日发布验收保持其版本语境。
+**已核对：** npm0.1.0能力30；三份副本能力23/30/33，实际合同探针确认auto、singleScene、字形/字体与source-records有差异；发布runtime已有runWorker导出。启动、字体、Python、缓存、共享存储/消费回执与独立Skill闭包已核对。独立工程HEAD1920435；三个项目HEAD及当前未提交内容作为来源基线。S0已完整下载并核验原tgz，恢复document-service-tooling；0.2.0候选能力34归并差异。用户随后授权清理临时产物及容器空间，6个完成验证的目录移入回收站、回收闲置Docker缓存/镜像，C盘约38.64 GiB空闲时存储9项复验通过。原11月5日发布验收保持其版本语境。
 
 - [x] **S0 冻结与构建恢复：** 四套源码/接入已按SHA冻结；原发布tgz完整性通过，恢复共享源码及构建入口。typecheck/build/pack、包外HTTP scene/render/鉴权/哈希、DWG CLI、严格类型与source重建通过，运行文件重建差异0。94项原套件在修复临时路径后由全量92通过＋原失败文件3项补验覆盖；初始失败保留。[实施回执](../../../../XDTag/.XDTag-temp/recad-npm-implementation-20261124/report.md)。
-- [~] **S1 独立包归并：** 正按R1～R8处理已有能力、公开入口、两种消费回执及统一存储保护；保留旧字段/幂等/关闭语义并完成相关回归。当前先归并CAD能力，正式依赖与服务保持。
-- [ ] **S2 制品验收：** 包外安装、公开类型、Recad受影响CLI/REST/MCP、资产、Python及源码重建；Windows必验，远端Linux按已有实际入口验证。
-- [ ] **S3 三项目隔离适配：** Terminal→Tag→Trace，各一套完整CAD柜及实际应用/独立入口；旧记录与新写入后旧运行制品的回退演练，镜像/Agent按受影响范围。
-- [ ] **S4 发布复验：** 同一已验tarball以next发布，核对registry integrity和实际安装/出图；latest沿原指向。
-- [ ] **S5 正式逐项目切换：** 排空任务、保留恢复材料，Terminal→Tag→Trace逐项切换并经正常入口验收。
-- [ ] **S6 收拢与交付：** 三端正常验收后推进latest，收拢源码副本、workspace/脚本及资源路径，固定制品身份与恢复材料，完成后再安排RePDF npm接入。
+- [x] **S1 独立包归并：** 0.2.0候选汇合auto/single/字形字体/source-records与原生修复，复用公共存储、owner/status回执、受管worker、资产/转换入口及稳定build identity。类型/构建通过；全量108/109，剩余XREF用例沿已支持空字典修正独立预期，并增加未知扩展反例，原生参考生成器保持原哈希，该文件2/2补验通过。首次导出条件失败和补验记录保留。
+- [x] **S2 制品验收：** 13ee0e7的Actions45392528086已通过Windows/Linux源码回归和同一tarball的双系统安装、REST、受管读取/转换、MCP四组合×6操作、严格类型及225文件重建。Ubuntu日志110/110；本机关闭修复后的包外验收也全部通过。实际npm发布沿S4，前次制品证据保留版本语境。
+- [x] **S3 三项目隔离适配：** 三端完整CAD柜、正常宿主/网页/文件交付通过。Terminal正常7排66行Excel含28项待核对；Tag25页498端子、247端口/251行/29短接参考一致、10份DXF读回；Trace完整GIS预处理、HTTP恢复/失败/停止、独立安装与A2A61文件/3分片SHA通过。Terminal/Trace各旧→新→旧→新数据演练通过，纸空间VIEWPORT_ROLE与旧实现一致；保留同期业务改动。
+- [x] **S4 发布复验：** npm Trusted Publisher Hopesy/recad→publish.yml已通过首次OIDC发布；0.2.0公开registry SHA512与已验tarball相同。发布提交aec9932，延迟处理后的双系统全新registry安装由Actions45422482738验证成功（含REST/MCP/225文件重建）；198a559补30分钟可见性等待及重验入口。首次路径错误和npm处理延迟均留证，详见[发布说明](../../../../recad/docs/releasing.md)。
+- [x] **S5 正式逐项目切换：** Terminal→Tag→Trace完成排空/备份/依赖切换与正常重启。三端精确0.2.0及同一registry制品，正式完整CAD像素和原生证据保持；Tag六类业务表逐字节SHA保持，Trace任务/当前结果及业务表保持（缓存巡检时间按正常计划更新）。Terminal原Docker SQL依赖恢复后正常运行。恢复源码/服务数据/配置与当前Python包清单已留存。
+- [x] **S6 收拢与交付：** latest-v0.2.0固定已发布aec9932提交，Actions45436057124通过OIDC晋升；registry latest/next均0.2.0。旧私有源码移入各项目忽略的恢复目录，Trace原生夹具保持；活跃workspace/导入/字体/容器与部署说明均指向公共包，独立Recad维护发布规则。三应用本轮接入已推送main：Tag cfb207d、Terminal 7e2e347、Trace前置0f58d41及Recad1231b40；用户已授权前置单独提交，其他工作区改动保持。详见[交付记录](../../../../recad/docs/histories/three-project-npm-migration.md)。
 
-本轮为方案复核与修订，依赖、服务、业务数据和发布标签保持。下一实施动作S0；本次三项目RePDF npm接入在Recad完成后另行考虑。Recad新包保留已有公开入口兼容验收，Zelos其他业务目标沿原计划。
+本轮Recad S0～S6已完成；三应用正式服务、registry通道和自动发布均已验收。完整证据与原始失败尝试保留在[实施回执](../../../../XDTag/.XDTag-temp/recad-npm-implementation-20261124/report.md)。RePDF npm沿其后续专项计划推进。
 
 ### 当前实现与验证
 
