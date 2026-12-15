@@ -1,0 +1,50 @@
+name: Publish Zelos server
+on:
+  push:
+    branches: [codex/zelos-server-ghcr]
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: zelos-server-ghcr
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      REVISION: 273298459c7d1233749181c27e73da903b68340f
+      IMAGE: ghcr.io/hopesy/zelos-app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.REVISION }}
+          persist-credentials: false
+      - name: Build the pinned server and execution runtime
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          docker build -f deploy/Dockerfile --target workspace -t zelos-build:workspace .
+          hash=$(docker run --rm --network none -v "$PWD/deploy:/build/deploy:ro" zelos-build:workspace node --input-type=module -e "import {runtimeSourceHash} from './scripts/runtime-image.mjs';console.log(await runtimeSourceHash())")
+          [[ "$hash" =~ ^[a-f0-9]{64}$ ]]
+          docker build -f deploy/Dockerfile --target core --platform linux/amd64 \
+            --label "io.zelos.runtime-source=$hash" \
+            --build-arg ZELOS_VERSION="$(node -p 'require("./package.json").version')" \
+            --build-arg ZELOS_REVISION="$REVISION" \
+            --build-arg ZELOS_RUNTIME_IMAGE="$IMAGE:sha-$REVISION" \
+            -t "$IMAGE:sha-$REVISION" .
+      - name: Test both roles and run the PostgreSQL agent check
+        run: |
+          export VERIFY_APP_IMAGE="$IMAGE:sha-$REVISION" VERIFY_RUNTIME_IMAGE="$IMAGE:sha-$REVISION"
+          node scripts/verify-release-images.mjs
+          node scripts/verify-app-agent.mjs
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the revision and server update tag
+        run: |
+          docker push "$IMAGE:sha-$REVISION"
+          docker tag "$IMAGE:sha-$REVISION" "$IMAGE:main"
+          docker push "$IMAGE:main"
+          docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:main" >> "$GITHUB_STEP_SUMMARY"
