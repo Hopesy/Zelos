@@ -1,3 +1,4 @@
+import { PI_COMPATIBILITY_VERSION } from '../src/pi/contracts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm, mkdir, symlink } from 'node:fs/promises';
@@ -41,7 +42,7 @@ const mockBash = (root, output, exitCode = 0, error) => createBashToolDefinition
 });
 
 test('Pi dependency version and independent output limits are pinned', async () => {
-  assert.equal(JSON.parse(await readFile(packageFile, 'utf8')).version, '1.4.0');
+  assert.equal(JSON.parse(await readFile(packageFile, 'utf8')).version, PI_COMPATIBILITY_VERSION);
   assert.equal(DEFAULT_MAX_LINES, 2000);
   assert.equal(DEFAULT_MAX_BYTES, 50 * 1024);
 });
@@ -383,7 +384,7 @@ test('grep limits matches and long lines independently, with actionable notices'
   assert.equal(text(short).split('\n').filter(line => line.startsWith('short.txt:')).length, 100);
 });
 
-test('find custom operations receive the default limit and return normalized paths', async t => {
+test('find probes once beyond its default limit and returns normalized paths', async t => {
   const root = await fixture(t);
   let received;
   const tool = createFindToolDefinition(root, { operations: {
@@ -391,7 +392,7 @@ test('find custom operations receive the default limit and return normalized pat
     glob: async (pattern, cwd, options) => { received = { pattern, cwd, ...options }; return [join(root, '目录', 'file.ts')]; },
   } });
   const result = await invoke(tool, { pattern: '**/*.ts' });
-  assert.equal(received.limit, 1000);
+  assert.equal(received.limit, 1001);
   assert.deepEqual(received.ignore, ['**/node_modules/**', '**/.git/**']);
   assert.equal(text(result), '目录/file.ts');
 });
@@ -459,13 +460,16 @@ test('ls sorts without case sensitivity, is nonrecursive and ignores .gitignore 
   await assert.rejects(invoke(tool, { path: 'absent' }), /Path not found/);
 });
 
-test('find custom glob backend owns filtering and limiting; Pi does not reslice it', async t => {
+test('find only reports truncation when a custom glob returns more than the requested limit', async t => {
   const root = await fixture(t);
   const tool = createFindToolDefinition(root, { operations: {
     exists: async () => true,
     glob: async () => ['first.txt', 'second.txt', 'third.txt'],
   } });
   const output = await invoke(tool, { pattern: '*.txt', limit: 1 });
-  assert.ok(text(output).includes('third.txt'));
+  assert.equal(text(output), 'first.txt\n\n[1 results limit reached]');
   assert.equal(output.details.resultLimitReached, 1);
+  const exact = await invoke(tool, { pattern: '*.txt', limit: 3 });
+  assert.equal(text(exact), 'first.txt\nsecond.txt\nthird.txt');
+  assert.equal(exact.details, undefined);
 });

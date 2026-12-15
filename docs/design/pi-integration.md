@@ -1,6 +1,6 @@
 # Pi 接入与上游升级合同
 
-更新：2026-10-31。当前固定 Pi 1.4.0，pi-code 1.5.2。继续采用“完整复用 AgentSession、优先公开 API、集中管理必要内部适配、按行为回归验收”的路线。最新源码对照、升级修复与技术判断见 [Pi 1.4 架构复审](../histories/desktop-pi-evolution.md#pi)。
+更新：2026-12-15。当前固定 Pi 1.10.0，pi-code 1.10.3。继续采用“完整复用 AgentSession、优先公开 API、集中管理必要内部适配、按行为回归验收”的路线。最新源码对照、升级修复与技术判断见 [Pi 1.10 接入](#pi-110)。
 
 <a id="native-thinking-levels"></a>
 ## 思考档位与原生能力
@@ -67,11 +67,11 @@ flowchart TB
 
 Pi 的 `createBashToolDefinition(cwd, options)` 提供原生参数、结果结构与输出处理，宿主执行器提供实际工作目录。`WorkspacesService.shellWorkingDirectory(task)` 返回命令所在环境的目录，生产云端为 `/work`；本机验收夹具返回独立测试任务目录。系统提示、工具描述与执行传输共用该目录，命令文本原样传递，Shell 前缀沿既有设置处理。
 
-2026-11-05 真实验收发现，文本替换 `/work` 会改动脚本字面量，例如 `base + "/work/file.json"`，并造成路径重复。因此本机夹具移除命令替换，复用既有 `localBashOperations` 的进程、超时和取消能力。专项覆盖 heredoc、脚本字符串拼接、相对/绝对路径、超过50KiB的数据处理、Pi后续请求、持久回执及发布下载；所测版本和结果见 [持续实施记录](../histories/desktop-pi-evolution.md)。
+2026-11-05 真实验收发现，文本替换 `/work` 会改动脚本字面量，例如 `base + "/work/file.json"`，并造成路径重复。因此本机夹具移除命令替换，通过 Pi 公开 `createLocalBashOperations` 复用进程、超时和取消能力。专项覆盖 heredoc、脚本字符串拼接、相对/绝对路径、超过50KiB的数据处理、Pi后续请求、持久回执及发布下载；所测版本和结果见 [持续实施记录](../histories/desktop-pi-evolution.md)。
 
 ### Codemode 图像输出
 
-Pi 1.4.0 的公开 `ToolDefinition.outputSchema` 与结果 `structuredContent` 控制脚本工具的返回值。原生 `read` 对文本返回字符串，对图片返回 `{type:"image",data,mimeType,note}`；脚本用 `image(await tools.read({path}))` 将像素送入后续模型请求。宿主 `view_image` 沿相同图像块形式声明输出，并使用 `image(await tools.view_image({path}))`。MCP 工具仍按实际合同返回 content 列表，图像块逐个交给 image(part)。直接工具调用继续沿Pi原生content处理。
+Pi 的公开 `ToolDefinition.outputSchema` 与结果 `structuredContent` 控制脚本工具的返回值。原生 `read` 对文本返回字符串，对图片返回 `{type:"image",data,mimeType,note}`；脚本用 `image(await tools.read({path}))` 将像素送入后续模型请求。宿主 `view_image` 沿相同图像块形式声明输出，并使用 `image(await tools.view_image({path}))`。MCP 工具仍按实际合同返回 content 列表，图像块逐个交给 image(part)。直接工具调用继续沿Pi原生content处理。
 
 结构化数据声明与图像转交均复用SDK公开能力；脚本把图像对象交给text或return时会形成base64文本，因此提示要说明具体返回形状。回归检查实际provider收到的图片块与原始字节，同时核对文字部分保留文本内容。2026-11-05修复的构建/实测状态及原始失败证据见 [持续实施记录](../histories/desktop-pi-evolution.md#第二轮终态与来源合同修复)。
 
@@ -101,7 +101,7 @@ XD输入的高清重叠视图已经保留原始渲染像素，局部取证在已
 
 ## 3. 当前内部适配清单
 
-这些模块共 19 项，固定名称见代码清单。升级评审应逐项检查上游是否已提供公开替代入口。
+这些模块共 18 项，固定名称见代码清单。升级评审应逐项检查上游是否已提供公开替代入口。
 
 | 标识 | 保留原因 |
 | --- | --- |
@@ -111,7 +111,7 @@ XD输入的高清重叠视图已经保留原始渲染像素，局部取证在已
 | `mcpServers` | 原生 MCP 配置检查与有序曝光规则 |
 | `compaction` | 手动维护预览复用原生压缩准备及投影估算 |
 | `toolPaths`、`imageMime` | 执行系统路径解析和受控文件读取后的图片缓冲区类型检测 |
-| `toolManager`、`shell` | Windows glob 修正和长 Git Bash 脚本 stdin 传输，同时保留 Pi 进程管理 |
+| `toolManager` | 定位 Windows fd；宿主保留静默进程、排除目录和候选条目预算，路径匹配与结果截断沿用 Pi 1.10 语义 |
 | `modelScope`、`modelsStore` | 原生模型匹配及账号作用域模型目录存储 |
 | `providerComposer`、`modelConfig`、`httpDispatcher` | worker 中的原生 provider 组合、显式配置及企业模型代理超时 |
 | `llamaClient`、`huggingFace`、`llamaProvider` | 复用原生本地模型服务、下载目录及 provider |
@@ -139,6 +139,17 @@ XD输入的高清重叠视图已经保留原始渲染像素，局部取证在已
 常规后端构建会执行源码架构检查和 SDK 合同检查；桌面构建通过后端构建执行相同门槛。CLI 的标准打包命令也先执行 `verify:pi`。新增内部调用需要在清单中说明用途，并增加有实际行为意义的回归覆盖。
 
 ## 5. 实现与验证记录
+
+<a id="pi-110"></a>
+### Pi 1.10 接入
+
+2026-12-15 按用户要求升级。服务端和执行环境使用同版 `@earendil-works/pi-*`。新增 `pi-schema` 单版本检查，工具参数转换继续通过 Pi 原生管线执行。普通 JSON Schema 的标量和数字字符串按声明转换，审批与执行共享校验后的参数。新版 `find` 多取一条以区分恰好达到上限和实际截断，Windows 搜索以指定根目录匹配相对路径。
+
+Windows Git Bash 长命令改用公开 `createLocalBashOperations`，清理 `shell` 私有模块适配。工作区 Hook 保留事件标准输入，命令分开发送，详见 [Hooks](hooks.md)。新版 `SettingsManager.getNotices()` 提供分项开关，原 `showCacheMissNotices` 由 Pi 原生迁移，显式 `notices.cacheMisses` 优先。
+
+Codemode 保留 SDK 的 `prepareLoadout`、`api()` 和待注册命名空间处理。宿主在基础工具说明中提供 `read_harness_docs`、工具发现、图像回传及审批等待约定。官方 MCP 扩展负责注册待连接命名空间，Zelos 仅在首次重放会话工具选择前等待本地授权目录登记，实际业务连接沿宿主既有传输加载。
+
+隔离插件的 `prepareLoadout` 从 Pi 公开的 `getAllTools()` 快照获取工具说明。worker 在进程内重建 `getPromptGuidelines(name)`，查询缺少说明的工具时按 SDK 约定返回空数组。版本核对与回归见[本次升级记录](../histories/desktop-pi-evolution.md#pi-upgrade-20261215)。
 
 ### Pi 1.4 升级
 

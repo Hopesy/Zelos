@@ -10,7 +10,7 @@
 
 ## 工具与 Pi 复用
 
-当前固定 Pi 1.4.0。公开 `ToolDefinition`、原生工具 schema/调用管线、扩展 `ExtensionToolContext.executeTool` 和工作区事件继续负责工具调用。此次没有增加 Pi 内部依赖。
+版本沿[Pi 接入合同](pi-integration.md)。公开 `ToolDefinition`、原生工具 schema/调用管线、扩展 `ExtensionToolContext.executeTool` 和工作区事件继续负责工具调用。此次没有增加 Pi 内部依赖。
 
 调用链为：AgentSession → 宿主权限/hooks → DeviceExecution → 已认证设备通道 → LocalExecutor → Electron Main BrowserHost → Chromium。独立 Node 后端可以通过同一设备通道连接桌面浏览器；主循环、历史、压缩与原生重试持续由 Pi 管理。
 

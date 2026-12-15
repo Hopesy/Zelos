@@ -148,7 +148,7 @@ Windows 资源发布复用 `resource-preparation.mjs` 的原子重命名：校�
 
 `defaultMode` 支持 default、acceptEdits、bypassPermissions、plan、dontAsk：分别对应逐次确认、允许普通编辑但命令需许可、完全访问、只读计划、缺少 allow 时直接拒绝。Zelos 默认文件编辑本来就不逐次询问，因此 acceptEdits 与 default 在文件工具上相同。`disableBypassPermissionsMode: "disable"` 禁止本项目使用完全访问。配置 ask 即使在完全访问模式下也会询问；deny 始终拒绝。变更配置版本会使旧的自动许可不再覆盖新的执行环境。
 
-hooks 使用 Claude 的事件分组格式，基于 Pi 1.4.0 和 pi-code 1.5.2 宿主适配，支持 **command、HTTP、prompt、agent**，command 可设 **async / asyncRewake**。执行事件包括 SessionStart、UserPromptSubmit、PreToolUse、PermissionRequest、PostToolUse、PostToolUseFailure、Stop、SubagentStart、SubagentStop、SessionEnd，以及主任务本轮完成的 Notification(idle_prompt) 和模型失败的 StopFailure。Elicitation声明保留在快照并提示待接入；当前MCP客户端的初始化能力为空。`statusMessage`显示于运行卡片。脚本通过 settings 中的声明运行。pi-code matcher 支持工具别名、`|`/`,` 列表、正则及 `if` 条件；无 matcher 表示全部匹配。同一事件、matcher 和完整执行配置的重复声明只执行一次。
+hooks 使用 Claude 的事件分组格式，复用 [Pi 和 pi-code 的宿主适配](hooks.md)，支持 **command、HTTP、prompt、agent**，command 可设 **async / asyncRewake**。执行事件包括 SessionStart、UserPromptSubmit、PreToolUse、PermissionRequest、PostToolUse、PostToolUseFailure、Stop、SubagentStart、SubagentStop、SessionEnd，以及主任务本轮完成的 Notification(idle_prompt) 和模型失败的 StopFailure。Elicitation声明保留在快照并提示待接入；当前MCP客户端的初始化能力为空。`statusMessage`显示于运行卡片。脚本通过 settings 中的声明运行。pi-code matcher 支持工具别名、`|`/`,` 列表、正则及 `if` 条件；无 matcher 表示全部匹配。同一事件、matcher 和完整执行配置的重复声明只执行一次。
 
 ```json
 {

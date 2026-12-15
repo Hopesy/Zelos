@@ -27,7 +27,7 @@ async function run(action: 'test' | 'save' | 'restart') {
         <button :class="{selected:mode === 'embedded'}" :aria-pressed="mode === 'embedded'" :disabled="busy || state.locked" @click="mode = 'embedded'"><Icon name="Monitor" :size="17" /><b>内置服务</b><small>无需部署，数据保存在本机</small></button>
         <button :class="{selected:mode === 'cloud'}" :aria-pressed="mode === 'cloud'" :disabled="busy || state.locked" @click="mode = 'cloud'"><Icon name="Cloud" :size="17" /><b>云端服务</b><small>连接你部署的 Zelos 应用</small></button>
       </div>
-      <label v-if="mode === 'cloud'" class="url-field">Zelos 服务地址<input v-model="url" type="url" placeholder="https://zelos.example.com" autocomplete="off" spellcheck="false" :disabled="busy || state.locked" /><small>填写应用根地址，模型网关请在模型设置中配置。远程连接使用 HTTPS。</small></label>
+      <label v-if="mode === 'cloud'" class="url-field">Zelos 服务地址<input v-model="url" type="url" placeholder="https://zelos.example.com" autocomplete="off" spellcheck="false" :disabled="busy || state.locked" /><small>填写应用根地址，模型网关请在模型设置中配置。可信内网可使用 HTTP，数据以明文传输。公网请使用 HTTPS。</small></label>
       <p class="connection-note">账号、任务和目录授权按服务分别保存，切换不会自动迁移数据。保存后，当前连接保持到下次启动。</p>
       <p v-if="state.locked" class="connection-note">地址由 ZELOS_SERVER_URL 环境变量指定。移除覆盖并重启后可在这里修改。</p>
       <div class="connection-actions"><Button v-if="mode === 'cloud'" variant="outline" :disabled="busy || !url.trim()" @click="run('test')">{{ busy ? '正在处理…' : '测试连接' }}</Button><Button :disabled="busy || state.locked || !dirty" @click="run('save')">保存配置</Button><Button v-if="state.pendingRestart" variant="outline" :disabled="busy" @click="run('restart')">重启应用</Button></div>

@@ -65,10 +65,12 @@ test('settings hierarchy merges rules/hooks and overlays env without leaking val
  const bad=await readWorkspaceResources(path=>workspacePath(cwd,path));assert.equal(bad.executionSettings.invalid,true);assert.match(bad.diagnostics[0].message,/permissions/);
 });
 
-test('hook command gets real stdin and project env, supports decisions, redaction, timeout and cancellation',async t=>{
+test('long hook command preserves event stdin, project env, decisions, redaction, timeout and cancellation',async t=>{
  const {base,put}=await fixture(t);
  await put('hook.cjs',`let text='';process.stdin.on('data',x=>text+=x);process.stdin.on('end',()=>{const input=JSON.parse(text);console.log(JSON.stringify({hookSpecificOutput:{hookEventName:input.hook_event_name,permissionDecision:'deny',permissionDecisionReason:process.env.TEST_SECRET,additionalContext:input.tool_input.command}}));});`);
- const settings={...emptyExecutionSettings(),env:{TEST_SECRET:'private-fixture-value'},hooks:[{event:'PreToolUse',matcher:'Bash|PowerShell',source:'.zelos/settings.json',type:'command',command:'node hook.cjs'}]};
+ // Put the actual command past the Windows Git Bash argv limit. The event still needs stdin.
+ const command=`# ${'中文'.repeat(4500)}\nnode hook.cjs`;
+ const settings={...emptyExecutionSettings(),env:{TEST_SECRET:'private-fixture-value'},hooks:[{event:'PreToolUse',matcher:'Bash|PowerShell',source:'.zelos/settings.json',type:'command',command}]};
  const input={hook_event_name:'PreToolUse',tool_name:'Bash',zelos_tool_name:'bash',tool_input:{command:'echo test'}};
  const result=await runWorkspaceHooks(settings,'PreToolUse',input,(hook,payload)=>localHook(hook,payload,base,settings.env));
  assert.equal(result.decision,'deny');assert.equal(result.reason,'[已隐藏]');assert.deepEqual(result.context,['echo test']);

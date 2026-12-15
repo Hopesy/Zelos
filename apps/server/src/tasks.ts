@@ -48,6 +48,7 @@ import { subtaskDirectory } from './subtask-workspace.js';
 import { recoverSubtask } from './subtask-recovery.js';
 import { AgentCoordination } from './agent-coordination.js';
 import { invalidateAgentQuestions } from './agent-message-history.js';
+import { childQuestionSql, ownQuestionSql } from './task-questions.js';
 import { ProjectSources, sourceForDispatch } from './project-sources.js';
 import { ProjectDelivery, reconcileProjectDelivery,requiresDigitizationProject } from './project-delivery.js';
 import {taskCallerDelivery,callerInventoryProblem,callerDeliveryPrompt} from './caller-delivery.js';
@@ -782,6 +783,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.db.transaction(async tx=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
       await invalidateAgentQuestions(tx, id);
+      // A recovered question has no live run to abort. Put its owner on the
+      // waiting cancellation path before closing children and publishing a result.
+      if(task.status==='interrupted'){
+        await tx.query(`UPDATE tasks SET status='waiting' WHERE id IN (
+          SELECT t.id FROM tasks t WHERE t.id=$1 AND t.owner_id=$2 AND t.status='interrupted'
+          AND ((${ownQuestionSql}) OR ${childQuestionSql}))`,[id,owner]);
+      }
       await tx.query("UPDATE tasks SET stop_requested_at=now() WHERE id=$1 AND owner_id=$2 AND status IN ('queued','running','waiting')",[id,owner]);
     });
     this.active.get(id)?.controller.abort(new Error('任务已停止'));

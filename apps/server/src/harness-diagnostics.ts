@@ -26,13 +26,13 @@ export function sessionDiagnostics(session:AgentSession,metadata?:Map<string,Nat
  return {sessionId:session.sessionId,model:session.model?{provider:session.model.provider,id:session.model.id,thinkingLevel:session.thinkingLevel}:undefined,
   cache:{...cacheDiagnostics(session),waste,statisticsError},tools:session.getAllTools().map(tool=>({name:tool.name,exposure:tool.exposure})),activeTools:session.getActiveToolNames(),
   capabilities:capabilityCatalog(session,metadata),compaction:session.settingsManager.getCompactionSettings(session.model),
-  settings:pick(['transport','httpIdleTimeoutMs','websocketConnectTimeoutMs','compaction','branchSummary','retry','thinkingBudgets','codemode','defaultTools','images','enableSkillCommands','showCacheMissNotices']),
+  settings:pick(['transport','httpIdleTimeoutMs','websocketConnectTimeoutMs','compaction','branchSummary','retry','thinkingBudgets','codemode','defaultTools','images','enableSkillCommands','notices']),
   flags:[...session.extensionRunner.getFlagValues().keys()],
   resources:{skills:session.resourceLoader.getSkills().skills.map(skill=>skill.name),prompts:session.resourceLoader.getPrompts().prompts.map(prompt=>prompt.name),extensions:session.extensionRunner.getRegisteredCommands().map(command=>command.invocationName)},
  };
 }
 export function cacheMissNotice(session:AgentSession,message:any){
- if(!session.settingsManager.getShowCacheMissNotices())return;
+ if(!session.settingsManager.getNotices().cacheMisses)return;
  let miss;try{miss=cacheStats.detectCacheMiss(session.sessionManager.getEntries(),message,session.modelRuntime);}catch{return;}
  if(!miss||miss.missedTokens<20000&&miss.missedCost<0.1)return;
  const reason=miss.modelChanged?'切换模型后出现缓存未命中':miss.idleMs>=cacheStats.CACHE_TTL_MS?`空闲 ${Math.round(miss.idleMs/60000)} 分钟后出现缓存未命中`:'本次请求出现缓存未命中';

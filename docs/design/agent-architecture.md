@@ -1,6 +1,6 @@
 # Agent 架构与 A2A 合同
 
-结构核对：2026-11-03；历史验证记录保留各自日期。当前源码基线：一个 Zelos 应用、Pi SDK 1.4.0、pi-code 1.5.2 宿主 hook 适配，包含持久原图清单、派发去重、问题查询和宿主交付门槛。最新上游对照与兼容修复见 [Pi 1.4 架构复审](../histories/desktop-pi-evolution.md#pi)；实际部署、真实图纸验收及 XDTerminal 项目级 A2A 接入进展见 [TODO](../exec-plans/README.md)。
+结构核对：2026-12-15；历史验证记录保留各自日期。当前源码基线：一个 Zelos 应用、Pi SDK 1.10.0、pi-code 1.10.3 宿主 hook 适配，包含持久原图清单、派发去重、问题查询和宿主交付门槛。最新上游对照与兼容修复见 [Pi 接入与升级](pi-integration.md#pi-110)；实际部署、真实图纸验收及 XDTerminal 项目级 A2A 接入进展见 [TODO](../exec-plans/README.md)。
 
 ## 1. 系统边界
 

@@ -7,16 +7,16 @@ import { basename, dirname, resolve } from 'node:path';
 /** Keep Pi's sandbox and script store; adapt wall-clock options and output files
  * to a host where approvals can wait indefinitely and tools run remotely. */
 export function codemodePresentation(tool: ToolDefinition): ToolDefinition {
-  const help=(text:string)=>text.replace(/Read [^\n]+?codemode\.md first\./g,'Call read_harness_docs with {"topic":"codemode"} first.');
-  return { ...tool, description:help(tool.description), prepareLoadout: tool.prepareLoadout ? loadout => {
-    const value = tool.prepareLoadout!(loadout);
-    if (!value?.descriptions?.codemode) return value;
-    return { ...value, descriptions: { ...value.descriptions, codemode: help(value.descriptions.codemode).replace(', "timeout_ms": 60000', '')
+  // Pi 1.10 supplies the script help on the tool itself; leave its native
+  // prepareLoadout hook in charge of callable tools and hidden declarations.
+  const description=tool.description
+      .replace(/When a script does not work as described: [^\n]+?codemode\.md\./g,'For the reference, call read_harness_docs with {"topic":"codemode"}.')
+      .replace(', "timeout_ms": 60000', '')
       + '\nInside codemode, discover tools with await searchTools(query), inspect arguments with await describeTool(name), then call tools[name](args). Example: text(await searchTools("PDF inspect")); tool_search is a standalone model tool and is absent from tools. Complete discovery before starting execution; use Promise.allSettled for independent calls and inspect every result. Await every intended call, since script failure cancels pending calls. Never repeat completed effects after a script failure.'
       + '\nImage tools: read returns an image block for an image file (a string for text); view_image returns an image block. Forward pixels with image(await tools.read({path:"picture.png"})) or image(await tools.view_image({path:"picture.png"})). MCP results use content: forward each image part with image(part). Use text only for text/metadata; serializing image blocks produces base64 text.'
       + '\nFor a detail crop, view_image accepts region:{x,y,width,height} in original decoded-image pixels, then rotate:0|90|180|270 clockwise for vertical or upside-down text. Use const v=await tools.view_image({path,region,rotate}); text(v.note); image(v); to keep source dimensions, hashes and the affine imageToSource mapping beside the pixels. Choose regions in the source frame before rotation; bounds are checked without clipping. Prefer supplied high-resolution views for sources exceeding 25 million pixels.'
-      + '\nZelos keeps scripts running until completion or user cancellation; timeout_ms is ignored so approvals never expire a script.' } };
-  } : undefined };
+      + '\nZelos keeps scripts running until completion or user cancellation; timeout_ms is ignored so approvals never expire a script.';
+  return { ...tool, description };
 }
 export function desktopCodemode(tool: ToolDefinition, saveOutput: (text: string) => Promise<string>,durableOutput?:(id:string,path:string)=>Promise<string>): ToolDefinition {
   return { ...tool,

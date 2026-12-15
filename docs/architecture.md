@@ -8,7 +8,7 @@
 |---|---|
 | [apps/web](../apps/web/package.json) | Vue/Vite 工作空间，通过 HTTP、SSE 和设备通道呈现任务、工具、文件与插件工作区 |
 | [server main](../apps/server/src/main.ts)、[app](../apps/server/src/app.ts) | NestJS/Fastify 业务应用，承载 API/A2A、账号、项目及后台调度 |
-| [agent](../apps/server/src/agent.ts)、[tasks](../apps/server/src/tasks.ts)、[Pi 适配](../apps/server/src/pi/contracts.mjs) | Pi 1.4.0 管理会话、历史、工具、压缩和重试；pi-code 1.5.2 配合宿主 hooks，内部适配集中管理 |
+| [agent](../apps/server/src/agent.ts)、[tasks](../apps/server/src/tasks.ts)、[Pi 适配](../apps/server/src/pi/contracts.mjs) | [Pi 1.10.0](design/pi-integration.md) 管理会话、历史、工具、压缩和重试；pi-code 1.10.3 配合宿主 hooks，内部适配集中管理 |
 | [coordination](../apps/server/src/agent-coordination.ts)、[inputs](../apps/server/src/agent-inputs.ts) | 原图派发、持久消息、输入、协调唤醒及任务恢复 |
 | [device execution](../apps/server/src/device-execution.ts)、[LocalExecutor](../apps/server/src/executor/local.ts) | 设备鉴权、权限、工具执行、回执、排队和生命周期 |
 | [desktop main](../apps/desktop/main.cjs)、[backend](../apps/desktop/main/backend.cjs)、[shared entry](../apps/server/desktop-entry.mjs) | Electron 窗口/浏览器与本机后端所有权；源码和安装版共用后端入口 |
@@ -19,6 +19,8 @@
 ## 关键数据流
 
 网页、桌面或 CLI 输入 → 账号/项目与权限 → 持久任务及输入 → Pi 会话 → 原生工具/插件/MCP → 本机或隔离执行器 → 可信回执、文件与交付核验 → 事件流及工作区展示。
+
+2026-12-15 核对了三个跨模块约定。[待答问题](../apps/server/src/task-questions.ts)统一任务取消和 [A2A](../apps/server/src/a2a-service.ts) 的问题筛选条件，服务实例按当前公开地址生成终态成果链接。[执行器](../apps/server/src/storage-execution.mjs)负责确认退出，[存储计量](../apps/server/src/storage-governance.mjs)用退出后启动的扫描结算。[目录迁移](../apps/server/src/storage-tree-transfer.mjs)按迁移生命周期管理 Windows 元数据进程。详细行为见[会话与持久化](design/xdterminal-service-deployment.md#4-会话工具记录与持久化)和[存储合同](design/storage-layout.md#持续写入观测与剩余预留)。
 
 图纸项目由主任务清点原件并按整份原件派发，子任务返回可追溯结果；主任务核对并汇总，宿主生成版本化交付。默认四个工作槽，保留协调能力，其余原件排队。已登记的项目以来源身份和任务版本核对派发、恢复与交付。
 

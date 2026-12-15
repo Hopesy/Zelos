@@ -1,4 +1,4 @@
-import { getShellConfig } from '@earendil-works/pi-coding-agent';
+import { getShellConfig, SHELL_COMMAND_ENV_VAR, type ShellConfig } from '@earendil-works/pi-coding-agent';
 import { hookMatches, processEnvironment, type ExecutionSettings, type HookEvent, type HookCommand } from './workspace-execution-settings.js';
 import { piHookDecisions, piHookRunners } from './pi-code-hooks.js';
 
@@ -14,11 +14,11 @@ export function workspaceHookTimeoutMs(hook:HookCommand):number {
 
 /** Self-contained so the very same runner can execute inside the cloud sandbox.
  * Configuration and event data are JSON on stdin, never shell interpolation. */
-export async function hookProcess(request:{command:string;program:string;args:string[];cwd:string;env:Record<string,string|undefined>;input:unknown;timeout:number},signal?:AbortSignal):Promise<HookProcessResult>{
+export async function hookProcess(request:{program:string;args:string[];cwd:string;env:Record<string,string|undefined>;input:unknown;timeout:number},signal?:AbortSignal):Promise<HookProcessResult>{
   const {spawn}=await import('node:child_process');
   signal?.throwIfAborted();
   return new Promise((resolve,reject)=>{
-    const child=spawn(request.program,[...request.args,request.command],{cwd:request.cwd,env:request.env,windowsHide:true,detached:process.platform!=='win32',stdio:['pipe','pipe','pipe']});
+    const child=spawn(request.program,request.args,{cwd:request.cwd,env:request.env,windowsHide:true,detached:process.platform!=='win32',stdio:['pipe','pipe','pipe']});
     let stdout='',stderr='',bytes=0,failed=false,settled=false;
     const kill=()=>{
       if(!child.pid)return;
@@ -47,12 +47,17 @@ export async function hookProcess(request:{command:string;program:string;args:st
 export async function localHook(hook:HookCommand,input:any,cwd:string,env:Record<string,string>,signal?:AbortSignal,projectRoot=cwd){
   if(hook.type==='http')return httpHook(hook,{...input,cwd},env,signal);
   if(hook.type!=='command')throw Error('模型 Hook 应由当前任务账户执行');
-  const shell=hook.shell==='powershell'?{shell:process.platform==='win32'?'powershell.exe':'pwsh',args:['-NoProfile','-NonInteractive','-Command']}:getShellConfig();
-  return hookProcess({command:hook.command,program:shell.shell,args:shell.args,cwd,env:processEnvironment(process.env,{...env,CLAUDE_PROJECT_DIR:projectRoot,ZELOS_PROJECT_DIR:projectRoot}),input:{...input,cwd},timeout:workspaceHookTimeoutMs(hook)/1000},signal);
+  const shell:ShellConfig=hook.shell==='powershell'?{shell:process.platform==='win32'?'powershell.exe':'pwsh',args:['-NoProfile','-NonInteractive','-Command']}:getShellConfig();
+  const environment=processEnvironment(process.env,{...env,CLAUDE_PROJECT_DIR:projectRoot,ZELOS_PROJECT_DIR:projectRoot});
+  // Hook stdin carries the event JSON, including when Pi selects a WSL launcher.
+  let args=shell.args;
+  if(shell.commandTransport==='env')environment[SHELL_COMMAND_ENV_VAR]=hook.command;
+  else args=[...(shell.commandTransport==='stdin'?['-c']:args),hook.command];
+  return hookProcess({program:shell.shell,args,cwd,env:environment,input:{...input,cwd},timeout:workspaceHookTimeoutMs(hook)/1000},signal);
 }
 export function cloudHookCode(hook:HookCommand,input:any,env:Record<string,string>){
   if(hook.type!=='command')throw Error('云端代码运行器仅执行 command hook');
-  const request={command:hook.command,program:hook.shell==='powershell'?'pwsh':'/bin/bash',args:hook.shell==='powershell'?['-NoProfile','-NonInteractive','-Command']:['-c'],cwd:'/work',env:{PATH:'/work/node_modules/.bin:/work/.venv/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/tmp',LANG:'C.UTF-8',...env,CLAUDE_PROJECT_DIR:'/work',ZELOS_PROJECT_DIR:'/work'},input:{...input,cwd:'/work'},timeout:workspaceHookTimeoutMs(hook)/1000};
+  const request={program:hook.shell==='powershell'?'pwsh':'/bin/bash',args:hook.shell==='powershell'?['-NoProfile','-NonInteractive','-Command',hook.command]:['-c',hook.command],cwd:'/work',env:{PATH:'/work/node_modules/.bin:/work/.venv/bin:/usr/local/bin:/usr/bin:/bin',HOME:'/tmp',LANG:'C.UTF-8',...env,CLAUDE_PROJECT_DIR:'/work',ZELOS_PROJECT_DIR:'/work'},input:{...input,cwd:'/work'},timeout:workspaceHookTimeoutMs(hook)/1000};
   return `(${hookProcess.toString()})(${JSON.stringify(request)}).then(result=>console.log(JSON.stringify(result))).catch(error=>{console.error(error.message);process.exitCode=1;});`;
 }
 function hookHeaders(hook:Extract<HookCommand,{type:'http'}>,env:Record<string,string>){

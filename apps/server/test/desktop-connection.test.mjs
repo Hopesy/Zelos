@@ -5,8 +5,9 @@ import { createRequire } from 'node:module';
 const { cloudUrl, testConnection, createConnectionSettings, createConnectionRecovery } = createRequire(import.meta.url)('../../desktop/main/connection.cjs');
 
 test('desktop service addresses reject credentials and model paths; health probes are bounded and credential-free', async t => {
-  for (const value of ['', null, 'not a url', 'https://user:pass@example.com', 'https://example.com/v1', 'https://example.com?key=secret', 'https://example.com/#token', 'file:///tmp', 'http://192.168.1.5:8080']) assert.throws(() => cloudUrl(value));
+  for (const value of ['', null, 'not a url', 'https://user:pass@example.com', 'https://example.com/v1', 'https://example.com?key=secret', 'https://example.com/#token', 'file:///tmp', 'http://example.com','http://192.168.example.com']) assert.throws(() => cloudUrl(value));
   assert.equal(cloudUrl(' https://zelos.example.com/ '), 'https://zelos.example.com'); assert.equal(cloudUrl('http://localhost:8080'), 'http://localhost:8080');
+  for (const origin of ['http://192.168.1.5:8080','http://zelos:3100','http://172.20.0.3:3100']) assert.equal(cloudUrl(origin),origin);
   let mode = 'ok', requests = [];
   const server = createServer((req, res) => { requests.push({ path: req.url, cookie: req.headers.cookie, authorization: req.headers.authorization });
     if (mode === 'redirect') { res.writeHead(302, { location: '/private' }).end(); return; }

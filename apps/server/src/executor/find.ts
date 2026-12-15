@@ -1,22 +1,21 @@
 import { loadPiInternal } from '../pi/compatibility.mjs';
 import './tool-runtime.js';
 import { spawn } from "node:child_process";
-import { dirname, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative } from 'node:path';
 import { Minimatch } from "minimatch";
 
 const { ensureTool } = await loadPiInternal('toolManager');
 
-// Pi (verified through 1.0.2) replaces '/' with a character class for fd on Windows. This turns
-// '**/' into an ordinary wildcard plus a mandatory separator, losing the
-// zero-directory match. Let fd retain traversal/ignore rules and match normalized
-// paths through Pi's own glob dependency. The surrounding native Pi find tool
-// still owns output formatting, byte truncation and result-limit notices.
+// Keep the hidden Windows process, excluded directories and traversal budget.
+// Match Pi's root-relative glob rules. Pi owns the extra probe and truncation.
 export async function windowsGlob(pattern: string, root: string, limit: number, signal: AbortSignal) {
   const executable = await ensureTool("fd");
   if (!executable) throw Error("文件查找工具不可用，请修复 Zelos 的运行环境");
   signal.throwIfAborted();
-  const matcher = new Minimatch(pattern.includes("/") && !pattern.startsWith("**/") ? "**/" + pattern : pattern, {
-    dot: true, matchBase: !pattern.includes("/"), nocase: !/[A-Z]/.test(pattern), nonegate: true, nocomment: true,
+  const glob = pattern.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "");
+  const absolute = isAbsolute(glob);
+  const matcher = new Minimatch(glob.replace(/\/\*\*$/, "/**/*"), {
+    dot: true, noext: true, matchBase: !glob.includes("/"), nocase: glob === glob.toLowerCase(), nonegate: true, nocomment: true,
   });
   // --no-require-git is used only outside Git worktrees, matching Pi's behavior.
   const { access } = await import("node:fs/promises");
@@ -45,8 +44,8 @@ export async function windowsGlob(pattern: string, root: string, limit: number, 
       if (remainder.length > 32768) throw Error("文件查找返回路径过长");
       for (const path of paths) {
         if (++count > 100000) throw Error("目录包含超过 100000 个候选项，请缩小 find 的 path 范围");
-        const rel = relative(root, path).replaceAll("\\", "/");
-        if (matcher.match(rel.replace(/\/$/, ""))) result.push(path);
+        const candidate = (absolute ? path : relative(root, path)).replaceAll("\\", "/");
+        if (matcher.match(candidate.replace(/\/$/, ""))) result.push(path);
         if (result.length >= limit) { reached = true; child.kill(); break; }
       }
       if (reached) break;

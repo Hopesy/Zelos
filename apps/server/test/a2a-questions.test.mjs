@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join,relative,resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {ClientFactory,JsonRpcTransportFactory} from '@a2a-js/sdk/client';
-import {SendMessageRequest,GetTaskRequest,CancelTaskRequest,TaskState} from '@a2a-js/sdk';
+import {SendMessageRequest,GetTaskRequest,ListTasksRequest,CancelTaskRequest,TaskState} from '@a2a-js/sdk';
 
 test('A2A project questions: independent routing, receipts, restart and effective children',{timeout:90000},async t=>{
   const root=await mkdtemp(join(tmpdir(),'zelos-a2a-questions-'));
@@ -71,10 +71,38 @@ test('A2A project questions: independent routing, receipts, restart and effectiv
     try{await assert.rejects(()=>send(answer(q,b.question.id,'cancel race')),/已结束/);}finally{tasks.answer=original;}
     assert.deepEqual((await get(q.id)).metadata.questions,[]);
   });
+  await t.test('status pages count the same open questions as GetTask during cancellation',async()=>{
+    const p=await project(),a=await child(p,'原件');
+    const list=status=>client.listTasks(ListTasksRequest.fromJSON({contextId:p.contextId,status,historyLength:0}));
+    assert.equal((await list('TASK_STATE_INPUT_REQUIRED')).totalSize,1);
+    for(const id of [a.id,p.id]){
+      await db.query('UPDATE tasks SET stop_requested_at=now() WHERE id=$1',[id]);
+      assert.equal((await get(p.id)).status.state,TaskState.TASK_STATE_WORKING);
+      assert.equal((await list('TASK_STATE_INPUT_REQUIRED')).totalSize,0);
+      assert.deepEqual((await list('TASK_STATE_WORKING')).tasks.map(task=>task.id),[p.id]);
+      await db.query('UPDATE tasks SET stop_requested_at=NULL WHERE id=$1',[id]);
+    }
+  });
   await t.test('completed cancellation clears questions and preserves a previously committed receipt',async()=>{
     const p=await project(),a=await child(p,'原件 A'),b=await child(p,'原件 B');const message=answer(p,b.question.id,'committed');await send(message);
     const canceled=await client.cancelTask(CancelTaskRequest.fromJSON({id:p.id}));assert.equal(canceled.status.state,TaskState.TASK_STATE_CANCELED);
     assert.deepEqual(canceled.metadata.questions,[]);assert.equal((await send(message)).status.state,TaskState.TASK_STATE_CANCELED);
     await assert.rejects(()=>send(answer(p,a.question.id,'late')),/任务已结束/);
+  });
+  await t.test('a restart keeps questions answerable and cancellation settles both interrupted owners',async()=>{
+    const p=await project(),a=await child(p,'子任务',{status:'running'});
+    const single=await send(request('等待确认'));
+    await db.query("UPDATE tasks SET status='running' WHERE id=$1",[p.id]);
+    await db.query("UPDATE tasks SET status='running',agent_state=$2 WHERE id=$1",
+      [single.id,JSON.stringify({question:{id:randomUUID(),kind:'text',title:'确认'}})]);
+    await app.close();await start();
+    for(const task of [p,single]){
+      assert.equal((await get(task.id)).status.state,TaskState.TASK_STATE_INPUT_REQUIRED);
+      const cancelled=await client.cancelTask(CancelTaskRequest.fromJSON({id:task.id}),{signal:AbortSignal.timeout(5000)});
+      assert.equal(cancelled.status.state,TaskState.TASK_STATE_CANCELED);
+      assert.equal((await get(task.id)).status.state,TaskState.TASK_STATE_CANCELED);
+    }
+    const row=await db.one('SELECT status,agent_state FROM tasks WHERE id=$1',[a.id]);
+    assert.equal(row.status,'cancelled');assert.equal(row.agent_state.question,undefined);
   });
 });

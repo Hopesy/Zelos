@@ -115,6 +115,8 @@ test('real Pi codemode preserves nested permissions, cancellation, results and p
       assert.match(description, /await searchTools\(query\)/);
       assert.match(description, /await describeTool\(name\)/);
       assert.match(description, /tool_search is a standalone model tool/);
+      assert.match(description, /read_harness_docs/);
+      assert.doesNotMatch(description, /codemode\.md|"timeout_ms": 60000/);
     });
     await t.test('parallel script calls serialize approvals, keep child IDs and return MCP objects', async () => {
       const id = await start(`// @options: {"timeout_ms": 50}\ntext(await Promise.all([${tool}({value:1}), ${tool}({value:2})]));`);

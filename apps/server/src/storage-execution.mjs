@@ -59,7 +59,7 @@ export async function createExecutionStorage(dataDir,{key,name,root,scope,kind='
   const controller=new AbortController(),signal=AbortSignal.any([controller.signal,reservation.signal]);
   let timer,pending,closed=false,ending=false,stopping,notified=false;
   const growth = value => ({actualBytes:Math.max(0,value.bytes-external.baseline.bytes),actualFiles:Math.max(0,value.files-external.baseline.files)});
-  const sample = () => external.accounting==='directory-v1' ? reservation.sampleDirectory() : measure(root,external.identity,excludePaths).then(growth);
+  const sample = () => external.accounting==='directory-v1' ? reservation.sampleDirectory({afterExit:ending}) : measure(root,external.identity,excludePaths).then(growth);
   const check = () => {
     if(closed||ending)return Promise.resolve();
     if(pending)return pending;

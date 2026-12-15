@@ -20,6 +20,7 @@ export const harnessSettingsSchema=z.object({
  images:z.object({autoResize:z.boolean().optional(),blockImages:z.boolean().optional()}).strict().optional(),
  shellPath:z.string().min(1).max(4096).optional(),shellCommandPrefix:z.string().max(4096).optional(),npmCommand:strings.optional(),
  enableSkillCommands:z.boolean().optional(),showCacheMissNotices:z.boolean().optional(),
+ notices:z.object({cacheMisses:z.boolean().optional(),cacheWarming:z.boolean().optional(),compactionCosts:z.boolean().optional(),reasoningDrops:z.boolean().optional()}).strict().optional(),
  flags:z.record(z.string().min(1).max(200),z.union([z.boolean(),z.string().max(16000)])).optional(),
 }).strict();
 export type HarnessSettings=z.infer<typeof harnessSettingsSchema>;

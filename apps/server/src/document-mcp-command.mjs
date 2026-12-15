@@ -32,9 +32,38 @@ export function resolveDocumentMcp(connection, cwd, runtime, stateDirectory) {
   const kind = connection.args?.[0], spec = documentServicePackages[kind];
   if (connection.args?.length !== 1 || !spec) throw Error('无效的文档连接器参数');
   const root = resolve(cwd), state = resolve(stateDirectory || join(root, '.zelos', 'document-services'));
+  const env = { ...connection.env };
+  const cli = documentServiceCommand(kind, runtime);
+  const rawOutputRoot = env[`${spec.prefix}_OUTPUT_ROOT`];
+  const connectionFile = env[`${spec.prefix}_CONNECTION_FILE`]?.trim();
+  const explicitRemoteUrl = (
+    env[`${spec.prefix}_BACKEND_URL`] ||
+    (env[`${spec.prefix}_TRANSPORT`]?.trim().toLowerCase() === 'http' ? env[`${spec.prefix}_URL`] : '')
+  )?.trim();
+  for (const suffix of ['_CONNECTION_FILE', '_OUTPUT_ROOT', '_BACKEND_URL', '_TRANSPORT', '_URL']) {
+    delete env[`${spec.prefix}${suffix}`];
+  }
+  const outputRoot = rawOutputRoot ? resolve(root, rawOutputRoot) : join(root, 'output', spec.name);
+  if (connectionFile) {
+    return {
+      ...connection,
+      command: process.execPath,
+      cwd: root,
+      args: [cli, 'mcp', '--transport', 'stdio', '--backend', 'attached', '--connection-file', resolve(root, connectionFile), '--output-root', outputRoot],
+      env,
+    };
+  }
+  if (explicitRemoteUrl) {
+    if (!env[`${spec.prefix}_BACKEND_TOKEN`] && env[`${spec.prefix}_TOKEN`]?.trim()) {
+      env[`${spec.prefix}_BACKEND_TOKEN`] = env[`${spec.prefix}_TOKEN`];
+    }
+    delete env[`${spec.prefix}_TOKEN`];
+    const remoteArgs = [cli, 'mcp', '--transport', 'stdio', '--backend', 'remote', '--url', explicitRemoteUrl, '--input-root', root, '--output-root', outputRoot];
+    return { ...connection, command: process.execPath, cwd: root, args: remoteArgs, env };
+  }
   return { ...connection, command: process.execPath, cwd: root,
-    args: [documentServiceCommand(kind, runtime), 'mcp', '--transport', 'stdio', '--backend', 'local',
-      '--input-root', root, '--output-root', join(root, 'output', spec.name), '--data-dir', join(state, spec.name)],
-    env: { ...connection.env },
+    args: [cli, 'mcp', '--transport', 'stdio', '--backend', 'local',
+      '--input-root', root, '--output-root', outputRoot, '--data-dir', join(state, spec.name)],
+    env,
   };
 }

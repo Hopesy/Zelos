@@ -1,8 +1,9 @@
+const { allowsServerUrl } = require('../../server/runtime-home.cjs');
 function cloudUrl(value) {
   if (typeof value !== 'string' || !value.trim() || value.length > 1024) throw Error('请填写 Zelos 服务根地址');
   let url; try { url = new URL(value.trim()); } catch { throw Error('服务地址格式无效'); }
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/') throw Error('服务地址不能包含账号、路径、查询参数或片段');
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))) throw Error('远程服务需要 HTTPS；本机测试可使用 http://127.0.0.1:端口');
+  if (!allowsServerUrl(url)) throw Error('请使用 HTTPS 或可信内网 HTTP 服务根地址');
   return url.origin;
 }
 function selection(input) {

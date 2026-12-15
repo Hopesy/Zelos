@@ -24,9 +24,8 @@ login 从标准输入读取密码，连接已有 Zelos 服务；--register 创�
 
 export function serverOrigin(value: string) {
   const url = new URL(value);
-  if (url.href !== url.origin + '/' || url.username || url.password ||
-    (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))))
-    throw Error('服务地址请使用 HTTPS 根地址，本机支持 http://127.0.0.1:<端口>');
+  if (!runtimeHome.allowsServerUrl(url))
+    throw Error('请使用 HTTPS 或可信内网 HTTP 服务根地址');
   return url.origin;
 }
 

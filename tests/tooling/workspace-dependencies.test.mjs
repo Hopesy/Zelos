@@ -22,14 +22,18 @@ importers:
   apps/server:
     dependencies:
       shared: {specifier: 2.0.0, version: 2.0.0(peer@1.0.0)}
+      engine: {specifier: 'file:../../vendor/engine.tgz', version: 'file:vendor/engine.tgz(peer@1.0.0)'}
 packages:
   shared@1.0.0: {resolution: {integrity: first}}
   shared@2.0.0: {resolution: {integrity: second}}
+  engine@0.5.0: {resolution: {integrity: registry}}
+  engine@file:vendor/engine.tgz: {version: 0.5.0, resolution: {integrity: local}}
 `);
   const lock = await readDependencyLock(app);
   assert.equal(lock.importer, 'apps/server');
   assert.equal(lock.packages['node_modules/shared'].version, '2.0.0');
   assert.equal(lockedPackage(lock, 'shared', '1.0.0').integrity, 'first');
+  assert.equal(lockedPackage(lock, 'engine', '0.5.0').integrity, 'local');
   assert.throws(() => lockedPackage(lock, 'shared', '3.0.0'), /differs from lockfile/);
   await writeFile(join(app, 'package-lock.json'), JSON.stringify({packages: {'node_modules/shared': {version: '1.0.0'}}}));
   assert.equal((await readDependencyLock(app)).packages['node_modules/shared'].version, '2.0.0');

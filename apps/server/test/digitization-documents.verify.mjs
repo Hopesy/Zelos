@@ -25,8 +25,12 @@ test('native SkillRuntime uses the published engines, whole PDF and immutable re
   assert.equal(index.checksum,descriptor.checksum);
   assert.ok(Object.keys(index.files).every(path=>!path.startsWith('recad/')));
   assert.equal(await stat(join(doctor.root,'recad')).then(()=>true,()=>false),false);
-  const dependencies=JSON.parse(await readFile(join(doctor.root,'package.json'),'utf8')).dependencies;
-  for(const entry of Object.values(documentServicePackages))assert.equal(dependencies[entry.name],entry.version);
+  const locked=JSON.parse(await readFile(join(doctor.root,'package-lock.json'),'utf8')).packages;
+  for(const {name,version} of Object.values(documentServicePackages)){
+    assert.equal(locked['node_modules/'+name].version,version);
+    const installed=JSON.parse(await readFile(join(doctor.root,'node_modules',name,'package.json'),'utf8'));
+    assert.equal(installed.version,version);
+  }
   const args={source:'原件.pdf',output:'deliverables/input'},prepared=await run('prepare',args);
   assert.equal(prepared.event,'digitization_receipt');
   assert.equal(prepared.receipt.toolchainChecksum,descriptor.checksum);

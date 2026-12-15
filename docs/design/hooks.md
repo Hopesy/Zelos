@@ -1,6 +1,6 @@
 # Hooks 机制与补足评估
 
-核对日期：2026-11-03；当前 Pi 1.4.0、pi-code 1.5.2。机制说明保留 2026-10-18 的实现来源。
+核对日期：2026-12-15。当前版本见 [Pi 接入合同](pi-integration.md)。机制说明保留 2026-10-18 的实现来源。
 
 本文整理 HTTP、prompt、agent、async 四种机制的用途、Zelos 使用场景和实现约定。2026-10-18 已升级到 Pi SDK 1.3.0，并以宿主适配方式接入 pi-code 1.5.2；配置和运行说明见下文第 8 节。
 
@@ -14,7 +14,7 @@ Zelos 当前支持 command、HTTP、prompt、agent hooks，以及 command 的 as
 
 ### Pi SDK 中的实现位置
 
-当前项目安装的 `@earendil-works/pi-coding-agent` 版本为 `1.4.0`，服务端与容器依赖锁同步。此前阅读的本地参考源码 `C:\Users\zhouh\Desktop\参考源码\pi-main` 中，相关包的 `package.json` 标记为 `1.0.0`。
+当前项目安装的 `@earendil-works/pi-coding-agent` 版本为 `1.10.0`，服务端与容器依赖锁同步。此前阅读的本地参考源码 `C:\Users\zhouh\Desktop\参考源码\pi-main` 中，相关包的 `package.json` 标记为 `1.0.0`。
 
 参考源码中的分工如下：
 
@@ -230,7 +230,7 @@ prompt 适合先做轻量检查；HTTP 的优先级取决于准备接入的服�
 
 ## 8. Zelos 与 pi-code 的接入约定
 
-版本固定为 Pi 1.4.0、pi-code 1.5.2、jiti 2.7.0。pi-code 发布 TypeScript 扩展源码，Zelos 通过 jiti 加载 matcher、条件筛选、JSON 判断、prompt runner、agent runner、timeoutMs 和 sessionEndTimeoutMs 接口；构建同时核验版本及这些接口。扩展的文件扫描、全局环境和 CLI 子任务入口由 Zelos 的资源系统与执行器承接。
+版本固定为 Pi 1.10.0、pi-code 1.10.3、jiti 2.7.0。Windows Git Bash 通过 Pi 的 `SHELL_COMMAND_ENV_VAR` 收到命令，Hook 事件 JSON 保留在标准输入。PowerShell 和云端入口继续通过命令参数接收脚本。pi-code 发布 TypeScript 扩展源码，Zelos 通过 jiti 加载 matcher、条件筛选、JSON 判断、prompt runner、agent runner、timeoutMs 和 sessionEndTimeoutMs 接口；构建同时核验版本及这些接口。扩展的文件扫描、全局环境和 CLI 子任务入口由 Zelos 的资源系统与执行器承接。
 
 加载链为：授权目录发现 → 按层合并 settings/env/permissions/hooks → 固定配置版本 → 准备任务账户、角色和工具 → SessionStart/SubagentStart → 输入及工具事件 → 等待后台检查 → Stop/SubagentStop → SessionEnd。项目结构沿用 [resources.md](resources.md)；本次接入只新增代码与包依赖。MCP、规则、skills、agents 继续使用原有目录和快照。
 

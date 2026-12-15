@@ -14,8 +14,10 @@ test('desktop worker uses system CA trust while filtering TLS bypass and Node in
   await mkdir(join(resources, 'service/dist/executor'), { recursive: true });
   await mkdir(dataRoot);
   await copyFile(process.execPath, join(resources, 'runtime/node.exe'));
+  await writeFile(join(resources,'service/package.json'),JSON.stringify({type:'module'}));
   await writeFile(join(resources, 'service/dist/executor/worker.js'), `
-    const fs = require('node:fs'), path = require('node:path');
+    import fs from 'node:fs';
+    import path from 'node:path';
     process.on('message', message => {
       if (message.type === 'shutdown') process.exit(0);
       if (message.type !== 'start') return;

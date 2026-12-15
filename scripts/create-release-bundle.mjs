@@ -9,9 +9,9 @@ releaseRuntime.validateRelease(JSON.parse(await readFile('release/release-manife
 const directory = await mkdtemp(join(tmpdir(), 'zelos-deploy-bundle-'));
 const archive = resolve('release', `zelos-deploy-${randomUUID()}.zip`);
 try {
-  const files = ['deploy/compose.cloud.yml', 'deploy/compose.cloud.isolated.yml', 'deploy/compose.documents.yml', 'deploy/documents.env.example', 'deploy/Caddyfile', 'deploy/cloud.env.example', 'deploy/README.md', 'deploy/zelos-email-code.html',
+  const files = ['deploy/compose.service.yml', 'deploy/compose.cloud.yml', 'deploy/compose.http.yml', 'deploy/compose.windows-lan.yml', 'deploy/windows-lan.ps1', 'deploy/offline/Caddyfile', 'deploy/compose.cloud.isolated.yml', 'deploy/compose.documents.yml', 'deploy/documents.env.example', 'deploy/Caddyfile', 'deploy/cloud.env.example', 'deploy/README.md', 'deploy/zelos-email-code.html',
     'README.md', 'docs',
-    'scripts/pull-release.mjs', 'scripts/cloud-preflight.mjs', 'scripts/verify-production.mjs', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs'];
+    'scripts/check-deployed-service.mjs', 'scripts/pull-release.mjs', 'scripts/cloud-preflight.mjs', 'scripts/verify-production.mjs', 'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs'];
   for (const file of files) {
     await mkdir(dirname(join(directory, file)), { recursive: true });
     await cp(file, join(directory, file), {

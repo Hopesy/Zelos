@@ -30,7 +30,7 @@ test('architecture gate accepts public APIs and rejects distributed SDK internal
     `import.meta.resolve('@earendil-works/pi-coding-agent');`,
     `require.resolve('@earendil-works/pi-coding-agent');`,
     `findPackageJSON('@earendil-works/pi-ai', entry);`,
-    `const file = 'core/tools/bash.js';`,
+    `const file = 'core/tools/path-utils.js';`,
     `session._executeNestedToolCall();`,
     `session['_pendingNextTurnMessages'] = [];`,
     `session?._refreshFinalizedContext();`,
@@ -45,7 +45,7 @@ test('architecture gate accepts public APIs and rejects distributed SDK internal
 
 test('compatibility contracts detect version, missing export, constant and instance shape drift', async () => {
   assert.throws(() => assertPiVersion('1.3.1'), /重新验证/);
-  assert.throws(() => assertPiShape('shell', {}, piInternalContracts.shell.exports), /createLocalShellOperations/);
+  assert.throws(() => assertPiShape('toolPaths', {}, piInternalContracts.toolPaths.exports), /resolveToCwd/);
   assert.throws(() => assertPiShape('cache', { CACHE_TTL_MS: NaN }, { CACHE_TTL_MS: 'number' }), /CACHE_TTL_MS/);
   assert.throws(() => assertPiMembers('pendingInputs', { _pendingNextTurnMessages: null }), /pendingNextTurn/);
   assert.throws(() => assertPiMembers('unknown', {}), /未知/);

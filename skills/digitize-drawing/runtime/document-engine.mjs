@@ -8,14 +8,15 @@ import {fileURLToPath} from 'node:url';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const artifactName=name=>{if(typeof name!=='string'||!(/^[a-zA-Z0-9_.-]+$/.test(name))||name==='.'||name==='..')throw Error('Invalid document artifact name');return name;};
 const root=dirname(fileURLToPath(import.meta.url));
-const declared=JSON.parse(await readFile(join(root,'package.json'),'utf8')).dependencies;
+const locked=JSON.parse(await readFile(join(root,'package-lock.json'),'utf8')).packages;
 export async function documentEnvironment(){
   const packages={};
-  for(const name of Object.keys(declared)){
+  for(const name of Object.keys(locked[''].dependencies)){
     // The pinned packages ship assets beside src, independently of the consumer.
     const directory=resolve(dirname(fileURLToPath(import.meta.resolve(name))),'..');
     const metadata=JSON.parse(await readFile(join(directory,'package.json'),'utf8'));
-    if(metadata.name!==name||metadata.version!==declared[name])throw Error('Document package version differs: '+name);
+    const expectedVersion=locked['node_modules/'+name].version;
+    if(metadata.name!==name||metadata.version!==expectedVersion)throw Error('Document package version differs: '+name);
     packages[name]={version:metadata.version,directory};
   }
   const fonts=join(packages['zelos-recad'].directory,'assets/fonts');

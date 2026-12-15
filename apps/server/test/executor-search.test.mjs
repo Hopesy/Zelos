@@ -17,6 +17,7 @@ test('packaged fd and rg execute Pi search on the device with Windows glob and i
   await writeFile(join(root, '.gitignore'), 'ignored.ts\n');
   await writeFile(join(root, 'ignored.ts'), 'needle'); await writeFile(join(root, 'src/中文.spec.ts'), 'before\nneedle\nafter');
   await mkdir(join(root, 'src/nested')); await writeFile(join(root, 'src/nested/child.spec.ts'), 'nested');
+  await mkdir(join(root, 'pkg/src'),{recursive:true});await writeFile(join(root,'pkg/src/other.spec.ts'),'outside src');
   const workspaceId = randomUUID(), taskId = randomUUID(), executor = new LocalExecutor(join(dir, 'state'), [{ id: workspaceId, name: 'search', root }], async () => false);
   t.after(async () => { await executor.close(); await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   const call = (tool, args) => executor.execute({ version: 1, id: randomUUID(), taskId, runId: 'search', workspaceId, tool, args, deadline: Date.now() + 10000 });
@@ -24,6 +25,9 @@ test('packaged fd and rg execute Pi search on the device with Windows glob and i
   assert.equal(found.error, undefined, found.error?.message);
   assert.match(found.result.content[0].text, /src\/中文\.spec\.ts/);
   assert.match(found.result.content[0].text, /src\/nested\/child\.spec\.ts/);
+  assert.doesNotMatch(found.result.content[0].text, /other\.spec/);
+  const direct = await call('find', {pattern: '.\\src\\*.spec.ts',limit:1});
+  assert.equal(direct.result.content[0].text, 'src/中文.spec.ts');
   const limited = await call('find', { pattern: '*.spec.ts', limit: 1 });
   assert.equal(limited.result.details.resultLimitReached, 1);
   const search = await call('grep', { pattern: 'needle', context: 1 });

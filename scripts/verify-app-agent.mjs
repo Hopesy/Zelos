@@ -49,7 +49,7 @@ try {
     cleanup.push(['rm','-f',container]);
     console.log(`Verifying ${image}: ${group.join(', ')}`);
     await docker(['run','--rm','--name',container,'--network',postgres ? network : 'none','--read-only','--cap-drop','ALL',
-      '--security-opt','no-new-privileges','--tmpfs','/tmp:rw,size=1g,uid=1000,gid=1000,mode=1777',
+      '--security-opt','no-new-privileges','--tmpfs','/tmp:rw,size=8g,uid=1000,gid=1000,mode=1777',
       '--mount',`type=bind,source=${tests},target=/app/server/test,readonly`,
       '-e','PI_OFFLINE=1',...env,'--entrypoint','node',image,'--test',...group.map(file => 'test/' + file)], true);
   }

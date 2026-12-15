@@ -36,6 +36,7 @@
     "audit:pi-tools": "node scripts/audit-pi-tools.mjs",
     "sandbox:build": "node scripts/build-runtime.mjs",
     "deploy:source": "docker compose --project-directory . -f deploy/compose.yaml",
+    "deploy:http": "docker compose --project-directory . -f deploy/compose.http.yml",
     "deploy:cloud": "docker compose --project-directory . -f deploy/compose.cloud.yml",
     "deploy:isolated": "docker compose --project-directory . -f deploy/compose.cloud.yml -f deploy/compose.cloud.isolated.yml",
     "deploy:offline:pack": "node scripts/create-offline-bundle.mjs",

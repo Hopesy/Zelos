@@ -169,7 +169,7 @@ SVC-02 当前实现为 A2A 任务保存加密的连接参数、模型选项及�
 
 ### SVC-02 命名配置与版本（已实现并完成本机验证）
 
-能力核对：Pi 1.4.0 公开 `ModelRuntime.create` 支持 CredentialStore、模型目录缓存、provider 注册及原生认证。账号范围的命名业务配置和任务版本由 Zelos 的 `model_profiles` / `task_model_bindings` 补充；模型调用、目录解析、OAuth 刷新和重试继续走现有 Pi 链路。
+[固定版本 Pi](pi-integration.md#pi-110) 的公开 `ModelRuntime.create` 支持 CredentialStore、模型目录缓存、provider 注册及原生认证。账号范围的命名业务配置和任务版本由 Zelos 的 `model_profiles` / `task_model_bindings` 补充；模型调用、目录解析、OAuth 刷新和重试继续走现有 Pi 链路。
 
 命名配置从当前账号的有效 `models.json` / 模型管理 API 设置生成，使用现有配置入口编辑和验证连接，再调用以下账号 Cookie 管理接口：
 
@@ -253,6 +253,10 @@ XDTerminal 的 `zelos-client.mjs` 使用同 Origin 认证查询；worker 将活�
 
 `contextId` 表示任务关联，`referenceTaskIds` 显式引用已完成成果；新任务的上下文承接按此合同处理。客户端断线后用原任务 ID 查询；服务进程中断的任务保留实际状态与回执，再按已定义的恢复或关联新运行流程继续。重启后的记录可读与业务自动续跑分别验收。
 
+终态快照固定成果文件 ID、版本、摘要和校验结果。服务重启或切换公开地址后，查询按当前 `A2A_PUBLIC_URL` 生成文件、项目清单与 ZIP 地址。已登记结构化成果遇到临时读取错误时，本次查询返回错误，后续用同一任务 ID 重新查询。缺交、超限、JSON 解析或 Schema 校验失败按交付失败保存。
+
+`ListTasks` 与 `GetTask` 按同一规则展示有效问题。子任务被替换、主任务或问题所属任务已请求停止时，相关问题从待答复列表退出。服务重启后，仍有自身或当前子任务待答问题的中断任务支持取消，先关闭派发，再完成子任务和主任务的取消回执。按完成或失败筛选时，服务在指定账号、上下文和时间范围内先核验待确认的交付结果，再计算分页总数。
+
 依据：[存储路径](../../apps/server/storage-layout.cjs)、[Pi 会话](../../apps/server/src/agent.ts)、[A2A 快照](../../apps/server/src/a2a-service.ts)、[云部署卷](../../deploy/compose.cloud.yml)。
 
 ## 5. 工具执行与调用方资源
@@ -292,7 +296,7 @@ A2A `zelos.task.v1`支持`executionMode: observation`，用于宿主已准备好
 
 ### SVC-03 版本化资源配置
 
-Pi 1.4.0 公开 `loadSkills/loadSkillsFromDir`、`ResourceLoader` 和 MCP 扩展继续负责 Skill 解析、会话资源与工具注册。Zelos 新增 `service_resource_profiles` / `task_resource_bindings`，保存账号授权及任务快照；MCP 的协议客户端、工具执行、取消和连接回收沿用现有实现。
+Pi 公开的 `loadSkills/loadSkillsFromDir`、`ResourceLoader` 和 MCP 扩展继续负责 Skill 解析、会话资源与工具注册。Zelos 新增 `service_resource_profiles` / `task_resource_bindings`，保存账号授权及任务快照；MCP 的协议客户端、工具执行、取消和连接回收沿用现有实现。
 
 资源按“调用方登记 → 账号管理员发布 → A2A 引用”使用。管理员持专用账号 Cookie，通过现有 `/api/skill-packages` 上传调用方 Skill 文件包，通过 `/api/mcp` 登记调用方的 HTTP URL 或 stdio 命令，检查连接并启用后取得版本号。业务调用仍使用 A2A Token。
 

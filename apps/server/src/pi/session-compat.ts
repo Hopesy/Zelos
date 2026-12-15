@@ -9,7 +9,7 @@ type Preparation = {
 };
 const states = new WeakMap<AgentSession, Preparation>();
 
-/** Pi 1.4.0's preparation functions are synchronous. Run remote plugin code at
+/** Pi 1.10.0's preparation functions are synchronous. Run remote plugin code at
  * awaited SDK boundaries, then let the native synchronous hooks read its value.
  * The nested-call entry lacks a public pre-validation hook in this version.
  * Plugin preparation executes in the worker through the supplied callbacks. */
@@ -31,7 +31,7 @@ export function installPluginPreparation(session: AgentSession, preparation: Pre
 
 const allowed = new Set(['appendCustomEntry', 'appendMessage', 'appendCustomMessageEntry', 'appendLabelChange', 'appendSessionInfo', 'appendThinkingLevelChange', 'appendModelChange']);
 /** Validate with the native public writer, then preserve the worker's native
- * entry ID on the authoritative manager. Pi 1.4.0 has no public append-with-ID
+ * entry ID on the authoritative manager. Pi 1.10.0 has no public append-with-ID
  * API; this small pinned adapter avoids dangling references in extension data. */
 export function appendPluginEntry(manager: SessionManager, method: string, args: any[], id?: string) {
   if (!allowed.has(method)) throw Error('插件会话准备操作无效');

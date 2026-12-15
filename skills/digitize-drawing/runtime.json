@@ -512,8 +512,8 @@
       "sourceField": "sourcePath"
     }
   },
-  "checksum": "9b9dad6f988ecf72f6136267f8fed97d83677520b7003c7a9d79a4990addad60",
-  "image": "zelos-skill-digitize-drawing:9b9dad6f988ecf72",
+  "checksum": "ca7f4ecfc057301d3545ca03857955ada16d088b2662d499a48d883d7ba31bec",
+  "image": "zelos-skill-digitize-drawing:ca7f4ecfc057301d",
   "nativeDependencies": [
     ".venv",
     "node_modules",

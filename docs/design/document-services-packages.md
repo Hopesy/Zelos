@@ -20,7 +20,7 @@ XDTerminal 的启动器、Python/Skill/Node 客户端、现行部署模板与健
 
 ## Zelos 的 MCP 工具发现
 
-2026-11-05 核对后移除宿主预生成的文档工具 schema 和生成脚本。连接声明仅记录固定包版本、启动方式、说明及权限；工具名称、参数、输出 schema、annotations 与能力信息通过固定 Pi 1.4.0 的公开 `McpClient` 和 MCP `tools/list` 获取。场景选中的账号连接复用项目 MCP 授权入口，完成协议发现后再交给 Pi 官方 MCP 扩展、Tool Search 与 Codemode。
+2026-11-05 核对后移除宿主预生成的文档工具 schema 和生成脚本。连接声明仅记录固定包版本、启动方式、说明及权限；工具名称、参数、输出 schema、annotations 与能力信息通过[固定版本 Pi](pi-integration.md#pi-110) 的公开 `McpClient` 和 MCP `tools/list` 获取。场景选中的账号连接复用项目 MCP 授权入口，完成协议发现后再交给 Pi 官方 MCP 扩展、Tool Search 与 Codemode。
 
 数据库保存最近成功发现的清单供设置页展示，任务保存自身运行时快照。`notifications/tools/list_changed` 沿既有刷新流程处理，执行时核对实际工具摘要；服务资源的固定快照继续用于可复现配置和版本漂移检查。连接列表读取与计划模式只读取元数据，场景排除、停用和工具隐藏设置继续生效。首次连接前的工具列表为空，协议发现后填充。
 
@@ -71,7 +71,9 @@ read_artifact提供metadata、text、image；stdio额外提供export。文本最
 
 ## 安装、运行环境和许可
 
-RePDF安装MuPDF WASM依赖即可运行。ReCAD本机使用Python>=3.10；本地MCP/服务启动和setup复用同一环境准备函数。显式RECAD_PYTHON优先，否则包外用户数据根按requirements哈希保存虚拟环境；准备持锁、固定依赖、真实PDF/PNG探针及失败目录清理。首次准备需要网络，后续复用。doctor读取同一就绪探针。
+当前 ReCAD 和 RePDF 使用 Node/WASM。2026-12-15 服务端、执行环境和数字化 Skill 已统一锁定 npm 正式制品 `zelos-recad@0.5.0` 与 `zelos-repdf@0.3.0`。校验以仓库 pnpm 和 Skill 的 npm 锁文件为准。前期本地制品证据见 [DOC-11](../exec-plans/active/2026-11-25-document-local-api.md#接续摘要)。
+
+数字化 Skill 的 Python 业务依赖仍由私有运行环境管理。原生准备在隔离目录按锁文件安装文档包，再将运行依赖装入目标目录。镜像构建使用相同的 npm 锁文件和安装步骤。使用独立能力资源且未声明镜像的 v2 Skill 沿用其资源加载入口。
 
 数据根默认由env-paths提供，显式DATA_DIR/--data-dir优先；Windows为%LOCALAPPDATA%/recad/Data或repdf/Data。活跃上传、作业和成果流在关闭时收尾，随后释放目录锁。数据、准备环境与npm安装目录独立。
 

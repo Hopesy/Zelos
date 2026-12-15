@@ -1,6 +1,6 @@
 // One inventory shared by runtime adapters and the SDK upgrade gate.
 // Prefer public exports; each entry below needs an upstream API before removal.
-export const PI_COMPATIBILITY_VERSION = '1.4.0';
+export const PI_COMPATIBILITY_VERSION = '1.10.0';
 const functions = (...names) => Object.fromEntries(names.map(name => [name, 'function']));
 export const piInternalContracts = Object.freeze(Object.fromEntries(Object.entries({
   extensions: { path: 'core/extensions/loader.js', exports: functions('loadExtensions'), reason: 'Load approved extensions in an isolated worker.' },
@@ -14,7 +14,6 @@ export const piInternalContracts = Object.freeze(Object.fromEntries(Object.entri
   imageMime: { path: 'utils/mime.js', exports: functions('detectSupportedImageMimeType'), reason: 'Detect image buffers read through the scoped filesystem.' },
   toolManager: { path: 'utils/tools-manager.js', exports: functions('ensureTool'), reason: 'Locate the native fd binary for Windows glob adaptation.' },
   resourcePaths: { path: 'utils/paths.js', exports: functions('resolvePath'), reason: 'Resolve configured resources with explicit user-home scope.' },
-  shell: { path: 'core/tools/bash.js', exports: functions('createLocalShellOperations'), reason: 'Use stdin transport for long Windows Git Bash commands.' },
   modelScope: { path: 'core/model-resolver.js', exports: functions('resolveModelScopeFromModels'), reason: 'Retain native model-pattern and thinking-level resolution.' },
   modelsStore: { path: 'core/models-store.js', exports: functions('FileModelsStore', 'InMemoryCodingAgentModelsStore'), reason: 'Use native stores with explicit account-scoped persistence.' },
   providerComposer: { path: 'core/provider-composer.js', exports: functions('composeModelProvider', 'validateExtensionProvider'), reason: 'Compose extension providers inside the plugin worker.' },

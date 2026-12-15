@@ -1,5 +1,85 @@
 # 桌面、Pi 与插件演进记录
 
+<a id="http-entry-20261215"></a>
+## 2026-12-15 内部 HTTP 服务与独立镜像发布准备
+
+用户在 Pi 升级后要求提交、推送及发布镜像，并先调整服务通信。沿 `2732984` 工作区将新装服务设为 HTTP，另保留 Caddy HTTPS 入口。应用接入 Docker 服务网络，数据库仍在项目私有网络。外部 Web、外部 A2A 与内部 A2A 独立配置，按请求选择已配置的入口生成链接，保留授权和来源约束。Windows 已部署的 TLS 入口沿用原协议。部署见 [操作说明](../design/service-deployment-runbook.md#内部-http-服务入口)。
+
+前期两份文档引擎本地 tarball 在 Git 忽略范围，发布改用同版本 npm 正式包并重新校验。ReCAD 正式制品有线宽等实现更新，RePDF 差异在构建元数据。保留本机预发布包供历史复验。冻结安装、Web 与服务构建、A2A 官方客户端及内外同任务并发链接、服务与 CLI 合同 36 项、core Agent 交付、发布合同 38 项及数字化 Node 6 项、Python 16 项通过。日志位于 `.Zelos-temp/http-release/`。镜像发布和正在使用的 XD-OFFICE 配置切换分别执行。
+
+<a id="office-ghcr-20261215"></a>
+## 2026-12-15 XD-OFFICE 在线服务部署
+
+用户指定经局域网 SSH 将 Zelos 服务端部署到 Windows Docker Desktop，并确认由 GitHub 当时的 main `273298459c7d1233749181c27e73da903b68340f` 构建 GHCR，仅允许公开本次新建的 `zelos-app`。该版 Pi 为 1.4.0。工作区内 DOC-11、审核和 Pi 1.10.0 改动均保留在开发机。分支 `codex/zelos-server-ghcr` 相对指定提交仅增加服务器工作流，主分支及桌面发布流程保持原状。
+
+[首次构建](https://github.com/Hopesy/Zelos/actions/runs/49483428499)的 Agent 用例受 1 GiB 测试卷和 2 GiB 存储预留影响而排队。工作流在镜像构建后将验证进程的临时卷上限调整到 8 GiB，超过 6 GiB 恢复阈值。原镜像合同和用例断言保持。[复验及发布](https://github.com/Hopesy/Zelos/actions/runs/49483974599)通过镜像双角色与五组共 17 项 PostgreSQL/Agent 用例，含受控模型 A2A 交付、任务恢复、并发和 MCP。[GHCR](https://github.com/users/Hopesy/packages/container/package/zelos-app) 显示 Public，`main` 及 `sha-273298459c7d1233749181c27e73da903b68340f` 的镜像摘要均为 `sha256:187e3eeff94eb5481e7deb382d1a6ceff90d0d7cf3da122de526fa321ebd2122`。
+
+运行入口和维护操作见[Windows 局域网在线更新](../design/service-deployment-runbook.md#windows-局域网在线更新)。部署证据保存在 `.Zelos-temp/xd-office-20261215/`。服务器使用独立项目 `zelos-office`，首次配置文件权限限定 Windows 运行账号和 SYSTEM。PostgreSQL 大层通过 SSH 临时缓存加速后，目标机又从官方仓库确认 `postgres:17-bookworm` 摘要并实际查询 17.12 数据库。
+
+- 目标机直接从 GHCR 匿名拉取提交标签，慢速大层通过重新连接续传完成。启动前与 CI 校验完整摘要，应用和工具执行固定为同一镜像。服务器目录为运行账号下的 `.zelos-services/office`，仅在局域网 IPv4 的 3443 端口提供 HTTPS，应用和数据库端口留在内部网络。缓存容器与临时 SSH 转发已关闭。
+- `install-live.log` 和 `lan-check.json` 分别记录 6/6 容器检查（含隔离 Shell、Node、Git 文件读写与 HTTPS 证书）和 4/4 局域网检查。执行 `update` 后 GHCR 的 `main` 摘要一致，6/6 复验通过，应用容器 ID 及启动时间均保持，见 `update.log`。
+- 确认任务表为空后仅停止并重新启动该项目三个容器。应用、PostgreSQL、Caddy 均健康，证书 SHA-256 保持；三账号分别登录返回 201，A2A 1.0 ListTasks 返回 200，未授权请求返回 401，开放注册关闭。重启复查 6/6 和跨局域网 4/4 通过，见 `restart.log`、`after-restart.json`。使用 IP 作为 TLS servername 时 Node 24 检查脚本报告 DEP0123 提示，证书校验通过。
+- 本次创建三个独立默认权限服务账号，首次凭据保存在目标机私有 `credentials/`。随后用户指定三个账号共用上游连接，使用 Responses 协议、默认模型 `gpt-6.1-terra` 和 `low` 思考档位。三账号原先均为空配置，逐一通过模型 API 保存，保留独立的 A2A 凭据。经各自 Token 发起账号默认配置的真实文本调用，XDTerminal、XDTrace、XDTag 分别在 5336、6291、4326 ms 内成功，测试请求档位均为 `low`，随后独立回读一致。证据见同一部署目录下的 `office-model-test.json` 和 `office-model-readback.json`。业务资源、真实图纸及调用方配置切换另行验收。
+
+<a id="office-xdt-trial"></a>
+### XDTerminal 正式容器切换与试用
+
+按用户要求，XD-OFFICE 上 XDTerminal 1.0.36 新图纸任务已切换到 Zelos。首次按 IP 访问出现 TLS 握手错误，Caddy 增加默认 SNI，应用挂载公开 CA 并通过 Node 补充信任。前两轮上游模型请求超时，单独给 xdterminal-service 加入宿主机现有 HTTP 代理后，合成图预检 3/3。通过应用服务保存连接、加密 Token 和执行器，管理脚本重建时核对镜像及挂载保持，健康检查通过。
+
+重建后读取保存的设置完成 X17 观察，任务 `5ca47b62-c813-4792-a522-69e6670edf34` 耗时 10.894 秒，模型回执 `gpt-6.1-terra`，思考档位 `low`。另用双侧接线合成 PDF 走完整识别及 Excel 导出，10 个 A2A 节点完成，耗时 233.902 秒。端子号 6/6、两侧线号 10/12；第 6 行原始证据含正确线号，模型填入接点代号，自动复核保留误选。见 [XDTerminal 记录](../../../XDTerminal/docs/histories/validation/2026-12-15-office-1.0.36.md#zelos-office)及上方部署证据目录中的 `xdt-observe.log`、`xdt-pdf.log`、`xdt-mapping.log` 和 `table-result.xlsx`。测试使用独立临时工作目录，正式图纸批次保持原状。
+
+<a id="pi-upgrade-20261215"></a>
+## 2026-12-15 Pi SDK 1.10.0 与 pi-code 1.10.3
+
+用户在架构审核后确认升级。基于 `2732984` 及现有 DOC-11、架构修复工作区，服务端和独立执行环境从 Pi 1.4.0 升到 1.10.0，服务端 Hook 使用的 pi-code 从 1.5.2 升到 1.10.3。Node.js 24.19.0、pnpm 11.25.0。保留已有文档引擎依赖和交付资源。现行规则见 [Pi 接入合同](../design/pi-integration.md#pi-110)，上游依据见[官方更新记录](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/CHANGELOG.md)。
+
+- 使用公开的 `createLocalBashOperations`，移除旧 Bash 适配和遗留编译文件，内部模块由 19 项减到 18 项。Windows Git Bash 从环境变量接收命令，Hook 标准输入继续承载事件。文件搜索按根目录匹配，达到指定条数时由 Pi 探测是否还有下一条。
+- 版本检查覆盖新增的 `pi-schema`，移除上游已退出的 chord 版本覆盖。普通 JSON Schema 参数由 Pi 统一转换，审批和调用收到相同值。缓存通知使用新版分项设置，Pi 负责迁移旧开关。
+- 首轮发现 Codemode 的工具说明入口变化，已迁移到基础 description。压缩取消用例改为一次读取已落库的重试状态，保留 API 取消和原始记录校验。插件回调、动态 MCP、CLI 项目工具首轮超时，定点复测通过，沿用原时限。
+- 真实插件调用 `getPromptGuidelines` 在旧 worker 中报错，复现见 `loadout-red.log`。从现有注册工具快照恢复查询，复用原有插件回归覆盖说明存在和缺省两种情况。
+
+本机构建 `0.1.0-81e10a300eaa`，使用独立数据、真实 Pi 和本地 HTTP 模型夹具。[验证日志](../../.Zelos-temp/pu/)按组保存，交叉覆盖分组记录。移除旧覆盖后首次离线校验缺少包元数据，联网冻结安装完成 1,291 条依赖检查，随后离线冻结安装通过。锁文件保持其余依赖分支原有的 cross-spawn 解析结果。
+
+| 验证路径 | 结果与日志 |
+| --- | --- |
+| 冻结安装、版本与构建 | `frozen-registry.log`、`frozen-repeat.log`、`verify-final.log`、`verify-runtime.log`、`build-final.log` 通过。单独核查执行环境安装树、18 项适配和旧编译文件清理，8 个 Pi 包版本见 `dependency-check.json` |
+| `pnpm run test:pi` | `pi-final.log` 231/231，含真实四路并行、第五项排队、原任务接续、取消保留成果及服务资源恢复 |
+| 隔离插件与版本检查 | 整组回归后针对最终构建验证插件说明查询、进程回调、重载及版本漂移检查，`loadout-final.log` 16/16 |
+| 工具参数、调用与限制 | `tools-final.log` 52/52 |
+| pi-code 与项目 Hook | `hooks-final.log` 14/14，含长中文命令、事件标准输入、超时和取消 |
+| A2A 与成果交付 | `a2a-final.log` 43/43，含官方客户端、服务重启、待答取消、结构化结果和下载 |
+| 依赖与打包合同 | `tooling-final.log` 15/15 |
+| CLI | `cli-final.log` 21/21，含项目 MCP、Hook、脚本、独立安装、会话接续和权限问答 |
+| 输出恢复与存储维护 | 大输出保存中断用例首次触及 20 秒上限，串行复验约 3.3 秒。原时限 `storage-output-repeat.log` 18/18，另有清理 1/1，确认恢复保存时执行次数保持一次 |
+| 本机执行与桌面通道 | `executor-final.log` 共 79 项，70 通过、5 失败、2 取消、2 跳过。Windows 长中文 heredoc、日志和进程树回收通过。150 秒父测试超时涉及自身及 6 个子场景，按原上限分组复测全部通过。见 `device-documents.log`、`device-jobs.log`、`device-revoke.log`、`device-skills.log`。完整复跑 `device-complete.log` 中 16 个子场景通过，父测试在收尾时超时。最终同一测试文件原时限完整复验 `device-final.log` 17/17，父测试约 115.5 秒。本机缺少 LibreOffice 引擎，跳过两项 Office 转换 |
+| 数字化 | 复用执行器准备的同版私有运行环境运行 `node scripts/verify-digitization.mjs`，`digitize-final.log` 中 Node 6/6、Python 13/13 和 3/3，覆盖整份 PDF、CAD 处理、回执与恢复 |
+
+此次交付保留在本地源码工作区。XD-OFFICE 已发布镜像使用独立基线，Pi 1.10.0 镜像、外部模型原图业务和调用方接收沿后续发布与验收任务推进。
+
+<a id="audit-20261215"></a>
+## 2026-12-15 架构与深层缺陷审核
+
+用户要求全面审核架构和深层缺陷并修复。以 `2732984` 及现场已有 DOC-11 工作区为基线，沿任务提交、执行、取消、存储、成果查询与独立运行包追踪。保留原有文档服务升级和其他未提交工作。详细合同见[架构总览](../architecture.md#关键数据流)、[A2A](../design/xdterminal-service-deployment.md#4-会话工具记录与持久化)、[存储](../design/storage-layout.md#持续写入观测与剩余预留)和[运行环境](../design/document-services-packages.md#安装运行环境和许可)。
+
+- 旧代码在重启后取消待答任务仍返回状态 6，预期为 5。主任务和当前子任务共用待答条件，取消先关闭派发，再保存终态。官方客户端已复验重启答复、取消、重复请求和状态分页。
+- 重启换端口后文件链接沿用旧地址，临时读取错误会永久写成校验失败。现在按当前服务地址组装链接，读取失败保留重试机会，原文件身份和真实交付错误保持可追溯。
+- 复现并修复共享扫描漏记退出前的 1,234 字节。Windows 整目录复制从两项超时恢复至原上限内，单组复测分别约 7.0 秒、5.7 秒。整根和共享账本迁移保留各阶段回读，验证 ACL、备用数据流、强杀接续和变更保护。
+- 数字化运行包在隔离目录复现锁定依赖路径，按锁文件选择同版制品；镜像构建提供具名文档包上下文。图纸页面发布对 Windows 短时目录锁限次重试。桌面执行器测试夹具按真实应用声明 ES 模块。
+
+证据在 [本轮目录](../../.Zelos-temp/audit-1215/)。`a2a-red.log`、`restart-red.log`、`storage-red.log` 记录修复前失败。最终前后端构建、Pi 依赖和架构检查通过。各组有交叉，按组记录。
+
+| 验收路径 | 结果与日志 |
+|---|---|
+| A2A、交付、恢复、执行器 | `a2a-final.log` 66/66，含真实服务重启、下载及最终结算 |
+| Pi 执行、资源与调度 | `execution.log` 87/87，使用真实 Pi 与本机 HTTP 模型夹具，四子任务并行、第五个排队、原任务恢复与取消保留成果 |
+| 任务、权限与协调 | `final-service.log` 48/48 |
+| 存储与迁移 | `storage-final.log` 121/122，通过项含两项原迁移超时及摘要计量。高负载下资源进程组先后两项触及 15 秒上限，`resources-final.log` 原时限重跑 4/4，另有清理 1/1。迁移独立组 `migration-retry.log` 11/11 和清理 1/1 |
+| CLI、桌面、文档与调度 | `consumers.log` 121/124，失败为桌面夹具和 PDF 目录发布及其父测试，`consumers-retry.log` 相关组 21/21。真实 CLI 同目录并发、Electron 页面与设备回执通过 |
+| Web 与设置 | `web.log` 202/202，`settings-520.log` 实测 520×780 弹窗通用、快捷键、关于及关闭，内部内容横向溢出 0，截图 `settings-0.png`、`settings-3.png`、`settings-10.png` |
+| 构建、文档能力与数字化 | `tooling.log` 9/9；`document-capabilities.json` 实测两包独立渲染、导出与恢复；`prepare.log` 全新安装、`prepare-final.log` 使用本机依赖缓存离线准备，两次验收 `digitize.log` 和 `digitize-final.log` 均为 Node 6/6、Python 16/16 |
+
+只读复审首次在 360 秒超时，聚焦三个核心文件的 Codex 单轮复审返回 0 项，见 `review-final.log`。后续重启取消由独立回归发现并复验。新环境需按清单提供两个被 Git 忽略的本地文档包。Docker 实机构建、外部服务和真实模型原图质量沿原计划验收。
+
 <a id="monochrome-linear-ui-20261125"></a>
 ## 2026-11-25 全站 Linear 单色高对比视觉体系与暖琥珀提示色收口
 

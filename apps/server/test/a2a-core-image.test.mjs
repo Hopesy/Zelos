@@ -23,7 +23,7 @@ test('service image A2A runs the PI harness, validates JSON and delivers artifac
   });
   await new Promise(resolve=>model.listen(0,'127.0.0.1',resolve));
   const profile = 'core';
-  Object.assign(process.env,{DATA_DIR:root,DATABASE_URL:process.env.ZELOS_TEST_DATABASE_URL || '',NODE_ENV:'test',ZELOS_IMAGE_PROFILE:profile,ALLOW_REGISTRATION:'true',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',
+  Object.assign(process.env,{DATA_DIR:root,DATABASE_URL:process.env.ZELOS_TEST_DATABASE_URL || '',NODE_ENV:'test',ZELOS_IMAGE_PROFILE:profile,A2A_PUBLIC_URL:'https://external.example',A2A_INTERNAL_URL:'http://zelos:3100',ALLOW_REGISTRATION:'true',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',
     AGENT_PROVIDER:'openai-completions',AGENT_BASE_URL:`http://127.0.0.1:${model.address().port}/v1`,AGENT_HEADERS_JSON:'{}',PI_OFFLINE:'1'});
   const {createApp}=await import('../dist/app.js'),{Database}=await import('../dist/database.js');
   const app=await createApp(true),server=app.getHttpAdapter().getInstance(),db=app.get(Database);
@@ -31,7 +31,7 @@ test('service image A2A runs the PI harness, validates JSON and delivers artifac
     const registration=await server.inject({method:'POST',url:'/api/auth/register',payload:{name:'Harness',email:'a2a-harness@test.example',password:'A2A-test-2026!'}});
     const cookie=registration.cookies.map(c=>c.name+'='+c.value).join('; ');
     const credential=await server.inject({method:'POST',url:'/api/a2a/credentials',headers:{cookie},payload:{name:'harness',permissionMode:'full'}});
-    const headers={authorization:'Bearer '+credential.json().token,'a2a-version':'1.0'};
+    const headers={host:'zelos:3100',authorization:'Bearer '+credential.json().token,'a2a-version':'1.0'};
     const rpc=async(method,params)=>{
       const response=await server.inject({method:'POST',url:'/api/a2a',headers,payload:{jsonrpc:'2.0',id:randomUUID(),method,params}});
       const data=response.json();assert.ok(!data.error,JSON.stringify(data));return data.result;
@@ -54,7 +54,10 @@ test('service image A2A runs the PI harness, validates JSON and delivers artifac
     assert.equal(connectors.length,0);
     const task=await db.one('SELECT owner_id,session_path,workspace_id FROM tasks WHERE id=$1',[created.id]);assert.equal(task.workspace_id,null);
     const session=await readFile(task.session_path,'utf8');assert.match(session,/toolResult/);assert.match(session,/structured-result/);
-    const output=await server.inject({method:'GET',url:'/api/a2a/files/'+final.artifacts.find(a=>a.name==='structured-result.json').artifactId,headers});
+    const artifact=final.artifacts.find(a=>a.name==='structured-result.json');
+    assert.equal(artifact.parts[0].url,'http://zelos:3100/api/a2a/files/'+artifact.artifactId);
+    assert.equal(card.json().supportedInterfaces[0].url,'https://external.example/api/a2a');
+    const output=await server.inject({method:'GET',url:new URL(artifact.parts[0].url).pathname,headers});
     assert.equal(output.statusCode,200);assert.equal(output.json().count,2);
     assert.equal(Number((await db.one('SELECT count(*) AS n FROM notifications WHERE task_id=$1',[created.id])).n),0);
   }finally{await app.close();await new Promise(resolve=>model.close(resolve));await rm(root,{recursive:true,force:true});}

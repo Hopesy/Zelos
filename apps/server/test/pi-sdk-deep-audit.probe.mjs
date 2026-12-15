@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, relative, isAbsolute, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { randomUUID, createHash } from 'node:crypto';
-import { createAgentSession, createExtensionRuntime, DefaultResourceLoader, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
+import { VERSION, createAgentSession, createExtensionRuntime, DefaultResourceLoader, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { createModelRuntime } from '../dist/model-runtime.js';
 import { nativeModelCatalog } from '../dist/model-capabilities.js';
 import { resolveModelPricing, usageCost } from '../dist/model-pricing.js';
@@ -226,7 +226,7 @@ try {
     host:{scriptTextLength:hostLarge.content[0].text.length,structuredContent:hostLarge.structuredContent??null,
       truncationNotice:hostLarge.content.some(part=>part.type==='text'&&part.text.includes('100,000')),fullOutputSaved:!!hostLarge.details?.fullOutputPath}});
 
-  const report=JSON.stringify({sdk:'1.4.0',scope:'isolated real SDK, worker and host methods with fake transports; no user database or network',observations},null,2);
+  const report=JSON.stringify({sdk:VERSION,scope:'isolated real SDK, worker and host methods with fake transports; no user database or network',observations},null,2);
   await mkdir(new URL('../../../logs/',import.meta.url),{recursive:true});
   await writeFile(new URL('../../../logs/pi-sdk-deep-audit-probes.json',import.meta.url),report+'\n','utf8');console.log(report);
 } finally {

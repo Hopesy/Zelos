@@ -4,6 +4,33 @@
 
 XDTerminal、XDTrace、XDTag 分别使用专用账号和 Token 访问同一 Zelos 服务的 A2A 接口，模型和资源按账号配置。本机叠加 `compose.local.yml`，默认监听回环端口 3110。2026-11-19 用户确认的部署与接入进度见[本轮计划](../docs/exec-plans/active/platform-roadmap.md#本轮本机部署与三项目接入)。
 
+## 内部服务 HTTP 与可选 HTTPS
+
+从仓库或发布包根目录运行。新服务默认使用 `deploy/compose.http.yml`，只启动 app 和 db。按 `cloud.env.example` 准备独立环境文件，设置同一发布版本的应用与执行镜像摘要、数据库镜像、密码、加密密钥、执行运行时和 Docker socket。Windows 在线安装由脚本写入应用和执行镜像摘要。
+
+```sh
+docker compose --project-directory . --env-file /secure/zelos/service.env -p zelos-office -f deploy/compose.http.yml up -d --wait
+```
+
+- 默认 Web 入口为 `http://127.0.0.1:3100`。在可信局域网显式设置 `ZELOS_BIND_ADDRESS` 为本机内网 IPv4，并按需指定 `ZELOS_PORT`。使用独立域名或通配监听时将 `ZELOS_PUBLIC_URL` 设为浏览器可访问的完整根地址。生产登录仅对已配置的 HTTP Web 入口放行非 Secure Cookie。
+- 同一 Docker 主机的业务容器加入 `<项目名>_services`，统一访问 `http://zelos:3100`。该网络由 Zelos 创建，数据库只连接项目私有网络。工具沙箱保持原隔离配置。名称可通过 `ZELOS_SERVICE_NETWORK` 指定。
+- 外部 HTTPS 按下文单独使用 `compose.cloud.yml`。内外入口共享 `compose.service.yml` 的服务、卷及版本配置。选择 HTTPS 时仍保留容器内部 HTTP。切换入口前备份数据并停止旧入口，沿用项目名与密钥。
+- `A2A_INTERNAL_URL` 默认 `http://zelos:3100`。匹配该入口的请求使用内部地址生成 Agent Card、文件及项目成果链接。其他请求回到 `A2A_PUBLIC_URL`，默认沿用外部 Web 地址。访问端始终用同一入口上传与提交。HTTP 明文传输令牌与内容，仅限受信任的服务网络。公网使用 HTTPS。
+
+业务方在自己的 Compose 文件里为实际调用服务追加网络，保留原有业务网络。以项目名 `zelos-office` 为例：
+
+```yaml
+services:
+  caller:
+    networks: [default, zelos]
+networks:
+  zelos:
+    external: true
+    name: zelos-office_services
+```
+
+从调用容器读取 `http://zelos:3100/.well-known/agent-card.json`，确认 JSONRPC 地址为 `http://zelos:3100/api/a2a`，然后用专用账号的 Token 调用。跨主机网络使用实际可达的对外入口。
+
 ## 独立文档 MCP
 
 `compose.documents.yml` 提供可选的 ReCAD/RePDF HTTP MCP 进程，使用两个独立镜像、Token 和数据卷。已有文档能力的 XDTerminal/XDTrace 可直接提供自身服务入口；Zelos 通过账号资源绑定连接。桌面 stdio 能力包继续按需使用。
@@ -34,7 +61,7 @@ HTTP 使用现有包 CLI 的 `--allowed-host` / `--allowed-origin`：内部服�
 
 - `deploy/compose.cloud.yml`：独立的云端发布入口，单 app、PostgreSQL 17、Caddy HTTPS，已包含工具执行环境接入；数据和浏览器 profile 使用持久卷。
 - `deploy/compose.cloud.isolated.yml`：显式叠加到云端入口，应用移除 Docker socket，由独立执行服务接管全部执行；包含初始化、只读数据审计和健康检查。
-- `deploy/compose.yaml`：从源码构建应用的独立入口，同样包含工具执行环境接入，自行配置 HTTPS 反向代理。两份配置按部署方式选用，无需叠加。
+- `deploy/compose.yaml`：从源码构建应用的独立入口，同样包含工具执行环境接入，自行配置 HTTPS 反向代理。按部署方式选择一个入口。
 - `deploy/cloud.env.example`：环境配置模板，复制到仓库之外的受限文件。不要提交实际密钥。
 - `scripts/cloud-preflight.mjs`：只读检查，默认校验配置；`--isolated` 校验完整隔离配置的实际合并结果；`--host` 另外检查当前 Docker 端点、rootless、cgroup、镜像及隔离数据卷。
 - `deploy/Dockerfile`：统一应用与执行角色的镜像，构建上下文为仓库根目录，使用根目录 `.dockerignore`。发布后记录 registry 的不可变 `@sha256:` 摘要。
@@ -92,7 +119,7 @@ docker compose --project-directory . --env-file /secure/zelos/cloud.env -f deplo
 
 ## 启用独立执行服务
 
-使用 Docker Compose 2.24.4 或更新版本，在同一部署目录将 `deploy/compose.cloud.isolated.yml` 叠加到 `deploy/compose.cloud.yml`。它通过 `!override` 替换应用挂载、通过 `!reset` 移除 socket 补充组；仅添加一个 broker 环境变量不足以完成隔离。发布包包含两份 Compose 文件。
+使用 Docker Compose 2.24.4 或更新版本，在同一部署目录将 `deploy/compose.cloud.isolated.yml` 叠加到 `deploy/compose.cloud.yml`。它通过 `!override` 替换应用挂载、通过 `!reset` 移除 socket 补充组；仅添加一个 broker 环境变量不足以完成隔离。发布包包含服务定义、入口和隔离执行配置。
 
 先在测试数据卷和正式 Linux 隔离主机完成业务验收，再安排生产维护窗口。旧部署迁移必须停止派发、等待任务完成，停止 app，并确认旧任务、插件、MCP 和浏览器容器均已停止；不要让旧路径和独立服务同时写入同一卷。保留备份及原部署配置。
 

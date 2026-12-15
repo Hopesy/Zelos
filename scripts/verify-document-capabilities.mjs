@@ -9,9 +9,10 @@ import {prepareDocumentCapabilities} from './prepare-document-capabilities.mjs';
 import {withBuildScratch,requireBuildSpace} from './build-scratch.mjs';
 import {importCapability,prepareCapability} from '../apps/server/src/capability-artifacts.mjs';
 import {resolveDocumentMcp} from '../apps/server/src/document-mcp-command.mjs';
+import {documentServicePackages} from '../apps/server/src/document-service-packages.mjs';
 import {McpRuntime} from '../apps/server/dist/mcp-runtime.js';
 
-const root=resolve(fileURLToPath(new URL('../',import.meta.url))),scratch=join(root,'apps/desktop/.stage/document-verification');
+const root=resolve(fileURLToPath(new URL('../',import.meta.url))),scratch=join(root,'.Zelos-temp/document-verification');
 const reportPath=resolve(process.argv[2]||join(root,'logs/document-capabilities-verification.json'));
 const require=createRequire(join(root,'apps/server/package.json')),PDFDocument=require('pdfkit');
 const report={createdAt:new Date().toISOString(),node:process.version,platform:process.platform,arch:process.arch,entries:[],scratchCleaned:false};
@@ -63,7 +64,8 @@ await withBuildScratch(scratch,'verify-',async directory=>{
         const exported=data(await call('read_artifact',{jobId,name:png.name,mode:'export'}));assert.equal((await stat(exported.path)).size,png.bytes);
         await runtime.close();runtime=new McpRuntime();
         const recovered=data(await call('job_status',{jobId}));assert.deepEqual(recovered.result,job.result);
-        return {name,kind,package:kind==='pdf'?'zelos-repdf@0.2.0':'zelos-recad@0.3.0',archiveBytes:built.bytes,unpackedBytes:manifest.files.reduce((n,f)=>n+f.bytes,0),files:manifest.files.length,
+        const spec=documentServicePackages[kind];
+        return {name,kind,package:`${spec.name}@${spec.version}`,archiveBytes:built.bytes,unpackedBytes:manifest.files.reduce((n,f)=>n+f.bytes,0),files:manifest.files.length,
           manifestSha256:ref.manifest.sha256,tools:scan.tools.map(tool=>tool.name),rendered:true,imageRead:true,exported:true,recovered:true,
           systemPythonHidden:true,emptyUserData:true,offlineConcurrentReuse:true,corruptionRepaired:kind==='cad'};
       } finally {await runtime.close();}

@@ -138,7 +138,8 @@ test('real worker reenters model selection and completes void compaction callbac
  try{
   const pkg=join(root,'plugin');await mkdir(pkg);await writeFile(join(pkg,'package.json'),JSON.stringify({name:'fixture',version:'1.0.0',type:'module',pi:{extensions:['index.mjs']}}));
   await writeFile(join(pkg,'index.mjs'),`export default pi=>{
-   pi.registerTool({name:'prepared',label:'Prepared',description:'Original',parameters:{type:'object',properties:{value:{type:'number'}}},prepareArguments:args=>({...args,value:args.value+1}),prepareLoadout:()=>({descriptions:{prepared:'Loadout ready'}}),execute:async()=>({content:[],details:{}})});
+   pi.registerTool({name:'prepared',label:'Prepared',description:'Original',promptGuidelines:['Loadout ready'],parameters:{type:'object',properties:{value:{type:'number'}}},prepareArguments:args=>({...args,value:args.value+1}),
+    prepareLoadout:loadout=>({descriptions:{prepared:[...loadout.getPromptGuidelines('prepared'),...loadout.getPromptGuidelines('missing')].join(' ')}}),execute:async()=>({content:[],details:{}})});
    pi.registerTool({name:'broken_loadout',label:'Broken',description:'Broken fixture',parameters:{type:'object',properties:{}},prepareLoadout:()=>{throw Error('LOADOUT_FAILURE');},execute:async()=>({content:[],details:{}})});
    pi.on('model_select',()=>{pi.setThinkingLevel('low');});
    pi.on('context',event=>{event.messages.reverse();});

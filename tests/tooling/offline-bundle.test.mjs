@@ -116,7 +116,11 @@ test('offline Compose shares app/execution image, never pulls/builds and persist
   assert.ok(config.services.edge.volumes.includes('caddy-data:/data'));
   assert.ok(config.services.edge.volumes.some(volume => volume?.source === './runtime/deploy/Caddyfile'));
   assert.ok(config.services.app.volumes.every(volume => typeof volume !== 'string' || !volume.startsWith('caddy-data:')));
-  assert.equal(config.services.app.environment.WEB_ORIGINS, config.services.app.environment.A2A_PUBLIC_URL);
+  const { WEB_ORIGINS, A2A_PUBLIC_URL, A2A_INTERNAL_URL } = config.services.app.environment;
+  assert.equal(A2A_PUBLIC_URL, '${A2A_PUBLIC_URL:-' + WEB_ORIGINS + '}');
+  assert.equal(A2A_INTERNAL_URL, '${A2A_INTERNAL_URL:-http://zelos:3100}');
+  assert.deepEqual(config.services.app.networks.services.aliases, ['zelos']);
+  assert.equal(config.services.db.networks?.services, undefined);
   const caddy = await readFile(new URL('../../deploy/offline/Caddyfile', import.meta.url), 'utf8');
   assert.match(caddy, /tls internal/);
   assert.match(caddy, /reverse_proxy app:3100/);

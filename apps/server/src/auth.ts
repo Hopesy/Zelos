@@ -172,7 +172,9 @@ export class AuthService {
       path: "/",
       httpOnly: true,
       sameSite: "strict",
-      secure: this.config.production,
+      // Only explicitly configured HTTP web origins may sign in without TLS.
+      secure: this.config.production && !(reply.request.protocol === 'http' &&
+        this.config.origins.includes(`http://${reply.request.headers.host}`)),
       maxAge: 7 * 86400,
     });
     return user;

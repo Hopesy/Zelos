@@ -5,13 +5,15 @@ import {findPackageJSON} from 'node:module';
 import {piInternalContracts,assertPiShape,assertPiVersion,assertPiMembers} from '../src/pi/contracts.mjs';
 import {readDependencyLock} from '../../../scripts/workspace-lock.mjs';
 
+const isPiPackage = name => name.startsWith('@earendil-works/pi-');
+
 export async function verifyPi(service,{installed=true,reference}={}){
  const read=async name=>JSON.parse(await readFile(resolve(service,name),'utf8'));
- const manifest=await read('package.json'),lock=await readDependencyLock(service),declared=Object.entries(manifest.dependencies).filter(([name])=>name.startsWith('@earendil-works/pi-'));
+ const manifest=await read('package.json'),lock=await readDependencyLock(service),declared=Object.entries(manifest.dependencies).filter(([name])=>isPiPackage(name));
  const version=manifest.dependencies['@earendil-works/pi-coding-agent'];
  if(!/^\d+\.\d+\.\d+$/.test(version)||reference&&version!==reference)throw Error(`Pi SDK 版本不一致：${service} (${version} / ${reference})`);
  for(const [name,pinned]of declared){if(pinned!==version||lock.packages?.['node_modules/'+name]?.version!==pinned||lock.packages?.['']?.dependencies?.[name]!==pinned)throw Error(`Pi SDK 未统一锁定：${name}`);}
- for(const [path,entry]of Object.entries(lock.packages||{}))if(/node_modules\/@earendil-works\/(?:chord|pi-(?:ai|agent-core|coding-agent|mcp|codemode|tui|telemetry))$/.test(path)&&entry.version!==version)throw Error(`Pi SDK 存在不同版本副本：${path}@${entry.version}`);
+ for(const [path,entry]of Object.entries(lock.packages||{}))if(isPiPackage(path.split('node_modules/').at(-1))&&entry.version!==version)throw Error(`Pi SDK 存在不同版本副本：${path}@${entry.version}`);
  assertPiVersion(version);
  const piCodeVersion=manifest.dependencies['pi-code'];
  if(piCodeVersion){
@@ -34,7 +36,7 @@ export async function verifyPi(service,{installed=true,reference}={}){
    if(visited.has(path))return;visited.add(path);
    const actual=JSON.parse(await readFile(path,'utf8'));
    if(actual.version!==version)throw Error(`已安装的 Pi 依赖副本不一致：${actual.name}@${actual.version}`);
-   for(const name of Object.keys(actual.dependencies||{}))if(/^@earendil-works\/(?:chord|pi-(?:ai|agent-core|coding-agent|mcp|codemode|tui|telemetry))$/.test(name))await checkInstalledPi(findPackageJSON(name,pathToFileURL(path).href));
+   for(const name of Object.keys(actual.dependencies||{}))if(isPiPackage(name))await checkInstalledPi(findPackageJSON(name,pathToFileURL(path).href));
   }
   for(const [name]of declared)await checkInstalledPi(findPackageJSON(name,pathToFileURL(resolve(service,'package.json')).href));
   for(const contract of Object.values(piInternalContracts)){
@@ -49,8 +51,9 @@ export async function verifyPi(service,{installed=true,reference}={}){
   const estimates=await import(pathToFileURL(resolve(aiRoot,aiMetadata.exports['./utils/*'].import.replace('*','estimate'))).href);
   assertPiShape('pi-ai/utils/estimate',estimates,{estimateContextTokens:'function',estimateTextTokens:'function'});
   const sdk=await import(pathToFileURL(entry).href);
-  for(const name of ['createAgentSession','createExtensionRuntime','DefaultResourceLoader','DefaultPackageManager','ModelRuntime','createMcpExtension','createToolSearchExtension','createCodemodeExtension','buildContextEntries','buildSessionProjection'])if(typeof sdk[name]!=='function')throw Error(`Pi SDK 接口已变化：${name}`);
+  for(const name of ['createAgentSession','createExtensionRuntime','DefaultResourceLoader','DefaultPackageManager','ModelRuntime','createMcpExtension','createToolSearchExtension','createCodemodeExtension','buildContextEntries','buildSessionProjection','createLocalBashOperations'])if(typeof sdk[name]!=='function')throw Error(`Pi SDK 接口已变化：${name}`);
   assertPiVersion(sdk.VERSION);
+  if(!sdk.SHELL_COMMAND_ENV_VAR)throw Error('Pi Windows Bash 命令传输接口已变化');
   assertPiShape('pi-coding-agent',sdk,{detectSupportedImageMimeTypeFromFile:'function'});
   assertPiMembers('maintenance',sdk.AgentSession.prototype);
   assertPiMembers('nestedTools',sdk.AgentSession.prototype);

@@ -209,6 +209,12 @@ export async function createApp(quiet = false, options: { headless?: boolean } =
   await server.register(cookie);
   await server.register(multipart);
   app.enableCors({ origin: config.origins, credentials: true });
+  const a2a = app.get(A2AService);
+  server.addHook('onRequest', (request, _reply, done) => {
+    if (request.url.startsWith('/api/a2a') || request.url.startsWith('/.well-known/agent-card.json'))
+      return a2a.withOrigin(`${request.protocol}://${request.headers.host}`, done);
+    done();
+  });
   const attempts = new Map<string, { count: number; reset: number }>();
   server.addHook("onRequest", async (request, reply) => {
     reply

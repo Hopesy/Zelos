@@ -1,0 +1,37 @@
+# Docker Desktop with Linux containers. Apply after compose.cloud.yml.
+services:
+  app:
+    container_name: ${COMPOSE_PROJECT_NAME}-app
+  db:
+    container_name: ${COMPOSE_PROJECT_NAME}-db
+  edge:
+    container_name: ${COMPOSE_PROJECT_NAME}-edge
+    ports: !override
+      - "${ZELOS_TLS_HOST:?Set the LAN IPv4 address}:${ZELOS_HTTPS_PORT:?Set the HTTPS port}:443"
+    environment:
+      ZELOS_TLS_HOST: ${ZELOS_TLS_HOST}
+    volumes:
+      - ./deploy/offline/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /data/caddy/pki/authorities/local/root.crt && wget -q -O /dev/null http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+# A renamed deployment keeps its original data, database and CA volumes.
+volumes:
+  cloud-data:
+    name: ${ZELOS_VOLUME_PREFIX:-${COMPOSE_PROJECT_NAME}}_cloud-data
+    external: ${ZELOS_EXTERNAL_VOLUMES:-false}
+  cloud-postgres:
+    name: ${ZELOS_VOLUME_PREFIX:-${COMPOSE_PROJECT_NAME}}_cloud-postgres
+    external: ${ZELOS_EXTERNAL_VOLUMES:-false}
+  cloud-certificates:
+    name: ${ZELOS_VOLUME_PREFIX:-${COMPOSE_PROJECT_NAME}}_cloud-certificates
+    external: ${ZELOS_EXTERNAL_VOLUMES:-false}
+  cloud-edge-config:
+    name: ${ZELOS_VOLUME_PREFIX:-${COMPOSE_PROJECT_NAME}}_cloud-edge-config
+    external: ${ZELOS_EXTERNAL_VOLUMES:-false}

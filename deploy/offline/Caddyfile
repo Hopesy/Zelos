@@ -1,6 +1,7 @@
 {
 	# All certificates are issued by this deployment's persistent local CA.
 	auto_https disable_redirects
+	default_sni {$ZELOS_TLS_HOST:localhost}
 	skip_install_trust
 }
 

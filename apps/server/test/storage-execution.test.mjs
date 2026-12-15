@@ -98,6 +98,32 @@ test('shared directory monitors reconcile active host writes, both completion or
   await verify(180000);
 });
 
+test('exit settlement observes the final write even when another monitor has an older scan in flight',async t=>{
+  const f=await desktopFixture(t),options={reserve:f.reserve,chunkBytes:65536,chunkFiles:1};
+  const first=await createExecutionStorage(f.home,f,options);
+  const second=await createExecutionStorage(f.home,{...f,key:'second',name:'second'},options);
+  f.cleanup.push(()=>first.stop(async()=>{}),()=>second.stop(async()=>{}));
+  const ledger=await f.ledger(),prototype=Object.getPrototypeOf(ledger),measure=prototype.measure;
+  ledger.close();
+  const scanned=Promise.withResolvers(),resume=Promise.withResolvers();
+  t.mock.method(prototype,'measure',async function(...args){
+    const result=await measure.apply(this,args);
+    scanned.resolve();await resume.promise;return result;
+  },{times:1});
+  const check=first.check();
+  await Promise.race([scanned.promise,check]);
+  const stop=second.stop(async()=>{
+    await writeFile(join(f.root,'last.bin'),Buffer.alloc(1234));
+    setImmediate(resume.resolve);
+  });
+  await Promise.all([check,stop]);
+  const final=await f.ledger();
+  try{
+    const receipt=final.db.prepare("SELECT actual_bytes,actual_files FROM operations WHERE status='settled'").get();
+    assert.equal(receipt.actual_bytes,1234);assert.equal(receipt.actual_files,1);
+  }finally{final.close();}
+});
+
 test('a directory replacement retains the complete epoch and rolling windows release unused high water',async t=>{
   const f=await desktopFixture(t),path=join(f.root,'child');await mkdir(path);
   const guard=await createExecutionStorage(f.home,{...f,root:path},{reserve:f.reserve,chunkBytes:65536,chunkFiles:1});f.cleanup.push(()=>guard.stop(async()=>{}));

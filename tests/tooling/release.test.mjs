@@ -25,7 +25,7 @@ test('deployment archive contains current nested documentation and excludes raw 
   const directory = await mkdtemp(join(tmpdir(), 'zelos-docs-release-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const fixtures = [
-    'deploy/compose.cloud.yml', 'deploy/compose.cloud.isolated.yml', 'deploy/compose.documents.yml', 'deploy/documents.env.example', 'deploy/Caddyfile', 'deploy/cloud.env.example',
+    'deploy/compose.service.yml', 'deploy/compose.cloud.yml', 'deploy/compose.http.yml','deploy/compose.windows-lan.yml','deploy/windows-lan.ps1','deploy/offline/Caddyfile','scripts/check-deployed-service.mjs', 'deploy/compose.cloud.isolated.yml', 'deploy/compose.documents.yml', 'deploy/documents.env.example', 'deploy/Caddyfile', 'deploy/cloud.env.example',
     'deploy/README.md', 'deploy/zelos-email-code.html', 'README.md',
     'scripts/pull-release.mjs', 'scripts/cloud-preflight.mjs', 'scripts/verify-production.mjs',
     'apps/server/release-runtime.cjs', 'apps/server/src/sandbox-policy.mjs',

@@ -4,6 +4,34 @@
 
 ## 既有服务部署方式
 
+### 内部 HTTP 服务入口
+
+2026-12-15 用户确认内部 HTTP、可选 HTTPS。部署和业务容器配置见 [HTTP 与可选 HTTPS](../../deploy/README.md#内部服务-http-与可选-https)。新装 Windows 服务默认选择 `ZELOS_ENTRYPOINT=http`。既有设置了 `ZELOS_TLS_HOST` 的部署保留 HTTPS，显式选择 `https` 可启用 Caddy。当前集中入口由 `compose.service.yml`、`compose.http.yml`、`compose.cloud.yml`、`compose.windows-lan.yml`、`offline/Caddyfile` 和 `windows-lan.ps1` 共同提供。同步这些部署文件与 `scripts/check-deployed-service.mjs` 后再更新应用。保留原有私有配置、账号与数据卷。纯 HTTP 模式仅启动应用和数据库，执行内部服务与运行环境检查。HTTPS 模式追加证书与代理检查。
+
+同机应用容器连接 `zelos-office_services`，仅业务服务接入该网络。内部 A2A 用 `http://zelos:3100`，管理界面可沿用既有 HTTPS 地址。切换时先更新服务并验证内部发现和下载，再逐一切换调用方。既有 HTTPS 服务切到纯 HTTP 时应先停止旧 edge 容器。保留证书卷以支持回退。
+
+### Windows 局域网在线更新
+
+2026-12-15 用户指定 XD-OFFICE 经局域网 SSH 管理，服务器从 GHCR 拉取由公开 GitHub main 指定提交构建的成品镜像。首次版本与验证证据见[部署记录](../histories/desktop-pi-evolution.md#office-ghcr-20261215)。本地工作区的未提交改动独立保留。
+
+**发布端**使用[服务器工作流](https://github.com/Hopesy/Zelos/blob/codex/zelos-server-ghcr/.github/workflows/server-ghcr.yml)。在专用分支 `codex/zelos-server-ghcr` 更新工作流中的 `REVISION` 为选定 main 的完整 SHA 并推送，工作流检出该 SHA，通过镜像双角色、PostgreSQL 和 Agent 用例后发布 `ghcr.io/hopesy/zelos-app:sha-<SHA>` 和 `:main`。这里的 `:main` 指最近一次成功发布的服务镜像，源码 main 的普通提交保持原有发布行为。桌面、CLI 及正式版本标签沿原有 release.yml 处理。
+
+**运行端**使用 Docker Desktop 的 Linux 容器模式。[Windows 脚本](../../deploy/windows-lan.ps1)在部署目录组合 [cloud](../../deploy/compose.cloud.yml) 和 [Windows 局域网配置](../../deploy/compose.windows-lan.yml)，复用 [Caddy 内部 CA](../../deploy/offline/Caddyfile) 和 [服务检查](../../scripts/check-deployed-service.mjs)。管理员通过 SSH 进入 Windows 后执行以下 PowerShell 命令，按需选择一项。
+
+```powershell
+Set-Location "$HOME\.zelos-services\office"
+.\deploy\windows-lan.ps1 status
+.\deploy\windows-lan.ps1 check
+.\deploy\windows-lan.ps1 update
+.\deploy\windows-lan.ps1 rollback
+```
+
+更新前等在途任务结束，按下文备份数据库、应用卷与配置。更新时先在线拉取 `:main` 并解析不可变摘要，摘要相同则复检当前服务，更新成功后 `version.env` 固定新摘要，`previous.env` 保留上一个版本。也可用 `update -Revision <40位提交SHA>` 选择已发布的提交。回退切换应用和工具镜像，涉及数据格式变化时需配合相应备份恢复。
+
+首次安装使用受限目录中的 `.env`，沿用 [cloud.env.example](../../deploy/cloud.env.example) 的数据库密码、加密密钥、镜像摘要和容量设置，另设固定的 `COMPOSE_PROJECT_NAME`、`ZELOS_TLS_HOST`（局域网 IPv4）、`ZELOS_HTTPS_PORT` 和 `ZELOS_DOMAIN`（IP:端口）。Docker Desktop 使用 `/var/run/docker.sock` 和 `runc`，仅供受信任的内部账号执行。以 `install -Revision <40位提交SHA>` 初始化，先启动数据库并通过服务 CLI 写入三个独立账号，再开放 HTTPS。首次凭据在服务器私有目录 `credentials/`，仅分发对应项目的凭据。客户端校验证书时使用 `certs/zelos-root.crt`，可用 `pnpm run service:check --url https://目标地址:端口 --ca 证书路径 --json` 验证。
+
+**XDTerminal 调用端**通过 IP 访问时，Node 的 HTTPS 客户端可能省略 TLS 服务器名称。Caddy 的 `default_sni` 沿用 `ZELOS_TLS_HOST` 选择正确证书。XDTerminal 挂载经指纹核对的公开根证书，以 `NODE_EXTRA_CA_CERTS` 传给主程序，并在图纸识别设置保存服务 Origin 与专用 A2A Token。XD-OFFICE 上的 `xdterminal-service` 模型连接使用 Windows 主机已有 HTTP 代理，排查上游超时时一并检查该代理的可用性。模型与思考档位留空即沿用服务账号默认值。详见 [XDTerminal 验收](../../../XDTerminal/docs/histories/validation/2026-12-15-office-1.0.36.md#zelos-office)。
+
 ### 当前本机部署
 
 2026-11-19 已部署 Compose 项目 `zelos-a2a`，服务地址 `http://127.0.0.1:3110`。配置文件为 `C:/Users/zhouh/.zelos-services/local-a2a/service.env`，三个专用账号的首次登录和 A2A 凭据分别保存在同目录 `credentials/`；目录 ACL 限定当前用户与 SYSTEM。模型及资源通过各自账号管理，真实供应商与业务接入状态见[本轮计划](../exec-plans/active/platform-roadmap.md#本轮本机部署与三项目接入)。
@@ -176,6 +204,6 @@ Compose 保留两个独立入口：`deploy/compose.yaml` 从源码构建应用�
 
 只运行 **一个 app 副本**。队列和定时器在此进程内运行；已有执行租约用于隔离失效执行者，不代表支持多个应用竞争写同一原生会话。协作任务运行中断保留现场、不自动重放未知副作用；常驻助手按自己的恢复规则核对，详见 [Agent 架构](../architecture.md)。
 
-使用 `pnpm run backup create|verify|restore <归档路径>` 进行完整加密备份，需先停止应用并显式指定环境。具体命令、Compose 恢复流程及容量限制见 [备份与恢复](../../apps/web/docs/BACKUP.md)。本地使用 SQLite，既有 PGlite 可通过 `zelos storage migrate` 迁移；连接云端数据库使用显式导入流程。生产模式使用 Secure Cookie，纯 HTTP 无法维持登录。
+使用 `pnpm run backup create|verify|restore <归档路径>` 进行完整加密备份，需先停止应用并显式指定环境。具体命令、Compose 恢复流程及容量限制见 [备份与恢复](../../apps/web/docs/BACKUP.md)。本地使用 SQLite，既有 PGlite 可通过 `zelos storage migrate` 迁移；连接云端数据库使用显式导入流程。生产模式默认使用 Secure Cookie。显式配置的 HTTP Web 入口可在可信内网维持登录。
 
 来源：[原始 README](../../README.md)。

@@ -4,7 +4,7 @@
 
 2026-11-05 起，Zelos 文档连接器使用固定 `zelos-recad/zelos-repdf@0.1.0` 的公开 MCP 入口。桌面通过独立能力包按需准备；服务部署使用调用方提供的 HTTP/stdio 连接和资源配置。基础程序保留通用启动、权限、持久会话及能力包管理。
 
-`document-mcp-command.mjs` 与 `document-service-packages.mjs` 解析固定入口，工具 schema 通过 Pi 1.4.0 的 `McpClient`、`tools/list` 获取，执行沿官方 MCP 扩展、Tool Search 和 Codemode。模型循环、历史、压缩及重试继续复用 Pi。完整合同见[共享文档服务](document-services-packages.md)。
+`document-mcp-command.mjs` 与 `document-service-packages.mjs` 解析固定入口，工具 schema 通过[锁定版本 Pi](pi-integration.md) 的 `McpClient`、`tools/list` 获取，执行沿官方 MCP 扩展、Tool Search 和 Codemode。模型循环、历史、压缩及重试继续复用 Pi。完整合同见[共享文档服务](document-services-packages.md)。
 
 ## 原件与作业
 

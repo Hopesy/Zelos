@@ -154,4 +154,15 @@ function describeHome(home) {
   return { home, settingsFile: paths.settingsFile, envFile: paths.envFile, logsDir: paths.logsDir, skillsDir: paths.skillsDir, pluginsDir: paths.pluginsDir, errors, migration,
     server: Object.fromEntries(Object.entries(settings?.server || {}).filter(([key]) => ['dataDir', 'host', 'port', 'webOrigins', 'allowRegistration'].includes(key))), desktop: { serverUrl: settings?.desktop?.serverUrl || '' } };
 }
-module.exports = { layout, defaultHome, readSettings, writeSettings, atomicJson, json, beneath, initializeHome, loadEnvironment, migrateData, settingsFingerprint, startupFingerprint, describeHome };
+// Shared by the desktop selector, session handoff and CLI. Plain HTTP requires
+// a local endpoint, private LAN address or explicitly selected service name.
+function allowsServerUrl(url) {
+  if (url.href !== url.origin + '/') return false;
+  if (url.protocol === 'https:') return true;
+  if (url.protocol !== 'http:') return false;
+  const host = url.hostname;
+  return host === '[::1]' || /^\[f[cd][\da-f]{2}:/.test(host) ||
+    /^(?:127|10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\./.test(host) && require('node:net').isIPv4(host) ||
+    /^[a-z\d][a-z\d_-]*$/.test(host) || /\.(?:local|internal|lan)$/.test(host);
+}
+module.exports = { allowsServerUrl, layout, defaultHome, readSettings, writeSettings, atomicJson, json, beneath, initializeHome, loadEnvironment, migrateData, settingsFingerprint, startupFingerprint, describeHome };

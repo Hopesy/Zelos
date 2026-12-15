@@ -8,7 +8,7 @@ import { access, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rena
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createHash, randomUUID } from "node:crypto";
 import { Check } from "typebox/value";
-import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createPowerShellToolDefinition, createLocalPowerShellOperations, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition, createBashToolDefinition, createLocalBashOperations, createPowerShellToolDefinition, createLocalPowerShellOperations, createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition, type ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { DeviceCall } from "../device-execution.js";
 import { executionAuthority, validateExecutionContract, executionEvidence, type ExecutionAuthority, type ExecutionEvidence } from '../execution-contract.js';
 import { localExecutionCapabilities } from '../execution-capabilities.js';
@@ -43,7 +43,6 @@ import { isReadOnlyTool, ToolQueueFullError, ToolScheduler } from '../tool-sched
 import { ExecutionScheduler, executionClass } from '../execution-scheduler.js';
 import { LocalCommandLogs } from './command-logs.js';
 import type {RunAuthority} from './run-authority.js';
-import { localBashOperations } from './bash.js';
 import { executionDeadlineTimer, executionTimeoutMs, validExecutionDeadline } from '../execution-timing.js';
 import { contextRequest, searchWorkspaceContext, readWorkspaceContext } from '../workspace-context.js';
 import {FileCheckpoints} from '../file-checkpoints.js';
@@ -879,7 +878,7 @@ export class LocalExecutor {
         spawnHook: context => process.platform === 'win32' ? { ...context, env: { ...context.env,
           PYTHONUTF8: context.env.PYTHONUTF8 ?? '1', PYTHONIOENCODING: context.env.PYTHONIOENCODING ?? 'utf-8',
         } } : context,
-        operations: this.commandLogs.operations(localBashOperations({shellPath:call.runtimeShell?.shellPath}), call, root, markEffect,settings.env) }),
+        operations: this.commandLogs.operations(createLocalBashOperations({shellPath:call.runtimeShell?.shellPath}), call, root, markEffect,settings.env) }),
       ...(process.platform === "win32" ? [createPowerShellToolDefinition(root, { exposeSessionEnvironment: false, operations: this.commandLogs.operations(createLocalPowerShellOperations(), call, root, markEffect,settings.env) })] : []),
     ];
     const tool = tools.find(tool => tool.name === call.tool);

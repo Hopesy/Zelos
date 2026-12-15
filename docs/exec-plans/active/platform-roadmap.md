@@ -2,6 +2,18 @@
 
 ## 接续摘要
 
+- **2026-12-15 Zelos HTTP 服务与 Pi 镜像发布**。用户要求提交、推送并发布新镜像，发布前调整内部通信。服务网络采用 `http://zelos:3100`，新装默认 HTTP，支持管理端 HTTPS。保留既有部署模式与应用、数据库卷。详见[配置](../../design/service-deployment-runbook.md#内部-http-服务入口)和[本轮验收](../../histories/desktop-pi-evolution.md#http-entry-20261215)。下一步按发布摘要在目标环境安排更新及业务方切换。
+
+- **2026-12-15 XD-OFFICE 的 XDTerminal 已切换到 Zelos 试用**。用户指定配置同机正式容器。XDTerminal 1.0.36 的新图纸任务从本机 Codex 切换到云端 Zelos，沿用并行 4、现场 PaddleOCR 和服务账号默认模型。Caddy 默认 SNI、客户端信任链与专用账号的上游代理已验证。重建后读取实际保存的连接，X17 简图 3/3 正确。合成 PDF 的 10 个 A2A 节点及 Excel 导出完成，端子号 6/6、两侧线号 10/12；第 6 行列选择和复核漏报留待业务侧跟踪。见[操作入口](../../design/service-deployment-runbook.md#windows-局域网在线更新)、[验收记录](../../histories/desktop-pi-evolution.md#office-xdt-trial)。
+
+- **2026-12-15 XD-OFFICE 在线部署与三账号模型配置完成**。用户指定经局域网 SSH 在 Windows Docker Desktop 部署，选择 GHCR 方案，明确仅用 GitHub main `2732984` 发布并允许公开新建的 zelos-app 包。本地改动保留。目标机直接拉取并校验摘要，同版本在线更新、三账号登录与 A2A、工具容器执行、重启持久性、局域网 HTTPS 检查通过。按用户追加要求，三个服务账号共用指定上游 Responses 连接，分别保存默认模型 `gpt-6.1-terra` 和 `low`，真实文本测试及独立回读 3/3 通过。见[操作入口](../../design/service-deployment-runbook.md#windows-局域网在线更新)和[验收记录](../../histories/desktop-pi-evolution.md#office-ghcr-20261215)。下一步按调用项目绑定资源并验证真实任务，首个新镜像版本发布后再验跨版本更新与回退。
+
+- **2026-12-15 Pi 升级已在本机完成**。用户在架构审核后确认升级。基于 `2732984` 及现有 DOC-11 和审核工作区，服务与执行环境统一到 Pi 1.10.0，Hook 使用 pi-code 1.10.3。构建 `0.1.0-81e10a300eaa`、冻结安装和版本检查通过，Pi 231/231、CLI 21/21、A2A 与交付 43/43。桌面通道初次触及总时限，最终完整复验 17/17。两项 Office 转换待具备 LibreOffice 时复验。见 [Pi 接入合同](../../design/pi-integration.md#pi-110)与[升级记录](../../histories/desktop-pi-evolution.md#pi-upgrade-20261215)。本地升级与已发布的 XD-OFFICE 镜像分开记录，后续随发布安排核验镜像及调用方实际成果。
+
+- **2026-12-15 架构和深层缺陷审核**。用户要求全面审核并修复。基于 `2732984` 及现场 DOC-11 工作区，完成 A2A 重启取消、状态查询、成果重试和链接恢复，修复执行器结算与 Windows 复制迁移，打通数字化运行包的本地依赖准备。构建、真实客户端和本地夹具结果见[审核与修复记录](../../histories/desktop-pi-evolution.md#audit-20261215)，约定见[架构总览](../../architecture.md#关键数据流)。后续结合压力回归继续观察摘要计量竞争及 Windows 进程测试耗时；Docker 和外部业务验收沿 DOC-11 接续。
+
+- **2026-11-26 DOC-11 第二轮整改收口（核心修复与非替代验收通过；3 项外部条件保持 `pending_external`）**：F01—F07 全部修复、新分发重装与非替代验收已完成（总门禁 `65/71` 通过、`0` 失败、`0` 缺项）；`A01` 公共 npm 发布、`A09` 容器运行时与 `A06` 外部云 A2A 保持 `pending_external`。唯一状态与证据见 [DOC-11 第16.10节](2026-11-25-document-local-api.md#doc11-round2-verification-20261126)，各仓仅维护导航。
+
 - **2026-11-25 `zelos-recad@0.3.0` 纯 Node/WASM 升级与 32 MiB Python 锁包清理（已发布并验收）**：配合 `zelos-recad@0.3.0`（提交 `e5a0a47`，`sha512-FlxmP5Hu…`，构建指纹 `468f7f51…`，官方 npm `latest`/`next` 均为 `0.3.0`）彻底移除全部外围 Python 脚本，`@zelos/server`、`@zelos/execution-runtime`、`skills/digitize-drawing/runtime` 及文档容器部署模板同步升至 `"0.3.0"`，删除 `scripts/recad-python.lock.json`（32.15 MiB 嵌入式 Python 3.12 + wheel 载荷）与 `scripts/prepare-recad-python.mjs`，移除 MCP `--python` 注入。`@zelos/server` 全套构建与 `digitize-drawing` 打包通过；独立离线能力包验证（`verify-document-capabilities.mjs`）确认 `cad` 包无任何 `python/` 文件并缩减至 `4,038` 文件 / `53.63 MiB`，在空 `PATH` 下通过 MCP 渲染、导出、重启恢复与损坏自愈；`12/12` 项 MCP/HTTP/数字化/本地文档回归单测全绿。同期 `XDTerminal`、`XDTrace`、`XDTag` 亦已完成 `0.3.0` 纯 Node 切换验收，详见 [XDTag 实施总报告](../../../../XDTag/.xdtag-temp/recad-030-implementation-20261125/report.md)。
 
 - **2026-11-24 XDTerminal 架构治理容量配套（已发布并验收）**：技能导入/执行器/工作区快照集中为512文件、4 MiB，公开只读容量接口及8 MiB请求体生效，桌面目录选择复用合同。25项专项、服务构建及6个镜像模块核对通过；正式接收端`architecture-capacity-20261124`已备份发布，1.04MB完整包和2.72MB增长样本逐字节回读，测试包随后停用。账号profile保持，实际high/low为1.274/1.466秒。详见[交付记录](../../histories/desktop-pi-evolution.md#architecture-capacity-20261124)；调用方主程序/USB验收沿[XDTerminal AR2/AR8](../../../../XDTerminal/docs/exec-plans/active/project-roadmap.md#architecture-audit-20261124)，原桌面改动保留。
@@ -188,7 +200,7 @@
 - [x] Windows插件wire/企业模型私有目录：双向附件声明准入、同句柄校验、可信scope、TEMP/HOME持续预算、缓存会话隔离、Job强杀恢复及中断附件预留归零已验。[合同](../../design/storage-layout.md#插件附件与企业模型私有目录)及[证据](../../histories/evidence/2026-11-11-plugin-temporary-budgets.json)。
 - [x] Codemode完整文本接管：恢复记录和流式副本使用任务/工作区/账号准入；超额保留源文件，身份/哈希变化保留现场，恢复附件沿原偏移执行且保持脚本副作用一次。
 - [x] 独立数字化核验：复用已有SkillRuntime、可信任务scope与私有进程TEMP；源码真实Python核验及终态预留清理通过。
-- [ ] Pi codemode首次文本/图片溢出写入：固定1.4.0公开选项缺少目录/writer注入，继续跟进公开能力，接管段按上项保持。
+- [ ] Pi Codemode 首次文本和图片溢出写入。已[复核 1.10.0 的公开选项](../../design/storage-layout.md)，继续跟进目录或写入器注入，接管段按上项保持。
 - [x] 更新暂存：`stageUpdate`迁入AgentHome预算，复制长度/摘要复验、取消/准备失败回收；助手跨Electron退出交接，安装/回退终态匹配且PID退出后回收，未知状态保留。真实PowerShell助手及强杀/目录替换/额度竞争已验，完整安装与GUI按交付任务安排。[合同与证据](../../design/storage-layout.md#桌面更新暂存与助手恢复)。
 - [ ] 桌面执行剩余治理：其余系统TEMP消费者与Linux本机进程预算继续接入；归属待核旧标记保留并按原数据库/设备恢复核对。Windows Skill/MCP代次租约已完成，其他外部消费者继续由DISK-04/05细化。
 - [ ] 在任务派发、文件上传/下载、能力获取/解包、转换和成果导出前接入同一预算入口，以卷 + 资源归属 + attempt/操作 ID 原子预留。
@@ -374,6 +386,12 @@ ACC-02 收尾切片已沿Pi公开agent_before_settle落地；正常完成、初�
 | DOC-08 | [x] npm发布与registry验收 | zelos-recad/zelos-repdf 0.1.0公开可安装；latest/next均为0.1.0，registry integrity与已测包一致，全新安装/运行/源码重建通过 |
 | DOC-09 | [x] S0～S6完成（2026-11-25） | Recad0.2.0已发布next/latest；三端正式统一精确包及SHA512，完整CAD柜、旧新数据回退、正常启动/重启和受影响独立入口通过；RePDF npm后续单独推进 |
 | DOC-10 | [x] S0～S6及Zelos内部0.2.0升级全部完成（2026-11-25） | RePDF0.2.0已通过OIDC发布next并晋升latest（`sha512-sTqUJPr8…`）；Terminal/Trace/Tag/Zelos四端统一精确锁定 `zelos-recad@0.2.0` 与 `zelos-repdf@0.2.0` 及同一构建指纹，真实整柜PDF、SkillRuntime全PDF与连续重启全部通过 |
+| DOC-11 | [ ] 第二轮整改收口（3 项外部条件待触发） | 2026-11-26 第二轮整改收口：F01—F07 全部代码修复、重打包与非替代整体验收通过（总门禁 `65/71` 通过、`0` 失败、`0` 缺项）；`A01` 公共 npm 发布、`A09` 容器运行时与 `A06` 外部云 A2A 保持 `pending_external`。唯一状态见 [DOC-11 第16.10节](2026-11-25-document-local-api.md#doc11-round2-verification-20261126) |
+
+<a id="document-local-api-20261125"></a>
+### DOC-11：五项目本地 API 与 Agent 完整接入（2026-11-25）
+
+2026-11-26 第二轮整改已完成 F01—F07 全部修复、包与 Skill 重装及非替代整体验收：SDK/Bridge/MCP、真实 Claude CLI 标准权限 `local`/`attached`、WSL2 Linux 孤儿回收、`XDTag`、`XDTerminal` 解压 Skill ZIP 交付、`XDTrace` 零源码独立执行与 `160.95 MiB` / `2,000` 实体孤立性能实测均已通过，总门禁 `65/71` 通过、`0` 失败、`0` 缺项；`A01-public-npm-registry`、`A09-container-runtime` 与 `A06-external-cloud-a2a` 保持 `pending_external`。唯一修复细节、证据与逐行 V 表统一维护在 [DOC-11 第16.10节](2026-11-25-document-local-api.md#doc11-round2-verification-20261126)，各仓仅维护导航。
 
 <a id="repdf-three-project-switch-20261125"></a>
 ### DOC-10：四端ReCAD/RePDF 0.2.0统一接入（2026-11-25）

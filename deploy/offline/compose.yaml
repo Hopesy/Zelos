@@ -7,13 +7,18 @@ services:
     restart: unless-stopped
     ports:
       - "${ZELOS_BIND_ADDRESS:-127.0.0.1}:${ZELOS_PORT:-3100}:3100"
+    networks:
+      default: {}
+      services:
+        aliases: [zelos]
     environment:
       ZELOS_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-zelos}
       ZELOS_COMPOSE_SERVICE: app
       DATABASE_URL: postgresql://zelos:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/zelos
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY}
       WEB_ORIGINS: ${ZELOS_PUBLIC_URL:-https://localhost}
-      A2A_PUBLIC_URL: ${ZELOS_PUBLIC_URL:-https://localhost}
+      A2A_PUBLIC_URL: ${A2A_PUBLIC_URL:-${ZELOS_PUBLIC_URL:-https://localhost}}
+      A2A_INTERNAL_URL: ${A2A_INTERNAL_URL:-http://zelos:3100}
       TRUST_PROXY: uniquelocal
       A2A_MAX_FILE_MB: ${A2A_MAX_FILE_MB:-128}
       AGENT_CONCURRENCY: ${AGENT_CONCURRENCY:-4}
@@ -77,6 +82,9 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+networks:
+  services:
+    name: ${ZELOS_SERVICE_NETWORK:-${COMPOSE_PROJECT_NAME:-zelos}_services}
 volumes:
   zelos-data:
     name: ${ZELOS_DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_zelos-data}

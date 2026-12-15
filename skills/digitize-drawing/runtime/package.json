@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "zelos-recad": "0.3.0",
-    "zelos-repdf": "0.2.0"
+    "zelos-recad": "0.5.0",
+    "zelos-repdf": "0.3.0"
   }
 }

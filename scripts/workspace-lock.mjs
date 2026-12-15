@@ -28,15 +28,16 @@ export async function readDependencyLock(directory) {
       for (const [id, value] of Object.entries(lock.packages || {})) {
         const match = id.match(/^(@[^/]+\/[^@]+|[^@]+)@([^()]+)/);
         if (!match) continue;
-        const [, name, version] = match;
+        const [, name, rawVersion] = match;
+        const version = value.version || rawVersion;
         const entry = { name, version, ...(value.resolution?.integrity ? { integrity: value.resolution.integrity } : {}) };
         entries.push(entry);
         packages[`lock/${id}/node_modules/${name}`] = entry;
         packages[`node_modules/${name}`] ||= entry;
       }
       for (const [name, value] of Object.entries({ ...importer.devDependencies, ...importer.dependencies })) {
-        const version = value.version?.replace(/\(.*/, '');
-        const entry = entries.find(item => item.name === name && item.version === version);
+        const id = name + '@' + value.version?.replace(/\(.*/, '');
+        const entry = packages[`lock/${id}/node_modules/${name}`];
         if (entry) packages[`node_modules/${name}`] = entry;
       }
       return { packages, entries, path: join(cursor, 'pnpm-lock.yaml'), importer: key };
@@ -50,6 +51,8 @@ export async function readDependencyLock(directory) {
 }
 
 export function lockedPackage(lock, name, version) {
+  const direct = lock.packages[`node_modules/${name}`];
+  if (lock.importer && direct?.version === version) return direct;
   const entry = lock.entries.find(value => value.name === name && value.version === version);
   if (!entry) throw Error(`Installed package differs from lockfile: ${name}@${version}`);
   return entry;

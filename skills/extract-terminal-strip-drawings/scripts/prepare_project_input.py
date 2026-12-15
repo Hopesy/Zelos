@@ -14,7 +14,7 @@ import tempfile
 import unicodedata
 from pathlib import Path, PurePosixPath
 
-from terminal_common import ContractError, absolute_path, load_json, require_mapping, require_sequence, write_json
+from terminal_common import ContractError, absolute_path, load_json, publish_prepared_directory, require_mapping, require_sequence, write_json
 
 
 def relative_name(value):
@@ -132,7 +132,7 @@ def prepare_project_input(source_index: Path, bundle_roots: list[Path], output: 
             "scope": {"kind": source["kind"], "pageCount": count}, "pages": prepared_pages,
             "files": [{key: item[key] for key in ("path", "sha256", "bytes")} for item in records.values()],
         })
-        staging.rename(output)
+        publish_prepared_directory(staging, output)
     finally:
         # This directory was just allocated above; never remove supplied inputs.
         if staging.exists() and staging.parent == output.parent and staging.name.startswith(".prepared-"):

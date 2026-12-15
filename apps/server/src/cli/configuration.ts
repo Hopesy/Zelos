@@ -44,8 +44,7 @@ export async function importDesktopConfiguration(runtime: ReturnType<typeof load
     throw Error('请在 Zelos 桌面版登录并连接本机执行器，或通过 zelos configure / login 使用同一服务配置');
   }
   const origin = new URL(session.origin);
-  if (origin.href !== origin.origin + '/' || origin.username || origin.password ||
-      (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname))))
+  if (!runtimeHome.allowsServerUrl(origin))
     throw Error('Zelos 桌面服务地址无效');
   if (configuredOrigin && new URL(configuredOrigin).origin !== origin.origin) throw Error('Zelos 服务地址已变更，请在桌面版或通过 zelos login 登录当前服务');
   if (session.expiresAt && session.expiresAt <= Date.now()) throw Error('Zelos 登录已过期，请在桌面版或通过 zelos login 重新登录');

@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { createAgentSession, createExtensionRuntime, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
+import { VERSION, createAgentSession, createExtensionRuntime, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { createModelRuntime } from '../dist/model-runtime.js';
 import { AgentInputs } from '../dist/agent-inputs.js';
 import { AgentSessions } from '../dist/agent-sessions.js';
@@ -157,7 +157,7 @@ try {
     warmLevel, coldLevel: cold.session.thinkingLevel,
     nativeAfterCold: cold.sessionManager.buildSessionContext().thinkingLevel });
   await cold.release();
-  const report = JSON.stringify({ sdk: '1.4.0', scope: 'isolated real SDK and plugin worker; no user database or external model', observations }, null, 2);
+  const report = JSON.stringify({ sdk: VERSION, scope: 'isolated real SDK and plugin worker; no user database or external model', observations }, null, 2);
   await mkdir(new URL('../../../logs/', import.meta.url), { recursive: true });
   await writeFile(new URL('../../../logs/pi-sdk-reaudit-probes.json', import.meta.url), report + '\n', 'utf8');
   console.log(report);

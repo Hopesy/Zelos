@@ -4,12 +4,25 @@ import json
 import math
 import os
 import re
+import time
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
 
 class ContractError(ValueError):
     """Raised when an input artifact violates the terminal extraction contract."""
+
+
+def publish_prepared_directory(staging: Path, output: Path) -> None:
+    """Windows may briefly hold an open handle after the final page write."""
+    for attempt in range(6):
+        try:
+            staging.rename(output)
+            return
+        except OSError as error:
+            if getattr(error, "winerror", None) not in (5, 32, 33) or output.exists() or attempt == 5:
+                raise
+            time.sleep(0.05 * (attempt + 1))
 
 
 def resolve_result_pointer(result: Any, pointer: str) -> Any:

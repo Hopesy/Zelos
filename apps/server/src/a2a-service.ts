@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { coreImage } from './image-profile.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { AgentCard, Artifact, Message, Role, Task, TaskState, taskStateToJSON,
@@ -20,12 +21,16 @@ import { ServiceResources } from './service-resources.js';
 import {callerDeliveryPrompt} from './caller-delivery.js';
 import {projectCompletionProblem} from './project-delivery.js';
 import {inspectInputBundles} from './input-bundles.js';
+import {childQuestionSql,hasOpenQuestion,ownQuestionSql} from './task-questions.js';
 
 const S=TaskState;
 const terminal=new Set([S.TASK_STATE_COMPLETED,S.TASK_STATE_FAILED,S.TASK_STATE_CANCELED,S.TASK_STATE_REJECTED]);
 const settled=(task:Task)=>terminal.has(task.status!.state)||[S.TASK_STATE_INPUT_REQUIRED,S.TASK_STATE_AUTH_REQUIRED].includes(task.status!.state);
 const states:Record<string,TaskState>={queued:S.TASK_STATE_SUBMITTED,running:S.TASK_STATE_WORKING,completed:S.TASK_STATE_COMPLETED,
   cancelled:S.TASK_STATE_CANCELED,failed:S.TASK_STATE_FAILED,blocked:S.TASK_STATE_FAILED,interrupted:S.TASK_STATE_FAILED,waiting:S.TASK_STATE_INPUT_REQUIRED};
+function validateHistoryLength(length?:number){
+  if(length!==undefined&&(!Number.isInteger(length)||length<0))throw new RequestMalformedError('historyLength 必须为非负整数');
+}
 const principal=(context:ServerCallContext)=>{
   const value=context.state.get('principal') as A2APrincipal|undefined;
   if(!value||context.tenant)throw new RequestMalformedError('本服务通过凭证确定账号，不支持 tenant 路由');
@@ -42,7 +47,21 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     @Inject(FilesService) private files:FilesService, @Inject(Config) private config:Config,
     @Inject(A2AAuth) private auth:A2AAuth,@Inject(ServiceResources) private resources:ServiceResources) {}
   onModuleDestroy(){this.shutdown.abort();}
-  get baseUrl(){return (process.env.A2A_PUBLIC_URL||`http://127.0.0.1:${this.config.port}`).replace(/\/+$/,'');}
+  // Scope the configured origin to this HTTP request, including async SSE iteration.
+  // Never derive a destination for bearer-authenticated clients from an arbitrary Host.
+  private readonly requestOrigin = new AsyncLocalStorage<string>();
+  private readonly internalOrigin = process.env.A2A_INTERNAL_URL ? this.internalUrl(process.env.A2A_INTERNAL_URL) : undefined;
+  private internalUrl(value:string) {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol) || url.href !== url.origin + '/')
+      throw Error('A2A_INTERNAL_URL 需填写 HTTP 或 HTTPS 根地址');
+    return url.origin;
+  }
+  withOrigin(origin:string, next:()=>void) {
+    if (this.internalOrigin && origin.toLowerCase() === this.internalOrigin) return this.requestOrigin.run(this.internalOrigin, next);
+    next();
+  }
+  get baseUrl(){return this.requestOrigin.getStore() || (process.env.A2A_PUBLIC_URL||`http://127.0.0.1:${this.config.port}`).replace(/\/+$/,'');}
   get uploadBytes(){return Math.max(1,Math.min(512,Number(process.env.A2A_MAX_FILE_MB)||128))*1024*1024;}
   async getAgentCard():Promise<AgentCard> {
     return AgentCard.fromJSON({name:'Zelos',description:'具备场景、Skill、工具和独立执行目录的云端任务服务',version:'1.0.0',
@@ -78,7 +97,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     const file=await this.files.put(owner,name,bytes,{maxBytes:this.uploadBytes});
     try{await this.db.query('INSERT INTO a2a_uploads(file_id,owner_id) VALUES($1,$2)',[file.id,owner]);}
     catch(error){await this.files.remove(owner,file.id);throw error;}
-    return {...file,url:`${this.baseUrl}/api/a2a/files/${file.id}`};
+    return {...file,url:this.fileUrl(file.id)};
   }
   private async linked(owner:string,id:string) {
     const row=await this.db.one('SELECT * FROM a2a_tasks WHERE task_id=$1 AND owner_id=$2',[id,owner]);
@@ -95,8 +114,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
   }
   private async submit(params:SendMessageRequest, context:ServerCallContext):Promise<string> {
     const who=principal(context), incoming=params.message;
-    const historyLength=params.configuration?.historyLength;
-    if(historyLength!==undefined&&(!Number.isInteger(historyLength)||historyLength<0))throw new RequestMalformedError('historyLength 必须为非负整数');
+    validateHistoryLength(params.configuration?.historyLength);
     if(params.configuration?.taskPushNotificationConfig)throw new PushNotificationNotSupportedError();
     if(!incoming||incoming.role!==Role.ROLE_USER||!incoming.messageId||incoming.messageId.length>150||!incoming.parts.length||incoming.parts.length>120)
       throw new RequestMalformedError('需要 ROLE_USER、messageId 和消息内容');
@@ -238,12 +256,28 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
       await tx.query('INSERT INTO a2a_messages(owner_id,message_id,request_hash,task_id) VALUES($1,$2,$3,$4)',[owner,id,hash,taskId]);
   }
   private history(task:Task,length?:number){
-    if(length!==undefined&&(!Number.isInteger(length)||length<0))throw new RequestMalformedError('historyLength 必须为非负整数');
     return {...task,history:length===0?[]:task.history.slice(-Math.min(length??100,100))};
+  }
+  private fileUrl(id:string){return `${this.baseUrl}/api/a2a/files/${id}`;}
+  private projectUrls(id:string){
+    const manifestUrl=`${this.baseUrl}/api/a2a/tasks/${id}/project-output`;
+    return {manifestUrl,archiveUrl:manifestUrl+'/archive.zip'};
+  }
+  // The persisted task owns the file identities. The serving instance owns the URLs.
+  private restoredSnapshot(snapshot:unknown){
+    const task=Task.fromJSON(snapshot);
+    for(const artifact of task.artifacts)for(const part of artifact.parts){
+      if(part.content?.$case==='url'&&part.metadata?.fileId===artifact.artifactId)
+        part.content.value=this.fileUrl(artifact.artifactId);
+    }
+    const output=task.metadata?.projectOutput;
+    task.metadata={...task.metadata,activity:this.activityLink(task.id),
+      ...(output?{projectOutput:{...output,...this.projectUrls(task.id)}}:{})};
+    return task;
   }
   private async snapshot(owner:string,id:string):Promise<Task> {
     const link=await this.linked(owner,id);
-    if(link.final_snapshot){const saved=Task.fromJSON(link.final_snapshot);return {...saved,metadata:{...saved.metadata,activity:this.activityLink(id)}};}
+    if(link.final_snapshot)return this.restoredSnapshot(link.final_snapshot);
     const row=await this.db.one('SELECT * FROM tasks WHERE id=$1 AND owner_id=$2',[id,owner]);
     if(!row)throw new TaskNotFoundError();
     const children=link.request?.executionMode==='project'?await this.db.rows(`SELECT id,title,status,error,model,model_provider,thinking_level,agent_state,created,updated,project_delivery,execution_epoch,stop_requested_at,
@@ -252,20 +286,19 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
       (SELECT r.id FROM tasks r WHERE r.coordination_id=tasks.coordination_id AND r.subtask_spec->>'retryOf'=tasks.id) AS superseded_by
       FROM tasks WHERE parent_task_id=$1 AND coordination_id=$2 ORDER BY created,subtask_index`,[id,row.coordination_id]):[];
     const questions=!row.stop_requested_at&&['queued','running','waiting','interrupted'].includes(row.status)?[row,...children]
-      .filter(task=>!task.superseded_by&&!task.stop_requested_at&&task.agent_state?.question?.id&&['running','waiting','interrupted'].includes(task.status))
+      .filter(task=>!task.superseded_by&&hasOpenQuestion(task))
       .map(task=>{const question=task.agent_state.question;return {id:question.id,taskId:task.id,taskTitle:task.title,
         sourceId:task.source_id||undefined,kind:question.kind,title:question.title,options:question.options};}):[];
     const question=questions[0];
-    let state=question&&['running','waiting','interrupted'].includes(row.status)?S.TASK_STATE_INPUT_REQUIRED:states[row.status]||S.TASK_STATE_FAILED;
-    if(row.status==='waiting'&&row.agent_state?.phase==='coordinating'&&!question)state=S.TASK_STATE_WORKING;
-    if(question&&['queued','running','waiting'].includes(row.status))state=S.TASK_STATE_INPUT_REQUIRED;
+    let state=question?S.TASK_STATE_INPUT_REQUIRED:states[row.status]||S.TASK_STATE_FAILED;
+    if(row.status==='waiting'&&(row.stop_requested_at||row.agent_state?.phase==='coordinating')&&!question)state=S.TASK_STATE_WORKING;
     const options=link.request as TaskOptions;
     const allRows=await this.db.rows("SELECT id,task_id,name,mime,size,content_hash,version,relative_path FROM files WHERE task_id=ANY($1::text[]) AND kind='artifact' AND device_id IS NULL ORDER BY created,version",[[id,...children.filter(child=>!child.superseded_by&&child.status==='completed').map(child=>child.id)]]);
     const rows=row.project_sources?[...allRows.filter(file=>file.task_id===id),...(await selectedProjectFiles(this.db,row)).filter(file=>!file.device_id)]:allRows;
     const progress=await this.db.one(`SELECT id,type,data->>'name' AS tool,data->>'label' AS label,created
       FROM events WHERE task_id=$1 AND type IN ('tool_start','tool_end') ORDER BY id DESC LIMIT 1`,[id]);
     const artifacts=rows.map(file=>Artifact.fromJSON({artifactId:file.id,name:file.name,parts:[{
-      url:`${this.baseUrl}/api/a2a/files/${file.id}`,filename:file.name,mediaType:file.mime||'application/octet-stream',
+      url:this.fileUrl(file.id),filename:file.name,mediaType:file.mime||'application/octet-stream',
       metadata:{fileId:file.id,sourceTaskId:file.task_id,relativePath:file.relative_path,sha256:file.content_hash,size:Number(file.size),version:file.version},
     }]}));
     const publishedSummary=row.status==='completed'&&row.agent_state?.checks?.some((check:any)=>check.scope==='project_output'&&check.passed)?row.agent_state.summary:undefined;
@@ -276,11 +309,14 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
       if(problem){state=S.TASK_STATE_FAILED;summary=problem;validation={passed:false,error:problem};}
     }
     if(state===S.TASK_STATE_COMPLETED&&options.resultSchema){
+      const file=rows.filter(f=>f.task_id===id&&f.name===options.resultFile).at(-1);
+      // Only a delivery contract failure belongs in the immutable final snapshot.
+      // A failed storage read leaves validation pending for the next request.
+      const bytes=file&&Number(file.size)<=this.uploadBytes?await this.files.bytes(owner,file.id):undefined;
       try{
-        const file=rows.filter(f=>f.task_id===id&&f.name===options.resultFile).at(-1);
         if(!file)throw Error(`未交付 ${options.resultFile}`);
-        if(Number(file.size)>this.uploadBytes)throw Error('结构化结果超过服务文件大小限制');
-        const data=JSON.parse((await this.files.bytes(owner,file.id)).toString('utf8'));
+        if(!bytes)throw Error('结构化结果超过服务文件大小限制');
+        const data=JSON.parse(bytes.toString('utf8'));
         const validate=validateSchema(options.resultSchema);
         if(!validate(data))throw Error('JSON Schema 校验失败：'+JSON.stringify(validate.errors).slice(0,1200));
         artifacts.push(Artifact.fromJSON({artifactId:'structured-result',name:'structured-result',parts:[{data,mediaType:'application/json'}]}));
@@ -299,7 +335,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
         executionMode:options.executionMode||'single',projectRunId:row.coordination_id||undefined,
         ...(row.project_delivery?{projectDelivery:row.project_delivery}:{}),
         ...(row.project_sources?{projectOutput:{schemaVersion:'zelos.project-output.v1',manifestPath:`deliverables/${id}/manifest.json`,
-          manifestUrl:`${this.baseUrl}/api/a2a/tasks/${id}/project-output`,archiveUrl:`${this.baseUrl}/api/a2a/tasks/${id}/project-output/archive.zip`}}:{}),
+          ...this.projectUrls(id)}}:{}),
         ...(row.project_run?{projectRun:{previousTaskId:row.project_run.previousTaskId,rootTaskId:row.project_run.rootTaskId,selectedSourceIds:row.project_run.selectedSourceIds}}:{}),
         ...(children.length?{children:children.map(child=>({taskId:child.id,title:child.title,status:child.status,model:child.model,provider:child.model_provider,thinkingLevel:child.thinking_level,phase:child.agent_state?.phase,error:child.error,retryOf:child.retry_of||undefined,supersededBy:child.superseded_by||undefined,checks:child.agent_state?.checks||[]}))}:{}),
         ...(progress?{progress:{eventId:String(progress.id),type:progress.type,tool:progress.tool,label:progress.label,at:new Date(progress.created).toISOString()}}:{}),
@@ -317,12 +353,15 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
         AND EXISTS(SELECT 1 FROM tasks t WHERE t.id=$1 AND t.status=$3 AND t.project_delivery IS NOT DISTINCT FROM $4::jsonb) RETURNING final_snapshot`,
         [id,JSON.stringify(Task.toJSON(task)),row.status,row.project_delivery==null?null:JSON.stringify(row.project_delivery)]);
       if(!saved)return this.snapshot(owner,id);
-      return Task.fromJSON(saved.final_snapshot);
+      return this.restoredSnapshot(saved.final_snapshot);
     }
     return task;
   }
   private activityLink(id:string){return {schemaVersion:'zelos.task-activity.v1',url:`/api/a2a/tasks/${id}/activity`};}
-  async getTask(params:GetTaskRequest,context:ServerCallContext){return this.history(await this.snapshot(principal(context).owner_id,params.id),params.historyLength);}
+  async getTask(params:GetTaskRequest,context:ServerCallContext){
+    validateHistoryLength(params.historyLength);
+    return this.history(await this.snapshot(principal(context).owner_id,params.id),params.historyLength);
+  }
   async sendMessage(params:SendMessageRequest,context:ServerCallContext):Promise<Task>{
     const id=await this.submit(params,context);
     if(params.configuration?.returnImmediately)return this.getTask({id,tenant:'',historyLength:params.configuration.historyLength},context);
@@ -386,29 +425,30 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
   }
   async listTasks(params:ListTasksRequest,context:ServerCallContext):Promise<ListTasksResponse>{
     const owner=principal(context).owner_id,size=params.pageSize??50;
+    validateHistoryLength(params.historyLength);
     if(![0,1,2,3,4,5,6,7,8].includes(params.status))throw new RequestMalformedError('status 无效');
     if(!Number.isInteger(size)||size<1||size>100)throw new RequestMalformedError('pageSize 为 1–100');
     let offset=0;
     if(params.pageToken){try{offset=JSON.parse(Buffer.from(params.pageToken,'base64url').toString()).offset;}catch{throw new RequestMalformedError('pageToken 无效');}}
     if(!Number.isSafeInteger(offset)||offset<0)throw new RequestMalformedError('pageToken 无效');
     if(params.statusTimestampAfter&&!Number.isFinite(Date.parse(params.statusTimestampAfter)))throw new RequestMalformedError('时间格式无效');
-    // Validate newly finished tasks once before filtering by the externally
-    // observable status; completed LLM execution may fail the delivery contract.
-    for(const link of await this.db.rows(`SELECT a.task_id FROM a2a_tasks a JOIN tasks t ON t.id=a.task_id
-      WHERE a.owner_id=$1 AND a.final_snapshot IS NULL AND t.status IN ('completed','failed','blocked','cancelled','interrupted')`,[owner]))
-      await this.snapshot(owner,link.task_id);
+    const selection=`a.owner_id=$1 AND ($2='' OR a.context_id=$2) AND ($3::timestamptz IS NULL OR t.updated >= $3::timestamptz)`;
+    const filter=[owner,params.contextId,params.statusTimestampAfter||null];
+    // Only completed executions can change state after delivery validation.
+    if(params.status===S.TASK_STATE_COMPLETED||params.status===S.TASK_STATE_FAILED){
+      const pending=await this.db.rows(`SELECT a.task_id FROM a2a_tasks a JOIN tasks t ON t.id=a.task_id
+        WHERE ${selection} AND a.final_snapshot IS NULL AND t.status='completed'`,filter);
+      for(const link of pending)await this.snapshot(owner,link.task_id);
+    }
     const projected=`COALESCE(a.final_snapshot->'status'->>'state',CASE
-      WHEN t.status IN ('queued','running','waiting','interrupted') AND (t.agent_state->'question' IS NOT NULL AND t.agent_state->'question'<>'null'::jsonb
-        OR a.request->>'executionMode'='project' AND EXISTS(SELECT 1 FROM tasks c WHERE c.parent_task_id=t.id AND c.coordination_id=t.coordination_id
-          AND c.status IN ('running','waiting','interrupted') AND c.agent_state->'question' IS NOT NULL AND c.agent_state->'question'<>'null'::jsonb
-          AND NOT EXISTS(SELECT 1 FROM tasks r WHERE r.coordination_id=c.coordination_id AND r.subtask_spec->>'retryOf'=c.id))) THEN 'TASK_STATE_INPUT_REQUIRED'
-      WHEN t.status='waiting' AND t.agent_state->>'phase'='coordinating' THEN 'TASK_STATE_WORKING'
+      WHEN t.stop_requested_at IS NULL AND t.status IN ('queued','running','waiting','interrupted') AND ((${ownQuestionSql})
+        OR a.request->>'executionMode'='project' AND ${childQuestionSql}) THEN 'TASK_STATE_INPUT_REQUIRED'
+      WHEN t.status='waiting' AND (t.stop_requested_at IS NOT NULL OR t.agent_state->>'phase'='coordinating') THEN 'TASK_STATE_WORKING'
       WHEN t.status='queued' THEN 'TASK_STATE_SUBMITTED' WHEN t.status='running' THEN 'TASK_STATE_WORKING'
       WHEN t.status='completed' THEN 'TASK_STATE_COMPLETED' WHEN t.status='cancelled' THEN 'TASK_STATE_CANCELED'
       WHEN t.status='waiting' THEN 'TASK_STATE_INPUT_REQUIRED' ELSE 'TASK_STATE_FAILED' END)`;
-    const where=`a.owner_id=$1 AND ($2='' OR a.context_id=$2) AND ($3::timestamptz IS NULL OR t.updated >= $3::timestamptz)
-      AND ($4='' OR ${projected}=$4)`;
-    const values=[owner,params.contextId,params.statusTimestampAfter||null,params.status?taskStateToJSON(params.status):''];
+    const where=`${selection} AND ($4='' OR ${projected}=$4)`;
+    const values=[...filter,params.status?taskStateToJSON(params.status):''];
     const total=Number((await this.db.one(`SELECT count(*) AS n FROM a2a_tasks a JOIN tasks t ON t.id=a.task_id WHERE ${where}`,values)).n);
     const links=await this.db.rows(`SELECT a.task_id FROM a2a_tasks a JOIN tasks t ON t.id=a.task_id WHERE ${where}
       ORDER BY t.updated DESC,a.task_id LIMIT $5 OFFSET $6`,[...values,size,offset]);

@@ -1,3 +1,4 @@
+import { PI_COMPATIBILITY_VERSION } from '../src/pi/contracts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -6,6 +7,7 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {SessionManager,SettingsManager} from '@earendil-works/pi-coding-agent';
 import {cacheDiagnostics,cacheMissNotice} from '../dist/harness-diagnostics.js';
+import {harnessSettingsSchema,nativeHarnessSettings} from '../dist/harness-settings.js';
 
 test('native cache diagnostics distinguish cache misses, unsupported caching, compaction and model changes',()=>{
  const manager=SessionManager.inMemory(),settings=SettingsManager.inMemory({showCacheMissNotices:true,cacheWarming:'idle'}),session={sessionManager:manager,settingsManager:settings,modelRuntime:{getModel:()=>({cost:{cacheRead:1}})}};
@@ -15,6 +17,9 @@ test('native cache diagnostics distinguish cache misses, unsupported caching, co
  manager.appendMessage(message('m',0,30000,2000));
  const changed=cacheMissNotice(session,message('m2',30000,0,400000));assert.equal(changed.cacheMiss.modelChanged,true);assert.equal(changed.cacheMiss.missedTokens,30000);assert.match(changed.message,/切换模型/);
  const idle=cacheMissNotice(session,message('m',30000,0,400000));assert.match(idle.message,/空闲/);
+ const override=harnessSettingsSchema.parse({showCacheMissNotices:true,notices:{cacheMisses:false}});
+ const muted=SettingsManager.inMemory(nativeHarnessSettings(override));
+ assert.equal(cacheMissNotice({...session,settingsManager:muted},message('m',30000,0,400000)),undefined);
  manager.appendCompaction('summary',manager.getLeafId(),30000);assert.equal(cacheMissNotice(session,message('m',30000,0,500000)),undefined);
  const decision={phase:'idle',action:'stop',warmCost:0.2,missCost:0.1,continuationProbability:0.5,expectedSavings:-0.15,economicsAvailable:true};
  session.cacheWarmingStatus={state:'inactive',reason:'stopped by extension',decision,extensionOverride:true};
@@ -29,9 +34,9 @@ test('diagnostic export is account scoped and excludes credentials, paths, conte
  const owner=await register('owner@diagnostics.test'),other=await register('other@diagnostics.test'),task=randomUUID(),workspace=(await db.one('SELECT id FROM workspace_catalog WHERE owner_id=$1 LIMIT 1',[owner.id])).id;
  await db.query("INSERT INTO tasks(id,owner_id,title,prompt,status,workspace_id,agent_state) VALUES($1,$2,'Secret title','Secret prompt','completed',$3,$4)",[task,owner.id,workspace,JSON.stringify({contextOperation:{id:'op',status:'failed',error:'credential-secret'}})]);
  await db.query("INSERT INTO events(task_id,type,data) VALUES($1,'tool_end',$2)",[task,JSON.stringify({args:{key:'credential-secret'},output:'private-output',cwd:dir})]);
- await db.query('UPDATE workspace_catalog SET plugin_runtime=$2 WHERE id=$1',[workspace,JSON.stringify({version:1,sdkVersion:'1.4.0',extensions:[{name:'fixture',path:dir,tools:[],commands:[],flags:[{name:'key',type:'string',configured:true,value:'credential-secret'}],terminal:[],conditions:[],adaptations:[]}],errors:[{message:'credential-secret'}]})]);
+ await db.query('UPDATE workspace_catalog SET plugin_runtime=$2 WHERE id=$1',[workspace,JSON.stringify({version:1,sdkVersion:PI_COMPATIBILITY_VERSION,extensions:[{name:'fixture',path:dir,tools:[],commands:[],flags:[{name:'key',type:'string',configured:true,value:'credential-secret'}],terminal:[],conditions:[],adaptations:[]}],errors:[{message:'credential-secret'}]})]);
  const request=cookie=>http.inject({method:'GET',url:`/api/tasks/${task}/context/diagnostics`,headers:{cookie}});
- const result=await request(owner.cookie);assert.equal(result.statusCode,200,result.body);const data=result.json();assert.equal(data.versions.sdk,'1.4.0');assert.equal(data.plugins.lastLoad.errors,1);assert.equal(data.operations.context.failed,true);assert.equal(data.events[0].count,1);
+ const result=await request(owner.cookie);assert.equal(result.statusCode,200,result.body);const data=result.json();assert.equal(data.versions.sdk,PI_COMPATIBILITY_VERSION);assert.equal(data.plugins.lastLoad.errors,1);assert.equal(data.operations.context.failed,true);assert.equal(data.events[0].count,1);
  for(const secret of ['Secret prompt','Secret title','credential-secret','private-output',dir])assert.equal(result.body.includes(secret),false);
  const denied=await request(other.cookie);assert.ok([403,404].includes(denied.statusCode),denied.body);
 });

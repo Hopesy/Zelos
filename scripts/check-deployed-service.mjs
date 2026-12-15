@@ -94,7 +94,7 @@ export async function checkDeployedService({ url = 'http://127.0.0.1:3100', runt
   });
   if (proxy) await check('HTTPS proxy and certificate verification', async () => {
     if (!process.env.ZELOS_CHECK_CA) throw Error('The HTTPS check needs the deployment root certificate.');
-    const result = await checkDeployedService({ url: process.env.A2A_PUBLIC_URL,
+    const result = await checkDeployedService({ url: process.env.WEB_ORIGINS?.split(',')[0] || process.env.A2A_PUBLIC_URL,
       fetcher: trustedHttpsFetch({ ca: process.env.ZELOS_CHECK_CA, connectHost: 'edge', connectPort: 443 }), timeout });
     if (!result.ok) throw Error(result.checks.filter(check => !check.ok).map(check => `${check.name}: ${check.error}`).join('; '));
     return { publicUrl: result.url, checks: result.checks.length };

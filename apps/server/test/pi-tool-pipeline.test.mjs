@@ -83,6 +83,18 @@ test('argument preparation and validation occur before hooks and execution', asy
   assert.equal(output.results[0].isError, false);
 });
 
+test('Pi normalizes plain JSON Schema arguments before the host approves and executes the same values', async () => {
+  const seen=[];
+  const plain=tool('plain',async (_id,args)=>{seen.push(args);return result('ok');},{
+    parameters:{type:'object',properties:{pages:{type:'array',items:{type:'integer'}}},required:['pages']},
+  });
+  const output=await run([plain],[call('plain',{pages:'3'})],{
+    beforeToolCall:({args})=>{seen.push(structuredClone(args));},
+  });
+  assert.equal(output.results[0].isError,false);
+  assert.deepEqual(seen,[{pages:[3]},{pages:[3]}]);
+});
+
 test('strict-provider optional nulls are removed before invoking native read', async t => {
   const root = await mkdtemp(join(tmpdir(), 'zelos-pi-pipeline-'));
   t.after(() => rm(root, { recursive: true, force: true }));

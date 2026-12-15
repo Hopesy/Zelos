@@ -1,3 +1,4 @@
+import { PI_COMPATIBILITY_VERSION } from '../src/pi/contracts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
@@ -35,7 +36,7 @@ test('reload validates flags and restores the previous runtime and listeners on 
  }`);
  const worker=PluginProcess.local(root),load={type:'load',cwd:root,packages:[{directory:root}],flags:{token:'configured-secret',enabled:true}};
  try{
-  const first=await worker.request(load);assert.equal(first.compatibility.sdkVersion,'1.4.0');assert.equal(first.compatibility.target,'desktop');
+  const first=await worker.request(load);assert.equal(first.compatibility.sdkVersion,PI_COMPATIBILITY_VERSION);assert.equal(first.compatibility.target,'desktop');
   assert.equal(JSON.stringify(first.compatibility).includes('secret'),false);assert.equal(JSON.stringify(first.compatibility).includes('private-default'),false);
   await assert.rejects(worker.request({...load,cloud:true,cwd:pkg,flags:{token:'replacement',enabled:'incorrect'}}),/enabled.*boolean/);
   assert.deepEqual(await worker.request({type:'command',extension:0,name:'alive',args:'',snapshot:{sessionId:'stable'}}),{cwd:root,token:'configured-secret'});

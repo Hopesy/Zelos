@@ -1,4 +1,4 @@
-import {prepareTreeTransfer,publishTreeTransfer,cleanupTreeTransfer,transferSnapshot,transferBudget,restoreTransferMetadata} from './storage-tree-transfer.mjs';
+import {TreeTransfer,transferBudget} from './storage-tree-transfer.mjs';
 import {inspectStorage} from './storage-inventory.mjs';
 import {resolveStorageBudget} from './storage-budget.mjs';
 import {writeFileSync,renameSync,readFileSync,unlinkSync} from 'node:fs';
@@ -74,6 +74,7 @@ export async function relocateAgentHome(from,to,{dryRun=false,copy=false,onProgr
  from=resolve(from);to=resolve(to);if(inside(from,to)||inside(to,from))throw fail('STORAGE_UNSAFE_PATH','迁移源与目标请使用独立目录');
  const journal=from+'.zelos-home-move.json',targetGuard=to+'.zelos-home-target.json',mutex=journal+'.lock';
  if(active.has(key(from)))throw fail('STORAGE_HOME_BUSY','整根迁移正在执行');active.add(key(from));let unlock,serviceUnlock,controlDirectory;
+ const transfer=new TreeTransfer();
  try{
   await safeStorageDirectory(dirname(from));await safeStorageDirectory(dirname(to));
   let record=await json(journal).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
@@ -97,7 +98,7 @@ export async function relocateAgentHome(from,to,{dryRun=false,copy=false,onProgr
    const broker=await json(join(from,'state','database-broker.json')).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(broker&&live(broker.pid))throw fail('STORAGE_HOME_BUSY','请先关闭使用此目录的桌面、服务和CLI');
    if(await lockfile.check(from,{lockfilePath:join(from,'state','.zelos.lock'),stale:30000}))throw fail('STORAGE_HOME_BUSY','请先关闭使用此目录的服务');
    await control(from,ledger=>{idle(ledger.db);if(ledger.db.prepare('SELECT path FROM roots').all().some(r=>inside(r.path,from)&&!inside(from,r.path)))throw fail('STORAGE_HOME_EXTERNAL','登记根包含 AgentHome 父目录，请先拆分归属');},{readOnly:true,directory:controlDirectory});
-   const files=await list(from);const report={status:'ready',mode:copy?'copy':'rename',source:from,destination:to,files:files.length};if(dryRun){if(copy){const manifest=await transferSnapshot(from);await transferBudget(to,manifest,resolveStorageBudget(settings),await instanceBaseline(from,controlDirectory,layout.storageInstanceId||createHash('sha256').update(key(from)).digest('hex'),manifest));report.bytes=manifest.bytes;}return report;}
+   const files=await list(from);const report={status:'ready',mode:copy?'copy':'rename',source:from,destination:to,files:files.length};if(dryRun){if(copy){const manifest=await transfer.snapshot(from);await transferBudget(to,manifest,resolveStorageBudget(settings),await instanceBaseline(from,controlDirectory,layout.storageInstanceId||createHash('sha256').update(key(from)).digest('hex'),manifest));report.bytes=manifest.bytes;}return report;}
   }
   // A dead actor can leave proper-lockfile's directory. Its exact owned path
   // and empty contents are checked before rmdir; active actors stay protected.
@@ -123,10 +124,10 @@ export async function relocateAgentHome(from,to,{dryRun=false,copy=false,onProgr
   if(identity(await lstat(dirname(to),{bigint:true}))!==record.parentIdentity)throw fail('STORAGE_ROOT_CHANGED','目标父目录身份已变化');
   if(record.mode==='copy'&&!record.copy){
    await control(from,ledger=>{idle(ledger.db);if(inside(from,record.controlDirectory))ledger.db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;');},{migrationId:record.id,directory:rebase(record.controlDirectory,from,from)});
-   record.copy=await prepareTreeTransfer(from,to);record.policy=resolveStorageBudget(await json(join(from,'settings.json')).catch(e=>{if(e.code==='ENOENT')return {};throw e;}));
+   record.copy=await transfer.prepare(from,to);record.policy=resolveStorageBudget(await json(join(from,'settings.json')).catch(e=>{if(e.code==='ENOENT')return {};throw e;}));
    record.instanceBaseline=await instanceBaseline(from,record.controlDirectory,record.instanceId,record.copy,record.id);await transferBudget(to,record.copy,record.policy,record.instanceBaseline);await save(journal,record);
   }
-  if(record.mode==='copy')await publishTreeTransfer(from,to,record.copy,{save:()=>save(journal,record),check:()=>transferBudget(to,record.copy,record.policy,{...record.instanceBaseline,remaining:record.copy.bytes-record.copy.copiedBytes}),onProgress,signal});
+  if(record.mode==='copy')await transfer.publish(from,to,record.copy,{save:()=>save(journal,record),check:()=>transferBudget(to,record.copy,record.policy,{...record.instanceBaseline,remaining:record.copy.bytes-record.copy.copiedBytes}),onProgress,signal});
   if(record.phase!=='cleanup'){
   if(record.mode==='rename'&&await stat(from)){if(await stat(to)||identity(await lstat(from,{bigint:true}))!==record.identity)throw fail('STORAGE_ROOT_CHANGED','迁移源或目标已变化');await desktopIdle(from);await control(from,ledger=>idle(ledger.db),{migrationId:record.id,directory:rebase(record.controlDirectory,from,from)});await rename(from,to);}
   if(identity(await lstat(to,{bigint:true}))!==(record.copy?.stageIdentity||record.identity))throw fail('STORAGE_ROOT_CHANGED','迁移目标身份待核对');
@@ -138,12 +139,12 @@ export async function relocateAgentHome(from,to,{dryRun=false,copy=false,onProgr
   }for(const {id,info}of resources)ledger.db.prepare('UPDATE resources SET identity=?,physical_key=?,fingerprint=?,stable_fingerprint=?,bytes=?,files=? WHERE id=?').run(info.identity,info.physicalKey,info.fingerprint,info.stableFingerprint,info.bytes,info.files,id);ledger.db.prepare("UPDATE usage SET measured_at=''").run();if(ledger.db.prepare('PRAGMA foreign_key_check').all().length)throw Error('迁移账本关系校验失败');});},{migrationId:record.id,directory:rebase(record.controlDirectory,from,to)});
   const layout=await json(join(to,'state','layout.json'));await save(join(to,'state','layout.json'),{...layout,storageInstanceId:record.instanceId});
   await onProgress?.({phase:'rebased',source:from,destination:to});
-   if(record.mode==='copy'){await restoreTransferMetadata(from,to,record.copy);record.copy.finalManifest=await transferSnapshot(to);record.phase='cleanup';await save(journal,record);}
+   if(record.mode==='copy'){await transfer.restoreMetadata(from,to,record.copy);record.copy.finalManifest=await transfer.snapshot(to);record.phase='cleanup';await save(journal,record);}
   }
-  if(record.mode==='copy'){await onProgress?.({phase:'cleanup',source:from,destination:to});await cleanupTreeTransfer(from,to,record.copy,{signal});record.copy.entries=[];delete record.copy.finalManifest;}
+  if(record.mode==='copy'){await onProgress?.({phase:'cleanup',source:from,destination:to});await transfer.cleanup(from,to,record.copy,{signal});record.copy.entries=[];delete record.copy.finalManifest;}
   record.phase='completed';record.status='completed';record.completedAt=new Date().toISOString();await save(journal,record);
   return {...record,next:{ZELOS_HOME:to,DATA_DIR:to,...(record.controlDirectory?{ZELOS_STORAGE_CONTROL_DIR:rebase(record.controlDirectory,from,to)}:{})}};
- }finally{await serviceUnlock?.();await unlock?.();active.delete(key(from));}
+ }finally{await transfer.close();await serviceUnlock?.();await unlock?.();active.delete(key(from));}
 }
 
 export {idle as assertHomeMigrationIdle,save as saveMigrationRecord};

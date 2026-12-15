@@ -158,15 +158,22 @@ export async function reserveStorageWrite(path, { bytes, files = 0, operationId 
     return {
       token: reserved.token, rootId, policy, location, measurements, signal: combinedSignal,
       settlePrivateAttachments:()=>ledger.settlePrivateAttachments(reserved.token),
-      async sampleDirectory() {
+      async sampleDirectory({afterExit=false}={}) {
         // A shared complete inventory publishes all directory observers and their
         // scope snapshots atomically. Ordinary host observations remain protected.
+        const key=JSON.stringify([ledger.file,rootId]);
+        // A scan already in progress at exit can predate the last write. Wait for
+        // that epoch, then share the next scan with other retiring writers.
+        const previous=afterExit&&directoryMeasurements.get(key);
         for(let attempt=0;;attempt++){
           const row=ledger.owned(reserved.token);
           if(row.status!=='held')return {actualBytes:row.actual_bytes,actualFiles:row.actual_files};
           try{
-            const key=JSON.stringify([ledger.file,rootId]);
             let measurement=directoryMeasurements.get(key);
+            if(measurement&&measurement===previous){
+              await measurement;
+              measurement=directoryMeasurements.get(key);
+            }
             if(!measurement){measurement=ledger.measure(rootId,measurements,{allowActive:true,directoryToken:reserved.token}).finally(()=>directoryMeasurements.delete(key));directoryMeasurements.set(key,measurement);}
             await measurement;
             const current=ledger.owned(reserved.token);

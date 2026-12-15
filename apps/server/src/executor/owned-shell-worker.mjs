@@ -1,7 +1,6 @@
 import {createInterface} from 'node:readline';
 import {writeSync} from 'node:fs';
-import {createLocalPowerShellOperations} from '@earendil-works/pi-coding-agent';
-import {localBashOperations} from './bash.js';
+import {createLocalBashOperations,createLocalPowerShellOperations} from '@earendil-works/pi-coding-agent';
 
 // The host owns the process tree; Pi owns command transport, timeout, status and
 // output bytes. Requests over the inherited host pipe have independent IDs and
@@ -20,7 +19,7 @@ input.on('line',async line=>{
   id=request.id;
   if(typeof id!=='string'||active.has(id)||!['bash','powershell'].includes(request.shell)||typeof request.command!=='string'||typeof request.cwd!=='string')throw Error('Invalid shell request');
   active.add(id);
-  const operations=request.shell==='powershell'?createLocalPowerShellOperations():localBashOperations({shellPath:request.shellPath});
+  const operations=request.shell==='powershell'?createLocalPowerShellOperations():createLocalBashOperations({shellPath:request.shellPath});
   const result=await operations.exec(request.command,request.cwd,{env:request.env,timeout:request.timeout,onData:bytes=>{
    send({id,type:'data',data:bytes.toString('base64')});
   }});

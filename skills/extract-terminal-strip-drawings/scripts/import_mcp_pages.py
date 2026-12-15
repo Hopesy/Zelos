@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image
 from prepare_pages import write_prepared_pages, sha256_file
 from prepare_visual_assets import prepare_visual_assets
-from terminal_common import absolute_path, ContractError, load_json, write_json, require_mapping, require_sequence
+from terminal_common import absolute_path, ContractError, load_json, publish_prepared_directory, write_json, require_mapping, require_sequence
 
 
 def successful_job(path, format, source_hash, operations):
@@ -101,7 +101,7 @@ def import_pages(plan_path, output_dir):
     staging = Path(tempfile.mkdtemp(prefix='.mcp-prepared-', dir=output_dir.parent))
     try:
         index = write_pages(plan, verified, staging)
-        staging.rename(output_dir)
+        publish_prepared_directory(staging, output_dir)
         return output_dir / index.name
     finally:
         if staging.exists() and staging.parent == output_dir.parent and staging.name.startswith('.mcp-prepared-'):

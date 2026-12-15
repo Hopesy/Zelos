@@ -10,7 +10,7 @@ import { SendMessageRequest, GetTaskRequest, ListTasksRequest, CancelTaskRequest
 
 test('A2A official client: durable task adapter, isolation, delivery and authorization', {timeout:120000}, async t=>{
   const root=await mkdtemp(join(tmpdir(),'zelos-a2a-'));
-  Object.assign(process.env,{DATA_DIR:root,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_CONCURRENCY:'2'});
+  Object.assign(process.env,{A2A_INTERNAL_URL:'http://zelos:3100',DATA_DIR:root,DATABASE_URL:'',NODE_ENV:'test',ALLOW_REGISTRATION:'true',AGENT_MODEL:'fixture',AGENT_API_KEY:'fixture',AGENT_CONCURRENCY:'2'});
   const {createApp}=await import('../dist/app.js');
   const {AgentService}=await import('../dist/agent.js');
   const {Database}=await import('../dist/database.js');
@@ -73,6 +73,17 @@ test('A2A official client: durable task adapter, isolation, delivery and authori
       assert.equal(original.metadata.validation.passed,true);assert.ok(original.artifacts.some(a=>a.artifactId==='structured-result'));
       const run=started.find(t=>t.id===a.id);assert.equal(run.source,'a2a');assert.equal(run.workspace_id,null);assert.equal(run.permission_mode,'full');assert.deepEqual(run.scene_context.requiredSkills,['extract-terminal-strip-drawings']);
       assert.equal(started.filter(t=>t.id===a.id).length,1);
+      const server=app.getHttpAdapter().getInstance();
+      const inject=(host,url,body)=>server.inject({url,method:body?'POST':'GET',
+        headers:{host,authorization:'Bearer '+token,'A2A-Version':'1.0'},payload:body});
+      const card=await inject('zelos:3100','/.well-known/agent-card.json');
+      assert.equal(card.json().supportedInterfaces[0].url,'http://zelos:3100/api/a2a');
+      const rpc={jsonrpc:'2.0',id:1,method:'GetTask',params:{id:a.id,historyLength:0}};
+      const [internal,external,unknown]=await Promise.all(['zelos:3100',new URL(base).host,'unconfigured.local'].map(host=>inject(host,'/api/a2a',rpc)));
+      for(const [response,origin] of [[internal,'http://zelos:3100'],[external,base],[unknown,base]]){
+        const file=response.json().result.artifacts.find(item=>item.artifactId===original.metadata.validation.fileId);
+        assert.equal(file.parts[0].url,origin+'/api/a2a/files/'+file.artifactId);
+      }
       const mismatch=structuredClone(r);mismatch.message.parts[0].content.value='different';await assert.rejects(()=>send(mismatch),/messageId/);
       await assert.rejects(()=>get(a.id,outsider));
       assert.equal((await http('POST',`/api/tasks/${a.id}/messages`,{prompt:'mutate'},{cookie:user.cookie})).status,409);
@@ -135,11 +146,27 @@ test('A2A official client: durable task adapter, isolation, delivery and authori
       await Promise.all([send(r),send(r)]);assert.equal((await finish(a.id)).status.state,TaskState.TASK_STATE_COMPLETED);
       assert.equal(Number((await db.one("SELECT count(*) AS n FROM events WHERE task_id=$1 AND type='question_answer'",[a.id])).n),1);
     });
+    await t.test('a temporary result read failure leaves the delivery available for validation on retry',async()=>{
+      const task=await send(request('HOLD SCHEMA_OK',{resultSchema:{type:'object'}}));
+      await until(()=>held.has(task.id),Boolean);
+      held.get(task.id)();
+      await until(()=>db.one('SELECT status FROM tasks WHERE id=$1',[task.id]),row=>row.status==='completed');
+      const read=files.bytes;
+      files.bytes=async()=>{throw Object.assign(Error('temporary file busy'),{code:'EBUSY'});};
+      try{await assert.rejects(get(task.id));}finally{files.bytes=read;}
+      assert.equal((await db.one('SELECT final_snapshot FROM a2a_tasks WHERE task_id=$1',[task.id])).final_snapshot,null);
+      assert.equal((await get(task.id)).status.state,TaskState.TASK_STATE_COMPLETED);
+    });
     await t.test('restart preserves tasks, idempotency and credential revocation',async()=>{
       const pending=await send(request('HOLD restart'));await until(()=>held.has(pending.id),Boolean);
       await app.close();await startApp();client=await clientFor(token);
       const interrupted=await get(pending.id);assert.equal(interrupted.status.state,TaskState.TASK_STATE_FAILED);assert.equal(interrupted.metadata.interrupted,true);
-      assert.deepEqual(await get(original.id),original);
+      const current=await get(original.id),expected=structuredClone(original);
+      const file=expected.artifacts.find(a=>a.artifactId===original.metadata.validation.fileId);
+      file.parts[0].content.value=base+'/api/a2a/files/'+file.artifactId;
+      assert.deepEqual(current,expected);
+      const downloaded=await auth(token)(file.parts[0].content.value);
+      assert.deepEqual(await downloaded.json(),{count:2});
       const revoke=await http('DELETE','/api/a2a/credentials/'+credential.data.id,undefined,{cookie:user.cookie});assert.equal(revoke.status,200);
       assert.equal((await auth(token)(base+'/api/a2a',{method:'POST',headers:{'content-type':'application/json','A2A-Version':'1.0'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'GetTask',params:{id:original.id}})})).status,401);
     });

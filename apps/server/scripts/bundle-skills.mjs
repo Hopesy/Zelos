@@ -7,7 +7,7 @@ const output = new URL('../dist/builtin-skills/', import.meta.url);
 await mkdir(output, { recursive: true });
 // TypeScript preserves outputs of deleted sources. Retire these known legacy
 // resources on incremental builds as well as clean release builds.
-for (const path of ['cad-mcp.mjs','cad-mcp.mjs.map','terminal-verifier.js','terminal-verifier.js.map','builtin-skills/terminal-strip.json'])
+for (const path of ['cad-mcp.mjs','cad-mcp.mjs.map','terminal-verifier.js','terminal-verifier.js.map','executor/bash.js','executor/bash.js.map','builtin-skills/terminal-strip.json'])
   await rm(new URL(`../dist/${path}`,import.meta.url),{force:true});
 await cp(new URL('../../../packages/scene-library/',import.meta.url),new URL('../dist/scenario-packages/scene-library/',import.meta.url),{recursive:true});
 for (const name of builtinSkillNames) {

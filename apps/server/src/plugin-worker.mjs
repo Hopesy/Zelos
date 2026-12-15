@@ -246,7 +246,13 @@ async function perform(message){
   return {result,resultLineage:lineage(result),mutation,mutationLineage:lineage(mutation),...(message.name==='resources_discover'&&result?{resources:await discoveredResources(extension,result)}:{})};}
  if(message.type==='prepare'){const definition=extension.tools.get(message.name)?.definition;if(!definition)throw Error('插件工具已移除');
   if(message.hook==='arguments')return definition.prepareArguments?definition.prepareArguments(message.args):message.args;
-  const loadout=message.loadout;return definition.prepareLoadout?.({...loadout,getExposure:name=>loadout.exposures[name]||'direct',getNamespace:name=>loadout.namespaces[name]});}
+  const loadout=message.loadout;
+  const guidelines=new Map(loadout.registered.map(tool=>[tool.name,tool.promptGuidelines]));
+  return definition.prepareLoadout?.({...loadout,
+   getExposure:name=>loadout.exposures[name]||'direct',
+   getNamespace:name=>loadout.namespaces[name],
+   getPromptGuidelines:name=>guidelines.get(name)??[],
+  });}
  if(message.type==='command'){const command=extension.commands.get(message.name);if(!command)throw Error('插件命令不存在：'+message.name+'；现有：'+[...extension.commands.keys()].join(','));return command.handler(message.args,ctx);}
  if(message.type==='complete')return extension.commands.get(message.name)?.getArgumentCompletions?.(message.prefix)||null;
  if(message.type==='tool'){const tool=extension.tools.get(message.name)?.definition;if(!tool)throw Error('插件工具已移除');return tool.execute(message.toolCallId,message.args,ctx.signal,value=>defer('update',[value]),ctx);}

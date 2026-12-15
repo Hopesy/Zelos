@@ -44,7 +44,15 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
   const detail=async task=>(await api('GET',`/tasks/${task.id}/context`,undefined,owner.cookie)).data;
   const request=async(task,more={})=>({idempotencyKey:randomUUID(),version:(await detail(task)).version,instructions:'保留目标、未完成工作和验证依据',...more});
   const start=(task,body,cookie=owner.cookie)=>api('POST',`/tasks/${task.id}/context/compact`,body,cookie);
-  const wait=async task=>{for(let n=0;n<1200;n++){const row=await db.one('SELECT agent_state FROM tasks WHERE id=$1',[task.id]);const op=row.agent_state.contextOperation;if(op&&!['running','cancelling','prepared'].includes(op.status)&&!context.active.has(task.id))return op;await delay(20);}throw Error('compaction did not settle');};
+  const wait=async (task,until=()=>false)=>{
+    for(let n=0;n<1200;n++){
+      const row=await db.one('SELECT agent_state FROM tasks WHERE id=$1',[task.id]);
+      const op=row.agent_state.contextOperation;
+      if(op&&(until(op)||(!['running','cancelling','prepared'].includes(op.status)&&!context.active.has(task.id))))return op;
+      await delay(20);
+    }
+    throw Error('compaction did not settle');
+  };
   try{
     await t.test('a same-ID provider change after model resolution is rejected before any summary request',async()=>{
       const task=await seeded(),req=await request(task),before=requests.length,models=context.models,original=models.require;
@@ -93,8 +101,10 @@ test('manual compaction uses actual Pi while preserving task authority, cancella
     await t.test('cancelling summary retry backoff preserves the original transcript and prevents a late request', async () => {
       const task = await seeded(), before = await readFile(task.path), req = await request(task), count = requests.length; failSummaries = 1;
       assert.equal((await start(task, req)).status, 201);
-      for (let n = 0; n < 200; n++) { if ((await detail(task)).operation?.recovery?.status === 'waiting') break; await delay(10); }
-      assert.equal((await detail(task)).operation?.recovery?.status, 'waiting');
+      // Observe the persisted transition once. Rebuilding the full context twice
+      // can consume the retry window before the cancellation request is sent.
+      const retry = await wait(task,op=>op.recovery?.status==='waiting');
+      assert.equal(retry.recovery?.status, 'waiting');
       assert.equal((await api('POST', `/tasks/${task.id}/context/cancel`, {id:req.idempotencyKey}, owner.cookie)).status, 201);
       const operation = await wait(task); assert.equal(operation.status, 'cancelled'); assert.equal(operation.recovery.status, 'cancelled');
       assert.deepEqual(await readFile(task.path), before); await delay(1200); assert.equal(requests.length, count + 1);

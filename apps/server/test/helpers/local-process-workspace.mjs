@@ -4,7 +4,7 @@ import {isAbsolute,relative,resolve} from 'node:path';
 import {WorkspacesService} from '../../dist/workspaces.js';
 import {ExtensionTools,cloudRuntimeTools} from '../../dist/extension-tools.js';
 import {taskWorkspaceRoot} from '../../dist/workspace-catalog.js';
-import {localBashOperations} from '../../dist/executor/bash.js';
+import {createLocalBashOperations} from '@earendil-works/pi-coding-agent';
 
 /** Explicit local-process fixture for container-free acceptance. The production
  * Pi Bash tool, command logs and receipts run unchanged; only its workspace
@@ -26,7 +26,7 @@ export function installLocalProcessWorkspace(app,{dataDir,env=process.env,onExec
     const command=config.code;
     onExecution({taskId:task.id,cwd,command});
     try{
-      const result=await localBashOperations({shellPath:config.shellPath}).exec(command,cwd,{
+      const result=await createLocalBashOperations({shellPath:config.shellPath}).exec(command,cwd,{
         signal:AbortSignal.any([controller.signal,...(signal?[signal]:[])]),timeout:config.timeoutSeconds,env,
         onData:bytes=>{stream=stream.then(()=>onOutput?.({channel:'stdout',data:Buffer.from(bytes).toString('base64')}));void stream.catch(()=>{});},
       });
