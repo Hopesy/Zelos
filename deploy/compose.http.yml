@@ -2,6 +2,7 @@
 # Keep the cloud project and volume names when switching entry points.
 services:
   app:
+    container_name: ${COMPOSE_PROJECT_NAME}-app
     extends:
       file: ./deploy/compose.service.yml
       service: app
@@ -12,6 +13,7 @@ services:
       A2A_PUBLIC_URL: ${A2A_PUBLIC_URL:-${ZELOS_PUBLIC_URL:-http://${ZELOS_BIND_ADDRESS:-127.0.0.1}:${ZELOS_PORT:-3100}}}
       TRUST_PROXY: ""
   db:
+    container_name: ${COMPOSE_PROJECT_NAME}-db
     extends:
       file: ./deploy/compose.service.yml
       service: db
@@ -20,4 +22,8 @@ networks:
     name: ${ZELOS_SERVICE_NETWORK:-${COMPOSE_PROJECT_NAME:-zelos}_services}
 volumes:
   cloud-data:
+    name: ${ZELOS_VOLUME_PREFIX:-${COMPOSE_PROJECT_NAME}}_cloud-data
+    external: ${ZELOS_EXTERNAL_VOLUMES:-false}
   cloud-postgres:
+    name: ${ZELOS_VOLUME_PREFIX:-${COMPOSE_PROJECT_NAME}}_cloud-postgres
+    external: ${ZELOS_EXTERNAL_VOLUMES:-false}

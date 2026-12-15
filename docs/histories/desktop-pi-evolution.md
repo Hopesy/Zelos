@@ -1,5 +1,26 @@
 # 桌面、Pi 与插件演进记录
 
+<a id="office-http-live"></a>
+## 2026-12-15 XD-OFFICE 升级与 XDTerminal 独立 HTTP 连接
+
+用户在镜像发布后要求更新服务，去掉两端证书依赖，两个项目独立部署，仅在调用方设置服务地址。GitHub 主干提交 `432fea5` 后，首轮镜像验证发现插件重载测试引用开发目录。改为读取镜像内的 `dist/pi/contracts.mjs`，提交 `4d742fc3f7f9376ece210bf930ff371c20d06f3b`。[发布任务](https://github.com/Hopesy/Zelos/actions/runs/49496222755)双角色校验和五组 17 项 PostgreSQL / Agent 验收通过。GHCR 的 `main` 和 `sha-4d742fc3f7f9376ece210bf930ff371c20d06f3b` 指向同一制品。
+
+```text
+ghcr.io/hopesy/zelos-app@sha256:9bced71c45b879f094304299b4e5bd31edd6cab46b30d381772b05b26fe9408c
+```
+
+- 在两个本机隔离项目中使用新镜像分别验证 HTTP、HTTPS、登录 Cookie 和容器内 A2A 上传、下载及授权。正式服务器直接拉取期间，使用相同 GHCR 描述和哈希逐层验证的离线副本完成载入。随后正式机直接拉取也确认相同摘要。应用和工具执行均固定到该摘要，Pi 1.10.0。
+- 两端空闲时备份服务配置、PostgreSQL、应用卷及 XDTerminal 原配置与专用 CA。原数据库容器保持在线。Zelos 的 `app` 和 `db` 继续使用原卷，应用在局域网 IPv4 的 3100 端口提供 HTTP。旧 edge 已移除，3443 端口关闭。XDTerminal 沿用原镜像、数据与工作卷，连接设置版本 1 → 2。移除附加 CA 后重建客户端服务，保留服务身份、专用凭据、并发 4、PaddleOCR 及账号默认模型和档位。
+- 两个项目没有共享网络。管理脚本验收、服务端 5/5（含隔离执行）、局域网 4/4 通过。三个服务账号、模型配置、有效凭据数量均为 3。XDTerminal 从持久设置重新连接，ListTasks 读回 14 条历史任务（12 完成、2 失败），12 个文件地址均为新 HTTP 入口，抽取一份下载返回 200。环境与证据见 [操作说明](../design/service-deployment-runbook.md#windows-局域网在线更新)及 `.Zelos-temp/http-release/` 的 `publish2.log`、`snapshot/entries-image.json`、`live.log`、`after-live.log`、`lan-service.json`。
+- [独立业务 CI](https://github.com/Hopesy/Zelos/actions/runs/49496208549)的 Web、桌面和服务端 2/4、3/4 通过。1/4、4/4 存在 Codemode 图片归档、grep 摘要、插件 Markdown 展示和大消息大小断言失败。该批问题与镜像发布验收分开记录。
+
+<a id="office-server-names"></a>
+## 2026-12-15 XD-OFFICE 服务分组统一
+
+用户确认在 Docker Desktop 将两个主程序改为 `xdterminal-server`（app）和 `zelos-server`（app、db、edge），保留独立 OCR。首次预检发现另一操作更新了 XDTerminal 的运行配置，重新备份后保留 `XDTERMINAL_MEM_LIMIT=0`。确认两端无在途任务，再按新项目名重建。XDTerminal 同步更新当前安装记录及回退项目名，Zelos 的 Windows 部署显式使用原卷。旧分组下已停止的四个容器和空网络已清理，镜像、挂载、原数据卷与证书保持。两个项目各自的备份目录名为 `rename-server-20261215-1609`。
+
+实际服务保留 HTTPS 与原镜像。四个容器均健康，14 条任务、3 个服务账号、3 个模型配置和 3 个有效凭据数量相同。XDTerminal 管理脚本 Verify、读取已保存凭据后的 ListTasks 和模型检查通过；Zelos 内部检查 6/6，局域网复验 4/4。证据在 `.Zelos-temp/xd-office-20261215/` 的 `name-live.log`、`after-rename.log`、`after-rename-lan.json`、`server-names.json`。本地 HTTP 与 HTTPS 模板分别通过新建项目和复用历史卷两种配置解析。
+
 <a id="http-entry-20261215"></a>
 ## 2026-12-15 内部 HTTP 服务与独立镜像发布准备
 

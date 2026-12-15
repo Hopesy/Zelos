@@ -9,7 +9,7 @@ XDTerminal、XDTrace、XDTag 分别使用专用账号和 Token 访问同一 Zelo
 从仓库或发布包根目录运行。新服务默认使用 `deploy/compose.http.yml`，只启动 app 和 db。按 `cloud.env.example` 准备独立环境文件，设置同一发布版本的应用与执行镜像摘要、数据库镜像、密码、加密密钥、执行运行时和 Docker socket。Windows 在线安装由脚本写入应用和执行镜像摘要。
 
 ```sh
-docker compose --project-directory . --env-file /secure/zelos/service.env -p zelos-office -f deploy/compose.http.yml up -d --wait
+docker compose --project-directory . --env-file /secure/zelos/service.env -p zelos-server -f deploy/compose.http.yml up -d --wait
 ```
 
 - 默认 Web 入口为 `http://127.0.0.1:3100`。在可信局域网显式设置 `ZELOS_BIND_ADDRESS` 为本机内网 IPv4，并按需指定 `ZELOS_PORT`。使用独立域名或通配监听时将 `ZELOS_PUBLIC_URL` 设为浏览器可访问的完整根地址。生产登录仅对已配置的 HTTP Web 入口放行非 Secure Cookie。
@@ -17,7 +17,9 @@ docker compose --project-directory . --env-file /secure/zelos/service.env -p zel
 - 外部 HTTPS 按下文单独使用 `compose.cloud.yml`。内外入口共享 `compose.service.yml` 的服务、卷及版本配置。选择 HTTPS 时仍保留容器内部 HTTP。切换入口前备份数据并停止旧入口，沿用项目名与密钥。
 - `A2A_INTERNAL_URL` 默认 `http://zelos:3100`。匹配该入口的请求使用内部地址生成 Agent Card、文件及项目成果链接。其他请求回到 `A2A_PUBLIC_URL`，默认沿用外部 Web 地址。访问端始终用同一入口上传与提交。HTTP 明文传输令牌与内容，仅限受信任的服务网络。公网使用 HTTPS。
 
-业务方在自己的 Compose 文件里为实际调用服务追加网络，保留原有业务网络。以项目名 `zelos-office` 为例：
+**完全独立部署**时，只在业务系统中填写 Zelos 的局域网根地址，如 `http://<内网 IP>:3100`，继续使用已有的专用服务凭据。确认 Agent Card 和下载链接返回相同的局域网地址。该方式适用于各自维护生命周期的 Compose 项目，包括当前 XD-OFFICE 的 XDTerminal 和 Zelos。
+
+**可选的共享网络模式**下，业务方在自己的 Compose 文件里为实际调用服务追加网络，保留原有业务网络。以项目名 `zelos-server` 为例：
 
 ```yaml
 services:
@@ -26,7 +28,7 @@ services:
 networks:
   zelos:
     external: true
-    name: zelos-office_services
+    name: zelos-server_services
 ```
 
 从调用容器读取 `http://zelos:3100/.well-known/agent-card.json`，确认 JSONRPC 地址为 `http://zelos:3100/api/a2a`，然后用专用账号的 Token 调用。跨主机网络使用实际可达的对外入口。

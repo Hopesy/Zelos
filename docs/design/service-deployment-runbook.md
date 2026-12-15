@@ -8,9 +8,11 @@
 
 2026-12-15 用户确认内部 HTTP、可选 HTTPS。部署和业务容器配置见 [HTTP 与可选 HTTPS](../../deploy/README.md#内部服务-http-与可选-https)。新装 Windows 服务默认选择 `ZELOS_ENTRYPOINT=http`。既有设置了 `ZELOS_TLS_HOST` 的部署保留 HTTPS，显式选择 `https` 可启用 Caddy。当前集中入口由 `compose.service.yml`、`compose.http.yml`、`compose.cloud.yml`、`compose.windows-lan.yml`、`offline/Caddyfile` 和 `windows-lan.ps1` 共同提供。同步这些部署文件与 `scripts/check-deployed-service.mjs` 后再更新应用。保留原有私有配置、账号与数据卷。纯 HTTP 模式仅启动应用和数据库，执行内部服务与运行环境检查。HTTPS 模式追加证书与代理检查。
 
-同机应用容器连接 `zelos-office_services`，仅业务服务接入该网络。内部 A2A 用 `http://zelos:3100`，管理界面可沿用既有 HTTPS 地址。切换时先更新服务并验证内部发现和下载，再逐一切换调用方。既有 HTTPS 服务切到纯 HTTP 时应先停止旧 edge 容器。保留证书卷以支持回退。
+可选的共享网络模式下，同机应用容器连接 `zelos-server_services`，仅业务服务接入该网络。内部 A2A 用 `http://zelos:3100`，管理界面可沿用既有 HTTPS 地址。切换时先更新服务并验证内部发现和下载，再逐一切换调用方。既有 HTTPS 服务切到纯 HTTP 时应先停止旧 edge 容器。保留证书卷以支持回退。
 
 ### Windows 局域网在线更新
+
+XD-OFFICE 的 Compose 分组为 `zelos-server`（`app`、`db`）和 `xdterminal-server`（`app`）。子容器名固定为项目名加服务名。现有 Zelos 的 `.env` 保留 `ZELOS_VOLUME_PREFIX=zelos-office` 和 `ZELOS_EXTERNAL_VOLUMES=true`，指向原应用与数据库卷。旧证书及 Caddy 配置卷保留供回退。更新或切换协议前用 `compose config` 核对卷名。XDTerminal 沿用安装记录和 images.env 中的数据与工作卷。全新实例默认由 Compose 以当前项目名创建卷。
 
 2026-12-15 用户指定 XD-OFFICE 经局域网 SSH 管理，服务器从 GHCR 拉取由公开 GitHub main 指定提交构建的成品镜像。首次版本与验证证据见[部署记录](../histories/desktop-pi-evolution.md#office-ghcr-20261215)。本地工作区的未提交改动独立保留。
 
@@ -30,7 +32,9 @@ Set-Location "$HOME\.zelos-services\office"
 
 首次安装使用受限目录中的 `.env`，沿用 [cloud.env.example](../../deploy/cloud.env.example) 的数据库密码、加密密钥、镜像摘要和容量设置，另设固定的 `COMPOSE_PROJECT_NAME`、`ZELOS_TLS_HOST`（局域网 IPv4）、`ZELOS_HTTPS_PORT` 和 `ZELOS_DOMAIN`（IP:端口）。Docker Desktop 使用 `/var/run/docker.sock` 和 `runc`，仅供受信任的内部账号执行。以 `install -Revision <40位提交SHA>` 初始化，先启动数据库并通过服务 CLI 写入三个独立账号，再开放 HTTPS。首次凭据在服务器私有目录 `credentials/`，仅分发对应项目的凭据。客户端校验证书时使用 `certs/zelos-root.crt`，可用 `pnpm run service:check --url https://目标地址:端口 --ca 证书路径 --json` 验证。
 
-**XDTerminal 调用端**通过 IP 访问时，Node 的 HTTPS 客户端可能省略 TLS 服务器名称。Caddy 的 `default_sni` 沿用 `ZELOS_TLS_HOST` 选择正确证书。XDTerminal 挂载经指纹核对的公开根证书，以 `NODE_EXTRA_CA_CERTS` 传给主程序，并在图纸识别设置保存服务 Origin 与专用 A2A Token。XD-OFFICE 上的 `xdterminal-service` 模型连接使用 Windows 主机已有 HTTP 代理，排查上游超时时一并检查该代理的可用性。模型与思考档位留空即沿用服务账号默认值。详见 [XDTerminal 验收](../../../XDTerminal/docs/histories/validation/2026-12-15-office-1.0.36.md#zelos-office)。
+**XDTerminal 调用端**采用独立部署。2026-12-15 用户确认只通过 XDTerminal 的服务地址接入 Zelos。当前使用真实局域网地址 `http://<XD-OFFICE 内网 IPv4>:3100`，两个项目各自维护网络和生命周期。Zelos 环境设为 `ZELOS_ENTRYPOINT=http`，`ZELOS_BIND_ADDRESS` 使用内网 IPv4，`ZELOS_PUBLIC_URL` 和 `A2A_PUBLIC_URL` 均为该 HTTP 根地址。旧 edge 已移除，XDTerminal 已移除 Zelos 根证书与附加信任配置。更换地址时复用同一服务账号的授权，确认服务身份、任务查询、模型配置和成果回读。HTTP 凭据与数据明文传输，保持可信内网范围。XD-OFFICE 上的 `xdterminal-service` 模型连接使用 Windows 主机已有 HTTP 代理，排查上游超时时一并检查该代理的可用性。模型与思考档位留空即沿用服务账号默认值。详见 [XDTerminal 验收](../../../XDTerminal/docs/histories/validation/2026-12-15-office-1.0.36.md#zelos-office)。
+
+**回退**。本次更新的切换前备份位于专用服务目录 `backups/pi-http-4d742fc/`。恢复此前 HTTPS 拓扑时，先确认无在途任务和新数据，备份现状，再同步恢复旧部署文件、环境和镜像摘要，沿用原卷并恢复 edge。XDTerminal 恢复专用 CA、环境和先前的服务地址，核对账号身份并复测。常规镜像回退只变更应用和执行镜像。数据库和数据归档仅用于确需数据恢复的场景，先核对 `hashes.json` 和备份后的新增数据。详见[现场记录](../histories/desktop-pi-evolution.md#office-http-live)。
 
 ### 当前本机部署
 

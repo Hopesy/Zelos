@@ -2,7 +2,11 @@
 
 ## 接续摘要
 
-- **2026-12-15 Zelos HTTP 服务与 Pi 镜像发布**。用户要求提交、推送并发布新镜像，发布前调整内部通信。服务网络采用 `http://zelos:3100`，新装默认 HTTP，支持管理端 HTTPS。保留既有部署模式与应用、数据库卷。详见[配置](../../design/service-deployment-runbook.md#内部-http-服务入口)和[本轮验收](../../histories/desktop-pi-evolution.md#http-entry-20261215)。下一步按发布摘要在目标环境安排更新及业务方切换。
+- **2026-12-15 XD-OFFICE 升级及 HTTP 切换已完成**。用户指定两个系统各自部署，XDTerminal 仅设置 Zelos 服务地址。运行镜像来自 `4d742fc`，Pi 1.10.0，访问地址为服务器内网 IPv4 的 HTTP 3100。已停止并移除旧 HTTPS 入口，保留原数据卷和服务账号。两端健康、14 条任务与 12 个文件链接、运行时及跨局域网复验通过。接续见 [部署操作](../../design/service-deployment-runbook.md#windows-局域网在线更新)和[验收记录](../../histories/desktop-pi-evolution.md#office-http-live)。另跟进独立全仓 CI 的模型图片归档、工具摘要、插件展示和大消息回归。
+
+- **2026-12-15 XD-OFFICE 服务分组已统一**。用户指定 `xdterminal-server` 和 `zelos-server`，子容器使用 app、db、edge。正式主机已重建并复核四个容器、原卷、证书、模型与 A2A。后续更新沿用新项目名及原数据卷指向，详见[配置](../../design/service-deployment-runbook.md#windows-局域网在线更新)和[验收记录](../../histories/desktop-pi-evolution.md#office-server-names)。
+
+- **2026-12-15 Zelos HTTP 服务与 Pi 镜像发布**。用户要求提交、推送并发布新镜像，发布前调整内部通信。服务网络采用 `http://zelos:3100`，新装默认 HTTP，支持管理端 HTTPS。保留既有部署模式与应用、数据库卷。详见[配置](../../design/service-deployment-runbook.md#内部-http-服务入口)和[本轮验收](../../histories/desktop-pi-evolution.md#http-entry-20261215)。XD-OFFICE 现场结果见本页最新摘要。
 
 - **2026-12-15 XD-OFFICE 的 XDTerminal 已切换到 Zelos 试用**。用户指定配置同机正式容器。XDTerminal 1.0.36 的新图纸任务从本机 Codex 切换到云端 Zelos，沿用并行 4、现场 PaddleOCR 和服务账号默认模型。Caddy 默认 SNI、客户端信任链与专用账号的上游代理已验证。重建后读取实际保存的连接，X17 简图 3/3 正确。合成 PDF 的 10 个 A2A 节点及 Excel 导出完成，端子号 6/6、两侧线号 10/12；第 6 行列选择和复核漏报留待业务侧跟踪。见[操作入口](../../design/service-deployment-runbook.md#windows-局域网在线更新)、[验收记录](../../histories/desktop-pi-evolution.md#office-xdt-trial)。
 
