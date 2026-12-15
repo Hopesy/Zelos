@@ -1,5 +1,6 @@
 name: Business checks
 on:
+  workflow_dispatch:
   pull_request:
     paths: ['.gitattributes', '.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
   push:

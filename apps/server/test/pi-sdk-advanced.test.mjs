@@ -39,9 +39,11 @@ test('native Codemode model APIs have inline approval, per-model usage, owned im
   const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part;const body=JSON.parse(raw);
     if(body.model==='fixture-image'){
+      assert.equal(req.method,'POST');assert.equal(req.url,'/v1/images');
+      assert.equal(body.prompt,'draw');assert.equal(body.response_format,'b64_json');
       assert.equal(req.headers.authorization,'Bearer account-model-key');effects.push('image');
       if(slow)await delay(400);
-      res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({id:'image-result',choices:[{message:{content:'image done',images:[{image_url:{url:'data:image/png;base64,'+png}}]}}],usage:{prompt_tokens:100,completion_tokens:20}}));return;
+      res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({id:'image-result',data:[{b64_json:png,media_type:'image/png'}],usage:{prompt_tokens:100,completion_tokens:20}}));return;
     }
     requests.push(body);const n=body.messages.flatMap(m=>m.tool_calls||[]).length;
     const delta=n===0?{role:'assistant',tool_calls:[{index:0,id:'script',type:'function',function:{name:'codemode',arguments:JSON.stringify({code:source})}}]}:n===1?{role:'assistant',tool_calls:[{index:0,id:'finish',type:'function',function:{name:'finish_task',arguments:JSON.stringify({outcome:denied?'blocked':'completed',summary:'模型接口核验',checks:[{label:'核对执行',passed:!denied,evidence:'fixture response'}]})}}]}:{role:'assistant',content:'完成'};

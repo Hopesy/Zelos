@@ -151,6 +151,13 @@ Codemode 保留 SDK 的 `prepareLoadout`、`api()` 和待注册命名空间处�
 
 隔离插件的 `prepareLoadout` 从 Pi 公开的 `getAllTools()` 快照获取工具说明。worker 在进程内重建 `getPromptGuidelines(name)`，查询缺少说明的工具时按 SDK 约定返回空数组。版本核对与回归见[本次升级记录](../histories/desktop-pi-evolution.md#pi-upgrade-20261215)。
 
+### 1.10 行为回归与发布
+
+- OpenRouter Images 走 Pi 的 `POST /images`，夹具返回 `data[].b64_json` 和 `media_type`，核对费用、实际归档字节与授权下载。grep 仅在发现额外匹配时显示截断提示。
+- 隔离 worker 按 Pi 注册对象中的 `messageTypes` 选择 Markdown 转换器，保留原生流式状态和显示宽度，继续跳过已隐藏内容。
+- 同步模型查询通过会话内的模型目录快照提供。支持分块的 worker 接收脱敏后的目录，按内容摘要判断变化，在会话首次同步和目录改变时传输。分块与历史条目共用有序通道，最后一块到达后才启用新目录。插件按调用解析独立对象。会话结束或重载时释放缓存。旧桌面 worker 保留原有快照协议。
+- 上述四个文件纳入 `test:pi`。新镜像发布脚本按实际检出的提交核对 Business checks，详见[发布操作](service-deployment-runbook.md#windows-局域网在线更新)。
+
 ### Pi 1.4 升级
 
 服务、执行环境、根 overrides 和锁文件已统一到 1.4.0。修复冷恢复工具停用状态、split-turn 分段摘要指令、新 telemetry 字段的进程传输，以及 SDK 摘要 OAuth 认证重入；具体复现和验证见 [本轮复审](../histories/desktop-pi-evolution.md#pi)。内部适配清单保持 19 项模块和四组成员，新增工具恢复使用公开 API。

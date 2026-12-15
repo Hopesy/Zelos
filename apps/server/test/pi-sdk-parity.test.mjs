@@ -52,6 +52,10 @@ try {
     pi.registerCommand('audit-fail', {handler:async()=>{throw Error('ordinary plugin error');}});
     pi.registerCommand('audit-ok', {handler:async()=>({ok:true})});
     pi.registerCommand('audit-commands',{handler:async()=>pi.getCommands()});
+    pi.registerCommand('audit-models',{handler:async(_,ctx)=>({
+      available:ctx.modelRegistry.getAvailable().some(m=>m.provider==='zelos'&&m.id==='audit-B'),
+      added:!!ctx.modelRegistry.find('catalog-update','extra')
+    })});
     pi.registerCommand('audit-shutdown',{handler:async(_args,ctx)=>ctx.shutdown()});
     pi.registerCommand('audit-background', {handler:async(_args,ctx)=>{
       delayed=new Promise(resolve=>setTimeout(()=>{try{ctx.ui.notify('background fixture');resolve({notified:true});}
@@ -90,8 +94,13 @@ try {
   worker = PluginProcess.local(base);
   const catalog = await worker.request({type:'load',cwd:base,packages:[{directory}]});
   assert.equal(catalog.errors.length,0);
-  let activeSession, largestMessageBytes=0,historyMessages=0;
-  const request = (message,...args) => {if(message.type==='history')historyMessages++;largestMessageBytes=Math.max(largestMessageBytes,Buffer.byteLength(JSON.stringify(message))); return worker.request(message,...args);};
+  let activeSession, largestMessageBytes=0,historyMessages=0,largestSyncBytes=0;
+  const request = (message,...args) => {
+    const bytes=Buffer.byteLength(JSON.stringify(message));
+    if(message.type==='history'){historyMessages++;largestSyncBytes=Math.max(largestSyncBytes,bytes);}
+    else largestMessageBytes=Math.max(largestMessageBytes,bytes);
+    return worker.request(message,...args);
+  };
   const extensions = pluginExtensions(catalog, request, {session:()=>activeSession,signal:new AbortController().signal,
     wrap:value=>value,sanitize:value=>JSON.parse(JSON.stringify(value)),refresh:()=>{}});
   const portableLoader=loader(extensions);portableLoader.getPrompts=()=>({prompts:[{name:'audit-template',description:'Template',content:'Test',filePath:join(base,'audit-template.md'),source:'user'}],diagnostics:[]});portableLoader.getSkills=()=>({skills:[{name:'audit-skill',description:'Skill',filePath:join(base,'SKILL.md'),baseDir:base,source:'user',disableModelInvocation:false}],diagnostics:[]});
@@ -150,10 +159,17 @@ try {
   largestMessageBytes=0;
   const historyError=await captureError(()=>command(large,'audit-ok'));
   assert.equal(historyError,undefined);assert.ok(largestMessageBytes<1024*1024);
-  const transferred=historyMessages;await command(large,'audit-ok');assert.equal(historyMessages,transferred,'unchanged history must not be resent for a fresh SDK context');
+  const transferred=historyMessages;
+  assert.deepEqual(await command(large,'audit-models'),{available:true,added:false});
+  assert.equal(historyMessages,transferred,'unchanged history and catalog should not be resent');
+  modelRuntime.registerProvider('catalog-update',{baseUrl:config.baseUrl,api:'openai-completions',models:[{id:'extra',name:'Extra'}]});
+  assert.deepEqual(await command(large,'audit-models'),{available:true,added:true});
+  modelRuntime.unregisterProvider('catalog-update');
+  assert.deepEqual(await command(large,'audit-models'),{available:true,added:false});
+  assert.ok(largestSyncBytes<1024*1024,'including the first transfer and catalog refreshes');
   observations.push({check:'compacted-history-rpc-size',historyTextMiB:11,
     compactedContextBytes:Buffer.byteLength(JSON.stringify(history.buildSessionContext())),
-    snapshotBytes:largestMessageBytes,transportLimitBytes:32*1024*1024,error:historyError});
+    snapshotBytes:largestMessageBytes,largestSyncBytes,transportLimitBytes:32*1024*1024,error:historyError});
   activeSession=bridged;
 
   observations.push({check:'configured-multi-model-registry',configuredIds:config.modelIds,
@@ -231,8 +247,7 @@ try {
       structuredLength:hostLarge.structuredContent.value.length,truncationNotice:hostLarge.content.some(part=>part.type==='text'&&part.text.includes('100,000'))}});
 
   const report=JSON.stringify({sdk:(await import('../package.json',{with:{type:'json'}})).default.dependencies['@earendil-works/pi-coding-agent'],scope:'isolated real SDK, worker and host methods with fake transports; no user database or network',observations},null,2);
-  await mkdir(new URL('../../../logs/',import.meta.url),{recursive:true});
-  await writeFile(new URL('../../../logs/pi-sdk-parity.json',import.meta.url),report+'\n','utf8');console.log(report);
+  console.log(report);
 } finally {
   for(const session of sessions)session.dispose();
   await mcpRuntime?.close();

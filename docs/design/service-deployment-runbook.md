@@ -16,6 +16,8 @@ XD-OFFICE 的 Compose 分组为 `zelos-server`（`app`、`db`）和 `xdterminal-
 
 2026-12-15 用户指定 XD-OFFICE 经局域网 SSH 管理，服务器从 GHCR 拉取由公开 GitHub main 指定提交构建的成品镜像。首次版本与验证证据见[部署记录](../histories/desktop-pi-evolution.md#office-ghcr-20261215)。本地工作区的未提交改动独立保留。
 
+**发布条件**。先等候候选提交的完整 `Business checks` 通过。若路径过滤使该提交没有自动运行记录，可在 GitHub Actions 对同一提交所在分支手动运行。发布使用 `scripts/check-business-ci.mjs` 读取源码检出位置的完整 SHA，检查该 SHA 的最新推送或手动运行结果。未完成、取消、失败或缺少结果时停止发布，修复并复验后再发布。镜像自身的双角色及 PostgreSQL / Agent 测试继续保留。
+
 **发布端**使用[服务器工作流](https://github.com/Hopesy/Zelos/blob/codex/zelos-server-ghcr/.github/workflows/server-ghcr.yml)。在专用分支 `codex/zelos-server-ghcr` 更新工作流中的 `REVISION` 为选定 main 的完整 SHA 并推送，工作流检出该 SHA，通过镜像双角色、PostgreSQL 和 Agent 用例后发布 `ghcr.io/hopesy/zelos-app:sha-<SHA>` 和 `:main`。这里的 `:main` 指最近一次成功发布的服务镜像，源码 main 的普通提交保持原有发布行为。桌面、CLI 及正式版本标签沿原有 release.yml 处理。
 
 **运行端**使用 Docker Desktop 的 Linux 容器模式。[Windows 脚本](../../deploy/windows-lan.ps1)在部署目录组合 [cloud](../../deploy/compose.cloud.yml) 和 [Windows 局域网配置](../../deploy/compose.windows-lan.yml)，复用 [Caddy 内部 CA](../../deploy/offline/Caddyfile) 和 [服务检查](../../scripts/check-deployed-service.mjs)。管理员通过 SSH 进入 Windows 后执行以下 PowerShell 命令，按需选择一项。

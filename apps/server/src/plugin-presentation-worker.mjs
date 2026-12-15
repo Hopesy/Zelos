@@ -16,8 +16,11 @@ export function presentMessage(extensions,message,streaming){
  for(const [index,part]of parts.entries()){
   if(!['text','thinking'].includes(part.type)||part.redacted)continue;
   let text=part.type==='text'?part.text:part.thinking;
-  for(const extension of extensions)if(extension.markdownTransformer)try{
-   const next=extension.markdownTransformer(text,{messageType:part.type==='thinking'?'assistant-thinking':message.role==='user'?'user':'assistant',isStreaming:streaming,availableWidth:width});
+  const messageType=part.type==='thinking'?'assistant-thinking':message.role==='user'?'user':message.role==='custom'?'custom':'assistant';
+  for(const extension of extensions)try{
+   const registration=extension.markdownTransformer;
+   if(!registration?.messageTypes.has(messageType))continue;
+   const next=registration.transformer(text,{messageType,isStreaming:streaming,availableWidth:width});
    if(typeof next!=='string')throw Error('Markdown 转换器必须返回字符串');text=next;
   }catch(error){errors.push(`${extension.path}：${error.message}`);}
   blocks.push({index,type:part.type,text});

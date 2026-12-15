@@ -52,26 +52,56 @@ export function pluginExtensions(catalog:any,request:PluginRequest,binding:Plugi
  const connect=()=>installPluginPreparation(binding.session(),{arguments:prepareArguments,loadout:prepareLoadout});
  // SDK contexts expose fresh read-only wrappers around the same manager.
  // Key by the native session identity, not by a callback's wrapper object.
- const histories=new Map<string,{key:string;file?:string;ids:string[]}>();let syncing=Promise.resolve();
- const history=async(manager:any)=>{
+ const histories=new Map<string,{key:string;file?:string;ids:string[];modelDigest?:string}>();let syncing=Promise.resolve();
+ const sendChunks=async(key:string,data:string,models=false)=>{
+  const size=128*1024;
+  for(let offset=0;offset<data.length;offset+=size){
+   await request({type:'history',key,models,start:offset===0,chunk:data.slice(offset,offset+size),end:offset+size>=data.length},binding.signal);
+  }
+ };
+ const history=async(manager:any,modelCatalog?:unknown)=>{
   const run=async()=>{const key=manager.getSessionId(),file=manager.getSessionFile();let state=histories.get(key);const entries=manager.getEntries();
    if(!state||state.file!==file||state.ids.some((id,index)=>entries[index]?.id!==id)){state={key,file,ids:[]};await request({type:'history',key:state.key,reset:true},binding.signal);histories.set(key,state);}
-   for(const entry of entries.slice(state.ids.length)){const data=JSON.stringify(binding.sanitize(entry));for(let offset=0;offset<data.length;offset+=128*1024)await request({type:'history',key:state.key,chunk:data.slice(offset,offset+128*1024),end:offset+128*1024>=data.length},binding.signal);state.ids.push(entry.id);}
+   for(const entry of entries.slice(state.ids.length)){
+    await sendChunks(key,JSON.stringify(binding.sanitize(entry)));
+    state.ids.push(entry.id);
+   }
+   // The synchronous registry API needs the complete catalog in the worker.
+   // Publish only changes, in the same ordered stream as the session history.
+   if(modelCatalog){
+    const data=JSON.stringify(binding.sanitize(modelCatalog));
+    const digest=createHash('sha256').update(data).digest('hex');
+    if(state.modelDigest!==digest){
+     await sendChunks(key,data,true);
+     state.modelDigest=digest;
+    }
+   }
    return state.key;
   };const pending=syncing.then(run);syncing=pending.then(()=>{},()=>{});return pending;
  };
  const snapshot=async(ctx:any)=>{
   const session=binding.session(),manager=ctx.sessionManager||session.sessionManager;
-  return binding.sanitize({model:ctx.model,historyKey:await history(manager),leafId:manager.getLeafId(),sessionId:manager.getSessionId(),sessionFile:manager.getSessionFile(),header:manager.getHeader(),
+  const modelTypes=Object.fromEntries(['chat','image','classifier'].map(type=>[type,ctx.modelRegistry.getModelsOfType(type)]));
+  const modelCatalog={modelTypes,models:ctx.modelRegistry.getAvailable()};
+  const historyKey=await history(manager,catalog.chunkedModels?modelCatalog:undefined);
+  const providers=new Map<string,boolean>();
+  for(const model of ctx.modelRegistry.getAll()){
+   if(!providers.get(model.provider))providers.set(model.provider,ctx.modelRegistry.isUsingOAuth(model));
+  }
+  const modelAuth=Object.fromEntries(Array.from(providers,([provider,oauth])=>[provider,{
+   status:ctx.modelRegistry.getProviderAuthStatus(provider),name:ctx.modelRegistry.getProviderDisplayName(provider),oauth
+  }]));
+  return binding.sanitize({model:ctx.model,historyKey,leafId:manager.getLeafId(),sessionId:manager.getSessionId(),sessionFile:manager.getSessionFile(),header:manager.getHeader(),
    idle:ctx.isIdle(),pending:ctx.hasPendingMessages(),contextUsage:ctx.getContextUsage(),systemPrompt:ctx.getSystemPrompt(),systemPromptOptions:ctx.getSystemPromptOptions?.(),settings:session.settingsManager.getSettings(),scopedModels:ctx.scopedModels,editorText:ctx.ui.getEditorText(),
    flags:Object.fromEntries(session.extensionRunner.getFlagValues()),tools:ctx.tools,toolsExpanded:ctx.ui.getToolsExpanded(),
    mcpServers:session.resourceLoader.getExtensions().runtime.mcpServers.list().map(server=>({...server,config:{description:server.config.description,exposure:server.config.exposure,enabled:server.config.enabled,command:'zelos-host'}})),
-   modelTypes:Object.fromEntries(['chat','image','classifier'].map(type=>[type,ctx.modelRegistry.getModelsOfType(type)])),
+   // Existing desktop workers still expect the catalog in their context.
+   ...(catalog.chunkedModels?{}:modelCatalog),
    registeredProviders:ctx.modelRegistry.getRegisteredProviderIds(),
-   modelAuth:Object.fromEntries([...new Set(ctx.modelRegistry.getAll().map((model:any)=>model.provider))].map(provider=>[String(provider),{status:ctx.modelRegistry.getProviderAuthStatus(provider),name:ctx.modelRegistry.getProviderDisplayName(provider),oauth:ctx.modelRegistry.getAll().filter((model:any)=>model.provider===provider).some((model:any)=>ctx.modelRegistry.isUsingOAuth(model))}])),modelError:ctx.modelRegistry.getError(),
+   modelAuth,modelError:ctx.modelRegistry.getError(),
    activeTools:session.getActiveToolNames(),allTools:session.getAllTools(),commands:[...session.extensionRunner.getRegisteredCommands().map(command=>({name:command.invocationName,description:command.description,source:'extension',sourceInfo:command.sourceInfo})),
     ...session.resourceLoader.getPrompts().prompts.map(item=>({name:item.name,description:item.description,source:'prompt',sourceInfo:item.sourceInfo})),
-    ...session.resourceLoader.getSkills().skills.map(item=>({name:'skill:'+item.name,description:item.description,source:'skill',sourceInfo:item.sourceInfo}))],thinkingLevel:session.thinkingLevel,thinkingLevels:session.getAvailableThinkingLevels(),sessionName:manager.getSessionName(),models:ctx.modelRegistry.getAvailable()});
+    ...session.resourceLoader.getSkills().skills.map(item=>({name:'skill:'+item.name,description:item.description,source:'skill',sourceInfo:item.sourceInfo}))],thinkingLevel:session.thinkingLevel,thinkingLevels:session.getAvailableThinkingLevels(),sessionName:manager.getSessionName()});
  };
  const aliases=new Map<string,string>();
  const remap=(value:any):any=>typeof value==='string'?aliases.get(value)||value:Array.isArray(value)?value.map(remap):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,remap(item)])):value;

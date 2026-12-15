@@ -6,7 +6,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile,lstat,realpath,readdir} from 'node:fs/promises';
 import { resolve, relative, isAbsolute, dirname } from 'node:path';
 import {createExtensionRuntime,DefaultPackageManager,SettingsManager,loadSkills,buildContextEntries,buildSessionProjection} from '@earendil-works/pi-coding-agent';
-import {mirrorSession,receiveHistory,clearHistories,releaseHistory} from './plugin-session-state.mjs';
+import {mirrorSession,modelCatalogReader,receiveHistory,clearHistories,releaseHistory} from './plugin-session-state.mjs';
 import {pluginEventStream} from './plugin-event-stream.mjs';
 import {bridgedFetch} from './plugin-fetch-worker.mjs';
 import {workerRegistrations} from './plugin-registrations-worker.mjs';
@@ -76,9 +76,10 @@ function context(snapshot={}){
  const ctx={...snapshot,cwd:root,hasUI:true,ui,sessionManager:manager,signal:owner.controller.signal,isIdle:()=>snapshot.idle!==false,hasPendingMessages:()=>!!snapshot.pending,getContextUsage:()=>snapshot.contextUsage,getSystemPrompt:()=>snapshot.systemPrompt,abort:()=>host('ctx.abort'),shutdown:()=>host('ctx.shutdown'),waitForIdle:()=>host('ctx.waitForIdle'),reload:()=>host('ctx.reload'),navigateTree:(...args)=>host('ctx.navigateTree',args)};
  Object.assign(ctx,{mode:'rpc',scopedModels:snapshot.scopedModels||[],isProjectTrusted:()=>true,getSystemPromptOptions:()=>structuredClone(snapshot.systemPromptOptions||{})});
  for(const name of ['model','thinkingLevel','scopedModels'])Object.defineProperty(ctx,name,{enumerable:true,get:()=>snapshot[name]});
- ctx.modelRegistry={getAvailable:()=>snapshot.models||[],find:(provider,id)=>(snapshot.models||[]).find(model=>model.provider===provider&&model.id===id),getApiKey:unsupported('modelRegistry.getApiKey')};
+ const readCatalog=modelCatalogReader(snapshot);
+ ctx.modelRegistry={getAvailable:()=>readCatalog().models||[],getApiKey:unsupported('modelRegistry.getApiKey')};
  const registry=ctx.modelRegistry;
- registry.getModelsOfType=(type,provider)=>(snapshot.modelTypes?.[type]||[]).filter(model=>!provider||model.provider===provider);
+ registry.getModelsOfType=(type,provider)=>(readCatalog().modelTypes?.[type]||[]).filter(model=>!provider||model.provider===provider);
  registry.getAll=()=>registry.getModelsOfType('chat');
  registry.find=(provider,id)=>registry.getAll().find(model=>model.provider===provider&&model.id===id);
  registry.findOfType=registry.getModelOfType=(type,provider,id)=>registry.getModelsOfType(type,provider).find(model=>model.id===id);
@@ -86,7 +87,7 @@ function context(snapshot={}){
  registry.getError=()=>snapshot.modelError;
  registry.getProviderAuthStatus=provider=>snapshot.modelAuth?.[provider]?.status;
  registry.getProviderDisplayName=provider=>snapshot.modelAuth?.[provider]?.name||provider;
- registry.hasConfiguredAuth=model=>(snapshot.models||[]).some(value=>value.provider===model.provider&&value.id===model.id);
+ registry.hasConfiguredAuth=model=>registry.getAvailable().some(value=>value.provider===model.provider&&value.id===model.id);
  registry.isUsingOAuth=model=>!!snapshot.modelAuth?.[model.provider]?.oauth;
  registry.refresh=async(options={})=>{const id=randomUUID(),abort=()=>defer('ctx.cancelTool',[id]);options.signal?.throwIfAborted();options.signal?.addEventListener('abort',abort,{once:true});try{const {result,state}=await host('models.refresh',[{...options,signal:undefined},id]);Object.assign(original,state);if(owner.lifetime)Object.assign(owner.lifetime.snapshot,state);return {...result,errors:new Map(result.errors||[])};}finally{options.signal?.removeEventListener('abort',abort);}};
  registry.getRegisteredProviderIds=()=>[...new Set([...(snapshot.registeredProviders||[]),...registrations.ids()])];
@@ -144,7 +145,7 @@ function runtime(){
  rt.ownedMcpServers=ownServers;
  rt.refreshTools=()=>{};rt.createContext=()=>context(current());return rt;
 }
-function manifest(){return {errors:loaded.errors,mcpServers:loaded.runtime.ownedMcpServers(),registrations:registrations.snapshot(),extensions:loaded.extensions.map((extension,index)=>({index,path:extension.path,
+function manifest(){return {chunkedModels:true,errors:loaded.errors,mcpServers:loaded.runtime.ownedMcpServers(),registrations:registrations.snapshot(),extensions:loaded.extensions.map((extension,index)=>({index,path:extension.path,
  presentation:{markdown:!!extension.markdownTransformer,messages:[...extension.messageRenderers.keys()],entries:[...(extension.entryRenderers?.keys()||[])],tools:extension.toolRenderers?.length||0},
  shortcuts:[...extension.shortcuts].map(([shortcut,value])=>({shortcut,description:value.description})),
  handlers:[...extension.handlers.keys()],handlerCounts:Object.fromEntries([...extension.handlers].map(([name,handlers])=>[name,handlers.length])),commands:[...extension.commands].map(([name,c])=>({name,description:c.description,arguments:!!c.getArgumentCompletions})),tools:[...extension.tools.values()].map(({definition:d})=>({...Object.fromEntries(['name','label','description','parameters','exposure','executionMode','promptSnippet','promptGuidelines','defaultActive','namespace','annotations','outputSchema','constrainedSampling','renderShell'].filter(key=>d[key]!==undefined).map(key=>[key,d[key]])),prepareArguments:!!d.prepareArguments,prepareLoadout:!!d.prepareLoadout,renderCall:!!d.renderCall,renderResult:!!d.renderResult})),flags:[...extension.flags]}))};}

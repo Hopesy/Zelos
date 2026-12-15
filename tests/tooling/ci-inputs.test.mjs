@@ -8,8 +8,18 @@ import {join,resolve,relative} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {load} from 'js-yaml';
+import {requireBusinessRun} from '../../scripts/check-business-ci.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),run=promisify(execFile);
 const hash=value=>createHash('sha256').update(value).digest('hex');
+
+test('image promotion requires a successful full business run for the checked-out revision',()=>{
+ const run={head_sha:'candidate',event:'push',status:'completed',conclusion:'success',html_url:'run'};
+ assert.equal(requireBusinessRun([run],'candidate'),'run');
+ assert.throws(()=>requireBusinessRun([run],'other'),/before publishing/);
+ assert.throws(()=>requireBusinessRun([{...run,event:'pull_request'}],'candidate'),/before publishing/);
+ assert.throws(()=>requireBusinessRun([{...run,status:'in_progress',conclusion:null},run],'candidate'),/in_progress/);
+ assert.throws(()=>requireBusinessRun([{...run,conclusion:'failure'},run],'candidate'),/failure/);
+});
 
 test('immutable source runtime has a tracked index matching its published checksum and file bytes',async()=>{
  const base=join(root,'skills/extract-terminal-strip-drawings'),path=join(base,'runtime/runtime-manifest.json');
