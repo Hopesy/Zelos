@@ -36,6 +36,8 @@ jobs:
         run: |
           export VERIFY_APP_IMAGE="$IMAGE:sha-$REVISION" VERIFY_RUNTIME_IMAGE="$IMAGE:sha-$REVISION"
           node scripts/verify-release-images.mjs
+          # The test volume must exceed the server's 6 GiB storage recovery threshold.
+          sed -i 's|/tmp:rw,size=1g,|/tmp:rw,size=8g,|' scripts/verify-app-agent.mjs
           node scripts/verify-app-agent.mjs
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
         with:
