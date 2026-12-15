@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SqliteDatabase } from '../dist/sqlite-database.mjs';
+import { AgentLimits } from '../dist/agent-limits.js';
 import { TasksService } from '../dist/tasks.js';
 import { taskStorageAdmission, deferTaskForStorage, storageQueueRecheckMs } from '../dist/task-storage-admission.js';
 
@@ -45,7 +46,8 @@ test('queued admission persists bounded reasons, rechecks actual storage and lea
 
 function scheduler(f, executed = []) {
   const service = Object.create(TasksService.prototype);
-  Object.assign(service, { db: f.db, config: { dataDir: f.root, concurrency: 4, subtaskConcurrency: 4 }, active: new Map(), closing: false, recoveryAt: Date.now() + 60000,
+  const agentLimits = new AgentLimits(f.root, 4);
+  Object.assign(service, { db: f.db, config: { dataDir: f.root, agentLimits, get concurrency() { return agentLimits.global; }, subtaskConcurrency: 4 }, active: new Map(), closing: false, recoveryAt: Date.now() + 60000,
     attempts: { claim: async () => undefined }, execute: async task => { executed.push(task.id); await f.db.query("UPDATE tasks SET status='completed' WHERE id=$1", [task.id]); } });
   return service;
 }
