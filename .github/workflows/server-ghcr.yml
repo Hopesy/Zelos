@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      REVISION: 273298459c7d1233749181c27e73da903b68340f
+      REVISION: 432fea5e4f9ed72eb04171ce3ce1c2f714ec5df7
       IMAGE: ghcr.io/hopesy/zelos-app
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -36,8 +36,6 @@ jobs:
         run: |
           export VERIFY_APP_IMAGE="$IMAGE:sha-$REVISION" VERIFY_RUNTIME_IMAGE="$IMAGE:sha-$REVISION"
           node scripts/verify-release-images.mjs
-          # The test volume must exceed the server's 6 GiB storage recovery threshold.
-          sed -i 's|/tmp:rw,size=1g,|/tmp:rw,size=8g,|' scripts/verify-app-agent.mjs
           node scripts/verify-app-agent.mjs
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
         with:
