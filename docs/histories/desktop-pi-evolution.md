@@ -11,6 +11,16 @@
 - 本地四文件 10 项与发布合同 39 项通过。发布条件按实际构建 SHA 核对最新完整业务检查，保留镜像测试。见[现行接入合同](../design/pi-integration.md#110-行为回归与发布)。
 - `cbadbc2` 的[业务检查](https://github.com/Hopesy/Zelos/actions/runs/49503683440)已通过上述四项。第 1 组另发现磁盘预留恢复偶发失败。文件时间比系统毫秒时间略新时，零冷却也会进入等待。通过设置超前的文件时间复现，改为仅在冷却时间为正时比较时间，保留默认 60 秒冷却和卷容量检查。修复后本机应急恢复套件 14/14 通过。
 
+最终源码为 `ec143b0fb13d8dd6f7e0107c7e2e1ba9386f3177`。本机 `verify:pi`、`test:pi` 241/241 和 `test:release` 39/39 通过。[跨平台打包检查](https://github.com/Hopesy/Zelos/actions/runs/49503683556)覆盖 `cbadbc2`，后续磁盘修复未改动打包输入。[最终业务检查](https://github.com/Hopesy/Zelos/actions/runs/49506439757)六个任务全绿，四个服务端分组合计 1,449 项通过、80 项跳过、0 失败。发布分支 `e5e9dc6` 核对构建提交的业务检查后放行，[发布任务](https://github.com/Hopesy/Zelos/actions/runs/49509274539)双角色校验及五组 17 项 PostgreSQL / Agent 测试通过。GHCR 版本标签和 `main` 摘要一致，本机从该摘要启动隔离 HTTP、HTTPS 环境，验证登录 Cookie、容器内 HTTP A2A 发现、任务列表及文件授权读写。
+
+```text
+ghcr.io/hopesy/zelos-app@sha256:18fc384f9ea2d5577a2c052188e42a4c7a1c81120ca38f3ee4af16a00ed20760
+```
+
+XD-OFFICE 于 17:42 切换。停服前应用任务、排队和运行作业、XDTerminal 活跃图纸和运行任务均为 0。保存配置、PostgreSQL 备份和原应用卷归档至服务目录下的 `backups/pi110-ec143b0`，验证归档并回读 SHA-256。仅重建 Zelos 应用，约 34 秒恢复健康，数据库和 XDTerminal 1.0.37 容器 ID 保持一致。应用及执行环境固定至上述摘要，Pi 1.10.0，`previous.env` 保留 `4d742fc` 对应的上版摘要。原卷、3 个服务账号、3 个模型、3 份有效凭据和 16 条任务（14 完成、2 历史失败）均保留。
+
+服务检查 5/5、局域网 4/4、XDTerminal 管理检查通过。两套网络独立，连接配置仍为版本 2、HTTP 3100，无额外 CA，原 3443 端口关闭。使用 XDTerminal 保存的服务连接列出 16 条任务，14 个 HTTP 成果均完整下载，抽样文件在切换前后摘要相同。现场复验沿用历史任务。证据见 `office-update.log`、`office-health.log`、`office-persistence.log`、`office-all-files.log` 和 `lan-final.log`。
+
 <a id="office-http-live"></a>
 ## 2026-12-15 XD-OFFICE 升级与 XDTerminal 独立 HTTP 连接
 

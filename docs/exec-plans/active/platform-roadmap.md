@@ -2,9 +2,9 @@
 
 ## 接续摘要
 
-- **2026-12-15 Pi 四处回归修复与发布**。用户明确要求解决全部问题，提交推送后等完整 CI 通过，发布新镜像并确认无在途任务再更新 XD-OFFICE。沿 `2e70a37` 已复现并修复 OpenRouter 夹具、grep 上限提示、Markdown 注册与插件模型目录传输。原 1 MiB 检查保留，四项进入标准 Pi 套件。[合同](../../design/pi-integration.md#110-行为回归与发布)与[本轮记录](../../histories/desktop-pi-evolution.md#pi-four-20261215)。现场继续使用纯 HTTP 和原有数据卷。
+- **2026-12-15 Pi 四处回归与 XD-OFFICE 更新已完成**。按用户要求，修复 OpenRouter 夹具、grep 上限提示、Markdown 注册、模型目录传输，并修复零冷却时磁盘预留恢复误判。原 1 MiB 检查保留，标准 Pi 套件 241/241 通过。`ec143b0` 通过完整业务 CI 和镜像验收，确认两端空闲并备份后，仅重建 Zelos 应用。现场使用独立 HTTP 连接及原有卷，16 条任务保留，14 个成果下载通过。后续发布沿用源码提交的业务检查门槛，接入工作按调用项目验证真实任务。见[合同](../../design/pi-integration.md#110-行为回归与发布)与[验收记录和镜像摘要](../../histories/desktop-pi-evolution.md#pi-four-20261215)。
 
-- **2026-12-15 XD-OFFICE 升级及 HTTP 切换已完成**。用户指定两个系统各自部署，XDTerminal 仅设置 Zelos 服务地址。运行镜像来自 `4d742fc`，Pi 1.10.0，访问地址为服务器内网 IPv4 的 HTTP 3100。已停止并移除旧 HTTPS 入口，保留原数据卷和服务账号。两端健康、14 条任务与 12 个文件链接、运行时及跨局域网复验通过。接续见 [部署操作](../../design/service-deployment-runbook.md#windows-局域网在线更新)和[验收记录](../../histories/desktop-pi-evolution.md#office-http-live)。另跟进独立全仓 CI 的模型图片归档、工具摘要、插件展示和大消息回归。
+- **2026-12-15 XD-OFFICE 首次 HTTP 切换已完成**。用户指定两个系统各自部署，XDTerminal 仅设置 Zelos 服务地址。切换版本为 `4d742fc`，Pi 1.10.0，访问地址为服务器内网 IPv4 的 HTTP 3100。已停止并移除旧 HTTPS 入口，保留原数据卷和服务账号。当时两端健康、14 条任务与 12 个文件链接、运行时及跨局域网复验通过。接续见 [部署操作](../../design/service-deployment-runbook.md#windows-局域网在线更新)和[验收记录](../../histories/desktop-pi-evolution.md#office-http-live)。
 
 - **2026-12-15 XD-OFFICE 服务分组已统一**。用户指定 `xdterminal-server` 和 `zelos-server`，子容器使用 app、db、edge。正式主机已重建并复核四个容器、原卷、证书、模型与 A2A。后续更新沿用新项目名及原数据卷指向，详见[配置](../../design/service-deployment-runbook.md#windows-局域网在线更新)和[验收记录](../../histories/desktop-pi-evolution.md#office-server-names)。
 
