@@ -3,6 +3,7 @@ on:
   push:
     branches: [codex/zelos-server-ghcr]
 permissions:
+  actions: read
   contents: read
   packages: write
 concurrency:
@@ -13,13 +14,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      REVISION: 4d742fc3f7f9376ece210bf930ff371c20d06f3b
+      REVISION: ec143b0fb13d8dd6f7e0107c7e2e1ba9386f3177
       IMAGE: ghcr.io/hopesy/zelos-app
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ env.REVISION }}
           persist-credentials: false
+      - name: Require successful business checks for the pinned source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-business-ci.mjs
       - name: Build the pinned server and execution runtime
         run: |
           test "$(git rev-parse HEAD)" = "$REVISION"
