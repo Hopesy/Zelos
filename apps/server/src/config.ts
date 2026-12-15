@@ -1,3 +1,4 @@
+import {AgentLimits,defaultAgentConcurrency} from './agent-limits.js';
 import { Injectable } from "@nestjs/common";
 import { resolve, dirname } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -19,10 +20,9 @@ export class Config {
     process.env.WEB_ORIGINS || "http://127.0.0.1:5173,http://localhost:5173"
   ).split(",").map(origin => origin.trim().replace(/\/+$/, ""));
   readonly registration = process.env.ALLOW_REGISTRATION === "true";
-  readonly concurrency = Math.max(
-    1,
-    Math.min(8, Number(process.env.AGENT_CONCURRENCY || 4)),
-  );
+  readonly agentLimits = new AgentLimits(this.dataDir,defaultAgentConcurrency(process.env.AGENT_CONCURRENCY));
+  get concurrency(){return this.agentLimits.global;}
+  set concurrency(value:number){this.agentLimits.setBaseline(value);}
   readonly subtaskConcurrency = 4;
   readonly secret: Buffer;
   accountHome(owner: string): string { return storage.account(this.dataDir, owner); }

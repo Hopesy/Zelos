@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -121,6 +121,25 @@ test('A2A official client: durable task adapter, isolation, delivery and authori
       const canceled=await client.cancelTask(CancelTaskRequest.fromJSON({id:a.id}));assert.equal(canceled.status.state,TaskState.TASK_STATE_CANCELED);
       assert.equal((await client.cancelTask(CancelTaskRequest.fromJSON({id:a.id}))).status.state,TaskState.TASK_STATE_CANCELED);
       held.get(b.id)();assert.equal((await finish(b.id)).status.state,TaskState.TASK_STATE_COMPLETED);
+    });
+    await t.test('live account limits keep the second observation queued until capacity returns', async()=>{
+      const runtime=async()=> (await http('GET','/api/a2a/runtime',undefined,{authorization:'Bearer '+token})).data;
+      const {ownerId}=await runtime();
+      const path=join(root,'agent-limits.json');
+      // Windows PowerShell 5.1 Set-Content -Encoding UTF8 prefixes the JSON with a BOM.
+      await writeFile(path,'\uFEFF'+JSON.stringify({global:12,accounts:{[ownerId]:1}}));
+      await until(runtime,r=>r.limit===1&&r.globalLimit===12);
+      const a=await send(request('HOLD quota A'));
+      await until(()=>held.has(a.id),Boolean);
+      const b=await send(request('HOLD quota B'));
+      const otherTask=await outsider.sendMessage(request('another owner can use the free slot'));
+      assert.equal((await until(()=>get(otherTask.id,outsider),v=>v.status.state===TaskState.TASK_STATE_COMPLETED)).id,otherTask.id);
+      assert.equal(held.has(b.id),false);
+      assert.equal((await runtime()).queued,1);
+      await rm(path);
+      await until(()=>held.has(b.id),Boolean);
+      held.get(a.id)();held.get(b.id)();
+      await Promise.all([finish(a.id),finish(b.id)]);
     });
     await t.test('official streaming client sees task first and status/artifact updates',async()=>{
       const events=[];const r=request('SCHEMA_OK',{resultSchema:{type:'object'}});

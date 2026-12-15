@@ -191,6 +191,29 @@ SVC-02 当前实现为 A2A 任务保存加密的连接参数、模型选项及�
 
 依据：[ModelsService](../../apps/server/src/models.ts)、[配置文件](../../apps/server/model-configuration.cjs)、[供应商管理](../../apps/server/src/model-accounts-api.ts)、[子任务模型](../../apps/server/src/subtask-model.ts)。
 
+### 账号配额与运行统计
+
+每个 Zelos 进程按 `AGENT_CONCURRENCY` 设置普通工作槽，默认 4，允许 1～64。协调槽继续独立保留，同一项目的子任务限制见[多 Agent 调度](multi-agent.md)。执行环境和供应商配额仍会影响吞吐量。XDTerminal 的模型请求额度覆盖上传、排队、执行和接收过程。
+
+在服务端数据目录放置 `agent-limits.json` 可热更新。下例的两个账号分别最多占用 8 和 4 个普通工作槽，其他账号沿用全局上限。键使用对应的真实 `ownerId`，可以从账号的运行接口获取。
+
+```json
+{
+  "global": 16,
+  "accounts": {
+    "<XDTerminal ownerId>": 8,
+    "<XDTrace ownerId>": 4
+  }
+}
+```
+
+调度器约每 3 秒检查一次文件。建议写入临时文件后原子替换，格式错误时保留最近有效值并告警。移除文件后恢复环境初值。缩容时已在执行的工作继续完成，队列优先选择仍有可用额度的账号。配额是上限，空位可由其他账号使用。
+
+- 用服务账号凭据访问 `GET /api/a2a/runtime`，或在已登录网页展开“服务任务”。网页调用会话接口 `GET /api/service/runtime`。两个入口只展示当前账号。
+- `running`、`queued`、`waiting` 是当前 A2A 任务数。`model.inFlight` 是当前模型调用数。模型请求总数、重试、耗时均值与缓存读取量从进程启动时累计。缓存读取取自供应商用量回执，长期逐任务核对使用活动记录。
+- 观察调用先通过 `SendMessage` 获得独立任务。客户端可将同一张图的后续节点关联到首个任务返回的 `contextId`。服务端只接受本账号已有上下文，按账号、上下文及模型配置生成 Responses 缓存标识。Pi 会话与结果仍按任务分开。模型上下文只包含本次证据，实际缓存收益由上游决定。
+- 支持 A2A 1.0 的 `SubscribeToTask`。已有订阅接收任务状态和成果更新，服务进程按任务事件唤醒，约 5 秒兜底重查快照与凭据。断线后使用原任务编号恢复查询，最终依据 `GetTask` 所返回的已验证成果。
+
 ## 4. 会话、工具记录与持久化
 
 | 内容 | 当前存放位置 / 用途 |

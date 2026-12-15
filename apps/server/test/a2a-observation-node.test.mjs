@@ -64,6 +64,16 @@ test('A2A observation uses Pi without tools and publishes only schema-valid mode
       assert.match(await readFile(task.session_path,'utf8'),/001/);
       assert.equal(Number((await db.one("SELECT count(*) n FROM files WHERE task_id=$1 AND kind='artifact'",[created.id])).n),1);
     });
+    await t.test('owner sees completed provider calls and only their own A2A capacity',async()=>{
+      const response=await http.inject({method:'GET',url:'/api/a2a/runtime',headers});
+      assert.equal(response.statusCode,200);
+      const info=response.json();
+      assert.equal(info.ownerId,owner);
+      assert.equal(info.model.inFlight,0);
+      assert.equal(info.model.requests,1);
+      assert.equal(info.model.finished,1);
+      assert.equal(info.running,0);
+    });
     for(const answer of ['{"value":42}','broken JSON'])await t.test('invalid response remains in transcript without artifact: '+answer,async()=>{
       const {created,final}=await run(answer);assert.equal(final.status.state,'TASK_STATE_FAILED',JSON.stringify(final));
       assert.equal(final.metadata.failure.code,'invalid_observation');

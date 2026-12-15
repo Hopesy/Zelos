@@ -39,6 +39,13 @@ export class A2AController {
     if(!value.success)throw new BadRequestException('模型配置引用无效');
     return this.models.profiles.pin(who.owner_id,value.data.profile);
   }
+  @Get('api/a2a/runtime') @Public()
+  async runtime(@Req() req:Request){
+    const who=await this.auth.authenticate(req.headers.authorization);
+    return this.service.runtime(who.owner_id);
+  }
+  @Get('api/service/runtime')
+  sessionRuntime(@Req() req:Request){return this.service.runtime(req.user.id);}
   @Get('api/a2a/tasks/:id/activity') @Public()
   async activities(@Req() req:Request,@Res({passthrough:true}) reply:FastifyReply,@Param('id') id:string,@Query('after') after?:string,@Query('limit') limit?:string){
     const who=await this.auth.authenticate(req.headers.authorization);

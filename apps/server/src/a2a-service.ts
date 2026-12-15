@@ -40,6 +40,8 @@ const message=(id:string,contextId:string,text:string,metadata?:Record<string,un
   messageId:id,contextId,role:'ROLE_AGENT',parts:[{text,mediaType:'text/plain'}],metadata,
 });
 
+import { followTask } from './a2a-updates.js';
+
 @Injectable()
 export class A2AService implements A2ARequestHandler, OnModuleDestroy {
   private shutdown=new AbortController();
@@ -358,6 +360,7 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
     return task;
   }
   private activityLink(id:string){return {schemaVersion:'zelos.task-activity.v1',url:`/api/a2a/tasks/${id}/activity`};}
+  runtime(owner:string){return this.tasks.serviceRuntime(owner);}
   async getTask(params:GetTaskRequest,context:ServerCallContext){
     validateHistoryLength(params.historyLength);
     return this.history(await this.snapshot(principal(context).owner_id,params.id),params.historyLength);
@@ -395,6 +398,8 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
   private async *watch(id:string,context:ServerCallContext,length?:number):AsyncGenerator<StreamResponse>{
     const who=principal(context), signal=context.state.get('signal') as AbortSignal|undefined;
     let previous='', first=true;
+    const updates=followTask(id,signal?AbortSignal.any([signal,this.shutdown.signal]):this.shutdown.signal);
+    try{
     while(!signal?.aborted&&!this.shutdown.signal.aborted){
       if(!await this.auth.active(who.id))throw new UnsupportedOperationError('服务凭证已撤销');
       const task=this.history(await this.snapshot(who.owner_id,id),length), fingerprint=requestHash(Task.toJSON(task));
@@ -404,8 +409,9 @@ export class A2AService implements A2ARequestHandler, OnModuleDestroy {
         yield {payload:{$case:'task',value:task}};previous=fingerprint;first=false;
       }
       if(settled(task))return;
-      await delay(250,undefined,{signal:signal?AbortSignal.any([signal,this.shutdown.signal]):this.shutdown.signal}).catch(()=>{});
+      await updates.next();
     }
+    }finally{updates.close();}
     if(!first)return;
     throw new UnsupportedOperationError('订阅已中断；可查询原任务');
   }

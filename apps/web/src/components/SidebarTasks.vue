@@ -9,6 +9,7 @@ import { canUseWorkspace } from '@/lib/workspaces';
 import { statusLabel } from '@/lib/api';
 import { isCoordinatingParent } from '@/lib/composer-action';
 import WorkspaceDirectory from './workspaces/WorkspaceDirectory.vue';
+import ServiceRuntime from './ServiceRuntime.vue';
 import TaskActions from './TaskActions.vue';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
@@ -74,6 +75,7 @@ const canCreate = (group: Group) => !!group.workspace && zelos.workspaces.some(s
       <button v-if="canCreate(group)" class="directory-new" :aria-label="'在' + group.name + '中新建聊天'" title="新聊天" @click="create(group)"><Icon name="Plus" :size="13" /></button>
     </div>
     <div v-show="expanded.has(group.id)" :id="'directory-' + group.id" class="directory-tasks">
+      <ServiceRuntime v-if="group.id === 'service' && expanded.has(group.id) && view === 'active'" :key="zelos.user?.id" />
       <div v-for="{ task, date } in group.entries" :key="task.id" class="directory-task-row" :class="{active:route.params.id===task.id}" @contextmenu.prevent="taskMenus.get(task.id)?.openMenu()">
         <RouterLink :to="'/task/' + task.id" class="side-task directory-task" :title="task.title">
           <span class="task-name">{{ task.title }}</span>

@@ -123,6 +123,7 @@ import { assistantTools, assistantInstructions,workObservationTool } from './ass
 import {AssistantBrowser,browserTool} from './assistant-browser.js';
 import {liveHarnessSettings} from './harness-live-settings.js';
 import {estimateContextTokens} from './model-context-guard.js';
+import {ServiceMetrics} from './a2a-runtime.js';
 import {observeModelRequest} from './model-observation.js';
 import {bindCapabilityContext,observeCapabilityLoadout} from './capability-catalog.js';
 import {summaryPreparation} from './summary-preparation.js';
@@ -136,6 +137,7 @@ import { coreImage, coreServiceInstructions, fullImageTools } from './image-prof
 
 @Injectable()
 export class AgentService implements OnModuleDestroy {
+  readonly serviceMetrics = new ServiceMetrics();
   private sessions = new Map<string, Pick<AgentInputs,'offer'|'edit'>>();
   private runtimes = new AgentSessions();
   private maintenanceCalls=new Map<string,(method:string,args:any[],signal:AbortSignal,update:(value:any)=>Promise<void>,ctx:any)=>Promise<any>>();
@@ -1096,8 +1098,14 @@ export class AgentService implements OnModuleDestroy {
           const catalog=lease.capabilities();
           if(catalog&&catalog.revision!==catalogRevision){catalogRevision=catalog.revision;queue('capability_catalog',catalog);}
         }
-        const response=observeModelRequest(stream, selected, input, request,
-          {runId:execution.state.runId,purpose:summarizing?summaryPurpose:'conversation'}, value=>queue('model_request',value));
+        const finish=task.source==='a2a'?this.serviceMetrics.begin(task.owner_id):undefined;
+        let response;
+        try {
+          response=observeModelRequest(stream, selected, input, request,
+            {runId:execution.state.runId,purpose:summarizing?summaryPurpose:'conversation'}, value=>{
+              finish?.(value);queue('model_request',value);
+            });
+        }catch(error){finish?.();throw error;}
         return summarizing?observeModelUsage(response,async message=>{compactionCalls++;
         const usage=message.usage,provider=message.provider==='zelos'?modelConfig.provider:message.provider||model.provider;
         const pricing=message.provider==='zelos'?modelConfig.pricing:resolveModelPricing({model:message.model||model.id},session.modelRuntime.getModel(message.provider,message.model)||model);
@@ -1107,7 +1115,9 @@ export class AgentService implements OnModuleDestroy {
         if(!alreadyBilled(usage))execution.usage(usage.input+usage.output+usage.cacheRead+usage.cacheWrite);
         }):response;
       };
-      const request = { ...options, signal: requestSignal };
+      // Share the provider's prompt-cache routing only. Pi transcripts stay task-local.
+      const request = { ...options, signal: requestSignal,
+        ...(observation?.cacheScope&&!summarizing&&model.api==='openai-responses'?{sessionId:observation.cacheScope}:{}) };
       return summarizing ? streamSummary(invoke, model, currentContext, runtimeSummaryOptions(request),
         adjustment => {
           if(adjustment.contextWindow){
@@ -1139,7 +1149,10 @@ export class AgentService implements OnModuleDestroy {
           abortSession();
         });
     };
-    const queue = (type: string, data: any) => persist(() => emit(type, data));
+    const queue = (type: string, data: any) => {
+      if(task.source==='a2a'&&type==='agent_retry')this.serviceMetrics.retry(task.owner_id);
+      return persist(() => emit(type, data));
+    };
     const transcript = new AgentTranscript(execution.state.runId, secrets, queue,(message,frame)=>{
       const content=structuredClone(message);
       persist(async()=>{

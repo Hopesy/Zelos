@@ -91,13 +91,13 @@ flowchart TB
 
 | 层 | 当前含义 |
 | --- | --- |
-| XDTerminal `ZELOS_AGENT_CONCURRENCY` | 当前独立任务跟踪器的并行 Job 数，默认 2，范围 1～32；不是 Zelos 子 Agent 数 |
+| XDTerminal `ZELOS_AGENT_CONCURRENCY` | 独立适配器后备值，默认 4，范围 1～64。应用内节点使用宿主模型资源池 |
 | Zelos `AGENT_CONCURRENCY` | 全局普通工作任务的执行槽，默认 4；同一父任务同时运行的子任务最多 4 个 |
 | 执行环境容量 | Docker/broker/MCP 等实际资源约束，可能让已有 Agent 等待执行资源 |
 
 Zelos 额外保留一个协调执行槽，由项目主任务和常驻助手共享，防止所有工作槽被子任务占满后主任务无法回答问题。它不是每个项目各自额外获得一个槽。顺序派发还会等待同批更早的活动项完成。
 
-`AGENT_CONCURRENCY` 默认 4，支持 1～8：直接启动后端时配置后端环境（参见 `apps/server/.env.example`），Docker Compose 部署由 Compose 的 `environment.AGENT_CONCURRENCY` 传入。更新已存在容器的环境后重新创建容器，使配置生效。默认配置支持同一父任务并行运行 4 个子任务，后续图纸自动接续；配置较小的全局并发数时按该值调度，超过 4 的全局槽可供其他任务使用。请在活动任务结束后切换，服务重启时会保留执行中断状态。
+普通工作槽由 `AGENT_CONCURRENCY` 提供初值，默认 4，范围 1～64。运行期间可通过[账号配额与运行统计](xdterminal-service-deployment.md#账号配额与运行统计)调整。项目主任务保留协调槽，同一父任务的子任务上限仍为 4。新增工作槽可供其他项目或独立观察节点使用。
 
 双模式接入后，XDTerminal 的项目模式需明确“同时处理几个项目请求”，不在客户端再把每张图重新提交一次，也不把客户端并发数乘作服务端子任务配额。
 

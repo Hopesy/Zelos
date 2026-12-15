@@ -76,6 +76,8 @@ import { copyTaskResourceBinding } from './service-resources.js';
 
 const columns =
   "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,pinned_at,conversation_view_id,parent_task_id,parent_tool_call_id,subtask_spec,coordination_id,project_sources,project_delivery,project_run,project_relations,kind,assistant_id,assistant_version";
+import {taskChanged} from './a2a-updates.js';
+
 @Injectable()
 export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -911,10 +913,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     return { ok: true };
   }
   async event(id: string, type: string, data: any) {
-    return this.db.one(
+    const event=await this.db.one(
       "INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id,type,data,created",
       [id, type, JSON.stringify(data)],
     );
+    if(['state','question','artifact','artifact_present','agent_retry','model_request','tool_start','tool_end'].includes(type))taskChanged(id);
+    return event;
   }
   async events(owner: string, id: string, after: number) {
     await this.get(owner, id);
@@ -1118,7 +1122,14 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     // the user. The transaction already persisted cancellation for queued work.
     if(task?.stop_requested_at&&active&&active.epoch===task.execution_epoch)active.controller.abort(new Error('任务已停止'));
   }
+  async serviceRuntime(owner:string) {
+    const rows=await this.db.rows("SELECT status,count(*) AS n FROM tasks WHERE owner_id=$1 AND source='a2a' AND status IN ('queued','running','waiting') GROUP BY status",[owner]);
+    const counts={queued:0,running:0,waiting:0,...Object.fromEntries(rows.map(row=>[row.status,Number(row.n)]))};
+    return {ownerId:owner,limit:this.config.agentLimits.account(owner),globalLimit:this.config.concurrency,
+      ...counts,model:this.agent.serviceMetrics.snapshot(owner)};
+  }
   private async poll() {
+    await this.config.agentLimits.refresh();
     if(Date.now()>=this.recoveryAt){await this.attempts.recover(new Set(this.active.keys()));await new AgentCoordination(this.db).reconcile();this.recoveryAt=Date.now()+1000;}
     const storageRefusals = new Map<string, NonNullable<Awaited<ReturnType<typeof taskStorageAdmission>>>>();
     let examined = 0;
@@ -1127,10 +1138,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     while (!this.closing && examined++ < 32) {
       // Reserve a coordinator slot so a long background task cannot prevent
       // the user from talking to the assistant, including concurrency=1.
-      const running = await this.db.rows("SELECT id,kind,coordination_id,parent_task_id,agent_state->'question' AS question FROM tasks WHERE status='running'");
+      const running = await this.db.rows("SELECT id,owner_id,kind,coordination_id,parent_task_id,agent_state->'question' AS question FROM tasks WHERE status='running'");
       const busy = running.filter(task=>!task.question && this.active.has(task.id));
       const isCoordinator=(task:any)=>task.kind==='assistant_main'||!!task.coordination_id&&!task.parent_task_id;
-      const available = busy.filter(task=>!isCoordinator(task)).length < this.config.concurrency;
+      const ordinary=busy.filter(task=>!isCoordinator(task));
+      const available = ordinary.length < this.config.concurrency;
+      const saturated=this.config.agentLimits.saturated(ordinary);
       const coordinatorAvailable = !busy.some(isCoordinator);
       if (!available && !coordinatorAvailable) break;
       const runnable = `q.status='queued' AND q.stop_requested_at IS NULL AND NOT (${contextBusySql})
@@ -1152,11 +1165,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           AND ((active.status='running' OR active.status='waiting' AND active.coordination_id IS NOT NULL)
             AND (q.coordination_id IS NULL OR active.coordination_id IS DISTINCT FROM q.coordination_id)
             OR active.resource_refresh->>'status' IN ('pending','running','cancelling') OR active.file_checkpoint_operation->>'status'='running')))`;
-      const candidate = await this.db.one(`SELECT q.id,q.owner_id FROM tasks q WHERE ${runnable}
+      // Preserve the coordinator slot. Exclude saturated owners before LIMIT to avoid head-of-line blocking.
+      const room=(index:number)=>saturated.length?` AND (q.kind='assistant_main' OR q.coordination_id IS NOT NULL AND q.parent_task_id IS NULL OR NOT (q.owner_id=ANY($${index}::text[])))`:'';
+      const candidate = await this.db.one(`SELECT q.id,q.owner_id FROM tasks q WHERE ${runnable}${room(1)}
         ORDER BY (q.kind='assistant_main' OR q.coordination_id IS NOT NULL AND q.parent_task_id IS NULL) DESC,
         (SELECT count(*) FROM tasks active WHERE active.owner_id=q.owner_id AND active.status='running' AND active.agent_state->'question' IS NULL),
         (SELECT max(a.started) FROM task_attempts a JOIN tasks recent ON recent.id=a.task_id WHERE recent.owner_id=q.owner_id) NULLS FIRST,
-        q.created,q.id LIMIT 1`);
+        q.created,q.id LIMIT 1`,saturated.length?[saturated]:[]);
       if (!candidate) break;
       if (this.active.has(candidate.id)) break;
       const storageRefusal = storageRefusals.get(candidate.owner_id) || await taskStorageAdmission(this.config.dataDir, candidate.owner_id);
@@ -1172,7 +1187,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         // Resource maintenance uses the same owner lock, including another
         // conversation in the same workspace. Recheck eligibility under it.
         await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [candidate.owner_id]);
-        const task=(await tx.query(`UPDATE tasks q SET status='running',error=NULL,agent_state=agent_state-'storageWait',updated=now() WHERE q.id=$1 AND ${runnable} RETURNING q.*`, [candidate.id])).rows[0];
+        const task=(await tx.query(`UPDATE tasks q SET status='running',error=NULL,agent_state=agent_state-'storageWait',updated=now() WHERE q.id=$1 AND ${runnable}${room(2)} RETURNING q.*`, saturated.length?[candidate.id,saturated]:[candidate.id])).rows[0];
         return task?{task,fence:await this.attempts.claim(tx,task)}:undefined;
       });
       if (!claimed) continue;
@@ -1182,7 +1197,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       const run=()=>this.execute(task,controller,undefined,fence);
       const done = (fence?this.db.withExecution(fence,run):run())
         .catch((error) => console.error("Task persistence:", error.message))
-        .finally(async () => {await stopHeartbeat?.();this.active.delete(task.id);});
+        .finally(async () => {await stopHeartbeat?.();this.active.delete(task.id);taskChanged(task.id);});
       this.active.set(task.id, { controller, done, epoch:fence?.epoch });
     }
   }
@@ -1377,6 +1392,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           await this.devices.enqueueRunRelease(task.owner_id,task.workspace_id,task.id,latest.agent_state.runId,tx);
         await this.attempts.finish(tx,fence);
       });
+      taskChanged(task.id);
+      if(task.parent_task_id)taskChanged(task.parent_task_id);
       // Abort only the captured executions, only after commit. A rollback must
       // leave them running; a newly resumed execution has a different controller.
       for(const child of descendantsToAbort)child.abort(new Error('任务已停止'));
