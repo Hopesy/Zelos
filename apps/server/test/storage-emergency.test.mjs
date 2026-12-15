@@ -57,7 +57,10 @@ test('reserve recovery obeys volume headroom and a failed refill stays small',as
   guard.resumeBytes=0;const write=guard.write.bind(guard);
   t.mock.method(guard,'write',(fd,bytes,offset)=>{if(offset>=4096)throw full();return write(fd,bytes,offset);});
   assert.throws(()=>guard.prepare(),{code:'ENOSPC'});assert.equal((await stat(file)).size,4096);
-  t.mock.restoreAll();assert.equal(guard.prepare().state,'ready');
+  t.mock.restoreAll();
+  // A filesystem timestamp can be ahead of Date.now() even in the same millisecond.
+  const ahead=new Date(Date.now()+1000);await utimes(file,ahead,ahead);
+  assert.equal(guard.prepare().state,'ready');
 });
 
 test('four independent processes release one shared reserve without growing the directory',async t=>{

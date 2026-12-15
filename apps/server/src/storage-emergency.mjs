@@ -79,7 +79,7 @@ export class StorageEmergencyReserve {
       if (value.size === emergencyReserveBytes) return;
       // Fresh files can be filled immediately; released/partial reserves use
       // their persisted mtime to retain the cooldown across process restarts.
-      if (!fresh && Date.now() - value.mtimeMs < this.cooldownMs) return;
+      if (!fresh && this.cooldownMs > 0 && Date.now() - value.mtimeMs < this.cooldownMs) return;
       const volume = statfsSync(dirname(this.file), { bigint: true });
       if (volume.bavail * volume.bsize < BigInt(this.resumeBytes + emergencyReserveBytes)) return;
       try {
