@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      REVISION: ec143b0fb13d8dd6f7e0107c7e2e1ba9386f3177
+      REVISION: 24b05ab47f293d05a09ab10529cc1206db437eea
       IMAGE: ghcr.io/hopesy/zelos-app
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
