@@ -1,4 +1,4 @@
-import { PI_COMPATIBILITY_VERSION } from '../src/pi/contracts.mjs';
+import { PI_COMPATIBILITY_VERSION } from '../dist/pi/contracts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
