@@ -1,0 +1,59 @@
+name: Build test environments
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/ci/Dockerfile*'
+      - 'deploy/ci/graphics.list'
+      - 'deploy/ci/images.mjs'
+      - 'skills/digitize-drawing/runtime/package*.json'
+      - 'skills/digitize-drawing/runtime/requirements.lock'
+      - 'skills/digitize-drawing/runtime/setup.mjs'
+      - 'skills/terminal-strip/requirements.txt'
+      - 'apps/desktop/package.json'
+      - 'package.json'
+
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: test-environments
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'Hopesy/Zelos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build checked dependencies and record immutable references
+        run: |
+          set -euo pipefail
+          node deploy/ci/images.mjs > "$RUNNER_TEMP/images.json"
+          tag=$(jq -r .key "$RUNNER_TEMP/images.json")
+          for target in core graphics drawing; do
+            repo="ghcr.io/hopesy/zelos-$target"
+            if [[ "$GITHUB_EVENT_NAME" == push ]] && docker buildx imagetools inspect "$repo:$tag" >/dev/null 2>&1; then
+              echo "Already built $repo:$tag"
+              continue
+            fi
+            docker buildx build --target "$target" --file deploy/ci/Dockerfile --platform linux/amd64 \
+              --build-arg "PNPM=$(jq -r .pnpm "$RUNNER_TEMP/images.json")" \
+              --build-arg "ELECTRON=$(jq -r .electron "$RUNNER_TEMP/images.json")" \
+              --label "org.opencontainers.image.source=https://github.com/Hopesy/Zelos" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --cache-from "type=gha,scope=tools-$target" --cache-to "type=gha,scope=tools-$target,mode=max" \
+              --metadata-file "$RUNNER_TEMP/$target.json" --provenance=false --push -t "$repo:$tag" .
+            digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$target.json")
+            echo "$repo@$digest" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
