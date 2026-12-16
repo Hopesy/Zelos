@@ -240,8 +240,10 @@ npm 验收在仓库外的中文/空格目录全新全局安装 `.tgz`，覆盖�
 
 后续沿用 ReCAD、RePDF 的两阶段发布。可信发布方绑定 `Hopesy/Zelos` 的 `npm-cli.yml`，GitHub Actions 使用 OIDC 临时身份。CLI 使用独立标签，原 `v*` 标签继续负责桌面和镜像。
 
+在 [npm 包设置](https://www.npmjs.com/package/zelos-cli/access) 的 Trusted Publisher 中为该工作流同时启用 `Allow npm publish` 和 `Allow npm dist-tag`。前者负责发布，后者负责提升版本。若提升时 npm 返回标签权限 403，维护者完成安全密钥验证并保存权限后，在原工作流运行中重试失败的提升作业。
+
 1. 用 `pnpm run release:version <版本>` 同步版本并提交。推送 `cli-v<版本>` 后，Windows 作业构建并在独立目录安装验收，发布作业核对同一份归档后发布到 `next`，比对官方仓库完整性并回装。
-2. 确认版本作业成功后，在同一提交上推送 `cli-latest-v<版本>`。工作流校验提交、成功记录及 `next` 标签后，将该版本提升到 `latest`。预发布版本保留在 `next`。
+2. 确认版本作业成功后，在同一提交上推送 `cli-latest-v<版本>`。工作流校验提交、成功记录及 `next` 标签后，将该版本提升到 `latest`。官方仓库可能延迟展示标签，工作流复用发布作业的归档，等待标签生效并校验 SHA512。预发布版本保留在 `next`。
 3. 手动触发工作流只构建和验收。标签版本与 `apps/cli/package.json` 须一致。
 
 历史便携 ZIP 的命令为 `cli:portable:dist` / `cli:portable:verify`，报告为 `release/cli-package.json` / `release/cli-verification.json`。已有桌面/镜像发行工作流保持独立。

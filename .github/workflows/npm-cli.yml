@@ -82,7 +82,7 @@ jobs:
   promote:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/cli-latest-v')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       actions: read
@@ -105,6 +105,8 @@ jobs:
           version=$(node -p "require('./apps/cli/package.json').version")
           run=$(gh run list --workflow npm-cli.yml --commit "$GITHUB_SHA" --event push --status success --json headBranch,databaseId --jq ".[] | select(.headBranch == \"cli-v$version\") | .databaseId")
           test -n "$run"
+          gh run download "$run" --name zelos-npm-cli --dir release
           test "$(npm view zelos-cli dist-tags.next --prefer-online)" = "$version"
           npm dist-tag add "zelos-cli@$version" latest
-          test "$(npm view zelos-cli dist-tags.latest --prefer-online)" = "$version"
+      - name: Wait for latest to serve the verified archive
+        run: node scripts/npm-cli-release.mjs registry latest
