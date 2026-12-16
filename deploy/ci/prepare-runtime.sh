@@ -23,7 +23,8 @@ case "$target" in
     mkdir -p "$tools"
     docker cp "$id:/usr/local/." "$tools"
     docker cp "$id:/usr/bin/rg" "$tools/bin/rg"
-    docker cp "$id:/usr/bin/fdfind" "$tools/bin/fdfind"
+    docker cp -L "$id:/usr/bin/fdfind" "$tools/bin/fdfind"
+    "$tools/bin/fdfind" --version
     echo "$tools/bin" >> "$GITHUB_PATH"
     export PATH="$tools/bin:$PATH"
     node --version
@@ -46,9 +47,11 @@ case "$target" in
     ;;
   drawing)
     runtime="$PWD/skills/digitize-drawing/runtime"
-    docker cp "$id:/opt/zelos/terminal" "$RUNNER_TEMP/delivery-python"
+    # venv uses an absolute symlink to Ubuntu’s system Python.
+    mkdir -p "$RUNNER_TEMP/delivery-python"
+    docker cp "$id:/opt/zelos/terminal/." - | tar -x -C "$RUNNER_TEMP/delivery-python"
     for item in .venv node_modules ready.json; do
-      docker cp "$id:/opt/zelos/digitize/$item" "$runtime/"
+      docker cp "$id:/opt/zelos/digitize/$item" - | tar -x -C "$runtime"
     done
     node -e 'const fs=require("node:fs"), file=process.argv[1]+"/ready.json";
       fs.writeFileSync(file,JSON.stringify({...require(file),python:process.argv[1]+"/.venv/bin/python"}))' "$runtime"
