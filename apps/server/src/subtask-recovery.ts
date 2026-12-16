@@ -77,7 +77,7 @@ export async function recoverSubtask(tx: Sql, parent: any, scope: string, spec: 
       })]);
     }
     await tx.query('DELETE FROM notifications WHERE task_id=$1', [prior.id]);
-    await tx.query('DELETE FROM tasks WHERE id=$1', [prior.id]);
+    // The dispatcher copies the versioned bindings before retiring this row.
     const { retryOf: _retry, replaceFailedStartup: _replace, ...replacement } = spec;
     return { replacement: { ...replacement,agent:prior.subtask_spec?.agent,agentDefinition:prior.subtask_spec?.agentDefinition,title: prior.title }, replacedId: prior.id,
       modelSelection:{model:prior.model,provider:prior.model_provider||'zelos',thinkingLevel:prior.thinking_level} };

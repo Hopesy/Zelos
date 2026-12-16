@@ -52,6 +52,21 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
           choices: [{ index: 0, delta, finish_reason: name ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 30, completion_tokens: 10, total_tokens: 40 } }) + '\n\ndata: [DONE]\n\n');
       };
       const finish = () => respond('finish_task', { outcome: 'completed', summary: 'Verified', checks: [{ label: 'actual tool result', passed: true, evidence: 'The preceding operation succeeded' }] });
+      if (users.includes('CLI_BATCH_ASK') || users.includes('CLI_BATCH_PERMISSION')) {
+        const async = users.includes('CLI_BATCH_PERMISSION');
+        const calls = body.messages.flatMap(item => item.tool_calls || []).map(call => call.function.name);
+        if (!calls.length) return respond(async ? 'spawn_agents' : 'delegate_tasks', {
+          mode:'parallel', tasks:(async ? ['CLI_PERMISSION'] : ['ASK_FIRST','ASK_SECOND']).map(prompt=>({title:prompt,prompt,workspace:'isolated'})),
+        });
+        if (async && !messages.includes('授权执行完成')) return respond(null,null,'等待授权');
+        if (!calls.includes('finish_task')) return finish();
+        return respond(null,null,'委派完成');
+      }
+      if (/ASK_FIRST|ASK_SECOND/.test(users)) {
+        const title = users.includes('ASK_FIRST') ? 'First' : 'Second';
+        if (!tools.length) return respond('ask_user',{title,options:['A','B']});
+        return respond(null,null,title+' received');
+      }
       if (users.includes('CLI_RESUME')) { assert.ok(messages.includes('原始项目输入')); return respond(null, null, '已接续原会话'); }
       if (users.includes('CLI_PROFILE')) {
         assert.equal(body.model, 'profile-override');
@@ -177,8 +192,53 @@ test('standalone CLI uses existing project resources, durable sessions and nativ
   await t.test('question exits and can be answered in a subsequent process', async () => {
     const result = await start(['exec', '--json', 'CLI_QUESTION']).done, rows = events(result);
     assert.equal(result.code, 3, result.stderr + result.stdout.slice(-4000)); assert.ok(rows.some(row => row.type === 'input.required'));
-    const resumed = await start(['resume', rows[0].session_id, '--json', '--answer', '蓝色']).done;
+    const resumed = await start(['resume', rows[0].session_id, '--json', '--answer', '蓝色', '--model', 'cli-new']).done;
     assert.equal(resumed.code, 0, resumed.stderr + resumed.stdout.slice(-4000)); assert.equal(events(resumed).at(-1).output, '已收到蓝色');
+    assert.equal(requests.at(-1).model, 'cli-new');
+    const last=events(resumed).at(-1);
+    assert.equal(last.turn_usage.scope,'turn');
+    assert.equal(last.turn_usage.input_tokens+rows.at(-1).usage.input_tokens,last.usage.input_tokens);
+    const failedExport=await start(['resume',rows[0].session_id,'--json','-o',join(base,'missing','out.txt')]).done;
+    const done=events(failedExport).at(-1);
+    assert.equal(done.type,'result');
+    assert.equal(done.status,'completed');
+    assert.equal(done.error_code,'output_write_failed');
+    assert.equal(done.turn_usage.calls,0);
+    assert.equal(done.output,'已收到蓝色');
+  });
+  await t.test('synchronous sibling questions survive exit and resume by question ID without redispatch',async()=>{
+    const result=await start(['exec','--json','--permission-mode','full','CLI_BATCH_ASK']).done;
+    const rows=events(result),id=rows[0].session_id;
+    assert.equal(result.code,3,result.stderr+result.stdout.slice(-1400));
+    const pending=rows.filter(row=>row.type==='input.required');
+    assert.equal(pending.length,2);
+    assert.equal(new Set(pending.map(q=>q.task_id)).size,2);
+    for(const q of pending)assert.ok(rows.some(r=>r.task_id===q.task_id && r.root_task_id===id && r.parent_task_id===id && r.depth===1));
+    const ambiguous=await start(['resume',id,'--json','--answer','A']).done;
+    assert.equal(ambiguous.code,2);
+    assert.match(ambiguous.stderr,/question-id/);
+    const middle=await start(['resume',id,'--json','--question-id',pending[1].question_id,'--answer','B']).done;
+    assert.equal(middle.code,3,middle.stderr+middle.stdout.slice(-1400));
+    assert.equal(events(middle).at(-1).questions[0].id,pending[0].question_id);
+    const end=await start(['resume',id,'--json','--answer','A']).done;
+    assert.equal(end.code,0,end.stderr+end.stdout.slice(-1700));
+    const all=[...rows,...events(middle),...events(end)];
+    assert.equal(all.filter(r=>r.event==='subtask_dispatch').length,1);
+    assert.equal(all.filter(r=>r.event==='question_answer').length,2);
+    assert.equal(events(end).at(-1).output,'委派完成');
+  });
+  await t.test('background child permission can be approved after a CLI restart',async()=>{
+    const result=await start(['exec','--json','--permission-mode','default','CLI_BATCH_PERMISSION']).done;
+    const rows=events(result),id=rows[0].session_id;
+    assert.equal(result.code,3,result.stderr+result.stdout.slice(-1600));
+    const pending=rows.find(row=>row.type==='input.required');
+    assert.equal(pending.question.kind,'permission');
+    assert.notEqual(pending.task_id,rows[0].task_id);
+    const state=events(await start(['status',id,'--json']).done)[0];
+    assert.equal(state.question.id,pending.question_id);
+    const resumed=await start(['resume',id,'--json','--answer','允许本次操作']).done;
+    assert.equal(resumed.code,0,resumed.stderr+resumed.stdout.slice(-1600));
+    assert.ok(events(resumed).some(e=>e.task_id===pending.task_id && e.event==='state' && e.data.status==='completed'));
   });
   await t.test('child runs with its configured model through the same scheduler', async () => {
     const result = await start(['exec', '--json', '--permission-mode', 'full', '--child-model', 'cli-worker', 'CLI_DELEGATE']).done, rows = events(result);

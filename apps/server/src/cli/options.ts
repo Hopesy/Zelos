@@ -5,6 +5,7 @@ import { modelOptionsSchema } from '../agent-policy.js';
 export const help = `Zelos CLI — 在本机项目中运行 Agent
 
 用法：zelos exec [选项] [提示词 | -]
+      zelos acp --stdio [--home <目录>] [--config <JSON> --profile <名称>]
       zelos resume <会话 ID> [选项] [后续提示词 | -]
       zelos status <会话 ID> [--json]
       zelos init
@@ -32,6 +33,8 @@ export const help = `Zelos CLI — 在本机项目中运行 Agent
   --output-format <text|jsonl|stream-json>
   -o, --output-last-message <文件> 保存最终文本
   --answer <内容>                 resume 时回答挂起的问题
+  --question-id <ID>              同时有多个问题时指定答复对象
+  --lock-wait <秒>                resume/status 等待会话锁，默认立即返回
   --resolve-receipt <事件 ID>      resume 时提交人工核对结论
   --outcome <applied|partially_applied|not_applied> --note <核对依据>
   --timeout <秒>                  到期取消任务（默认持续运行）
@@ -45,21 +48,32 @@ export const help = `Zelos CLI — 在本机项目中运行 Agent
 
 export function parseOptions(argv: string[]) {
   const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
-    cwd: { type: 'string', short: 'C' }, skill: { type: 'string', multiple: true }, image: { type: 'string', multiple: true, short: 'i' },
+    stdio: { type: 'boolean' }, cwd: { type: 'string', short: 'C' }, skill: { type: 'string', multiple: true }, image: { type: 'string', multiple: true, short: 'i' },
     config: { type: 'string' }, profile: { type: 'string' }, model: { type: 'string' }, 'child-model': { type: 'string' }, thinking: { type: 'string' },
     'max-output-tokens': { type: 'string' },
     'observation-schema': {type:'string'},
     'permission-mode': { type: 'string' }, json: { type: 'boolean' }, 'output-format': { type: 'string' },
     'output-last-message': { type: 'string', short: 'o' }, answer: { type: 'string' }, timeout: { type: 'string' },
+    'question-id': {type:'string'}, 'lock-wait': {type:'string'},
     'resolve-receipt': { type: 'string' }, outcome: { type: 'string' }, note: { type: 'string' },
     home: { type: 'string' }, 'no-user-resources': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
   } });
   const command = positionals.shift() || 'exec';
   if (values.help) return { ...values, command: 'help' as const, json: false, prompt: '' };
-  if (!['exec', 'resume', 'status'].includes(command)) throw Error('请选择 exec、resume 或 status；使用 --help 查看用法');
-  const session = command !== 'exec' ? z.uuid().parse(positionals.shift()) : undefined;
+  if (!['exec', 'resume', 'status', 'acp'].includes(command)) throw Error('请选择 exec、resume、status 或 acp；使用 --help 查看用法');
+  if (command === 'acp') {
+    const supported = ['stdio','home','config','profile','model','child-model','thinking','max-output-tokens','skill','no-user-resources','permission-mode'];
+    const unknown = Object.keys(values).find(name => !supported.includes(name));
+    if (!values.stdio || positionals.length || unknown) throw Error('用法：zelos acp --stdio，工作目录和提示词由 ACP 客户端提供' + (unknown ? '，请移除 --' + unknown : ''));
+  } else if (values.stdio) throw Error('--stdio 用于 acp');
+  const session = command === 'resume' || command === 'status' ? z.uuid().parse(positionals.shift()) : undefined;
   if (positionals.length > 1) throw Error('请用引号包围提示词，或通过标准输入传入');
   if (values.answer !== undefined && !session) throw Error('--answer 用于 resume');
+  if (values['question-id'] !== undefined) {
+    if (command !== 'resume' || values.answer === undefined) throw Error('--question-id 需要配合 resume --answer');
+    z.uuid().parse(values['question-id']);
+  }
+  if (values['lock-wait'] !== undefined && !session) throw Error('--lock-wait 用于 resume 或 status');
   if (values['resolve-receipt'] !== undefined || values.outcome !== undefined || values.note !== undefined) {
     if (command !== 'resume') throw Error('操作核对选项用于 resume');
     z.string().regex(/^[1-9][0-9]{0,18}$/).parse(values['resolve-receipt']);
@@ -67,15 +81,16 @@ export function parseOptions(argv: string[]) {
     z.string().trim().min(1).max(1200).parse(values.note);
   }
   if (values.image?.length && command !== 'exec' && !positionals[0]) throw Error('恢复时附加图片需要同时提供后续提示词');
-  if (command === 'status' && (positionals.length || Object.keys(values).some(key => !['home', 'json', 'output-format', 'no-user-resources'].includes(key)))) throw Error('status 接受会话 ID、--home 和输出格式');
+  if (command === 'status' && (positionals.length || Object.keys(values).some(key => !['home', 'json', 'output-format', 'no-user-resources','lock-wait'].includes(key)))) throw Error('status 接受会话 ID、--home、--lock-wait 和输出格式');
   const format = z.enum(['text', 'jsonl', 'stream-json']).optional().parse(values['output-format']);
   if (values.json && format === 'text') throw Error('--json 与 --output-format text 冲突');
-  return { ...values, command: command as 'exec' | 'resume' | 'status', session, prompt: positionals[0],
+  return { ...values, command: command as 'exec' | 'resume' | 'status' | 'acp', session, prompt: positionals[0],
     json: values.json || format === 'jsonl' || format === 'stream-json',
     permission: z.enum(['default', 'full', 'plan']).optional().parse(values['permission-mode']),
     thinking: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional().parse(values.thinking),
     maxOutputTokens: values['max-output-tokens'] === undefined ? undefined : z.coerce.number().int().min(256).max(65536).parse(values['max-output-tokens']),
     timeoutSeconds: values.timeout === undefined ? undefined : z.coerce.number().int().min(1).max(604800).parse(values.timeout),
+    lockWaitSeconds: values['lock-wait'] === undefined ? 0 : z.coerce.number().int().min(0).max(300).parse(values['lock-wait']),
   };
 }
 export type Options = Exclude<ReturnType<typeof parseOptions>, { command: 'help' }>;

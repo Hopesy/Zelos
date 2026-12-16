@@ -102,7 +102,7 @@ for (const [tool, args] of [['find', { pattern: 'needle.txt' }], ['grep', { patt
 await writeFile(join(directory, 'needle.txt'), 'NPM_SEARCH_VALUE');
 await succeed(process.execPath, [search]);
 pass('Installed find/grep run offline without global rg/fd');
-result = await run(process.execPath, ['--test', '--test-concurrency=1', ...['cli-setup.test.mjs', 'cli.test.mjs', 'cli-project-tools.test.mjs', 'local-model-configuration.test.mjs'].map(file => join(root, 'apps/server/test', file))], {
+result = await run(process.execPath, ['--test', '--test-concurrency=1', ...['cli-setup.test.mjs', 'cli.test.mjs', 'cli-acp.test.mjs', 'cli-project-tools.test.mjs', 'local-model-configuration.test.mjs'].map(file => join(root, 'apps/server/test', file))], {
   env: { ...env, ZELOS_TEST_CLI_ENTRY: entry, ZELOS_TEST_CLI_NODE: process.execPath }, timeout: 480000,
 });
 await writeFile(join(directory, 'cli-tests.log'), result.stdout + result.stderr);

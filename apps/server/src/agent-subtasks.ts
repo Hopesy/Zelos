@@ -8,12 +8,17 @@ export type Delegation = {
   background?: boolean;
   tasks: { title: string; prompt: string; model?: string; provider?: string; readOnly?: boolean; workspace?: 'shared' | 'isolated'; inputFiles?: string[]; inputFileIds?: string[]; sourceId?: string; source?: import('./project-sources.js').ProjectSource; retryOf?: string; revisionReason?: string; replaceFailedStartup?: boolean;workspaceLayout?:number;agent?:string;agentDefinition?:import('./workspace-agent-definitions.js').AgentDefinition }[];
 };
+type StoredSpec = Delegation['tasks'][number] & { depth?:number; rootTaskId?:string };
+export function dispatchSpec({workspaceLayout,source,depth,rootTaskId,...spec}: StoredSpec) {
+  return spec;
+}
+
 export type Delegate = (callId: string, request: Delegation, signal: AbortSignal) => Promise<{id:string;title:string;status:string;[key:string]:unknown}[]>;
 
 export function subtaskTool(delegate: Delegate, parentSignal: AbortSignal, background = false) {
   return defineTool({
     name: background ? 'spawn_agents' : 'delegate_tasks', label: background ? '派发子任务' : '委派子任务',
-    description: (background ? '异步派发并立即返回子任务 ID，不等待完成。所有任务必须 workspace=isolated；服务负责排队、完成通知和主任务唤醒。' : '委派独立子任务，等待整组实际结果后返回。') + '每项可独立指定 provider 和 model，使用当前账号已配置的供应商凭证；选择顺序为派发参数、Agent 定义、账号子任务默认配置、父任务。默认继承权限、场景及所选技能/连接器，不读取父对话。inputFiles 是父目录内明确选择的文件路径，复制到子目录 input/；inputFileIds 是明确选择的父附件 ID，不默认继承其他附件。每份原图及同源全部页/视图保持在一个任务内，提供清晰范围与来源索引。技能单独加载，所有成果留在子目录。共享目录写入只能 sequential。停止父任务会停止子任务，不递归委派。',
+    description: (background ? '异步派发并立即返回子任务 ID，不等待完成。所有任务必须 workspace=isolated；服务负责排队、完成通知和主任务唤醒。' : '委派独立子任务，等待整组实际结果后返回。') + '每项可独立指定 provider 和 model，使用当前账号已配置的供应商凭证；选择顺序为派发参数、Agent 定义、账号子任务默认配置、父任务。默认继承权限、场景及所选技能/连接器，不读取父对话。inputFiles 是父目录内明确选择的文件路径，复制到子目录 input/；inputFileIds 是明确选择的父附件 ID，不默认继承其他附件。每份原图及同源全部页/视图保持在一个任务内，提供清晰范围与来源索引。技能单独加载，所有成果留在子目录。共享目录写入只能 sequential。停止父任务会停止子任务，数量和深度由宿主统一控制。',
     parameters: Type.Object({
       mode: Type.Union([Type.Literal('sequential'), Type.Literal('parallel')]),
       tasks: Type.Array(Type.Object({ title: Type.String({ minLength: 1, maxLength: 160 }),
@@ -31,13 +36,13 @@ export function subtaskTool(delegate: Delegate, parentSignal: AbortSignal, backg
     }),
     execute: async (id, args, signal) => {
       const children=await delegate(id,{...args,...(background?{background:true}:{})},AbortSignal.any([parentSignal,...(signal?[signal]:[])]));
-      return {content:[{type:'text',text:JSON.stringify(background?{children,notice:'已持久化派发；独立执行，完成或问题会自动唤醒主任务。可用 wait_for_agents 查看/等待进度，也可以结束本轮正文让协调器挂起。派发不代表识别完成。'}:children)}],isError:!background&&children.some(child=>child.status!=='completed'),
+      return {content:[{type:'text',text:JSON.stringify(background?{children,notice:'已持久化派发；独立执行，完成或问题会自动唤醒主任务。可用 wait_for_agents 查看/等待进度，也可以结束本轮正文让协调器挂起。派发不代表识别完成。'}:children)}],isError:!background&&children.some(child=>['blocked','failed','cancelled','interrupted'].includes(child.status)),
         details:{subtasks:{total:children.length,completed:children.filter(child=>child.status==='completed').length,background}}};
     },
   });
 }
 
-export function coordinationTools(host: CoordinationHost, parentSignal: AbortSignal, child: boolean, suspend: () => Promise<void>) {
+export function coordinationTools(host: CoordinationHost, parentSignal: AbortSignal, child: boolean, suspend: () => Promise<void>, canWait = !child) {
   const output = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }], details: {} });
   return [
     ...(!child ? [defineTool({name:'get_project_delivery',label:'读取项目交付',description:'分页读取逐图交付、沿用来源和跨图证据。先不传 sourceId 读取原图列表，再指定 sourceId 查询完整文件 ID/哈希/版本。offset 从 0 开始；使用 nextOffset 继续。',
@@ -73,7 +78,7 @@ export function coordinationTools(host: CoordinationHost, parentSignal: AbortSig
         questionsOnly: Type.Optional(Type.Boolean()), unresolvedOnly: Type.Optional(Type.Boolean()) }),
       execute: async (_id, args) => output(await host.messages(args)),
     }),
-    ...(!child ? [defineTool({
+    ...(canWait ? [defineTool({
       name: 'wait_for_agents', label: '查看子任务进度',
       description: '读取直属子任务的持久状态、校验摘要与成果引用。timeoutMs 最多 30000，等待状态变化或超时；不重复派发、不修改状态。结束本轮后服务仍会自动处理子任务消息。',
       parameters: Type.Object({ timeoutMs: Type.Optional(Type.Integer({ minimum: 0, maximum: 30000 })) }),

@@ -5,6 +5,7 @@ import {runtimePruningReason} from './runtime-pruning-policy.mjs';
 // Runtime dependencies of the shared task engine, generic executor and MCP client.
 // Business parsers/renderers and MCP servers belong to the calling project.
 export const cliDependencies = [
+  '@agentclientprotocol/sdk',
   '@earendil-works/pi-ai', '@earendil-works/pi-coding-agent', '@earendil-works/pi-codemode', '@earendil-works/pi-mcp',
   '@electric-sql/pglite', '@nestjs/common', '@nestjs/core', '@napi-rs/canvas',
   'ajv', 'cron-parser', 'dotenv', 'fast-xml-parser', 'ignore', 'image-size', 'ipaddr.js',

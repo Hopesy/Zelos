@@ -36,6 +36,63 @@ test('project coordination contracts: messages, A2A questions, retries, cancella
   const get=id=>a2a.getTask(GetTaskRequest.fromJSON({id,historyLength:0}),context);
   const list=status=>a2a.listTasks(ListTasksRequest.fromJSON({status,historyLength:0}),context);
 
+  await t.test('one policy controls ordinary requests, nested questions, replay and in-place recovery',async()=>{
+    const limits=tasks.config.agentLimits;
+    let now=Date.now()+5000;
+    const configure=async agent=>{
+      await writeFile(limits.file,JSON.stringify({agent}));
+      await limits.refresh(now+=4000);
+    };
+    const {id}=await a2a.sendMessage(request('General work'),context);
+    const parent=await db.one('SELECT * FROM tasks WHERE id=$1',[id]);
+    const spec={workspace:'isolated',title:'Evidence',prompt:'Read the supplied evidence'};
+    try{
+      await configure({maxConcurrency:16,maxChildren:0});
+      await assert.rejects(dispatch(parent,[spec]),/关闭子任务/);
+      assert.equal((await db.one('SELECT coordination_id FROM tasks WHERE id=$1',[id])).coordination_id,null);
+      await configure({maxConcurrency:20,maxChildren:2,maxDepth:2});
+      await state(id,'running');
+      const callId=randomUUID(),spawn=()=>tasks.delegate(parent,callId,{background:true,mode:'parallel',tasks:[spec]},new AbortController().signal);
+      const [a]=await spawn(),[b]=await dispatch(parent,[spec]);
+      assert.equal((await spawn())[0].id,a.id);
+      await assert.rejects(dispatch(parent,[spec]),/上限 2/);
+      await state(b.id,'failed');
+      assert.equal((await dispatch(parent,[{...spec,retryOf:b.id}]))[0].id,b.id);
+      const direct=await db.one('SELECT * FROM tasks WHERE id=$1',[a.id]);
+      const [leaf]=await dispatch(direct,[spec]);
+      await assert.rejects(dispatch(await db.one('SELECT * FROM tasks WHERE id=$1',[leaf.id]),[spec]),/最大委派深度/);
+      const question={id:randomUUID(),title:'Continue?',options:[]};
+      await state(leaf.id,'waiting',{question,phase:'waiting'});
+      await state(a.id,'waiting',{phase:'coordinating'});
+      await state(id,'waiting',{phase:'coordinating'});
+      assert.equal((await get(id)).metadata.questions[0].taskId,leaf.id);
+      assert.ok((await list('TASK_STATE_INPUT_REQUIRED')).tasks.some(item=>item.id===id));
+      await a2a.sendMessage(request('yes',{questionId:question.id},{taskId:id}),context);
+      assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1',[leaf.id])).status,'queued');
+    }finally{
+      await tasks.cancel(owner,id);
+      await rm(limits.file,{force:true});
+      await limits.refresh(now+4000);
+    }
+  });
+
+  await t.test('output truncation closes outstanding dispatches and old questions',async()=>{
+    const parent=await create(),[queued,waiting]=await dispatch(parent,[{},{}]);
+    await state(waiting.id,'waiting',{phase:'waiting',question:{id:randomUUID(),title:'Pending'}});
+    const agent=app.get(AgentService),original=agent.run;
+    agent.run=async()=>{
+      await state(parent.id,'running',{responseIncomplete:true});
+      return {outcome:'blocked',summary:'truncated'};
+    };
+    try{await tasks.execute(parent,new AbortController());}finally{agent.run=original;}
+    assert.equal((await get(parent.id)).status.state,TaskState.TASK_STATE_FAILED);
+    for(const child of [queued,waiting]){
+      const row=await db.one('SELECT status,agent_state FROM tasks WHERE id=$1',[child.id]);
+      assert.equal(row.status,'cancelled');
+      assert.equal(row.agent_state.question,undefined);
+    }
+  });
+
   await t.test('passive progress, idempotency, correlation, processing and external user questions',async()=>{
     const parent=await create(),[child,other]=await dispatch(parent,[{},{}]);
     await state(parent.id,'waiting',{phase:'coordinating'});await state(child.id,'running');
@@ -147,6 +204,9 @@ test('project coordination contracts: messages, A2A questions, retries, cancella
     const parent=await create(),callId=randomUUID();await state(parent.id,'running');
     const original={mode:'parallel',background:true,tasks:[{title:'PDF-220B',prompt:'Recognize original PDF',workspace:'isolated',inputFiles:['wrong.pdf']}]};
     const [child]=await tasks.delegate(parent,callId,original,new AbortController().signal);
+    const modelBefore=await tasks.models.profiles.task(owner,child.id);
+    assert.ok(modelBefore);
+    await db.query("INSERT INTO task_resource_bindings(task_id,owner_id,payload,metadata) VALUES($1,$2,'frozen',$3)",[child.id,owner,JSON.stringify({revision:7})]);
     const root=taskWorkspaceRoot(directory,parent);await mkdir(root,{recursive:true});
     await writeFile(join(root,'correct.pdf'),'original PDF bytes');
     await assert.rejects(prepareSubtaskWorkspace(root,child.id,['wrong.pdf']),/ENOENT/);
@@ -162,6 +222,8 @@ test('project coordination contracts: messages, A2A questions, retries, cancella
     await db.query("DELETE FROM events WHERE task_id=$1 AND type='subtask_dispatch'",[parent.id]);
     const replaceCall=randomUUID(),replacement={mode:'parallel',background:true,tasks:[{...spec,replaceFailedStartup:true}]};
     const [next]=await tasks.delegate(parent,replaceCall,replacement,new AbortController().signal);
+    assert.deepEqual(await tasks.models.profiles.task(owner,next.id),modelBefore);
+    assert.deepEqual(await db.one('SELECT payload,metadata FROM task_resource_bindings WHERE task_id=$1',[next.id]),{payload:'frozen',metadata:{revision:7}});
     assert.notEqual(next.id,child.id);assert.equal(next.title,'PDF-220B');assert.equal(next.retryOf,undefined);
     assert.equal(await db.one('SELECT id FROM tasks WHERE id=$1',[child.id]),undefined);
     assert.deepEqual((await coordination.list(parent.id)).map(c=>c.id),[next.id]);

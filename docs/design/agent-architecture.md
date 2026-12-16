@@ -39,15 +39,42 @@ Pi `AgentSession` 持续管理模型会话主循环、原生投影、工具管�
 
 现有 `assistant-store.ts`、`assistant-work.ts`、`assistant-tools.ts`、`assistant-subscriptions.ts` 实现事项、跟进、幂等事件与工作记录；`assistant-browser.ts` 管理持久浏览器、观察与用户接管。暂停助手、停止一个任务、取消未来跟进和撤销授权是不同动作，按版本/墓碑阻止旧事件启动新工作。浏览器 profile 可保留，但网站登录/MFA 和有效期仍取决于网站。
 
-图纸项目协调器负责本轮项目范围内的任务，由 `coordination_id` 标识本轮运行。项目主任务与常驻助手共用一个预留协调槽；全局工作槽 `AGENT_CONCURRENCY` 默认 4，每个父任务最多同时执行 4 个子任务，其余任务自动排队接续。实际工具执行同时受云端环境容量约束。
+每次异步协作以 `coordination_id` 标识。协调器与常驻助手共享一个预留协调槽。普通工作槽由实例统一分配，执行环境与供应商容量仍可能影响实际吞吐。
 
 本机 `LocalExecutor` 另外管理工具调用容量：普通工具默认最多占用 8 个执行槽、128 个等待位。独立子任务之间允许并行，同一子任务内保留读写顺序，共享目录写入独占普通工具调度器。文件上下文查询使用 4 个槽和 24 个等待位；插件 RPC 使用 8 个槽和 32 个等待位；插件应答、轮询与关闭使用独立的 8 个槽和 24 个等待位，使等待宿主答复的插件仍可接收控制消息。日志及预览资源读取沿用单独的 24 请求上限。队列满时返回 `EXECUTOR_BUSY`，当前调用尚未进入工具实现。
 
 显式执行截止时间从进入本机调度开始计算，排队取消会立即移出队列并保存终态回执；相同调用 ID 的后续查询沿用回执。运行中的调用在工具退出、清理及回执保存完成后释放执行槽。关闭执行器采用单次清理流程并停止接收新调用。服务侧回执保存按等待实例核对归属，同一等待实例只接收一次终态结果，迟到回调保留当前等待者。2026-10-31 的实现与验证见 [执行层优化记录](../histories/desktop-pi-evolution.md#executor)。
 
+<a id="unified-agent-limits"></a>
+### 统一子 Agent 配置与调用方调度
+
+2026-12-16 用户确认所有调用系统共用一份配置。普通任务按需调用 `spawn_agents` 创建独立工作单元，或直接完成。调用方可并行提交多个普通任务。模型观察节点仅执行结构化推理。账号身份、模型与业务资源分别绑定。
+
+在 Zelos 实例的数据目录保存 `agent-limits.json`，可使用以下示例。初始工作槽沿用 `AGENT_CONCURRENCY`，缺省 4。
+
+```json
+{
+  "agent": {
+    "maxConcurrency": 20,
+    "maxChildren": 16,
+    "maxDepth": 1
+  }
+}
+```
+
+| 配置 | 默认值 | 适用范围 |
+|---|---|---|
+| `maxConcurrency` | 环境初值 | 1–64，实例内独立工作和各级子任务共享。协调等待释放工作容量，协调器共用一个预留槽。 |
+| `maxChildren` | 100 | 0–10000，每个父 taskId 累计创建的直属子任务总数。单次最多 100 项，跨批、同步与异步合计。重放与原任务恢复沿用已有名额，启动替换承接旧名额。 |
+| `maxDepth` | 1 | 0–8，根为第 0 层，默认只允许直接子任务。更深层通过异步隔离委派，文件从直属父目录复制，主任务仍负责对外交付。 |
+
+创建数或深度为 0 时关闭创建能力，独立请求仍可并行。工具目录在会话装载时生成，派发事务再次检查当前策略。缩容保留运行中及已登记的任务。调度器约每 3 秒检查文件，异常沿用最近有效配置，移除后回到初值。旧 `global` 读取为共享工作槽，旧 `accounts` 覆盖退出调度。配置按运行实例生效，各自独立启动的 CLI 进程由调用方安排跨进程并发。
+
+按用户指定的 XDTrace `agy-cli` 路线评估。批次依赖、页级工作目录、区域拆分、复核、CAD 核验、重试接续和成果采纳由 XDTrace 组织。Zelos 按一次委派执行一个独立工作单元，支持带工具写入、只读复核、主会话结果、用量、取消与恢复。使用独立工作目录或按区域隔离写入，再由调用方校验合并。见[基准与待验收项](../histories/desktop-pi-evolution.md#xdtrace-agy-20261216)。
+
 ## 3. 派发、上下文与输入
 
-`spawn_agents` 异步保存并立即返回子 taskId；主 Agent 可以继续工作、调用 `wait_for_agents`，或结束本轮正文，由消息唤醒下一轮。`delegate_tasks` 保留同步兼容，等待整组后返回数组；已建立的异步项目不混用共享目录同步委派。
+`spawn_agents` 异步保存并立即返回子 taskId；主 Agent 可以继续工作、调用 `wait_for_agents`，或结束本轮正文，由消息唤醒下一轮。`delegate_tasks` 保留同步兼容，父任务让出工作槽，子任务经同一队列准入、顺序控制和执行，整组结束后父任务重新取得容量并返回数组；已建立的异步项目不混用共享目录同步委派。
 
 图纸项目先调用 `register_project_sources({sources:[{path,disposition,reason?}, {fileId,disposition,reason?}]})`，每项只给 path/fileId 之一。宿主从实际字节计算 `sha256:<hash>` 身份；同内容多引用合并。分类为 `pending`、`process`、`excluded` 或 `reference`，后两者必须提供依据。全部显式附件必须入清单；目录中的原图仍由主 Agent 清点，登记 API 不自动证明整个目录没有遗漏。下面的 sourceId 使用登记工具返回值。
 
@@ -88,7 +115,7 @@ Pi `AgentSession` 持续管理模型会话主循环、原生投影、工具管�
 
 ## 4. 通信与生命周期
 
-只允许同一项目运行内直属父子通信，不允许兄弟互发或递归委派。
+协作消息沿同一运行内的直属父子关系传递。嵌套任务由直属父任务协调，调用方通过根任务查看各层待答问题及任务归属。
 
 | 接口/消息 | 语义 |
 | --- | --- |
@@ -106,7 +133,7 @@ Pi `AgentSession` 持续管理模型会话主循环、原生投影、工具管�
 
 主任务有活动子任务时进入 `waiting + phase=coordinating`，保持可唤醒；未被新补跑替代的失败任务阻止项目完成。权限或用户信息问题继续走宿主 `questionId` 答复，主 Agent 的业务回复不替代授权。
 
-取消项目先关闭主任务派发，再停止子任务，避免迟到结果重新唤醒。主任务运行失败也停止未完成子任务，保留已有成果。消息不会复活终态任务。
+取消项目先关闭主任务派发，再停止子任务，避免迟到结果重新唤醒。主任务失败、取消或因模型截断、上下文恢复异常而阻塞时，在同一事务关闭未完成的各层子任务，提交后停止在途执行并保留已有成果。消息不会复活终态任务。
 
 ## 5. 恢复、补跑与上下文压缩
 
@@ -177,7 +204,7 @@ A2A 为外部协议边界，采用 `@a2a-js/sdk`、协议 1.0；Pi 稳定 RPC �
 }
 ```
 
-`zelos.task.v1` 是标准 Data Part 中的业务约定。`executionMode` 为 `single`（默认）或 `project`；另支持 `scene`、`fileIds`、`modelProfile`、`model`、`resources`、`projectDelivery`、`thinkingLevel`（low/medium/high/xhigh/max）、`batchId`、`externalTaskId`、`input`、`resultSchema`、`resultFile`、`questionId`。`modelProfile` 引用账号内命名模型配置，任务保存加密快照及版本，子任务/补跑继承；管理接口及选择规则见 [独立服务方案](xdterminal-service-deployment.md#3-单实例模型配置与切换)。`resources` 固定调用方 Skill/MCP/执行入口；`projectDelivery` 固定每份原件的范围、业务 Schema 和成果封装，具体见 [调用方项目交付](project-output.md#调用方项目交付)。未知字段拒绝，单任务最多 100 个文件。普通资料 Data Part 不具有配置权限。
+`zelos.task.v1` 是标准 Data Part 中的业务约定。普通请求省略 `executionMode` 或传 `agent`。旧 `single` 和 `project` 继续使用同一 Agent 执行入口，`project` 提前建立协调身份。`observation` 保留无工具推理。`projectDelivery`、`rerunProject` 按资料合同触发。另支持 `scene`、`fileIds`、`modelProfile`、`model`、`resources`、`projectDelivery`、`thinkingLevel`（low/medium/high/xhigh/max）、`batchId`、`externalTaskId`、`input`、`resultSchema`、`resultFile`、`questionId`。`modelProfile` 引用账号内命名模型配置，任务保存加密快照及版本，子任务/补跑继承；管理接口及选择规则见 [独立服务方案](xdterminal-service-deployment.md#3-单实例模型配置与切换)。`resources` 固定调用方 Skill/MCP/执行入口；`projectDelivery` 固定每份原件的范围、业务 Schema 和成果封装，具体见 [调用方项目交付](project-output.md#调用方项目交付)。未知字段拒绝，单任务最多 100 个文件。普通资料 Data Part 不具有配置权限。
 
 输入 URL 必须来自本服务上传，不接受任意外链、Windows 路径或内嵌 base64。messageId 按账号去重，同内容重投返回原任务，同 ID 不同内容拒绝；任务、消息去重和 A2A 映射一起提交。及时保存返回的 taskId/contextId。
 

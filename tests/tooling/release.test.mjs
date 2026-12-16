@@ -9,6 +9,16 @@ import { fileURLToPath } from 'node:url';
 import release from '../../apps/server/release-runtime.cjs';
 import { updateImageEnvironment, releaseEnvironment, pullRelease } from '../../scripts/pull-release.mjs';
 import { validateSandboxHost } from '../../apps/server/src/sandbox-policy.mjs';
+import { checkTag } from '../../scripts/npm-cli-release.mjs';
+
+test('npm CLI releases require the matching CLI tag and keep desktop releases separate', async () => {
+  const { version } = JSON.parse(await readFile(new URL('../../apps/cli/package.json', import.meta.url), 'utf8'));
+  assert.doesNotThrow(() => checkTag('publish', 'refs/tags/cli-v' + version));
+  for (const ref of ['refs/tags/v' + version, 'refs/tags/cli-v' + version + '.1', 'refs/heads/cli-v' + version, 'refs/tags/cli-latest-v' + version]) {
+    assert.throws(() => checkTag('publish', ref), /CLI tag/);
+  }
+  assert.throws(() => checkTag('promote', 'refs/tags/cli-v' + version), /CLI tag/);
+});
 
 const digest = 'a'.repeat(64), hash = 'b'.repeat(64);
 test('public cloud preflight rejects ordinary runtimes and ineffective resource controls', () => {

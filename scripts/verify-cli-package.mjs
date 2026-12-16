@@ -50,7 +50,7 @@ for (const command of ['npm', 'npx']) {
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout.trim(), /^\d+\.\d+\.\d+$/);
 }
-result = await run(node, ['--test', '--test-concurrency=1', join(root, 'apps/server/test/cli-setup.test.mjs'), join(root, 'apps/server/test/cli.test.mjs'), join(root, 'apps/server/test/cli-project-tools.test.mjs')], {
+result = await run(node, ['--test', '--test-concurrency=1', join(root, 'apps/server/test/cli-setup.test.mjs'), join(root, 'apps/server/test/cli.test.mjs'), join(root, 'apps/server/test/cli-acp.test.mjs'), join(root, 'apps/server/test/cli-project-tools.test.mjs')], {
   env: { ...env, ZELOS_TEST_CLI_ENTRY: entry, ZELOS_TEST_CLI_NODE: node }, timeout: 420000,
 });
 await writeFile(join(directory, 'cli-tests.log'), result.stdout + result.stderr);

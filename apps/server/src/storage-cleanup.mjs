@@ -26,8 +26,8 @@ export async function cleanupStorageLocked(root, options={}) {
   let release;
   try {
     if(!options.dryRun){
-      const rootId=await ledger.registerRoot(location.root,{instanceId:location.instanceId,policy:resolveStorageBudget(location.settings)});
-      release=beginStorageMaintenance(ledger,rootId,'legacy');
+      const accounting=await ledger.registerAccountingRoot(location.root,{instanceId:location.instanceId,policy:resolveStorageBudget(location.settings),widen:false});
+      release=beginStorageMaintenance(ledger,accounting.id,'legacy');
       if(!release)return {status:'skipped',reason:'maintenance-busy',root};
     }
     // Every enrolled namespace belongs to the lease-aware collector, including paths recreated after collection.

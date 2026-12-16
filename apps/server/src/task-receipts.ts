@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Database } from "./database.js";
 import { TasksService } from "./tasks.js";
 import { ProjectsService } from "./projects.js";
+import { taskTreeSql } from "./task-tree.js";
 
 const resolutionSchema = z.object({
   receiptId: z.string().refine(value => /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n),
@@ -11,21 +12,32 @@ const resolutionSchema = z.object({
   idempotencyKey: z.uuid(),
 }).strict();
 type Resolution = z.infer<typeof resolutionSchema>;
-const latest = "SELECT DISTINCT ON(data->>'key') id,data,created FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC";
+const latest = "SELECT DISTINCT ON(data->>'key') id,task_id,data,created FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC";
+const receiptItem = (row:any) => ({ eventId: String(row.id), key: row.data.key, name: row.data.name, runId: row.data.runId, status: row.data.status, resolution: row.data.resolution, created: row.created, input: row.input, target: row.target || "cloud" });
+const receiptDetails = (source:string) => `SELECT r.id,r.task_id,r.data-'result' AS data,r.created,s.data->'input' AS input,s.data->>'executionTarget' AS target
+  FROM (${source}) r LEFT JOIN LATERAL (SELECT data FROM events WHERE task_id=r.task_id AND type='tool_start' AND data->>'name'=r.data->>'name'
+    AND (data->>'name') || ':' || (data->>'id')=r.data->>'key' AND data->>'runId'=r.data->>'runId' ORDER BY id DESC LIMIT 1) s ON true`;
 
 /** Human reconciliation never executes a tool or invents an executor result. */
 @Injectable()
 export class TaskReceipts {
   constructor(@Inject(Database) private db: Database, @Inject(TasksService) private tasks: TasksService, @Inject(ProjectsService) private projects: ProjectsService) {}
 
+  async pendingTree(owner:string,root:string) {
+    const source=`SELECT DISTINCT ON(task_id,data->>'key') id,task_id,data,created FROM events
+      WHERE task_id IN (SELECT id FROM scope) AND type='tool_receipt' ORDER BY task_id,data->>'key',id DESC`;
+    const rows=await this.db.rows(`${taskTreeSql} ${receiptDetails(source)} WHERE r.data->>'status'='started' ORDER BY r.id DESC`,[owner,root]);
+    return rows.map(row=>({...receiptItem(row),task_id:row.task_id}));
+  }
+
   async list(owner: string, taskId: string, offset = 0) {
     const task = await this.tasks.get(owner, taskId);
     const [rows, counts] = await Promise.all([
-      this.db.rows(`SELECT r.id,r.data-'result' AS data,r.created,s.data->'input' AS input,s.data->>'executionTarget' AS target FROM (${latest}) r LEFT JOIN LATERAL (SELECT data FROM events WHERE task_id=$1 AND type='tool_start' AND data->>'name'=r.data->>'name' AND (data->>'name') || ':' || (data->>'id')=r.data->>'key' AND data->>'runId'=r.data->>'runId' ORDER BY id DESC LIMIT 1) s ON true WHERE r.data->>'status' IN ('started','resolved') ORDER BY CASE WHEN r.data->>'status'='started' THEN 0 ELSE 1 END,r.id DESC LIMIT 20 OFFSET $2`, [taskId, offset]),
+      this.db.rows(`${receiptDetails(latest)} WHERE r.data->>'status' IN ('started','resolved') ORDER BY CASE WHEN r.data->>'status'='started' THEN 0 ELSE 1 END,r.id DESC LIMIT 20 OFFSET $2`, [taskId, offset]),
       this.db.one(`SELECT count(*) FILTER(WHERE data->>'status'='started') AS pending,count(*) FILTER(WHERE data->>'status' IN ('started','resolved')) AS total FROM (${latest}) r`, [taskId]),
     ]);
     return {
-      items: rows.map(row => ({ eventId: String(row.id), key: row.data.key, name: row.data.name, runId: row.data.runId, status: row.data.status, resolution: row.data.resolution, created: row.created, input: row.input, target: row.target || "cloud" })),
+      items: rows.map(receiptItem),
       pending: Number(counts?.pending || 0), total: Number(counts?.total || 0),
       nextOffset: offset + rows.length < Number(counts?.total || 0) ? offset + rows.length : null,
       readOnly: task.readOnly,

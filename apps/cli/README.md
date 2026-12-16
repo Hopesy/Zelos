@@ -5,14 +5,14 @@
 当前发行目标为 Windows x64，运行环境为 Node.js 24+（含 npm）。
 
 ```powershell
-npm install -g @zelos/cli
+npm install -g zelos-cli
 zelos --version
 zelos init
 zelos configure --show
 zelos exec --cwd "C:\项目" --skill "C:\项目\skills\SKILL.md" --json "执行 TASK.md 中的任务"
 ```
 
-本地发行文件也可以安装：`npm install -g .\zelos-cli-0.1.0.tgz`。npm 自动安装执行依赖并生成 `zelos` 命令；包内提供通用文件搜索工具。首次运行可直接使用，安装阶段支持 `--ignore-scripts`。
+使用本地发行文件时，运行 `npm install -g .\zelos-cli-0.1.1.tgz`。npm 自动安装执行依赖并生成 `zelos` 命令。包内提供通用文件搜索工具，安装阶段支持 `--ignore-scripts`。
 
 首次启动自动初始化 `%USERPROFILE%\.zelos`；`ZELOS_HOME` 可指定统一目录。`settings.json` 管理通用设置，`models.json` 保存主、子模型及凭据引用，加密凭据与密钥保存在 `state/auth/`，备份时一起保存。`projects/<项目 ID>/sessions/` 保存会话。已有旧目录通过下述迁移命令升级。
 
@@ -31,7 +31,15 @@ $credential = Read-Host "模型 API Key" -AsSecureString
 
 `zelos resume <session-id>` 恢复会话，`zelos status <session-id>` 查看状态，`zelos --help` 查看完整参数。`--json` 将 stdout 保留为 JSONL 协议，运行诊断写入 stderr。
 
-升级：`npm install -g @zelos/cli@<版本>`。卸载：`npm uninstall -g @zelos/cli`。配置与会话存放在用户目录，随程序升级和卸载保留。
+主任务或子任务需要答复时，CLI 以 3 退出。使用 `zelos resume <session-id> --question-id <question_id> --answer "答复" --json` 处理指定问题。只有一个问题时可省略 `--question-id`。异常终止后可用 `--lock-wait 35` 等待会话锁释放。
+
+自动化调用按 `task.event` 的 `root_task_id`、`parent_task_id`、`task_id` 和 `depth` 区分父子任务。按次登记 `result.turn_usage`，会话汇总使用 `result.usage`。两者均将未缓存输入与缓存读写分列。可选正文导出失败时，`result` 保留任务状态、正文和 `export_error`，可直接保存正文。
+
+### 通过 ACP 接入编辑器
+
+在支持 Agent Client Protocol v1 的宿主中，将命令设为 `zelos`，参数设为 `["acp", "--stdio"]`。宿主创建会话时传入项目绝对路径和空的 `mcpServers` 列表。模型、Skill、MCP 和工具权限沿用本机配置。支持连续图文对话、增量输出、工具状态、交互授权、取消和关闭会话。每个会话同时执行一轮，多会话可独立运行。
+
+运行 `npm install -g zelos-cli@latest` 升级，或使用 `npm uninstall -g zelos-cli` 卸载。配置与会话存放在用户目录，随程序升级和卸载保留。
 
 维护者使用仓库根目录的 `pnpm run cli:npm:pack` 和 `pnpm run cli:npm:verify` 构建及验收发行文件；以 `release/npm-package.json`、`release/npm-verification.json` 为实际体积、SHA256 和验收记录。
 ## 存储布局 v2

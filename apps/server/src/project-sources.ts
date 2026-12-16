@@ -132,7 +132,7 @@ export async function sourceForDispatch(tx: Sql, parent: any, spec: any): Promis
   const manifest = parent.project_sources as ProjectSourceManifest | null;
   if (!manifest) {
     if (spec.sourceId) throw Error('请先用 register_project_sources 登记原图清单');
-    if (isDrawingScene(parent.scene_context)) {
+    if (!parent.parent_task_id && isDrawingScene(parent.scene_context)) {
       // Existing projects predate the inventory contract. Let recovery retain
       // their original child; new dispatches still require a source inventory.
       const prior = spec.retryOf && (await tx.query('SELECT subtask_spec FROM tasks WHERE id=$1 AND parent_task_id=$2 AND owner_id=$3 AND coordination_id=$4',

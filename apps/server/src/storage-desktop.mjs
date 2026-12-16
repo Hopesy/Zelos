@@ -17,9 +17,11 @@ export async function bindDesktopStorage(stateDir,{ownerId,home}={}) {
   if(!inside(location.root,stateDir))throw invalid();
   const policy=resolveStorageBudget(location.settings,{ownerId}),ledger=await openStorageLedger(location.directory);
   try{
-    const rootId=await ledger.registerRoot(location.root,{instanceId:location.instanceId,policy});
-    const measurements=[{scope:{},relativePath:''},{scope:{ownerId},relativePath:relative(location.root,stateDir),exclusive:true}];
-    await ledger.registerScopePaths(rootId,measurements);
+    // A project containing the local home can already own the accounting root.
+    // Keep the executor's exclusive scope bound to its original directory.
+    const root=await ledger.registerAccountingRoot(location.root,{instanceId:location.instanceId,policy,widen:false});
+    const measurements=[{scope:{},relativePath:relative(root.path,location.root)},{scope:{ownerId},relativePath:relative(root.path,stateDir),exclusive:true}];
+    await ledger.registerScopePaths(root.id,measurements);
   } finally {ledger.close();}
   return location;
 }
@@ -41,8 +43,8 @@ export async function reserveDesktopWorkspaceWrite(stateDir,{ownerId,workspaceId
   if(location.root!==base.root){
     const policy=resolveStorageBudget(base.settings,{ownerId}),ledger=await openStorageLedger(base.directory);
     try{
-      const rootId=await ledger.registerRoot(base.root,{instanceId:base.instanceId,policy});
-      const measured=[{scope:{},relativePath:''},{scope:{ownerId},relativePath:relative(base.root,stateDir)}].filter(item=>{const name=item.scope.ownerId?'account':'instance';return policy.limits[name+'MiB']!==null||policy.limits[name+'Files']!==null;});
+      const {id:rootId,path}=await ledger.registerAccountingRoot(base.root,{instanceId:base.instanceId,policy,widen:false});
+      const measured=[{scope:{},relativePath:relative(path,base.root)},{scope:{ownerId},relativePath:relative(path,stateDir)}].filter(item=>{const name=item.scope.ownerId?'account':'instance';return policy.limits[name+'MiB']!==null||policy.limits[name+'Files']!==null;});
       for(let attempt=0;measured.length;attempt++)try{await ledger.measure(rootId,measured,{allowActive:true});break;}catch(error){if(error.code!=='STORAGE_MEASUREMENT_CHANGED'||attempt>=7)throw error;await delay(10*(attempt+1),undefined,{signal:write.signal});}
     } finally {ledger.close();}
   }

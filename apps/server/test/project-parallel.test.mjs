@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -74,11 +74,6 @@ test('default project runs four children, keeps coordinator available and starts
   const queued = children.find(child => !active.has(child.id)), first = started[0];
   assert.ok(queued);
   assert.equal((await db.one('SELECT status FROM tasks WHERE id=$1', [queued.id])).status, 'queued');
-  // Extra global slots remain available to other projects; this project retains four workers.
-  config.concurrency = 8;
-  await tasks.tick();
-  assert.equal(started.length, 4);
-  config.concurrency = 4;
   await new AgentCoordination(db).send(owner, first, 'progress-with-four', { to: 'parent', kind: 'information', content: 'All four drawings are progressing.' });
   await until(() => coordinatedWithFour);
   assert.equal(active.size, 4, 'coordinator runs while all four child slots are occupied');
@@ -91,4 +86,35 @@ test('default project runs four children, keeps coordinator available and starts
   assert.equal(new Set(started).size, 5);
   assert.equal(started.length, 5);
   assert.ok((await db.rows('SELECT status FROM tasks WHERE parent_task_id=$1', [parentId])).every(child => child.status === 'completed'));
+
+  await t.test('shared policy replaces the four-child pool and retains valid settings on reload errors',async()=>{
+    const limits=config.agentLimits;
+    let now=Date.now()+5000;
+    const apply=async value=>{
+      await writeFile(limits.file,JSON.stringify(value));
+      await limits.refresh(now+=4000);
+    };
+    await apply({global:5,accounts:{[owner]:1}});
+    assert.equal(limits.global,5);
+    await apply({agent:{maxConcurrency:5,maxChildren:16,maxDepth:1}});
+    await apply({agent:{maxConcurrency:0,maxChildren:0}});
+    assert.equal(limits.global,5);assert.equal(limits.maxChildren,16);
+    const root=await tasks.create(owner,{prompt:'Fan out',permissionMode:'full'},false,false,{source:'a2a',created:async()=>{}});
+    await db.query("UPDATE tasks SET status='running' WHERE id=$1",[root.id]);
+    const dispatch=n=>tasks.delegate(root,randomUUID(),{mode:'parallel',background:true,
+      tasks:Array.from({length:n},(_,i)=>({title:'Work '+i,prompt:'Check evidence',workspace:'isolated'}))},new AbortController().signal);
+    await dispatch(5);
+    await assert.rejects(dispatch(12),/上限 16/);
+    await apply({agent:{maxConcurrency:5,maxChildren:20,maxDepth:1}});
+    await dispatch(15);
+    await assert.rejects(dispatch(1),/上限 20/);
+    await db.query("UPDATE tasks SET status='waiting',agent_state=$2 WHERE id=$1",[root.id,JSON.stringify({phase:'coordinating'})]);
+    await until(()=>active.size===5);
+    assert.equal(peak,5);
+    await tasks.cancel(owner,root.id);
+    await until(()=>!active.size);
+    assert.equal((await tasks.subtasks(owner,root.id)).length,20);
+    await rm(limits.file);await limits.refresh(now+4000);
+    assert.equal(limits.global,4);
+  });
 });

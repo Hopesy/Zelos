@@ -1,7 +1,12 @@
 {
-  "name": "@zelos/cli",
-  "version": "0.1.0",
+  "name": "zelos-cli",
+  "version": "0.1.1",
   "description": "Zelos Agent execution CLI with shared desktop configuration and project-owned skills and tools",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hopesy/Zelos.git",
+    "directory": "apps/cli"
+  },
   "type": "module",
   "license": "UNLICENSED",
   "bin": {

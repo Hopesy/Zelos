@@ -1,21 +1,17 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { npmCliPath } from './package-manager.mjs';
+import { checkTag, verifiedArchive } from './npm-cli-release.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const metadata = JSON.parse(await readFile(join(root, 'release/npm-package.json'), 'utf8'));
-const verified = JSON.parse(await readFile(join(root, 'release/npm-verification.json'), 'utf8'));
-const template = JSON.parse(await readFile(join(root, 'apps/cli/package.json'), 'utf8'));
-const archive = join(root, 'release', metadata.archive.file);
-assert.equal(metadata.name, template.name); assert.equal(metadata.version, template.version);
-assert.equal(verified.ok, true, 'Run pnpm run cli:npm:verify first');
-assert.equal(verified.archiveSha256, metadata.archive.sha256, 'Verify this exact tarball before publication');
-assert.equal(createHash('sha256').update(await readFile(archive)).digest('hex'), metadata.archive.sha256);
 const args = process.argv.slice(2);
 assert.ok(args.every(arg => arg === '--dry-run'), 'Supported option: --dry-run');
-const result = spawnSync(process.execPath, [npmCliPath(), 'publish', archive, '--access', 'public', '--registry=https://registry.npmjs.org/', ...args], { cwd: root, stdio: 'inherit', windowsHide: true });
+const ci = process.env.GITHUB_ACTIONS === 'true';
+if (ci) {
+  assert.equal(process.env.GITHUB_EVENT_NAME, 'push');
+  checkTag('publish');
+}
+const {archive} = await verifiedArchive();
+const result = spawnSync(process.execPath, [npmCliPath(), 'publish', archive, '--access', 'public',
+  '--registry=https://registry.npmjs.org/', '--tag', ci ? 'next' : 'latest',
+  ...(ci ? ['--provenance'] : []), ...args], { stdio:'inherit', windowsHide:true });
 process.exitCode = result.status ?? 1;

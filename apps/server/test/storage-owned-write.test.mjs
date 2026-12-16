@@ -4,7 +4,8 @@ import {mkdir,mkdtemp,writeFile,readFile,rm,lstat} from 'node:fs/promises';
 import {join,resolve,relative,isAbsolute} from 'node:path';
 import {tmpdir} from 'node:os';
 import {reserveOwnedDirectoriesWrite} from '../dist/storage-owned-write.mjs';
-import {reserveDesktopWorkspaceWrite} from '../dist/storage-desktop.mjs';
+import {bindDesktopStorage,reserveDesktopWorkspaceWrite} from '../dist/storage-desktop.mjs';
+import {cleanupStorageLocked} from '../dist/storage-cleanup.mjs';
 import {storageLocation,reserveStorageWrite} from '../dist/storage-governance.mjs';
 import {openStorageLedger} from '../dist/storage-ledger.mjs';
 import {resolveStorageBudget} from '../dist/storage-budget.mjs';
@@ -39,6 +40,16 @@ test('idle child roots widen atomically, preserving receipts and complete measur
  assert.equal((await f.ledger.reserve(root.id,{operationId:'old-operation',scope:f.scope,bytes:10,files:1,policy:f.policy})).status,'settled');
  assert.equal(f.ledger.db.prepare('SELECT paths_complete FROM usage WHERE scope=?').get(JSON.stringify(['task','owner','workspace','task'])).paths_complete,1);
  assert.equal(await readFile(join(child,'data'),'utf8'),'0123456789');
+});
+
+test('a second local session and cleanup reuse a project root containing the CLI home',async t=>{
+ const f=await fixture(t),state=join(f.home,'state','executor'),binding={home:f.home,ownerId:f.scope.ownerId};
+ await bindDesktopStorage(state,binding);
+ await f.ledger.registerAccountingRoot(f.base,{instanceId:f.location.instanceId,policy:f.policy});
+ await bindDesktopStorage(state,binding);
+ await cleanupStorageLocked(f.home,{automatic:true});
+ const rows=f.ledger.db.prepare('SELECT r.path AS base,s.path FROM roots r JOIN scope_paths s ON r.id=s.root WHERE s.exclusive=1').all();
+ assert.deepEqual(rows.map(row=>resolve(row.base,row.path)),[state]);
 });
 
 test('legacy desktop snapshots remain writable after their accounting root widens',async t=>{

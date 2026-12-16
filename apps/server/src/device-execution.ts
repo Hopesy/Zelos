@@ -22,7 +22,7 @@ import { normalizeExecutionCapabilities } from './execution-capabilities.js';
 
 export const wireLimit = 32 * 1024 * 1024;
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; projectId?: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;settingsVersion?:string;shellSandbox?:'windows-mxc';accountScope?:string;subtaskInputs?:string[];subtaskRetryOf?:string;subtaskSource?:import('./project-sources.js').ProjectSource;subtaskLayout?:number;executionContract?:ExecutionContract };
+export type DeviceCall = { version: 1 | 2; id: string; taskId: string; runId: string; workspaceId: string; projectId?: string; tool: string; args: any; deadline: number | null; authorized?: boolean;runtimeShell?:RuntimeShell;settingsVersion?:string;shellSandbox?:'windows-mxc';accountScope?:string;subtaskInputs?:string[];subtaskParent?:string;subtaskRetryOf?:string;subtaskSource?:import('./project-sources.js').ProjectSource;subtaskLayout?:number;executionContract?:ExecutionContract };
 type Pending = { device: string; call: DeviceCall; resolve: (value: any) => void; reject: (error: Error) => void; update?: (value: any) => void; cleanup: () => void; seq: number; accepting?: boolean };
 export interface EmbeddedExecutor {
   readonly storageStatusVersion?: 1;
@@ -374,6 +374,7 @@ export class DeviceExecution implements OnModuleDestroy {
     }
     // The server derives execution scope from persisted tasks, never model tool arguments.
     delete call.subtaskInputs;
+    delete call.subtaskParent;
     delete call.subtaskRetryOf;
     delete call.subtaskSource;
     delete call.subtaskLayout;
@@ -383,6 +384,7 @@ export class DeviceExecution implements OnModuleDestroy {
     if (scope && isolatedSubtask(scope)) {
       if (call.workspaceId!==scope.workspace_id || call.accountScope) throw new DeviceExecutionError('独立子任务不能使用其他目录的连接器','TOOL_ERROR');
       call.subtaskInputs=scope.subtask_spec.inputFiles||[];
+      if(scope.subtask_spec.depth>1)call.subtaskParent=scope.parent_task_id;
       if(scope.subtask_spec.retryOf)call.subtaskRetryOf=scope.subtask_spec.retryOf;
       if(scope.subtask_spec.source)call.subtaskSource=scope.subtask_spec.source;
       if(scope.subtask_spec.workspaceLayout>=2)call.subtaskLayout=scope.subtask_spec.workspaceLayout;

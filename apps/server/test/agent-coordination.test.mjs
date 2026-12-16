@@ -143,6 +143,9 @@ test('async project agents: real Pi contexts, parent questions, durable receipts
   const external=await a2a.getTask(GetTaskRequest.fromJSON({id:parent.id}),context);
   assert.equal(external.status.state,TaskState.TASK_STATE_COMPLETED);assert.equal(external.metadata.children.length,2);
   assert.equal(external.artifacts.length,2);
+  const billed=await db.rows("SELECT resource_id,sum(output_tokens) AS tokens FROM usage_entries WHERE owner_id=$1 AND kind='tokens' GROUP BY resource_id",[owner]);
+  assert.equal(billed.length,3);
+  assert.equal(external.metadata.usage.output_tokens,billed.reduce((n,item)=>n+Number(item.tokens),0));
   for(const artifact of external.artifacts){assert.ok(children.some(child=>child.id===artifact.parts[0].metadata.sourceTaskId));await a2a.file(owner,artifact.artifactId);}
   assert.ok(requests.length>=8);
   // The desktop's Continue action resumes safe transient failures in-place,

@@ -4,12 +4,11 @@ import { z } from 'zod';
 import { resourceReference } from './service-resources-schema.js';
 import { callerDeliveryContract } from './caller-delivery-contract.js';
 import { inputBundleReferences } from './input-bundle-contract.js';
-import { RequestMalformedError } from '@a2a-js/sdk/errors';
 
 export const contractType='zelos.task.v1';
 export const taskOptions=z.object({
   type:z.literal(contractType),
-  executionMode:z.enum(['single','project','observation']).default('single'),
+  executionMode:z.enum(['agent','single','project','observation']).default('agent'),
   rerunProject:z.object({taskId:z.uuid(),sourceIds:z.array(z.string().regex(/^sha256:[a-f0-9]{64}$/)).min(1).max(100)}).strict().optional(),
   scene:z.object({id:z.string().min(1).max(80),templateId:z.string().min(1).max(80).optional()}).strict().optional(),
   fileIds:z.array(z.uuid()).max(100).default([]),
@@ -31,7 +30,7 @@ export const taskOptions=z.object({
 export type TaskOptions=z.infer<typeof taskOptions>;
 export { contentDigest as requestHash } from './content-digest.js';
 export function validateSchema(schema:Record<string,unknown>) {
-  if(JSON.stringify(schema).length>65536)throw new RequestMalformedError('结果 Schema 不能超过 64 KiB');
+  if(JSON.stringify(schema).length>65536)throw Error('结果 Schema 不能超过 64 KiB');
   try {
     // Compile locally only. Unresolved/external references are rejected, never fetched.
     const validate=(String(schema.$schema||'').includes('2020-12')
@@ -39,5 +38,5 @@ export function validateSchema(schema:Record<string,unknown>) {
       : new Ajv({strict:false,validateFormats:false})).compile(schema);
     if('$async' in validate&&validate.$async)throw Error('Async schema is not supported');
     return validate;
-  } catch { throw new RequestMalformedError('结果 Schema 无效；支持 draft-07 / 2020-12，引用须在 Schema 内定义'); }
+  } catch { throw Error('结果 Schema 无效；支持 draft-07 / 2020-12，引用须在 Schema 内定义'); }
 }

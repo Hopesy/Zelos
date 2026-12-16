@@ -10,8 +10,15 @@ const open = (alias: 't' | 'c') => `${alias}.stop_requested_at IS NULL
   AND ${alias}.status IN ('${states.join("','")}')
   AND COALESCE(${alias}.agent_state->'question'->>'id','')<>''`;
 
+// The host stamps rootTaskId only for nested descendants. Synchronous children
+// share their parent's null coordination id until the compatibility call ends.
+export function taskDescendantSql(child:string,root:string){
+  return `((${child}.parent_task_id=${root}.id OR ${child}.subtask_spec->>'rootTaskId'=${root}.id)
+    AND ${child}.owner_id=${root}.owner_id AND ${child}.coordination_id IS NOT DISTINCT FROM ${root}.coordination_id)`;
+}
+
 // The enclosing task query uses alias t. Only the current attempt contributes.
 export const ownQuestionSql = open('t');
 export const childQuestionSql = `EXISTS(SELECT 1 FROM tasks c
-  WHERE c.parent_task_id=t.id AND c.coordination_id=t.coordination_id AND ${open('c')}
+  WHERE ${taskDescendantSql('c','t')} AND ${open('c')}
     AND NOT EXISTS(SELECT 1 FROM tasks r WHERE r.coordination_id=c.coordination_id AND r.subtask_spec->>'retryOf'=c.id))`;

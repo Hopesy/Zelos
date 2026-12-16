@@ -73,6 +73,21 @@ test('receipt reconciliation preserves evidence and restores tasks without repla
       }
       assert.equal((await api('GET', `/tasks/${id}/receipts?offset=-1`, undefined, owner.cookie)).status, 400);
     });
+    await t.test('CLI tree receipts keep equal tool IDs separate and route a nested decision by event ID',async()=>{
+      const { TaskReceipts }=await import('../dist/task-receipts.js');
+      const service=app.get(TaskReceipts),root=await seed(),child=await seed(),leaf=await seed();
+      await db.query('UPDATE tasks SET parent_task_id=$2 WHERE id=$1',[child,root]);
+      await db.query('UPDATE tasks SET parent_task_id=$2 WHERE id=$1',[leaf,child]);
+      const first=await receipt(root,'write_file',{path:'root.txt'},'same');
+      const second=await receipt(leaf,'write_file',{path:'leaf.txt'},'same');
+      const pending=await service.pendingTree(owner.body.id,root);
+      assert.deepEqual(pending.map(r=>[r.task_id,r.eventId]),[[leaf,second.eventId],[root,first.eventId]]);
+      assert.match(pending[0].input.text,/leaf.txt/);
+      assert.doesNotMatch(JSON.stringify(pending),/PRIVATE_RESULT/);
+      assert.deepEqual(await service.pendingTree(other.body.id,root),[]);
+      await service.resolve(owner.body.id,pending[0].task_id,decide(second));
+      assert.deepEqual((await service.pendingTree(owner.body.id,root)).map(r=>r.eventId),[first.eventId]);
+    });
     await t.test('concurrent identical decisions append one record, preserve history, and never execute a tool', async () => {
       const id = await seed(), row = await receipt(id), value = decide(row, 'applied', '已确认 "文件" 内容，保留原始回执。'), before = requests.length;
       const results = await Promise.all([resolveReceipt(id, value), resolveReceipt(id, value)]);

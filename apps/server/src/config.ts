@@ -23,7 +23,6 @@ export class Config {
   readonly agentLimits = new AgentLimits(this.dataDir,defaultAgentConcurrency(process.env.AGENT_CONCURRENCY));
   get concurrency(){return this.agentLimits.global;}
   set concurrency(value:number){this.agentLimits.setBaseline(value);}
-  readonly subtaskConcurrency = 4;
   readonly secret: Buffer;
   accountHome(owner: string): string { return storage.account(this.dataDir, owner); }
   constructor() {

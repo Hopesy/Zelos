@@ -42,6 +42,25 @@ test('project scheduling with one worker: coordinator progress, permission waits
   const children=await tasks.delegate(parent,randomUUID(),{mode,background:true,tasks:labels.map(title=>({title,prompt:'Scheduling boundary fixture',workspace:'isolated'}))},new AbortController().signal);
   await db.query("UPDATE tasks SET status='waiting',agent_state='{\"phase\":\"coordinating\"}' WHERE id=$1",[id]);return {id,children};
  };
+ await t.test('synchronous compatibility delegation releases and reacquires the single worker slot',async()=>{
+  const root=await tasks.create(owner,{prompt:'One synchronous batch',permissionMode:'full'},false,false);
+  const original=agent.run;
+  let running=0,peak=0,result;
+  agent.run=async(task,signal,emit,host)=>{
+   if(task.id===root.id){
+    result=await host.delegate(randomUUID(),{mode:'parallel',tasks:['one','two','three'].map(title=>({title,prompt:'Inspect',workspace:'isolated'}))},signal);
+   }else{
+    peak=Math.max(peak,++running);
+    await delay(80);running--;
+   }
+   return {outcome:'completed'};
+  };
+  try{
+   await until(async()=>['completed','failed'].includes((await tasks.get(owner,root.id)).status));
+   assert.deepEqual(result.map(item=>item.status),['completed','completed','completed']);
+   assert.equal(peak,1);
+  }finally{agent.run=original;}
+ });
  const first=await project('First','sequential',['Permission','After failure']),second=await project('Second','parallel',['Question']);
  await until(async()=>{const row=await db.one('SELECT status FROM tasks WHERE id=$1',[second.id]);return row.status==='completed';});
  assert.ok(started.includes('Permission'));assert.ok(started.includes('Question'));assert.ok(started.includes('Second'));

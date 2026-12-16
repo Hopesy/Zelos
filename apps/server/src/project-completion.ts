@@ -26,7 +26,8 @@ export async function canCompletePublishedProject(db:Sql,task:any,deliveryStatus
   return !questions.rows.length;
 }
 export function publishedExecution(state:any,manifest:any) {
-  return {...state,outcome:'completed',phase:'completed',verificationNeeded:false,
+  const {publicationPending,...settled}=state;
+  return {...settled,outcome:'completed',phase:'completed',verificationNeeded:false,
     summary:'项目交付已完成，标准目录已发布。人工复核待完成。',
     checks:state.checks.map((check:any)=>!check.passed&&publicationCheck(check)?{...check,scope:'project_output',label:'标准交付目录已发布',passed:true,
       evidence:`宿主已发布 ${manifest.manifestPath}；版本 ${manifest.version}，revision ${manifest.revision}，${manifest.files.length} 个文件。`}:check)};

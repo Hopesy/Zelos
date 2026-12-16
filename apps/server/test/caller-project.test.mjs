@@ -40,10 +40,10 @@ test('caller project HTTP submission, host verification, recheck, rerun and reco
   const inputBundles=[{fileId:bundled.id,sha256:bundled.sha256,manifestSha256:sha(index)}];
   contract={format:'zelos.caller-output.v1',resultFile:'caller-result.json',sources:[original,alias].map(file=>({fileId:file.id,sha256:file.sha256,kind:'pdf',pageCount:3})),
     resultSchema:{type:'object',required:['pages'],properties:{pages:{type:'array',minItems:3,maxItems:3,items:{type:'integer'},uniqueItems:true}},additionalProperties:false}};
-  const options={executionMode:'project',fileIds:[original.id,alias.id,bundled.id],inputBundles,projectDelivery:contract};
+  const options={fileIds:[original.id,alias.id,bundled.id],inputBundles,projectDelivery:contract};
   await t.test('malformed scope, schema, missing attachments and changed digests create no tasks',async()=>{
     const before=(await db.one('SELECT count(*) AS n FROM tasks')).n;
-    for(const [invalid,pattern] of [[{...options,executionMode:'single'},/project/],[{...options,scene:{id:'drawings'}},/resources/],[{...options,fileIds:[]},/fileIds/],
+    for(const [invalid,pattern] of [[{...options,scene:{id:'drawings'}},/resources/],[{...options,fileIds:[]},/fileIds/],
       [{...options,projectDelivery:{...contract,sources:[{...contract.sources[0],sha256:'a'.repeat(64)}]}},/摘要/],
       [{...options,projectDelivery:{...contract,resultSchema:{$ref:'https://invalid.example/schema'}}},/Schema/]])await assert.rejects(client.sendMessage(request(invalid)),pattern);
     assert.equal((await db.one('SELECT count(*) AS n FROM tasks')).n,before);

@@ -4,7 +4,7 @@ import { executionOnly } from '../execution-profile.js';
 import { StorageMaintenance } from '../storage-maintenance.mjs';
 import { storeReceipt, loadReceipt, type StorageAdmission } from './content-store.js';
 import { isInternalInput, isInputTransferPath } from '../workspace-internals.js';
-import { access, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, unlink } from "node:fs/promises";
+import { access, copyFile, lstat, mkdir, open, readFile, readdir, realpath, unlink } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createHash, randomUUID } from "node:crypto";
 import { Check } from "typebox/value";
@@ -16,7 +16,7 @@ import {capabilityCache} from '../storage-paths.mjs';
 import { windowsGlob } from "./find.js";
 import { readResultMetadata } from '../tool-summary.js';
 import { LocalDocuments } from "./documents.js";
-import {preparationUpdate,sharePreparation} from '../resource-preparation.mjs';
+import {preparationUpdate,publishPrepared,sharePreparation} from '../resource-preparation.mjs';
 import {bindDesktopStorage,reserveDesktopWorkspaceWrite} from '../storage-desktop.mjs';
 import {reserveOwnedDirectoriesWrite} from '../storage-owned-write.mjs';
 import {StorageWriteError,storageWriteError,storageFailure} from '../storage-errors.mjs';
@@ -120,7 +120,7 @@ export class LocalExecutor {
     try{
       const handle=await open(temp,'wx',0o600);created=true;
       try{await handle.writeFile(encoded);await handle.sync();}finally{await handle.close();}
-      await rename(temp,file);
+      await publishPrepared(temp,file,undefined);
     }catch(error){failed=true;throw error;}
     finally{if(created)await unlink(temp).catch(error=>{if(error.code!=='ENOENT'&&!failed)throw error;});}
   }
@@ -131,14 +131,17 @@ export class LocalExecutor {
     await this.bindStorage();
     signal.throwIfAborted();
     if(!call.subtaskInputs)return grant;
-    const key=JSON.stringify([this.stateDir,this.storageIdentity().ownerId,grant.id,grant.root,call.taskId,call.subtaskInputs,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout]);
+    const key=JSON.stringify([this.stateDir,this.storageIdentity().ownerId,grant.id,grant.root,call.taskId,call.subtaskParent,call.subtaskInputs,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout]);
     const prepared=this.scopedRoots.get(key);
     const root=prepared?await prepared:await sharePreparation('desktop-inputs:'+key,signal,undefined,async (sharedSignal:AbortSignal)=>{
       const preparation=(async()=>{
       await this.path(grant,'.');
       const destination=call.subtaskLayout===3?await privateRuntimePath(this.stateDir,grant.root,`tasks/${call.taskId}`,true):undefined;
       const previous=call.subtaskLayout===3&&call.subtaskRetryOf?await privateRuntimePath(this.stateDir,grant.root,`tasks/${call.subtaskRetryOf}`):undefined;
-      return prepareSubtaskWorkspace(grant.root,call.taskId,call.subtaskInputs!,sharedSignal,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout,destination,previous,source=>this.path(grant,source),{
+      const parent=call.subtaskParent
+        ? {...grant,root:await privateRuntimePath(this.stateDir,grant.root,`tasks/${call.subtaskParent}`)}
+        : grant;
+      return prepareSubtaskWorkspace(parent.root,call.taskId,call.subtaskInputs!,sharedSignal,call.subtaskRetryOf,call.subtaskSource,call.subtaskLayout,destination,previous,source=>this.path(parent,source),{
         reserve:request=>reserveDesktopWorkspaceWrite(this.stateDir,{ownerId:this.storageIdentity().ownerId,workspaceId:grant.id,taskId:call.taskId,projectRoot:grant.root},
           {...request,home:this.options.storage?.home,workspaceLayout:call.subtaskLayout||1}),
       });

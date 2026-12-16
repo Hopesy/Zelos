@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Database } from './database.js';
+import { taskDescendantSql } from './task-questions.js';
 import { ModelsService } from './models.js';
 import { ServiceResources } from './service-resources.js';
 import { Config } from './config.js';
@@ -12,7 +13,7 @@ export const activityVersion = 'zelos.task-activity.v1';
 const types = ['tool_prepare','tool_start','tool_end','tool_receipt','receipt_resolution','execution','state',
   'question','question_answer','service_resources','resources_ready','model_request','agent_retry','agent_compaction','extension_notice'];
 const typeSql = types.map(type=>`'${type}'`).join(',');
-const membership = `(t.id=p.id OR (t.parent_task_id=p.id AND t.coordination_id=p.coordination_id)) AND t.owner_id=$2`;
+const membership = `(t.id=p.id OR ${taskDescendantSql('t','p')}) AND t.owner_id=$2`;
 const credentialKey = /(?:api.?key|password|authorization|secret|token|cookie|credential|headers|private.?key)/i;
 const pick = (value:any, keys:string[]) => Object.fromEntries(keys.filter(key=>value?.[key]!==undefined).map(key=>[key,value[key]]));
 const scalars = (value:any, keys:string[]) => Object.fromEntries(Object.entries(pick(value,keys)).filter(([,v])=>typeof v==='string'||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v)));

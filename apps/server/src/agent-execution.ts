@@ -74,6 +74,7 @@ export type ExecutionState = {
   completionReview?: { attempt: number; status: 'requested' | 'exhausted' };
   delegationRuns?: string[];
   coordinationWait?: boolean;
+  waitingDelegation?: string;
 };
 
 export class ToolExecutionUncertainError extends Error {
@@ -191,6 +192,7 @@ export class AgentExecution {
   }
   invalidateVerification() {
     this.state.coordinationWait = undefined;
+    this.state.waitingDelegation = undefined;
     this.state.inputHandled = undefined;
     this.state.termination = undefined;
     this.state.outcome = undefined;
@@ -228,10 +230,11 @@ export class AgentExecution {
   private unresolvedReceipts() {
     return this.db.rows("SELECT data FROM (SELECT DISTINCT ON(data->>'key') data FROM events WHERE task_id=$1 AND type='tool_receipt' ORDER BY data->>'key',id DESC) latest WHERE data->>'status'='started' LIMIT 1", [this.task.id]);
   }
-  async waitForCoordination(summary: string) {
+  async waitForCoordination(summary: string, delegation?: string) {
     this.invalidateVerification();
     this.state.outcome='waiting';
     this.state.coordinationWait=true;
+    this.state.waitingDelegation=delegation;
     this.state.phase='coordinating';
     this.state.summary=summary;
     await this.save();

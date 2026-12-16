@@ -2,16 +2,9 @@ import { readSkill, publishSkill, retireSkill } from './resource-files.js';
 import { storage } from './storage.js';
 import {
   BadRequestException,
-  Body,
-  Controller,
-  Get,
   Inject,
   Injectable,
   NotFoundException,
-  Param,
-  Patch,
-  Post,
-  Req,
 } from "@nestjs/common";
 import { mkdir, mkdtemp, rm, writeFile } from "./guarded-fs.mjs";
 import { resolve, relative, dirname } from "node:path";
@@ -23,14 +16,9 @@ import { validateDiscoveredSkill } from './workspace-skill-snapshot.js';
 import { resourceSource } from './workspace-resources.js';
 import { builtinSkill, builtinSkillNames } from './builtin-skills.js';
 import { executionOnly } from './execution-profile.js';
-import { z } from "zod";
 import { Config } from "./config.js";
 import { Database } from "./database.js";
-import type { Request } from "./auth.js";
 import { workspacePath } from "./workspace.js";
-import { Public } from './auth.js';
-import { RouteConfig } from '@nestjs/platform-fastify';
-import { skillPackageLimits, skillPackageBodyLimit } from './skill-package-limits.mjs';
 import { skillPackageSchema as packageSchema, validateSkillFiles, skillChecksum, type PackageFile } from "./skill-bundle.js";
 
 function validateFiles(files: PackageFile[]) {
@@ -198,27 +186,5 @@ export class SkillPackagesService {
         path: relative(root, s.filePath).replaceAll("\\", "/"),
       })),
     };
-  }
-}
-@Controller("api/skill-packages")
-export class SkillPackagesController {
-  constructor(
-    @Inject(SkillPackagesService) private skills: SkillPackagesService,
-  ) {}
-  @Public() @Get('capabilities') capabilities() { return skillPackageLimits; }
-  @Post() @RouteConfig({ bodyLimit: skillPackageBodyLimit }) install(@Req() req: Request, @Body() body: unknown) {
-    return this.skills.install(req.user.id, body);
-  }
-  @Get(":id") detail(@Req() req: Request, @Param("id") id: string) {
-    return this.skills.detail(req.user.id, id);
-  }
-  @Patch(":id") enable(
-    @Req() req: Request,
-    @Param("id") id: string,
-    @Body() body: unknown,
-  ) {
-    const parsed = z.object({ enabled: z.boolean() }).safeParse(body);
-    if (!parsed.success) throw new BadRequestException("请设置启用状态");
-    return this.skills.enable(req.user.id, id, parsed.data.enabled);
   }
 }

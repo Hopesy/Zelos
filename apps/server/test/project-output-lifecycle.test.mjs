@@ -63,6 +63,30 @@ test('project completion, blocked delivery and waiting cancellation publish fixe
   const credential=await app.get(A2AAuth).create(owner,'State synchronization','full');
   await db.query('INSERT INTO a2a_tasks(task_id,owner_id,credential_id,context_id,request) VALUES($1,$2,$3,$4,$5)',[repair.id,owner,credential.id,randomUUID(),JSON.stringify({type:'zelos.task.v1',executionMode:'project'})]);
   const bridge=app.get(A2AService),priorSnapshot=await bridge.snapshot(owner,repair.id);
+  const {TaskState,ListTasksRequest}=await import('@a2a-js/sdk');
+  const context={tenant:'',state:new Map([['principal',{id:credential.id,owner_id:owner,permission_mode:'full'}]])};
+  for(const failWrite of [false,true]) {
+    const item=await blocked(),agent=app.get(AgentService),run=agent.run,emit=tasks.event;
+    if(failWrite)await writeFile(join(item.root,'deliverables'),'prevents publication');
+    await db.query("UPDATE tasks SET source='a2a',status='queued',coordination_id=id WHERE id=$1",[item.id]);
+    await db.query('INSERT INTO a2a_tasks(task_id,owner_id,credential_id,context_id,request) VALUES($1,$2,$3,$4,$5)',[item.id,owner,credential.id,randomUUID(),JSON.stringify({type:'zelos.task.v1',executionMode:'agent'})]);
+    agent.run=async()=>({outcome:'blocked',summary:'Awaiting publication'});
+    let during,listed;
+    tasks.event=async function(id,type,data){
+      const saved=await emit.call(tasks,id,type,data);
+      if(id===item.id&&type==='project_output'&&data.status==='publishing'){
+        during=(await bridge.snapshot(owner,id)).status.state;
+        listed=(await bridge.listTasks(ListTasksRequest.fromJSON({status:'TASK_STATE_WORKING'}),context)).tasks.some(t=>t.id===id);
+      }
+      return saved;
+    };
+    try{
+      assert.equal((await settled(item)).status,failWrite?'failed':'ready');
+      assert.equal(during,TaskState.TASK_STATE_WORKING);
+      assert.equal(listed,true);
+      assert.equal((await bridge.snapshot(owner,item.id)).status.state,failWrite?TaskState.TASK_STATE_FAILED:TaskState.TASK_STATE_COMPLETED);
+    }finally{agent.run=run;tasks.event=emit;}
+  }
   assert.ok((await db.one('SELECT final_snapshot FROM a2a_tasks WHERE task_id=$1',[repair.id])).final_snapshot);
   await tasks.exportProjectOutput(owner,repair.id);
   const repaired=await tasks.get(owner,repair.id),published=JSON.parse(await readFile(repair.manifest,'utf8'));

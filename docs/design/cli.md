@@ -1,6 +1,6 @@
 # Zelos 本机 CLI
 
-CLI 直接在调用方指定的工作目录运行，复用 Zelos 的 Pi 会话、主子任务调度、权限、资源加载及本机工具执行器。每个会话使用独立数据库；执行回执按任务和运行标识隔离，同一目录中未变化的只读资源共享内容寻址存储。CLI 首选以 `@zelos/cli` npm 包独立安装，使用 Node.js 24+；当前验收平台为 Windows x64。
+CLI 直接在调用方指定的工作目录运行，复用 Zelos 的 Pi 会话、主子任务调度、权限、资源加载及本机工具执行器。统一存储下每个会话独占数据库命名空间，执行回执按任务和运行标识隔离，同一目录中未变化的只读资源共享内容寻址存储。CLI 首选以 `zelos-cli` npm 包独立安装，使用 Node.js 24+。当前验收平台为 Windows x64。
 
 XDTerminal / XDTrace 可继续负责原件准备、任务提示、Skill、Recad 参数、候选成果检查与业务入库，通过子进程调用 Zelos。调用方将已有任务目录作为 `cwd`，将已有 Skill 路径传给 `--skill`，并通过环境变量传递原有 Python、Recad、字体等任务配置。模型仍会按项目规则调用这些资源。
 
@@ -8,21 +8,57 @@ CLI 提供通用 Agent 执行能力。XDTerminal / XDTrace 继续提供项目的
 
 存储预算按同一CLI home的稳定本机身份汇总，会话数据库与任务回执继续独立。输入快照使用桌面执行器的共用预算、取消与结算流程，详见[桌面快照与多目录归属](storage-layout.md#桌面快照与多目录归属)。
 
+同一数据目录的 CLI 实例共用 [Agent 限制配置](agent-architecture.md#unified-agent-limits)。每个进程独立调度本实例的任务树，宿主管理同时启动的进程数。复用既有批次调度时，可用 `maxChildren: 0` 关闭内部派发。显式 `--skill` 按目录递归快照，单技能上限为 4 MiB 和 512 个文件，全部技能累计 16 MiB。大型项目可按清单提供说明、引用和入口文件，运行环境由项目提供。
+
+## ACP 本机接入
+
+通过 `zelos acp --stdio` 提供 [Agent Client Protocol v1](https://agentclientprotocol.com/protocol/v1/overview)。官方 TypeScript SDK 负责 JSON-RPC 和双向通信，标准输出只写协议帧，诊断写入标准错误。远程业务系统继续使用 [A2A 服务](xdterminal-service-deployment.md)。
+
+源码环境在根目录运行 `pnpm install --frozen-lockfile` 和 `pnpm --filter zelos-cli build`。宿主使用 Node.js 24+ 执行 `apps/cli/cli-entry.mjs acp --stdio`，脚本路径使用绝对路径。已安装含 ACP 入口的 CLI 版本时，宿主可直接调用 `zelos`。模型沿用本机配置，启动时可传 `--config`、`--profile`、`--model`、`--thinking`、`--permission-mode`、`--home`、`--skill` 等 CLI 参数。
+
+按 [Zed 自定义 Agent 配置](https://zed.dev/docs/ai/external-agents#custom-agents)填写以下字段，将示例路径改为本机仓库路径。
+
+```json
+{
+  "agent_servers": {
+    "Zelos": {
+      "type": "custom",
+      "command": "node",
+      "args": ["C:/path/to/Zelos/apps/cli/cli-entry.mjs", "acp", "--stdio"]
+    }
+  }
+}
+```
+
+| 阶段 | 行为 |
+|---|---|
+| `initialize` | 协商 v1，声明图像、内嵌上下文及关闭会话能力。模型凭据由本机配置提供。 |
+| `session/new` | 传入绝对目录 `cwd` 与 `mcpServers: []`，返回新的会话 ID。首轮使用单个目录与 Zelos 已配置的 Skill、MCP。宿主额外目录、注入 MCP 或覆盖系统提示时返回参数错误。 |
+| `session/prompt` | 接收文本、资源链接、内嵌文本及 Base64 图片。链接作为文本交给模型。图片支持 PNG、JPEG、WebP、GIF，单张上限 20 MiB，整帧受 SDK 32 MiB 上限约束。 |
+| `session/update` | 按根任务事件顺序发送文本增量、工具开始、进度及成功或失败状态。业务问题以文本返回，下一轮发送答复。 |
+| `session/request_permission` | 工具授权走既有 Zelos 策略。客户端可选允许一次、拒绝一次，具备作用域时可选择会话内持续允许。取消授权或客户端缺少处理器时拒绝本次操作。 |
+| `session/cancel` | 停止当前轮及待处理的授权，原请求返回 `cancelled`，后续可继续提问。 |
+| `session/close` | 取消在途任务，释放执行器与会话锁。宿主关闭输入流时释放本连接的全部会话。 |
+
+同一连接可打开多个会话。首个提示到达时按会话创建独立 Node 工作线程，隔离本机环境变量、数据库命名空间及工作目录，多轮复用本机执行环境。同一会话每次执行一轮。ACP 会话 ID 沿用 CLI 会话 ID，释放锁后可通过 `zelos status <ID>` 和 `zelos resume <ID>` 查看及继续已创建的任务。ACP 侧会话列表和历史加载列为后续工作。
+
+实现见 [ACP 连接](../../apps/server/src/cli/acp.ts)、[会话线程](../../apps/server/src/cli/acp-worker.ts)及 [CLI 共用会话](../../apps/server/src/cli/session.ts)。运行 `pnpm run test:cli` 会通过官方客户端启动真实子进程，使用本地模型夹具核对图文、项目工具、授权、并发和取消。
+
 ## 安装与初始化
 
-发布到 npm 后使用：
+Windows x64 上安装 Node.js 24+ 后执行以下命令。
 
 ```powershell
-npm install -g @zelos/cli
+npm install -g zelos-cli
 zelos init
 zelos configure --show
 ```
 
-发布前可以安装已验收的本地文件：`npm install -g ./release/zelos-cli-0.1.0.tgz`。npm 自动生成 `zelos` 命令并安装通用执行依赖。新终端可执行 `zelos --version`；安装支持 `--ignore-scripts`。
+也可运行 `npm install -g ./release/zelos-cli-0.1.1.tgz` 安装已验收的本地文件。npm 自动生成 `zelos` 命令并安装通用执行依赖。新终端可执行 `zelos --version`；安装支持 `--ignore-scripts`。
 
 首次执行业务 CLI 命令会初始化 `%USERPROFILE%/.zelos`，已有目录与配置保留；`ZELOS_HOME` 可统一指定位置。`zelos init` 可显式执行这一幂等操作；`zelos --version` 直接返回版本，供宿主探测安装状态。
 
-XDTerminal / XDTrace 支持发现 PATH 中 `@zelos/cli` 的 npm 命令，并直接使用 Node 启动其 manifest 声明的入口；npm 命令优先于桌面登记的 CLI。`XDTERMINAL_ZELOS_EXECUTABLE` / `XDTRACE_ZELOS_PATH` 显式路径仍优先。两个项目的任务提示、Skill 和业务流程继续沿用。
+XDTerminal / XDTrace 支持发现 PATH 中 `zelos-cli` 的 npm 命令，并直接使用 Node 启动其 manifest 声明的入口；npm 命令优先于桌面登记的 CLI。`XDTERMINAL_ZELOS_EXECUTABLE` / `XDTRACE_ZELOS_PATH` 显式路径仍优先。两个项目的任务提示、Skill 和业务流程继续沿用。
 
 桌面附带 CLI 和历史便携 ZIP 继续提供原入口；便携包使用 `bin/zelos.cmd` 与自带 Node，npm 包使用本机 Node。
 
@@ -35,13 +71,12 @@ pnpm --filter @zelos/server run build
 node scripts/zelos.mjs --help
 ```
 
-在任意工作目录可用完整路径调用：
+在任意工作目录可用完整路径调用。下面的 `staged-skills` 指调用方按清单准备的技能目录，XDTrace 的[本地启动入口](../../../XDTrace/apps/server/src/local-agent.ts#L28)会自动准备该目录。
 
 ```powershell
 node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs exec `
   --cwd C:\path\to\xdtrace-task `
-  --skill C:\Users\zhouh\Desktop\XDTrace\skills\image-to-autocad `
-  --skill C:\Users\zhouh\Desktop\XDTrace\skills\handoff-to-autocad `
+  --skill C:\path\to\staged-skills\xdtrace-cabinet-digitization\SKILL.md `
   --permission-mode full --json `
   "读取 TASK.md，按现有技能执行本次任务，完成候选提交后报告结果。"
 ```
@@ -59,6 +94,8 @@ CLI 启动参数里的文件路径相对于启动 CLI 时的目录解析；`--cw
 同一业务任务的多次调用应复用 `--cwd` 和 `--home`。CLI 的 Skill 快照路径按内容 SHA256 固定，版本改变时生成新路径；每次执行仍核验固定版本。旧会话恢复时保留已有路径。自动化 CLI 沿用本地初始标题，省去额外的模型命名请求。
 
 JSONL 最终 `result.usage` 和 `status --json` 的 `usage` 返回会话累计用量（`scope=session_total`），覆盖根任务、后代任务和已记账辅助调用。字段包括 `calls`、`input_tokens`（未命中输入）、`output_tokens`、`cache_read_tokens`、`cache_write_tokens`、`input_total_tokens`、`cache_hit_rate`，并按 `models` 拆分。恢复会话后应比较累计值的增量，避免重复计费统计。
+
+按次结算优先使用 `result.turn_usage`（`scope=turn`），它与 `usage` 字段一致，按模型及供应商计算本轮新增调用，重新计算命中率和价格可用性。仅恢复已完成结果时本轮调用数为 0。宿主按本轮字段入账，`input_tokens` 已扣除缓存。旧版本只有累计值时按会话与上轮累计值计算差额。
 
 命中率按 `cache_read_tokens / (input_tokens + cache_read_tokens + cache_write_tokens)` 计算。无输入用量或存在缓存用量未知的历史记录时返回 `null`，`unknown_cache_calls` 标明未知数量。`estimated_cost_usd` 累计已有价格的调用，`unpriced_calls` 标明缺少价格的调用数量；所有调用缺少价格时费用返回 `null`。外部统计可结合供应商的输入、缓存读写及输出价格、峰谷时段估算，并注明价格来源。CLI 保留原生 Pi 请求选项，缓存保温继续按用户配置执行。
 
@@ -137,7 +174,11 @@ node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs resume <session-id> --answer
 
 `resume <id>` 保留原目录、资源与会话；失败、取消、中断及 blocked 状态继续原任务，完成状态返回已有结果。携带提示词时追加后续任务；待答复问题使用 `--answer`。恢复并从 stdin 追加提示词时显式传 `-`。`status` 在该会话进程退出后读取持久状态；运行中可消费 JSONL 事件流。
 
-Ctrl+C、SIGTERM 或 `--timeout <秒>` 会请求取消主任务及子任务并关闭本机执行器。强制结束进程后再次 resume 会走现有恢复逻辑。若中断时有操作效果待核对，`result` 和 `status` 的 `pending_receipts` 返回事件 ID、命令及记录。核对实际文件后可提交结论并接续：
+当主任务或任意后代任务需要用户处理时，CLI 等待在途工具落定，按问题逐条发送 `input.required` 后以 3 退出。`status` 和 `result` 的 `questions` 列出问题及所属 `task_id`。单个问题可直接答复，多个问题使用 `resume <session-id> --question-id <question_id> --answer "答复" --json`。答复后依照新的响应继续处理。同步委派保留整个批次，全部子任务落定后向父任务投递结果。ACP 按当前显示的问题逐个答复。显式 `--model`、`--thinking` 在答复、接续中断及追加提示词时应用于主任务，已派出的子任务沿用各自的模型。
+
+Ctrl+C、SIGTERM 或 `--timeout <秒>` 请求停止，已运行的任务连同其子任务一起取消。计时从解析执行参数后开始，覆盖标准输入、等待会话锁、初始化及执行。已启动的初始化步骤和清理可能延长实际进程寿命，宿主可另设进程总时限。强制结束后原会话锁可能保留约 30 秒。`resume` 和 `status` 默认遇锁立即返回 `error_code=session_locked`、`session_id` 和 `retry_after_ms`，可选 `--lock-wait 35` 在同一进程内有界等待（0–300 秒）。
+
+若中断时有操作效果待核对，`result` 和 `status` 的 `pending_receipts` 返回整棵任务树的 `task_id`、事件 ID、命令及记录。核对实际文件后按当前会话内唯一的 `eventId` 提交结论并接续。
 
 ```powershell
 node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs resume <session-id> `
@@ -154,15 +195,15 @@ node C:\Users\zhouh\Desktop\Zelos\scripts\zelos.mjs resume <session-id> `
 | type | 主要字段与用途 |
 | --- | --- |
 | session.started | session_id、task_id、cwd、resumed |
-| task.event | task_id、event_id、event、data、timestamp；包含主任务和直属子任务事件 |
-| input.required | question；宿主可结束当前子进程后收集答复再 resume |
-| result | status、exit_code、output、error、pending_receipts |
-| session.status | 状态查询，附带问题、回执和子任务 |
+| task.event | root_task_id、parent_task_id、task_id、depth、event_id、event、data、timestamp。根任务深度为 0，父 ID 为 null |
+| input.required | root_task_id、task_id、question_id、question。task_id 标识提问者 |
+| result | status、exit_code、output、error、pending_receipts、usage、turn_usage，按需提供 questions 和 export_error |
+| session.status | 状态查询，附带 question、questions、pending_receipts、直属子任务和会话累计用量 |
 | error | 启动、参数、配置等错误及 exit_code |
 
 各行包含 `version: 1` 和进程内递增的 `seq`。task.event 的 event_id 来自持久事件表；宿主按 session_id + event_id 去重。正常结束保存事件游标，异常退出后恢复可能重放上次游标之后的事件。event/data 沿用现有服务事件（例如 state、delta、tool_start、tool_end、usage、subtask）。宿主消费方应容忍新增事件和字段。
 
-退出码：0 完成，1 执行失败或 blocked，2 参数/配置/启动错误，3 等待输入，124 超时，130 中断。自动化调用同时检查进程退出码与 result，业务成果继续执行 XDTrace / XDTerminal 的原有校验。
+退出码 0 表示完成，1 表示执行失败、blocked 或正文导出失败，2 表示参数、配置或启动错误，3 表示等待输入，124 表示超时，130 表示中断。自动化调用同时检查进程退出码与 `result`，业务成果继续执行 XDTrace / XDTerminal 的原有校验。完成后 `-o` 写入失败会保留 `status=completed`、`output`、`error_code=output_write_failed` 与 `export_error`，宿主可单独补存 `output`，避免重复执行业务操作。
 
 Node 调用示例：
 

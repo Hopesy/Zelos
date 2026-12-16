@@ -4,7 +4,7 @@ import { useIntervalFn } from '@vueuse/core';
 import { api } from '@/lib/api';
 
 type Runtime = {
-  queued:number; running:number; waiting:number; limit:number; globalLimit:number;
+  queued:number; running:number; waiting:number; globalLimit:number; maxChildren:number; maxDepth:number;
   model:{ inFlight:number; retries:number; requests:number; averageMs:number|null; cacheRead:number; since:string };
 };
 const state = shallowRef<Runtime>();
@@ -24,13 +24,14 @@ onUnmounted(()=>controller.abort());
 <template>
   <div v-if="state" class="runtime" aria-label="当前账号的服务任务">
     <div>执行中 <b>{{ state.running }}</b> · 排队 {{ state.queued }} · 等待 {{ state.waiting }}</div>
-    <div>模型请求中 {{ state.model.inFlight }} · 账号上限 {{ state.limit }}</div>
+    <div>模型请求中 {{ state.model.inFlight }} · 共享工作槽 {{ state.globalLimit }}</div>
     <details>
       <summary>服务启动以来的统计</summary>
       <div>模型请求 {{ state.model.requests }} 次 · 重试 {{ state.model.retries }} 次</div>
       <div>平均耗时 {{ state.model.averageMs === null ? '—' : (state.model.averageMs/1000).toFixed(1)+' 秒' }}</div>
       <div>缓存读取 {{ state.model.cacheRead.toLocaleString() }} Token</div>
-      <div>全局执行上限 {{ state.globalLimit }}</div>
+      <div v-if="state.maxChildren && state.maxDepth">每个任务最多 {{ state.maxChildren }} 个直属子任务 · 最多 {{ state.maxDepth }} 层</div>
+      <div v-else>子任务创建已关闭</div>
     </details>
   </div>
 </template>

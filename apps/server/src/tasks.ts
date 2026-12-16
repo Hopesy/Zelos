@@ -41,9 +41,8 @@ import { defaultModelOptions, type ModelOptions } from './agent-policy.js';
 import { appendConversationView } from './conversation-presentation.js';
 import { ExtensionHost } from './extension-host.js';
 import { userCommand } from './agent-user-command.js';
-import { setTimeout as delay } from 'node:timers/promises';
 import { permissionDigest } from './tool-permissions.js';
-import type { Delegation } from './agent-subtasks.js';
+import { dispatchSpec, type Delegation } from './agent-subtasks.js';
 import { subtaskDirectory } from './subtask-workspace.js';
 import { recoverSubtask } from './subtask-recovery.js';
 import { AgentCoordination } from './agent-coordination.js';
@@ -78,12 +77,14 @@ const columns =
   "id,owner_id,project_id,workspace_id,permission_mode,schedule_id,source,title,prompt,status,output,error,model,model_provider,thinking_level,created,updated,file_ids,agent_state,scene_context,archived_at,pinned_at,conversation_view_id,parent_task_id,parent_tool_call_id,subtask_spec,coordination_id,project_sources,project_delivery,project_run,project_relations,kind,assistant_id,assistant_version";
 import {taskChanged} from './a2a-updates.js';
 
+class SuspendForInput extends Error {}
+
 @Injectable()
 export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private active = new Map<
     string,
-    { controller: AbortController; done: Promise<void>; epoch?:number }
+    { controller: AbortController; done: Promise<void>; epoch?:number; delegation?: { callId:string; resume:()=>void } }
   >();
   private pollTask?: Promise<void>;
   private closing = false;
@@ -107,13 +108,17 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(DeviceExecution) private devices: DeviceExecution,
   ) {}
   async onApplicationBootstrap() {
+    await this.db.query("UPDATE tasks SET agent_state=agent_state-'publicationPending' WHERE status='blocked' AND agent_state->>'publicationPending'='true'");
     const recoveryTasks=await this.db.rows("SELECT id,owner_id,session_path FROM tasks WHERE session_path IS NOT NULL AND status IN ('running','interrupted')");
     const bootstrap=await this.db.rows("UPDATE tasks SET status=plugin_bootstrap->'previous'->>'status',error=plugin_bootstrap->'previous'->>'error',agent_state=plugin_bootstrap->'previous'->'agentState',plugin_bootstrap=(plugin_bootstrap-'previous')||'{\"status\":\"interrupted\",\"error\":\"插件加载因服务重启中断，请重新加载\"}'::jsonb WHERE plugin_bootstrap->>'status' IN ('queued','running') RETURNING id,status");
     for(const task of bootstrap)await this.event(task.id,'state',{status:task.status});
     // Children which were not dispatched belong to the interrupted delegation,
     // not the ordinary queue. A restart must not launch their side effects.
     const queuedChildren=await this.db.transaction(async tx=>{
-      const rows=(await tx.query("UPDATE tasks SET status='interrupted',error='父任务中断，子任务尚未执行；请核对后继续',updated=now() WHERE parent_task_id IS NOT NULL AND status='queued' AND coordination_id IS NULL RETURNING id,owner_id,workspace_id,agent_state")).rows;
+      const rows=(await tx.query(`UPDATE tasks SET status='interrupted',error='父任务中断，子任务尚未执行；请核对后继续',updated=now()
+        WHERE parent_task_id IS NOT NULL AND status='queued' AND coordination_id IS NULL
+        AND NOT EXISTS(SELECT 1 FROM tasks p WHERE p.id=tasks.parent_task_id AND p.status='waiting'
+          AND p.agent_state->>'waitingDelegation'=tasks.parent_tool_call_id) RETURNING id,owner_id,workspace_id,agent_state`)).rows;
       for(const task of rows)if(task.workspace_id&&task.agent_state?.runId)await this.devices.enqueueRunRelease(task.owner_id,task.workspace_id,task.id,task.agent_state.runId,tx);
       return rows;
     });
@@ -298,8 +303,17 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   }
   private async publishProjectOutput(owner:string,id:string) {
     const finished=await this.db.one('SELECT status,project_sources,parent_task_id FROM tasks WHERE id=$1',[id]);
-    if(finished?.project_sources&&!finished.parent_task_id&&['completed','failed','blocked','cancelled','interrupted'].includes(finished.status))
-      await this.exportProjectOutput(owner,id).catch(()=>{}); // The export records a retryable failure independently of execution status.
+    if(!finished?.project_sources||finished.parent_task_id||!['completed','failed','blocked','cancelled','interrupted'].includes(finished.status))return;
+    try {
+      await this.exportProjectOutput(owner,id);
+    } catch {
+      // exportProjectOutput has persisted the retryable publication error.
+    } finally {
+      if(finished.status==='blocked'){
+        await this.db.query("UPDATE tasks SET agent_state=agent_state-'publicationPending' WHERE id=$1 AND agent_state->>'publicationPending'='true'",[id]);
+        taskChanged(id);
+      }
+    }
   }
   async rerunProject(owner:string,id:string,raw:unknown,integration?:ProjectRunIntegration) {
     const prior=await this.get(owner,id,true);
@@ -624,18 +638,26 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       return task;
     });
   }
-  /** Headless callers persist a live permission/input wait before exiting.
-   * Await the run first so its cancellation result cannot overwrite waiting. */
+  /** Persist the wait as the run's actual outcome, before notifying a parent. */
   async suspendInput(owner: string, id: string) {
-    const task = await this.get(owner, id, true), question = task.agent_state?.question;
-    if (!question?.id) throw new ConflictException('当前任务没有待答复的问题');
+    const task = await this.get(owner,id,true);
+    if (!task.agent_state?.question?.id) throw new ConflictException('当前任务没有待答复的问题');
     const active = this.active.get(id);
-    if (active) { active.controller.abort(new Error('CLI 等待用户答复')); await active.done; }
-    await this.db.transaction(async tx => {
-      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [owner]);
-      const row = (await tx.query("UPDATE tasks SET status='waiting',error=NULL,agent_state=agent_state||'{\"phase\":\"waiting\",\"outcome\":\"waiting\"}'::jsonb,updated=now() WHERE id=$1 AND agent_state->'question'->>'id'=$2 RETURNING id", [id, question.id])).rows[0];
-      if (row) await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'state','{\"status\":\"waiting\"}')", [id]);
-    });
+    if (active) {
+      active.controller.abort(new SuspendForInput('CLI 等待用户答复'));
+      await active.done;
+    }
+  }
+  /** A headless session may close only between claims, with no live tools.
+   * Queued siblings remain durable until the next answer starts the queue. */
+  async pauseForInput() {
+    if (this.active.size) return false;
+    clearInterval(this.timer);
+    this.timer=undefined;
+    await this.pollTask;
+    if (!this.active.size) return true;
+    this.startQueue();
+    return false;
   }
   async answer(owner: string, id: string, questionId: string, answer: string, accepted?:(tx:Sql)=>Promise<void>) {
     const current = await this.get(owner, id, true);
@@ -955,10 +977,13 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
     return { events, cursor: events.at(-1)?.id || String(after), hasMore: rows.length > 200 };
   }
   private async delegate(parent: any, callId: string, request: Delegation, signal: AbortSignal) {
-    request={...request,tasks:request.tasks.map(({workspaceLayout:_layout,...spec})=>spec)};
-    const cancellation=new AbortController();
-    signal=AbortSignal.any([signal,cancellation.signal]);
-    if (parent.parent_task_id || (!parent.workspace_id && !parent.project_run && !isDrawingScene(parent.scene_context) && !(parent.source==='a2a' && parent.coordination_id))) throw Error('当前会话不能创建子任务');
+    // Layout and ancestry belong to the host. Keep the replay digest limited
+    // to the original request, including for callers replaying persisted rows.
+    request={...request,tasks:request.tasks.map(dispatchSpec)};
+    await this.config.agentLimits.refresh();
+    if (!parent.workspace_id && !parent.project_run && !isDrawingScene(parent.scene_context) && parent.source!=='a2a' && !parent.coordination_id)
+      throw Error('当前会话缺少执行工作区');
+    if (parent.parent_task_id && (!parent.coordination_id || !request.background)) throw Error('子任务仅支持异步隔离委派');
     if (!request.tasks.length || request.tasks.length>100) throw Error('每次派发需要 1–100 个子任务');
     if (request.background && request.tasks.some(task=>task.workspace!=='isolated')) throw Error('异步子任务必须使用 workspace=isolated');
     if (request.mode === 'parallel' && parent.permission_mode !== 'plan' && request.tasks.some(task=>!task.readOnly && task.workspace!=='isolated'))
@@ -979,17 +1004,16 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       for (const path of spec.inputFiles||[]) if (path.replaceAll('\\','/').split('/').some(part=>!part||part==='.'||part==='..'||/[:\x00-\x1f]/.test(part)) || path.replaceAll('\\','/').startsWith('.zelos-tasks/')) throw Error('子任务输入必须是父工作空间内的普通文件路径');
     }
     signal.throwIfAborted();
+    let committedScope:string|null=null;
     const children = await this.db.transaction(async tx=>{
       await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[parent.owner_id]);
-      const current=(await tx.query('SELECT status,stop_requested_at,coordination_id,project_sources,project_run,scene_context FROM tasks WHERE id=$1',[parent.id])).rows[0];
+      const current=(await tx.query('SELECT status,stop_requested_at,coordination_id,project_sources,project_run,scene_context,parent_task_id,subtask_spec FROM tasks WHERE id=$1',[parent.id])).rows[0];
       signal.throwIfAborted();
       if (current?.status!=='running' || current.stop_requested_at || this.closing) throw Error('父任务已停止');
       if (!request.background && current.coordination_id) throw Error('项目协作执行请使用 spawn_agents，不能混用共享目录的同步委派');
       const scope = request.background ? current.coordination_id || randomUUID() : null;
-      if (scope) {
-        await tx.query('UPDATE tasks SET coordination_id=$2 WHERE id=$1',[parent.id,scope]);
-        parent.coordination_id=scope;
-      }
+      if(scope && !current.coordination_id)await tx.query('UPDATE tasks SET coordination_id=$2 WHERE id=$1',[parent.id,scope]);
+      committedScope=scope;
       const digest=permissionDigest(request);
       const receipt=(await tx.query("SELECT data FROM events WHERE task_id=$1 AND type='subtask_dispatch' AND data->>'callId'=$2 ORDER BY id DESC LIMIT 1",[parent.id,callId])).rows[0]?.data;
       if(receipt){
@@ -998,11 +1022,22 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const existing=(await tx.query('SELECT * FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2 ORDER BY subtask_index',[parent.id,callId])).rows;
       if (existing.length) {
-        if (existing.length!==request.tasks.length || existing.some((task,index)=>{const {workspaceLayout:_layout,source:_source,...spec}=task.subtask_spec;return permissionDigest(spec)!==permissionDigest({mode:request.mode,...(request.background?{background:true}:{}),...request.tasks[index]});}))
+        if (existing.length!==request.tasks.length || existing.some((task,index)=>{return permissionDigest(dispatchSpec(task.subtask_spec))!==permissionDigest({mode:request.mode,...(request.background?{background:true}:{}),...request.tasks[index]});}))
           throw Error('子任务调用标识与参数冲突');
         return existing.map(task=>({...task,existing:true}));
       }
-      const rows=[],caller=await taskCallerDelivery(tx,{...parent,...current});
+      const limits=this.config.agentLimits;
+      const additions=request.tasks.filter(item=>!item.retryOf).length;
+      if (additions) {
+        if (!limits.canDelegate(current)) throw Error('已关闭子任务创建或已达到最大委派深度');
+        if (parent.source==='a2a' && (await tx.query("SELECT task_id FROM a2a_tasks WHERE task_id=$1 AND request->>'executionMode'='observation'",[parent.id])).rows.length)
+          throw Error('观察节点只执行模型推理');
+        const {total}=(await tx.query('SELECT count(*) AS total FROM tasks WHERE parent_task_id=$1',[parent.id])).rows[0];
+        if (Number(total)+additions>limits.maxChildren)
+          throw Error(`子任务总数上限 ${limits.maxChildren}，已创建 ${total}，本次新增 ${additions}。请减少派发数量或恢复原任务。`);
+      }
+      const depth=limits.depth(current)+1;
+      const rows=[],caller=current.parent_task_id?undefined:await taskCallerDelivery(tx,{...parent,...current});
       if(caller&&!current.project_sources)throw Error('调用方项目请先登记完整原件及辅助附件，再按 sourceId 派发');
       for (const [index,requested] of request.tasks.entries()) {
         let spec={...requested},replacedId:string|undefined,selection=selections.get(requested);
@@ -1033,10 +1068,11 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           file_ids,source,parent_task_id,parent_tool_call_id,subtask_index,subtask_spec,model_provider,model_catalog,scene_context)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'subtask',$11,$12,$13,$14,$15,(SELECT model_catalog FROM tasks WHERE id=$11),(SELECT scene_context FROM tasks WHERE id=$11)) RETURNING *`,
           [id,parent.owner_id,parent.project_id,parent.workspace_id,spec.title,prompt,selection.model,selection.thinkingLevel,mode,
-            JSON.stringify(spec.inputFileIds||[]),parent.id,callId,index,JSON.stringify({mode:request.mode,...(request.background?{background:true}:{}),...spec}),selection.provider])).rows[0];
+            JSON.stringify(spec.inputFileIds||[]),parent.id,callId,index,JSON.stringify({mode:request.mode,...(request.background?{background:true}:{}),...spec,...(depth>1?{depth,rootTaskId:current.subtask_spec?.rootTaskId||current.parent_task_id}:{})}),selection.provider])).rows[0];
         await copyTaskModelBinding(tx,parent.owner_id,replacedId||parent.id,id);
         await retainTaskFiles(tx,id,spec.inputFileIds||[]);
         await copyTaskResourceBinding(tx,parent.owner_id,replacedId||parent.id,id);
+        if(replacedId)await tx.query('DELETE FROM tasks WHERE id=$1',[replacedId]);
         if (scope) await tx.query('UPDATE tasks SET coordination_id=$2 WHERE id=$1',[id,scope]);
         await tx.query("INSERT INTO messages(id,task_id,role,content) VALUES($1,$2,'user',$3)",[randomUUID(),id,prompt]);
         await tx.query("UPDATE tasks SET agent_state=jsonb_build_object('resourceChoices',COALESCE((SELECT agent_state->'resourceChoices' FROM tasks WHERE id=$2),'[]'::jsonb)) WHERE id=$1",[id,parent.id]);
@@ -1053,55 +1089,56 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       await tx.query("INSERT INTO events(task_id,type,data) VALUES($1,'subtask_dispatch',$2)",[parent.id,JSON.stringify({callId,digest,taskIds:rows.map(row=>row.id)})]);
       return rows;
     });
-    if (request.background) return (await new AgentCoordination(this.db).list(parent.id)).filter(child=>children.some(item=>item.id===child.id));
-    let next=0;
-    const run=async(child:any)=>{
-      if (child.existing) return; // Persisted work is never automatically replayed after interruption.
-      const controller=new AbortController(),abort=()=>controller.abort(signal.reason||new Error('父任务已停止'));
-      signal.addEventListener('abort',abort,{once:true}); if(signal.aborted)abort();
-      const done=(async()=>{
-        let current=child;
-        while(!controller.signal.aborted && !this.closing) {
-          if(current.status==='queued') {
-            current=await this.db.transaction(async tx=>{
-              await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[child.owner_id]);
-              if(controller.signal.aborted || this.closing)return null;
-              return (await tx.query("UPDATE tasks SET status='running',updated=now() WHERE id=$1 AND status='queued' RETURNING *",[child.id])).rows[0];
-            });
-            if(!current)break;
-            await this.execute(current,controller);
-          }
-          current=await this.db.one('SELECT * FROM tasks WHERE id=$1',[child.id]);
-          if(!current || !['queued','waiting'].includes(current.status))break;
-          if(current.status==='waiting') await delay(250,undefined,{signal:controller.signal}).catch(()=>{});
-        }
-        if(controller.signal.aborted || this.closing) {
-          await this.db.transaction(async tx=>{
-            const stopped=(await tx.query("UPDATE tasks SET status='cancelled',error='父任务已停止',agent_state=agent_state-'question',updated=now() WHERE id=$1 AND status IN ('queued','waiting') RETURNING owner_id,workspace_id,agent_state",[child.id])).rows[0];
-            if(stopped?.workspace_id&&stopped.agent_state?.runId)await this.devices.enqueueRunRelease(stopped.owner_id,stopped.workspace_id,child.id,stopped.agent_state.runId,tx);
-          });
-        }
-      })();
-      this.active.set(child.id,{controller,done});
-      try {await done;} finally {signal.removeEventListener('abort',abort);this.active.delete(child.id);}
-    };
-    try {
-      // Parallel writes have distinct execution roots; shared roots remain read-only.
-      // This is a worker count, not a model-turn/token/task-count budget.
-      const results=await Promise.allSettled(Array.from({length:request.mode==='parallel'?Math.min(this.config.subtaskConcurrency,children.length):1},async()=>{
-        try {while(next<children.length) {signal.throwIfAborted();await run(children[next++]);}}
-        catch(error){cancellation.abort(error);throw error;}
-      }));
-      const failed=results.find(result=>result.status==='rejected');
-      if(failed?.status==='rejected')throw failed.reason;
-      signal.throwIfAborted();
-      const resultsWithFiles = await this.db.rows(`SELECT id,title,status,error,model,model_provider,thinking_level,output,subtask_spec,agent_state->'checks' AS checks,
-        (SELECT jsonb_agg(jsonb_build_object('id',f.id,'name',f.name)) FROM files f WHERE f.task_id=tasks.id AND f.kind='artifact') AS files
-        FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2 ORDER BY subtask_index`,[parent.id,callId]);
-      return resultsWithFiles.map(({subtask_spec,...child})=>({...child,...(subtask_spec?.workspace==='isolated'?{directory:subtaskDirectory(child.id,subtask_spec)}:{})}));
-    } finally {
-      if(signal.aborted || this.closing) for(const child of children)await this.cancel(parent.owner_id,child.id);
+    if (request.background) {
+      parent.coordination_id=committedScope;
+      const ids=new Set(children.map(child=>child.id));
+      return (await new AgentCoordination(this.db).list(parent.id)).filter(child=>ids.has(child.id));
     }
+    // The compatibility tool waits inline, while poll() owns every start and
+    // hands the worker slot back to the parent once the batch settles.
+    const active=this.active.get(parent.id);
+    try {
+      if(children.some(child=>!child.existing)) {
+        if(!active)throw Error('同步委派的父任务已退出');
+        await new Promise<void>(resolve=>{
+          const resume=()=>{signal.removeEventListener('abort',resume);resolve();};
+          active.delegation={callId,resume};
+          signal.addEventListener('abort',resume,{once:true});
+          if(signal.aborted)resume();
+        });
+        if (active.delegation) delete active.delegation;
+      }
+      signal.throwIfAborted();
+      return await this.delegationResults(parent.id,callId);
+    } finally {
+      if(signal.aborted || this.closing || !active) for(const child of children)if(!child.existing)await this.cancel(parent.owner_id,child.id);
+    }
+  }
+  private async delegationResults(parentId:string,callId:string) {
+    const rows = await this.db.rows(`SELECT id,title,status,error,model,model_provider,thinking_level,output,subtask_spec,agent_state->'checks' AS checks,
+      (SELECT jsonb_agg(jsonb_build_object('id',f.id,'name',f.name)) FROM files f WHERE f.task_id=tasks.id AND f.kind='artifact') AS files
+      FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2 ORDER BY subtask_index`,[parentId,callId]);
+    return rows.map(({subtask_spec,...child})=>({...child,...(subtask_spec?.workspace==='isolated'?{directory:subtaskDirectory(child.id,subtask_spec)}:{})}));
+  }
+  /** A CLI process can exit while a synchronous batch is waiting for human input.
+   * Deliver its settled results exactly once through the existing durable input queue. */
+  async resumeWaitingDelegation(owner:string,id:string,callId:string) {
+    if(await this.db.one(`SELECT id FROM tasks WHERE owner_id=$1 AND parent_task_id=$2 AND parent_tool_call_id=$3
+      AND status IN ('queued','running','waiting') LIMIT 1`,[owner,id,callId]))return false;
+    const children=await this.delegationResults(id,callId);
+    return this.db.transaction(async tx=>{
+      await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[owner]);
+      const changed=await tx.query(`UPDATE tasks SET status='queued',updated=now(),
+        agent_state=(agent_state-'waitingDelegation')||'{"resume":true,"backgroundInput":true}'::jsonb
+        WHERE owner_id=$1 AND id=$2 AND status='waiting' AND stop_requested_at IS NULL
+        AND agent_state->>'waitingDelegation'=$3 RETURNING id`,[owner,id,callId]);
+      if(!changed.rows.length)return false;
+      const prompt='用户已处理子任务问题，原委派批次的最终结果如下。请核对结果并继续原任务。\n'+JSON.stringify(children);
+      const input={key:randomUUID(),version:1,mode:'followUp',source:'agent',prompt,native:{kind:'custom',
+        content:{customType:'agent-message',content:prompt,display:false,details:{callId}},options:{triggerTurn:true,deliverAs:'followUp'}}};
+      await tx.query(`INSERT INTO events(task_id,type,data) VALUES($1,'agent_input',$2),($1,'state','{"status":"queued","source":"delegation"}')`,[id,JSON.stringify(input)]);
+      return true;
+    });
   }
   tick() {
     if (this.pollTask || this.closing)
@@ -1125,7 +1162,8 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
   async serviceRuntime(owner:string) {
     const rows=await this.db.rows("SELECT status,count(*) AS n FROM tasks WHERE owner_id=$1 AND source='a2a' AND status IN ('queued','running','waiting') GROUP BY status",[owner]);
     const counts={queued:0,running:0,waiting:0,...Object.fromEntries(rows.map(row=>[row.status,Number(row.n)]))};
-    return {ownerId:owner,limit:this.config.agentLimits.account(owner),globalLimit:this.config.concurrency,
+    const {maxChildren,maxDepth}=this.config.agentLimits;
+    return {ownerId:owner,limit:this.config.concurrency,globalLimit:this.config.concurrency,maxChildren,maxDepth,
       ...counts,model:this.agent.serviceMetrics.snapshot(owner)};
   }
   private async poll() {
@@ -1139,39 +1177,59 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       // Reserve a coordinator slot so a long background task cannot prevent
       // the user from talking to the assistant, including concurrency=1.
       const running = await this.db.rows("SELECT id,owner_id,kind,coordination_id,parent_task_id,agent_state->'question' AS question FROM tasks WHERE status='running'");
-      const busy = running.filter(task=>!task.question && this.active.has(task.id));
+      const busy = running.filter(task=>!task.question && this.active.has(task.id) && !this.active.get(task.id)?.delegation);
       const isCoordinator=(task:any)=>task.kind==='assistant_main'||!!task.coordination_id&&!task.parent_task_id;
-      const ordinary=busy.filter(task=>!isCoordinator(task));
-      const available = ordinary.length < this.config.concurrency;
-      const saturated=this.config.agentLimits.saturated(ordinary);
+      // Only one reservation is shared across coordinators. Multiple active
+      // roots can become coordinators concurrently on their first dispatch.
       const coordinatorAvailable = !busy.some(isCoordinator);
+      const available = busy.length - Number(!coordinatorAvailable) < this.config.concurrency;
+      if(available) {
+        let resumed=false;
+        for (const parent of running) {
+          const active=this.active.get(parent.id);
+          const batch=active?.delegation;
+          if(!active||!batch)continue;
+          const unfinished=await this.db.one(`SELECT status FROM tasks WHERE parent_task_id=$1 AND parent_tool_call_id=$2
+            AND status IN ('queued','waiting','running') ORDER BY (status='waiting') DESC LIMIT 1`,[parent.id,batch.callId]);
+          if((!unfinished || process.env.NODE_ENV==='cli' && unfinished.status==='waiting') && active.delegation===batch){
+            delete active.delegation;
+            batch.resume();
+            resumed=true;
+            break;
+          }
+        }
+        if(resumed)continue;
+      }
       if (!available && !coordinatorAvailable) break;
       const runnable = `q.status='queued' AND q.stop_requested_at IS NULL AND NOT (${contextBusySql})
         AND (q.agent_state->'storageWait'->>'status' IS DISTINCT FROM 'waiting' OR (q.agent_state->'storageWait'->>'retryAt')::numeric <= extract(epoch from clock_timestamp())*1000)
         AND (q.agent_state->'projectRecovery'->>'status' IS DISTINCT FROM 'waiting' OR (q.agent_state->'projectRecovery'->>'retryAt')::numeric <= extract(epoch from clock_timestamp())*1000)
         AND (q.assistant_id IS NULL OR EXISTS(SELECT 1 FROM assistants a WHERE a.id=q.assistant_id AND a.owner_id=q.owner_id AND a.state='active' AND a.authorization_version=q.assistant_version))
         AND (CASE WHEN q.kind='assistant_main' OR q.coordination_id IS NOT NULL AND q.parent_task_id IS NULL THEN ${coordinatorAvailable} ELSE ${available} END)
-        AND (q.parent_task_id IS NULL OR q.subtask_spec->>'background'='true' AND EXISTS(
-          SELECT 1 FROM tasks parent WHERE parent.id=q.parent_task_id AND parent.coordination_id=q.coordination_id
-          AND parent.stop_requested_at IS NULL AND parent.status IN ('queued','running','waiting'))
-          OR q.coordination_id IS NULL AND NOT EXISTS(SELECT 1 FROM tasks parent WHERE parent.id=q.parent_task_id AND parent.status='running'))
-        AND (q.subtask_spec->>'background' IS DISTINCT FROM 'true' OR (
-          (SELECT count(*) FROM tasks sibling WHERE sibling.parent_task_id=q.parent_task_id AND sibling.status='running')<${this.config.subtaskConcurrency}
-          AND (q.subtask_spec->>'mode'<>'sequential' OR NOT EXISTS(SELECT 1 FROM tasks sibling WHERE sibling.parent_task_id=q.parent_task_id
-            AND sibling.parent_tool_call_id=q.parent_tool_call_id AND sibling.subtask_index<q.subtask_index AND sibling.status IN ('queued','running','waiting')))))
+        AND (q.parent_task_id IS NULL OR EXISTS(
+          SELECT 1 FROM tasks parent WHERE parent.id=q.parent_task_id AND parent.stop_requested_at IS NULL
+            AND (q.subtask_spec->>'background'='true' AND parent.coordination_id=q.coordination_id
+              AND parent.status IN ('queued','running','waiting')
+              OR q.coordination_id IS NULL AND (parent.status='running' OR parent.status='waiting'
+                AND parent.agent_state->>'waitingDelegation'=q.parent_tool_call_id))))
+        AND (q.subtask_spec->>'mode' IS DISTINCT FROM 'sequential' OR NOT EXISTS(
+          SELECT 1 FROM tasks sibling WHERE sibling.parent_task_id=q.parent_task_id
+            AND sibling.parent_tool_call_id=q.parent_tool_call_id AND sibling.subtask_index<q.subtask_index
+            AND sibling.status IN ('queued','running','waiting')))
         AND COALESCE(q.resource_refresh->>'status','') NOT IN ('pending','running','cancelling')
         AND COALESCE(q.file_checkpoint_operation->>'status','')<>'running'
         AND (q.workspace_id IS NULL OR NOT EXISTS(SELECT 1 FROM tasks active WHERE active.workspace_id=q.workspace_id
           AND ((active.status='running' OR active.status='waiting' AND active.coordination_id IS NOT NULL)
             AND (q.coordination_id IS NULL OR active.coordination_id IS DISTINCT FROM q.coordination_id)
+            AND (q.parent_task_id IS NULL OR q.coordination_id IS NOT NULL OR
+              (active.id<>q.parent_task_id AND (active.parent_task_id IS DISTINCT FROM q.parent_task_id
+                OR active.parent_tool_call_id IS DISTINCT FROM q.parent_tool_call_id)))
             OR active.resource_refresh->>'status' IN ('pending','running','cancelling') OR active.file_checkpoint_operation->>'status'='running')))`;
-      // Preserve the coordinator slot. Exclude saturated owners before LIMIT to avoid head-of-line blocking.
-      const room=(index:number)=>saturated.length?` AND (q.kind='assistant_main' OR q.coordination_id IS NOT NULL AND q.parent_task_id IS NULL OR NOT (q.owner_id=ANY($${index}::text[])))`:'';
-      const candidate = await this.db.one(`SELECT q.id,q.owner_id FROM tasks q WHERE ${runnable}${room(1)}
+      const candidate = await this.db.one(`SELECT q.id,q.owner_id FROM tasks q WHERE ${runnable}
         ORDER BY (q.kind='assistant_main' OR q.coordination_id IS NOT NULL AND q.parent_task_id IS NULL) DESC,
         (SELECT count(*) FROM tasks active WHERE active.owner_id=q.owner_id AND active.status='running' AND active.agent_state->'question' IS NULL),
         (SELECT max(a.started) FROM task_attempts a JOIN tasks recent ON recent.id=a.task_id WHERE recent.owner_id=q.owner_id) NULLS FIRST,
-        q.created,q.id LIMIT 1`,saturated.length?[saturated]:[]);
+        q.created,q.id LIMIT 1`);
       if (!candidate) break;
       if (this.active.has(candidate.id)) break;
       const storageRefusal = storageRefusals.get(candidate.owner_id) || await taskStorageAdmission(this.config.dataDir, candidate.owner_id);
@@ -1187,7 +1245,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         // Resource maintenance uses the same owner lock, including another
         // conversation in the same workspace. Recheck eligibility under it.
         await tx.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [candidate.owner_id]);
-        const task=(await tx.query(`UPDATE tasks q SET status='running',error=NULL,agent_state=agent_state-'storageWait',updated=now() WHERE q.id=$1 AND ${runnable}${room(2)} RETURNING q.*`, saturated.length?[candidate.id,saturated]:[candidate.id])).rows[0];
+        const task=(await tx.query(`UPDATE tasks q SET status='running',error=NULL,agent_state=agent_state-'storageWait',updated=now() WHERE q.id=$1 AND ${runnable} RETURNING q.*`, [candidate.id])).rows[0];
         return task?{task,fence:await this.attempts.claim(tx,task)}:undefined;
       });
       if (!claimed) continue;
@@ -1305,6 +1363,11 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
         task.coordination_id = latest?.coordination_id;
         const stopped=latest?.stop_requested_at;
         if(stopped){status='cancelled';failure='任务已停止';}
+        else if(controller.signal.reason instanceof SuspendForInput && latest?.agent_state?.question?.id) {
+          // A paused permission must never publish a cancelled result to its parent.
+          status='waiting';failure=null;
+          await tx.query(`UPDATE tasks SET agent_state=agent_state||'{"phase":"waiting","outcome":"waiting"}'::jsonb WHERE id=$1`,[task.id]);
+        }
         if (modelFailure && !stopped && !bootstrap && !entry && await scheduleProjectRecovery(tx, latest, modelFailure)) {
           status='queued'; failure=null;
         }
@@ -1319,7 +1382,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           await tx.query('UPDATE tasks SET agent_state=$2,output=$3 WHERE id=$1',[task.id,JSON.stringify(entry.preserve.agent_state),entry.preserve.output]);
         }
         const terminalState=(await tx.query('SELECT agent_state FROM tasks WHERE id=$1',[task.id])).rows[0]?.agent_state;
-        if(task.coordination_id&&!task.parent_task_id&&['completed','blocked'].includes(status)&&!terminalState?.responseIncomplete&&!terminalState?.contextRecoveryFailed){
+        if(task.coordination_id&&['completed','blocked'].includes(status)&&!terminalState?.responseIncomplete&&!terminalState?.contextRecoveryFailed){
           const unfinished=(await tx.query(`SELECT c.status FROM tasks c WHERE c.parent_task_id=$1 AND c.coordination_id=$2 AND c.status<>'completed'
             AND NOT EXISTS(SELECT 1 FROM tasks r WHERE r.coordination_id=c.coordination_id AND r.subtask_spec->>'retryOf'=c.id)`,[task.id,task.coordination_id])).rows;
           if(unfinished.some(child=>['queued','running','waiting'].includes(child.status))){
@@ -1343,8 +1406,9 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           const caller=await taskCallerDelivery(tx,latest),problem=caller&&callerInventoryProblem(caller,latest);
           if(problem){status='blocked';failure=problem;}
         }
+        let delivery;
         if(latest?.project_sources&&!latest.parent_task_id&&!bootstrap&&!entry?.preserve){
-          const delivery=await reconcileProjectDelivery(tx,latest,status);
+          delivery=await reconcileProjectDelivery(tx,latest,status);
           if(status==='completed'&&delivery?.deliveryStatus!=='complete'){
             status='blocked';failure='项目仍有待分类、漏交或未通过宿主校验的原图，请核对原图清单并逐图 verify_project_delivery';
             await reconcileProjectDelivery(tx,{...latest,project_delivery:delivery},status);
@@ -1355,6 +1419,12 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           [task.id, status, failure],
         );
         if (!modelFailure && ['completed','waiting'].includes(status)) await tx.query("UPDATE tasks SET agent_state=agent_state-'projectRecovery' WHERE id=$1", [task.id]);
+        // A blocked coordinator can still pass its last check when the host
+        // publishes the manifest. Keep the external result provisional until then.
+        if(status==='blocked' && delivery && task.source==='a2a' &&
+           await canCompletePublishedProject(tx,{...latest,status,agent_state:terminalState},delivery.deliveryStatus)) {
+          await tx.query(`UPDATE tasks SET agent_state=agent_state||'{"publicationPending":true}'::jsonb WHERE id=$1`,[task.id]);
+        }
         const event = await tx.query(
           "INSERT INTO events(task_id,type,data) VALUES($1,$2,$3) RETURNING id",
           [task.id, "state", JSON.stringify({ status, error: failure, ...(task.coordination_id?{source:'coordination'}:{}) })],
@@ -1369,13 +1439,19 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
           taskId: task.id,
           unchanged: relevant === false,
         });
-        if (task.coordination_id && !task.parent_task_id && ['failed','cancelled'].includes(status)) {
+        if (task.coordination_id && ['failed','cancelled','blocked'].includes(status)) {
           // Close the child queue while the coordinator still owns its attempt
           // and the owner lock. A finished attempt cannot write cancellation,
           // and a later project resume must not race with this cleanup.
-          const descendants=(await tx.query(`SELECT * FROM tasks WHERE parent_task_id=$1 AND coordination_id=$2
-            AND owner_id=$3 AND status IN ('queued','running','waiting')`,[task.id,task.coordination_id,task.owner_id])).rows;
+          const descendants=(await tx.query(`WITH RECURSIVE tree AS (
+            SELECT id FROM tasks WHERE parent_task_id=$1 AND coordination_id=$2 AND owner_id=$3
+            UNION ALL SELECT t.id FROM tasks t JOIN tree p ON t.parent_task_id=p.id
+              WHERE t.coordination_id=$2 AND t.owner_id=$3
+          ) SELECT * FROM tasks WHERE id IN (SELECT id FROM tree) AND status IN ('queued','running','waiting')`,
+            [task.id,task.coordination_id,task.owner_id])).rows;
+          await invalidateAgentQuestions(tx,task.id);
           for (const child of descendants) {
+            await invalidateAgentQuestions(tx,child.id);
             await tx.query('UPDATE tasks SET stop_requested_at=now() WHERE id=$1',[child.id]);
             if(child.agent_state?.question)await this.activity.resolveQuestion(tx,task.owner_id,child.id,child.agent_state.question.id);
             if(child.status!=='running'){
@@ -1394,6 +1470,7 @@ export class TasksService implements OnApplicationBootstrap, OnModuleDestroy {
       });
       taskChanged(task.id);
       if(task.parent_task_id)taskChanged(task.parent_task_id);
+      if(task.subtask_spec?.rootTaskId)taskChanged(task.subtask_spec.rootTaskId);
       // Abort only the captured executions, only after commit. A rollback must
       // leave them running; a newly resumed execution has a different controller.
       for(const child of descendantsToAbort)child.abort(new Error('任务已停止'));

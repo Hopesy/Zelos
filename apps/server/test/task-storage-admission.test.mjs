@@ -47,7 +47,7 @@ test('queued admission persists bounded reasons, rechecks actual storage and lea
 function scheduler(f, executed = []) {
   const service = Object.create(TasksService.prototype);
   const agentLimits = new AgentLimits(f.root, 4);
-  Object.assign(service, { db: f.db, config: { dataDir: f.root, agentLimits, get concurrency() { return agentLimits.global; }, subtaskConcurrency: 4 }, active: new Map(), closing: false, recoveryAt: Date.now() + 60000,
+  Object.assign(service, { db: f.db, config: { dataDir: f.root, agentLimits, get concurrency() { return agentLimits.global; } }, active: new Map(), closing: false, recoveryAt: Date.now() + 60000,
     attempts: { claim: async () => undefined }, execute: async task => { executed.push(task.id); await f.db.query("UPDATE tasks SET status='completed' WHERE id=$1", [task.id]); } });
   return service;
 }

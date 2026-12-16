@@ -73,7 +73,7 @@ Docker 通过 `scripts/package-container.mjs` 收集 pnpm 锁定的对应生产�
 
 ## 1. 发行方向
 
-当前桌面交付采用基础程序与按需插件；CLI 的主要发行形式为独立 npm 包 `@zelos/cli`。桌面、CLI 与后端复用同一套 Agent 核心代码和配置规则，各发行形式按实际职责装配依赖。服务部署按后续单独安排开展。
+当前桌面交付采用基础程序与按需插件；CLI 的主要发行形式为独立 npm 包 `zelos-cli`。桌面、CLI 与后端复用同一套 Agent 核心代码和配置规则，各发行形式按实际职责装配依赖。服务部署按后续单独安排开展。
 
 **2026-10-23 接入约定修正：Zelos CLI 是通用 Agent 执行器。XDTerminal / XDTrace 负责提供任务提示、已有 Skill、项目 MCP 配置、Python、Recad、符号库和字体；接入沿用业务项目现有环境。额外安装 Zelos 业务 Skill 包或 PDF/CAD/OCR 工具包不作为 CLI 接入前置条件。** CLI 保留模型会话、主子 Agent、文件读写与搜索、命令执行、图片输入、MCP 客户端、权限、hooks、状态恢复和结果协议。项目声明的外部工具由项目管理和启动。
 
@@ -84,7 +84,7 @@ npm CLI 使用本机 Node.js 24+，可独立安装、配置和执行。XDTermina
 | 发行形式 | 计划包含的内容 | 主要用途 |
 | --- | --- | --- |
 | 桌面安装包 `Zelos-<version>-win-x64-setup.exe` | Electron 界面、Agent 核心、内置 Node、CLI 入口及通用本机工具 | 日常交互、调试、本机执行及业务项目调用 |
-| npm 包 `@zelos/cli` / `zelos-cli-<version>.tgz` | CLI 代码、通用搜索工具；npm 自动安装执行依赖，使用本机 Node | 独立安装、初始化配置并执行项目任务 |
+| npm 包 `zelos-cli` / `zelos-cli-<version>.tgz` | CLI 代码、通用搜索工具；npm 自动安装执行依赖，使用本机 Node | 独立安装、初始化配置并执行项目任务 |
 | 历史便携 CLI 包 `zelos-cli-<version>-win-x64.zip` | 通用 Agent 执行核心、内置 Node、必要文件/命令工具、MCP 客户端和命令入口 | 直接使用 XDTerminal / XDTrace 已有资源执行任务 |
 | 服务端 Docker 镜像 | Web、后端、任务调度、配置与成果接口及通用执行程序；服务/执行容器使用同一镜像 | 独立服务及 A2A 接入 |
 | Skill 资源包 | Skill 指令、脚本、私有运行环境、业务资产及版本清单 | Zelos 自身场景的独立能力分发；业务项目 CLI 接入沿用项目资源 |
@@ -117,7 +117,7 @@ CLI 保持命令式调用，使用 `exec`、`resume`、`status` 以及标准输�
 
 桌面安装包沿用 NSIS，将稳定的 `zelos` 命令入口一起安装并注册到当前用户 PATH。XDTerminal、XDTrace 优先发现已安装入口，也保留显式指定执行路径的方式。同一台机器上的两个项目可共享一份 Zelos 安装。
 
-npm 包的发布模板位于 `apps/cli/`，从共享执行核心构建。用户安装 `@zelos/cli` 后获得 `zelos` 命令，由本机 Node 运行。文件搜索工具随包提供，运行依赖由 npm 安装；构建机、桌面程序和业务项目的目录均通过明确入口解耦。
+npm 包的发布模板位于 `apps/cli/`，从共享执行核心构建。用户安装 `zelos-cli` 后获得 `zelos` 命令，由本机 Node 运行。文件搜索工具随包提供，运行依赖由 npm 安装；构建机、桌面程序和业务项目的目录均通过明确入口解耦。
 
 便携 ZIP 作为已有发行形式保留，需要自带 Node 的环境可继续使用 `cli:portable:dist` 构建。
 
@@ -236,7 +236,13 @@ pnpm run desktop:verify
 
 npm 验收在仓库外的中文/空格目录全新全局安装 `.tgz`，覆盖安装脚本关闭、命令入口、文件搜索、独立模型初始化、共享配置、子任务、恢复、项目 MCP/hooks/脚本。重新安装后恢复真实会话，卸载后核对用户数据保留。报告为 `release/npm-package.json` 和 `release/npm-verification.json`。
 
-`pnpm run cli:npm:publish --dry-run` 校验已验收 tarball 后预演发布；`pnpm run cli:npm:publish` 发布同一 SHA256 的文件。正式发布使用拥有 `@zelos` 作用域权限的 npm 账号。独立手动工作流 `.github/workflows/npm-cli.yml` 负责构建、验收和上传产物，发布选项默认关闭；启用时使用仓库的 `NPM_TOKEN`。
+公开包为 [zelos-cli](https://www.npmjs.com/package/zelos-cli)，命令为 `zelos`。首发使用已登录的 npm 维护者账号。运行 `pnpm run cli:npm:publish --dry-run` 校验包名、版本和已验收文件的 SHA256 与 SHA512，再通过 `pnpm run cli:npm:publish` 发布同一文件到 `latest`。
+
+后续沿用 ReCAD、RePDF 的两阶段发布。可信发布方绑定 `Hopesy/Zelos` 的 `npm-cli.yml`，GitHub Actions 使用 OIDC 临时身份。CLI 使用独立标签，原 `v*` 标签继续负责桌面和镜像。
+
+1. 用 `pnpm run release:version <版本>` 同步版本并提交。推送 `cli-v<版本>` 后，Windows 作业构建并在独立目录安装验收，发布作业核对同一份归档后发布到 `next`，比对官方仓库完整性并回装。
+2. 确认版本作业成功后，在同一提交上推送 `cli-latest-v<版本>`。工作流校验提交、成功记录及 `next` 标签后，将该版本提升到 `latest`。预发布版本保留在 `next`。
+3. 手动触发工作流只构建和验收。标签版本与 `apps/cli/package.json` 须一致。
 
 历史便携 ZIP 的命令为 `cli:portable:dist` / `cli:portable:verify`，报告为 `release/cli-package.json` / `release/cli-verification.json`。已有桌面/镜像发行工作流保持独立。
 
