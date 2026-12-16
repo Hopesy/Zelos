@@ -29,7 +29,8 @@ test('all execution roles work in an application container without a Docker sock
   const root = join(dataDir, 'workspaces', owner, task.id), sandbox = new SandboxService();
   const workspaces = new WorkspacesService({ dataDir }, sandbox);
   const mcp = new McpRuntime(), packages = new PluginPackages({}, { dataDir }, workspaces, {});
-  let browser, installer, plugin;
+  let browser, installer, plugin, workspaceHandle;
+  const inspectWorkspace = async () => (await executionRequest({ action: 'inspect', name: workspaceHandle }))[0];
   process.env.AGENT_API_KEY = 'must-not-reach-runtime';
   try {
     await t.test('transient compatibility and service capability detection', async () => {
@@ -51,9 +52,14 @@ test('all execution roles work in an application container without a Docker sock
       const result = await workspaces.run(task, codeRequest("import os, pathlib\nassert os.getuid()==1000\nassert 'AGENT_API_KEY' not in os.environ\nassert not pathlib.Path('/var/run/docker.sock').exists()\nassert not pathlib.Path('/qa').exists()\ntry:\n pathlib.Path('/work/input/blocked').write_text('no')\n raise RuntimeError('input writable')\nexcept OSError: pass\npathlib.Path('/work/result.txt').write_text('多轮持久成果')\nprint('saved')", "const fs=require('fs'),assert=require('assert/strict'); assert.equal(process.getuid(),1000);assert.ok(!('AGENT_API_KEY' in process.env));assert.ok(!fs.existsSync('/var/run/docker.sock'));assert.ok(!fs.existsSync('/qa'));assert.throws(()=>fs.writeFileSync('/work/input/blocked','no'));fs.writeFileSync('/work/result.txt','多轮持久成果');console.log('saved')"));
       assert.equal(result.result.exitCode, 0);
       assert.equal(await readFile(join(root, 'result.txt'), 'utf8'), '多轮持久成果');
+      // The logical workspace key survives restarts. Track this specific instance across commands.
+      workspaceHandle = await executionRequest({ action: 'list', label: 'label=zelos.workspace=' + workspaces.namespace });
+      assert.match(workspaceHandle, /^[a-f0-9]{64}$/);
       const next = await workspaces.run(task, codeRequest("from pathlib import Path\nassert Path('result.txt').read_text()=='多轮持久成果'\nprint('reused')", "require('assert/strict').equal(require('fs').readFileSync('result.txt','utf8'),'多轮持久成果');console.log('reused')"));
       assert.equal(next.result.exitCode, 0);
-      const info = (await executionRequest({ action: 'inspect', name: workspaces.identity(task) }))[0];
+      const info = await inspectWorkspace();
+      assert.equal(info.Id, workspaceHandle);
+      assert.equal(info.State.Running, true);
       assert.equal(info.HostConfig.NetworkMode, 'none'); assert.equal(info.Config.User, '1000:1000');
       assert.equal(info.Mounts, undefined); assert.equal(info.Config.Env, undefined);
     });
@@ -70,7 +76,7 @@ test('all execution roles work in an application container without a Docker sock
       await assert.rejects(executionRequest({ action: 'create', spec: { ...spec, image: 'evil' } }), /Unexpected runtime image/);
       for (const extra of [{ privileged: true }, { env: { KEY: 'secret' } }]) await assert.rejects(executionRequest({ action: 'create', spec: { ...spec, ...extra } }), /Invalid/);
       await assert.rejects(executionRequest({ action: 'create', spec: { ...spec, mounts: [spec.mounts[0], { ...spec.mounts[1], path: `workspaces/${randomUUID()}/${task.id}/input` }] } }), /Cross-account/);
-      await assert.rejects(executionRequest({ action: 'exec', name: workspaces.identity(task), command: ['sh', '-c', 'id'] }), /Arbitrary/);
+      await assert.rejects(executionRequest({ action: 'exec', name: workspaceHandle, command: ['sh', '-c', 'id'] }), /Arbitrary/);
       await assert.rejects(executionRequest({ action: 'inspect', name: 'zelos-app' }), /not available/);
       await assert.rejects(workspaces.mount('/etc', '/work'), /执行目录/);
     });
@@ -158,9 +164,9 @@ test('all execution roles work in an application container without a Docker sock
       assert.match((await execute('find', { pattern: '*.txt', path: '.' })).content[0].text, /pi-proof.txt/);
       await workspaces.withFrozenFiles(task, async () => {
         assert.match((await execute('find', { pattern: '*.txt', path: '.' })).content[0].text, /pi-proof.txt/);
-        assert.equal((await executionRequest({ action: 'inspect', name: workspaces.identity(task) }))[0].State.Paused, true);
+        assert.equal((await inspectWorkspace()).State.Paused, true);
       });
-      assert.equal((await executionRequest({ action: 'inspect', name: workspaces.identity(task) }))[0].State.Paused, false);
+      assert.equal((await inspectWorkspace()).State.Paused, false);
       assert.match((await execute('grep', { pattern: 'beta token', path: '.', glob: '*.txt' })).content[0].text, /beta token/);
       assert.equal(await readFile(join(root, 'pi-proof.txt'), 'utf8'), 'beta token\n');
       await guarded.writeFile(join(root, 'AGENTS.md'), 'Managed project instructions');
