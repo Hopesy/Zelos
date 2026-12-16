@@ -1,17 +1,64 @@
-name: Business checks
+name: Full regression
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ['.gitattributes', '.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
-  push:
-    branches: [main]
-    paths: ['.gitattributes', '.github/workflows/business-checks.yml', 'apps/desktop/**', 'apps/web/**', 'apps/server/**', 'skills/**', 'scripts/**', 'package.json', 'pnpm-*.yaml', 'tests/**', 'apps/*/package.json', 'packages/**', 'deploy/Dockerfile']
+  schedule:
+    - cron: '17 18 * * *'
+  workflow_call:
+    inputs:
+      revision:
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
-  group: business-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: full-${{ inputs.revision || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
 jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      image-id: ${{ steps.candidate.outputs.image-id }}
+      artifact: execution-image-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - uses: ./deploy/ci/setup
+        with:
+          suite: image
+      - uses: ./deploy/ci/candidate
+        id: candidate
+        with:
+          image: zelos-app:0.1.0
+      - name: Export the shared execution fixture
+        run: docker save zelos-app:0.1.0 | gzip -1 > "$RUNNER_TEMP/app.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: execution-image-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/app.tar.gz
+          compression-level: 0
+          retention-days: 1
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PI_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - uses: ./deploy/ci/setup
+        with:
+          suite: web
+      - run: pnpm run verify:pi
+      - run: pnpm run test:release
+      - run: pnpm --filter @zelos/server run build
+      - run: pnpm --filter @zelos/web run build
+      - run: pnpm --filter @zelos/web test
+      - run: node --test tests/tooling/terminal-review.test.mjs
   desktop:
     runs-on: windows-2025
     timeout-minutes: 15
@@ -19,10 +66,14 @@ jobs:
       PI_OFFLINE: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
+          cache: pnpm
       - name: Isolate and canonicalize test runtime state
         run: node scripts/prepare-ci-tests.mjs desktop
       - run: pnpm install --frozen-lockfile
@@ -31,55 +82,43 @@ jobs:
       - run: pnpm run test:desktop
       - name: Verify Windows process ownership and browser storage
         run: node --test --test-concurrency=1 apps/server/test/native-process-owner.test.mjs apps/server/test/browser-download-storage.test.mjs apps/server/test/plugin-storage.test.mjs
-  business:
+  server:
+    needs: image
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { target: web, shard: '' }
-          - { target: server, shard: '1/4' }
-          - { target: server, shard: '2/4' }
-          - { target: server, shard: '3/4' }
-          - { target: server, shard: '4/4' }
+        shard: ['1/4', '2/4', '3/4', '4/4']
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 45
     env:
       PI_OFFLINE: '1'
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          run_install: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - name: Isolate test runtime state
-        run: node scripts/prepare-ci-tests.mjs ${{ matrix.target }}-${{ strategy.job-index }}
       - name: Reserve disk headroom for storage and container regressions
-        if: matrix.target == 'server'
         run: |
-          # Hosted runner SDKs occupy the same volume as real storage tests.
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet
           df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
-      - run: pnpm install --frozen-lockfile
-      - name: Prepare shared server contracts for web tests
-        if: matrix.target == 'web'
+      - uses: ./deploy/ci/setup
+        with:
+          suite: server-${{ strategy.job-index }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ needs.image.outputs.artifact }}
+          path: ${{ runner.temp }}
+      - name: Load and check the shared execution fixture
+        env:
+          EXPECTED: ${{ needs.image.outputs.image-id }}
         run: |
-          pnpm --filter @zelos/server run build
-      - name: Install desktop test runtime
-        if: matrix.target == 'server'
+          docker load -i "$RUNNER_TEMP/app.tar.gz"
+          test "$(docker image inspect -f '{{.Id}}' zelos-app:0.1.0)" = "$EXPECTED"
+      - name: Prepare prebuilt graphics and drawing runtimes
         run: |
-          # Real Electron preview tests use the workspace web toolchain.
-          node apps/desktop/node_modules/electron/install.js
-          sudo apt-get update
-          sudo apt-get install -y xvfb openbox x11-utils poppler-utils fonts-wqy-zenhei libgtk-3-0t64 libnss3 libasound2t64 ripgrep fd-find acl libreoffice-writer libreoffice-calc libreoffice-impress
-          node skills/digitize-drawing/runtime/setup.mjs
+          bash deploy/ci/prepare-runtime.sh graphics
+          bash deploy/ci/prepare-runtime.sh drawing
       - name: Prepare production-compatible test ownership and Chromium sandbox
-        if: matrix.target == 'server'
         run: |
           # The application and execution image share UID/GID 1000 in deployment.
           test_user=$(id -nu 1000)
@@ -99,17 +138,8 @@ jobs:
           sudo -u "$test_user" -g '#1000' test -r apps/server/package.json
           sudo -u "$test_user" -g '#1000' test -w "$ZELOS_HOME"
           sudo -u "$test_user" -g '#1000' docker version --format '{{.Server.Version}}'
-      - name: Build the core image for execution protocol checks
-        if: matrix.target == 'server'
-        run: docker build --target core -f deploy/Dockerfile -t zelos-app:0.1.0 .
-      - name: Prepare the retained drawing algorithm regressions
-        if: matrix.target == 'server'
-        run: |
-          python3 -m venv "${RUNNER_TEMP}/delivery-python"
-          "${RUNNER_TEMP}/delivery-python/bin/pip" install -r skills/terminal-strip/requirements.txt
-          echo "ZELOS_TERMINAL_PYTHON=${RUNNER_TEMP}/delivery-python/bin/python" >> "$GITHUB_ENV"
       - name: Check delivery evidence and reviewed exports
-        if: matrix.target == 'server' && matrix.shard == '1/4'
+        if: matrix.shard == '1/4'
         run: |
           status=0
           for test_script in tests/tooling/project-delivery.test.py tests/tooling/terminal-review.test.py tests/tooling/terminal-sample-score.test.py tests/tooling/terminal-conversion-preflight.test.py; do
@@ -118,14 +148,7 @@ jobs:
               "$ZELOS_TERMINAL_PYTHON" "$test_script" || status=1
           done
           exit "$status"
-      - run: pnpm run build
-        if: matrix.target == 'web'
-        working-directory: apps/web
-      - run: pnpm test
-        if: matrix.target == 'web'
-        working-directory: apps/web
       - name: Run all server tests (shard ${{ matrix.shard }})
-        if: matrix.target == 'server'
         env:
           CI_TEST_SHARD: ${{ matrix.shard }}
         run: |
@@ -139,7 +162,5 @@ jobs:
             bash -c 'pnpm run build && bash ../../scripts/run-ci-graphics.sh node --test --test-reporter=tap --test-timeout=600000 --test-concurrency=1 --test-shard=$CI_TEST_SHARD test/*.test.mjs'
         working-directory: apps/server
       - name: Report remaining regression disk space
-        if: always() && matrix.target == 'server'
+        if: always()
         run: df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
-      - run: node --test tests/tooling/terminal-review.test.mjs
-        if: matrix.target == 'web'

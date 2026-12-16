@@ -8,17 +8,47 @@ import {join,resolve,relative} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {load} from 'js-yaml';
-import {requireBusinessRun} from '../../scripts/check-business-ci.mjs';
+import {quickScope} from '../../scripts/ci-checks.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),run=promisify(execFile);
 const hash=value=>createHash('sha256').update(value).digest('hex');
 
-test('image promotion requires a successful full business run for the checked-out revision',()=>{
- const run={head_sha:'candidate',event:'push',status:'completed',conclusion:'success',html_url:'run'};
- assert.equal(requireBusinessRun([run],'candidate'),'run');
- assert.throws(()=>requireBusinessRun([run],'other'),/before publishing/);
- assert.throws(()=>requireBusinessRun([{...run,event:'pull_request'}],'candidate'),/before publishing/);
- assert.throws(()=>requireBusinessRun([{...run,status:'in_progress',conclusion:null},run],'candidate'),/in_progress/);
- assert.throws(()=>requireBusinessRun([{...run,conclusion:'failure'},run],'candidate'),/failure/);
+const workflow = async name => load(await readFile(join(root,'.github/workflows',name+'.yml'),'utf8'));
+
+test('quick checks cover touched areas without pulling native test environments',async()=>{
+ const scope=quickScope(['apps/server/src/a2a/router.ts']);
+ assert.ok(scope.tests.includes('a2a-observation-node'));
+ assert.ok(!scope.web && !scope.tests.includes('desktop-identity'));
+ assert.ok(quickScope(['apps/web/src/app.ts']).web);
+ const shared=quickScope(['pnpm-lock.yaml']);
+ assert.ok(shared.web && shared.tests.includes('cli-acp') && shared.tests.includes('desktop-identity'));
+ const quick=await workflow('quick-checks');
+ assert.equal(quick.concurrency['cancel-in-progress'],true);
+ assert.doesNotMatch(JSON.stringify(quick.jobs),/prepare-runtime\.sh (drawing|graphics)|build-push-action/);
+});
+
+test('only explicit publication can push the verified server image',async()=>{
+ const {on,permissions,jobs}=await workflow('server-release');
+ assert.deepEqual(Object.keys(on),['workflow_dispatch']);
+ assert.equal(on.workflow_dispatch.inputs.publish.default,false);
+ assert.deepEqual(permissions,{contents:'read'});
+ assert.equal(jobs.publish.needs,'verify');
+ assert.match(jobs.publish.if,/inputs\.publish/);
+ assert.equal(jobs.publish.permissions.packages,'write');
+ const checks=jobs.verify.steps.map(s=>s.run || s.uses).join('\n');
+ assert.match(checks,/git merge-base --is-ancestor/);
+ assert.match(checks,/verify-app-agent\.mjs/);
+ assert.match(checks,/verify-managed-execution\.mjs/);
+ assert.doesNotMatch(checks,/docker push|docker\/login-action/);
+ assert.equal(jobs.publish.env.EXPECTED,'${{ needs.verify.outputs.image-id }}');
+ assert.doesNotMatch(JSON.stringify(jobs.publish.steps),/docker build|build-push-action/);
+});
+
+test('formal releases wait for the full regression of the exact tag commit',async()=>{
+ const {jobs}=await workflow('release');
+ assert.equal(jobs.regression.uses,'./.github/workflows/full-regression.yml');
+ assert.ok(jobs.images.needs.includes('regression'));
+ const gate=jobs.images.steps.findIndex(s=>s.env?.TESTED===jobs.regression.with.revision);
+ assert.ok(gate>=0 && gate<jobs.images.steps.findIndex(s=>s.uses?.startsWith('docker/login-action')));
 });
 
 test('immutable source runtime has a tracked index matching its published checksum and file bytes',async()=>{
@@ -67,10 +97,13 @@ test('installed npm CLI tests run in the canonical Windows fixture root before O
 });
 
 test('desktop CI builds the imported service before tests and server shards receive the fixture root',async()=>{
- const workflow=load(await readFile(join(root,'.github/workflows/business-checks.yml'),'utf8'));
- const steps=workflow.jobs.desktop.steps,build=steps.findIndex(s=>s.run==='pnpm run build'),testStep=steps.findIndex(s=>s.run==='pnpm run test:desktop');assert.ok(build>=0&&testStep>build);
+ const {jobs}=await workflow('full-regression');
+ const steps=jobs.desktop.steps,build=steps.findIndex(s=>s.run==='pnpm run build'),testStep=steps.findIndex(s=>s.run==='pnpm run test:desktop');assert.ok(build>=0&&testStep>build);
  assert.ok(steps.some(s=>s.run?.includes('prepare-ci-tests.mjs')));
- const server=workflow.jobs.business.steps.find(s=>s.name?.startsWith('Run all server tests'));assert.match(server.run,/ZELOS_TEST_TEMP="\$ZELOS_TEST_TEMP"/);
+ const server=jobs.server.steps.find(s=>s.name?.startsWith('Run all server tests'));assert.match(server.run,/ZELOS_TEST_TEMP="\$ZELOS_TEST_TEMP"/);
  assert.match(server.run,/run-ci-graphics\.sh node --test/);
- assert.equal(workflow.concurrency['cancel-in-progress'],true);
+ assert.equal(jobs.server.needs,'image');
+ assert.equal(jobs.image.steps.filter(s=>s.uses==='./deploy/ci/candidate').length,1);
+ assert.deepEqual(jobs.server.strategy.matrix.shard,['1/4','2/4','3/4','4/4']);
+ assert.match(server.run,/--test-shard=\$CI_TEST_SHARD test\/\*\.test\.mjs/);
 });

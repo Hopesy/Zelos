@@ -1,0 +1,107 @@
+name: Server release
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full commit SHA reachable from main
+        required: true
+        type: string
+      publish:
+        description: Publish the verified image to GHCR (default is rehearsal)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: server-${{ inputs.publish && 'publish' || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'Hopesy/Zelos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PI_OFFLINE: '1'
+      REVISION: ${{ inputs.revision }}
+    outputs:
+      image-id: ${{ steps.candidate.outputs.image-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify main ancestry before executing candidate code
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$REVISION" "$GITHUB_SHA"
+          git checkout --detach "$REVISION"
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          echo "IMAGE=ghcr.io/hopesy/zelos-app:sha-$REVISION" >> "$GITHUB_ENV"
+      - uses: ./deploy/ci/setup
+        with:
+          suite: service
+      - name: Verify Pi and release contracts
+        run: |
+          pnpm run verify:pi
+          pnpm run test:release
+      - uses: ./deploy/ci/candidate
+        id: candidate
+        with:
+          image: ${{ env.IMAGE }}
+      - name: Run server regressions against the same revision
+        run: |
+          pnpm --filter @zelos/server run build
+          node scripts/ci-checks.mjs server
+      - name: Verify application, execution, PostgreSQL, Pi Agent and managed execution
+        env:
+          VERIFY_APP_IMAGE: ${{ env.IMAGE }}
+          VERIFY_RUNTIME_IMAGE: ${{ env.IMAGE }}
+          SANDBOX_IMAGE: ${{ env.IMAGE }}
+        run: |
+          node scripts/verify-release-images.mjs
+          node scripts/verify-app-agent.mjs
+          node scripts/verify-managed-execution.mjs
+      - name: Confirm tested candidate
+        env:
+          EXPECTED: ${{ steps.candidate.outputs.image-id }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          test "$(docker image inspect -f '{{.Id}}' "$IMAGE")" = "$EXPECTED"
+          echo "Verified $REVISION, image $EXPECTED, publish=$PUBLISH" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$PUBLISH" == true ]]; then docker save "$IMAGE" | gzip -1 > "$RUNNER_TEMP/app.tar.gz"; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.publish
+        with:
+          name: server-${{ inputs.revision }}
+          path: ${{ runner.temp }}/app.tar.gz
+          compression-level: 0
+          retention-days: 1
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/hopesy/zelos-app:sha-${{ inputs.revision }}
+      EXPECTED: ${{ needs.verify.outputs.image-id }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: server-${{ inputs.revision }}
+          path: ${{ runner.temp }}
+      - name: Check the verified image before registry login
+        run: |
+          docker load -i "$RUNNER_TEMP/app.tar.gz"
+          test "$(docker image inspect -f '{{.Id}}' "$IMAGE")" = "$EXPECTED"
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the verified SHA and update main
+        run: |
+          docker push "$IMAGE"
+          docker tag "$EXPECTED" ghcr.io/hopesy/zelos-app:main
+          docker push ghcr.io/hopesy/zelos-app:main

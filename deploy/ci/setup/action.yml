@@ -1,0 +1,26 @@
+name: Prepare Linux checks
+description: Reuse the public Node and pnpm toolchain and the workspace store
+inputs:
+  suite:
+    description: Isolated fixture directory name
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash deploy/ci/prepare-runtime.sh core
+    - shell: bash
+      id: store
+      env:
+        SUITE: ${{ inputs.suite }}
+      run: |
+        node scripts/prepare-ci-tests.mjs "$SUITE"
+        echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-linux-x64-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+    - shell: bash
+      env:
+        ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      run: pnpm install --frozen-lockfile
