@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { cp, mkdir, readFile, writeFile, rm, stat } from 'node:fs/promises';
-import { join, resolve, relative, dirname } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { archiveCli } from './cli-archive.mjs';
+import { copyCliPayload } from './cli-payload.mjs';
 import { cliDependencies, copyCliDependencies } from './cli-dependencies.mjs';
 import { verifyPi } from '../apps/server/scripts/verify-pi.mjs';
 import { readDependencyLock, lockedPackage } from './workspace-lock.mjs';
@@ -23,13 +24,8 @@ await rm(target, { recursive: true, force: true });
 await mkdir(service, { recursive: true });
 await mkdir(runtime, { recursive: true });
 await mkdir(join(target, 'bin'), { recursive: true });
-// Share compiled task-engine modules, without HTTP startup, web assets or business resources.
-await cp(join(source, 'dist'), join(service, 'dist'), { recursive: true, filter: file => {
-  const path = relative(join(source, 'dist'), file).replaceAll('\\', '/');
-  return !/^(?:builtin-skills|skill-runtimes)(?:\/|$)/.test(path) &&
-    !/^(?:app|main|api|a2a-api|document-worker|ocr-worker)\.(?:js|mjs)$/.test(path) && !path.endsWith('.map');
-} });
-for (const name of ['cli-entry.mjs', 'cli-registration.cjs', 'runtime-home.cjs', 'model-configuration.cjs', 'storage-layout.cjs', 'credential-store.cjs']) await cp(join(source, name), join(service, name));
+await copyCliPayload(source,service);
+await cp(join(source,'cli-registration.cjs'),join(service,'cli-registration.cjs'));
 const dependencies = Object.fromEntries(cliDependencies.map(name => [name, servicePackage.dependencies[name]]));
 await writeFile(join(service, 'package.json'), JSON.stringify({ name: 'zelos-cli-runtime', version: pkg.version, type: 'module',
   engines: servicePackage.engines, zelos: { distribution: 'cli' }, dependencies }, null, 2));

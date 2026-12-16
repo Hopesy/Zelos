@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, symlink, readdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { readDependencyLock, lockedPackage } from '../../scripts/workspace-lock.mjs';
 import { copyInstalledDependencies } from '../../scripts/cli-dependencies.mjs';
+import { copyCliPayload } from '../../scripts/cli-payload.mjs';
 import { normalizeDeployment } from '../../scripts/normalize-deployment.mjs';
 
 async function fixture(t) {
@@ -13,6 +14,16 @@ async function fixture(t) {
   t.after(() => rm(root, { recursive: true, force: true }));
   return root;
 }
+
+test('CLI packaging includes the scene library on a clean TypeScript build', async t => {
+  const root = await fixture(t), source = join(root, 'server'), target = join(root, 'cli');
+  await mkdir(join(source, 'dist'), {recursive:true});
+  for (const file of ['cli-entry.mjs','runtime-home.cjs','model-configuration.cjs','storage-layout.cjs','credential-store.cjs'])
+    await writeFile(join(source,file),'');
+  await copyCliPayload(source,target);
+  assert.deepEqual(await readFile(join(target,'dist/scenario-packages/scene-library/scenes.json')),
+    await readFile(new URL('../../packages/scene-library/scenes.json',import.meta.url)));
+});
 
 test('workspace lock resolves the owning importer and keeps all transitive versions', async t => {
   const root = await fixture(t), app = join(root, 'apps/server');

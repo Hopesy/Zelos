@@ -49,10 +49,17 @@ export async function checkRegistry(tag) {
   assert.ok(['latest', 'next'].includes(tag));
   const {integrity} = await verifiedArchive();
   const deadline = Date.now() + 20 * 60_000;
+  let reportAt = 0;
   while (Date.now() < deadline) {
-    const response = await fetch(registry + name, {cache:'no-store', signal:AbortSignal.timeout(15000)});
-    if (response.ok) {
-      const data = await response.json();
+    let data;
+    try {
+      const response = await fetch(registry + name, {cache:'no-store', signal:AbortSignal.timeout(15000)});
+      if (response.ok) data = await response.json();
+      else if (![404, 429, 502, 503, 504].includes(response.status)) throw Error('Registry lookup failed: ' + response.status);
+    } catch (error) {
+      if (error.name !== 'TimeoutError' && !['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT'].includes(error.cause?.code)) throw error;
+    }
+    if (data) {
       const published = data.versions?.[version];
       if (published) {
         assert.equal(published.dist.integrity, integrity, 'Registry archive differs from the verified package');
@@ -61,7 +68,11 @@ export async function checkRegistry(tag) {
           return;
         }
       }
-    } else if (response.status !== 404) throw Error('Registry lookup failed: ' + response.status);
+    }
+    if (Date.now() >= reportAt) {
+      console.log(JSON.stringify({name,version,tag,status:'awaiting-npm-processing',visible:data?.['dist-tags']?.[tag]}));
+      reportAt = Date.now() + 60_000;
+    }
     await delay(10000);
   }
   throw Error('npm has not exposed the expected version and tag. Check processing status before retrying.');
