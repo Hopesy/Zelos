@@ -56,6 +56,16 @@ test('a clean checkout preserves both pinned digitization toolchain byte indices
  }
 });
 
+test('installed npm CLI tests run in the canonical Windows fixture root before OIDC publication',async()=>{
+ const {jobs}=load(await readFile(join(root,'.github/workflows/npm-cli.yml'),'utf8'));
+ const steps=jobs.verify.steps;
+ const prepare=steps.findIndex(s=>s.run?.includes('prepare-ci-tests.mjs'));
+ assert.ok(prepare>=0 && prepare<steps.findIndex(s=>s.run==='pnpm run cli:npm:verify'));
+ assert.equal(jobs.publish.needs,'verify');
+ assert.equal(jobs.publish.permissions['id-token'],'write');
+ assert.equal(jobs.promote.permissions['id-token'],'write');
+});
+
 test('desktop CI builds the imported service before tests and server shards receive the fixture root',async()=>{
  const workflow=load(await readFile(join(root,'.github/workflows/business-checks.yml'),'utf8'));
  const steps=workflow.jobs.desktop.steps,build=steps.findIndex(s=>s.run==='pnpm run build'),testStep=steps.findIndex(s=>s.run==='pnpm run test:desktop');assert.ok(build>=0&&testStep>build);

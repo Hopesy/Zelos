@@ -36,7 +36,8 @@ test('pinned builder compiles its standard uninstaller flow with the real templa
   await build({projectDir:root,prepackaged:payload,targets:Platform.WINDOWS.createTarget(['nsis'],Arch.x64),
    effectiveOptionComputed:async([defines,commands])=>{defines.ZELOS_7ZA_PATH=extractor;commands['!cd']=`"${nsisEscapeString(includes)}"`;commands['!addincludedir']=[includes,nsisTemplatesDir].map(path=>`"${nsisEscapeString(path)}"`);return false;},
    config:{extends:join(root,'apps/desktop/electron-builder.yml'),electronVersion:require('electron/package.json').version,directories:{output},forceCodeSigning:false,nsis:{useZip:false}}});
-  await access(join(output,'Zelos-0.1.0-win-x64-setup.exe'));
+  const {version}=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
+  await access(join(output,`Zelos-${version}-win-x64-setup.exe`));
  }finally{await cleanBuildPath(tmpdir(),directory);}
 });
 

@@ -31,6 +31,8 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - if: github.event_name == 'push'
         run: node scripts/npm-cli-release.mjs publish
+      - name: Use canonical Windows paths for installed CLI tests
+        run: node scripts/prepare-ci-tests.mjs npm-cli
       - run: pnpm install --frozen-lockfile
       - run: pnpm run cli:npm:pack
       - run: pnpm run cli:npm:verify
