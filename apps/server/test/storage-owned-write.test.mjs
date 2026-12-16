@@ -28,6 +28,17 @@ async function fixture(t,limits={accountMiB:2}){
 }
 const finish=reservation=>reservation.finish({actualBytes:0,actualFiles:0});
 
+test('a burst of shared CLI home revisions retries measurement and admits the project write once',async t=>{
+ const f=await fixture(t),prototype=Object.getPrototypeOf(f.ledger);
+ t.mock.method(prototype,'measure',async function(){
+  throw Object.assign(Error('concurrent CLI reservation'),{code:'STORAGE_MEASUREMENT_CHANGED'});
+ },{times:8});
+ const reservation=await f.reserve();
+ await finish(reservation);
+ const rows=f.ledger.db.prepare('SELECT status FROM operations').all();
+ assert.deepEqual(rows.map(row=>row.status),['settled']);
+});
+
 test('idle child roots widen atomically, preserving receipts and complete measured paths',async t=>{
  const f=await fixture(t,{workspaceMiB:null,taskMiB:null}),child=join(f.project,'old-runtime');await mkdir(child);
  const id=await f.ledger.registerRoot(child,{instanceId:f.location.instanceId,policy:f.policy});

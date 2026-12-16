@@ -101,7 +101,10 @@ export async function reserveStorageWrite(path, { bytes, files = 0, operationId 
     const measuredNames = scopeNames.filter(name => policy.limits[name + 'MiB'] !== null || policy.limits[name + 'Files'] !== null);
     const needsMeasurements = measuredNames.length > 0;
     let refreshSignal = signal;
-    const refresh = async () => {
+    const refresh = async ({ admission = false } = {}) => {
+      // Independent CLI writers can invalidate a shared home scan many times
+      // in one burst. Stagger rescans before reserving, never replay a write.
+      const retryUntil = admission ? performance.now() + 15_000 : 0;
       for (let attempt = 0; needsMeasurements; attempt++) {
         refreshSignal?.throwIfAborted();
         const usage = ledger.usage(ledger.root(rootId), scope);
@@ -123,14 +126,15 @@ export async function reserveStorageWrite(path, { bytes, files = 0, operationId 
           return;
         }
         catch (error) {
-          if (error.code !== 'STORAGE_MEASUREMENT_CHANGED' || attempt >= 7) throw error;
-          await delay(10 * (attempt + 1), undefined, { signal: refreshSignal });
+          if (error.code !== 'STORAGE_MEASUREMENT_CHANGED' || (attempt >= 7 && performance.now() >= retryUntil)) throw error;
+          const backoff = Math.min(250, 10 * (attempt + 1));
+          await delay(backoff + (admission ? Math.random() * backoff : 0), undefined, { signal: refreshSignal });
         }
       }
     };
     // Recovery claims first. It must remain possible to stop/settle an over-budget environment.
     const claimed = resume ? ledger.claimExternal(rootId,operationId,external) : null;
-    if (!resume && needsMeasurements) await refresh();
+    if (!resume && needsMeasurements) await refresh({ admission: true });
     const reserved = claimed || await ledger.reserve(rootId, { operationId, scope, bytes, files, policy, writer, external, window });
     if (reserved.rejection) { requestStorageMaintenance({path:location.root,reason:'pressure'}); throw storageError(reserved.rejection); }
     if (reserved.status !== 'held') throw Object.assign(Error('存储操作已有终态回执'), { code: 'STORAGE_OPERATION_CLOSED', receipt: reserved });
