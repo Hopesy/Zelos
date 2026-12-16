@@ -39,7 +39,8 @@ try {
   await docker(['exec', broker, 'node', 'dist/sandbox-broker-health.mjs']);
   namespace = createHash('sha256').update(`/ipc/execution.sock\0${data}`).digest('hex').slice(0,20);
   const result = await docker(['run', '--rm', '--name', client, '--label', label, '--network', 'none', '--user', '1000:1000', '--no-healthcheck', ...env, ...source,
-    '-e', 'DATA_DIR=/qa', '-e', 'ZELOS_SANDBOX_BROKER_MODE=all', '-e', `SANDBOX_IMAGE=${runtime}`, '-e', 'DOCKER_HOST=unix:///missing-docker.sock',
+    // This isolated volume has no desktop layout. Keep the coordinator inside its writable mount.
+    '-e', 'DATA_DIR=/qa', '-e', 'ZELOS_STORAGE_CONTROL_DIR=/qa/state/storage-control', '-e', `SANDBOX_IMAGE=${runtime}`, '-e', 'DOCKER_HOST=unix:///missing-docker.sock',
     '--mount', `type=volume,source=${data},target=/qa`, '--mount', `type=volume,source=${ipc},target=/ipc,readonly`,
     '--entrypoint', 'node', app, '--test', '--test-concurrency=1', ...(process.env.ZELOS_VERIFY_SKILL_RUNTIME==='1'?['test/skill-runtime.verify.mjs']:['test/execution-data-audit.test.mjs', 'test/sandbox-broker-health.test.mjs', 'test/managed-execution.verify.mjs'])]);
   process.stdout.write(result.stdout); process.stderr.write(result.stderr);

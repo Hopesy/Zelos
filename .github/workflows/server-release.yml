@@ -48,10 +48,6 @@ jobs:
         id: candidate
         with:
           image: ${{ env.IMAGE }}
-      - name: Run server regressions against the same revision
-        run: |
-          pnpm --filter @zelos/server run build
-          node scripts/ci-checks.mjs server
       - name: Verify application, execution, PostgreSQL, Pi Agent and managed execution
         env:
           VERIFY_APP_IMAGE: ${{ env.IMAGE }}
@@ -61,6 +57,10 @@ jobs:
           node scripts/verify-release-images.mjs
           node scripts/verify-app-agent.mjs
           node scripts/verify-managed-execution.mjs
+      - name: Run server regressions against the same revision
+        run: |
+          pnpm --filter @zelos/server run build
+          node scripts/ci-checks.mjs server
       - name: Confirm tested candidate
         env:
           EXPECTED: ${{ steps.candidate.outputs.image-id }}
