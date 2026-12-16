@@ -1,6 +1,6 @@
 {
   "name": "zelos-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Zelos Agent execution CLI with shared desktop configuration and project-owned skills and tools",
   "repository": {
     "type": "git",
