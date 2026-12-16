@@ -1,5 +1,206 @@
 # 桌面、Pi 与插件演进记录
 
+<a id="antigravity-handoff-1216"></a>
+## 2026-12-16 图纸泛化交接标签
+
+用户确认将本次现场验收固定为对照版本，后续交由 Antigravity 开展泛化。两个仓库使用同名注释标签。
+
+| 入口 | 用途 |
+| --- | --- |
+| `baseline/xd-office-wiring-20261216` | 对照已验收的运行源码。Zelos 0.1.2 对应 `f73848ca9ef2dda89a72ea44849ac0534cc1560d`，XDTerminal 1.0.38 对应构建 `a7323c` 与 Skill `b0fa037565a9` |
+| `baseline/antigravity-20261216` | 完整工程交接。主分支后续工作以此为起点，保留现场版本与并行修改的区别 |
+
+[原件复验](#office-solid-1216)使用已有模型回执，419.115 秒对应 22 页本地处理、取回观察与完整导出。泛化时在新样本上另测全新识别、缓存、重试、吞吐和标准准入。共享识别算法、原始业务资料及私有验收成果由 XDTerminal 维护。
+
+<a id="office-solid-1216"></a>
+## 2026-12-16 XDTerminal 短接与接地复验
+
+用户认可沿整页标准准入方向继续。XD-OFFICE 空闲备份后安装 1.0.38 达梦新构建 `a7323c`，共用 Skill `b0fa037565a9`。Zelos 0.1.2、图纸 6 / 模型 20、原有配置和其他 8 个容器保持。两端空闲，直连与网关健康，原 54 批快照及描述哈希无变化。
+
+20:48:07 至 20:55:06 在独立目录复用 v27 真实模型回执，阻止新增模型提交，耗时 419.115 秒。22 页首轮完成，2,880 个原图核对位置全部匹配，4,800 个字段值保持。21 组短接证据确认，45 个端口和 24 条连接的通用提示消除，校正其中 10 个端口侧别。另确认 1 处接地引线。端子免复核 958/960，标准准入 11 → 21 页，同柜所有图页通过 8 → 18 柜。第 22 页仍留 2 个原图重号提示。另 428 条补充提示保留。准入只统计独立成果。现场运行记录在本机 `.Zelos-temp/p0-1216-wiring-p4/`，私有交付详见 XDTerminal `dist/office-1.0.38-zelos-0.1.2/P0-20261216/短接与接地在线验收/`。新图实测及上游缓存观测仍待后续批次。
+
+<a id="office-v27-20261216"></a>
+## 2026-12-16 宿主图纸复核优化上线与实测
+
+用户要求尽量减少人工复核，并授权直接上线。沿用现场 XDTerminal 1.0.38 达梦主程序分两步更新识别算法。业务空闲、两次完整备份及安装回退记录核对通过。最终宿主构建尾号 `9eae3e`、共享 Skill `c74ed27d50e5`、复读规则 v27。Zelos 0.1.2、原有服务与配置保持。原 54 个业务批次快照及描述哈希一致。
+
+首次使用 v26 从原件全新识别 19 柜 22 页，历时 32 分 19 秒，22 页完成，图纸峰值 6、宿主模型与 Zelos 在途峰值 20。观察任务 362，SSE 错误 0。493 次请求含 131 次重试，6,463,506 输入、683,908 输出，缓存读写均为 0，估算 9.883046 美元。上游容量为 6，网关排队超时和限流 16 项单列，另有 4 项连接故障。现场结果有 100 行待核、5 个标注差异。定位到异侧引线阻断争议字段复读、带星号接点归属遗漏、远端未闭合重复标记线号及短支路证明缺口。
+
+v27 复用相同观察账本，从原图再次走完 22 页。用时 7 分 10 秒，补读新增 6 个观察、7 条用量、66,642 Token，估算 0.076122 美元。只改变 5 个左线号，原图标注范围中端子号及两侧线号共 2,880 个位置全部一致。端子待核 3 行、20 页端子零待核。整页标准准入通过 11 页，69 个网络提示聚合为 21 组短接，独立原件核验支持全部 24 条连接及 45 个端口。另有 428 条补充提示。数据与用量按两阶段归档在本机 `.Zelos-temp/p0-1216-wiring-p2/`、`.Zelos-temp/p0-1216-wiring-p3/`，现场私有验收资料见 XDTerminal 的 `dist/office-1.0.38-zelos-0.1.2/P0-20261216/第二阶段在线验收/`。复验计时对应回执复用路径。完整新批次性能及跨图纸适用性另测。
+
+<a id="office-p0-012-20261216"></a>
+## 2026-12-16 XDTerminal 1.0.38 与 Zelos 0.1.2 原图复跑
+
+沿用现场上一轮 19 柜 22 页，22 份 PDF、22 份转换证据和 22 份历史结果的 SHA-256 均已核对。重新从原 PDF 提取 67 排、960 行，与上轮核对表一致。宿主资源池为 6 / 20，Zelos 实例工作槽 20。用户明确上游网关并发为 6，网关并发排队与限流单列。模型在途数包括等待网关响应，按 1.5 秒采样观察。15:29:32 开始，测试脚本在同柜收尾期间重试遇到 409，于 15:34:45 退出。保留第 7 页和已提交的 68 个远端任务账本，等待在途任务结束，调整独立脚本的重试条件，15:38:45 续跑其余 21 页。
+
+16:10:20 完成 22/22 页，耗时 40 分 48 秒，折算 32.4 页/小时，含脚本中断约 4 分钟和全程重试。单柜处理区间合并后的中位数约 282.4 秒，上轮 345.9 秒。两轮宿主版本和上游状态不同。原 54 个业务批次快照及描述哈希均一致。三账号空闲、容器健康、XDTerminal A2A ListTasks 复测通过。
+
+364 个远端观察任务和 22 个上下文均已按 ID 关联。301 个成功。失败状态中 14 个属于网关并发排队超时或限流，按用户要求单列，另有 27 个连接超时、20 个 TLS 前连接重置、2 个连接关闭。626 次请求含 262 次重试，325 条账本用量为零。非缓存输入 5,111,113，缓存读取 484,535，输出 645,666，总计 6,241,314 Token，缓存读取占含缓存输入 8.66%，估算 8.3637 美元。
+
+67 排 960 行的 Excel 和 JSON 回读一致。端子号 960/960、空白位 1056/1056、非空接线标识 844/864 与基准一致。上轮差异 60 个，本轮修正 45 个、仍有 15 个、新增 5 个。20 项均为右外列接点与内列线号混淆，涉及 7 柜，17 项所在行未标记。已逐一查看原图裁片。系统 577 个待复核项另计。现场私有交付目录 `XDTerminal/dist/office-1.0.38-zelos-0.1.2/P0-20261216/`，含可筛选报告、裁片、22 份 Excel 与 JSON、逐柜逐页及用量明细，原有标准保留。
+
+<a id="office-wire-cause-012-20261216"></a>
+### 右侧接线标识差异溯源
+
+用户要求深挖源头。对照现场 XDTerminal 1.0.38，137 个识别脚本和 3 份相关提示词规范化换行后哈希相同。基于上述 22 页的切片、复读、拓扑、直接接线校核审计及终稿回放。17 个切片与复核后原值均正确，拓扑观察把外接点放进 `conductor.label`，`drawing_line_reconciliation.py` 的外侧标号覆盖逻辑将其写回并确认。此前的 `_printed_wire_pairs` 仅记录当前已取外列接点的冲突。第 12 页 TD 1/4/7 三处首读取错，第一份复读正确，另一份及恢复请求连接失败，保留冲突。沿用用户指定的网关条件归因口径。
+
+按审计恢复校核前字段、保留现场网络，原校核复现 1,920 个左右值与复核标记。25 项同类正确对照里，保留单个同文证据框会导致 23 项转错。仅在 PDF 同行内外列与邻行物理证据吻合且原值为内列、候选值为外列时阻止覆盖，17 项保留正确值并转复核，其他字段未新增差异。离线 861/864 为该批实验值。另在原规则输出上重跑既有冲突检查，20 项均被标记。对照既有厂内代码被外接回路号替换的正向用例通过。独立脚本位于 XDTerminal `.xdterminal-temp/validation/zelos012-source-1216/`，图文证据及逐项表在本批交付目录下的 `溯源分析/`。现场算法与正式数据保持原样。
+
+用户接受修复方案并要求验证、审核及固化约束。XDTerminal 工作区共用 Skill 已在初检和末次改值后审核线号归属，拓扑独立区分芯序、导线标号与接点。双读按排、行和真实来源接续，完整首读可用于补第二份。复查同步覆盖窄视野文字确认、短接组、断口与行复核收尾。两仓 AGENTS 已补充防回归约束。源码、独立 Skill 和 wheel 均用 22 页留存回执重新导出，核对 2880 个位置，17 处恢复原先正确线号并提示复核，25 处同类正确对照保持，剩余 3 处与同 PDF 的早期独立双读一致指向正确候选，仍保留本批待核状态。旧版现场成果与本地候选分开保存，未发起新模型调用或部署。具体证据在 XDTerminal 同批验收记录 `wire-guard-1216`。
+
+按用户减少人工复核的要求，XDTerminal 共用 Skill 自动核实线号、同号印字及引线覆盖。相同回执下 147 行待核降至 74 行，82 个字段消除提示，3 处已知差异保留，13 页端子行零待核。证据和单独交付物见 XDTerminal 验收记录 `automatic-closure-1216`。
+
+用户同意继续减少人工复核。XDTerminal 最新共用 Skill `8b5efdc37763` 经完整表格与功能说明复核，同批回放端子行待核降至 19 行，18 页端子行零待核，补齐 12 处说明，独立标注的 2880 个位置相较上一版保持一致。本机 OCR 使用原图重渲染和现有 PP-OCRv6 识别模型。未新增付费模型调用或现场变更。详见 XDTerminal 同批记录 `complete-table-1216`。
+
+<a id="office-zelos-012-20261216"></a>
+## 2026-12-16 XD-OFFICE 升级 Zelos 0.1.2
+
+用户在预演后授权正式发布并仅升级 Zelos，保留配置和其他服务。[正式发布](https://github.com/Hopesy/Zelos/actions/runs/49741285829)由 `main` 的 `c4ae575` 触发，指定三层验证通过的 `f73848ca9ef2dda89a72ea44849ac0534cc1560d`。15:10:22 至 15:16:35 完成构建、复测和推送，`sha-<提交>` 与 `main` 均指向 `sha256:0abfc0aec88c2677c30956856742bbe9a035ef00ab9b70249de31318bedef781`。候选配置摘要与预演相同。首次从服务器拉取遇到 TLS 握手超时，按固定提交在线重试成功。
+
+备份前后和切换前确认两端空闲，应用数据卷 `zelos-office_cloud-data`、数据库卷 `zelos-office_cloud-postgres` 保持原值。部署目录 `backups/before-f73848c-20261216/` 包含 `.env`、`version.env`、`previous.env`、PostgreSQL 备份（200,461,298 字节）及应用归档（1,097,594,880 字节、10,767 个条目）。备份目录和归档清单可读，5 个文件切换前后均已核对 SHA-256。已验证 `previous.env` 与原 `version.env` 一致，指向 0.1.0 的 `24b05ab`，原镜像仍在本机。
+
+15:21:31 开始更新，局域网健康接口于 15:21:35 返回 0.1.2，采样中断约 4 秒，15:22:07 完成部署自检。容器内 5/5 通过，包含隔离 Shell / Node / Git，局域网 4/4 通过。仅重建 `zelos-server-app`，其余 8 个运行容器 ID 保持一致。`.env` 哈希一致。三个账号模型和端点一致，Responses、`gpt-6.1-terra`、low，实例工作槽 20，工具环境容量 4。XDTerminal 保持图纸 6、模型池 20，使用现有设置调用 A2A ListTasks 成功（65 ms）。本次仅做服务与接入验收。真实图纸及模型费用另按业务验证安排。操作入口见[部署手册](../design/service-deployment-runbook.md#windows-局域网在线更新)，采样记录见本机 `.Zelos-temp/office-012-1216/health-transition.log`。
+
+<a id="ci-tiers-20261216"></a>
+## 2026-12-16 三级检查与服务端预演
+
+用户确认 main 实测、三个基础镜像公开、服务端仅预演。现行合同见[三级 CI 与服务端镜像发布](../design/ci-release.md)。`d1cc750` 的[依赖构建](https://github.com/Hopesy/Zelos/actions/runs/49731937525)成功。匿名读取 `deps-9f2c103a98a61f08b631` 的 GHCR 清单，core、graphics、drawing 摘要前缀为 `cbbe4854c0d2`、`81b6c74b6c79`、`def9c40a3081`。既有应用 main 为 `66fafa6bc73d`。
+
+`b5d58cb` 本机 Pi、服务端编译、121 项快速测试、8 项 Web 测试、44 项发布合同与 actionlint 通过。首次运行识别出 Ubuntu 的 fdfind 是相对符号链接，`ade711c` 取实际可执行文件并校验版本，保留虚拟环境的 Python 链接。[首轮全量](https://github.com/Hopesy/Zelos/actions/runs/49733953898) 22 分 47 秒通过。
+
+`4963ac4` 将隔离测试的账本放入一次性数据卷，`f73848c` 通过执行服务取运行中的容器 ID，校验连续命令、权限、暂停和恢复。保留原有非特权用户、隔离与断言。[快速检查](https://github.com/Hopesy/Zelos/actions/runs/49736531156) 1 分 06 秒，[服务端预演](https://github.com/Hopesy/Zelos/actions/runs/49736547335) 6 分 19 秒，按 Actions 创建至完成计。构建 92 秒，容器和 PostgreSQL 验证 40 秒，源码编译及服务回归 206 秒，255 项中 254 通过，PowerShell 平台用例跳过。候选 ID `sha256:4b51319843cc1ddf34b76aa13af87c5089a90784a3af28bc3b46467bccc7cbd6`，`publish=false`，发布任务跳过。复查 `zelos-app:main` 摘要保持 `sha256:66fafa6bc73db81d8d3c4216d0818c1c61b5465863a0259a6413e02f65a8a4e8`。本轮无现场部署。
+
+同提交 `f73848c` 的[全量回归](https://github.com/Hopesy/Zelos/actions/runs/49736549503) 7 个作业通过，从触发至完成 21 分 18 秒，含 5 分 03 秒排队。四组 Linux 服务端测试共 1,545 项，1,465 通过、80 按条件跳过、0 失败、0 取消。四组均使用同一镜像 `sha256:6e069c1a2a341735a0e2faee95e1a233716bd61c25d18b5eea6dc96184425c3c`，每组系统安装包从 Ubuntu 源补取 2,907 kB / 147 MB，另计 GHCR 镜像传输。已保留旧分支，现行入口统一使用 main。随后独立 npm 工作流与文档提交 `c4ae575` 的[快速检查](https://github.com/Hopesy/Zelos/actions/runs/49737336913)和 [Windows 合同](https://github.com/Hopesy/Zelos/actions/runs/49737336955)通过。
+
+<a id="npm-cli-011-20261216"></a>
+## 2026-12-16 zelos-cli 正式首发与标签发布
+
+用户选择公开包名 `zelos-cli`、命令 `zelos`，授权仅向 Hopesy/Zelos 的 main 推送发版相关内容。首发由 npm 维护者授权，后续由 [npm-cli.yml](https://github.com/Hopesy/Zelos/actions/workflows/npm-cli.yml) 运行，详见[发布合同](../design/packaging.md)。目标平台为 Windows x64 和 Node.js 24 及以上。
+
+- [0.1.1](https://www.npmjs.com/package/zelos-cli/v/0.1.1) 于 14:02 获得受理回执，14:09 读到正式 latest。438 个文件，4,369,723 字节，SHA256 为 `6e420eb0c2fefe65847c33dd92b2cb4eadfcb6f7f2f804c99486028ac9350146`。官方 SHA512 与本机验收包一致。证据见 `.Zelos-temp/np/registry.json` 和 `integrity-2.log`。
+- `c467045` 提交 CLI、统一 Agent、ACP、测试与发布流程。`7351d29` 修正 Windows 临时路径和版本断言，`6ce1102` 从源码复制场景清单并处理官方仓库连接中断。[干净构建及安装验收](https://github.com/Hopesy/Zelos/actions/runs/49732834800)通过。本机发布工具 42 项、安装版 CLI 25 项和 6 组生命周期检查通过，包括重装恢复和卸载保留数据。
+- npm 已登记可信发布方 `Hopesy/Zelos` 的 `npm-cli.yml`，记录见 `.Zelos-temp/np/trust.json`。推送 `cli-v<版本>` 构建、验收、发行到 next、校验摘要并回装。成功后从同一提交推送 `cli-latest-v<版本>` 提升为 latest。手动触发只验收。独立标签保留原桌面与容器的发布节奏。
+- 官方仓库独立安装后，版本、帮助、初始化与 XDTrace、XDTerminal、XDTag 本地工作区的命令发现通过。三仓适配保留在本地。XDTrace 两轮未缓存输入、缓存读取和输出分别为 60、40、20，见 `.Zelos-temp/ca/xu-registry011/totals.json`。采用实际进程、项目 Skill 和回环模型，17 页业务原图与 CAD 交付按调用方计划复验。
+- 初次 XDTrace 并发验收有一处写入因共享存储扫描连续失效而终止，固定模型仍回答成功，按磁盘内容验收为 10/11，独立目录复跑为 11/11。见 `.Zelos-temp/ca/x11-registry011/4.jsonl`、`x11-registry011b/summary.json`。新用例在原代码上稳定复现第八次冲突。`aae62fc` 在取得写入许可前对计量冲突增加 15 秒错峰重试窗口，保留配额、取消和原有活动写入检查。存储 63 项通过，8 写入加 3 只读及全部 11 写入各通过 11/11，见 `.Zelos-temp/np/race-tests.log`、`.Zelos-temp/ca/x11-race-fixed/summary.json` 和 `x11-race-writers/summary.json`。
+- 用户确认发布修复版并提升为 latest。版本提交 `c0b46d0` 的 `cli-v0.1.2` 与 `cli-latest-v0.1.2` 已推送。[发布](https://github.com/Hopesy/Zelos/actions/runs/49734273505)与[提升](https://github.com/Hopesy/Zelos/actions/runs/49736263624)最终均成功。首次提升返回 403，维护者在 Ego 完成二次验证后，npm 页面确认该工作流已启用 `Allow npm dist-tag` 且状态为 Valid。第二次提升已写入标签，立即查询时仍有传播延迟。重试后验收通过，官方查询 next 与 latest 均为 [0.1.2](https://www.npmjs.com/package/zelos-cli/v/0.1.2)。
+- GitHub 归档 `release/zelos-cli-0.1.2.tgz` 共 438 个文件，4,369,778 字节，SHA256 为 `78c30e1e9a991e8b02ca90a847e109fa14870743d4c4da297ae57965a47add71`。两版 GitHub 产物仅存储实现和版本清单有变化。同版本机重构与 GitHub 对比均仅有 11 个文件换行差异。npm 的 SHA512 和验收包一致，有 SLSA 来源证明，记录见 `release/npm-verification.json`、`.Zelos-temp/np/registry012-next.json`、`registry012.json` 和 `integrity012.log`。首发原报告保存在 `release/npm-0.1.1/`。
+- npm 的 next 与默认安装各使用全新独立前缀，命令、初始化及三个本地调用方发现通过。XDTrace 实际调用 next 包通过两轮用量核对以及 8 写入加 3 只读复核，默认安装包 11 写入全部落盘，见 `.Zelos-temp/ca/xu-test-next012/totals.json`、`x11-test-next012/summary.json`、`x11-registry012/summary.json`。本机原有全局安装保持原状。
+- 0.1.2 发布相关测试 47 项通过。针对 npm 标签延迟，`c4ae575` 为后续提升作业加入发布归档下载与轮询校验，actionlint、20 项相关测试、真实 latest 归档核验及模拟标签延迟和摘要冲突通过。证据见 `.Zelos-temp/np/ci-promote-tests.log`、`delayed-latest.log`。下次实际发版复验该工作流调整。
+
+<a id="cli-fixes-20261216"></a>
+## 2026-12-16 CLI 任务树交互、恢复和 XDTrace 结算修复
+
+用户确认修复[上轮审核发现](#cli-audit-20261216)。基线 Zelos `24b05ab`、XDTrace `755325a`，沿用两仓当前工作区与同一份 Agent 配置，保持 XDTrace 外层进程调度。现行协议见 [CLI 说明](../design/cli.md#子进程协议)。
+
+| 项目 | 本机验证 |
+| --- | --- |
+| CLI-01 问答 | 同步委派和异步派发的子任务提问均以 3 退出，跨进程答复后回到原父任务并完成。并行双问题按指定 ID 答复，整批仅派发一次。单槽顺序委派中后继任务在前一任务完成后执行。孙任务提问、子任务命令授权、父任务继续均通过。 |
+| CLI-02 回执 | 按整棵任务树查找待确认操作。相同工具调用 ID 的主任务与孙任务各保留独立事件。安装包实测子任务 PowerShell 等待超时，主任务返回子任务回执，按事件 ID 核对后退出 0，命令共执行一次。证据位于 `.Zelos-temp/cf/child-1/`。 |
+| CLI-03 事件 | 补充根任务 ID、父任务 ID 和深度。XDTrace 回放四组实际流，覆盖两层后代，子任务消息和增量归属正确。 |
+| CLI-04 用量 | 提供按供应商和模型计算的 `turn_usage`，保留累计 `usage`。XDTrace 两次调用汇总从 30/60/30 修正到与供应商夹具一致的 60/40/20，依次为未缓存输入、缓存读取、输出。 |
+| CLI-05 导出 | 业务写入完成、正文导出失败时，最终 `result` 保留 completed 状态、正文和用量信息，单独返回导出错误，退出码 1。 |
+| CLI-06 进程恢复 | 强制结束后立即恢复报告 `session_locked`，带 `--lock-wait 35` 等待后在原会话完成。超时从读取输入前开始计时。Windows 回执和会话文件使用现有原子写入及短暂占用重试。 |
+| CLI-07 模型 | 显式配置文件和环境配置两条路径均已核对。答复和后续提示词选择模型 B 后，实际发包都切换至 B。 |
+
+独立 npm 验收发现两项源码环境未暴露的运行依赖。Schema 校验保留共用逻辑，A2A 层负责转换协议错误。技能包 HTTP 控制器移出通用技能服务，CLI 包省略专属 HTTP 入口。使用仓库构建与验收脚本的隔离副本，仅调整仓库根及产物路径。保留 `release/` 现有内容，本轮包位于 `.Zelos-temp/cn/package/zelos-cli-0.1.0.tgz`，Pi 1.10.0，SHA256 `edf658f9cae9831813dae8a94e5b7370e72bd9c19514201d347d64371a077433`。
+
+- `pnpm run verify:pi` 和 Pi 243 项、源码 CLI 28 项、任务协调等联合回归 37 项、分离控制器后服务回归 40 项通过，各组部分重叠。[XDTrace 接入记录](../../../XDTrace/docs/exec-plans/active/product-roadmap.md#ai-common-optimization)含 21 项测试与类型检查。源码和独立安装包分别运行 11 个真实 CLI 进程，均为 8 个写入、3 个只读裁图，11 个会话分离、Skill 加载完整、JSONL 事件序号连续，结果由调用方校验。使用回环模型及测试图，17 页原图识别和 CAD 交付质量留待真实业务对照。
+- 新安装包在隔离中文路径下完成 25 项 CLI 测试和 6 组安装验收，包括离线搜索、重装后恢复原会话、卸载后保留共享设置与会话数据。验收清单位于 `.Zelos-temp/cn/package/npm-verification.json`，安装包大小 4,370,245 字节。XDTrace 续跑使用新版 `--lock-wait` 参数，接入时一同更新 CLI。
+- 本机证据在 `.Zelos-temp/cf/` 的 `cli-final.log`、`integration-final.log`、`services-final.log`、`fix2/`、`tree1/`、`replay-fixed.json`、`check-lock/`，`.Zelos-temp/cp/` 的 `verify.log` 与 `pi.log`，以及 `.Zelos-temp/ca/` 的 `x11-fixed/summary.json`、`x11-installed/summary.json` 和 `xu-installed-3/totals.json`。
+
+<a id="cli-audit-20261216"></a>
+## 2026-12-16 Zelos CLI 对照 XDTrace 的 agy 路线审核
+
+用户要求先审核 CLI。以[现行 agy 批次](#xdtrace-agy-20261216)为业务基准，核对 Zelos `24b05ab` 与 XDTrace `755325a` 的本机工作区。使用 Windows、Node 24.19.0、独立数据目录、回环 HTTP 模型夹具和测试图片。测试运行真实 CLI、Pi、项目工具及 XDTrace 的[本地调用入口](../../../XDTrace/apps/server/src/local-agent.ts#L40)。本轮只记录审核结论和证据，保留两仓业务实现与运行配置。
+
+### 已验证的能力
+
+- 经 XDTrace 预留的 CLI 分支同时启动 8 个写入进程和 3 个只读复核进程。11 个会话都加载指定 Skill、按序输出 JSONL、以 0 退出，宿主最终消息与各自的 `result.output` 一致。8 份候选文件内容和目录一一对应，3 个复核任务通过 `view_image` 裁图，夹具收到图像，复核目录无候选写入。单独强制请求 `write` 时 `plan` 拒绝该工具。复核依赖 Node 或 Python 查询辅助证据的环节需由宿主准备相应资料，见 [XDTrace 复核提示](../../../XDTrace/apps/server/src/execution/visual-review.ts#L39)。
+- 测试共用一份 `agent-limits.json`，设 `maxChildren=0`、`maxConcurrency=1`。11 个进程都隐藏了创建工具，首批模型请求经同步等待后峰值为 11。配置值一致，每个 CLI 进程各自调度，跨进程并发由 XDTrace 控制。进程启动至 `session.started` 为 11.8–15.6 秒，整组启动至各自首次请求为 24.0–28.1 秒。该数据只衡量本机测试负载。
+- [技能读取器](../../apps/server/src/workspace-skill-reader.ts#L81)会递归快照整个技能目录，单技能上限 4 MiB、512 个文件。直传 XDTrace 完整目录时按读取规则计 932 个文件、10,518,948 字节，先触发体积限制，写入与复核均退出 2。[现有清单提取逻辑](../../../XDTrace/apps/server/src/local-agent.ts#L28)只传 26 个文件、191,976 字节，跑通上述测试。保持该提取方式。
+- `pnpm run test:cli` 初跑 ACP 授权遇到一次 Windows 回执重命名 `EPERM`。短目录及原目录各自复跑成功，全套复跑 26/26，另有原生配置与思考档位专项 2/2。保留该偶发记录，原因待查。
+
+### 接入前的整改顺序
+
+| 优先级与归属 | 审核结果 | 建议 |
+| --- | --- | --- |
+| 高，Zelos 子任务问答 | 主任务提问正常退出 3 且可答复。同步 `delegate_tasks` 与异步 `spawn_agents` 均收到子任务 `question`，两次都缺少 `input.required`，15 秒后退出 124。[轮询和答复](../../apps/server/src/cli/session.ts#L217)只处理根任务。待核对回执也只查询根任务，此项为静态核对。 | 按任务树收集待答问题与待核对回执，按任务及问题 ID 路由答复。验证多子任务同时提问、权限申请与取消。 |
+| 高，XDTrace 用量与事件 | [用量收集](../../../XDTrace/packages/agent-runtime/src/usage.ts#L167)按次处理[会话累计值](../../apps/server/src/task-usage.ts#L17)，且再次扣除已单列的缓存。两轮真实进程返回的未缓存输入、缓存读取、输出共 60、40、20，经 `accumulateRunUsage` 得到 30、60、30。[事件归属](../../../XDTrace/packages/agent-runtime/src/agent-identity.ts#L35)回放将子任务文本识别为主消息。 | 按会话及模型结算增量，保留已拆分的缓存。用 `session.started.task_id` 标识根任务，单独处理其他任务事件。 |
+| 中，Zelos 终态与恢复 | 文件已生效且状态为 completed，指定缺失目录的 `-o` 后[只返回 error 和退出码 2](../../apps/server/src/cli/main.ts#L70)。显式配置和环境变量两条路径中，`resume --answer --model fixture-b` 仍向旧模型 A 发包，同会话追加提示词可切换 B。 | 导出失败保留任务终态和会话标识。明确恢复原轮时的模型绑定，对延后生效的覆盖参数给出提示。 |
+| 中，进程生命周期 | [任务超时](../../apps/server/src/cli/main.ts#L63)从会话启动事件起算。设置 1 秒时进程共运行 8.84 秒。[会话锁](../../apps/server/src/cli/session.ts#L53)过期时间 30 秒。强制终止后立即恢复退出 2，33 秒后原会话恢复成功。 | 保留宿主覆盖启动阶段的总时限，区分锁冲突和配置失败，恢复时采用有界等待。 |
+
+本机证据在 `.Zelos-temp/ca/` 的 `x11/summary.json`、`skill.json`、`xu/totals.json`、`recover/summary.json`，以及 `.Zelos-temp/cli-audit-20261216/` 的 `check/summary.json`、`replay.json`、`cli-suite.log`、`cli-suite-retest.log` 和 `cli-model.log`。现有 `release/zelos-cli-0.1.0.tgz` 的摘要与本机清单一致，源版本 `2e0f546`、Pi 1.4.0。本轮验证的是 Pi 1.10.0 源码入口。后续先沿用 XDTrace 外层调度复验 17 页原图、实际模型、CAD 交付、用量与耗时，交付前验收同版发行包。开启图内子任务前补齐问答、事件归属与取消回收验证。
+
+<a id="acp-stdio-20261216"></a>
+## 2026-12-16 ACP v1 本机入口
+
+用户在确认 A2A 生产接入进展后提出现在开始开发 ACP。Zelos 基线 `24b05ab`，XDTerminal 基线 `aa2d25c2`，使用两仓当前工作区，在 Zelos 源码实现 [ACP 本机接入](../design/cli.md#acp-本机接入)。固定 `@agentclientprotocol/sdk 2.15.0` 的 v1 稳定入口，复用 CLI 的本机配置、Pi、工作目录、工具授权及持久会话。CLI 发布依赖和安装验收脚本已纳入 ACP。
+
+- [独立客户端回归](../../apps/server/test/cli-acp.test.mjs)通过真实 stdio 子进程和本地模型夹具完成图文、工作目录文件读取、增量消息、多轮历史、授权写入、跨会话隔离、授权中取消、并发拒绝、取消后续问及关闭。初测修正夹具的工具核验顺序与 SDK 会话关闭错误码。
+- 直接使用 XDTerminal 工作区 [AgentProcess](../../../XDTerminal/apps/server/recognition/src/xdterminal/common/models/agent_process.py) 的 ACP 通道，通过进程环境指定本地 HTTP 模型夹具，客户端沿用服务端模型。项目内嵌数据目录触发第二个会话登记存储根失败，退出清理也受影响。改为按同一实例已登记的父根计算相对路径，保留执行器独占范围。[专项回归](../../apps/server/test/storage-owned-write.test.mjs)与三轮联调通过，首轮图片进入模型请求，第二轮保留首轮历史，第三轮独立，退出码 0。关闭后用 `zelos status` 回读已完成任务与第二轮文本。
+- TypeScript、`pnpm run verify:pi` 通过。CLI 26/26、原生配置及思考等级 2/2、存储 32/32、A2A 服务及观察节点 19/19、发布合同 39/39 通过。测试数据及日志在 `.Zelos-temp/acp/`。本机未发现 Zed 安装，编辑器界面及真实上游模型待验。XDTerminal 正式入口仍走 A2A，当前交付为本地源码。
+
+<a id="unified-agents-20261216"></a>
+## 2026-12-16 统一 Agent 入口、共享调度与五项修复
+
+基于 Zelos `24b05ab` 工作区，按[六步计划](../exec-plans/active/platform-roadmap.md#unified-agent-work)实施，保留并行开发的 ACP、CLI、存储和联调工作。配置及兼容读取规则见[统一子 Agent 配置](../design/agent-architecture.md#unified-agent-limits)。普通 A2A 省略模式或使用 `agent`，旧客户端继续沿用 `single/project`，观察节点维持无工具合同。CLI 与 A2A 完结快照共用任务树用量汇总。网页展示共享工作槽与委派限制。
+
+| 原审核项 | 本机复验 |
+|---|---|
+| MA-01 主任务阻塞 | 模型截断后两项未完成工作均取消。同一工作空间的下一项独立任务完成。 |
+| MA-02 外部答复 | `single`、`agent`、`project` 都查到子任务问题并接受答复，嵌套问题的列表、详情、原 ID 答复通过。 |
+| MA-03 发布期间的终态 | 订阅依次收到 `SUBMITTED → WORKING → COMPLETED`。模拟写入失败时最终返回 `FAILED`，原检查和重试记录保留。 |
+| MA-04 启动替换 | 旧任务删除前已复制模型与资源快照。校验版本、回执重放及多项事务回滚通过。 |
+| MA-05 同步委派 | 使用同一队列。单槽执行四项的模型请求峰值为 1，主任务和四个子任务全部完成。 |
+
+- 真实 Pi、隔离数据库、本地 HTTP 模型夹具。关闭派发并提交 12 个独立 A2A 请求，峰值 11，12 项完成，创建工具暴露次数 0。单槽下两层异步委派完成，孙任务读到父任务文件且创建工具已隐藏，11 次模型请求与任务树累计值一致。另验收累计创建上限 16 → 20、拒绝超限、坏配置保留上次有效值、删除文件恢复环境初值。全局槽 5 时同一父任务可运行 5 项。
+- `pnpm run verify:pi` 通过，`pnpm run test:pi` 243 项通过。服务端 22 个文件联合回归 88 项通过，补充配置专项 2 项通过，Web 构建与 202 项回归通过。各组存在重叠。Pi 套件执行期间继续整理用量和调度逻辑，最终工作区另做编译、边界复核、受影响的联合回归和协议实测。最初存储夹具缺少 `ZELOS_TEST_TEMP`，补齐后通过。并行跑套件时单槽诊断脚本达到 33 秒时限，独立复跑完成。
+- 本机证据位于 `.Zelos-temp/unified-agent-20261216/` 下的 `integrated.log`、`policy.log`、`test-pi.log`、`verify-pi-final.log`、`web-build.log`、`web-test.log`、`capacity.log`、`publish.log`、`probe.log` 和 `sync.log`。应用与部署数据沿用原状。待后续接入 XDTrace 后，按[agy 真实业务基准](#xdtrace-agy-20261216)对照 17 页识图、耗时、Token、区域合并和交付。
+
+<a id="xdtrace-agy-20261216"></a>
+## 2026-12-16 XDTrace 的 agy 调用方式与统一 Agent 能力评估
+
+按用户要求对照 XDTrace 当前工作区（基线 `755325a`，含本机 MP01/MP02 改动）的 [agy CLI 启动参数](../../../XDTrace/apps/server/src/providers.ts#L445)、[批次依赖](../../../XDTrace/apps/server/src/batches.ts#L840)、[阶段调度](../../../XDTrace/apps/server/src/execution/agent-process.ts#L27)、[图内任务限制](../../../XDTrace/apps/agent/src/acceleration/subagent-mode.ts#L30) 与 [MP02 历史基准](../../../XDTrace/docs/exec-plans/active/2026-12-15-mp02-sub15min-token-and-readiness-plan.md)。本次评估对应 Zelos `24b05ab` 工作区的[统一配置目标](../design/agent-architecture.md#unified-agent-limits)。
+
+- 只读核对 XDTrace `.xdtrace-temp/agy-110kv-bench/mp02-round-c/` 的运行库、进度日志及汇总，并复算交付 ZIP 摘要匹配。17 页、17 个页任务、25 条 Agent 调用用量记录，含 3 条零输出启动异常。22 次建立会话和 22 条结果，按非零输出计 2 次资料提取、6 次原理图识别、14 次复核。8 页由确定性流程生成骨架。原生子 Agent 事件为 0。配置并发 8，第 267.6 秒同时观察到 8 个绘图通道任务与 3 个复核任务。批次 927.01 秒完成，下载首字节 17.61 分钟，交付就绪项 109/110。以上是 agy 历史结果。
+- 本轮 13 项定向回归通过，覆盖 agy 参数和流式协议夹具、波次依赖、重启接续、整页合并与分区退回、区域并发及子 Agent 启用条件。首次两项区域夹具遇到 Windows 路径长度限制，缩短测试目录后全组通过。证据位于 Zelos 本机 `.Zelos-temp/xdtrace-multi-agent-20261216/agy-round-c.json` 和 `agy-short.log`。
+- 拟先把内部派发上限设为 0，以独立 Agent 复验这 17 页，核对页级结果、并发、耗时、Token 与交付包。单独验收同工作空间并行区域的隔离与合并。后续开启图内只读子任务时，验证只读、数量与嵌套限制、主任务退出联动和用量归集。Zelos 替换后的实际识别、吞吐和质量待真实接入验收。
+
+<a id="multi-agent-audit-20261216"></a>
+## 2026-12-16 多 Agent 调度、恢复与 A2A 终态审核
+
+审核基线为 Zelos `24b05ab`。以下五项记录改造前的本机复现，后续修复和复验见[统一 Agent 实施记录](#unified-agents-20261216)。复现覆盖 Zelos 内部委派和 A2A 主子任务。XDTerminal 当前由调用方编排的独立观察节点另按[现场联调记录](#observation-20261215)评估。
+
+| 优先级与问题 | 触发条件与观测 | 代码依据与建议验收 |
+|---|---|---|
+| P1 主任务失败后，子任务仍占用工作空间 | A2A 项目有两个子任务和一个工作槽。主模型返回 `finish_reason=length` 后，主任务进入 `blocked`，A2A 报 `FAILED`。一个子任务等待用户答复，另一个排队。首次答复被拒，同一工作空间的新任务经过四次调度仍在排队。 | [执行收尾](../../apps/server/src/agent-execution.ts#L700)、[可运行条件](../../apps/server/src/tasks.ts#L1154)、[子任务停止](../../apps/server/src/tasks.ts#L1372)。服务项目进入对外终态时，统一收回派发权、结束未完成子任务并释放工作空间。增加同工作空间后续任务实际启动的断言。 |
+| P1 单任务内部派发产生的用户问题缺少答复路径 | 在绑定工作空间的 `single` 任务调用 `spawn_agents`，子任务调用 `ask_user`。主任务对外显示 `WORKING`，问题数为 0，提交真实 questionId 被拒。相同输入改为 `project` 后显示 `INPUT_REQUIRED`，问题数为 1，答复成功。 | [委派工具](../../apps/server/src/agent.ts#L760)、[问题投影](../../apps/server/src/a2a-service.ts#L285)、[答复校验](../../apps/server/src/a2a-service.ts#L161)。按实际协调关系选取待答子任务，统一 GetTask、ListTasks、订阅与答复的判定。 |
+| P1 发布中出现两个相互冲突的终态 | 仅剩宿主标准目录发布检查，订阅从 `SUBMITTED` 开始。在 `project_output=publishing` 时查询与订阅均收到 `FAILED`，订阅结束。宿主成功发布后，同一 ID 查询返回 `COMPLETED`。 | [宿主发布](../../apps/server/src/tasks.ts#L249)、[终态覆盖](../../apps/server/src/tasks.ts#L284)、[订阅结束](../../apps/server/src/a2a-service.ts#L409)。对符合自动发布条件的任务保留处理中状态，分别验证发布成功和失败各只产生一个对外终态。 |
+| P1 替换启动失败的任务丢失两类绑定 | 通过 A2A 创建含工作空间资源的项目，派发子任务，模拟进入会话前启动失败，再用 `retryOf + replaceFailedStartup` 原名替换。父任务、旧子任务的模型与资源绑定均存在，新 ID 的两条绑定均缺失。 | [删除旧任务](../../apps/server/src/subtask-recovery.ts#L80)触发外键级联删除，[复制绑定](../../apps/server/src/tasks.ts#L1037)仍从旧 ID 读取。应在删除前保存两类原快照，替换后核对版本、内容摘要及旧派发回执。 |
+| P2 同步委派超出工作槽上限 | 将全局及该账号生效上限设为 1。`delegate_tasks` 并行派发四项，实测四个子任务的本地模型 HTTP 请求同时在途。 | [同步执行](../../apps/server/src/tasks.ts#L1065)按固定并发数直接启动，[异步调度](../../apps/server/src/tasks.ts#L1144)按全局及账号额度选择。同步委派也应经过统一调度，并验证单槽下父任务等待时能让出容量。 |
+
+服务端构建、Pi 1.10.0 版本与适配检查通过。18 个测试文件共 73 项通过，含独立会话、四个工作槽与第五项接续、协调问答、取消、重启、原任务恢复及成果版本核验。额外复现使用真实 Pi 和本地 HTTP 模型夹具，启动替换直接设置启动失败状态，发布时序使用受控的执行返回值和真实数据库、发布目录及 A2A 订阅。未调用现场服务或商业模型做业务识别。过程证据保存在本机 `.Zelos-temp/multi-agent-audit-24b05ab/` 下的 `test.log`、`probe.log`、`publish.log` 及同名复现脚本。
+
+<a id="observation-20261215"></a>
+## 2026-12-15 XDTerminal 观察节点并发与接续
+
+**12 月 16 日补充**。用户确认 XD-OFFICE 为测试环境。经用户逐项确认，删除 Zelos 的 4 份和 XDTerminal 的 14 份目录备份，另删除 XDTerminal 的单文件配置备份。两个备份根目录保留且内容为空，共计 2,838,411,869 字节。下文所述这些目录中的备份仅为历史记录。容器健康，应用数据、54 个业务批次、卷与安装器回退记录保持原状。
+
+本次只对指定的 60 个字段进行两轮真实复读，10:16:45 至 10:18:12 共完成 28 个独立 A2A 任务，账本共 53,025 Token，估算 0.063833 美元。XDTerminal 工作区和独立 Skill 交付包已验证，现场镜像版本保持原样。候选资料见 XDTerminal 工作区 `dist/wire-review-20261216/`。
+
+Zelos 工作区基线 `9b2ba7c`，XDTerminal 基线 `fa437b4c`。原生产版本 21:16 的两段监控记录显示 22/22 页、19/19 柜完成，19 个标准激活。后续功能在独立本地数据目录验证，生产批次用于确定改进目标。
+
+- 同图 2 次、另图 1 次观察经 XDTerminal 客户端、Zelos HTTP、真实 Pi 及本地 Responses 测试服务完成。三次任务共上传同一内容一次，三次订阅，最终快照均有有效结果。同图请求的缓存标识一致，换图后变化。测试服务报告缓存读取为 0，线上节省量待实测。
+- 使用本地模拟 Agent 及真实任务调度、文件、数据库和 HTTP 服务，50 个独立节点全部完成，峰值 50，同图 1 个上下文、1 次上传、50 次订阅，最终资源池和队列归零。浏览器核对“服务任务”下的统计及详情。另测同账号额度 1 时第二个任务排队，其他账号可继续执行，文件移除后排队任务自动接续。
+- `pnpm run verify:pi` 和 `pnpm run test:pi` 通过。首次测试目录过深触发 Windows 路径断言，沿用项目临时目录下的短路径重跑，241/241 通过。A2A 与账号专项 21/21，Zelos Web 构建、XDTerminal 并发设置保存与当前账号运行统计实测通过。
+- 发布复核补齐 Windows PowerShell 5.1 写出的 UTF-8 BOM 配额文件读取。第一次全量检查暴露存储准入测试仍使用旧的调度器夹具，改为使用正式的 `AgentLimits`，相关 3 项本地复测通过。源码 `f3beb97` 和夹具修订 `24b05ab` 已进入 main。复核后执行 Pi 依赖校验、39 项发布合同、20 项 A2A 与调度测试，再跑同图 50 并发和三次 Pi 调用，结果与前述一致。
+- [执行合同](../design/xdterminal-service-deployment.md#账号配额与运行统计)。用户选择图纸 6、宿主模型池 20、Zelos 全局调度 20。三个调用账号沿用各自配置，共享全局上限。用户指定复跑原 19 柜 22 图，单独记录用量与原图复核。
+- 12 月 15 日晚 `24b05ab` 的第 4 组 CI 下载 Ubuntu 软件包缓慢，重新触发同一提交的[完整业务检查](https://github.com/Hopesy/Zelos/actions/runs/49571001695)，6 组全部通过。[专用工作流](https://github.com/Hopesy/Zelos/actions/runs/49574360325)检出该提交并通过容器双角色和 PostgreSQL Agent 验证。`ghcr.io/hopesy/zelos-app` 的固定提交标签和 `main` 摘要均为 `sha256:66fafa6bc73db81d8d3c4216d0818c1c61b5465863a0259a6413e02f65a8a4e8`。
+- XD-OFFICE 确认两端无在途业务、备份复核通过。原配置、PostgreSQL、应用数据存于部署目录 `backups/before-f3beb97-20261215`，目录名取自首个候选。执行在线更新，保留原数据库、数据卷与回退摘要。三个账号独立访问运行统计，全局上限 20，工具环境容量保持 4，模型与接入地址一致。内网 HTTP 四项检查及新版 XDTerminal 的 ListTasks 通过。
+- 12 月 15 日 23:41:24 至 16 日 00:21:48，XDTerminal 达梦版 `fa378bd7` 首批完成 18 页，`aa2d25c2` 修复并发导入后补齐 4 页。原 19 柜 22 图经现场识别进程调用 Zelos，使用原 PDF 和转换证据并单独保存结果。峰值为 6 张图纸、20 个模型名额。含维护的总耗时 40 分 24 秒，按整批折算 32.7 页/小时。旧批完整业务流程耗时 74 分 01 秒，17.8 页/小时，处理范围、并发和上游负载均有差异。
+- 317 个新 A2A 任务逐一匹配图页与用量账本，22 个上下文、317 次订阅、2 次流异常、1335 个附件引用、1146 次成功上传。394 次模型请求含 77 次重试，83 条用量为零。远端 6 个失败任务中，网关并发排队超时 3 个、连接重置 2 个、连接超时 1 个。复跑结束时两端空闲、三账号配置、正式 54 批图纸与宿主任务计数复核通过。
+- 新批非缓存输入 5656960、缓存读取 27879、输出 630574，共 6315413 Token，估算 8.8112 美元。旧批同账号同时间窗 339 个观察任务共 7056418 Token，估算 9.6503 美元。缓存读占含缓存输入比由 0.81% 降至 0.49%，两批均只有两条记录有读取。复用上线，缓存收益尚待验证。原图复核和分柜明细位于 XDTerminal 工作区 `dist/office-1.0.37-aa2d25c2/P0-20261216/`，维持现场私有。
+
 <a id="pi-four-20261215"></a>
 ## 2026-12-15 Pi 1.10 四处 CI 回归修复
 

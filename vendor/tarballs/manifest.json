@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-26T02:43:50.390Z",
+  "packages": {
+    "zelos-recad": {
+      "version": "0.5.0",
+      "tarball": "zelos-recad-0.5.0.tgz",
+      "sha256": "2797c41a188f4a22db8c401d1a1dc63ea310268599a584bdab311ed8fb3c8c75",
+      "integrity": "sha512-xDqXsm8kQb3ksynGoHW4TvfpRhwQa41QkVsSMYTdjeFnGgByXLAuxFUIMsOcC5cqoWMXvvVoF90ZR8UNo5mt0A==",
+      "bytes": 32248992,
+      "fingerprint": "21da237a90ad53d5f85a68f9b240b43628ed7225479be0c8b366b2304b723acf",
+      "codeSha256": "64b1bffbee1edcb3a00c043af1ef58c705206b01e7f23d44dc702b6e6d9c94aa",
+      "sourceSha256": "6f241fa04a94f08ca1f5870f36ffe337e938d9b7de8c101d06ceba3b88c676b6"
+    },
+    "zelos-repdf": {
+      "version": "0.3.0",
+      "tarball": "zelos-repdf-0.3.0.tgz",
+      "sha256": "06727f2e71fab642a780be6fb3db017695c98fd14ccc2f90b65a526da1406ee5",
+      "integrity": "sha512-hfyZez+mnOfE1TeOx/etCjAfP5YJjSH4gJdd0BSspDQV1kRYHRXXjJCkVd3dA095pkpFKfxh7aTScqXYJMJ3JQ==",
+      "bytes": 180765,
+      "fingerprint": "b30103a42b5d34d1cc70abc2eace7c6b1b326c0d6646b37d6839b3b8fca7abfe",
+      "codeSha256": "3098552fd70fbed83293b08b8fbe10b526845fe65bbfd007e2a780c8640e507e",
+      "sourceSha256": "190bfa01df1d4dd4ca2d8e94e2427b57601ce89f4a5ca7558e96cf0281279de5"
+    }
+  }
+}

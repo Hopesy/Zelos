@@ -1,8 +1,10 @@
 # Zelos 打包与分发方案
 
+服务端镜像预演、正式版本的全量回归和基础镜像维护见[三级 CI 与服务端镜像发布](ci-release.md)。
+
 ## 固定资源的 Git 字节合同（2026-11-11）
 
-数字化 Skill 的 runtime 与 XDTrace 来源快照按 SHA-256 固定版本；`.gitattributes`对这两个目录保留原始字节，跨平台检出保持原有 LF/CRLF。原始索引与checksum随来源版本维护；常规打包复用这份字节身份。CI合同从Git索引建立临时检出，逐文件核对两份source.json共109项，避免本机文件正确而提交内容被换行转换。`.gitattributes`变更触发业务与打包检查。
+数字化 Skill 的 runtime 与 XDTrace 来源快照按 SHA-256 固定版本；`.gitattributes`对这两个目录保留原始字节，跨平台检出保持原有 LF/CRLF。原始索引与checksum随来源版本维护；常规打包复用这份字节身份。CI合同从Git索引建立临时检出，逐文件核对两份source.json共109项，避免本机文件正确而提交内容被换行转换。`.gitattributes` 变更触发快速检查与 Windows 打包检查。
 
 ## 源码与编译版的执行文件身份（2026-11-06）
 

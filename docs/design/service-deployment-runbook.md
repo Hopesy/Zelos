@@ -16,13 +16,7 @@ XD-OFFICE 的 Compose 分组为 `zelos-server`（`app`、`db`）和 `xdterminal-
 
 2026-12-15 用户指定 XD-OFFICE 经局域网 SSH 管理，服务器从 GHCR 拉取由公开 GitHub main 指定提交构建的成品镜像。首次版本与验证证据见[部署记录](../histories/desktop-pi-evolution.md#office-ghcr-20261215)。本地工作区的未提交改动独立保留。
 
-**日常检查**由 [Quick checks](../../.github/workflows/quick-checks.yml) 在 main 提交和 PR 上运行。按路径选择 Linux 编译、类型检查、Pi、发布合同及相关测试，涉及打包时另跑 Windows 合同。文档提交跳过。目标为 1～3 分钟。
-
-**服务端发布**在 main 的 [Server release](https://github.com/Hopesy/Zelos/actions/workflows/server-release.yml) 填入该分支历史中的完整 40 位提交 SHA。默认预演会校验提交，构建含 Web 的应用，运行服务端、A2A、账号、文件、调度、双角色、PostgreSQL、Pi Agent 和隔离执行测试，目标为 5～10 分钟。预演只读，记录提交和镜像 ID。明确发布时勾选 `publish`，独立任务取回同次实测的镜像、校验 ID，依次推送 `ghcr.io/hopesy/zelos-app:sha-<SHA>` 和 `:main`。普通源码推送保持现有服务标签。
-
-**完整回归**由 [Full regression](../../.github/workflows/full-regression.yml) 每日北京时间 02:17、手动运行或[正式版本](../../.github/workflows/release.yml)调用，目标为 15～30 分钟。正式发布先锁定标签提交，全部检查通过且提交仍一致后继续。Windows 桌面、Web、服务端四个分片覆盖 CLI、ACP、插件、图形、Office 和图纸算法，四个分片共用同次构建的应用镜像。
-
-**依赖环境**由 [Build test environments](../../.github/workflows/test-environments.yml) 在 main 依赖变化时更新，手动运行可刷新系统包。执行 `node deploy/ci/images.mjs` 查看依赖标签。Linux 作业按标签匿名拉取 `ghcr.io/hopesy/zelos-core`、`ghcr.io/hopesy/zelos-graphics`、`ghcr.io/hopesy/zelos-drawing`，记录实际摘要。依赖尚未发布时就地构建。图形测试复用 Electron 和本地 deb 缓存，保留原生 Chromium 沙箱，系统包差异由 apt 补齐。
+**发布端**按[三级 CI 与服务端镜像发布](ci-release.md#服务端预演与发布)选择 `main` 的目标提交。预演完成后保留当前服务版本。正式发布成功后，核对 `ghcr.io/hopesy/zelos-app:main` 对应的提交和仓库摘要，再安排运行端更新。
 
 **运行端**使用 Docker Desktop 的 Linux 容器模式。[Windows 脚本](../../deploy/windows-lan.ps1)在部署目录组合 [cloud](../../deploy/compose.cloud.yml) 和 [Windows 局域网配置](../../deploy/compose.windows-lan.yml)，复用 [Caddy 内部 CA](../../deploy/offline/Caddyfile) 和 [服务检查](../../scripts/check-deployed-service.mjs)。管理员通过 SSH 进入 Windows 后执行以下 PowerShell 命令，按需选择一项。
 
@@ -40,7 +34,7 @@ Set-Location "$HOME\.zelos-services\office"
 
 **XDTerminal 调用端**采用独立部署。2026-12-15 用户确认只通过 XDTerminal 的服务地址接入 Zelos。当前使用真实局域网地址 `http://<XD-OFFICE 内网 IPv4>:3100`，两个项目各自维护网络和生命周期。Zelos 环境设为 `ZELOS_ENTRYPOINT=http`，`ZELOS_BIND_ADDRESS` 使用内网 IPv4，`ZELOS_PUBLIC_URL` 和 `A2A_PUBLIC_URL` 均为该 HTTP 根地址。旧 edge 已移除，XDTerminal 已移除 Zelos 根证书与附加信任配置。更换地址时复用同一服务账号的授权，确认服务身份、任务查询、模型配置和成果回读。HTTP 凭据与数据明文传输，保持可信内网范围。XD-OFFICE 上的 `xdterminal-service` 模型连接使用 Windows 主机已有 HTTP 代理，排查上游超时时一并检查该代理的可用性。模型与思考档位留空即沿用服务账号默认值。详见 [XDTerminal 验收](../../../XDTerminal/docs/histories/validation/2026-12-15-office-1.0.36.md#zelos-office)。
 
-**回退**。本次更新的切换前备份位于专用服务目录 `backups/pi-http-4d742fc/`。恢复此前 HTTPS 拓扑时，先确认无在途任务和新数据，备份现状，再同步恢复旧部署文件、环境和镜像摘要，沿用原卷并恢复 edge。XDTerminal 恢复专用 CA、环境和先前的服务地址，核对账号身份并复测。常规镜像回退只变更应用和执行镜像。数据库和数据归档仅用于确需数据恢复的场景，先核对 `hashes.json` 和备份后的新增数据。详见[现场记录](../histories/desktop-pi-evolution.md#office-http-live)。
+**回退**。常规镜像回退按 `previous.env` 切换应用和执行镜像。2026-12-16 升级至 0.1.2 时，已校验切换前备份 `backups/before-f73848c-20261216/` 和 0.1.0 回退摘要。需要恢复数据库或数据卷时先核对 `hashes.json` 和备份后的新增数据。早期 HTTP 迁移备份已清理。[历史切换记录](../histories/desktop-pi-evolution.md#office-http-live)保留 HTTPS 拓扑、证书与调用方配置的变更说明。
 
 ### 当前本机部署
 

@@ -12,7 +12,7 @@
 | 图纸业务 | [CAD 读取](cad-mcp-migration.md)、[XDTrace 数字化](xdtrace-digitization-scene.md) |
 | 共享文档能力 | [ReCAD / RePDF npm 包与 HTTP、stdio MCP](document-services-packages.md)、[实施计划 DOC-00–08](../exec-plans/active/platform-roadmap.md#共享文档能力实施计划) |
 | 独立服务接入 | [XDTerminal / XDTrace：账号、模型、持久化、资源与文件合同](xdterminal-service-deployment.md)、[实施 TODO](../exec-plans/active/platform-roadmap.md#独立服务接入实施顺序) |
-| 发布与服务部署 | [打包](packaging.md)、[部署操作](service-deployment-runbook.md)、[镜像](container-profiles.md)、[隔离执行](sandbox.md) |
+| 发布与服务部署 | [三级 CI 与服务端镜像发布](ci-release.md)、[打包](packaging.md)、[部署操作](service-deployment-runbook.md)、[镜像](container-profiles.md)、[隔离执行](sandbox.md) |
 | 模块内维护的说明 | [前端视觉](../../apps/web/docs/VISUAL-SYSTEM.md)、[本机执行器](../../apps/web/docs/LOCAL-EXECUTOR.md)、[文档处理](../../apps/web/docs/DOCUMENTS.md)、[备份](../../apps/web/docs/BACKUP.md)、[Office 预览](../../apps/web/docs/OFFICE-PREVIEW.md) |
 
 用户要求单独记录的内容按指定名称与路径维护，并在对应架构或计划中链接。未来设计明确说明待实施条件；任务进度集中维护在计划中。
