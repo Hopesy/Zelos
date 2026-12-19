@@ -30,6 +30,7 @@
 
 - 当前开发与回归采用本机进程、独立数据目录和协议夹具；桌面基础程序与独立插件按明确发布需求分别构建。
 - 模型会话与工具管线遵循 [Pi 接入合同](design/pi-integration.md)，先核对公开 API 和资源加载能力，再补宿主适配。
+- [Zelos Agent 进化路线](design/agent-evolution.md)结合现场数据，说明执行评测、自适应调度、故障恢复与经验复用的设计建议。
 - 2026-11-08 用户确认的执行治理方向：账号管理归属，工作区复用环境，隔离子任务拥有独立执行实例；先补磁盘预算、活动租约和在线回收，再统一权限合同及桌面原生/服务端容器后端。Codex/Grok 参考来源、能力条件与已实现范围见[沙箱专题](design/sandbox.md#磁盘优先与参考设计吸收)，实施与验收沿[平台 DISK/SBX](exec-plans/active/platform-roadmap.md#磁盘治理与沙箱演进实施顺序)。
 - 桌面内置服务与远端服务分别管理账号、任务、配置和工作空间；数据迁移按 [存储合同](design/storage-layout.md) 显式执行。
 - [场景插件](design/scenario-plugins.md)、[插件工作区](design/plugin-workspace-api.md)、[浏览器](design/browser-workspace.md)、[资源与权限](design/resources.md)、[Hooks](design/hooks.md) 分别维护各自规则。

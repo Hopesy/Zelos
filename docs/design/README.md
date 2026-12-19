@@ -5,6 +5,7 @@
 | 主题 | 入口 |
 |---|---|
 | Agent、调度、上下文、恢复与交付 | [详细架构](agent-architecture.md)、[多 Agent 与 A2A](multi-agent.md)、[项目交付](project-output.md) |
+| Zelos Agent 进化路线 | [技术调研与现场证据](agent-evolution.md)、[验收指标](agent-evolution.md#metrics)、[分阶段实施建议](agent-evolution.md#roadmap) |
 | Pi 与 Hooks | [Pi 接入与升级](pi-integration.md)、[Hooks](hooks.md) |
 | Skill、MCP、场景与能力资源 | [资源合同](resources.md)、[场景插件](scenario-plugins.md)、[能力拆分](desktop-capability-optimization.md) |
 | 界面、浏览器、插件工作区 | [界面合同](interface.md)、[浏览器](browser-workspace.md)、[工作区协议](plugin-workspace-api.md) |

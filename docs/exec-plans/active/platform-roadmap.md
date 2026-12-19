@@ -2,6 +2,8 @@
 
 ## 接续摘要
 
+- **2026-12-19 Agent 演进调研已整理成文**。[Zelos Agent 进化路线](../../design/agent-evolution.md)供 P1–P5 取舍。建议先用 XDTerminal 已知差异验证从请求到导出的追溯，再按未见样本比较推理配置与并发策略。实验待验证，沿用既定接入顺序。
+
 - **2026-12-16 泛化交接基线**。用户指定由 Antigravity 接续图纸泛化。完整工作区取 `baseline/antigravity-20261216`，现场服务源码取 `baseline/xd-office-wiring-20261216`。Zelos 0.1.2 的部署提交为 `f73848c`，现场验收与泛化分组见[基线说明](../../histories/desktop-pi-evolution.md#antigravity-handoff-1216)。后续在新的未见图纸上独立衡量质量、用量和耗时，原 19 柜保留为回归集。
 
 - **2026-12-16 XD-OFFICE 端子短接与接地**。用户同意继续优化人工复核。[现场验收](../../histories/desktop-pi-evolution.md#office-solid-1216)通过，XDTerminal 1.0.38 构建 `a7323c`，共享 Skill `b0fa037565a9`，Zelos 0.1.2 未改动。复用已有模型账本，22 页完整导出，标准准入通过 21 页，18 柜全部图页通过。第 22 页原件重号留待设计核实，后续在新批次验证适用范围与实际用量。

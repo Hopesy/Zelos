@@ -1,5 +1,10 @@
 # 桌面、Pi 与插件演进记录
 
+<a id="agent-research-20261219"></a>
+## 2026-12-19 Agent 演进调研
+
+基于 Zelos `78485ae` 工作区，核对 Pi 1.10.0、A2A 活动与用量、XDTerminal 真值基准和 XDTrace 既有运行证据。按用户要求整理为[《Zelos Agent 进化路线》](../design/agent-evolution.md)，收录技术调研、现场数据、架构图、六项能力、评测口径、阶段建议和资料来源。现场数字沿用各次验收记录，新增实验待验证。
+
 <a id="antigravity-handoff-1216"></a>
 ## 2026-12-16 图纸泛化交接标签
 
